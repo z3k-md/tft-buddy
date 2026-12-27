@@ -11,6 +11,7 @@ import explored from '../../crates/link/tests/fixtures/explorer.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
 import overviews from '../../src-tauri/tests/fixtures/stats_overviews.json';
 import { array } from '../check';
+import { mountSetup, pending, settled } from '../testing';
 import {
   builds,
   compView,
@@ -38,8 +39,10 @@ import {
   rankRows,
   sortComps,
   statsLine,
+  useStats,
 } from './stats';
-import type { Builds, PlanSummary, StatsComp } from './types';
+import type { PlannerBridge } from './bridge';
+import type { Builds, PlanSummary, StatsComp, StatsOverview } from './types';
 
 test("a real pack's comps and emblems match types.ts", () => {
   array(statsComp)(pack.comps, 'stats.json comps');
@@ -240,4 +243,35 @@ test('emblem rows rank as builds do: tiny rows dropped, thin ones after the soli
     { key: 'worse', count: 800, delta: 0.1 },
   ]);
   expect(rows.map((r) => r.key)).toEqual(['solid', 'worse', 'thin']);
+});
+
+test('the overview is asked for again on each event, and an older answer never replaces a newer one', async () => {
+  const asked: ReturnType<typeof pending<StatsOverview>>[] = [];
+  let changed = () => {};
+  const bridge = {
+    stats: () => {
+      asked.push(pending());
+      return asked.at(-1)!.promise;
+    },
+    onStats: async (cb: () => void) => {
+      changed = cb;
+      return () => undefined;
+    },
+  } as unknown as PlannerBridge;
+  const { overview, comps } = mountSetup(() => useStats(bridge)).result;
+  await settled();
+  changed();
+  expect(asked).toHaveLength(2);
+  const ready = (overviews as StatsOverview[]).find((o) => o.pack)!;
+  asked[1].resolve(ready);
+  await settled();
+  asked[0].resolve({ status: { kind: 'loading' }, fetched_ms: null, pack: null });
+  await settled();
+  expect(overview.value).toBe(ready);
+  expect([...comps.value.keys()]).toEqual(ready.pack!.comps.map((c) => c.key));
+  // One that fails leaves what was there.
+  changed();
+  asked[2].reject('no backend');
+  await settled();
+  expect(overview.value).toBe(ready);
 });

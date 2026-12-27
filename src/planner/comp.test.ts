@@ -1,8 +1,10 @@
 // `bun test`. A comp opened up in the Meta list: the emblem filter, the picks, and what Add makes.
 import { expect, test } from 'bun:test';
+import { effectScope, nextTick, ref } from 'vue';
 import setpack from '../../data/setpack.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import pack from '../../crates/link/tests/fixtures/stats.json';
+import { pending, settled } from '../testing';
 import { CatalogIndex } from './catalog';
 import {
   boardToAdd,
@@ -12,6 +14,7 @@ import {
   toggleAdd,
   toggleEmblem,
   toggleSwap,
+  useEmblemSplit,
 } from './comp';
 import { pickLineup } from './stats';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
@@ -82,4 +85,40 @@ test("Add takes the board shown, its emblem's trait included", () => {
     unit_ids: pickLineup(comps[0])!.unit_ids,
     bonus_traits: [],
   });
+});
+
+test('the emblem split is for the boards here now, and none when it fails', async () => {
+  const asked: ReturnType<typeof pending<EmblemSplit[]>>[] = [];
+  const emblemSplit = () => {
+    asked.push(pending());
+    return asked.at(-1)!.promise;
+  };
+  const boards = ref<string | null>(null);
+  const scope = effectScope();
+  const result = scope.run(() => useEmblemSplit({ emblemSplit }, () => boards.value))!;
+  expect(asked).toHaveLength(0);
+  const set = async (to: string | null) => {
+    boards.value = to;
+    await nextTick();
+  };
+  await set('one');
+  await set('two');
+  const [old, now] = [[], split as EmblemSplit[]];
+  asked[1].resolve(now);
+  await settled();
+  asked[0].resolve(old);
+  await settled();
+  expect(result.value).toBe(now);
+
+  await set('three');
+  asked[2].reject('no boards');
+  await settled();
+  expect(result.value).toBeNull();
+
+  await set('four');
+  await set(null);
+  asked[3].resolve(now);
+  await settled();
+  expect(result.value).toBeNull();
+  scope.stop();
 });
