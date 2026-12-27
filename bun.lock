@@ -5,7 +5,7 @@
     "": {
       "name": "tft-buddy",
       "dependencies": {
-        "@fontsource/cinzel": "^5.3.1",
+        "@fontsource/cinzel": "^6.0.0",
         "@tauri-apps/api": "^2.12.4",
         "vue": "3.5.48",
       },
@@ -30,7 +30,7 @@
 
     "@babel/types": ["@babel/types@7.29.20", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.20", "@babel/helper-validator-identifier": "^7.29.20" } }, "sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg=="],
 
-    "@fontsource/cinzel": ["@fontsource/cinzel@5.3.1", "", {}, "sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg=="],
+    "@fontsource/cinzel": ["@fontsource/cinzel@6.0.0", "", {}, "sha512-YiiMP0y+paE2QgqhYfGMp9GYe9k1r4tk8IUnrlHURlxZkTNb2p55YbbwgpM2tTqAHMepcXtybSLISQK5MlJy4w=="],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
