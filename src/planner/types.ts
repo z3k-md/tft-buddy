@@ -59,63 +59,6 @@ export const EVENTS = {
 // ---------------------------------------------------------------------------------------------
 // Catalog (crates/planner/src/catalog.rs)
 
-/** Trait ids whose members depend on the lobby (Collab): tallies count only fixed contributions. */
-export const LOBBY_DEPENDENT: readonly string[] = ['DA_Collab19'];
-
-/** Set 19's origins and classes, as Rust's `ORIGINS` and `CLASSES` (crates/planner catalog.rs). */
-export const ORIGINS: readonly string[] = [
-  'DA_Collab19',
-  'DA_DemonVision19',
-  'DA_EDM19',
-  'DA_GlitterBomb19',
-  'DA_Heartsteel19',
-  'DA_Heavenscale19',
-  'DA_Illbeats19',
-  'DA_IonicSpark19',
-  'DA_Jazz19',
-  'DA_KDA19',
-  'DA_OceanSong19',
-  'DA_Pentakill19',
-  'DA_RnB19',
-  'DA_TrueDamage19',
-  'DA_Virtuosos19',
-];
-export const CLASSES: readonly string[] = [
-  'DA_Arcanist19',
-  'DA_Bodyguard19',
-  'DA_Choreographer19',
-  'DA_Encore19',
-  'DA_Frontman19',
-  'DA_Hitmaker19',
-  'DA_Juggernaut19',
-  'DA_Manager19',
-  'DA_Mosher19',
-  'DA_Prodigy19',
-  'DA_Renegade19',
-  'DA_Swiftstriker19',
-  'DA_Trickshot19',
-];
-
-/** Rust's `TraitKind::of`: Unique for a one-unit trait, else from ORIGINS and CLASSES. */
-export function traitKindOf(id: string, oneUnit: boolean): TraitKind | null {
-  if (oneUnit) return 'unique';
-  if (ORIGINS.includes(id)) return 'origin';
-  if (CLASSES.includes(id)) return 'class';
-  return null;
-}
-
-/**
- * Units a trait puts on the board once enough of its units are planned, which the set pack
- * leaves out, as [id, name, trait id, count, empowers adjacent]: Set 19's Rock summons the
- * Infernal Idol (named just Idol) at 3, and Beach Pop gives the Maracas at 3 and the Pan Flute at 5, instruments
- * that empower the allies next to them.
- */
-export const SUMMONS: readonly (readonly [string, string, string, number, boolean])[] = [
-  ['TFT19_Demonvision_InfernalIdol', 'Idol', 'DA_DemonVision19', 3, false],
-  ['TFT19_Maracas', 'Maracas', 'DA_OceanSong19', 3, true],
-  ['TFT19_Panflute', 'Pan Flute', 'DA_OceanSong19', 5, true],
-];
-
 /** Every unit, trait and item the planner can use. Ids are Riot's and irregular: look up by id. */
 export interface Catalog {
   set: number;
