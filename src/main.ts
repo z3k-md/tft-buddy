@@ -21,18 +21,17 @@ function mount(component: Component, transparent = false) {
   app.mount('#app');
 }
 
-if (view === 'overlay') {
-  void import('./overlay/OverlayView.vue').then((m) => mount(m.default, true));
-} else if (view === 'button') {
-  void import('./button/ButtonView.vue').then((m) => mount(m.default, true));
-} else if (view === 'ticks') {
-  void import('./ticks/TicksView.vue').then((m) => mount(m.default, true));
-} else if (view === 'strip') {
-  void import('./strip/StripView.vue').then((m) => mount(m.default, true));
-} else if (view === 'stats') {
-  void import('./stats/StatsView.vue').then((m) => mount(m.default, true));
-} else if (view === 'panel') {
-  void import('./panel/PanelView.vue').then((m) => mount(m.default, true));
+const VIEWS: Record<string, () => Promise<{ default: Component }>> = {
+  overlay: () => import('./overlay/OverlayView.vue'),
+  button: () => import('./button/ButtonView.vue'),
+  ticks: () => import('./ticks/TicksView.vue'),
+  strip: () => import('./strip/StripView.vue'),
+  stats: () => import('./stats/StatsView.vue'),
+  panel: () => import('./panel/PanelView.vue'),
+};
+const load = VIEWS[view ?? ''];
+if (load) {
+  void load().then((m) => mount(m.default, true));
 } else if (import.meta.env.DEV) {
   // A plain browser (`bun run vite`): the planner with a mock backend.
   void import('./planner/MockHarness.vue').then((m) => mount(m.default));

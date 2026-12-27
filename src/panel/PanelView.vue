@@ -20,6 +20,7 @@
     HAS_BACKEND,
     setSettings,
     shopMarks,
+    toggleMarks,
     watchStatus,
     type Status,
   } from '../api';
@@ -36,9 +37,6 @@
 
   // The shop marks switch, also on the floating button's right-click.
   const marksOn = shopMarks.on;
-  function toggleMarks() {
-    shopMarks.set(!marksOn.value).catch(() => undefined);
-  }
 
   /** A new install, until its welcome has been read. */
   const welcome = ref(false);

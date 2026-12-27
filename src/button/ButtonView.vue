@@ -6,7 +6,7 @@
   import { invoke } from '../perf';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { computed, onMounted, ref } from 'vue';
-  import { shopMarks, watchStatus } from '../api';
+  import { shopMarks, toggleMarks, watchStatus } from '../api';
   import { chordLabel } from '../chord';
   import { useSubscriptions } from '../lifecycle';
   import { COMMANDS } from '../planner/types';
@@ -26,9 +26,6 @@
     return `${planner}\nRight-click: highlights ${marksOn.value ? 'off' : 'on'}`;
   });
 
-  function toggleMarks() {
-    shopMarks.set(!marksOn.value).catch(() => undefined);
-  }
   const keep = useSubscriptions();
   onMounted(() => {
     void keep(watchStatus((s) => (hotkey.value = s.hotkey)));

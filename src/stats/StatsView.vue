@@ -72,45 +72,47 @@
       ['Scene', { text: SCENES[st.scene], dim: false, bad: '' }],
       ['Round', show(st.stage, now, (v) => `${v.stage}-${v.round}`)],
       ['Timer', show(st.timer, now, (v) => `${v}s`)],
-      ['Level', show(st.level, now, (v) => `${v}`)],
+      ['Level', show(st.level, now)],
       ['XP', show(st.xp, now, (v) => `${v.current} / ${v.needed}`)],
-      ['Gold', show(st.gold, now, (v) => `${v}`)],
-      ['Streak', show(st.streak, now, (v) => `${v}`)],
+      ['Gold', show(st.gold, now)],
+      ['Streak', show(st.streak, now)],
       ['Odds', { text: st.odds?.join(' · ') ?? '—', dim: !seen(st.level, now), bad: '' }],
       ['Board', show(st.board, now, count('board'))],
       ['Bench', show(st.board, now, count('bench'))],
     ] as const;
   });
 
-  const units = computed(() => {
+  /** Whether the field's value is on screen now. */
+  const onScreen = (field: 'shop' | 'board' | 'traits' | 'augments') => {
     const p = payload.value;
-    return {
-      lines: unitLines(p?.state.board.value?.units ?? []),
-      dim: !!p && !seen(p.state.board, p.now_ms),
-    };
-  });
+    return !!p && seen(p.state[field], p.now_ms);
+  };
+  /** Whether it's an older one, kept while its spot is covered. */
+  const held = (field: 'board' | 'traits' | 'augments') => !!payload.value && !onScreen(field);
+  const shopSeen = computed(() => onScreen('shop'));
+
+  const units = computed(() => ({
+    lines: unitLines(s.value?.board.value?.units ?? []),
+    dim: held('board'),
+  }));
 
   const traits = computed(() => {
-    const p = payload.value;
-    const list = p?.state.traits.value;
+    const list = s.value?.traits.value;
     return {
       rows: list?.rows ?? [],
       more: list?.more ? `+${list.more}` : '',
-      dim: !!p && !seen(p.state.traits, p.now_ms),
+      dim: held('traits'),
     };
   });
 
-  const augments = computed(() => {
-    const p = payload.value;
-    return {
-      list: (p?.state.augments.value ?? []).map((a) => ({
-        // Several it could be: their plain version, as a guess.
-        name: a.ids.length > 1 ? `${a.name}?` : (a.name ?? '?'),
-        since: a.since ? `${a.since.stage}-${a.since.round}` : '',
-      })),
-      dim: !!p && !seen(p.state.augments, p.now_ms),
-    };
-  });
+  const augments = computed(() => ({
+    list: (s.value?.augments.value ?? []).map((a) => ({
+      // Several it could be: their plain version, as a guess.
+      name: a.ids.length > 1 ? `${a.name}?` : (a.name ?? '?'),
+      since: a.since ? `${a.since.stage}-${a.since.round}` : '',
+    })),
+    dim: held('augments'),
+  }));
 
   const usage = computed(() => {
     const u = payload.value?.usage;
@@ -118,11 +120,6 @@
       cpu: u && u.cpu !== null ? `${u.cpu.toFixed(1)}%` : '—',
       memory: u ? `${Math.round(u.memory / 2 ** 20)} MB` : '—',
     };
-  });
-
-  const shopSeen = computed(() => {
-    const p = payload.value;
-    return !!p && seen(p.state.shop, p.now_ms);
   });
 
   /** Each place's player, dimmed when their row is held, with the HP a read that isn't trusted

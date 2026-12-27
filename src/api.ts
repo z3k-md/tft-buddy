@@ -73,6 +73,8 @@ export const getSettings = () => invoke<Settings>('get_settings');
 const setShopMarks = (on: boolean) => invoke<boolean>('set_shop_marks', { on });
 /** The shop marks switch this window shows, in every place it shows it. */
 export const shopMarks = createMarksSwitch(setShopMarks);
+/** Flips it; a refusal has flipped it back by itself. */
+export const toggleMarks = () => void shopMarks.set(!shopMarks.on.value).catch(() => undefined);
 export const setSettings = (settings: Settings) => invoke<Settings>('set_settings', { settings });
 export const quit = () => invoke<void>('quit');
 /** Settings is recording a chord: Rust releases the planner chord meanwhile. */

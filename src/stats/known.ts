@@ -22,7 +22,7 @@ export function seen(k: Known<unknown>, now: number): boolean {
   return k.sight === 'seen' && now - k.confirmed_ms <= STALE_MS;
 }
 
-export function show<T>(k: Known<T>, now: number, fmt: (v: T) => string): Shown {
+export function show<T>(k: Known<T>, now: number, fmt: (v: T) => string = String): Shown {
   const bad =
     k.sight === 'doubted' && k.doubt
       ? `${fmt(k.doubt.value)}?`
