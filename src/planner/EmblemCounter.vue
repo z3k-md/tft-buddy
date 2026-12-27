@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  defineProps<{ name: string; count: number; full?: boolean }>();
+  defineProps<{ name: string; count: number }>();
   const emit = defineEmits<{ adjust: [add: boolean] }>();
 </script>
 
@@ -15,7 +15,6 @@
     </button>
     <span aria-live="polite">{{ count }}</span>
     <button
-      :disabled="full"
       :aria-label="'Add one ' + name"
       :title="'Add one ' + name"
       @click="emit('adjust', true)"
