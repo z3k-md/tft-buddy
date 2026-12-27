@@ -4,6 +4,7 @@
   // neither it isn't there.
   import type { Emblem } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';
+  import { plural } from './messages';
   import { useIcons } from '../art';
 
   defineProps<{
@@ -54,10 +55,10 @@
     </div>
     <div v-if="teamSize" class="totals">
       <span title="Team slots this plan fills">
-        <b>{{ teamSize }}</b> {{ teamSize === 1 ? 'unit' : 'units' }}
+        <b>{{ teamSize }}</b> {{ plural(teamSize, 'unit') }}
       </span>
       <span title="Active traits, not counting unique ones">
-        <b>{{ activeTraits }}</b> {{ activeTraits === 1 ? 'trait' : 'traits' }}
+        <b>{{ activeTraits }}</b> {{ plural(activeTraits, 'trait') }}
       </span>
     </div>
   </div>

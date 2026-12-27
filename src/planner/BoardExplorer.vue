@@ -9,6 +9,7 @@
   import { carryRows, letGo, planEmblems, toHolding, useExplorer } from './explorer';
   import Face from './Face.vue';
   import HoldPicker from './HoldPicker.vue';
+  import { plural } from './messages';
   import { fmtAvg, fmtCount, fmtDelta, fmtShare, lineupUnits, pickLineup, tone } from './stats';
   import { tips } from './tips';
   import type { Plan, StatsComp, StatsLineup } from './types';
@@ -156,9 +157,7 @@
         <button v-for="d in result.drops" :key="d.id" @click="release(d.id)">
           <Face :index="index" :id="d.id" />
           <span>Without {{ index.nameOf(d.id) }}</span>
-          <span class="muted"
-            >{{ fmtCount(d.boards) }} {{ d.boards === 1 ? 'board' : 'boards' }}</span
-          >
+          <span class="muted">{{ fmtCount(d.boards) }} {{ plural(d.boards, 'board') }}</span>
         </button>
       </div>
       <div v-else class="answers" :aria-busy="busy">

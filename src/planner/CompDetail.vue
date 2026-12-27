@@ -15,6 +15,7 @@
     type EmblemFilter,
   } from './comp';
   import Face from './Face.vue';
+  import { plural } from './messages';
   import { fmtAvg, fmtCount, fmtDelta, fmtShare, grade, lineupUnits, pickLineup } from './stats';
   import type { StatsComp } from './types';
 
@@ -44,7 +45,7 @@
   const { result, error, busy, retry } = useOpenComp(props.bridge, ask, () => props.boards, active);
 
   const about = (id: string, n: number) =>
-    `${props.index.nameOf(id)} · ${fmtCount(n)} ranked board${n === 1 ? '' : 's'}`;
+    `${props.index.nameOf(id)} · ${fmtCount(n)} ranked ${plural(n, 'board')}`;
   const swapped = (s: { out: string; into: string }) =>
     picks.value.swap?.out === s.out && picks.value.swap.into === s.into;
   const deltaClass = (d: number | null) => (d === null ? 'none' : grade('delta', d));
@@ -83,7 +84,7 @@
           <template v-if="result.avg_place !== null"
             >{{ fmtAvg(result.avg_place) }} at {{ size }} units ·
           </template>
-          {{ fmtCount(result.games) }} {{ result.games === 1 ? 'board' : 'boards' }}
+          {{ fmtCount(result.games) }} {{ plural(result.games, 'board') }}
         </span>
       </div>
       <div class="columns">

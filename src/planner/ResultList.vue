@@ -19,6 +19,7 @@
   import type { Hex } from './types';
   import { MAX_COPIES } from './types';
   import { useIcons } from '../art';
+  import { plural } from './messages';
   import { reached, rosterSections, sharedNames, traitOrder } from './roster';
   import { rosterDrag } from './rosterDrag';
   import { tips, type TipTarget } from './tips';
@@ -236,12 +237,12 @@
       </template>
       <template v-else-if="!units.length && compCount">
         <span class="muted"
-          >{{ compCount }} {{ compCount === 1 ? 'comp' : 'comps' }} · <kbd>↵</kbd> open</span
+          >{{ compCount }} {{ plural(compCount, 'comp') }} · <kbd>↵</kbd> open</span
         >
       </template>
       <template v-else>
         <span class="muted"
-          >{{ units.length }} {{ units.length === 1 ? 'unit' : 'units' }} · <kbd>↵</kbd> add ·
+          >{{ units.length }} {{ plural(units.length, 'unit') }} · <kbd>↵</kbd> add ·
           <kbd>⇧↵</kbd> keep</span
         >
       </template>
