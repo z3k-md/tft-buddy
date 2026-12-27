@@ -18,7 +18,7 @@
   import type { TraitTally } from './tally';
   import TipText from './TipText.vue';
   import type { CatalogUnit } from './types';
-  import { tips } from './tips';
+  import { placeTip, tips } from './tips';
   import { useIcons } from '../art';
   import { clientRect, cssZoom } from './zoom';
 
@@ -131,11 +131,9 @@
     void place();
   }
 
-  // Placed beside the anchor, on its right unless there is no room, and kept inside the planner.
   // Rects are client pixels; the planner may be zoomed (the panel zooms to the game's size).
   const box = ref<HTMLElement | null>(null);
   const pos = ref<{ left: number; top: number } | null>(null);
-  const GAP = 8;
   async function place() {
     pos.value = null;
     await nextTick();
@@ -145,20 +143,16 @@
     if (!o || !el || !root) return;
     const zoom = cssZoom(el);
     const r = clientRect(root);
-    const a = {
+    const anchor = {
       left: (o.rect.left - r.left) / zoom,
       right: (o.rect.right - r.left) / zoom,
       top: (o.rect.top - r.top) / zoom,
     };
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const roomW = root.clientWidth;
-    const roomH = root.clientHeight;
-    let left = a.right + GAP;
-    if (left + w > roomW - GAP) left = a.left - GAP - w;
-    left = Math.max(GAP, Math.min(left, roomW - w - GAP));
-    const top = Math.max(GAP, Math.min(a.top - 4, roomH - h - GAP));
-    pos.value = { left, top };
+    pos.value = placeTip(
+      anchor,
+      { w: el.offsetWidth, h: el.offsetHeight },
+      { w: root.clientWidth, h: root.clientHeight }
+    );
   }
   watch(open, () => {
     void loadPreferred();
