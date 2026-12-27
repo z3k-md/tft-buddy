@@ -1,12 +1,15 @@
 // `bun test`. The edit protocol: edits run one at a time, an edit aimed at a unit by index goes
 // against the revision the user saw, and the others retry once on a fresh state.
 import { describe, expect, test } from 'bun:test';
-import { mountSetup } from '../testing';
+import { mountSetup, pending, settled } from '../testing';
 import type { PlannerBridge } from './bridge';
+import statuses from '../../crates/planner/tests/fixtures/collab_statuses.json';
+import gamedata from '../../crates/planner/tests/fixtures/gamedata.set19.json';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import type { GameData } from './gamedata';
 import { createMockBridge } from './mock';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { EditError, PlanState } from './types';
+import type { BoardSeen, CollabStatus, EditError, PlanState } from './types';
 import { usePlanner } from './usePlanner';
 
 async function until<T>(get: () => T | null | undefined): Promise<T> {
@@ -178,5 +181,102 @@ describe('snapshot', () => {
     expect(await p.snapshot()).toBeNull();
     expect(errors).toEqual([why]);
     expect(p.state.value).toBe(first);
+  });
+});
+
+describe('answers that come out of order', () => {
+  /** usePlanner over a bridge whose answers wait to be settled, and its events. */
+  function setup() {
+    const mock = createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) });
+    const asked = {
+      state: pending<PlanState>(),
+      gamedata: [] as ReturnType<typeof pending<GameData | null>>[],
+      collab: pending<CollabStatus | null>(),
+      done: pending<string[]>(),
+      board: pending<BoardSeen>(),
+    };
+    const events: Record<string, (payload?: unknown) => void> = {};
+    const on = (name: string) => async (cb: (payload: never) => void) => {
+      events[name] = cb as (payload?: unknown) => void;
+      return () => undefined;
+    };
+    const bridge: PlannerBridge = {
+      ...mock,
+      state: () => asked.state.promise,
+      gamedata: () => {
+        asked.gamedata.push(pending());
+        return asked.gamedata.at(-1)!.promise;
+      },
+      collab: () => asked.collab.promise,
+      done: () => asked.done.promise,
+      board: () => asked.board.promise,
+      onState: on('state'),
+      onGamedata: on('gamedata'),
+      onCollab: on('collab'),
+      onDone: on('done'),
+      onBoard: on('board'),
+    };
+    const p = mountSetup(() => usePlanner(bridge, () => undefined)).result;
+    return { mock, p, asked, events };
+  }
+  const status = (name: string) =>
+    (statuses as { name: string; value: CollabStatus }[]).find((c) => c.name === name)!.value;
+
+  test('the first state is dropped when a newer one was sent before it', async () => {
+    const { mock, p, asked, events } = setup();
+    const first = await mock.state();
+    const newer = { ...first, revision: first.revision + 1 };
+    events.state(newer);
+    asked.state.resolve(first);
+    await settled();
+    expect(p.index.value).not.toBeNull();
+    expect(p.state.value).toBe(newer);
+  });
+
+  test('within a revision a failed write shows, and the same state again changes nothing', async () => {
+    const { mock, p, events } = setup();
+    const first = await mock.state();
+    events.state(first);
+    events.state({ ...first });
+    expect(p.state.value).toBe(first);
+    events.state({ ...first, dirty: true, error: 'disk full' });
+    expect(p.state.value!.error).toBe('disk full');
+  });
+
+  test('the first game text is dropped when newer text came before it', async () => {
+    const { p, asked, events } = setup();
+    events.gamedata();
+    asked.gamedata[1].resolve(gamedata as unknown as GameData);
+    await settled();
+    const newer = p.text.value;
+    expect(newer).not.toBeNull();
+    asked.gamedata[0].resolve(null);
+    await settled();
+    expect(p.text.value).toBe(newer);
+  });
+
+  test("an answer asked for before an event doesn't undo it", async () => {
+    const { p, asked, events } = setup();
+    events.collab(status('settled'));
+    events.done(['DA_Jinx19']);
+    events.board({ units: 7 });
+    asked.collab.resolve(status('fresh'));
+    asked.done.resolve([]);
+    asked.board.resolve({ units: 0 });
+    await settled();
+    expect(p.collab.value).toEqual(status('settled'));
+    expect([...p.done.value]).toEqual(['DA_Jinx19']);
+    expect(p.board.value).toEqual({ units: 7 });
+  });
+
+  test('with no event, the answers show', async () => {
+    const { p, asked } = setup();
+    asked.collab.resolve(status('narrowing'));
+    asked.done.resolve(['DA_Lux19']);
+    asked.board.resolve({ units: 3 });
+    await settled();
+    expect(p.collab.value).toEqual(status('narrowing'));
+    expect([...p.done.value]).toEqual(['DA_Lux19']);
+    expect(p.board.value).toEqual({ units: 3 });
   });
 });

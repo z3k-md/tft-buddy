@@ -2,22 +2,12 @@
 // component unmounted.
 import { describe, expect, test } from 'bun:test';
 import { useSubscriptions } from './lifecycle';
-import { mountSetup } from './testing';
-
-function pending() {
-  let resolve!: (stop: () => void) => void;
-  let reject!: (e: unknown) => void;
-  const promise = new Promise<() => void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
+import { mountSetup, pending } from './testing';
 
 describe('useSubscriptions', () => {
   test('one set up after the unmount stops at once', async () => {
     const { result: keep, unmount } = mountSetup(useSubscriptions);
-    const sub = pending();
+    const sub = pending<() => void>();
     let stopped = 0;
     const kept = keep(sub.promise);
     unmount();
@@ -37,7 +27,7 @@ describe('useSubscriptions', () => {
 
   test('one that fails is dropped', async () => {
     const { result: keep, unmount } = mountSetup(useSubscriptions);
-    const sub = pending();
+    const sub = pending<() => void>();
     const kept = keep(sub.promise);
     sub.reject(new Error('no backend'));
     await kept;
