@@ -32,6 +32,12 @@
   /* Control heights: buttons, switches and segmented bars. */
   --ctl: 34px;
   --ctl-lg: 36px;
+  /* The planner's sunken areas: its browser and lists. */
+  --well: rgba(5, 9, 14, 0.45);
+  /* A row under the pointer. */
+  --hover: rgba(255, 255, 255, 0.05);
+  /* The faint frame round an item's art or a small field. */
+  --outline: rgba(255, 255, 255, 0.12);
   --mid: #fbbf24;
   --low: #f87171;
   --radius: 2px;

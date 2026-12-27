@@ -1237,7 +1237,7 @@
     min-height: 0;
     padding: 10px 12px 0 14px;
     border-right: 1px solid var(--line);
-    background: rgba(5, 9, 14, 0.45);
+    background: var(--well);
   }
 
   /* Three equal tabs, so no label moves when a count beside another one changes. */

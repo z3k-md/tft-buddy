@@ -253,7 +253,7 @@
   .filter {
     height: 26px;
     padding: 0 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--outline);
     border-radius: 2px;
     background: rgba(0, 0, 0, 0.25);
     color: var(--text);

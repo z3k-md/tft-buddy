@@ -162,7 +162,7 @@
   }
   .mine {
     border-right: 1px solid var(--line);
-    background: rgba(5, 9, 14, 0.45);
+    background: var(--well);
   }
   header,
   h2 {

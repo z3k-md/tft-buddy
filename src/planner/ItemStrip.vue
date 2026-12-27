@@ -358,7 +358,7 @@
 
   .pick {
     aspect-ratio: 1;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--outline);
     border-radius: 2px;
     overflow: hidden;
   }
@@ -424,7 +424,7 @@
   }
 
   .row.next:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--hover);
   }
 
   .thin {
@@ -440,7 +440,7 @@
     flex: none;
     width: 24px;
     height: 24px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--outline);
     border-radius: 2px;
     overflow: hidden;
   }

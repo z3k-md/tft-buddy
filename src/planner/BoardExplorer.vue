@@ -307,7 +307,7 @@
     padding: 5px;
     overflow-y: auto;
     scrollbar-width: thin;
-    background: rgba(5, 9, 14, 0.45);
+    background: var(--well);
     border: 1px solid var(--line);
     border-radius: var(--radius);
   }

@@ -529,7 +529,7 @@
     flex: none;
     width: 32px;
     height: 32px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--outline);
     border-radius: 2px;
     overflow: hidden;
   }

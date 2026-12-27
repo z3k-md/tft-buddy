@@ -115,7 +115,7 @@
     flex-direction: column;
     min-height: 0;
     padding: 9px 7px;
-    background: rgba(5, 9, 14, 0.45);
+    background: var(--well);
     border: 1px solid var(--line);
     border-radius: var(--radius);
   }
