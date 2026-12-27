@@ -346,9 +346,9 @@
                   <ellipse cx="10" cy="6.5" rx="5" ry="3" fill="none" stroke="#a48c5a" />
                 </g>
               </svg>
-              <span class="tier-name">{{ sec.cost }}</span>
+              <span>{{ sec.cost }}</span>
             </template>
-            <span v-else class="tier-name">{{ sec.label }}</span>
+            <span v-else>{{ sec.label }}</span>
             <span v-if="sec.trait" class="tier-bps">
               <template v-for="(b, i) in sec.trait.breakpoints" :key="b">
                 <span v-if="i" class="sep">·</span>
@@ -455,7 +455,7 @@
           v-for="(t, i) in traits"
           :key="t.id"
           class="row trait"
-          :class="{ on: i === cursor, plus: byTrait.get(t.id)?.bonus }"
+          :class="{ on: i === cursor }"
           :aria-current="i === cursor"
           @contextmenu.prevent="emit('removeEmblem', t.id)"
           @pointerenter="(onHover(i), tip({ kind: 'trait', id: t.id }, $event))"
@@ -499,10 +499,6 @@
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
-  }
-
-  .head b {
-    color: var(--text);
   }
 
   .note {

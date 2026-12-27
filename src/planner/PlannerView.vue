@@ -657,7 +657,7 @@
       </button>
       <button
         v-if="!browsing && statsPack && state"
-        class="tool comps-toggle explorer-toggle"
+        class="tool comps-toggle"
         :title="`The strongest comps for the items you have (${CTRL}+E)`"
         @click="showView('explorer')"
       >
@@ -667,7 +667,7 @@
       <div v-if="browsing && state" class="active-comp">
         Active <b :title="state.active.name">{{ state.active.name }}</b>
       </div>
-      <div class="search" :class="{ bonus: !browsing && bonusMode, naming: naming }">
+      <div class="search" :class="{ bonus: !browsing && bonusMode }">
         <template v-if="naming">
           <span class="search-label">Save as</span>
           <input
@@ -725,7 +725,7 @@
         <slot name="header-actions" />
         <slot name="settings" />
 
-        <button class="tool close" title="Close (Esc)" aria-label="Close" @click="bridge.close()">
+        <button class="tool" title="Close (Esc)" aria-label="Close" @click="bridge.close()">
           <Glyph name="close" />
         </button>
       </div>

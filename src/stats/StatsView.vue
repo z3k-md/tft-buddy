@@ -194,7 +194,7 @@
           <template v-if="r.player">
             <span class="name">{{ r.player.you ? 'You' : r.player.name || '?' }}</span>
             <span v-if="r.bad" class="bad">{{ r.bad }}</span>
-            <span class="hp" :class="{ bad: r.player.hp === null }">{{ r.player.hp ?? '?' }}</span>
+            <span :class="{ bad: r.player.hp === null }">{{ r.player.hp ?? '?' }}</span>
           </template>
           <span v-else class="name dim">—</span>
         </li>

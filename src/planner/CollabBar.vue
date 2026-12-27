@@ -127,7 +127,7 @@
           @click="choose(g.i)"
         >
           <span class="n">{{ g.i + 1 }}</span>
-          <span class="list">{{ names(g.units).join(' · ') }}</span>
+          <span>{{ names(g.units).join(' · ') }}</span>
         </button>
         <div v-if="!rows.length" class="none">No group has that champion.</div>
       </div>

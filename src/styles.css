@@ -158,10 +158,6 @@ h2 {
   margin: 0 0 10px;
 }
 
-.mono {
-  font-family: var(--mono);
-}
-
 .muted {
   color: var(--muted);
 }

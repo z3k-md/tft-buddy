@@ -61,10 +61,7 @@
         :key="t.trait.id"
         class="trait"
         role="button"
-        :class="[
-          `style-${t.style}`,
-          { pinned: pinned === t.trait.id, near: t.tier === 0 && t.count > 0 && t.toNext === 1 },
-        ]"
+        :class="{ off: t.style === 0, pinned: pinned === t.trait.id }"
         :style="{ '--c': styleVar(t.style) }"
         :title="
           t.lobby
@@ -113,7 +110,6 @@
 
   .trait {
     --c: #2a323e;
-    --glyph: #8d98a7;
     display: grid;
     grid-template-columns: auto 18px 1fr auto;
     align-items: center;
@@ -150,7 +146,7 @@
     background: var(--c);
   }
 
-  .style-0 .hex {
+  .off .hex {
     background: #222a35;
   }
 
@@ -160,12 +156,12 @@
     object-fit: contain;
   }
 
-  .trait:not(.style-0) .hex img {
+  .trait:not(.off) .hex img {
     filter: brightness(0);
     opacity: 0.82;
   }
 
-  .style-0 .hex img {
+  .off .hex img {
     opacity: 0.55;
   }
 
@@ -225,8 +221,8 @@
     font-weight: 700;
   }
 
-  .style-0 .count,
-  .style-0 .name {
+  .off .count,
+  .off .name {
     color: var(--muted);
   }
 

@@ -191,8 +191,7 @@
   }
 
   .aside,
-  .active-label,
-  kbd {
+  .active-label {
     color: var(--muted);
     font-family: inherit;
     font-size: var(--fs-caption);
@@ -202,12 +201,6 @@
   .active-label {
     color: #72e4d4;
     font-weight: 600;
-  }
-
-  kbd {
-    padding: 0 5px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
   }
 
   .faces {

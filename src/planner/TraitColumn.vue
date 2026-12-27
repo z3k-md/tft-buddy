@@ -49,7 +49,7 @@
       v-for="t in tallies"
       :key="t.trait.id"
       class="row"
-      :class="[`style-${t.style}`, { pinned: pinned === t.trait.id, off: t.tier === 0 }]"
+      :class="{ pinned: pinned === t.trait.id, off: t.tier === 0 }"
       :style="{ '--c': styleVar(t.style) }"
       :aria-label="`${t.trait.name} ${label(t)}`"
       @pointerenter="enter(t, $event)"

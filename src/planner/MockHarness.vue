@@ -103,7 +103,7 @@
       <div class="game-hud">
         <div v-for="n in 5" :key="n" class="fake-card" aria-hidden="true" />
       </div>
-      <div v-if="panelOpen" class="frame panel-frame" :style="panelFit">
+      <div v-if="panelOpen" class="frame" :style="panelFit">
         <PlannerView :bridge="bridge" :stats="stats" />
       </div>
       <div v-else class="closed">Panel closed · <kbd>Ctrl+H</kbd></div>

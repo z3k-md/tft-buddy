@@ -51,7 +51,7 @@
   <div class="shop-marks" aria-hidden="true">
     <div v-for="m in shown" :key="m.index" class="mark" :style="frame(m.rect)">
       <span class="edge" />
-      <span class="flag" :class="{ maybe: m.ambiguous }">
+      <span class="flag">
         <span v-if="m.ambiguous" class="q">?</span>
         <svg v-else viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
       </span>
