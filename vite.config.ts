@@ -51,7 +51,7 @@ function consoleToFile(): Plugin {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig({
   plugins: [vue(), consoleToFile()],
 
   // `bun run vite` runs Vite under Node when Node is on PATH and under Bun when it isn't. The
@@ -68,4 +68,4 @@ export default defineConfig(async () => ({
       ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**', '**/data/**', '**/logs/**'],
     },
   },
-}));
+});
