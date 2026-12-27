@@ -376,7 +376,7 @@
     const tc = state.value?.team_code;
     if (!tc) return;
     if (tc.kind === 'refused') {
-      const missing = tc.missing.map((id) => index.value?.unit(id)?.name ?? id);
+      const missing = tc.missing.map((id) => index.value?.nameOf(id) ?? id);
       return toast(refusedText(tc.reason, missing), 'error');
     }
     try {

@@ -51,7 +51,7 @@
       <section v-for="c in carries" :key="c.unit_id">
         <div class="who">
           <Face :index="index" :id="c.unit_id" />
-          <span class="name">{{ index.unit(c.unit_id)?.name ?? c.unit_id }}</span>
+          <span class="name">{{ index.nameOf(c.unit_id) }}</span>
           <Face
             v-for="(item, i) in c.items"
             :key="i"
@@ -63,7 +63,7 @@
         </div>
         <div v-for="n in c.next" :key="n.item_id" class="next">
           <Face :index="index" :id="n.item_id" :class="{ started: n.started }" />
-          <span class="name">{{ index.item(n.item_id)?.name ?? n.item_id }}</span>
+          <span class="name">{{ index.nameOf(n.item_id) }}</span>
           <b :class="tone(n.delta)">{{ fmtDelta(n.delta) }}</b>
           <span class="muted" title="Finished builds with it">{{ fmtShare(n.used) }}</span>
         </div>

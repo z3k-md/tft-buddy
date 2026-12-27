@@ -23,7 +23,7 @@
   const input = ref<HTMLInputElement | null>(null);
 
   const trait = computed(() => props.index.trait(props.status.trait_id));
-  const name = (id: string) => props.index.unit(id)?.name ?? id;
+  const name = (id: string) => props.index.nameOf(id);
   const names = (ids: readonly string[]) => ids.map(name);
   const total = computed(() => props.status.groups.length);
   const group = computed(() =>

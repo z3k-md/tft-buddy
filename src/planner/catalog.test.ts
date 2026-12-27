@@ -44,3 +44,18 @@ describe('emblems', () => {
     expect(order).toEqual([...order].sort((a, b) => a.localeCompare(b)));
   });
 });
+
+test('anything goes by its name, and an emblem by its trait where there is little room', () => {
+  const [unit] = index.units;
+  const [{ item, trait }] = index.emblems;
+  expect([unit.id, item.id, 'gone'].map((id) => index.nameOf(id))).toEqual([
+    unit.name,
+    item.name,
+    'gone',
+  ]);
+  expect([unit.id, item.id, 'gone'].map((id) => index.shortNameOf(id))).toEqual([
+    unit.name,
+    trait.name,
+    'gone',
+  ]);
+});

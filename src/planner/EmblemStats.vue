@@ -137,7 +137,7 @@
           :key="r.unit_id"
           class="row holder"
           :class="{ thin: r.count < THIN }"
-          :title="`Add ${r.unit?.name ?? r.unit_id} to the plan`"
+          :title="`Add ${index.nameOf(r.unit_id)} to the plan`"
           @click="emit('addUnit', r.unit_id)"
         >
           <span class="name">
@@ -150,9 +150,9 @@
               @pointerleave="tips.leave()"
               ><Art
                 :src="icons.unit(r.unit_id, r.unit?.icon ?? null)"
-                :label="r.unit?.name ?? r.unit_id"
+                :label="index.nameOf(r.unit_id)"
             /></span>
-            {{ r.unit?.name ?? r.unit_id }}
+            {{ index.nameOf(r.unit_id) }}
           </span>
           <span
             class="delta"

@@ -43,11 +43,8 @@
   const ask = () => compAsk(props.comp, lineup.value, props.filter, picks.value);
   const { result, error, busy, retry } = useOpenComp(props.bridge, ask, () => props.boards, active);
 
-  const nameOf = (id: string) => props.index.unit(id)?.name ?? props.index.item(id)?.name ?? id;
-  const emblemName = (id: string) =>
-    props.index.trait(props.index.item(id)?.grants_trait ?? '')?.name ?? nameOf(id);
   const about = (id: string, n: number) =>
-    `${nameOf(id)} · ${fmtCount(n)} ranked board${n === 1 ? '' : 's'}`;
+    `${props.index.nameOf(id)} · ${fmtCount(n)} ranked board${n === 1 ? '' : 's'}`;
   const swapped = (s: { out: string; into: string }) =>
     picks.value.swap?.out === s.out && picks.value.swap.into === s.into;
   const deltaClass = (d: number | null) => (d === null ? 'none' : grade('delta', d));
@@ -73,7 +70,7 @@
           <span class="items">
             <Face v-for="(id, i) in u.item_ids" :key="i" :index="index" :id="id" />
           </span>
-          <span class="who">{{ nameOf(u.unit_id) }}</span>
+          <span class="who">{{ index.nameOf(u.unit_id) }}</span>
         </div>
       </div>
       <div class="facts">
@@ -101,7 +98,7 @@
             @click="picks = toggleEmblem(picks, e.item_id)"
           >
             <Face :index="index" :id="e.item_id" />
-            <span class="name">{{ emblemName(e.item_id) }}</span>
+            <span class="name">{{ index.shortNameOf(e.item_id) }}</span>
             <span v-for="h in e.holders" :key="h.unit_id" class="holder">
               <Face :index="index" :id="h.unit_id" />{{ fmtShare(h.share) }}
             </span>
@@ -120,7 +117,7 @@
               @click="picks = toggleAdd(picks, result!.adds, at, u.unit_id)"
             >
               <Face :index="index" :id="u.unit_id" />
-              <span class="name">{{ nameOf(u.unit_id) }}</span>
+              <span class="name">{{ index.nameOf(u.unit_id) }}</span>
               <span class="holder">{{ fmtShare(u.share) }}</span>
               <b :class="deltaClass(u.delta)">{{ deltaText(u.delta) }}</b>
             </button>
@@ -133,14 +130,14 @@
             :key="s.out + s.into"
             class="pick"
             :aria-pressed="swapped(s)"
-            :aria-label="`${nameOf(s.into)} for ${nameOf(s.out)}`"
+            :aria-label="`${index.nameOf(s.into)} for ${index.nameOf(s.out)}`"
             :title="about(s.into, s.games)"
             @click="picks = toggleSwap(picks, s)"
           >
             <Face :index="index" :id="s.out" />
             <span class="muted" aria-hidden="true">→</span>
             <Face :index="index" :id="s.into" />
-            <span class="name">{{ nameOf(s.into) }}</span>
+            <span class="name">{{ index.nameOf(s.into) }}</span>
             <b :class="deltaClass(s.delta)">{{ deltaText(s.delta) }}</b>
           </button>
         </section>

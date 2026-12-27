@@ -53,7 +53,6 @@
     const whole = held.value.filter((id) => props.index.item(id)?.kind !== 'component');
     return whole.length <= 4 && held.value.length <= 6;
   });
-  const nameOf = (id: string) => props.index.unit(id)?.name ?? props.index.item(id)?.name ?? id;
 
   const active = ref(true);
   onActivated(() => (active.value = true));
@@ -130,11 +129,11 @@
         v-for="(id, i) in held"
         :key="i"
         class="chip"
-        :aria-label="`Remove ${nameOf(id)}`"
+        :aria-label="`Remove ${index.nameOf(id)}`"
         @click="removeAt(i)"
       >
         <Face :index="index" :id="id" />
-        <span v-if="named && index.item(id)?.kind !== 'component'">{{ nameOf(id) }}</span>
+        <span v-if="named && index.item(id)?.kind !== 'component'">{{ index.nameOf(id) }}</span>
         <span class="x" aria-hidden="true">×</span>
       </button>
       <button class="clear" :disabled="!held.length" @click="change([])">Clear</button>
@@ -156,7 +155,7 @@
         <b>No comp holds all of this</b>
         <button v-for="d in result.drops" :key="d.id" @click="release(d.id)">
           <Face :index="index" :id="d.id" />
-          <span>Without {{ nameOf(d.id) }}</span>
+          <span>Without {{ index.nameOf(d.id) }}</span>
           <span class="muted"
             >{{ fmtCount(d.boards) }} {{ d.boards === 1 ? 'board' : 'boards' }}</span
           >

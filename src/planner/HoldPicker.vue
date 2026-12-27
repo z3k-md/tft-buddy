@@ -34,11 +34,6 @@
     const loose = props.held.filter((id) => props.index.item(id)?.kind === 'component');
     return new Set(props.index.catalog.items.filter((i) => craftable(i, loose)).map((i) => i.id));
   });
-  function name(id: string) {
-    const item = props.index.item(id);
-    const trait = item?.grants_trait ? props.index.trait(item.grants_trait) : null;
-    return trait?.name ?? item?.name ?? props.index.unit(id)?.name ?? id;
-  }
 
   const search = computed(() => new HoldSearch(props.index));
   const found = computed(() => search.value.search(props.query));
@@ -79,7 +74,7 @@
         @contextmenu.prevent="emit('release', id)"
       >
         <Face :index="index" :id="id" />
-        <span class="name">{{ index.unit(id)?.name ?? index.item(id)?.name }}</span>
+        <span class="name">{{ index.nameOf(id) }}</span>
         <span class="kind">{{ kind(id) }}</span>
       </button>
       <p v-if="!found.length" class="none">No matches</p>
@@ -99,13 +94,13 @@
               :key="id"
               class="tile"
               :class="{ held: counts.has(id), ready: ready.has(id) }"
-              :aria-label="`Hold ${name(id)}`"
+              :aria-label="`Hold ${index.shortNameOf(id)}`"
               @click="hold(id)"
               @contextmenu.prevent="emit('release', id)"
             >
               <Face :index="index" :id="id" />
               <span v-if="(counts.get(id) ?? 0) > 1" class="count">{{ counts.get(id) }}</span>
-              <span v-if="tab === 'Emblems'" class="name">{{ name(id) }}</span>
+              <span v-if="tab === 'Emblems'" class="name">{{ index.shortNameOf(id) }}</span>
             </button>
           </div>
         </template>

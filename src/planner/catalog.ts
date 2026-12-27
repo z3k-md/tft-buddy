@@ -102,6 +102,16 @@ export class CatalogIndex {
     return this.itemById.get(id);
   }
 
+  /** A champion's or an item's name; the id itself for one the catalog doesn't know. */
+  nameOf(id: string): string {
+    return this.unit(id)?.name ?? this.item(id)?.name ?? id;
+  }
+
+  /** The same, but an emblem goes by its trait's name alone. */
+  shortNameOf(id: string): string {
+    return this.trait(this.item(id)?.grants_trait ?? '')?.name ?? this.nameOf(id);
+  }
+
   /** Whether a plan can add one to this trait. */
   hasEmblem(traitId: string): boolean {
     return this.emblemTraits.some((t) => t.id === traitId);
