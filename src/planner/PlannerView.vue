@@ -35,6 +35,8 @@
   import ItemStrip from './ItemStrip.vue';
   import EmblemStats from './EmblemStats.vue';
   import Glyph from './Glyph.vue';
+  import { followSelected, type Selected } from './board';
+  import { importText, refusedText, snapshotText } from './messages';
   import { pickLineup, planWith, type useStats } from './stats';
   import type { PlannerBridge } from './bridge';
   import { looksLikeTeamCode } from './search';
@@ -231,24 +233,15 @@
     focusSearch();
   }
 
-  /** The champion clicked on the board for the item strip: its plan index, id and hex, so an
-   * edit before it in the plan (or a move) keeps the same copy selected. */
-  const selected = ref<{ i: number; id: string; hex: Hex | null } | null>(null);
+  /** The champion clicked on the board for the item strip. */
+  const selected = ref<Selected | null>(null);
   function select(i: number) {
     if (!statsPack.value) return;
     const u = units.value[i];
     selected.value = !u || selected.value?.i === i ? null : { i, id: u.unit_id, hex: u.hex };
   }
   watch(units, (us) => {
-    const s = selected.value;
-    if (!s) return;
-    const at = (h: Hex | null) => (u: (typeof us)[number]) =>
-      u.unit_id === s.id && !!h && !!u.hex && u.hex.row === h.row && u.hex.col === h.col;
-    // The same copy where it stood, else the same index (it moved), else any copy.
-    let i = us.findIndex(at(s.hex));
-    if (i < 0 && us[s.i]?.unit_id === s.id) i = s.i;
-    if (i < 0) i = us.findIndex((u) => u.unit_id === s.id);
-    selected.value = i < 0 ? null : { i, id: s.id, hex: us[i].hex };
+    if (selected.value) selected.value = followSelected(us, selected.value);
   });
   // Another plan starts with nothing clicked.
   watch(
@@ -382,12 +375,8 @@
     const tc = state.value?.team_code;
     if (!tc) return;
     if (tc.kind === 'refused') {
-      const why = {
-        empty: 'Add units to get a team code',
-        too_many: 'A team code holds 10 different units',
-        no_id: `No team-code id for ${tc.missing.map((id) => index.value?.unit(id)?.name ?? id).join(', ')}`,
-      }[tc.reason];
-      return toast(why, 'error');
+      const missing = tc.missing.map((id) => index.value?.unit(id)?.name ?? id);
+      return toast(refusedText(tc.reason, missing), 'error');
     }
     try {
       await navigator.clipboard.writeText(tc.code);
@@ -408,27 +397,15 @@
     const out = await snapshot();
     clearTimeout(slow);
     taking = reading.value = false;
-    if (out) {
-      const parts = [`Copied ${out.added} ${out.added === 1 ? 'unit' : 'units'}`];
-      if (out.round) parts[0] += ` from ${out.round}`;
-      if (out.unread) parts.push(`${out.unread} couldn’t be read`);
-      if (out.extra)
-        parts.push(`${out.extra} extra ${out.extra === 1 ? 'copy' : 'copies'} left out`);
-      if (out.changing) parts.push('board was still changing');
-      toast(parts.join(' · '), out.unread || out.changing ? 'info' : 'ok');
-    }
+    if (out) toast(snapshotText(out), out.unread || out.changing ? 'info' : 'ok');
     focusSearch();
   }
 
   async function importCode(text: string) {
     const out = await edit({ kind: 'import', code: text, name: null });
     if (out?.report?.kind !== 'import') return;
-    const r = out.report;
     returnToBoard();
-    const parts = [`Imported ${r.added.length} ${r.added.length === 1 ? 'unit' : 'units'}`];
-    if (r.unknown_ids.length) parts.push(`${r.unknown_ids.length} unknown skipped`);
-    if (r.set === 'None') parts.push('PBE code');
-    toast(parts.join(' · '), 'ok');
+    toast(importText(out.report), 'ok');
   }
 
   // -------------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import catalog from '../../crates/planner/tests/fixtures/catalog.json';
 import {
   aimRosterDrop,
   followDrag,
+  followSelected,
   fits,
   geometry,
   hexAt,
@@ -185,5 +186,25 @@ describe('following a drag', () => {
     ];
     expect(followDrag([a('flute')], summons, true, 'flute')).toBe(1);
     expect(followDrag([], summons.slice(0, 1), true, 'flute')).toBe(-1);
+  });
+});
+
+describe('following the selected unit', () => {
+  const jinx = { i: 1, id: 'jinx', hex: { row: 2, col: 3 } };
+
+  test('the copy where it stood, whatever its index is now', () => {
+    const units = [at('jinx', 0, 0), at('lux', 1, 1), at('jinx', 2, 3)];
+    expect(followSelected(units, jinx)).toEqual({ ...jinx, i: 2 });
+  });
+
+  test('moved: the copy at its index, on its new hex', () => {
+    const units = [at('jinx', 0, 0), at('jinx', 1, 1)];
+    expect(followSelected(units, jinx)).toEqual({ i: 1, id: 'jinx', hex: { row: 1, col: 1 } });
+  });
+
+  test('else any copy, and none once the champion is gone', () => {
+    const units = [at('jinx', 0, 0), at('lux', 2, 3)];
+    expect(followSelected(units, jinx)).toEqual({ i: 0, id: 'jinx', hex: { row: 0, col: 0 } });
+    expect(followSelected([at('lux', 2, 3)], jinx)).toBeNull();
   });
 });
