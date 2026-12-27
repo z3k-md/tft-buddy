@@ -6,6 +6,7 @@
   import { nextTick, ref } from 'vue';
   import { MAX_NAME_CHARS, type BoardSeen } from './types';
   import Glyph from './Glyph.vue';
+  import { renamed } from './plans';
   import { CTRL } from '../platform';
 
   const props = defineProps<{
@@ -48,8 +49,8 @@
   function finish(save: boolean, entered = false) {
     if (!editing.value) return;
     editing.value = false;
-    const name = draft.value.trim();
-    if (save && name && (name !== props.name || (entered && !props.saved))) emit('rename', name);
+    const name = save && renamed(props, draft.value, entered);
+    if (name) emit('rename', name);
     emit('done');
   }
 </script>

@@ -22,6 +22,17 @@ export function planWith(
   return same.find((p) => p.id === activeId) ?? same.find((p) => p.saved) ?? same[0];
 }
 
+/** The name a finished rename saves, trimmed; null when it changes nothing. Enter (`entered`) alone
+ * saves an unsaved plan under the name it has. */
+export function renamed(
+  plan: Pick<PlanSummary, 'name' | 'saved'>,
+  draft: string,
+  entered: boolean
+): string | null {
+  const name = draft.trim();
+  return name && (name !== plan.name || (entered && !plan.saved)) ? name : null;
+}
+
 /** One plan per board, the one `planWith` picks, among the saved ones and among the others. */
 export function distinctPlans(plans: readonly PlanSummary[], activeId: string): PlanSummary[] {
   return plans.filter((p) => {

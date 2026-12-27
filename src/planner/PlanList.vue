@@ -4,7 +4,7 @@
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue';
   import Art from './Art.vue';
   import { costVar, type CatalogIndex } from './catalog';
-  import { planFaces } from './plans';
+  import { planFaces, renamed } from './plans';
   import { MAX_NAME_CHARS, type PlanSummary } from './types';
   import { useIcons } from '../art';
 
@@ -60,8 +60,8 @@
   function finish(p: PlanSummary, save: boolean, entered = false) {
     if (editing.value !== p.id) return;
     editing.value = null;
-    const name = draft.value.trim();
-    if (save && name && (name !== p.name || (entered && !p.saved))) emit('rename', p.id, name);
+    const name = save && renamed(p, draft.value, entered);
+    if (name) emit('rename', p.id, name);
     emit('done');
   }
 

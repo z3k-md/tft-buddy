@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { findPlans, planFaces, planWith } from './plans';
+import { findPlans, planFaces, planWith, renamed } from './plans';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { PlanSummary } from './types';
 
@@ -53,4 +53,14 @@ test("a row shows ten champions, the plan's dearest, and counts the rest", () =>
   expect(faces.map((u) => u.cost)).toEqual(dear.map((u) => u.cost));
   expect(more).toBe(1);
   expect(planFaces(index, plan('b', cheap.id)).more).toBeLessThan(1);
+});
+
+test('a rename saves a new name; Enter alone saves an unsaved plan as it is', () => {
+  const kept = { name: 'Jazz', saved: true };
+  const draft = { name: 'Jazz', saved: false };
+  expect(renamed(kept, ' Jazz 2 ', false)).toBe('Jazz 2');
+  expect(renamed(kept, 'Jazz', true)).toBeNull();
+  expect(renamed(draft, 'Jazz', true)).toBe('Jazz');
+  expect(renamed(draft, 'Jazz', false)).toBeNull();
+  expect(renamed(draft, '  ', true)).toBeNull();
 });
