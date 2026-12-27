@@ -14,11 +14,12 @@
   import Lock from './Lock.vue';
   import type { TraitTally } from './tally';
   import TraitIcon from './TraitIcon.vue';
-  import { byCostThenName, costVar, type CatalogIndex } from './catalog';
+  import { costVar, type CatalogIndex } from './catalog';
   import type { CatalogTrait, CatalogUnit, RosterGroup } from './types';
   import type { Hex } from './types';
   import { MAX_COPIES } from './types';
   import { useIcons } from '../art';
+  import { reached, rosterSections, sharedNames, traitOrder } from './roster';
   import { rosterDrag } from './rosterDrag';
   import { tips, type TipTarget } from './tips';
   import { useMoreBelow } from './useMoreBelow';
@@ -74,90 +75,22 @@
         ]
   );
 
-  interface Section {
-    key: string;
-    label: string;
-    /** A cost section: its header is a coin and the cost, as the game's planner shows it. */
-    cost?: number;
-    trait?: CatalogTrait;
-    have?: number;
-    units: CatalogUnit[];
-  }
-
-  /** A trait's section: its units by cost, then name. */
-  const traitSection = (t: CatalogTrait): Section => ({
-    key: t.id,
-    label: t.name,
-    trait: t,
-    have: props.byTrait.get(t.id)?.count ?? 0,
-    units: props.units.filter((u) => u.traits.includes(t.id)).sort(byCostThenName),
-  });
-
-  /** The roster in its groups. */
-  const sections = computed<Section[]>(() => {
-    const all = props.units;
-    if (props.group === 'name') {
-      return [
-        { key: 'all', label: '', units: [...all].sort((a, b) => a.name.localeCompare(b.name)) },
-      ];
-    }
-    if (props.group !== 'cost') {
-      // Traits in the frozen order (see traitOrder). Single-unit traits would be a section per
-      // unit: they're left out.
-      const rank = new Map(traitOrder.value.map((id, i) => [id, i]));
-      const kind = props.group === 'origin' || props.group === 'class' ? props.group : null;
-      const shared: Section[] = props.index
-        .shared(kind)
-        .map(traitSection)
-        .filter((s) => s.units.length)
-        .sort((a, b) => (rank.get(a.key) ?? 1e9) - (rank.get(b.key) ?? 1e9));
-      // Units with only single-unit traits would otherwise be missing: they close the list.
-      const grouped = new Set(shared.flatMap((s) => s.units.map((u) => u.id)));
-      const rest = all.filter((u) => !grouped.has(u.id)).sort(byCostThenName);
-      return rest.length ? [...shared, { key: 'other', label: 'Other', units: rest }] : shared;
-    }
-    return byCost.value.map(([cost, units]) => ({
-      key: String(cost),
-      label: `${cost} cost`,
-      cost,
-      units: [...units].sort((a, b) => a.name.localeCompare(b.name)),
-    }));
-  });
-
-  /** Trait group order: the plan's traits first (most units first), then the rest by name. Worked
-   * out when the roster appears, the grouping changes or another plan loads, not as units are
-   * added, so the sections hold still while the player clicks champions in. */
-  const traitOrder = ref<string[]>([]);
-  function freezeOrder() {
-    traitOrder.value = props.index.traits
-      .map((t) => ({ id: t.id, name: t.name, have: props.byTrait.get(t.id)?.count ?? 0 }))
-      .sort((a, b) => b.have - a.have || a.name.localeCompare(b.name))
-      .map((t) => t.id);
-  }
-  watch(() => [props.group, props.planId, props.mode === 'roster'] as const, freezeOrder, {
-    immediate: true,
-  });
-
-  /** The breakpoint the plan has reached in a trait (breakpoints ascend): its index, or -1. */
-  function reached(t: CatalogTrait, have: number) {
-    return t.breakpoints.filter((b) => have >= b).length - 1;
-  }
-
-  /** Base names two units share (the Akalis): their tiles show the full name. */
-  const twins = computed(() => {
-    const seen = new Set<string>();
-    const twice = new Set<string>();
-    for (const u of props.index.units) (seen.has(u.base_name) ? twice : seen).add(u.base_name);
-    return twice;
-  });
+  /** The trait groups' order, worked out when the roster appears, the grouping changes or another
+   * plan loads, not as units are added, so the sections hold still while the player clicks
+   * champions in. */
+  const order = ref<string[]>([]);
+  watch(
+    () => [props.group, props.planId, props.mode === 'roster'] as const,
+    () => (order.value = traitOrder(props.index, props.byTrait)),
+    { immediate: true }
+  );
+  const sections = computed(() =>
+    rosterSections(props.index, props.units, props.group, props.byTrait, order.value)
+  );
+  const twins = computed(() => sharedNames(props.index.units));
 
   const icons = useIcons();
   const list = ref<HTMLElement | null>(null);
-  const byCost = computed(() => {
-    const groups = new Map<number, CatalogUnit[]>();
-    for (const u of props.units) groups.set(u.cost, [...(groups.get(u.cost) ?? []), u]);
-    return [...groups].sort((a, b) => a[0] - b[0]);
-  });
 
   /** A unit's trait icons for its tile's strip, in its trait order. */
   function traitIcons(u: CatalogUnit) {
