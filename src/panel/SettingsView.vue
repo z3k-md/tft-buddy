@@ -15,11 +15,12 @@
   import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../planner/Glyph.vue';
-  import { ago, statsLine, useNow } from '../planner/stats';
+  import { useNow } from '../planner/stats';
   import type { StatsOverview } from '../planner/types';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
   import SettingSwitch from './SettingSwitch.vue';
+  import { readText, statsText } from './settingsText';
 
   const props = defineProps<{
     /** The app's status, once a second; null until the first. */
@@ -38,22 +39,8 @@
   const field = (e: Event) => e.target as HTMLInputElement;
 
   const clock = useNow();
-  const statsText = computed(() => {
-    const o = props.stats;
-    if (!o || o.status.kind === 'off') return null;
-    const now = clock.value;
-    const kept = o.pack ? `; showing the stats from ${ago(o.fetched_ms ?? now, now)}` : '';
-    switch (o.status.kind) {
-      case 'loading':
-        return o.pack ? `${statsLine(o.pack, o.fetched_ms, now)} · checking for newer` : 'Loading…';
-      case 'ready':
-        return o.pack ? statsLine(o.pack, o.fetched_ms, now) : null;
-      case 'error':
-        return `Couldn't refresh (${o.status.message})${kept}`;
-      case 'other_set':
-        return `The server only has stats for Set ${o.status.set}`;
-    }
-  });
+  const serverText = computed(() => statsText(props.stats, clock.value));
+  const read = computed(() => readText(props.status));
 
   onMounted(async () => {
     if (!HAS_BACKEND) return;
@@ -153,16 +140,6 @@
     await save((s) => (s.server.server_url = url));
     naming.value = false;
   }
-
-  /** How the shop read is going, and whether shops are being read. */
-  const read = computed(() => {
-    const s = props.status;
-    if (!s) return { live: false, text: 'Starting…' };
-    if (!s.game) return { live: false, text: 'TFT isn’t open' };
-    if (!s.capturing) return { live: false, text: 'Starting capture…' };
-    const ms = s.read_ms == null ? '' : ` · ${s.read_ms.toFixed(0)} ms`;
-    return { live: true, text: `${s.read_fps.toFixed(1)}/s${ms}` };
-  });
 </script>
 
 <template>
@@ -280,7 +257,7 @@
               spellcheck="false"
               @change="nameServer(field($event).value)"
             />
-            <p v-if="statsText" class="meta">{{ statsText }}</p>
+            <p v-if="serverText" class="meta">{{ serverText }}</p>
           </div>
         </details>
 

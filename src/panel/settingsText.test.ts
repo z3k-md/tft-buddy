@@ -1,0 +1,51 @@
+// `bun test`. Settings' status lines, word for word.
+import { expect, test } from 'bun:test';
+import statuses from '../../src-tauri/tests/fixtures/statuses.json';
+import type { Status } from '../api';
+import type { OverviewPack, StatsStatus } from '../planner/types';
+import { readText, statsText } from './settingsText';
+
+const NOW = 100 * 60_000;
+const pack: OverviewPack = {
+  set: 19,
+  patch: '19.2',
+  platform: 'NA1',
+  lobby_floor_score: 2000,
+  sampled_boards: 1234,
+  comps: [],
+  items: [],
+  emblems: [],
+  explorer_boards: null,
+};
+const LINE = 'Patch 19.2 · NA · Emerald+ · 1,234 boards · 5 min ago';
+const said = (status: StatsStatus, kept: OverviewPack | null) =>
+  statsText({ status, pack: kept, fetched_ms: kept && NOW - 5 * 60_000 }, NOW);
+
+test('the stats line says how the pack stands', () => {
+  expect(statsText(null, NOW)).toBeNull();
+  expect(said({ kind: 'off' }, pack)).toBeNull();
+  expect(said({ kind: 'loading' }, null)).toBe('Loading…');
+  expect(said({ kind: 'loading' }, pack)).toBe(`${LINE} · checking for newer`);
+  expect(said({ kind: 'ready' }, pack)).toBe(LINE);
+  expect(said({ kind: 'ready' }, null)).toBeNull();
+  expect(said({ kind: 'error', message: 'timed out' }, null)).toBe("Couldn't refresh (timed out)");
+  expect(said({ kind: 'error', message: 'timed out' }, pack)).toBe(
+    "Couldn't refresh (timed out); showing the stats from 5 min ago"
+  );
+  expect(said({ kind: 'other_set', set: 18 }, null)).toBe('The server only has stats for Set 18');
+});
+
+test('the shop read says what it waits for, then how fast it goes', () => {
+  const s: Status = {
+    ...(statuses[0] as Status),
+    game: {},
+    capturing: true,
+    read_fps: 11.96,
+    read_ms: 7.6,
+  };
+  expect(readText(null)).toEqual({ live: false, text: 'Starting…' });
+  expect(readText({ ...s, game: null }).text).toBe('TFT isn’t open');
+  expect(readText({ ...s, capturing: false })).toEqual({ live: false, text: 'Starting capture…' });
+  expect(readText(s)).toEqual({ live: true, text: '12.0/s · 8 ms' });
+  expect(readText({ ...s, read_ms: null }).text).toBe('12.0/s');
+});

@@ -1,0 +1,33 @@
+// What Settings says about the shop read and the stats server.
+import type { Status } from '../api';
+import { ago, statsLine } from '../planner/stats';
+import type { StatsOverview } from '../planner/types';
+
+/** How the stats pack stands; null with nothing to say. */
+export function statsText(stats: StatsOverview | null, now: number): string | null {
+  if (!stats) return null;
+  const { status, pack, fetched_ms } = stats;
+  switch (status.kind) {
+    case 'off':
+      return null;
+    case 'loading':
+      return pack ? `${statsLine(pack, fetched_ms, now)} · checking for newer` : 'Loading…';
+    case 'ready':
+      return pack ? statsLine(pack, fetched_ms, now) : null;
+    case 'error': {
+      const kept = pack ? `; showing the stats from ${ago(fetched_ms ?? now, now)}` : '';
+      return `Couldn't refresh (${status.message})${kept}`;
+    }
+    case 'other_set':
+      return `The server only has stats for Set ${status.set}`;
+  }
+}
+
+/** How the shop read is going, and whether shops are being read. */
+export function readText(s: Status | null): { live: boolean; text: string } {
+  if (!s) return { live: false, text: 'Starting…' };
+  if (!s.game) return { live: false, text: 'TFT isn’t open' };
+  if (!s.capturing) return { live: false, text: 'Starting capture…' };
+  const ms = s.read_ms == null ? '' : ` · ${s.read_ms.toFixed(0)} ms`;
+  return { live: true, text: `${s.read_fps.toFixed(1)}/s${ms}` };
+}
