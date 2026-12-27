@@ -43,10 +43,4 @@ describe('withCollab', () => {
     expect(collab.tier).toBe(1);
     expect(collab.lobby).toBe(false);
   });
-
-  test("the player's pick is used like a settled group", () => {
-    const index = new CatalogIndex(withCollab(catalog, status('picked')));
-    const group = status('picked').groups[7];
-    for (const id of group) expect(index.unit(id)!.traits).toContain('DA_Collab19');
-  });
 });

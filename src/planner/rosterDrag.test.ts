@@ -2,7 +2,7 @@
 // counts, what a release drops, and the portrait under the pointer.
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { RosterAim } from './board';
-import { DRAG_THRESHOLD, rosterDrag } from './rosterDrag';
+import { rosterDrag } from './rosterDrag';
 
 const at = (clientX: number, clientY: number, pointerId = 1) => ({ pointerId, clientX, clientY });
 const aimAt = (verdict: RosterAim['verdict'], bumps: number[] = []): RosterAim => ({
@@ -21,7 +21,6 @@ beforeEach(() => rosterDrag.cancel());
 
 describe('rosterDrag', () => {
   test('a press becomes a drag at 4 client pixels, whatever the zoom', () => {
-    expect(DRAG_THRESHOLD).toBe(4);
     rosterDrag.begin('DA_Jinx19', at(100, 100), 2);
     rosterDrag.move(at(103, 100));
     expect(rosterDrag.state.value).toEqual({

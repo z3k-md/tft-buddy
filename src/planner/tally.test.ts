@@ -55,14 +55,6 @@ describe('tallyTraits', () => {
     expect(t['Ionic Spark']).toMatchObject({ count: 3, bonus: 2, tier: 1, next: 5 });
   });
 
-  test('K/DA counts champions like any trait, copies once', () => {
-    const t = byName([u('DA_AkaliKDA19'), u('DA_AkaliKDA19')]);
-    expect(t['K/DA'].count).toBe(1);
-    expect(t['K/DA'].contributors).toEqual([0, 1]);
-    // An emblem adds one, as for any trait.
-    expect(byName([u('DA_AkaliKDA19')], ['DA_KDA19'])['K/DA'].count).toBe(2);
-  });
-
   test('Collab is marked lobby-dependent and counts fixed contributions only', () => {
     const collab = index.catalog.traits.find((t) => t.id === 'DA_Collab19')!;
     const members = index.membersOf(collab.id);

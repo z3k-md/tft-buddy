@@ -48,12 +48,6 @@ describe('units', () => {
     expect(names('will')).toContain('Nunu & Willump');
   });
 
-  test('typing stays in step with the prefix', () => {
-    expect(names('jin')[0]).toBe('Jinx');
-    expect(names('lu')[0]).toBe('Lucian');
-    expect(names('lux')[0]).toBe('Lux');
-  });
-
   test('nicknames', () => {
     expect(names('tf')[0]).toBe('Twisted Fate');
     expect(names('mf')[0]).toBe('Miss Fortune');

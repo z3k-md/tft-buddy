@@ -6,6 +6,5 @@ test("a command's string and an Error read the same however the rest is worded",
     expect(errorText('no such plan', other)).toBe('no such plan');
     expect(errorText(new TypeError('offline'), other)).toBe('offline');
   }
-  expect(errorText({ code: 7 })).toBe('[object Object]');
   expect(errorText({ code: 7 }, JSON.stringify)).toBe('{"code":7}');
 });

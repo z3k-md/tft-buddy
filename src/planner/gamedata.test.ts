@@ -96,11 +96,9 @@ describe('the Set 19 game text', () => {
     const live = new GameText(bundled as unknown as GameData);
     for (const t of (bundled as unknown as GameData).traits) {
       const tip = live.trait(t.id)!;
-      const all = [tip.desc, ...tip.effects.map((e) => e.text)].map(plain).join('\n');
-      expect({ id: t.id, unfilled: all.includes('?') && !/\w\?/.test(all) }).toEqual({
-        id: t.id,
-        unfilled: false,
-      });
+      const all = [tip.desc, ...tip.effects.map((e) => e.text), tip.post].map(plain).join('\n');
+      // A value the renderer can't fill prints as a "?" of its own; one after a word is a question.
+      expect({ id: t.id, unfilled: /(?<!\w)\?/.test(all) }).toEqual({ id: t.id, unfilled: false });
     }
   });
 

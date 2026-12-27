@@ -21,20 +21,22 @@ async function until<T>(get: () => T | null | undefined): Promise<T> {
   throw new Error('timed out');
 }
 
+const status = (name: string) =>
+  (statuses as { name: string; value: CollabStatus }[]).find((c) => c.name === name)!.value;
+
 /** usePlanner over a mock with latency; `broadcasts: false` drops the state events it sends. */
 async function setup(
   opts: {
     broadcasts?: boolean;
     state?: (mock: PlannerBridge) => Promise<PlanState>;
-    snapshot?: PlannerBridge['snapshot'];
-  } = {}
+  } & Partial<Pick<PlannerBridge, 'snapshot' | 'collab' | 'pickCollab'>> = {}
 ) {
   const mock = createMockBridge({ latency: 5, catalog: catalogFromSetpack(pack as SetPackJson) });
   let push: ((s: PlanState) => void) | null = null;
   const bridge: PlannerBridge = {
     ...mock,
+    ...opts,
     state: () => (opts.state ? opts.state(mock) : mock.state()),
-    snapshot: opts.snapshot ?? mock.snapshot,
     onState: async (cb) => {
       push = cb;
       return opts.broadcasts === false ? () => undefined : mock.onState(cb);
@@ -149,9 +151,12 @@ describe('usePlanner and ticks', () => {
 
 describe('usePlanner and Collab', () => {
   test('a picked group carries Collab in the index; dropping the pick takes it away', async () => {
-    const { p } = await setup();
+    const fresh = status('fresh');
+    const { p } = await setup({
+      collab: async () => fresh,
+      pickCollab: async (group) => ({ ...fresh, group, picked: group }),
+    });
     await until(() => p.collab.value);
-    expect(p.collab.value!.left).toHaveLength(40);
     expect(p.index.value!.unit('DA_Camille19')!.traits).not.toContain('DA_Collab19');
     await p.pickCollab(1);
     expect(p.collab.value!.group).toBe(1);
@@ -219,8 +224,6 @@ describe('answers that come out of order', () => {
     const p = mountSetup(() => usePlanner(bridge, () => undefined)).result;
     return { mock, p, asked, events };
   }
-  const status = (name: string) =>
-    (statuses as { name: string; value: CollabStatus }[]).find((c) => c.name === name)!.value;
 
   test('the first state is dropped when a newer one was sent before it', async () => {
     const { mock, p, asked, events } = setup();

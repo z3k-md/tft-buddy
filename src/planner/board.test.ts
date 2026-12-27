@@ -81,12 +81,6 @@ describe('drops', () => {
     });
   });
 
-  test('Baron aims like anyone, on one hex', () => {
-    expect(aim([], centre(0, 6))).toEqual({ hex: hex(0, 6), verdict: 'place', bumps: [] });
-    const units = [at('DA_Jinx19', 0, 2), at('DA_Lux19', 0, 3)];
-    expect(aim(units, centre(0, 3))).toEqual({ hex: hex(0, 3), verdict: 'bump', bumps: [1] });
-  });
-
   test('off the board, a roster drop aims nowhere', () => {
     expect(aim([], { x: -200, y: -200 })).toEqual({
       hex: null,

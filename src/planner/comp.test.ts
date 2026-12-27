@@ -1,7 +1,7 @@
 // `bun test`. A comp opened up in the Meta list: the emblem filter, the picks, and what Add makes.
 import { expect, test } from 'bun:test';
 import { effectScope, nextTick, ref } from 'vue';
-import setpack from '../../data/setpack.json';
+import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import pack from '../../crates/link/tests/fixtures/stats.json';
 import { pending, settled } from '../testing';

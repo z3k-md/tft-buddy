@@ -26,7 +26,6 @@ import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import {
   ago,
-  byConfidence,
   compMatches,
   findPlans,
   fmtDelta,
@@ -227,22 +226,16 @@ test('comps are found by nicknames and without punctuation, as champions are', (
   expect(compMatches(plan('Trickshot Flex', 'Kayle'), 'tf', index)).toBe(false);
 });
 
-test('rows rank on delta plus noise: a solid row tops a thin one with a bigger delta', () => {
-  const rows = byConfidence([
-    { key: 'thin', count: 40, delta: -0.6 },
-    { key: 'solid', count: 3000, delta: -0.3 },
-  ]);
-  expect(rows.map((r) => r.key)).toEqual(['solid', 'thin']);
-});
-
-test('emblem rows rank as builds do: tiny rows dropped, thin ones after the solid ones', () => {
+test('rows rank on delta plus noise: tiny ones dropped, thin ones after the solid ones', () => {
   const rows = rankRows([
     { key: 'tiny', count: 3, delta: -2 },
     { key: 'thin', count: 25, delta: -1 },
-    { key: 'solid', count: 1000, delta: -0.4 },
+    // A bigger delta, but on few enough boards that it may be luck.
+    { key: 'few', count: 100, delta: -0.45 },
+    { key: 'solid', count: 3000, delta: -0.4 },
     { key: 'worse', count: 800, delta: 0.1 },
   ]);
-  expect(rows.map((r) => r.key)).toEqual(['solid', 'worse', 'thin']);
+  expect(rows.map((r) => r.key)).toEqual(['solid', 'few', 'worse', 'thin']);
 });
 
 test('the overview is asked for again on each event, and an older answer never replaces a newer one', async () => {

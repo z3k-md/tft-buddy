@@ -33,9 +33,8 @@ test('finds it by what players call it', () => {
     tf: 'Twisted Fate',
     mf: 'Miss Fortune',
   };
-  const known = new Set([...index.catalog.items, ...index.units].map((x) => x.name));
   for (const [short, name] of Object.entries(called))
-    if (known.has(name)) expect([short, top(short)]).toEqual([short, name]);
+    expect([short, top(short)]).toEqual([short, name]);
 });
 
 test("a radiant goes by its item's short name, after it", () => {

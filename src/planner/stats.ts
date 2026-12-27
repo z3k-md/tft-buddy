@@ -37,7 +37,7 @@ export const THIN = 100;
 const noise = (n: number) => PLACEMENT_SD / Math.sqrt(Math.max(1, n));
 
 /** Best first by delta plus its noise, so a big delta on few boards doesn't top a solid one. */
-export function byConfidence<T extends { delta: number; count: number }>(rows: readonly T[]): T[] {
+function byConfidence<T extends { delta: number; count: number }>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => a.delta + noise(a.count) - (b.delta + noise(b.count)));
 }
 
