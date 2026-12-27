@@ -6,7 +6,8 @@
   import type { PlannerBridge } from './bridge';
   import { filterComps, useEmblemSplit, type CompBoard, type EmblemFilter } from './comp';
   import type { PlanSummary, StatsComp, StatsOverview } from './types';
-  import { findComps, findPlans, sortComps, statsLine, useNow, type CompSort } from './stats';
+  import { findPlans } from './plans';
+  import { findComps, sortComps, statsLine, useNow, type CompSort } from './stats';
   import PlanList from './PlanList.vue';
   import MetaList from './MetaList.vue';
   import { tips } from './tips';

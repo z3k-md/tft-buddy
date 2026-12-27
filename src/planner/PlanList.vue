@@ -4,7 +4,7 @@
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue';
   import Art from './Art.vue';
   import { costVar, type CatalogIndex } from './catalog';
-  import { planFaces } from './stats';
+  import { planFaces } from './plans';
   import { MAX_NAME_CHARS, type PlanSummary } from './types';
   import { useIcons } from '../art';
 

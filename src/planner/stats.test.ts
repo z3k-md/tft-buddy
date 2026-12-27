@@ -27,13 +27,11 @@ import { catalogFromSetpack, type SetPackJson } from './setpack';
 import {
   ago,
   compMatches,
-  findPlans,
   fmtDelta,
   grade,
   lineupUnits,
   lobbyLabel,
   pickLineup,
-  planWith,
   preferredBuild,
   rankRows,
   sortComps,
@@ -123,44 +121,6 @@ test('a board lists its units by cost then name, however the pack orders them', 
   ]);
   const reversed = lineupUnits(index, [...board].reverse(), []);
   expect(reversed.map((u) => u.id)).toEqual(units.map((u) => u.id));
-});
-
-test('saved plans: the active one first, each board once, never an empty one', () => {
-  const plan = (id: string, ...unit_ids: string[]): PlanSummary => ({
-    id,
-    name: id,
-    source: 'mine',
-    saved: true,
-    updated_ms: 0,
-    unit_ids,
-    bonus_traits: [],
-  });
-  const plans = [
-    plan('a', 'x', 'y'),
-    plan('empty'),
-    plan('b', 'y', 'x', 'x'),
-    plan('c', 'x'),
-    plan('empty 2'),
-  ];
-  const shown = (active: string) =>
-    findPlans(plans, '', new CatalogIndex(catalogFromSetpack(setpack as SetPackJson)), active).map(
-      (p) => p.id
-    );
-  expect(shown('c')).toEqual(['c', 'a']);
-  expect(shown('b')).toEqual(['b', 'c']);
-  expect(shown('empty')).toEqual(['a', 'c']);
-
-  expect(planWith(plans, ['y', 'x'], [], 'c')?.id).toBe('a');
-  expect(planWith(plans, ['y', 'x'], [], 'b')?.id).toBe('b');
-  expect(planWith(plans, ['y'], [], 'c')).toBeUndefined();
-  // An emblem makes it another board.
-  expect(planWith(plans, ['y', 'x'], ['jazz'], 'c')).toBeUndefined();
-  expect(planWith(plans, [], [], 'empty')).toBeUndefined();
-
-  // An unsaved board never stands in for the saved one it matches.
-  plans.unshift({ ...plan('draft', 'x'), saved: false });
-  expect(shown('draft')).toEqual(['draft', 'a', 'c']);
-  expect(planWith(plans, ['x'], [], 'a')?.id).toBe('c');
 });
 
 test('the Meta list sorts by each number, best first until flipped', () => {

@@ -7,7 +7,8 @@ import { computed, ref, watch, type Ref } from 'vue';
 import type { CatalogIndex } from './catalog';
 import { plural } from './messages';
 import { Rank, type Searcher } from './search';
-import { findComps, findPlans } from './stats';
+import { findPlans } from './plans';
+import { findComps } from './stats';
 import type { CatalogTrait, CatalogUnit, PlanSummary, StatsComp } from './types';
 
 export interface SearchOptions {

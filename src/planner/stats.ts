@@ -151,33 +151,6 @@ export function lineupUnits(
     );
 }
 
-/** The same for any two boards with the same champions and emblems, however ordered; a champion's
- * copies don't count. */
-const boardKey = (unitIds: readonly string[], bonus: readonly string[]) =>
-  unitIds.length ? [...new Set(unitIds)].sort().join('+') + '|' + [...bonus].sort().join('+') : '';
-
-/** The plan with exactly these champions and emblems: the active one if it has them, else the first,
- * one the player saved before one they didn't. */
-export function planWith(
-  plans: readonly PlanSummary[],
-  unitIds: readonly string[],
-  bonus: readonly string[],
-  activeId: string
-): PlanSummary | undefined {
-  const key = boardKey(unitIds, bonus);
-  if (!key) return undefined;
-  const same = plans.filter((p) => boardKey(p.unit_ids, p.bonus_traits) === key);
-  return same.find((p) => p.id === activeId) ?? same.find((p) => p.saved) ?? same[0];
-}
-
-/** One plan per board, the one `planWith` picks, among the saved ones and among the others. */
-export function distinctPlans(plans: readonly PlanSummary[], activeId: string): PlanSummary[] {
-  return plans.filter((p) => {
-    const group = plans.filter((q) => q.saved === p.saved);
-    return (planWith(group, p.unit_ids, p.bonus_traits, activeId) ?? p).id === p.id;
-  });
-}
-
 /** Whether every word of `query` is in the comp's name, a champion's or a trait's, ignoring case and
  * punctuation ("kaisa"), or is a champion's nickname ("tf"). */
 export function compMatches(
@@ -203,21 +176,6 @@ export function compMatches(
     (w) =>
       parts.some((p) => p.includes(w)) || whole.some((n) => n.startsWith(w)) || nicks.includes(w)
   );
-}
-
-/** The plans a search finds, the active one first; an empty one (only the active one can be)
- * isn't listed. Plans with the same board show once; the search comes first, so one that is
- * hidden for that is still found by its own name. */
-export function findPlans(
-  plans: readonly PlanSummary[],
-  query: string,
-  index: CatalogIndex,
-  activeId: string
-): PlanSummary[] {
-  return distinctPlans(
-    plans.filter((p) => p.unit_ids.length && compMatches(p, query, index)),
-    activeId
-  ).sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
 }
 
 /** The pack's comps a search finds, in the pack's order. */
@@ -254,20 +212,6 @@ export function grade(by: keyof typeof PAR, value: number): (typeof GRADES)[numb
   const { par, shade } = PAR[by];
   const off = (value - par) / shade;
   return GRADES[[-2, -0.5, 0.5, 2].filter((step) => off >= step).length];
-}
-
-/** Portraits a saved plan's row shows. */
-const PORTRAITS = 10;
-
-/** A saved plan's distinct champions by cost then name, and how many don't fit: the cheapest are
- * left out, so the plan's carries and capstones always show. */
-export function planFaces(index: CatalogIndex, plan: PlanSummary) {
-  const ids = [...new Set(plan.unit_ids)];
-  const faces = ids
-    .flatMap((id) => index.unit(id) ?? [])
-    .sort(byCostThenName)
-    .slice(-PORTRAITS);
-  return { faces, more: ids.length - PORTRAITS };
 }
 
 /** The overview, asked for once and again on each `stats` event. Call in setup. */

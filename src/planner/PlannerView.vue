@@ -37,7 +37,8 @@
   import Glyph from './Glyph.vue';
   import { followSelected, type Selected } from './board';
   import { importText, refusedText, snapshotText } from './messages';
-  import { pickLineup, planWith, type useStats } from './stats';
+  import { planWith } from './plans';
+  import { pickLineup, type useStats } from './stats';
   import type { PlannerBridge } from './bridge';
   import { looksLikeTeamCode } from './search';
   import { activeTraits, tallyTraits } from './tally';

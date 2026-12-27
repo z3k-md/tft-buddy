@@ -6,7 +6,8 @@
   import { computed } from 'vue';
   import Art from './Art.vue';
   import { costVar, type CatalogIndex } from './catalog';
-  import { fmtAvg, fmtCount, grade, lineupUnits, pickLineup, planFaces } from './stats';
+  import { fmtAvg, fmtCount, grade, lineupUnits, pickLineup } from './stats';
+  import { planFaces } from './plans';
   import { useIcons } from '../art';
   import type { FoundComps } from './useSearch';
 
