@@ -82,14 +82,21 @@ export function later(a: string, b: string): boolean {
 
 const read = (path: string) => readFileSync(join(REPO, path), 'utf8');
 
-function bump(version: string) {
-  const cargo = read('Cargo.toml');
+/** Cargo.toml and package.json carrying `version`, which must be later than the one they have. */
+export function bumped(version: string, cargo: string, pkg: string) {
   if (!later(version, versionIn(cargo))) {
     throw new Error(`${version} isn't later than ${versionIn(cargo)}`);
   }
+  return {
+    cargo: cargo.replace(VERSION_LINE, (_, before: string) => `${before}${version}"`),
+    pkg: pkg.replace(/("version": ")[^"]+"/, (_, before: string) => `${before}${version}"`),
+  };
+}
+
+function bump(version: string) {
+  const { cargo, pkg } = bumped(version, read('Cargo.toml'), read('package.json'));
   notesFor(version, read('CHANGELOG.md'));
-  writeFileSync(join(REPO, 'Cargo.toml'), cargo.replace(VERSION_LINE, `$1${version}"`));
-  const pkg = read('package.json').replace(/("version": ")[^"]+"/, `$1${version}"`);
+  writeFileSync(join(REPO, 'Cargo.toml'), cargo);
   writeFileSync(join(REPO, 'package.json'), pkg);
 }
 
@@ -118,9 +125,14 @@ export function takeMac(from: string | undefined, out: string): string | undefin
   return readFileSync(join(from, `${MAC_UPDATE}.sig`), 'utf8').trim();
 }
 
-function bundle(built: string, out: string, macFrom?: string) {
-  const version = versionIn(read('Cargo.toml'));
-  const notes = notesFor(version, read('CHANGELOG.md'));
+/** Everything a release uploads, in `out`. */
+export function bundle(
+  version: string,
+  notes: string,
+  built: string,
+  out: string,
+  macFrom?: string
+) {
   const installer = only(built, `_${version}_x64-setup.exe`);
   const windows = readFileSync(`${installer}.sig`, 'utf8').trim();
   mkdirSync(out, { recursive: true });
@@ -137,7 +149,8 @@ if (import.meta.main) {
   else if (cmd === 'notes') console.log(notesFor(version, read('CHANGELOG.md')));
   else if (cmd === 'bump' && a) bump(a);
   else if (cmd === 'mac' && a && b) mac(a, b, version);
-  else if (cmd === 'bundle' && a && b) bundle(a, b, c);
+  else if (cmd === 'bundle' && a && b)
+    bundle(version, notesFor(version, read('CHANGELOG.md')), a, b, c);
   else {
     console.error(
       'usage: release.ts tag | notes | bump <version> | mac <built> <out> | bundle <built> <out> [mac]'

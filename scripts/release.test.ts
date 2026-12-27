@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  bumped,
+  bundle,
   INSTALLER,
   later,
   mac,
@@ -19,6 +21,16 @@ test('versions compare by number, and only plain ones count', () => {
   expect(later('0.2.0', '0.2.0')).toBe(false);
   expect(later('0.1.9', '0.2.0')).toBe(false);
   expect(() => later('v0.2.0', '0.1.0')).toThrow();
+});
+
+test('a bump writes the version into both files and nothing else, and only a later one', () => {
+  const cargo = (v: string) =>
+    `[workspace]\n\n[workspace.package]\nversion = "${v}"\n\n[x]\nversion = "0.1.0"\n`;
+  const pkg = (v: string) => `{\n  "version": "${v}",\n  "vue": "0.1.0"\n}\n`;
+  const now = [cargo('0.1.0'), pkg('0.1.0')] as const;
+  expect(bumped('0.2.0', ...now)).toEqual({ cargo: cargo('0.2.0'), pkg: pkg('0.2.0') });
+  expect(bumped('10.0.0', ...now)).toEqual({ cargo: cargo('10.0.0'), pkg: pkg('10.0.0') });
+  expect(() => bumped('0.1.0', ...now)).toThrow("isn't later");
 });
 
 test('a release needs its notes on top of the changelog', () => {
@@ -42,6 +54,27 @@ test('the manifest points at its own version, where the site sends the app', () 
   expect(destination).toBe(
     url.replace(`download/v0.2.0/${INSTALLER}`, 'latest/download/latest.json')
   );
+});
+
+test('the bundle is the installer, its notes and what installed copies read', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tft-buddy-release-'));
+  try {
+    const [built, out] = ['nsis', 'out'].map((d) => join(dir, d));
+    mkdirSync(built);
+    writeFileSync(join(built, 'TFT Buddy_0.2.0_x64-setup.exe'), 'installer');
+    writeFileSync(join(built, 'TFT Buddy_0.2.0_x64-setup.exe.sig'), 'win sig\n');
+    expect(() => bundle('0.3.0', '- New', built, out)).toThrow('0.3.0');
+    bundle('0.2.0', '- New', built, out);
+    expect(readdirSync(out).sort()).toEqual([INSTALLER, 'latest.json', 'notes.md'].sort());
+    expect(readFileSync(join(out, INSTALLER), 'utf8')).toBe('installer');
+    expect(readFileSync(join(out, 'notes.md'), 'utf8')).toBe('- New\n');
+    const latest = JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8'));
+    expect(latest).toMatchObject({ version: '0.2.0', notes: '- New' });
+    expect(latest.platforms['windows-x86_64'].signature).toBe('win sig');
+    expect(latest.platforms['darwin-aarch64']).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test('a Mac build joins the release under its own names, and only when there is one', () => {
