@@ -132,7 +132,8 @@ export function useAnswers<Q, A>(
         const asking = ask(question());
         asked = asking.catch(() => undefined);
         const answer = await asking;
-        cache.set(id, answer);
+        // New boards may have come while it was on its way.
+        if (boards() === from) cache.set(id, answer);
         if (!current) return;
         if (cache.size > 20) cache.delete(cache.keys().next().value!);
         result.value = answer;
