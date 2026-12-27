@@ -3,7 +3,7 @@
 import { shallowRef, watch, type Ref } from 'vue';
 import type { PlannerBridge } from './bridge';
 import type { CatalogIndex } from './catalog';
-import { useAnswers } from './explorer';
+import { useAnswers } from './answers';
 import { pickLineup } from './stats';
 import type { AddList, CompAsk, CompSwap, CompView, EmblemSplit, StatsComp } from './types';
 

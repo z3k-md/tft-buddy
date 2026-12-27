@@ -6,10 +6,10 @@
   import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
   import CompCard from './CompCard.vue';
-  import { carryRows, fmtShare, letGo, planEmblems, toHolding, useExplorer } from './explorer';
+  import { carryRows, letGo, planEmblems, toHolding, useExplorer } from './explorer';
   import Face from './Face.vue';
   import HoldPicker from './HoldPicker.vue';
-  import { fmtAvg, fmtCount, fmtDelta, lineupUnits, pickLineup, tone } from './stats';
+  import { fmtAvg, fmtCount, fmtDelta, fmtShare, lineupUnits, pickLineup, tone } from './stats';
   import { tips } from './tips';
   import type { Plan, StatsComp, StatsLineup } from './types';
 

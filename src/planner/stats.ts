@@ -96,6 +96,12 @@ export function fmtCount(n: number, short = false): string {
   return n.toLocaleString('en-US');
 }
 
+/** "70%", and "0.7%" under one. */
+export function fmtShare(share: number): string {
+  const percent = share * 100;
+  return `${percent < 0.95 ? percent.toFixed(1) : Math.round(percent)}%`;
+}
+
 const TIERS = ['Iron', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Emerald', 'Diamond', 'Master'];
 /** The server's rank score: 400 a tier from Iron IV at 0, Master and above from 2800. */
 const TIER_SPAN = 400;

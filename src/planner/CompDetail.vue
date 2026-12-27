@@ -14,9 +14,8 @@
     type CompPicks,
     type EmblemFilter,
   } from './comp';
-  import { fmtShare } from './explorer';
   import Face from './Face.vue';
-  import { fmtAvg, fmtCount, fmtDelta, grade, lineupUnits, pickLineup } from './stats';
+  import { fmtAvg, fmtCount, fmtDelta, fmtShare, grade, lineupUnits, pickLineup } from './stats';
   import type { StatsComp } from './types';
 
   const props = defineProps<{

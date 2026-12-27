@@ -3,9 +3,9 @@
   // the player has, how often it holds that, its board, and what each carry builds next.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
-  import { carryRows, fmtShare } from './explorer';
+  import { carryRows } from './explorer';
   import Face from './Face.vue';
-  import { fmtAvg, fmtCount, fmtDelta, lineupUnits, tone } from './stats';
+  import { fmtAvg, fmtCount, fmtDelta, fmtShare, lineupUnits, tone } from './stats';
   import type { ExploreComp, StatsLineup } from './types';
 
   const props = defineProps<{
