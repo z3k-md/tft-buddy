@@ -190,7 +190,7 @@
                 :key="u.id"
                 :index="index"
                 :id="u.id"
-                :class="{ carry: u.carry }"
+                :carry="u.carry"
               />
             </span>
             <span class="faces build">
@@ -355,9 +355,6 @@
   }
   .make {
     border-color: var(--have);
-  }
-  .carry {
-    box-shadow: 0 0 0 1.5px var(--gold-bright);
   }
   .faces b {
     margin-left: 2px;

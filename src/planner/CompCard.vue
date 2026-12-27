@@ -45,7 +45,7 @@
       </button>
     </div>
     <div class="units">
-      <Face v-for="u in units" :key="u.id" :index="index" :id="u.id" :class="{ carry: u.carry }" />
+      <Face v-for="u in units" :key="u.id" :index="index" :id="u.id" :carry="u.carry" />
     </div>
     <div class="carries">
       <section v-for="c in carries" :key="c.unit_id">
@@ -137,9 +137,6 @@
     flex: 0 1 23px;
     height: 23px;
     border-width: 1px;
-  }
-  .units .carry {
-    box-shadow: 0 0 0 1.5px var(--gold-bright);
   }
   .carries {
     min-height: 0;

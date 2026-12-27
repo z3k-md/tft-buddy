@@ -7,7 +7,12 @@
   import { tips } from './tips';
   import { useIcons } from '../art';
 
-  const props = defineProps<{ index: CatalogIndex; id: string }>();
+  const props = defineProps<{
+    index: CatalogIndex;
+    id: string;
+    /** A comp's carry: ringed in gold. */
+    carry?: boolean;
+  }>();
   const icons = useIcons();
   const unit = computed(() => props.index.unit(props.id));
   const item = computed(() => props.index.item(props.id));
@@ -27,6 +32,7 @@
 <template>
   <span
     class="face"
+    :class="{ carry }"
     :style="unit && { '--rim': costVar(unit.cost) }"
     :title="unit ? undefined : name"
     @pointerenter="enter"
@@ -44,5 +50,8 @@
     overflow: hidden;
     border: 1.5px solid var(--rim, var(--gold-dark));
     border-radius: var(--radius);
+  }
+  .carry {
+    box-shadow: 0 0 0 1.5px var(--gold-bright);
   }
 </style>
