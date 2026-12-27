@@ -6,6 +6,15 @@ import { errorText } from '../errors';
 import { invoke } from '../perf';
 import { listen } from '@tauri-apps/api/event';
 import type {
+  Builds,
+  CompAsk,
+  CompView,
+  EmblemSplit,
+  StatsOverview,
+  Exploration,
+  Holding,
+} from './statsTypes';
+import type {
   BoardSeen,
   Catalog,
   CollabPickArgs,
@@ -17,15 +26,9 @@ import type {
   PlannerEditArgs,
   PlanState,
   SnapshotOutcome,
-  Builds,
-  CompAsk,
-  CompView,
-  EmblemSplit,
-  StatsOverview,
-  Exploration,
-  Holding,
 } from './types';
-import { COMMANDS, EVENTS, STATS_COMMANDS, STATS_EVENT } from './types';
+import { STATS_COMMANDS, STATS_EVENT } from './statsTypes';
+import { COMMANDS, EVENTS } from './types';
 import type { GameData } from './gamedata';
 
 /** The game's tooltip text (src-tauri/src/gamedata.rs), and the event that says it changed. */

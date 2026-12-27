@@ -6,7 +6,7 @@
   import { carryRows } from './explorer';
   import Face from './Face.vue';
   import { fmtAvg, fmtCount, fmtDelta, fmtShare, lineupUnits, tone } from './stats';
-  import type { ExploreComp, StatsLineup } from './types';
+  import type { ExploreComp, StatsLineup } from './statsTypes';
 
   const props = defineProps<{
     index: CatalogIndex;

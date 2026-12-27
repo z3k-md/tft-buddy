@@ -12,7 +12,8 @@
   import { plural } from './messages';
   import { fmtAvg, fmtCount, fmtDelta, fmtShare, lineupUnits, pickLineup, tone } from './stats';
   import { tips } from './tips';
-  import type { Plan, StatsComp, StatsLineup } from './types';
+  import type { StatsComp, StatsLineup } from './statsTypes';
+  import type { Plan } from './types';
 
   const props = defineProps<{
     index: CatalogIndex;

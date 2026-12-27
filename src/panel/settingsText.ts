@@ -1,7 +1,7 @@
 // What Settings says about the shop read and the stats server.
 import type { Status } from '../api';
 import { ago, statsLine } from '../planner/stats';
-import type { StatsOverview } from '../planner/types';
+import type { StatsOverview } from '../planner/statsTypes';
 
 /** How the stats pack stands; null with nothing to say. */
 export function statsText(stats: StatsOverview | null, now: number): string | null {

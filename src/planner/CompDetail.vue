@@ -17,7 +17,7 @@
   import Face from './Face.vue';
   import { plural } from './messages';
   import { fmtAvg, fmtCount, fmtDelta, fmtShare, grade, lineupUnits, pickLineup } from './stats';
-  import type { StatsComp } from './types';
+  import type { StatsComp } from './statsTypes';
 
   const props = defineProps<{
     index: CatalogIndex;

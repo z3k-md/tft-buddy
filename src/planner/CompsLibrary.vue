@@ -5,7 +5,8 @@
   import type { CatalogIndex } from './catalog';
   import type { PlannerBridge } from './bridge';
   import { filterComps, useEmblemSplit, type CompBoard, type EmblemFilter } from './comp';
-  import type { PlanSummary, StatsComp, StatsOverview } from './types';
+  import type { StatsComp, StatsOverview } from './statsTypes';
+  import type { PlanSummary } from './types';
   import { findPlans } from './plans';
   import { findComps, sortComps, statsLine, useNow, type CompSort } from './stats';
   import PlanList from './PlanList.vue';

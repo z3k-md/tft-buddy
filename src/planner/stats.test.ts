@@ -1,4 +1,4 @@
-// `bun test`. The stats types in types.ts against what Rust sends (the comps and emblems of a real
+// `bun test`. The stats types in statsTypes.ts against what Rust sends (the comps and emblems of a real
 // pack, crates/link/tests/fixtures/stats.json, and the builds Rust ranks from it, stats_builds.json,
 // kept current by crates/link/tests/stats.rs; the overview, src-tauri/src/stats.rs; and Explorer's
 // answers, kept current by crates/link/tests/boards.rs), and the rules stats.ts shares between
@@ -40,25 +40,26 @@ import {
   useStats,
 } from './stats';
 import type { PlannerBridge } from './bridge';
-import type { Builds, PlanSummary, StatsComp, StatsOverview } from './types';
+import type { Builds, StatsComp, StatsOverview } from './statsTypes';
+import type { PlanSummary } from './types';
 
-test("a real pack's comps and emblems match types.ts", () => {
+test("a real pack's comps and emblems match statsTypes.ts", () => {
   array(statsComp)(pack.comps, 'stats.json comps');
   array(statsEmblem)(pack.emblems, 'stats.json emblems');
   expect(pack.comps.length).toBeGreaterThan(0);
 });
 
-test('the overviews Rust sends match types.ts', () => {
+test('the overviews Rust sends match statsTypes.ts', () => {
   array(statsOverview)(overviews, 'stats_overviews.json');
 });
 
-test("Explorer's answers match types.ts", () => {
+test("Explorer's answers match statsTypes.ts", () => {
   array(exploration)(explored, 'explorer.json');
   array(compView)(compViews, 'comp_views.json');
   array(emblemSplit)(split, 'emblem_split.json');
 });
 
-test("Rust's ranked builds match types.ts", () => {
+test("Rust's ranked builds match statsTypes.ts", () => {
   const all = array(builds)(kept, 'stats_builds.json');
   for (const b of all) {
     expect(b.builds.every((r) => r.item_ids.length === 3)).toBe(true);

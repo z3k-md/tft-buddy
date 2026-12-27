@@ -15,6 +15,7 @@ import { CatalogIndex } from './catalog';
 import { autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { Builds, ExploreComp, StatsOverview } from './statsTypes';
 import type {
   Catalog,
   CatalogUnit,
@@ -25,9 +26,6 @@ import type {
   Hex,
   ImportReport,
   EditReport,
-  Builds,
-  ExploreComp,
-  StatsOverview,
   Plan,
   PlanEdit,
   PlanState,

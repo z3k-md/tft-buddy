@@ -18,7 +18,7 @@ import {
 } from './comp';
 import { pickLineup } from './stats';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { AddList, CompView, EmblemSplit, StatsComp } from './types';
+import type { AddList, CompView, EmblemSplit, StatsComp } from './statsTypes';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
 const comps = pack.comps as StatsComp[];

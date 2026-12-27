@@ -44,7 +44,8 @@
   import { activeTraits, tallyTraits } from './tally';
   import { errorText } from '../errors';
   import { useSubscriptions } from '../lifecycle';
-  import type { EditError, Hex, RosterGroup, StatsComp } from './types';
+  import type { StatsComp } from './statsTypes';
+  import type { EditError, Hex, RosterGroup } from './types';
   import { MAX_NAME_CHARS } from './types';
   import { preloadImages, useIcons } from '../art';
   import { useStorageNotice, useToast } from './notices';

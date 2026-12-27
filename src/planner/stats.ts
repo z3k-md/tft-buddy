@@ -19,12 +19,12 @@ import type {
   OverviewPack,
   BuildRow,
   Builds,
-  PlanSummary,
   StatsComp,
   StatsEmblem,
   StatsLineup,
   StatsOverview,
-} from './types';
+} from './statsTypes';
+import type { PlanSummary } from './types';
 import { useSubscriptions } from '../lifecycle';
 
 /** The spread of placements in a lobby (1 to 8, one each), as Rust's ranking uses it. */

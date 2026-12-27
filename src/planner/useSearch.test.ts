@@ -8,7 +8,8 @@ import { mountSetup } from '../testing';
 import { CatalogIndex } from './catalog';
 import { Searcher } from './search';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { PlanSummary, StatsComp } from './types';
+import type { StatsComp } from './statsTypes';
+import type { PlanSummary } from './types';
 import { useSearch } from './useSearch';
 
 const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));

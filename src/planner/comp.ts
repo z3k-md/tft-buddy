@@ -5,7 +5,7 @@ import type { PlannerBridge } from './bridge';
 import type { CatalogIndex } from './catalog';
 import { useAnswers } from './answers';
 import { pickLineup } from './stats';
-import type { AddList, CompAsk, CompSwap, CompView, EmblemSplit, StatsComp } from './types';
+import type { AddList, CompAsk, CompSwap, CompView, EmblemSplit, StatsComp } from './statsTypes';
 
 /** Which of a comp's boards count: all, those with an emblem, or those without. */
 export type EmblemFilter = 'any' | 'without' | 'with';

@@ -4,7 +4,8 @@ import type { Ref } from 'vue';
 import { useAnswers } from './answers';
 import type { PlannerBridge } from './bridge';
 import type { CatalogIndex } from './catalog';
-import type { CatalogItem, Exploration, ExploreComp, Holding, Plan } from './types';
+import type { Exploration, ExploreComp, Holding } from './statsTypes';
+import type { CatalogItem, Plan } from './types';
 
 // crates/link/src/explorer.rs
 export const MAX_HELD = 12;

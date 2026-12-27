@@ -9,7 +9,8 @@ import { plural } from './messages';
 import { Rank, type Searcher } from './search';
 import { findPlans } from './plans';
 import { findComps } from './stats';
-import type { CatalogTrait, CatalogUnit, PlanSummary, StatsComp } from './types';
+import type { StatsComp } from './statsTypes';
+import type { CatalogTrait, CatalogUnit, PlanSummary } from './types';
 
 export interface SearchOptions {
   searcher: Readonly<Ref<Searcher | null>>;

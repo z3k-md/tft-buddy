@@ -1,10 +1,11 @@
-// Runtime validators for every type in types.ts, used by types.test.ts to check the shared
+// Runtime validators for every type in types.ts and statsTypes.ts, used by types.test.ts to check the shared
 // fixtures in crates/planner/tests/fixtures. This file is part of the app's typecheck (test files
 // aren't), so the compiler checks here that each validator's output type and the hand-written
 // type accept each other: a field renamed in types.ts, or in the fixtures (which Rust
 // round-trips), fails `bun run typecheck` or `bun test`.
 
 import type * as T from './types';
+import type * as S from './statsTypes';
 
 import {
   array,
@@ -363,24 +364,24 @@ export const typesMatch = [
   same<Out<typeof shopFrame>, T.ShopFrame>(true),
   same<Out<typeof shopMarks>, T.ShopMarks>(true),
   same<Out<typeof shopScenario>, T.ShopScenario>(true),
-  same<Out<typeof statsLineup>, T.StatsLineup>(true),
-  same<Out<typeof statsComp>, T.StatsComp>(true),
-  same<Out<typeof emblemComp>, T.EmblemComp>(true),
-  same<Out<typeof emblemHolder>, T.EmblemHolder>(true),
-  same<Out<typeof statsEmblem>, T.StatsEmblem>(true),
-  same<Out<typeof statsStatus>, T.StatsStatus>(true),
-  same<Out<typeof overviewPack>, T.OverviewPack>(true),
-  same<Out<typeof statsOverview>, T.StatsOverview>(true),
-  same<Out<typeof holding>, T.Holding>(true),
-  same<Out<typeof nextItem>, T.NextItem>(true),
-  same<Out<typeof exploreCarry>, T.ExploreCarry>(true),
-  same<Out<typeof exploreComp>, T.ExploreComp>(true),
-  same<Out<typeof exploration>, T.Exploration>(true),
-  same<Out<typeof compView>, T.CompView>(true),
-  same<Out<typeof emblemSplit>, T.EmblemSplit>(true),
-  same<Out<typeof outcome>, T.Outcome>(true),
-  same<Out<typeof buildRow>, T.BuildRow>(true),
-  same<Out<typeof builds>, T.Builds>(true),
+  same<Out<typeof statsLineup>, S.StatsLineup>(true),
+  same<Out<typeof statsComp>, S.StatsComp>(true),
+  same<Out<typeof emblemComp>, S.EmblemComp>(true),
+  same<Out<typeof emblemHolder>, S.EmblemHolder>(true),
+  same<Out<typeof statsEmblem>, S.StatsEmblem>(true),
+  same<Out<typeof statsStatus>, S.StatsStatus>(true),
+  same<Out<typeof overviewPack>, S.OverviewPack>(true),
+  same<Out<typeof statsOverview>, S.StatsOverview>(true),
+  same<Out<typeof holding>, S.Holding>(true),
+  same<Out<typeof nextItem>, S.NextItem>(true),
+  same<Out<typeof exploreCarry>, S.ExploreCarry>(true),
+  same<Out<typeof exploreComp>, S.ExploreComp>(true),
+  same<Out<typeof exploration>, S.Exploration>(true),
+  same<Out<typeof compView>, S.CompView>(true),
+  same<Out<typeof emblemSplit>, S.EmblemSplit>(true),
+  same<Out<typeof outcome>, S.Outcome>(true),
+  same<Out<typeof buildRow>, S.BuildRow>(true),
+  same<Out<typeof builds>, S.Builds>(true),
 ];
 
 // ---------------------------------------------------------------------------------------------

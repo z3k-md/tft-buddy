@@ -10,7 +10,7 @@
   import { boardToAdd, type CompBoard, type EmblemFilter } from './comp';
   import CompDetail from './CompDetail.vue';
   import { fmtAvg, fmtCount, grade, lineupUnits, pickLineup, type CompSort } from './stats';
-  import type { StatsComp } from './types';
+  import type { StatsComp } from './statsTypes';
   import { useIcons } from '../art';
   import { tips } from './tips';
 

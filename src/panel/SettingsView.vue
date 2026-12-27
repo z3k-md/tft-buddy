@@ -16,7 +16,7 @@
   import { MAC } from '../platform';
   import Glyph from '../planner/Glyph.vue';
   import { useNow } from '../planner/stats';
-  import type { StatsOverview } from '../planner/types';
+  import type { StatsOverview } from '../planner/statsTypes';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
   import SettingSwitch from './SettingSwitch.vue';

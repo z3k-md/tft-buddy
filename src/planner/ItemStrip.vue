@@ -11,7 +11,7 @@
   import { costVar, type CatalogIndex } from './catalog';
   import { byComponents, holdItem, ordinal } from './items';
   import { fmtAvg, fmtCount, fmtDelta, THIN, tone } from './stats';
-  import type { BuildRow, Builds } from './types';
+  import type { BuildRow, Builds } from './statsTypes';
   import { useIcons } from '../art';
 
   const props = defineProps<{

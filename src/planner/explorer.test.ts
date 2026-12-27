@@ -13,7 +13,7 @@ import {
   useExplorer,
 } from './explorer';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Exploration, ExploreComp, Holding } from './types';
+import type { Exploration, ExploreComp, Holding } from './statsTypes';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
 const SWORD = 'DA_Component_BFSword';

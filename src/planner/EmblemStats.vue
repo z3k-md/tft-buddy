@@ -18,7 +18,7 @@
     THIN,
     tone,
   } from './stats';
-  import type { StatsComp, StatsEmblem } from './types';
+  import type { StatsComp, StatsEmblem } from './statsTypes';
   import EmblemCounter from './EmblemCounter.vue';
   import { useIcons } from '../art';
   import { tips } from './tips';

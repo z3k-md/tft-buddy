@@ -305,7 +305,7 @@ mod tests {
             (windows::OPENED_EVENT, bridge),
             (
                 stats::STATS_EVENT,
-                include_str!("../../src/planner/types.ts"),
+                include_str!("../../src/planner/statsTypes.ts"),
             ),
             (
                 tray::SETTINGS_EVENT,
