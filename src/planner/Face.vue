@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // One champion or item in Explorer: its art in a frame, in its cost's colour for a champion. A
+  // One champion or item in a stats view or the hold picker: its art in a frame, in its cost's colour for a champion. A
   // champion opens its tooltip; an item says its name.
   import { computed } from 'vue';
   import Art from './Art.vue';

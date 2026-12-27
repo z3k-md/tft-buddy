@@ -1,6 +1,5 @@
-// The shop marks switch, shared by every place in a window that shows it: the panel's header,
-// Settings and the floating button. A flip shows at once everywhere in the window; Rust then
-// sends the status to the other windows.
+// The shop marks switch, in the panel's header and on the floating button's right-click. A flip
+// shows at once in its own window; Rust then sends the status to the others.
 
 import { readonly, ref, type Ref } from 'vue';
 
