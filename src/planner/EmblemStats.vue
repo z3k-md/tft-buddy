@@ -53,8 +53,16 @@
   );
   const holders = computed(() =>
     rankRows(props.stats?.holders ?? [])
-      .map((r) => ({ ...r, unit: props.index.unit(r.unit_id) }))
       .slice(0, MAX_ROWS)
+      .map((r) => {
+        const unit = props.index.unit(r.unit_id);
+        return {
+          ...r,
+          name: props.index.nameOf(r.unit_id),
+          cost: unit?.cost ?? 1,
+          src: icons.unit(r.unit_id, unit?.icon ?? null),
+        };
+      })
   );
 </script>
 
@@ -143,16 +151,14 @@
           <span class="name">
             <span
               class="face"
-              :style="{ '--cost': costVar(r.unit?.cost ?? 1) }"
+              :style="{ '--cost': costVar(r.cost) }"
               @pointerenter="
                 tips.enter({ kind: 'unit', id: r.unit_id }, $event.currentTarget as Element)
               "
               @pointerleave="tips.leave()"
-              ><Art
-                :src="icons.unit(r.unit_id, r.unit?.icon ?? null)"
-                :label="index.nameOf(r.unit_id)"
+              ><Art :src="r.src" :label="r.name"
             /></span>
-            {{ index.nameOf(r.unit_id) }}
+            {{ r.name }}
           </span>
           <span
             class="delta"

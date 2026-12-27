@@ -2,12 +2,13 @@
   // The strip under the board: the emblems the plan counts, each chip adjusting one copy at a
   // time, then, once a unit is on the board, how many units and active traits the plan has. With
   // neither it isn't there.
+  import { computed } from 'vue';
   import type { Emblem } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';
   import { plural } from './messages';
   import { useIcons } from '../art';
 
-  defineProps<{
+  const props = defineProps<{
     /** The emblems the plan counts (its +1 traits). */
     emblems: readonly (Emblem & { count: number })[];
     /** The team size the plan needs; 0 with no units. */
@@ -23,28 +24,22 @@
   const NAMED = 3;
 
   const icons = useIcons();
+  const chips = computed(() =>
+    props.emblems.map((e) => ({ ...e, src: icons.emblem(e.item.id, e.item.icon) }))
+  );
 </script>
 
 <template>
   <div v-if="emblems.length || teamSize" class="board-foot">
     <div class="held">
       <span
-        v-for="e in emblems"
+        v-for="e in chips"
         :key="e.item.id"
         class="held-chip"
         :title="`Counting your ${e.item.name}`"
       >
-        <img
-          v-if="icons.emblem(e.item.id, e.item.icon)"
-          :src="icons.emblem(e.item.id, e.item.icon)!"
-          alt=""
-          draggable="false"
-        />
-        <span
-          v-if="emblems.length <= NAMED || !icons.emblem(e.item.id, e.item.icon)"
-          class="held-name"
-          >{{ e.trait.name }}</span
-        >
+        <img v-if="e.src" :src="e.src" alt="" draggable="false" />
+        <span v-if="chips.length <= NAMED || !e.src" class="held-name">{{ e.trait.name }}</span>
         <EmblemCounter
           class="held-count"
           :name="e.item.name"

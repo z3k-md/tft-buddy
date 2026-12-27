@@ -27,7 +27,9 @@
 
   const groups = computed(() => {
     // One Riot has no art for (Hyperpop's) all but never turns up in a game; "@" still finds it.
-    const all = props.index.emblems.filter((e) => e.item.icon);
+    const all = props.index.emblems
+      .filter((e) => e.item.icon)
+      .map((e) => ({ ...e, src: icons.emblem(e.item.id, e.item.icon) }));
     if (!props.index.hasKinds) return [{ key: 'all', label: '', emblems: all }];
     return TRAIT_KINDS.map(([kind, label]) => ({
       key: kind,
@@ -62,12 +64,7 @@
             @contextmenu.prevent="emit('adjust', e.trait.id, false)"
           >
             <span class="art">
-              <img
-                v-if="icons.emblem(e.item.id, e.item.icon)"
-                :src="icons.emblem(e.item.id, e.item.icon)!"
-                alt=""
-                draggable="false"
-              />
+              <img v-if="e.src" :src="e.src" alt="" draggable="false" />
               <span v-if="held(e)" class="copies">×{{ held(e) }}</span>
             </span>
             <span class="name">{{ e.trait.name }}</span>

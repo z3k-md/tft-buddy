@@ -78,6 +78,7 @@
     return { id, name: i?.name ?? id, src: icons.item(id, i?.icon ?? null) };
   }
 
+  const held = computed(() => holding.value.map(item));
   /** Every item the builds count, by component. */
   const palette = computed(() =>
     byComponents(props.items.flatMap((id) => props.index.item(id) ?? [])).map((i) => item(i.id))
@@ -101,15 +102,16 @@
   /** An item's name in the list; one already held reads as the next copy ("2nd Rageblade"). */
   function rowName(id: string) {
     const copies = kept.value.filter((h) => h === id).length;
-    return copies ? `${ordinal(copies + 1)} ${item(id).name}` : item(id).name;
+    const item = props.index.nameOf(id);
+    return copies ? `${ordinal(copies + 1)} ${item}` : item;
   }
   function rowTitle(r: BuildRow) {
-    const names = r.item_ids.map((id) => item(id).name).join(', ');
+    const names = r.item_ids.map((id) => props.index.nameOf(id)).join(', ');
     return `${names}: ${fmtAvg(r.avg_place)} avg on ${fmtCount(r.count)} games`;
   }
   const deltaTitle = computed(() =>
     kept.value.length
-      ? `Average placement against every ${name.value} holding ${kept.value.map((id) => item(id).name).join(' and ')}. Lower is better.`
+      ? `Average placement against every ${name.value} holding ${kept.value.map((id) => props.index.nameOf(id)).join(' and ')}. Lower is better.`
       : `Average placement against every ${name.value}. Lower is better.`
   );
 </script>
@@ -130,13 +132,13 @@
         <span class="slots">
           <template v-for="i in SLOTS" :key="i">
             <button
-              v-if="holding[i]"
+              v-if="held[i]"
               class="slot full"
-              :title="`${item(holding[i]).name}: click to remove`"
-              :aria-label="`Remove ${item(holding[i]).name}`"
+              :title="`${held[i].name}: click to remove`"
+              :aria-label="`Remove ${held[i].name}`"
               @click="drop(i)"
             >
-              <Art :src="item(holding[i]).src" :label="item(holding[i]).name" />
+              <Art :src="held[i].src" :label="held[i].name" />
             </button>
             <span v-else class="slot" />
           </template>
@@ -189,18 +191,18 @@
               :class="{ thin: r.thin, on: third === r.item_ids[2] }"
               :title="rowTitle(r)"
             >
-              <template v-for="(id, k) in r.item_ids" :key="k">
+              <template v-for="(i, k) in r.item_ids.map(item)" :key="k">
                 <span v-if="k < kept.length" class="icon kept"
-                  ><Art :src="item(id).src" :label="item(id).name"
+                  ><Art :src="i.src" :label="i.name"
                 /></span>
                 <button
                   v-else
                   class="icon"
-                  :title="item(id).name"
-                  :aria-label="`Add ${item(id).name}`"
-                  @click="hold(id)"
+                  :title="i.name"
+                  :aria-label="`Add ${i.name}`"
+                  @click="hold(i.id)"
                 >
-                  <Art :src="item(id).src" :label="item(id).name" />
+                  <Art :src="i.src" :label="i.name" />
                 </button>
               </template>
               <span class="delta" :class="tone(r.delta)" :title="deltaTitle">{{
