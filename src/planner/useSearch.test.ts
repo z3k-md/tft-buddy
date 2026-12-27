@@ -163,6 +163,16 @@ describe('useSearch', () => {
     );
   });
 
+  test('one unit found is "1 unit"', async () => {
+    const { s, pinnedTrait, type } = setup();
+    const alone = index.traits.find((t) => index.membersOf(t.id).length === 1)!;
+    await type(alone.name);
+    expect(s.results.value.note).toBe(`${alone.name} · 1 unit`);
+    await type('');
+    pinnedTrait.value = alone.id;
+    expect(s.results.value.note).toBe(`${alone.name} · 1 unit · Esc clears`);
+  });
+
   test('a champion also finds the comps with it: the active plan first, then saved, then meta', async () => {
     const { s, added, opened, type } = setup();
     await type('kayle');

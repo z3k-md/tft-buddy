@@ -39,6 +39,7 @@
   import type { PlannerBridge } from './bridge';
   import { looksLikeTeamCode } from './search';
   import { activeTraits, tallyTraits } from './tally';
+  import { errorText } from '../errors';
   import { useSubscriptions } from '../lifecycle';
   import type { EditError, Hex, RosterGroup, StatsComp } from './types';
   import { MAX_NAME_CHARS } from './types';
@@ -841,7 +842,7 @@
             v-if="collab"
             :status="collab"
             :index="index"
-            @pick="(g) => void pickCollab(g).catch((e) => toast(String(e), 'error'))"
+            @pick="(g) => void pickCollab(g).catch((e) => toast(errorText(e), 'error'))"
           />
           <TraitList
             :index="index"
@@ -892,7 +893,7 @@
               :tallies="tallies"
               :selected="statsPack ? (selected?.i ?? null) : undefined"
               :done="done"
-              @resume="(id) => void setDone(id, false).catch((e) => toast(String(e), 'error'))"
+              @resume="(id) => void setDone(id, false).catch((e) => toast(errorText(e), 'error'))"
             />
             <BoardFooter
               :emblems="heldEmblems"

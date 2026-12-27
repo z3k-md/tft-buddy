@@ -5,6 +5,7 @@
 // one. On a comp, Enter opens it. The keys themselves are the planner's (PlannerView's onKey): this holds what they do.
 import { computed, ref, watch, type Ref } from 'vue';
 import type { CatalogIndex } from './catalog';
+import { plural } from './messages';
 import { Rank, type Searcher } from './search';
 import { findComps, findPlans } from './stats';
 import type { CatalogTrait, CatalogUnit, PlanSummary, StatsComp } from './types';
@@ -77,11 +78,13 @@ export function useSearch(opts: SearchOptions) {
     let note: string | null = null;
     if (r.variants && !cursorMoved.value)
       note = `${r.hits.filter((h) => h.unit.base_name === r.variants).length} ${r.variants}s · ↑/↓ to pick one`;
-    else if (pin) note = `${pin.name} · ${found.length} units · Esc clears`;
+    else if (pin)
+      note = `${pin.name} · ${found.length} ${plural(found.length, 'unit')} · Esc clears`;
     else if (r.traits.length === 1) {
       // Name matches ("ro" finds Aurora) are listed too, but only the trait's units count.
       const t = r.traits[0];
-      note = `${t.name} · ${found.filter((u) => u.traits.includes(t.id)).length} units`;
+      const n = found.filter((u) => u.traits.includes(t.id)).length;
+      note = `${t.name} · ${n} ${plural(n, 'unit')}`;
     } else if (r.cost !== null && r.hits.every((h) => h.rank === Rank.Any))
       note = `${r.cost}-cost units`;
     return {
