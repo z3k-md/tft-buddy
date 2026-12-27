@@ -99,13 +99,12 @@ us.
 2. Refuse a code for another set ("This code is for Set 18"). Accept `None`, the PBE client's
    suffix, as the current set.
 3. Map ids to catalog units in slot order, skipping repeats. An id the catalog doesn't know is
-   skipped, and the plan says so ("1 champion in the code isn't in Set 19"). Only refuse when no
-   unit is known.
-4. Make a new plan (or replace the open one, with undo) with no unit on a hex yet,
-   then place them: front line first by role and range, carries in the back corners.
-   Name it "Imported", then "Imported 2" and so on; the user renames it.
+   skipped, and the message says so ("Imported 8 units · 1 unknown skipped"). Only refuse when
+   no unit is known.
+4. Make a new plan named "Imported" and place the units by role: melee in front, ranged at
+   the back.
 
-**Export** (a "Copy code" button and key):
+**Export** (the copy button over the board):
 
 1. Units in plan order, each once. Hexes and emblems are dropped.
 2. More than 10 units, or a unit with no planner id: don't write a code, and say why. Never drop a
