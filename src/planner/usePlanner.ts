@@ -10,6 +10,7 @@ import { asEditError } from './bridge';
 import { CatalogIndex } from './catalog';
 import { withCollab } from './collab';
 import { GameText, withLiveBreakpoints } from './gamedata';
+import { latest } from './latest';
 import { Searcher } from './search';
 import type {
   BoardSeen,
@@ -87,97 +88,55 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
     }
   }
 
-  // A load that an older one finishes after must win: only the newest request is kept.
-  let textAsked = 0;
-  async function loadText() {
-    const n = ++textAsked;
-    try {
-      const data = await bridge.gamedata();
-      if (n !== textAsked) return;
+  // Until it comes, tooltips show names and traits only.
+  const gameText = latest(
+    () => bridge.gamedata(),
+    (data) => {
       text.value = data ? new GameText(data) : null;
       reindex();
-    } catch {
-      // Tooltips then show names and traits only.
     }
-  }
+  );
 
-  // Every shop read can change the status; the index only when the group does.
-  let collabAsked = 0;
-  const acceptCollab = (c: CollabStatus | null) => {
-    const regroup = c?.group !== collab.value?.group;
-    collab.value = c;
-    if (regroup) reindex();
-  };
-  async function loadCollab() {
-    const n = ++collabAsked;
-    try {
-      const c = await bridge.collab();
-      if (n === collabAsked) acceptCollab(c);
-    } catch {
-      // Collab then stays lobby-dependent.
+  // Every shop read can change the status; the index only when the group does. Until it comes,
+  // Collab stays lobby-dependent.
+  const collabStatus = latest(
+    () => bridge.collab(),
+    (c) => {
+      const regroup = c?.group !== collab.value?.group;
+      collab.value = c;
+      if (regroup) reindex();
     }
-  }
-
+  );
   /** Picks this game's Collab group; null goes back to what the shop shows. */
   async function pickCollab(group: number | null) {
-    collabAsked++;
-    acceptCollab(await bridge.pickCollab(group));
+    collabStatus.accept(await bridge.pickCollab(group));
   }
 
-  // An answer asked for before a newer list arrived is dropped.
-  let doneAsked = 0;
-  const acceptDone = (unit_ids: string[]) => {
-    doneAsked++;
-    done.value = new Set(unit_ids);
-  };
-  async function loadDone() {
-    const n = ++doneAsked;
-    try {
-      const unit_ids = await bridge.done();
-      if (n === doneAsked) acceptDone(unit_ids);
-    } catch {
-      // The board then shows no ticks until the next one is sent.
-    }
-  }
-
+  const ticks = latest(
+    () => bridge.done(),
+    (unit_ids) => (done.value = new Set(unit_ids))
+  );
   /** Ticks a champion off for the match, or has the shop mark it again. */
   async function setDone(unit_id: string, on: boolean) {
-    acceptDone(await bridge.setDone(unit_id, on));
+    ticks.accept(await bridge.setDone(unit_id, on));
   }
 
-  let boardAsked = 0;
-  async function loadBoard() {
-    const n = ++boardAsked;
-    try {
-      const b = await bridge.board();
-      if (n === boardAsked) board.value = b;
-    } catch {
-      // No Snapshot, then.
-    }
-  }
+  const boardSeen = latest(
+    () => bridge.board(),
+    (b) => (board.value = b)
+  );
 
   void load();
-  void loadDone();
-  void loadBoard();
-  void loadText();
-  void loadCollab();
+  void ticks.load();
+  void boardSeen.load();
+  void gameText.load();
+  void collabStatus.load();
   // Without events the screen still works from edit outcomes.
   void keep(bridge.onState(accept));
-  void keep(bridge.onGamedata(() => void loadText()));
-  void keep(
-    bridge.onCollab((c) => {
-      collabAsked++;
-      acceptCollab(c);
-    })
-  );
-
-  void keep(bridge.onDone(acceptDone));
-  void keep(
-    bridge.onBoard((b) => {
-      boardAsked++;
-      board.value = b;
-    })
-  );
+  void keep(bridge.onGamedata(() => void gameText.load()));
+  void keep(bridge.onCollab(collabStatus.accept));
+  void keep(bridge.onDone(ticks.accept));
+  void keep(bridge.onBoard(boardSeen.accept));
 
   let queue: Promise<unknown> = Promise.resolve();
 

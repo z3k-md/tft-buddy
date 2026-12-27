@@ -13,6 +13,7 @@ import {
 } from 'vue';
 import type { PlannerBridge } from './bridge';
 import { byCostThenName, nameKey, type CatalogIndex } from './catalog';
+import { latest } from './latest';
 import { nicknames } from './search';
 import type {
   OverviewPack,
@@ -273,16 +274,10 @@ export function planFaces(index: CatalogIndex, plan: PlanSummary) {
 export function useStats(bridge: PlannerBridge) {
   const keep = useSubscriptions();
   const overview = shallowRef<StatsOverview | null>(null);
-  let asked = 0;
-  async function load() {
-    const n = ++asked;
-    try {
-      const o = await bridge.stats();
-      if (n === asked) overview.value = o;
-    } catch {
-      // No stats: every screen works without them.
-    }
-  }
+  const { load } = latest(
+    () => bridge.stats(),
+    (o) => (overview.value = o)
+  );
   onMounted(async () => {
     // Listening first, so a change while the first answer is on its way isn't missed.
     await keep(bridge.onStats(() => void load()));
