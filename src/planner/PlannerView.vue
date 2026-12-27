@@ -337,7 +337,7 @@
     add: addUnit,
     addBonus: (id) => adjustBonus(id, true),
     openPlan: (id) => void loadPlan(id),
-    openComp: (c) => void addComp(c, pickLineup(c)),
+    addComp: (c) => void addComp(c, pickLineup(c)),
     notify: (text) => toast(text, 'info'),
   });
 

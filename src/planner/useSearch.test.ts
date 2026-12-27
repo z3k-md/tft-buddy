@@ -44,7 +44,7 @@ function setup() {
       activeId: ref('active'),
       comps: shallowRef(stats.comps as StatsComp[]),
       openPlan: (id) => opened.push(id),
-      openComp: (c) => opened.push(c.name),
+      addComp: (c) => opened.push(c.name),
       add: (id) => added.push(id),
       addBonus: (id) => bonus.push(id),
       notify: (text) => notes.push(text),

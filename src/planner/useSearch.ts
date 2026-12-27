@@ -28,7 +28,7 @@ export interface SearchOptions {
   /** Opens a saved plan. */
   openPlan(planId: string): void;
   /** Adds a copy of a meta comp. */
-  openComp(comp: StatsComp): void;
+  addComp(comp: StatsComp): void;
   /** Says something to the player (a toast). */
   notify(text: string): void;
 }
@@ -133,7 +133,7 @@ export function useSearch(opts: SearchOptions) {
     const plan = saved[i];
     const comp = meta[i - saved.length];
     if (plan) opts.openPlan(plan.id);
-    else if (comp) opts.openComp(comp);
+    else if (comp) opts.addComp(comp);
     else return;
     query.value = '';
   }
