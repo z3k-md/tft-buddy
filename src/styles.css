@@ -43,6 +43,11 @@
   --par: #f3d25c;
   --better: #a8d65c;
   --best: #3fca7c;
+  /* Placing better or worse than something (stats.ts `tone`). */
+  --gain: #3fca7c;
+  --loss: #f87171;
+  /* In Explorer, an item the held components make, or start. */
+  --have: #5ee1bd;
   /* Unit costs and trait tiers, the colours TFT players know them by. */
   --cost-1: #a3acb7;
   --cost-2: #3fca7c;
@@ -295,6 +300,14 @@ button.tool.on {
 button.tool:focus-visible {
   outline: none;
   --rim: var(--gold-bright);
+}
+
+/* stats.ts `tone`. */
+.good {
+  color: var(--gain);
+}
+.bad {
+  color: var(--loss);
 }
 
 /* stats.ts `grade`. */

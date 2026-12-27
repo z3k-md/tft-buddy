@@ -342,14 +342,6 @@
     text-align: right;
   }
 
-  .good {
-    color: var(--cost-2);
-  }
-
-  .bad {
-    color: var(--low);
-  }
-
   .n {
     color: var(--muted);
     text-align: right;

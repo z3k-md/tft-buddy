@@ -170,7 +170,7 @@
     font-weight: 600;
   }
   .who .make {
-    border-color: #5ee1bd;
+    border-color: var(--have);
   }
   .slot {
     display: grid;
@@ -204,7 +204,7 @@
     top: 0;
     right: 0;
     border: 5px solid;
-    border-color: #5ee1bd #5ee1bd transparent transparent;
+    border-color: var(--have) var(--have) transparent transparent;
   }
   .next .muted {
     width: 34px;
@@ -212,11 +212,5 @@
   }
   .next .name {
     flex: 1;
-  }
-  .good {
-    color: #5ee1bd;
-  }
-  .bad {
-    color: #fa988d;
   }
 </style>

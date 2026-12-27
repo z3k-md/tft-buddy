@@ -355,7 +355,7 @@
     justify-content: flex-end;
   }
   .make {
-    border-color: #5ee1bd;
+    border-color: var(--have);
   }
   .carry {
     box-shadow: 0 0 0 1.5px var(--gold-bright);
@@ -367,12 +367,6 @@
   .muted {
     color: var(--muted);
     font-size: var(--fs-caption);
-  }
-  .good {
-    color: #5ee1bd;
-  }
-  .bad {
-    color: #fa988d;
   }
   .message {
     display: grid;

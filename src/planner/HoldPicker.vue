@@ -193,7 +193,7 @@
     filter: brightness(1.2);
   }
   .tile.ready .face {
-    border-color: #5ee1bd;
+    border-color: var(--have);
   }
   .tile.held {
     color: var(--text);
