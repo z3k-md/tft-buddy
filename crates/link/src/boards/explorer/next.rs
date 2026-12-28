@@ -72,9 +72,16 @@ impl NextItems {
             });
             asks[at].in_comp.insert(comp, Builds::default());
         }
+        if asks.iter().all(Vec::is_empty) {
+            return Self { asks };
+        }
         for b in boards.all() {
-            for (unit, on) in boards.copies_of(b).filter(|(_, on)| boards.finished(on)) {
-                for ask in &mut asks[usize::from(unit.0)] {
+            for (unit, on) in boards.copies_of(b) {
+                let asks = &mut asks[usize::from(unit.0)];
+                if asks.is_empty() || !boards.finished(on) {
+                    continue;
+                }
+                for ask in asks {
                     let Some(others) = without(on, &ask.items) else {
                         continue;
                     };

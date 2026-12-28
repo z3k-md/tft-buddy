@@ -229,8 +229,9 @@ impl Boards {
     /// The comps listed without each thing held.
     fn drops(&self, held: &Holding) -> Vec<Drop> {
         let mut drops: Vec<(usize, Drop)> = Vec::new();
+        let mut tried = BTreeSet::new();
         for id in held.ids() {
-            if drops.iter().any(|(_, d)| d.id == *id) {
+            if !tried.insert(id) {
                 continue;
             }
             let Found { boards, picks, .. } = self.find(&held.without(id));
@@ -463,7 +464,13 @@ mod tests {
         let e = b.boards().explore(&holding(&["blade"], &[])).unwrap();
         assert!(e.comps[0].carries[0].next.is_empty());
         // Of two champions with one item each, the one whose build it more often is comes first.
-        add(&mut b, 200, "two", &[4], &[("z", &["edge"]), ("y", &[gloves])]);
+        add(
+            &mut b,
+            200,
+            "two",
+            &[4],
+            &[("z", &["edge"]), ("y", &[gloves])],
+        );
         let e = b.boards().explore(&holding(&["edge", gloves], &[]));
         let carries = &e.unwrap().comps[0].carries;
         assert_eq!([&carries[0].unit_id, &carries[1].unit_id], ["y", "z"]);
