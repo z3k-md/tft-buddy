@@ -91,7 +91,7 @@ describe('useSearch', () => {
     const { s, added, notes, type } = setup();
     await type('akali');
     expect(s.results.value.note).toBe('2 Akalis · ↑/↓ to pick one');
-    s.commit(false);
+    s.commit();
     expect(added).toEqual([]);
     expect(notes).toEqual(['Two Akalis: ↓ to pick one']);
     expect(s.query.value).toBe('akali');
@@ -99,7 +99,7 @@ describe('useSearch', () => {
     s.move(1);
     const picked = s.results.value.units[1];
     expect(picked.base_name).toBe('Akali');
-    s.commit(false);
+    s.commit();
     expect(added).toEqual([picked.id]);
   });
 
@@ -108,10 +108,10 @@ describe('useSearch', () => {
     await type('jinx');
     const jinx = s.results.value.units[0];
     expect(jinx.name).toBe('Jinx');
-    s.commit(true);
+    s.commitMore();
     expect(added).toEqual([jinx.id]);
     expect(s.query.value).toBe('jinx');
-    s.commit(false);
+    s.commit();
     expect(added).toEqual([jinx.id, jinx.id]);
     expect(s.query.value).toBe('');
   });
@@ -135,7 +135,7 @@ describe('useSearch', () => {
     expect(prodigy.name).toBe('Prodigy');
     s.pick(0);
     expect(s.query.value).toBe('@prodigy');
-    s.commit(false);
+    s.commit();
     expect(bonus).toEqual([prodigy.id, prodigy.id]);
     expect(added).toEqual([]);
     expect(s.query.value).toBe('');
@@ -180,11 +180,11 @@ describe('useSearch', () => {
     expect(s.comps.value.meta[0].name).toBe('Swiftstriker Kayle');
 
     // Enter still adds the champion; past it, the cursor opens comps, which ends the search.
-    s.commit(true);
+    s.commitMore();
     expect(added).toEqual(['DA_Kayle19']);
     s.move(1);
     s.move(1);
-    s.commit(true);
+    s.commitMore();
     expect(opened).toEqual(['kayle']);
     expect(s.query.value).toBe('');
     await type('kayle');
@@ -212,7 +212,7 @@ describe('useSearch', () => {
     const { s, opened, type } = setup();
     await type('reroll');
     expect(s.results.value.units).toEqual([]);
-    s.commit(false);
+    s.commit();
     expect(opened).toEqual(['kayle']);
   });
 

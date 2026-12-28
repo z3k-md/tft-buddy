@@ -2,6 +2,7 @@
 // say whether they did.
 import { ref } from 'vue';
 import { errorText } from '../errors';
+import type { CompBoard } from './comp';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith } from './plans';
@@ -10,11 +11,6 @@ import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
 const SLOW_MS = 150;
-
-export interface CompBoard {
-  unit_ids: string[];
-  bonus_traits?: string[];
-}
 
 export type PlanActions = ReturnType<typeof usePlanActions>;
 
@@ -68,7 +64,7 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     const idx = index.value;
     if (!board || !state.value || !idx) return false;
     const known = board.unit_ids.filter((id) => idx.unit(id));
-    const bonus_traits = (board.bonus_traits ?? []).filter((id) => idx.hasEmblem(id));
+    const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
     const same = planWith(state.value.saved, known, bonus_traits, state.value.active.id);
     if (same) {
       if (!(await loadPlan(same.id))) return false;
@@ -129,7 +125,6 @@ export function usePlanActions(planner: Planner, toast: Toast) {
   }
 
   const orSay = (change: Promise<void>) => void change.catch((e) => toast(errorText(e), 'error'));
-  /** Picks this game's Collab group; null goes back to what the game shows. */
   const pickCollab = (group: number | null) => orSay(planner.pickCollab(group));
   /** Has the shop mark a ticked-off champion again. */
   const resume = (unitId: string) => orSay(planner.setDone(unitId, false));

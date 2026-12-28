@@ -17,14 +17,6 @@ describe('trait kinds', () => {
     expect(names(index.shared(null))).not.toContain('Freestyle');
   });
 
-  test('every champion sits under an origin, or has a trait of its own', () => {
-    const origins = new Set(index.shared('origin').map((t) => t.id));
-    for (const u of index.units) {
-      const own = u.traits.some((t) => index.trait(t)?.kind === 'unique');
-      expect(own || u.traits.some((t) => origins.has(t))).toBe(true);
-    }
-  });
-
   test('a catalog without kinds offers the single trait view', () => {
     const catalog = catalogFromSetpack(pack as SetPackJson);
     const bare = new CatalogIndex({

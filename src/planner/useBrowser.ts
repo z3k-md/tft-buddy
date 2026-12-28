@@ -28,7 +28,7 @@ export function useBrowser(
     return index.value?.emblems.find((e) => e.item.id === statsOf.value) ?? null;
   });
 
-  /** A tab, as it starts. */
+  /** Opens a tab as if for the first time: no search, no trait pinned, no stats up. */
   function open(to: Tab) {
     search.clear();
     hovered.value = null;

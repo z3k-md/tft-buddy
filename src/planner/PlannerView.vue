@@ -6,6 +6,7 @@
   import BoardArea from './BoardArea.vue';
   import BoardExplorer from './BoardExplorer.vue';
   import type { PlannerBridge } from './bridge';
+  import { boardToAdd, type CompBoard } from './comp';
   import CompsLibrary from './CompsLibrary.vue';
   import DragGhost from './DragGhost.vue';
   import { keyAction, type KeyAction, type View } from './keys';
@@ -14,13 +15,13 @@
   import PlannerBrowser from './PlannerBrowser.vue';
   import PlannerHeader from './PlannerHeader.vue';
   import SearchBox from './SearchBox.vue';
-  import { pickLineup, type Stats } from './stats';
+  import type { Stats } from './stats';
   import type { StatsComp } from './statsTypes';
   import TipLayer from './TipLayer.vue';
   import { tips } from './tips';
   import Toast from './Toast.vue';
   import { useBrowser } from './useBrowser';
-  import { usePlanActions, type CompBoard } from './usePlanActions';
+  import { usePlanActions } from './usePlanActions';
   import { usePlanner } from './usePlanner';
   import { useSearch } from './useSearch';
   import { preloadImages, useIcons } from '../art';
@@ -106,7 +107,7 @@
     if (await land(actions.addComp(comp, board))) focusSearch();
   }
   function addMetaComp(comp: StatsComp) {
-    void addComp(comp, pickLineup(comp));
+    void addComp(comp, index.value && boardToAdd(index.value, comp, null));
   }
   // Explorer's answers go with the pack they came from: it's gone, or another server's is loading.
   watch(pack, (p) => {
@@ -186,8 +187,8 @@
     down: () => list.value?.move(1),
     nextList: () => list.value?.jump(1),
     previousList: () => list.value?.jump(-1),
-    choose: () => list.value?.commit(false),
-    chooseMore: () => list.value?.commit(true),
+    choose: () => list.value?.commit(),
+    chooseMore: () => (browsing.value ? list.value?.commit() : search.commitMore()),
     erase: () => (view.value === 'explorer' ? explorer.value?.erase() : actions.removeLast()),
     back,
   };
@@ -267,7 +268,7 @@
           :comps="comps"
           :boards="pack?.explorer_boards ?? null"
           :query="filter"
-          @add="addComp"
+          @add="(comp, { unit_ids }) => addComp(comp, { unit_ids, bonus_traits: [] })"
           @clear-search="filter = ''"
         />
       </KeepAlive>

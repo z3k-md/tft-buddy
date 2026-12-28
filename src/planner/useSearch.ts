@@ -17,13 +17,9 @@ export interface SearchOptions {
   activeId: Readonly<Ref<string>>;
   /** The stats pack's comps; none without a pack. */
   comps: Readonly<Ref<readonly StatsComp[]>>;
-  /** Adds a unit to the plan. */
   add(unitId: string): void;
-  /** Adds one copy of an emblem. */
   addBonus(traitId: string): void;
-  /** Opens a saved plan. */
   openPlan(planId: string): void;
-  /** Adds a copy of a meta comp. */
   addComp(comp: StatsComp): void;
   /** Says something to the player (a toast). */
   notify(text: string): void;
@@ -155,31 +151,42 @@ export function useSearch(opts: SearchOptions) {
     query.value = '';
   }
 
-  /** Enter: adds the cursor's result; the query clears unless `keep` (Shift+Enter, a click). */
-  function commit(keep: boolean) {
+  /** Adds the cursor's result; false when it added none. A comp opens instead. */
+  function addAtCursor(): boolean {
     const r = results.value;
     const i = cursor.value;
     if (r.mode === 'bonus') {
       const t = r.traits[i];
-      if (!t) return;
+      if (!t) return false;
       opts.addBonus(t.id);
     } else if (r.mode === 'units') {
       const u = r.units[i];
-      if (!u) return openComp(i - r.units.length);
+      if (!u) {
+        openComp(i - r.units.length);
+        return false;
+      }
       if (r.variants && !cursorMoved.value && u.base_name === r.variants) {
         opts.notify(`Two ${r.variants}s: ↓ to pick one`);
-        return;
+        return false;
       }
       opts.add(u.id);
-    } else return;
-    if (!keep) query.value = '';
+    } else return false;
+    return true;
+  }
+  /** Enter: what it adds ends the search. */
+  function commit() {
+    if (addAtCursor()) query.value = '';
+  }
+  /** Shift+Enter: the search stays, so more of what it found can follow. */
+  function commitMore() {
+    addAtCursor();
   }
 
-  /** A result clicked: added, and the query stays so more of what it found can follow. */
+  /** A result clicked. */
   function pick(i: number) {
     cursor.value = i;
     cursorMoved.value = true;
-    commit(true);
+    commitMore();
   }
 
   /** ↑/↓: the cursor moves, wrapping; the roster has none. */
@@ -224,6 +231,7 @@ export function useSearch(opts: SearchOptions) {
     comps,
     bonusMode,
     commit,
+    commitMore,
     pick,
     move,
     jump,

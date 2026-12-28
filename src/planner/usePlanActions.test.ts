@@ -75,7 +75,7 @@ describe('usePlanActions', () => {
 
   test('a comp is added once: again, it opens the plan with the same board', async () => {
     const { planner, actions, said, ids } = await setup();
-    const board = { unit_ids: [LUX, JINX, 'gone from the set'] };
+    const board = { unit_ids: [LUX, JINX, 'gone from the set'], bonus_traits: [] };
     expect(await actions.addComp({ name: 'Duo' }, board)).toBe(true);
     const added = planner.state.value!.active.id;
     expect(ids().sort()).toEqual([JINX, LUX]);
@@ -93,8 +93,21 @@ describe('usePlanActions', () => {
   test('a comp with no board, or no known champion, opens nothing', async () => {
     const { actions, said } = await setup();
     expect(await actions.addComp({ name: 'Duo' }, null)).toBe(false);
-    expect(await actions.addComp({ name: 'Duo' }, { unit_ids: ['gone'] })).toBe(false);
+    expect(await actions.addComp({ name: 'Duo' }, { unit_ids: ['gone'], bonus_traits: [] })).toBe(
+      false
+    );
     expect(said).toEqual([['no_known_units', 'error']]);
+  });
+
+  test('a team code that can’t be made says why; one that can’t be copied is shown', async () => {
+    const { planner, actions, said } = await setup();
+    // No clipboard here.
+    await actions.copyCode();
+    const code = planner.state.value!.team_code as { code: string };
+    expect(said).toEqual([[code.code, 'info']]);
+    await actions.newPlan();
+    await actions.copyCode();
+    expect(said.at(-1)).toEqual(['Add units to get a team code', 'error']);
   });
 
   test('a snapshot runs one at a time, and says when the board was still changing', async () => {
