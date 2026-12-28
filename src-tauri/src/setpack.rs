@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use buddy_link::{CachedPack, Client, LinkError, SetPack, SetPackCache};
 
-use crate::art::ArtCache;
+use crate::art::{ArtCache, ArtManifest};
 use crate::latest::Latest;
 use crate::locks::lock;
 
@@ -47,10 +47,6 @@ impl SetPacks {
 
     pub fn pack(&self) -> Arc<SetPack> {
         lock(&self.current).clone()
-    }
-
-    pub fn art(&self) -> &ArtCache {
-        &self.art
     }
 
     fn install(&self, pack: SetPack) {
@@ -116,6 +112,13 @@ pub fn settings_changed(
     if old.server_url != new.server_url {
         refresh_from(packs, new);
     }
+}
+
+/// Each unit of the set pack in use with its name, cost and icon, and each trait with its icon (a
+/// cached file or its URL). Asked again after each `art` event.
+#[tauri::command]
+pub fn art_manifest(packs: tauri::State<'_, Arc<SetPacks>>) -> ArtManifest {
+    packs.art.manifest(&packs.pack())
 }
 
 /// A pack to put to use, and where it came from.

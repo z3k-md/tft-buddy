@@ -106,7 +106,7 @@ pub fn run() {
             commands::set_shop_marks,
             commands::quit,
             hotkey::planner_chord_recording,
-            art::art_manifest,
+            setpack::art_manifest,
             gamedata::planner_gamedata,
             planner::planner_state,
             planner::planner_edit,

@@ -18,7 +18,6 @@ use serde::Serialize;
 
 use crate::latest::Latest;
 use crate::locks::lock;
-use crate::setpack::SetPacks;
 
 /// Sent to every window when downloaded icons are ready to show.
 pub const ART_EVENT: &str = "art";
@@ -273,13 +272,6 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
             }
         }
     }
-}
-
-/// Each unit of the set pack in use with its name, cost and icon, and each trait with its icon (a
-/// cached file or its URL). Asked again after each `art` event.
-#[tauri::command]
-pub fn art_manifest(setpacks: tauri::State<'_, Arc<SetPacks>>) -> ArtManifest {
-    setpacks.art().manifest(&setpacks.pack())
 }
 
 /// An icon at `url`; without TLS (off Windows) every one fails, and the icons stay on their URLs.
