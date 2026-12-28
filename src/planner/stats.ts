@@ -42,7 +42,7 @@ function byConfidence<T extends { delta: number; count: number }>(rows: readonly
   return [...rows].sort((a, b) => a.delta + noise(a.count) - (b.delta + noise(b.count)));
 }
 
-/** As Rust ranks builds: rows under MIN dropped, solid rows by confidence, then thin ones. */
+/** Solid rows by confidence, then thin ones, as Rust ranks builds; rows under MIN are dropped. */
 export function rankRows<T extends { delta: number; count: number }>(rows: readonly T[]): T[] {
   const kept = rows.filter((r) => r.count >= MIN);
   return [

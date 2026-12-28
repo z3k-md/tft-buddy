@@ -12,7 +12,7 @@ use crate::stats::{StatsBuild, StatsPack};
 
 /// Rows on fewer copies than this say next to nothing: they come last, most played first.
 const MIN_COPIES: u32 = 25;
-/// Rows on fewer copies than this are shown apart and dimmed, never ranked first.
+/// Rows on fewer copies than this rank after every one on more.
 const THIN_COPIES: u32 = 100;
 /// The standard deviation of placements in a lobby (1 to 8, one each).
 const PLACEMENT_SD: f64 = 2.291_287_847;
@@ -62,17 +62,24 @@ impl Builds {
     /// `held` is about all three.
     pub fn of(pack: &StatsPack, unit_id: &str, holding: &[String]) -> Builds {
         let finished = pack.builds.get(unit_id).map_or(&[][..], Vec::as_slice);
+        let mut answer = Builds {
+            unit_id: unit_id.to_owned(),
+            holding: holding.to_vec(),
+            average: Placements::of(finished).outcome(),
+            held: None,
+            builds: Vec::new(),
+            items: Vec::new(),
+        };
         // Nothing is built around an item the pack doesn't know, or around four.
-        let (held, around) = match numbers(pack, holding) {
-            Some(held) if held.len() <= 3 => (held, finished),
-            _ => (Vec::new(), &[][..]),
+        let Some(held) = numbers(pack, holding).filter(|held| held.len() <= 3) else {
+            return answer;
         };
         let kept = &held[..held.len().min(2)];
 
         let mut among = Placements::default();
         let mut by_build: BTreeMap<Vec<u32>, Placements> = BTreeMap::new();
         let mut by_item: BTreeMap<Vec<u32>, Placements> = BTreeMap::new();
-        for build in around {
+        for build in finished {
             let Some(mut rest) = beyond(build, kept) else {
                 continue;
             };
@@ -88,18 +95,13 @@ impl Builds {
             }
         }
 
-        let mut builds = rank(pack, by_build, among.average());
-        let solid = builds.iter().filter(|r| !r.thin).count();
-        builds.truncate(solid.clamp(FEW_BUILDS, MAX_BUILDS));
         let holds_all = |b: &&StatsBuild| beyond(b, &held).is_some();
-        Builds {
-            unit_id: unit_id.to_owned(),
-            holding: holding.to_vec(),
-            average: Placements::of(finished).outcome(),
-            held: Placements::of(around.iter().filter(holds_all)).outcome(),
-            builds,
-            items: rank(pack, by_item, among.average()),
-        }
+        answer.held = Placements::of(finished.iter().filter(holds_all)).outcome();
+        answer.items = rank(pack, by_item, among.average());
+        answer.builds = rank(pack, by_build, among.average());
+        let solid = answer.builds.iter().filter(|r| !r.thin).count();
+        answer.builds.truncate(solid.clamp(FEW_BUILDS, MAX_BUILDS));
+        answer
     }
 }
 
@@ -210,6 +212,16 @@ mod tests {
         }
     }
 
+    /// A,A,B: 200 copies at 3.0; A,B,C: 400 at 4.0; B,C,D: 400 at 5.0.
+    fn three_builds() -> StatsPack {
+        pack(vec![
+            // Not in order, as the server never sends one.
+            [0, 1, 0, 200, 600],
+            [0, 1, 2, 400, 1600],
+            [1, 2, 3, 400, 2000],
+        ])
+    }
+
     fn held(ids: &[&str]) -> Vec<String> {
         ids.iter().map(|s| s.to_string()).collect()
     }
@@ -220,13 +232,7 @@ mod tests {
 
     #[test]
     fn next_items_count_each_copy_once_per_distinct_item_beyond_the_held_ones() {
-        // A,A,B: 200 copies at 3.0; A,B,C: 400 at 4.0; B,C,D: 400 at 5.0.
-        let p = pack(vec![
-            [0, 0, 1, 200, 600],
-            [0, 1, 2, 400, 1600],
-            [1, 2, 3, 400, 2000],
-        ]);
-        let b = Builds::of(&p, "U", &held(&["A"]));
+        let b = Builds::of(&three_builds(), "U", &held(&["A"]));
         assert_eq!(b.average.unwrap().count, 1000);
         // Copies holding A: the first two rows.
         let with = b.held.unwrap();
@@ -237,15 +243,20 @@ mod tests {
         assert_eq!(by("B").count, 600);
         assert_eq!(by("A").count, 200);
         assert_eq!(by("C").count, 400);
+        // Against the copies holding A, not every copy of the unit.
+        assert!((by("C").delta - (4.0 - 2200.0 / 600.0)).abs() < 1e-9);
         assert_eq!(b.items.len(), 3, "no copy with A held D");
         // Whole builds start with what is held.
         assert_eq!(ids(&b.builds), ["AAB", "ABC"]);
-        // Two held: the third item.
+    }
+
+    #[test]
+    fn two_held_rank_the_third_and_the_same_one_twice_needs_two_copies() {
+        let p = three_builds();
         let b = Builds::of(&p, "U", &held(&["B", "A"]));
         assert_eq!(b.held.unwrap().count, 600);
         assert_eq!(ids(&b.items), ["A", "C"]);
         assert_eq!(ids(&b.builds), ["BAA", "BAC"]);
-        // The same item held twice needs two copies of it.
         let b = Builds::of(&p, "U", &held(&["A", "A"]));
         assert_eq!(b.held.unwrap().count, 200);
         assert_eq!(ids(&b.items), ["B"]);
@@ -266,18 +277,20 @@ mod tests {
 
     #[test]
     fn rows_rank_on_delta_plus_noise_then_thin_ones_then_the_barely_played() {
-        // A big delta on 40 copies, a solid one on 2000, a weak one on 1000, and 1.0 on 10.
+        // 1.0 on 40 copies, 3.9 on 2000, 3.85 on just enough not to be thin, 4.6 on 1000, and 1.0
+        // on 10.
         let p = pack(vec![
             [0, 1, 2, 40, 40],
             [0, 1, 3, 2000, 7800],
+            [0, 1, 4, 100, 385],
             [1, 2, 3, 1000, 4600],
             [0, 0, 0, 10, 10],
         ]);
         let b = Builds::of(&p, "U", &[]);
-        assert_eq!(ids(&b.builds), ["ABD", "BCD", "ABC", "AAA"]);
+        assert_eq!(ids(&b.builds), ["ABD", "ABE", "BCD", "ABC", "AAA"]);
         assert_eq!(
             b.builds.iter().map(|r| r.thin).collect::<Vec<_>>(),
-            [false, false, true, true]
+            [false, false, false, true, true]
         );
     }
 

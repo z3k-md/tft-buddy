@@ -78,8 +78,10 @@ pub struct StatsBuild {
 
 impl From<[u32; 5]> for StatsBuild {
     fn from([a, b, c, copies, place_sum]: [u32; 5]) -> Self {
+        let mut items = [a, b, c];
+        items.sort_unstable();
         Self {
-            items: [a, b, c],
+            items,
             copies,
             place_sum,
         }
