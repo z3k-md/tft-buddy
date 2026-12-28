@@ -4,10 +4,8 @@
 
 use std::sync::Arc;
 
-use buddy_vision::VisionError;
-use buddy_vision::ocr::{OcrLine, TextReader};
+use buddy_vision::ocr::TextReader;
 use buddy_vision::shop::ShopReader;
-use image::RgbaImage;
 
 use crate::cut::{Cut, Region};
 use crate::pipeline::Pipeline;
@@ -17,19 +15,10 @@ pub struct ShopPipeline {
     reader: ShopReader,
 }
 
-/// A shared reader, as the shop reader takes one.
-struct Shared(Arc<dyn TextReader>);
-
-impl TextReader for Shared {
-    fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
-        self.0.read(image)
-    }
-}
-
 impl ShopPipeline {
     pub fn new(ocr: Arc<dyn TextReader>) -> Self {
         Self {
-            reader: ShopReader::names_only(Box::new(Shared(ocr))),
+            reader: ShopReader::names_only(Box::new(ocr)),
         }
     }
 }

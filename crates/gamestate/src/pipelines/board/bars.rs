@@ -9,6 +9,8 @@
 use buddy_vision::wide;
 use image::RgbaImage;
 
+use crate::pixel::brightest;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BarColor {
     Ally,
@@ -270,10 +272,7 @@ fn is_bar(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
         return false;
     }
     let dark = (f.x0..=f.x1)
-        .filter(|&x| {
-            let p = img.get_pixel(x, f.y0 - 1).0;
-            p[0].max(p[1]).max(p[2]) <= 90
-        })
+        .filter(|&x| brightest(img.get_pixel(x, f.y0 - 1)) <= 90)
         .count();
     dark * 5 >= f.width() as usize * 3
         && (f.color == BarColor::Ally
@@ -290,8 +289,8 @@ pub fn read_star(img: &RgbaImage, fill: &BarFill, s: f32) -> Option<u8> {
     let mut samples: Vec<[u8; 3]> = Vec::new();
     for y in fill.y0..=fill.y1.min(img.height() - 1) {
         for x in x0..=x1.min(img.width() - 1) {
-            let p = img.get_pixel(x, y).0;
-            if p[0].max(p[1]).max(p[2]) >= 110 {
+            let p = img.get_pixel(x, y);
+            if brightest(p) >= 110 {
                 samples.push([p[0], p[1], p[2]]);
             }
         }

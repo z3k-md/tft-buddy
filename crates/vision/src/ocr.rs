@@ -1,6 +1,8 @@
 //! Text recognition by the operating system's own engine (Windows.Media.Ocr, or Apple's Vision),
 //! which runs on the device and needs nothing shipped with the app.
 
+use std::sync::Arc;
+
 use image::RgbaImage;
 
 use crate::enlarge::inverted_gray;
@@ -89,6 +91,13 @@ fn words_utf16(line: &str) -> impl Iterator<Item = (usize, usize, &str)> {
 
 pub trait TextReader: Send + Sync {
     fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError>;
+}
+
+/// A shared reader is one too.
+impl<T: TextReader + ?Sized> TextReader for Arc<T> {
+    fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
+        (**self).read(image)
+    }
 }
 
 /// Prepares a crop for OCR: resized by `scale`, then grayscale and inverted. Game text is light on

@@ -162,7 +162,7 @@ impl Facts {
                 .iter()
                 .map(|t| TraitFact {
                     name: t.name.clone(),
-                    first: t.breakpoints.first().map_or(1, |&n| n as u8),
+                    first: set::first_tier(t),
                     emblem: catalog.has_emblem(&t.id),
                 })
                 .collect(),

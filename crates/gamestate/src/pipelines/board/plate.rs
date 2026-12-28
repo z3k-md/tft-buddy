@@ -8,7 +8,7 @@
 use image::RgbaImage;
 
 use crate::layout::Px;
-use crate::pixel::luma;
+use crate::pixel::{chroma, luma};
 
 /// The plate's size, level box and health bar, in reference units.
 const W: f32 = 177.0;
@@ -36,9 +36,7 @@ const MAX_DARK: f32 = 50.0;
 /// The frame's grey, a little warm.
 fn is_grey(img: &RgbaImage, x: u32, y: u32) -> bool {
     let p = img.get_pixel(x, y);
-    let [r, g, b, _] = p.0;
-    let (least, most) = (r.min(g).min(b), r.max(g).max(b));
-    (MIN_GREY..=130.0).contains(&luma(p)) && most - least <= 24
+    (MIN_GREY..=130.0).contains(&luma(p)) && chroma(p) <= 24
 }
 
 fn is_dark(img: &RgbaImage, x: u32, y: u32) -> bool {

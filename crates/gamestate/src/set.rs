@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use buddy_planner::Catalog;
+use buddy_planner::{Catalog, CatalogTrait};
 
 static CATALOG: OnceLock<Arc<Catalog>> = OnceLock::new();
 
@@ -15,4 +15,9 @@ pub fn use_catalog(catalog: Arc<Catalog>) -> bool {
 /// The catalog given to [`use_catalog`]; the bundled one when none was by now.
 pub(crate) fn catalog() -> &'static Catalog {
     CATALOG.get_or_init(|| Arc::new(Catalog::bundled()))
+}
+
+/// How many champions a trait's first tier takes.
+pub(crate) fn first_tier(t: &CatalogTrait) -> u8 {
+    t.breakpoints.first().map_or(1, |&n| n as u8)
 }
