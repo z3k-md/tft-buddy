@@ -201,7 +201,7 @@ impl Match {
         let gap = self
             .last_read_ms
             .map_or(0, |last| t_ms.saturating_sub(last));
-        // A long gap is the capture stopped; it was all away only if the shop was on both sides.
+        // A long gap is the capture stopped; it was all away only if the shop was away on both sides.
         let away_gap = if gap > MAX_READ_GAP_MS && (shown || self.shop_shown) {
             MAX_READ_GAP_MS
         } else {
@@ -220,19 +220,17 @@ impl Match {
         }
         let away = self.shop_away_ms.replace(0).unwrap_or(0) + if was_shown { 0 } else { away_gap };
         let said = std::mem::take(&mut self.said_away);
-        if away >= NEW_MATCH_AFTER_MS {
+        let new_match = away >= NEW_MATCH_AFTER_MS;
+        if new_match {
             self.end_board();
+            self.forget();
+            self.shop_away_ms = Some(0);
+            for s in said {
+                self.say(s);
+            }
         }
         self.in_play = self.game.is_some();
-        if away < NEW_MATCH_AFTER_MS {
-            return None;
-        }
-        self.forget();
-        self.shop_away_ms = Some(0);
-        for s in said {
-            self.say(s);
-        }
-        Some(away)
+        new_match.then_some(away)
     }
 
     /// Where this game's Collab group stands.
