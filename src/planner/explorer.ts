@@ -7,7 +7,7 @@ import type { CatalogIndex } from './catalog';
 import type { Exploration, ExploreComp, Holding } from './statsTypes';
 import type { CatalogItem, Plan } from './types';
 
-// crates/link/src/boards/explorer.rs
+// crates/link/src/boards/explorer
 export const MAX_HELD = 12;
 export const MAX_COMPONENTS = 8;
 

@@ -43,6 +43,13 @@ impl ItemRules {
     }
 }
 
+/// Each of the items once.
+pub(super) fn distinct(items: &[ItemNo]) -> impl Iterator<Item = ItemNo> {
+    let each = items.iter().enumerate();
+    each.filter(|&(at, item)| !items[..at].contains(item))
+        .map(|(_, &item)| item)
+}
+
 impl Boards {
     /// The items somebody built, of those `on` a champion.
     pub(super) fn built<'a>(&self, on: &'a [ItemNo]) -> &'a [ItemNo] {

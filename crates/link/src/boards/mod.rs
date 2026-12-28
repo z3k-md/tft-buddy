@@ -114,6 +114,10 @@ impl Boards {
         self.kinds[usize::from(item.0)]
     }
 
+    fn comp(&self, comp: CompNo) -> &Comp {
+        &self.comps[usize::from(comp.0)]
+    }
+
     fn level(&self, b: BoardNo) -> u8 {
         self.columns.level[b.0 as usize]
     }
