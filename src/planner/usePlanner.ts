@@ -40,7 +40,7 @@ const PINNED = new Set<PlanEdit['kind']>(['remove', 'place', 'swap', 'place_summ
 
 /** An edit, or one worked out from the state it runs against (so it can't aim at a stale index). */
 export type EditRequest = PlanEdit | ((s: PlanState) => PlanEdit | null);
-export type Sent = EditOutcome & { sent: PlanEdit };
+export type Planner = ReturnType<typeof usePlanner>;
 
 export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => void) {
   const index = shallowRef<CatalogIndex | null>(null);
@@ -148,9 +148,9 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
    * when an edit queued ahead of it changes the board first, Rust refuses it as stale instead of
    * letting it hit whichever unit moved into that index.
    */
-  function send(request: EditRequest): Promise<Sent | null> {
+  function send(request: EditRequest): Promise<EditOutcome | null> {
     const seen = state.value?.revision;
-    const run = async (): Promise<Sent | null> => {
+    const run = async (): Promise<EditOutcome | null> => {
       for (let attempt = 0; ; attempt++) {
         const s = state.value;
         if (!s) return null;
@@ -161,7 +161,7 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
         try {
           const out = await bridge.edit(pinned ? seen : s.revision, edit);
           accept(out.state);
-          return { ...out, sent: edit };
+          return out;
         } catch (raw) {
           const err = asEditError(raw);
           if (err.code === 'stale_revision') {

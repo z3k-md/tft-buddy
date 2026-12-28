@@ -31,7 +31,7 @@ const plans = [
 ];
 
 function setup() {
-  const pinnedTrait = ref<string | null>(null);
+  const activeId = ref('active');
   const added: string[] = [];
   const bonus: string[] = [];
   const notes: string[] = [];
@@ -39,10 +39,8 @@ function setup() {
   const s = mountSetup(() =>
     useSearch({
       searcher: shallowRef(searcher),
-      index: shallowRef(index),
-      pinnedTrait,
       plans: shallowRef(plans),
-      activeId: ref('active'),
+      activeId,
       comps: shallowRef(stats.comps as StatsComp[]),
       openPlan: (id) => opened.push(id),
       addComp: (c) => opened.push(c.name),
@@ -56,7 +54,7 @@ function setup() {
     s.query.value = q;
     await nextTick();
   };
-  return { s, pinnedTrait, added, bonus, notes, opened, type };
+  return { s, activeId, added, bonus, notes, opened, type };
 }
 
 const ids = (units: readonly { id: string }[]) => units.map((u) => u.id).sort();
@@ -145,11 +143,11 @@ describe('useSearch', () => {
   });
 
   test('a pinned trait lists only its units, says so, and resets the cursor', async () => {
-    const { s, pinnedTrait, type } = setup();
+    const { s, type } = setup();
     await type('a');
     s.move(1);
     const prodigy = index.traits.find((t) => t.name === 'Prodigy')!;
-    pinnedTrait.value = prodigy.id;
+    s.pinned.value = prodigy.id;
     await nextTick();
     expect(s.cursor.value).toBe(0);
     const found = s.results.value.units;
@@ -165,12 +163,12 @@ describe('useSearch', () => {
   });
 
   test('one unit found is "1 unit"', async () => {
-    const { s, pinnedTrait, type } = setup();
+    const { s, type } = setup();
     const alone = index.traits.find((t) => index.membersOf(t.id).length === 1)!;
     await type(alone.name);
     expect(s.results.value.note).toBe(`${alone.name} · 1 unit`);
     await type('');
-    pinnedTrait.value = alone.id;
+    s.pinned.value = alone.id;
     expect(s.results.value.note).toBe(`${alone.name} · 1 unit · Esc clears`);
   });
 
@@ -219,7 +217,7 @@ describe('useSearch', () => {
   });
 
   test('no comps for the roster, one letter, a cost, "@" or a pinned trait alone', async () => {
-    const { s, pinnedTrait, type } = setup();
+    const { s, type } = setup();
     const none = { saved: [], meta: [] };
     for (const q of ['', 'k', '4', '@pentakill']) {
       await type(q);
@@ -227,7 +225,7 @@ describe('useSearch', () => {
     }
     const jazz = index.traits.find((t) => t.name === 'Jazz')!;
     await type('');
-    pinnedTrait.value = jazz.id;
+    s.pinned.value = jazz.id;
     await nextTick();
     expect(s.comps.value).toEqual(none);
     // With a query, the trait narrows the comps as it does the champions.
@@ -245,5 +243,25 @@ describe('useSearch', () => {
     s.hover(1);
     expect(s.cursor.value).toBe(1);
     expect(s.cursorMoved.value).toBe(true);
+  });
+
+  test('Esc drops the query, then the pinned trait, then has nothing left to drop', async () => {
+    const { s, type } = setup();
+    s.pinned.value = index.traits[0].id;
+    await type('ja');
+    expect(s.back()).toBe(true);
+    expect(s.query.value).toBe('');
+    expect(s.pinned.value).toBe(index.traits[0].id);
+    expect(s.back()).toBe(true);
+    expect(s.pinned.value).toBeNull();
+    expect(s.back()).toBe(false);
+  });
+
+  test('another plan starts with nothing pinned', async () => {
+    const { s, activeId } = setup();
+    s.pinned.value = index.traits[0].id;
+    activeId.value = 'kayle';
+    await nextTick();
+    expect(s.pinned.value).toBeNull();
   });
 });

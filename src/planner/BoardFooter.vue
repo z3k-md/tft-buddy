@@ -3,19 +3,13 @@
   // time, then, once a unit is on the board, how many units and active traits the plan has. With
   // neither it isn't there.
   import { computed } from 'vue';
-  import type { Emblem } from './catalog';
+  import type { CatalogIndex } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';
   import { plural } from './messages';
+  import type { PlanView } from './planView';
   import { useIcons } from '../art';
 
-  const props = defineProps<{
-    /** The emblems the plan counts (its +1 traits). */
-    emblems: readonly (Emblem & { count: number })[];
-    /** The team size the plan needs; 0 with no units. */
-    teamSize: number;
-    /** The plan's active traits, unique ones left out. */
-    activeTraits: number;
-  }>();
+  const props = defineProps<{ index: CatalogIndex; plan: PlanView }>();
   const emit = defineEmits<{
     adjust: [traitId: string, add: boolean];
   }>();
@@ -24,13 +18,17 @@
   const NAMED = 3;
 
   const icons = useIcons();
+  /** One for each emblem the plan counts, all its copies together. */
   const chips = computed(() =>
-    props.emblems.map((e) => ({ ...e, src: icons.emblem(e.item.id, e.item.icon) }))
+    props.index.emblems.flatMap((e) => {
+      const count = props.plan.byTrait.get(e.trait.id)?.bonus;
+      return count ? [{ ...e, count, src: icons.emblem(e.item.id, e.item.icon) }] : [];
+    })
   );
 </script>
 
 <template>
-  <div v-if="emblems.length || teamSize" class="board-foot">
+  <div v-if="chips.length || plan.teamSize" class="board-foot">
     <div class="held">
       <span
         v-for="e in chips"
@@ -48,12 +46,12 @@
         />
       </span>
     </div>
-    <div v-if="teamSize" class="totals">
+    <div v-if="plan.teamSize" class="totals">
       <span title="Team slots this plan fills">
-        <b>{{ teamSize }}</b> {{ plural(teamSize, 'unit') }}
+        <b>{{ plan.teamSize }}</b> {{ plural(plan.teamSize, 'unit') }}
       </span>
       <span title="Active traits, not counting unique ones">
-        <b>{{ activeTraits }}</b> {{ plural(activeTraits, 'trait') }}
+        <b>{{ plan.activeTraits }}</b> {{ plural(plan.activeTraits, 'trait') }}
       </span>
     </div>
   </div>

@@ -220,6 +220,8 @@ export function grade(by: keyof typeof PAR, value: number): (typeof GRADES)[numb
   return GRADES[[-2, -0.5, 0.5, 2].filter((step) => off >= step).length];
 }
 
+export type Stats = ReturnType<typeof useStats>;
+
 /** The overview, asked for once and again on each `stats` event. Call in setup. */
 export function useStats(bridge: PlannerBridge) {
   const keep = useSubscriptions();

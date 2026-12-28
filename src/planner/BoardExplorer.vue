@@ -118,8 +118,8 @@
   defineExpose({
     move,
     commit,
-    switchList: () => picker.value?.switchTab(),
-    dropLast: () => held.value.length && removeAt(held.value.length - 1),
+    jump: () => picker.value?.switchTab(),
+    erase: () => held.value.length && removeAt(held.value.length - 1),
   });
 </script>
 

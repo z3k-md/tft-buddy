@@ -105,11 +105,11 @@
       :bridge="bridge"
       :stats="stats"
       :paused="settingsOpen || welcome"
-      :notice="status?.notice"
+      :marks-notice="status?.notice"
       @drag="dragPanel"
       @reset-spot="resetSpot"
     >
-      <template #header-actions>
+      <template #actions>
         <button
           class="marks"
           role="switch"
@@ -125,8 +125,6 @@
                 <path v-else class="glyph" d="M4 4l12 12M16 4L4 16" /></svg></span
           ></span>
         </button>
-      </template>
-      <template #settings>
         <button
           class="tool"
           :class="{ on: settingsOpen }"

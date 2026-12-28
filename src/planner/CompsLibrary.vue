@@ -81,7 +81,8 @@
       root.value?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
     );
   }
-  function switchList() {
+  /** Tab: from one list to the other. */
+  function jump() {
     if (mine.value.length && meta.value.length) {
       cursor.value = cursor.value < mine.value.length ? mine.value.length : 0;
       move(0);
@@ -92,7 +93,7 @@
     if (plan) emit('load', plan.id);
     else metaList.value?.commit();
   }
-  defineExpose({ move, switchList, commit });
+  defineExpose({ move, jump, commit });
 </script>
 
 <template>

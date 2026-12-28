@@ -5,18 +5,20 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue
 import type { PlanState } from './types';
 
 export type ToastKind = 'ok' | 'error' | 'info';
+export type Toast = (text: string, kind: ToastKind) => void;
+/** `n` tells two with the same text apart, so each one animates in. */
+export type Note = { text: string; kind: ToastKind; n: number };
 
 /** Call in setup. One toast at a time: a new one replaces the last and restarts the clock. */
 export function useToast() {
-  /** `n` tells two toasts with the same text apart, so each one animates in. */
-  const note = shallowRef<{ text: string; kind: ToastKind; n: number } | null>(null);
+  const note = shallowRef<Note | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let n = 0;
-  function toast(text: string, kind: ToastKind) {
+  const toast: Toast = (text, kind) => {
     note.value = { text, kind, n: ++n };
     clearTimeout(timer);
     timer = setTimeout(() => (note.value = null), kind === 'error' ? 2600 : 2000);
-  }
+  };
   onBeforeUnmount(() => clearTimeout(timer));
   return { note, toast };
 }

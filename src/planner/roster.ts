@@ -30,7 +30,8 @@ export function groupFor(chosen: RosterGroup, hasKinds: boolean): RosterGroup {
 
 /** The grouping the player chose last, kept for the next time. */
 export function useRosterGroup(index: () => CatalogIndex) {
-  const chosen = ref(GROUPS.find((g) => g === localStorage.getItem(GROUP_KEY)) ?? 'cost');
+  const saved = localStorage.getItem(GROUP_KEY);
+  const chosen = ref(GROUPS.find((g) => g === saved) ?? 'cost');
   return computed<RosterGroup>({
     get: () => groupFor(chosen.value, index().hasKinds),
     set(group) {

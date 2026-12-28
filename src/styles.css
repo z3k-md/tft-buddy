@@ -304,6 +304,29 @@ button.tool:focus-visible {
   --rim: var(--gold-bright);
 }
 
+/* The small × that clears or closes what it sits in. */
+button.dismiss {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--faint);
+  font-size: var(--fs-body);
+  line-height: 1;
+  cursor: pointer;
+}
+
+button.dismiss:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
 /* stats.ts `tone`. */
 .good {
   color: var(--gain);

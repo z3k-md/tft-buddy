@@ -13,8 +13,8 @@
   const props = defineProps<{
     index: CatalogIndex;
     byTrait: ReadonlyMap<string, TraitTally>;
-    /** Emblem item ids with stats to open. */
-    withStats?: ReadonlySet<string>;
+    /** The emblems with stats to open, by item id. */
+    withStats: ReadonlyMap<string, unknown>;
   }>();
   const emit = defineEmits<{
     hover: [traitId: string | null];

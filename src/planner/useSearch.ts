@@ -1,10 +1,8 @@
-// The planner's search: the query, what it finds (search.ts, narrowed by a pinned trait, then the
-// saved plans and meta comps that match, as the Comps library finds them), and the cursor ↑/↓
-// move through all of it. Enter adds the cursor's unit (or one emblem
-// after "@"); a query naming two variants ("akali") adds neither until the cursor picks
-// one. On a comp, Enter opens it. The keys themselves are the planner's (PlannerView's onKey): this holds what they do.
+// The planner's search: the query and the pinned trait that narrows it, what they find (search.ts,
+// then the saved plans and meta comps that match, as the Comps library finds them), and the cursor
+// ↑/↓ move through all of it. Enter adds the cursor's unit (or one emblem after "@"); a query
+// naming two variants ("akali") adds neither until the cursor picks one. On a comp, Enter opens it.
 import { computed, ref, watch, type Ref } from 'vue';
-import type { CatalogIndex } from './catalog';
 import { plural } from './messages';
 import { Rank, type Searcher } from './search';
 import { findPlans } from './plans';
@@ -14,9 +12,6 @@ import type { CatalogTrait, CatalogUnit, PlanSummary } from './types';
 
 export interface SearchOptions {
   searcher: Readonly<Ref<Searcher | null>>;
-  index: Readonly<Ref<CatalogIndex | null>>;
-  /** A trait clicked on: the results show only its units. */
-  pinnedTrait: Readonly<Ref<string | null>>;
   /** The saved plans, in Rust's order, and the active one's id. */
   plans: Readonly<Ref<readonly PlanSummary[]>>;
   activeId: Readonly<Ref<string>>;
@@ -59,9 +54,17 @@ function seeksComps(query: string): boolean {
   return q.length > 1 && !q.startsWith('@') && !q.split(/\s+/).every((w) => /^[1-7]$/.test(w));
 }
 
+export type Search = ReturnType<typeof useSearch>;
+
 export function useSearch(opts: SearchOptions) {
-  const { searcher, index, pinnedTrait } = opts;
+  const { searcher } = opts;
+  const index = computed(() => searcher.value?.index ?? null);
   const query = ref('');
+  /** A trait clicked on, by id: only its units are found. */
+  const pinned = ref<string | null>(null);
+  const pinnedTrait = computed(() =>
+    pinned.value ? (index.value?.trait(pinned.value) ?? null) : null
+  );
   const cursor = ref(0);
   /** The cursor was moved (arrows, hover, a click) since the query last changed. */
   const cursorMoved = ref(false);
@@ -73,7 +76,7 @@ export function useSearch(opts: SearchOptions) {
     if (!s || !idx) return empty;
     const r = s.search(query.value);
     if (r.mode === 'bonus') return { ...empty, mode: 'bonus', traits: r.traits };
-    const pin = pinnedTrait.value ? idx.trait(pinnedTrait.value) : null;
+    const pin = pinnedTrait.value;
     let found = r.hits.map((h) => h.unit);
     if (pin) found = found.filter((u) => u.traits.includes(pin.id));
     const blank = !query.value.trim();
@@ -102,8 +105,7 @@ export function useSearch(opts: SearchOptions) {
   const comps = computed<FoundComps>(() => {
     const idx = index.value;
     if (!idx || !seeksComps(query.value)) return { saved: [], meta: [] };
-    const pin = pinnedTrait.value ? (idx.trait(pinnedTrait.value)?.name ?? '') : '';
-    const q = `${query.value} ${pin}`;
+    const q = `${query.value} ${pinnedTrait.value?.name ?? ''}`;
     return {
       saved: findPlans(opts.plans.value, q, idx, opts.activeId.value),
       meta: findComps(opts.comps.value, q, idx),
@@ -114,7 +116,21 @@ export function useSearch(opts: SearchOptions) {
     cursor.value = 0;
     cursorMoved.value = false;
   });
-  watch(pinnedTrait, () => (cursor.value = 0));
+  watch(pinned, () => (cursor.value = 0));
+  // Another plan starts with nothing pinned.
+  watch(opts.activeId, () => (pinned.value = null));
+
+  function clear() {
+    query.value = '';
+    pinned.value = null;
+  }
+  /** Esc: the query goes, then the pinned trait; false when there is neither. */
+  function back(): boolean {
+    if (query.value) query.value = '';
+    else if (pinned.value) pinned.value = null;
+    else return false;
+    return true;
+  }
 
   /** How many rows each section has: the champions (or emblems), the saved plans, the meta comps. */
   const sections = computed(() => {
@@ -196,5 +212,21 @@ export function useSearch(opts: SearchOptions) {
     cursorMoved.value = true;
   }
 
-  return { query, cursor, cursorMoved, results, comps, bonusMode, commit, pick, move, jump, hover };
+  return {
+    query,
+    pinned,
+    pinnedTrait,
+    clear,
+    back,
+    cursor,
+    cursorMoved,
+    results,
+    comps,
+    bonusMode,
+    commit,
+    pick,
+    move,
+    jump,
+    hover,
+  };
 }

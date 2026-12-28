@@ -1,49 +1,35 @@
 <script setup lang="ts">
   // The board's own bar: the plan's name, a pencil to rename it and a button that copies its team
-  // code, then Snapshot (where the build reads the board), Undo and Clear. On a snapshot, it also says
-  // which plan the highlights are on and moves them here. The pencil (or a double-click) turns the
-  // name into a field: Enter or a click away saves it, Esc keeps the old name. The planner makes the edits; `done` hands the
-  // keyboard back to its search box.
-  import { nextTick, ref } from 'vue';
+  // code, then Snapshot (where the build reads the board), Undo and Clear. On a snapshot, it also
+  // says which plan the highlights are on and moves them here. The pencil (or a double-click) turns
+  // the name into a field: Enter or a click away saves it, Esc keeps the old name.
+  import { computed, nextTick, ref } from 'vue';
   import { MAX_NAME_CHARS, type BoardSeen } from './types';
   import Glyph from './Glyph.vue';
   import { renamed } from './plans';
+  import type { PlanView } from './planView';
+  import type { PlanActions } from './usePlanActions';
   import { CTRL } from '../platform';
 
   const props = defineProps<{
-    /** The plan's name. */
-    name: string;
-    /** The player named it, so it's kept after the match. */
-    saved: boolean;
-    /** The plan the highlights are on, when it isn't this one. */
-    highlights: string | null;
+    plan: PlanView;
     /** The board Snapshot would copy; null hides the button. */
     board: BoardSeen | null;
-    /** A snapshot is waiting for the board to stand still. */
-    reading: boolean;
-    canUndo: boolean;
-    /** The plan has a unit or a +1 trait to clear. */
-    canClear: boolean;
-    /** The plan has a team code to copy. */
-    codeOk: boolean;
+    actions: PlanActions;
   }>();
   const emit = defineEmits<{
-    /** The name to save it under, trimmed: never empty, the old one only if it wasn't saved. */
-    rename: [name: string];
-    /** Editing the name ended, saved or not. */
-    done: [];
-    follow: [];
     snapshot: [];
-    undo: [];
-    clear: [];
-    copy: [];
+    /** Editing the name ended, saved or not: the search box can have the keyboard back. */
+    done: [];
   }>();
+  const { edit, undo, copyCode, reading } = props.actions;
+  const canClear = computed(() => !!props.plan.units.length || !!props.plan.bonus_traits.length);
 
   const editing = ref(false);
   const draft = ref('');
   const input = ref<HTMLInputElement | null>(null);
   async function start() {
-    draft.value = props.name;
+    draft.value = props.plan.name;
     editing.value = true;
     await nextTick();
     input.value?.select();
@@ -53,8 +39,9 @@
   function finish(save: boolean, entered = false) {
     if (!editing.value) return;
     editing.value = false;
-    const name = save && renamed(props, draft.value, entered);
-    if (name) emit('rename', name);
+    const { plan } = props;
+    const name = save && renamed(plan, draft.value, entered);
+    if (name) void edit({ kind: 'rename', plan_id: plan.id, name });
     emit('done');
   }
 </script>
@@ -76,33 +63,33 @@
     <div v-else class="board-name">
       <span
         class="board-title"
-        :title="`${name} (double-click to ${saved ? 'rename' : 'save'})`"
+        :title="`${plan.name} (double-click to ${plan.saved ? 'rename' : 'save'})`"
         @dblclick="start"
-        >{{ name }}</span
+        >{{ plan.name }}</span
       >
       <div class="title-tools">
         <button
-          :title="saved ? 'Rename this plan' : 'Name this plan to save it'"
-          :aria-label="saved ? 'Rename this plan' : 'Name this plan to save it'"
+          :title="plan.saved ? 'Rename this plan' : 'Name this plan to save it'"
+          :aria-label="plan.saved ? 'Rename this plan' : 'Name this plan to save it'"
           @click="start"
         >
           <Glyph name="rename" />
         </button>
         <button
-          :class="{ off: !codeOk }"
+          :class="{ off: !plan.hasCode }"
           title="Copy the team code (paste it in the game's planner)"
           aria-label="Copy the team code"
-          @click="emit('copy')"
+          @click="copyCode"
         >
           <Glyph name="copy" />
         </button>
       </div>
-      <span v-if="highlights" class="highlights" :title="highlights"
-        >Highlights on <b>{{ highlights }}</b></span
+      <span v-if="plan.followed" class="highlights" :title="plan.followed"
+        >Highlights on <b>{{ plan.followed }}</b></span
       >
     </div>
     <div class="board-tools">
-      <button v-if="highlights" class="tool" @click="emit('follow')">
+      <button v-if="plan.followed" class="tool" @click="edit({ kind: 'follow' })">
         <span>Make it the plan</span>
       </button>
       <button
@@ -116,14 +103,14 @@
       >
         <Glyph name="snapshot" /><span>{{ reading ? 'Reading board…' : 'Snapshot' }}</span>
       </button>
-      <button class="tool" :disabled="!canUndo" :title="`Undo (${CTRL}+Z)`" @click="emit('undo')">
+      <button class="tool" :disabled="!plan.canUndo" :title="`Undo (${CTRL}+Z)`" @click="undo">
         <Glyph name="undo" /><span>Undo</span>
       </button>
       <button
         class="tool"
         :disabled="!canClear"
         title="Remove every unit and +1 trait (undoable)"
-        @click="emit('clear')"
+        @click="edit({ kind: 'clear' })"
       >
         <Glyph name="clear" /><span>Clear</span>
       </button>
