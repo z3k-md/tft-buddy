@@ -1,17 +1,8 @@
 <script setup lang="ts">
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
-  import { computed, onBeforeUnmount, onMounted, ref, toRaw, type Ref } from 'vue';
-  import {
-    getSettings,
-    HAS_BACKEND,
-    quit,
-    setChordRecording,
-    setSettings,
-    type Settings,
-    type Status,
-  } from '../api';
-  import { chordLabel, chordRecording, modifierNames, readChord } from '../chord';
+  import { computed, onMounted, ref, toRaw } from 'vue';
+  import { getSettings, HAS_BACKEND, quit, setSettings, type Settings, type Status } from '../api';
   import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../planner/Glyph.vue';
@@ -19,6 +10,7 @@
   import type { StatsOverview } from '../planner/statsTypes';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
+  import SettingChord from './SettingChord.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import { readText, statsText } from './settingsText';
 
@@ -50,66 +42,23 @@
       error.value = errorText(e, JSON.stringify);
     }
   });
-  onBeforeUnmount(stopRecording);
 
-  /** Saves a change; a refusal shows in `where` (the page's error line unless said). */
-  async function save(change: (s: Settings) => void, where: Ref<string> = error) {
-    if (!settings.value) return;
+  /** Saves a change. Returns why it was refused, or ''. */
+  async function change(edit: (s: Settings) => void): Promise<string> {
+    if (!settings.value) return '';
     const next = structuredClone(toRaw(settings.value));
-    change(next);
+    edit(next);
     try {
       settings.value = await setSettings(next);
-      error.value = '';
-      chordError.value = '';
+      return '';
     } catch (e) {
-      where.value = errorText(e, JSON.stringify);
-      // Put the refused control (a switch, the chord) back as it was.
+      // Put the refused control back as it was.
       settings.value = { ...settings.value };
+      return errorText(e, JSON.stringify);
     }
   }
-
-  // The planner chord: a click on it takes the next combo pressed (a modifier and a key), Esc cancels.
-  // Rust releases the old chord meanwhile, so its keys reach this page.
-  const chordError = ref('');
-  const chordHint = ref('');
-
-  function onRecordKey(e: KeyboardEvent) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    if (e.repeat) return;
-    const got = readChord(e);
-    if (got.kind === 'cancel') stopRecording();
-    else if (got.kind === 'hint') chordHint.value = got.hint;
-    else if (got.kind === 'chord') {
-      stopRecording();
-      void save((s) => (s.hotkey = got.chord), chordError);
-    }
-  }
-
-  function startRecording() {
-    if (chordRecording.value) return;
-    chordRecording.value = true;
-    chordHint.value = '';
-    // The chord button lets go of the keyboard, so a key pressed now can't press it again.
-    (document.activeElement as HTMLElement | null)?.blur();
-    chordError.value = '';
-    window.addEventListener('keydown', onRecordKey, true);
-    window.addEventListener('blur', stopRecording);
-    setChordRecording(true).catch(() => undefined);
-  }
-
-  function stopRecording() {
-    if (!chordRecording.value) return;
-    chordRecording.value = false;
-    chordHint.value = '';
-    window.removeEventListener('keydown', onRecordKey, true);
-    window.removeEventListener('blur', stopRecording);
-    setChordRecording(false).catch(() => undefined);
-  }
-
-  function chordOff() {
-    stopRecording();
-    void save((s) => (s.hotkey = ''), chordError);
+  async function save(edit: (s: Settings) => void) {
+    error.value = await change(edit);
   }
 
   // The catalog server: TFT Buddy's own (saved as an empty address), another, or none ("off").
@@ -156,41 +105,20 @@
       <template v-else-if="settings">
         <section>
           <h3>General</h3>
-          <div class="item">
-            <div class="row">
-              <span>Planner shortcut</span>
-              <div class="controls">
-                <button
-                  class="box chord"
-                  :class="{ recording: chordRecording }"
-                  :title="chordRecording ? 'Cancel (Esc)' : 'Click, then press the new shortcut'"
-                  @click="chordRecording ? stopRecording() : startRecording()"
-                >
-                  {{
-                    chordRecording
-                      ? 'Press keys…'
-                      : settings.hotkey
-                        ? chordLabel(settings.hotkey)
-                        : 'Off'
-                  }}
-                </button>
-                <button
-                  v-if="settings.hotkey && !chordRecording"
-                  class="clear"
-                  title="Turn the shortcut off"
-                  aria-label="Turn the shortcut off"
-                  @click="chordOff"
-                >
-                  <Glyph name="close" />
-                </button>
-              </div>
-            </div>
-            <p v-if="chordRecording" class="meta">
-              {{ chordHint || `Hold ${modifierNames()} and press a key. Esc cancels.` }}
-            </p>
-            <p v-else-if="chordError" class="meta error">{{ chordError }}</p>
-            <p v-else-if="status?.hotkey_problem" class="meta error">{{ status.hotkey_problem }}</p>
-          </div>
+          <SettingChord
+            class="item"
+            label="Planner shortcut"
+            :chord="settings.hotkey"
+            :problem="status?.hotkey_problem ?? null"
+            :save="(chord) => change((s) => (s.hotkey = chord))"
+          />
+          <SettingChord
+            class="item"
+            label="My board shortcut"
+            :chord="settings.board_hotkey"
+            :problem="status?.board_hotkey_problem ?? null"
+            :save="(chord) => change((s) => (s.board_hotkey = chord))"
+          />
           <div class="item">
             <SettingSwitch
               class="row"
@@ -406,10 +334,6 @@
     outline: none;
     border-color: var(--accent);
   }
-  .chord.recording {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
   /* The spinner would push the number off centre. */
   .fps {
     width: 52px;
@@ -424,24 +348,6 @@
     width: 100%;
     margin-bottom: 10px;
     user-select: text;
-  }
-  .clear {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    margin-right: -5px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
-  }
-  .clear:hover {
-    color: var(--text);
-  }
-  .clear svg {
-    width: 13px;
-    height: 13px;
   }
   .read {
     display: flex;

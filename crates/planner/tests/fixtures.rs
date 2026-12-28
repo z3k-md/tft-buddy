@@ -221,13 +221,14 @@ fn every_edit_appears() {
             PlanEdit::New { .. } => "new",
             PlanEdit::SaveAs { .. } => "save_as",
             PlanEdit::Load { .. } => "load",
+            PlanEdit::Follow => "follow",
             PlanEdit::Rename { .. } => "rename",
             PlanEdit::Delete { .. } => "delete",
             PlanEdit::Import { .. } => "import",
             PlanEdit::AddComp { .. } => "add_comp",
         })
         .collect();
-    assert_eq!(kinds.len(), 15);
+    assert_eq!(kinds.len(), 16);
 }
 
 #[test]
@@ -296,6 +297,7 @@ fn the_ui_listens_on_the_events_rust_sends() {
         ("board", events::BOARD),
         ("strip", events::STRIP),
         ("opened", events::OPENED),
+        ("snapshot", events::SNAPSHOT),
     ] {
         let line = format!("{key}: '{event}'");
         assert!(types.contains(&line), "types.ts has no {line}");

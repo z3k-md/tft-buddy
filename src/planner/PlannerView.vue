@@ -10,9 +10,10 @@
   // Keys (the search box keeps the focus): type to search, ↑/↓ move, Enter adds and clears,
   // Shift+Enter (or a click on a result) adds and keeps the query, Backspace on an empty box
   // removes the last unit, Ctrl+Z undoes, "@" searches emblem traits (Enter adds one
-  // copy), Ctrl+S saves a copy as a new name, Esc clears the query, then the
-  // trait filter, then closes the panel. Pasting a team code imports it. On the board a drag
-  // moves or swaps and a right-click removes. A plan has no star levels: it picks champions.
+  // copy), Ctrl+S shows the player's own board in the game, Ctrl+Shift+S saves a copy as a new
+  // name, Esc clears the query, then the trait filter, then closes the panel. Pasting a team code
+  // imports it. On the board a drag moves or swaps and a right-click removes. A plan has no star
+  // levels: it picks champions.
   //
   // With a stats server set (Settings), the stats pack adds three things, each for what the player
   // picks by hand: a Meta list of this patch's comps (Add makes a new plan; the search box
@@ -98,10 +99,16 @@
   const nameInput = ref<HTMLInputElement | null>(null);
   const hoverTrait = ref<string | null>(null);
   const pinnedTrait = ref<string | null>(null);
-  /** The search box is asking for a copy's name (Ctrl+S). */
+  /** The search box is asking for a copy's name (Ctrl+Shift+S). */
   const naming = ref(false);
 
   const units = computed(() => state.value?.active.units ?? []);
+  /** The plan the highlights are on, while the player looks at their own board. */
+  const followedName = computed(() => {
+    const s = state.value;
+    if (!s || s.followed_id === s.active.id) return null;
+    return s.saved.find((p) => p.id === s.followed_id)?.name ?? null;
+  });
 
   /** Every champion the game text says the game unlocks only once its condition is met: each
    * wears a padlock, and its tooltip gives the condition. */
@@ -391,9 +398,12 @@
   let taking = false;
   /** A snapshot is taking a moment: the board is still changing. */
   const reading = ref(false);
-  /** The board the player has in the game becomes the plan "My board". */
+  /** The player's own board in the game, copied into "My board", comes up; the highlights stay on
+   * the plan. */
   async function takeSnapshot() {
     if (taking) return;
+    naming.value = false;
+    if (browsing.value) showView('board');
     taking = true;
     const slow = setTimeout(() => (reading.value = true), 150);
     const out = await snapshot();
@@ -411,7 +421,7 @@
   }
 
   // -------------------------------------------------------------------------------------------
-  // Naming (Ctrl+S)
+  // Naming (Ctrl+Shift+S)
 
   const nameDraft = ref('');
   async function startSaveAs() {
@@ -471,7 +481,8 @@
     }
     if (ctrl && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      void startSaveAs();
+      if (e.shiftKey) void startSaveAs();
+      else if (!e.repeat) void takeSnapshot();
       return;
     }
     if (browsing.value) onBrowseKey(e);
@@ -589,6 +600,7 @@
         focusSearch();
       })
     );
+    void keep(props.bridge.onSnapshot(takeSnapshot));
   });
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKey);
@@ -838,6 +850,7 @@
         <BoardBar
           :name="state.active.name"
           :saved="state.active.saved"
+          :highlights="followedName"
           :board="board"
           :reading="reading"
           :can-undo="state.can_undo"
@@ -845,6 +858,7 @@
           :code-ok="codeOk"
           @rename="renamePlan"
           @done="focusSearch()"
+          @follow="edit({ kind: 'follow' })"
           @snapshot="takeSnapshot"
           @undo="edit({ kind: 'undo' })"
           @clear="edit({ kind: 'clear' })"

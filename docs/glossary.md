@@ -6,7 +6,7 @@ Terms as TFT Buddy's code uses them.
 
 - **Button**: the small round button floating over the game. A click opens the planner panel without taking the keyboard from TFT; a right-click turns shop marks on or off.
 - **Panel**: the planner over the game: search, the hex board, traits and the plan list.
-- **Chord**: the hotkey that toggles the panel (`Ctrl+H` by default). It is registered only while TFT or the panel is in front.
+- **Chord**: a hotkey that opens the panel, on the plan (`Ctrl+H` by default) or on the player's own board (`Ctrl+S`). They are registered only while TFT or the panel is in front.
 - **Overlay**: the click-through window over the game that draws the shop marks.
 - **Stats pack**: what the catalog server knows from this patch's ranked games, in one file the app keeps on disk (`GET /api/pack`): comps with their boards by level, every champion's finished item builds, and how each emblem placed. Shown only for what the player picks, and not at all with the server off.
 - **Comps**: the full-panel library. **My Comps** holds this game's plans and the saved ones. **Meta** lists the stats pack's comps when available. **Add** makes a comp's most played board a new plan.
@@ -26,19 +26,19 @@ Terms as TFT Buddy's code uses them.
 - **Catalog server**: where the app gets a newer set pack, the stats pack and the ranked boards. It is TFT Buddy's own unless Settings names another or turns it off.
 - **Set pack**: the set data with Riot's ids, names, costs, traits, ranges and icons. It is bundled as `data/setpack.json`, and the catalog server can send a newer one.
 - **Game text**: the game's own tooltip text for the set: trait descriptions and tier effects, champion roles and unlock conditions. Bundled as `data/gamedata.json` and refreshed from the live patch.
-- **Plan**: a board you are aiming for: units on hexes, plus **+1 traits** for emblems you hold. Plans hold no items. One plan is **active** at a time; when a match is over, or TFT opens, an empty one becomes active and those not saved go. A plan is **saved** once the player names it.
+- **Plan**: a board you are aiming for: units on hexes, plus **+1 traits** for emblems you hold. Plans hold no items. One plan is **active** at a time, the one on screen, and one is **followed**, the one the shop marks and the plan strip go by: the same plan, but while the player looks at a snapshot. When a match is over, or TFT opens, an empty one takes over and those not saved go. A plan is **saved** once the player names it.
 - **Origin** and **class**: the two kinds of shared trait. An origin is a band or genre (K/DA, Rock); a class is a fighting role (Bodyguard, Slayer). Every unit has an origin or a trait of its own, and most a class. The set pack doesn't say which is which, so the catalog reads the set's lists (`ORIGINS`, `CLASSES`).
 - **Emblem**: an item that adds one to its trait. A plan counts the emblems you hold as **+1 traits**.
 - **Summon**: a unit a trait puts on the board by itself, such as the Infernal Idol at three Rock. It never counts as a unit.
 - **Instrument**: what Beach Pop gives, one at three and a second at five: it stands on a hex, has no health bar and empowers the allies next to it. A plan has it as a summon.
 - **Team code**: the game's own Team Planner code. Pasting one loads a plan and copying writes one; it carries champions only ([team-codes.md](team-codes.md)).
 - **Training Dummy**: a unit an augment puts on the player's board (Piñata, Armor Stand, Sacrificial Dummy, Dummify; The Tower's is a giant one). The reader knows it, but it's nothing to plan: no team slot, no trait, and Snapshot leaves it out.
-- **Snapshot**: the button that copies the player's board in the game into the plan "My board", champions on their hexes. It waits a moment for a board that's changing to stand still. In a fight it copies the last board of the planning phase that stood still, and once the match is over there's none to copy.
+- **Snapshot**: the player's board in the game copied into the plan "My board", champions on their hexes, to look at beside the plan followed. It waits a moment for a board that's changing to stand still. In a fight it copies the last board of the planning phase that stood still, and once the match is over there's none to copy.
 
 ## The shop
 
-- **Shop marks**: the frame and flag on each shop card whose champion is in the active plan, read up to 60 times a second. A card is marked only on an exact name read.
-- **Plan strip**: a checklist of the active plan, left of the shop until it's dragged elsewhere, while the planner is closed: each planned champion once, by cost then name, with the stars of the player's best copy on the board or bench, and dark while they have none. The game-state reader says who the player has.
+- **Shop marks**: the frame and flag on each shop card whose champion is in the plan, read up to 60 times a second. A card is marked only on an exact name read.
+- **Plan strip**: a checklist of the plan, left of the shop until it's dragged elsewhere, while the planner is closed: each planned champion once, by cost then name, with the stars of the player's best copy on the board or bench, and dark while they have none. The game-state reader says who the player has.
 - **Marks switch**: the shop marks on or off, all at once (the floating button's right-click or the switch in the panel header). Every planned champion not **ticked off** is marked while it's on.
 - **Tick box**: the "☐ 2★" in a marked card's top-right corner. A click **ticks off** its champion: the shop stops marking it until the next match, or until its tick on the planner's board is clicked.
 - **Match state**: what is known of the match being played, each value with when it was last seen so. It's all a feature gets, whichever **source** found it out: today the game-state reader, the only one.

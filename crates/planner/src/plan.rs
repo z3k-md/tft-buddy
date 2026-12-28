@@ -5,8 +5,9 @@
 //! Every plan is stored, and every edit is written as it happens: there is no working copy to lose
 //! when you switch plans mid-game. But only a plan the player named is theirs to keep
 //! ([`Plan::saved`]): the others go when the match is over ([`crate::PlanStore::start_empty`]).
-//! Exactly one plan is active; it is the one edits
-//! change and the one that drives the shop marks. There is always at least one plan.
+//! Exactly one plan is active, the one on screen that edits change, and exactly one is followed, the
+//! one the shop marks and the plan strip go by. They are the same plan but while the player looks at
+//! a snapshot of their own board. There is always at least one plan.
 //!
 //! # Loading repairs, it doesn't refuse
 //!
@@ -167,8 +168,11 @@ pub struct PlanState {
     pub revision: u64,
     /// The active plan, whole.
     pub active: Plan,
+    /// The plan the highlights and the strip follow: the active one, but while the player looks at
+    /// a snapshot of their own board.
+    pub followed_id: String,
     /// Every stored plan, the active one and the ones not [`Plan::saved`] included, in list order:
-    /// new plans go at the end. Only the active one can have no units. Never empty; ids are unique.
+    /// new plans go at the end. Only the active and the followed one can have no units. Never empty; ids are unique.
     pub saved: Vec<PlanSummary>,
     /// Some change isn't on disk yet (the write is pending, or failed and will be retried).
     pub dirty: bool,

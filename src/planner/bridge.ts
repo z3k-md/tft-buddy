@@ -44,13 +44,15 @@ export interface PlannerBridge {
   close(): Promise<void>;
   onState(cb: (s: PlanState) => void): Promise<() => void>;
   onOpened(cb: () => void): Promise<() => void>;
+  /** Called when the board chord is pressed. */
+  onSnapshot(cb: () => void): Promise<() => void>;
   /** The game's tooltip text for the catalog's set; null when there is none. */
   gamedata(): Promise<GameData | null>;
   /** Called when newer tooltip text is in use (a new patch's). */
   onGamedata(cb: () => void): Promise<() => void>;
-  /** This game's Collab group as far as the shop has shown it; null when the set has none. */
+  /** This game's Collab group as far as the game has shown it; null when the set has none. */
   collab(): Promise<CollabStatus | null>;
-  /** Picks this game's Collab group; null goes back to what the shop shows. */
+  /** Picks this game's Collab group; null goes back to what the game shows. */
   pickCollab(group: number | null): Promise<CollabStatus | null>;
   onCollab(cb: (c: CollabStatus) => void): Promise<() => void>;
   /** The unit ids ticked off this match: the shop has stopped marking them. */
@@ -95,6 +97,7 @@ export function tauriBridge(): PlannerBridge {
     close: () => invoke<void>(COMMANDS.close),
     onState: (cb) => listen<PlanState>(EVENTS.state, (e) => cb(e.payload)),
     onOpened: (cb) => listen(EVENTS.opened, () => cb()),
+    onSnapshot: (cb) => listen(EVENTS.snapshot, () => cb()),
     gamedata: () => invoke<GameData | null>(GAMEDATA_COMMAND),
     onGamedata: (cb) => listen(GAMEDATA_EVENT, () => cb()),
     collab: () => invoke<CollabStatus | null>(COMMANDS.collab),

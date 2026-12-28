@@ -1,4 +1,4 @@
-//! What the player has in the live match (`crate::live_match`), beside the active plan.
+//! What the player has in the live match (`crate::live_match`), beside the plan.
 //!
 //! The units go beside the plan as the plan strip (`buddy_planner::strip`), sent to its window
 //! (`crate::strip`) as `planner://strip`, and the last board they stood on this match is what
@@ -114,7 +114,7 @@ impl Planner {
     pub(super) fn sync_strip(&self, state: &MatchState, show: bool) {
         let _span = buddy_perf::span("strip.sync");
         let now = now_ms();
-        let plan = show.then(|| lock(&self.store).active().clone());
+        let plan = show.then(|| lock(&self.store).followed().clone());
         let mut strip = lock(&self.strip);
         if let Some(known) = &state.units
             && let Some(units) = known.since(now.saturating_sub(BOARD_FRESH_MS))
@@ -176,6 +176,24 @@ impl Planner {
             round,
             changing,
         })
+    }
+
+    /// The player's own board is on screen, not the plan.
+    pub fn on_board(&self) -> bool {
+        let store = lock(&self.store);
+        store.active().id != store.followed().id
+    }
+
+    /// Puts the plan back on screen.
+    pub fn show_followed(&self) {
+        let (state, pending) = {
+            let mut store = lock(&self.store);
+            if !store.show_followed() {
+                return;
+            }
+            (store.state(), store.pending_write())
+        };
+        self.publish(state, pending);
     }
 
     pub(super) fn hide_strip(&self) {

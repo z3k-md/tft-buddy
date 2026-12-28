@@ -1,4 +1,4 @@
-//! The plan strip: the active plan as a checklist over the game, saying which of its champions
+//! The plan strip: the followed plan as a checklist over the game, saying which of its champions
 //! the player has on the board or the bench, and at which star.
 //!
 //! [`Holding`] keeps what the player has from the board reader's units, and [`PlanStrip::of`] lays

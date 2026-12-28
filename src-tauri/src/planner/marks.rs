@@ -63,7 +63,7 @@ impl Marks {
 }
 
 impl Planner {
-    /// Matches one shop frame against the active plan's marked champions, and sends the marks
+    /// Matches one shop frame against the followed plan's marked champions, and sends the marks
     /// to the overlay.
     fn shop_frame(&self, frame: &ShopFrame, marks_on: bool, info: FrameInfo) {
         let wanted = {

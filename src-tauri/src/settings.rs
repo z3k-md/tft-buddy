@@ -7,16 +7,19 @@ use std::path::Path;
 
 use buddy_link::DEFAULT_SERVER_URL;
 use serde::{Deserialize, Serialize};
+use tauri_plugin_global_shortcut::Shortcut;
 
 pub const SETTINGS_FILE: &str = "settings.json";
 
 /// The default chord that opens the planner over the game.
 pub const DEFAULT_HOTKEY: &str = "Ctrl+H";
+/// The default chord that opens it on the player's own board.
+pub const DEFAULT_BOARD_HOTKEY: &str = "Ctrl+S";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Frame the shop cards of the active plan.
+    /// Frame the shop cards of the followed plan.
     pub shop_marks: bool,
     /// Shop reads per second.
     pub shop_fps: f64,
@@ -45,6 +48,8 @@ pub struct Settings {
     pub strip_scale: f64,
     /// The chord that toggles the planner panel over the game; empty turns it off.
     pub hotkey: String,
+    /// The chord that opens it on a snapshot of the player's own board; empty turns it off.
+    pub board_hotkey: String,
     /// The catalog server, for a newer set pack and the ranked stats.
     pub server: ServerSettings,
     /// Start with Windows. `None` until an installed build has turned it on (`startup.rs`).
@@ -125,6 +130,7 @@ impl Default for Settings {
             strip_pos: None,
             strip_scale: Self::STRIP_SCALE,
             hotkey: DEFAULT_HOTKEY.to_owned(),
+            board_hotkey: DEFAULT_BOARD_HOTKEY.to_owned(),
             server: ServerSettings::default(),
             start_with_windows: None,
             welcomed: true,
@@ -152,14 +158,22 @@ impl Settings {
         }
     }
 
-    /// Why a settings page's change can't be saved: a chord that isn't one. (`sanitized` mends it
-    /// quietly; the page says why instead.)
+    /// Why a settings page's change can't be saved: a chord that isn't one, or one set twice.
+    /// (`sanitized` mends it quietly; the page says why instead.)
     pub fn problem(&self) -> Option<String> {
-        let keys = self.hotkey.trim();
-        if !keys.is_empty() && !is_chord(keys) {
-            return Some(format!("“{keys}” isn’t a chord: try Ctrl+H or Alt+Shift+P"));
+        for keys in [self.hotkey.trim(), self.board_hotkey.trim()] {
+            if !keys.is_empty() && chord(keys).is_none() {
+                return Some(format!("“{keys}” isn’t a chord: try Ctrl+H or Alt+Shift+P"));
+            }
         }
-        None
+        let keys = self.hotkey.trim();
+        self.one_chord_twice()
+            .then(|| format!("{keys} is the other shortcut: try another"))
+    }
+
+    fn one_chord_twice(&self) -> bool {
+        let keys = chord(self.hotkey.trim());
+        keys.is_some() && keys == chord(self.board_hotkey.trim())
     }
 
     /// What a settings page's save makes of `current`: the page's values, sanitized, except the
@@ -192,9 +206,15 @@ impl Settings {
         self.stats_pos = self.stats_pos.and_then(Spot::sanitized);
         self.strip_pos = self.strip_pos.and_then(Spot::sanitized);
         self.strip_scale = Self::strip_scale_in_range(self.strip_scale);
-        self.hotkey = self.hotkey.trim().to_owned();
-        if !self.hotkey.is_empty() && !is_chord(&self.hotkey) {
-            self.hotkey = DEFAULT_HOTKEY.to_owned();
+        let mend = |keys: &str, default: &str| {
+            let keys = keys.trim();
+            let good = keys.is_empty() || chord(keys).is_some();
+            if good { keys } else { default }.to_owned()
+        };
+        self.hotkey = mend(&self.hotkey, DEFAULT_HOTKEY);
+        self.board_hotkey = mend(&self.board_hotkey, DEFAULT_BOARD_HOTKEY);
+        if self.one_chord_twice() {
+            self.board_hotkey.clear();
         }
         self.server = self.server.sanitized();
         self
@@ -236,10 +256,9 @@ impl Settings {
     }
 }
 
-/// Whether `keys` parse as a global shortcut ("Ctrl+H").
-fn is_chord(keys: &str) -> bool {
-    use std::str::FromStr;
-    tauri_plugin_global_shortcut::Shortcut::from_str(keys).is_ok()
+/// `keys` as a global shortcut ("Ctrl+H"), when they are one.
+fn chord(keys: &str) -> Option<Shortcut> {
+    keys.parse().ok()
 }
 
 #[cfg(test)]
@@ -285,6 +304,24 @@ mod tests {
         };
         assert!(garbled.problem().is_some());
         assert_eq!(garbled.sanitized().hotkey, DEFAULT_HOTKEY);
+    }
+
+    #[test]
+    fn one_chord_cannot_open_both_boards() {
+        let twice = Settings {
+            hotkey: "ctrl+s".into(),
+            ..Settings::default()
+        };
+        assert!(twice.problem().is_some());
+        // As in a file from before the board had one: the planner's own stands.
+        let mended = twice.sanitized();
+        assert_eq!((&*mended.hotkey, &*mended.board_hotkey), ("ctrl+s", ""));
+        let off = Settings {
+            hotkey: String::new(),
+            board_hotkey: String::new(),
+            ..Settings::default()
+        };
+        assert_eq!(off.problem(), None);
     }
 
     /// A settings file as the app wrote it before the token, the capture switch, the button's

@@ -11,14 +11,15 @@
 //!   shown when it is. So is the **strip** (`strip.rs`), the plan as a checklist,
 //!   which can be dragged as the button can.
 //! - **panel**: the planner over the game. Created hidden at start so opening it is only a
-//!   show and a focus. It takes the keyboard while open; `Esc`, the chord, or a click on the
-//!   game closes it, and closing gives TFT the keyboard back (`SetForegroundWindow`:
+//!   show and a focus. It opens on the plan, or by its own chord on the player's board in the game;
+//!   the plan is back once it closes. It takes the keyboard while open; `Esc`, the plan's chord, or
+//!   a click on the game closes it, and closing gives TFT the keyboard back (`SetForegroundWindow`:
 //!   window management, never input). Dragged by its header, its spot is remembered as the
 //!   button's is; a double-click on the header puts it back over the board.
 //!
 //! One thread follows the game every [`FOLLOW_EVERY`]: it places the overlay and the button,
 //! closes the panel when the player clicks the game or goes to another app, and arms the
-//! chord only while TFT or the panel is in front (a registered chord takes its keys from every
+//! chords only while TFT or the panel is in front (a registered chord takes its keys from every
 //! app).
 //!
 //! With no game the panel opens on the desk, centred on the primary monitor at its design size, and
@@ -31,9 +32,10 @@ use std::time::{Duration, Instant};
 use buddy_planner::api::events;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::hotkey::Hotkey;
+use crate::hotkey::{Hotkey, Opens};
 use crate::locks::lock;
 use crate::native_window::{self, Placed, Rect};
+use crate::planner::Planner;
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
 
@@ -127,12 +129,34 @@ pub fn game_rect(shared: &Shared) -> Option<ClientRect> {
         .map(|g| g.client)
 }
 
+/// Opens the panel on the plan, or closes it when the plan is up.
 pub fn toggle_panel(app: &AppHandle) {
-    if panel_open() {
-        close_panel(app, true);
-    } else {
+    let on_board = planner(app).is_some_and(|p| p.on_board());
+    if panel_open() && !on_board {
+        return close_panel(app, true);
+    }
+    open_panel(app);
+    show_plan(app);
+}
+
+/// Opens the panel on the player's own board, or takes it anew when that's up. The planner page
+/// takes the snapshot, and says how it went.
+pub fn show_board(app: &AppHandle) {
+    if !panel_open() {
         open_panel(app);
     }
+    let _ = app.emit_to(PANEL, events::SNAPSHOT, ());
+}
+
+/// Has the panel show the plan again, on a thread of its own as that's written to disk.
+fn show_plan(app: &AppHandle) {
+    if let Some(planner) = planner(app) {
+        tauri::async_runtime::spawn_blocking(move || planner.show_followed());
+    }
+}
+
+fn planner(app: &AppHandle) -> Option<Arc<Planner>> {
+    app.try_state::<Arc<Planner>>().map(|p| p.inner().clone())
 }
 
 /// Shows the panel with the keyboard, over the game or, without one, on the desk.
@@ -271,6 +295,7 @@ pub fn close_panel(app: &AppHandle, refocus: bool) {
     if let Some(window) = app.get_webview_window(PANEL) {
         let _ = window.hide();
     }
+    show_plan(app);
     if refocus && let Some(game) = shared(app).and_then(|s| s.window()) {
         native_window::focus(&game);
     }
@@ -341,13 +366,13 @@ struct Seen {
     in_grace: bool,
 }
 
-/// Where the windows over the game go (`None`: hidden), and whether the chord is armed.
+/// Where the windows over the game go (`None`: hidden), and whether the chords are armed.
 #[derive(Debug, PartialEq)]
 struct Shown {
     overlay: Option<ClientRect>,
     button: Option<ClientRect>,
     ticks: Option<ClientRect>,
-    chord: bool,
+    chords: bool,
 }
 
 impl Seen {
@@ -369,7 +394,7 @@ impl Seen {
             ticks: over_game(playing),
             // Only while TFT or the panel is in front. Over the game, an open panel without the
             // keyboard is still taking it, or closes on this tick.
-            chord: self.game_front || self.panel_open && (self.panel_front || !self.panel_on_desk),
+            chords: self.game_front || self.panel_open && (self.panel_front || !self.panel_on_desk),
         }
     }
 }
@@ -379,7 +404,8 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
     std::thread::Builder::new()
         .name("buddy-follow".into())
         .spawn(move || {
-            let mut hotkey = Hotkey::default();
+            let mut plan_hotkey = Hotkey::new(Opens::Plan);
+            let mut board_hotkey = Hotkey::new(Opens::Board);
             loop {
                 let span = buddy_perf::span("follow");
                 {
@@ -421,11 +447,12 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 save_spots(&shared);
 
                 // A new game process is a new match, read or no read.
-                if let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
+                if let Some(planner) = planner(&app) {
                     planner.note_game(shared.game().map(|g| g.pid));
                 }
 
-                hotkey.update(&app, &settings.hotkey, shown.chord);
+                plan_hotkey.update(&app, &settings.hotkey, shown.chords);
+                board_hotkey.update(&app, &settings.board_hotkey, shown.chords);
 
                 drop(span);
                 std::thread::sleep(FOLLOW_EVERY);
@@ -537,12 +564,12 @@ mod tests {
         panel_front: true,
         ..PLAYING
     };
-    /// Nothing over the game, and the chord left to other apps.
+    /// Nothing over the game, and the chords left to other apps.
     const NOTHING: Shown = Shown {
         overlay: None,
         button: None,
         ticks: None,
-        chord: false,
+        chords: false,
     };
 
     /// One tick: whether the panel closes, and what shows once it has.
@@ -558,7 +585,7 @@ mod tests {
             overlay: Some(RECT),
             button: Some(RECT),
             ticks: Some(RECT),
-            chord: true,
+            chords: true,
         };
         assert_eq!(tick(PLAYING), (false, all));
     }
@@ -567,7 +594,7 @@ mod tests {
     fn the_panel_over_the_game_keeps_the_marks_and_hides_what_takes_clicks() {
         let marks_alone = Shown {
             overlay: Some(RECT),
-            chord: true,
+            chords: true,
             ..NOTHING
         };
         assert_eq!(tick(PLANNING), (false, marks_alone));
@@ -619,8 +646,8 @@ mod tests {
 
     #[test]
     fn on_the_desk_only_the_player_closes_the_panel() {
-        let chord_alone = || Shown {
-            chord: true,
+        let chords_alone = || Shown {
+            chords: true,
             ..NOTHING
         };
         let desk = Seen {
@@ -628,8 +655,8 @@ mod tests {
             panel_on_desk: true,
             ..PLANNING
         };
-        assert_eq!(tick(desk), (false, chord_alone()));
-        // Another app in front, or a game open behind it: the chord is that app's.
+        assert_eq!(tick(desk), (false, chords_alone()));
+        // Another app in front, or a game open behind it: the chords are that app's.
         for game in [None, Some(RECT)] {
             let left = Seen {
                 game,

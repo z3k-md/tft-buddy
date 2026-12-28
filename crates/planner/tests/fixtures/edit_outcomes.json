@@ -82,6 +82,7 @@
           "updated_ms": 1797650061000,
           "schema": 2
         },
+        "followed_id": "pl_0002",
         "saved": [
           {
             "id": "pl_0001",
@@ -208,6 +209,7 @@
           "updated_ms": 1797650200000,
           "schema": 2
         },
+        "followed_id": "pl_0006",
         "saved": [
           {
             "id": "pl_0001",
@@ -354,6 +356,7 @@
           "updated_ms": 1797650200000,
           "schema": 2
         },
+        "followed_id": "pl_0006",
         "saved": [
           {
             "id": "pl_0001",

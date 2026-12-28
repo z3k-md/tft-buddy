@@ -83,6 +83,7 @@
     window.addEventListener('resize', onResize);
     // Each opening starts at the planner, even if Settings were open when it last closed.
     void keep(bridge.onOpened(() => (settingsOpen.value = false)));
+    void keep(bridge.onSnapshot(() => (settingsOpen.value = false)));
     void keep(watchStatus((s) => (status.value = s)));
     // The tray's Settings item opens the panel, then this (after `opened`).
     if (HAS_BACKEND) {

@@ -20,7 +20,7 @@ fn copied(added: usize, unread: usize, extra: usize) -> Copied {
 }
 
 #[test]
-fn a_snapshot_goes_into_my_board_and_leaves_the_other_plans_alone() {
+fn a_snapshot_goes_into_my_board_and_leaves_the_plan_alone() {
     let dir = TempDir::new("snapshot");
     let mut s = open(&dir);
     let mine = ok(&mut s, add("DA_Jinx19")).active;
@@ -42,7 +42,9 @@ fn a_snapshot_goes_into_my_board_and_leaves_the_other_plans_alone() {
     assert_eq!(st.active.summons.len(), 1);
     assert_eq!(st.active.summons[0].hex, hex(2, 2));
     assert_eq!(s.plans()[0], mine);
-    assert_eq!(open(&dir).state().active, st.active);
+    // Only looked at: the marks stay on the plan, which the next start opens on.
+    assert_eq!((s.followed(), &st.followed_id), (&mine, &mine.id));
+    assert_eq!(open(&dir).state().active, mine);
 
     // The next one takes its place, in one step undo takes back whole.
     ok(&mut s, bonus("DA_DemonVision19", true));
@@ -74,6 +76,88 @@ fn a_snapshot_goes_into_my_board_and_leaves_the_other_plans_alone() {
     assert_eq!(s.snapshot(&board, T0), Ok(copied(3, 1, 0)));
     assert_eq!(s.plans().len(), 3);
     assert_eq!(s.plans()[1], kept);
+}
+
+#[test]
+fn the_plan_comes_back_as_it_was_left() {
+    let dir = TempDir::new("snapshot-back");
+    let mut s = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    let plan = s.state();
+    assert!(!s.show_followed(), "it's the one on screen");
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], T0).unwrap();
+    assert!(s.show_followed());
+    // With its undo, and with the board still in the list.
+    let back = s.state();
+    assert_eq!((&back.active, back.can_undo), (&plan.active, true));
+    assert_eq!(back.saved.len(), 2);
+
+    // Picked from the list, the board is only looked at again.
+    let board = s.plans()[1].id.clone();
+    let load = |id: &str| PlanEdit::Load { plan_id: id.into() };
+    let looked = ok(&mut s, load(&board));
+    assert_eq!(
+        (&looked.active.id, &looked.followed_id),
+        (&board, &plan.active.id)
+    );
+    let back = ok(&mut s, load(&plan.active.id));
+    assert_eq!((&back.active, back.can_undo), (&plan.active, true));
+
+    // An empty plan stays while the board is looked at.
+    let blank = ok(&mut s, PlanEdit::New { name: None }).active;
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], T0).unwrap();
+    assert_eq!(s.followed(), &blank);
+}
+
+#[test]
+fn a_snapshot_made_the_plan_is_safe_from_the_next_one() {
+    let dir = TempDir::new("snapshot-follow");
+    let mut s = open(&dir);
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], T0).unwrap();
+    let st = ok(&mut s, PlanEdit::Follow);
+    assert_eq!(
+        (&st.followed_id, st.active.name.as_str()),
+        (&st.active.id, "New board")
+    );
+    assert_eq!(
+        st.saved.len(),
+        1,
+        "the empty plan it took over from is gone"
+    );
+    assert!(st.can_undo);
+
+    s.snapshot(&[on(Some("DA_Jinx19"), 3, 6)], T0).unwrap();
+    assert_eq!(s.followed(), &st.active);
+    assert_eq!(s.active().name, BOARD_PLAN);
+}
+
+#[test]
+fn deleting_the_board_or_the_plan_leaves_the_other() {
+    let dir = TempDir::new("snapshot-delete");
+    let mut s = open(&dir);
+    let delete = |id: &str| PlanEdit::Delete { plan_id: id.into() };
+    let plan = ok(&mut s, add("DA_Jinx19")).active;
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], T0).unwrap();
+    let board = s.active().id.clone();
+    let st = ok(&mut s, delete(&board));
+    assert_eq!((&st.active, &st.followed_id), (&plan, &plan.id));
+
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], T0).unwrap();
+    let board = s.active().id.clone();
+    let st = ok(&mut s, delete(&plan.id));
+    assert_eq!((&st.active.id, &st.followed_id), (&board, &board));
+    assert_eq!(st.saved.len(), 1);
+}
+
+#[test]
+fn a_new_match_takes_the_board_away() {
+    let dir = TempDir::new("snapshot-match");
+    let mut s = open(&dir);
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], T0).unwrap();
+    assert!(s.start_empty(T0));
+    let st = s.state();
+    assert_eq!((st.active.units.len(), st.saved.len()), (0, 1));
+    assert_eq!(st.followed_id, st.active.id);
 }
 
 #[test]

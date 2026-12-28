@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::plan::{Hex, PlanState};
 
-/// The plan a snapshot goes into: made the first time, replaced after. A plan the player saved is
-/// theirs, whatever its name, and the next snapshot makes a new one.
+/// The plan a snapshot goes into: made the first time, replaced after. It's only looked at: the shop
+/// marks stay on the plan followed until [`crate::PlanEdit::Follow`]. One the player saved or
+/// follows is theirs, and the next snapshot makes a new one.
 pub const BOARD_PLAN: &str = "My board";
 
 /// A unit on the player's board, bench left out.

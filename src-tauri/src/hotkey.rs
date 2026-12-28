@@ -1,6 +1,7 @@
-//! The planner chord: registered only while TFT or the panel is in front (a registered chord takes
-//! its keys from every app), released while Settings records a new one, and retried when another
-//! app held it. A failure that persists shows in Settings (`Status::hotkey_problem`).
+//! The planner's chords, one for the plan and one for the player's own board: registered only while
+//! TFT or the panel is in front (a registered chord takes its keys from every app), released while
+//! Settings records a new one, and retried when another app held it. A failure that persists shows
+//! in Settings (`Status::hotkey_problem` and `Status::board_hotkey_problem`).
 
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,7 +13,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 /// How often a chord another app held is tried again while it's wanted.
 const RETRY_EVERY: Duration = Duration::from_secs(5);
 
-/// Settings is recording a new chord: the old one lets its keys through until it's done.
+/// Settings is recording a new chord: the old ones let their keys through until it's done.
 static RECORDING: AtomicBool = AtomicBool::new(false);
 
 /// Settings started or stopped recording a chord.
@@ -21,10 +22,16 @@ pub fn planner_chord_recording(on: bool) {
     RECORDING.store(on, Ordering::SeqCst);
 }
 
-/// The chord that toggles the panel, registered only while it should be. Driven by the follow
-/// loop (`windows.rs`).
-#[derive(Default)]
+/// What a chord opens the panel on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opens {
+    Plan,
+    Board,
+}
+
+/// A chord, registered only while it should be. Driven by the follow loop (`windows.rs`).
 pub struct Hotkey {
+    opens: Opens,
     /// The keys registered now.
     armed: Option<(String, Shortcut)>,
     /// Keys that failed to parse or register, and when they were last tried.
@@ -34,6 +41,15 @@ pub struct Hotkey {
 }
 
 impl Hotkey {
+    pub fn new(opens: Opens) -> Self {
+        Self {
+            opens,
+            armed: None,
+            failed: None,
+            was_wanted: false,
+        }
+    }
+
     pub fn update(&mut self, app: &AppHandle, keys: &str, wanted: bool) {
         let keys = keys.trim();
         // Recording counts only while the panel (and its Settings) is open.
@@ -59,7 +75,7 @@ impl Hotkey {
         }
         if self.failed.as_ref().is_some_and(|(k, _)| k != keys) {
             self.failed = None;
-            set_problem(app, None);
+            self.set_problem(app, None);
         }
         if !wanted || keys.is_empty() {
             return;
@@ -84,17 +100,21 @@ impl Hotkey {
             }
         };
         let handle = app.clone();
+        let pressed = match self.opens {
+            Opens::Plan => crate::windows::toggle_panel,
+            Opens::Board => crate::windows::show_board,
+        };
         match app
             .global_shortcut()
             .on_shortcut(shortcut, move |_, _, event| {
                 if event.state == ShortcutState::Pressed {
-                    crate::windows::toggle_panel(&handle);
+                    pressed(&handle);
                 }
             }) {
             Ok(()) => {
                 if !first_try {
                     log::info!("the planner chord {keys} registered on a retry");
-                    set_problem(app, None);
+                    self.set_problem(app, None);
                 }
                 self.failed = None;
                 self.armed = Some((keys.to_owned(), shortcut));
@@ -104,7 +124,7 @@ impl Hotkey {
                 keys,
                 first_try
                     .then(|| format!("couldn't register {keys} (another app may use it): {e}")),
-                format!("Another app holds {keys}, so it can’t open the planner: record another"),
+                format!("Another app holds {keys}: record another"),
             ),
         }
     }
@@ -116,12 +136,12 @@ impl Hotkey {
             log::warn!("{warning}");
         }
         self.failed = Some((keys.to_owned(), Instant::now()));
-        set_problem(app, Some(problem));
+        self.set_problem(app, Some(problem));
     }
-}
 
-fn set_problem(app: &AppHandle, problem: Option<String>) {
-    if let Some(shared) = app.try_state::<std::sync::Arc<crate::status::Shared>>() {
-        shared.set_hotkey_problem(problem);
+    fn set_problem(&self, app: &AppHandle, problem: Option<String>) {
+        if let Some(shared) = app.try_state::<std::sync::Arc<crate::status::Shared>>() {
+            shared.set_hotkey_problem(self.opens, problem);
+        }
     }
 }

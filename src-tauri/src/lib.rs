@@ -1,5 +1,5 @@
 //! TFT Buddy: the team planner over TFT. A floating button and a chord open the planner panel over
-//! the game, and the overlay frames the shop cards of the active plan. With no game the app lives
+//! the game, and the overlay frames the shop cards of the followed plan. With no game the app lives
 //! in the tray, whose menu opens the planner on the desk. docs/compliance.md lists the rules it
 //! keeps.
 

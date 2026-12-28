@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use buddy_capture::GameWindow;
 use serde::Serialize;
 
+use crate::hotkey::Opens;
 use crate::locks::{lock, read, write};
 use crate::settings::Settings;
 
@@ -31,12 +32,16 @@ pub struct Status {
     pub last_error: Option<StatusError>,
     /// The planner chord as set ("Ctrl+H"); empty when it’s off.
     pub hotkey: String,
+    /// The chord for the player's own board, likewise ("Ctrl+S").
+    pub board_hotkey: String,
     /// The shop marks are on (`Settings::shop_marks`).
     pub shop_marks: bool,
     /// This build has the game-state reader's stats window.
     pub stats_window_available: bool,
-    /// Why the chord can’t open the planner (another app holds it), while that lasts.
+    /// Why the planner chord doesn’t work (another app holds it), while that lasts.
     pub hotkey_problem: Option<String>,
+    /// The same of the board's.
+    pub board_hotkey_problem: Option<String>,
     /// The version running.
     pub version: &'static str,
     /// The newer version that installs once TFT and the planner are closed.
@@ -96,6 +101,7 @@ struct Live {
     notice: Option<String>,
     last_error: Option<StatusError>,
     hotkey_problem: Option<String>,
+    board_hotkey_problem: Option<String>,
     update: Option<String>,
     recent: VecDeque<Instant>,
 }
@@ -220,9 +226,13 @@ impl Shared {
         }
     }
 
-    /// The planner chord failed to register (or works again, with `None`).
-    pub fn set_hotkey_problem(&self, problem: Option<String>) {
-        self.live().hotkey_problem = problem;
+    /// A chord failed to register (or works again, with `None`).
+    pub fn set_hotkey_problem(&self, opens: Opens, problem: Option<String>) {
+        let mut live = self.live();
+        match opens {
+            Opens::Plan => live.hotkey_problem = problem,
+            Opens::Board => live.board_hotkey_problem = problem,
+        }
     }
 
     /// A newer version is downloaded and waiting to install.
@@ -260,7 +270,9 @@ impl Shared {
             shop_marks: settings.shop_marks,
             stats_window_available: crate::gamestate::DEV,
             hotkey: settings.hotkey,
+            board_hotkey: settings.board_hotkey,
             hotkey_problem: live.hotkey_problem.clone(),
+            board_hotkey_problem: live.board_hotkey_problem.clone(),
             version: env!("CARGO_PKG_VERSION"),
             update: live.update.clone(),
         }
@@ -341,9 +353,11 @@ mod tests {
                 t_ms: 1_798_000_000_000,
             }),
             hotkey: "Ctrl+H".into(),
+            board_hotkey: "Ctrl+S".into(),
             shop_marks: true,
             stats_window_available: true,
             hotkey_problem: Some("Another app holds Ctrl+H".into()),
+            board_hotkey_problem: Some("Another app holds Ctrl+S".into()),
             version: "1.2.3",
             update: Some("1.3.0".into()),
         };
@@ -355,9 +369,11 @@ mod tests {
             notice: None,
             last_error: None,
             hotkey: String::new(),
+            board_hotkey: String::new(),
             shop_marks: false,
             stats_window_available: false,
             hotkey_problem: None,
+            board_hotkey_problem: None,
             version: "1.2.3",
             update: None,
         };
@@ -378,12 +394,13 @@ mod tests {
         shared.frame_read(11.0);
         shared.error("boom");
         shared.set_notice(Some("no English OCR".into()));
-        shared.set_hotkey_problem(Some("taken".into()));
+        shared.set_hotkey_problem(Opens::Board, Some("taken".into()));
         let status = shared.status();
         assert_eq!(status.read_ms, Some(11.0));
         assert_eq!(status.notice.as_deref(), Some("no English OCR"));
         assert_eq!(status.last_error.unwrap().message, "boom");
-        assert_eq!(status.hotkey_problem.as_deref(), Some("taken"));
+        assert_eq!(status.hotkey_problem, None);
+        assert_eq!(status.board_hotkey_problem.as_deref(), Some("taken"));
     }
 
     #[test]

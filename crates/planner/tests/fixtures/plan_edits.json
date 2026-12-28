@@ -153,6 +153,16 @@
     }
   },
   {
+    "name": "follow",
+    "note": "Highlights the active plan: a snapshot the player looks at becomes the plan.",
+    "value": {
+      "expected_revision": 12,
+      "edit": {
+        "kind": "follow"
+      }
+    }
+  },
+  {
     "name": "rename",
     "note": "Rename a plan.",
     "value": {

@@ -29,6 +29,7 @@ const RETRYABLE = new Set<PlanEdit['kind']>([
   'new',
   'save_as',
   'load',
+  'follow',
   'rename',
   'import',
   'add_comp',

@@ -12,8 +12,9 @@
 //! ([`crate::PlanStore::snapshot`]) can be undone, newest first, [`crate::UNDO_DEPTH`] deep; undo
 //! restores the units, summons and +1 traits, not the name. The history belongs to the active plan
 //! and is dropped when another plan becomes active (`new`, `save_as` of a saved plan, `load`,
-//! `import`, `add_comp`, `delete` of the active plan, a snapshot copied into another plan, or a
-//! match ending, [`crate::PlanStore::start_empty`]). `rename` and `delete` of another plan can't
+//! `import`, `add_comp`, `delete` of the active plan, or a match ending,
+//! [`crate::PlanStore::start_empty`]); the followed plan's waits while the player looks at a
+//! snapshot. `rename` and `delete` of another plan can't
 //! be undone and leave the history alone. Undo is itself an edit and bumps the revision. An
 //! undoable edit that changes nothing (`clear` on an empty plan, a unit placed on its own hex) is
 //! applied and bumps the revision but leaves no undo step. The history isn't saved: it starts
@@ -67,9 +68,13 @@ pub enum PlanEdit {
     /// Saves the active plan as `name`. One that is already saved stays as it is: a copy of it,
     /// board and +1 traits, goes at the end of the list and becomes active.
     SaveAs { name: String },
-    /// Makes this plan active. As with every edit that leaves a plan, the one left goes from the
-    /// list if it has no champions.
+    /// Makes this plan active and the followed one, or, when it's the snapshot
+    /// ([`crate::BOARD_PLAN`]), only active. As with every edit that leaves a plan, the one left
+    /// goes from the list if it has no champions.
     Load { plan_id: String },
+    /// Makes the active plan the followed one: the shop marks and the plan strip go by it. A
+    /// snapshot becomes a "New board", so the next one can't take its place.
+    Follow,
     /// Renames any plan, which saves it, even under the name it had.
     Rename { plan_id: String, name: String },
     /// Deletes any plan. When it was active, the plan now at its place in the list (or the one

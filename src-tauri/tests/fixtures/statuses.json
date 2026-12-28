@@ -12,9 +12,11 @@
     "notice": "no English OCR",
     "last_error": { "message": "capture ended", "t_ms": 1798000000000 },
     "hotkey": "Ctrl+H",
+    "board_hotkey": "Ctrl+S",
     "shop_marks": true,
     "stats_window_available": true,
     "hotkey_problem": "Another app holds Ctrl+H",
+    "board_hotkey_problem": "Another app holds Ctrl+S",
     "version": "1.2.3",
     "update": "1.3.0"
   },
@@ -26,9 +28,11 @@
     "notice": null,
     "last_error": null,
     "hotkey": "",
+    "board_hotkey": "",
     "shop_marks": false,
     "stats_window_available": false,
     "hotkey_problem": null,
+    "board_hotkey_problem": null,
     "version": "1.2.3",
     "update": null
   }

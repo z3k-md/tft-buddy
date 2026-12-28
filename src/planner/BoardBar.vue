@@ -1,7 +1,8 @@
 <script setup lang="ts">
   // The board's own bar: the plan's name, a pencil to rename it and a button that copies its team
-  // code, then Snapshot (where the build reads the board), Undo and Clear. The pencil (or a double-click) turns the name into a field: Enter or
-  // a click away saves it, Esc keeps the old name. The planner makes the edits; `done` hands the
+  // code, then Snapshot (where the build reads the board), Undo and Clear. On a snapshot, it also says
+  // which plan the highlights are on and moves them here. The pencil (or a double-click) turns the
+  // name into a field: Enter or a click away saves it, Esc keeps the old name. The planner makes the edits; `done` hands the
   // keyboard back to its search box.
   import { nextTick, ref } from 'vue';
   import { MAX_NAME_CHARS, type BoardSeen } from './types';
@@ -14,6 +15,8 @@
     name: string;
     /** The player named it, so it's kept after the match. */
     saved: boolean;
+    /** The plan the highlights are on, when it isn't this one. */
+    highlights: string | null;
     /** The board Snapshot would copy; null hides the button. */
     board: BoardSeen | null;
     /** A snapshot is waiting for the board to stand still. */
@@ -29,6 +32,7 @@
     rename: [name: string];
     /** Editing the name ended, saved or not. */
     done: [];
+    follow: [];
     snapshot: [];
     undo: [];
     clear: [];
@@ -69,7 +73,7 @@
       @keydown.esc.prevent.stop="finish(false)"
       @blur="finish(true)"
     />
-    <template v-else>
+    <div v-else class="board-name">
       <span
         class="board-title"
         :title="`${name} (double-click to ${saved ? 'rename' : 'save'})`"
@@ -93,16 +97,20 @@
           <Glyph name="copy" />
         </button>
       </div>
-    </template>
+      <span v-if="highlights" class="highlights" :title="highlights"
+        >Highlights on <b>{{ highlights }}</b></span
+      >
+    </div>
     <div class="board-tools">
+      <button v-if="highlights" class="tool" @click="emit('follow')">
+        <span>Make it the plan</span>
+      </button>
       <button
         v-if="board"
         class="tool"
         :disabled="!board.units || reading"
         :title="
-          board.units
-            ? 'Copy your board in the game into “My board”'
-            : 'No board seen yet this match'
+          board.units ? `Show your board in the game (${CTRL}+S)` : 'No board seen yet this match'
         "
         @click="emit('snapshot')"
       >
@@ -132,6 +140,16 @@
     min-width: 0;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .board-name {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-content: center;
+    align-items: center;
+    height: var(--ctl-lg);
+    min-width: 0;
   }
 
   /* The plan's name as the player wrote it, as Comps shows it too. */
@@ -197,6 +215,21 @@
   .board-title-input::selection {
     background: color-mix(in srgb, var(--accent) 45%, transparent);
     color: #fff;
+  }
+
+  /* Under the name, within the bar's height. */
+  .highlights {
+    grid-column: 1 / -1;
+    margin: -5px 0 -3px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .highlights b {
+    color: var(--text);
   }
 
   .board-tools {

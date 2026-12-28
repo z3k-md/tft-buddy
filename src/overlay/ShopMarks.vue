@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // Shop marks (docs/planner.md): a gold frame around each shop card whose champion is
-  // in the active plan, with a small flag on its top-right corner. The frame sits outside the
+  // in the followed plan, with a small flag on its top-right corner. The frame sits outside the
   // card's edge and the flag covers only the corner of the portrait, never the name or cost; a
   // "?" in place of the check says only one of the card's variants is planned (an Akali).
   // Rust holds marks through shaky reads (planner::shop, MarkHold), so a mark only appears and

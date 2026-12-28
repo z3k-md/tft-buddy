@@ -14,12 +14,16 @@ export interface Status {
   last_error: { message: string; t_ms: number } | null;
   /** The planner chord as set ("Ctrl+H"); empty when it’s off. */
   hotkey: string;
+  /** The chord for the player's own board, likewise ("Ctrl+S"). */
+  board_hotkey: string;
   /** The shop marks are on (Settings.shop_marks); the button's right-click flips it. */
   shop_marks: boolean;
   /** This build has the game-state reader's stats window. */
   stats_window_available: boolean;
-  /** Why the chord can’t open the planner (another app holds it), while that lasts. */
+  /** Why the planner chord doesn’t work (another app holds it), while that lasts. */
   hotkey_problem: string | null;
+  /** The same of the board's. */
+  board_hotkey_problem: string | null;
   /** The version running. */
   version: string;
   /** The newer version that installs once TFT and the planner are closed. */
@@ -42,6 +46,7 @@ export interface Settings {
   /** The plan strip's size, set by its grip. */
   strip_scale: number;
   hotkey: string;
+  board_hotkey: string;
   server: { server_url: string };
   /** Start with Windows; null until an installed build has turned it on. */
   start_with_windows: boolean | null;
