@@ -237,8 +237,8 @@ impl Client {
     }
 }
 
-/// HTTPS through the OS's own TLS and certificate store (SChannel on Windows, Secure Transport on a Mac). Other builds (Linux,
-/// for tests) have no TLS, and an https request fails there.
+/// HTTPS through the OS's own TLS and certificate store (SChannel on Windows, Secure Transport on a
+/// Mac). Other builds (Linux, for tests) have no TLS, and an https request fails there.
 pub fn os_tls(config: ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope> {
     #[cfg(any(windows, target_os = "macos"))]
     let config = {
