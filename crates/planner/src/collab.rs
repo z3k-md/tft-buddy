@@ -329,18 +329,17 @@ impl Collab {
             let Some(says) = card_says(catalog, &groups.trait_id, id, lines) else {
                 continue;
             };
-            match card.counted {
-                Some(false) if !says => continue,
-                // Read without Collab before, with it now: its count moves over.
-                Some(false) => {
-                    if let Some(n) = self.not.get_mut(id) {
-                        *n -= 1;
-                        if *n == 0 {
-                            self.not.remove(id);
-                        }
-                    }
+            if card.counted == Some(says) {
+                continue;
+            }
+            // Read without Collab before, with it now: its count moves over.
+            if card.counted.is_some()
+                && let Some(n) = self.not.get_mut(id)
+            {
+                *n -= 1;
+                if *n == 0 {
+                    self.not.remove(id);
                 }
-                _ => {}
             }
             card.counted = Some(says);
             let counts = if says {
