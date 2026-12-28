@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use image::RgbaImage;
 
-use crate::band::Band;
+use crate::band::{Band, level_at};
 use crate::enlarge::level;
 use crate::layout::{self, Px, Region, SHOP_SLOTS, Screen};
 use crate::{Bbox, wide};
@@ -321,18 +321,10 @@ fn flatness(img: Band<'_>, b: Bbox, tol: u8) -> (u8, f32) {
         img.lumas(x..x + w, yy, 1, |l| hist[usize::from(level(l))] += 1);
     }
     let n = w * h;
-    let mut seen = 0;
-    let median = hist
-        .iter()
-        .position(|&c| {
-            seen += c;
-            seen * 2 >= n
-        })
-        .unwrap_or(0);
-    let near: u32 = hist[median.saturating_sub(tol as usize)..=(median + tol as usize).min(255)]
-        .iter()
-        .sum();
-    (median as u8, near as f32 / n as f32)
+    let median = level_at(&hist, n, 0.5);
+    let near = usize::from(median.saturating_sub(tol))..=usize::from(median.saturating_add(tol));
+    let near: u32 = hist[near].iter().sum();
+    (median, near as f32 / n as f32)
 }
 
 #[cfg(test)]

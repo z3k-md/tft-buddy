@@ -70,7 +70,43 @@ wide! {
     }
 }
 
+/// How many pixels are at each brightness.
+pub type Histogram = [u32; 256];
+
+/// The brightness that `share` of a histogram's `n` pixels are at or under: 0.5 for the median.
+pub fn level_at(hist: &Histogram, n: u32, share: f32) -> u8 {
+    let want = (n as f32 * share).ceil() as u32;
+    let mut seen = 0;
+    hist.iter()
+        .position(|&c| {
+            seen += c;
+            seen >= want
+        })
+        .unwrap_or(255) as u8
+}
+
 #[inline(always)]
 pub fn luma(p: &[u8; 4]) -> f32 {
     0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_level_has_its_share_of_the_pixels_at_or_under_it() {
+        let hist = |levels: &[usize]| {
+            let mut hist = [0; 256];
+            levels.iter().for_each(|&l| hist[l] += 1);
+            (hist, levels.len() as u32)
+        };
+        let (five, n) = hist(&[10, 20, 30, 40, 255]);
+        let shares = [0.1, 0.2, 0.5, 0.8, 0.97];
+        let levels = shares.map(|share| level_at(&five, n, share));
+        assert_eq!(levels, [10, 10, 30, 40, 255]);
+        let (even, n) = hist(&[10, 20, 30, 40]);
+        assert_eq!(level_at(&even, n, 0.5), 20, "the lower middle one");
+        assert_eq!(level_at(&[0; 256], 0, 0.5), 0, "nothing");
+    }
 }

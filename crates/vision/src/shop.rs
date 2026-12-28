@@ -45,7 +45,7 @@ use std::time::{Duration, Instant};
 
 use image::RgbaImage;
 
-use crate::band::Band;
+use crate::band::{Band, level_at};
 use crate::enlarge::level;
 use crate::hud::HudLock;
 pub use crate::hud::hud_offset;
@@ -720,17 +720,7 @@ fn occupied(img: Band<'_>, screen: &Screen, strip: Region) -> bool {
     if n == 0 {
         return false;
     }
-    let at = |share: f32| -> u8 {
-        let want = (n as f32 * share).ceil().max(1.0) as u32;
-        let mut seen = 0;
-        hist.iter()
-            .position(|&c| {
-                seen += c;
-                seen >= want
-            })
-            .unwrap_or(255) as u8
-    };
-    let (low, median, high) = (at(0.1), at(0.5), at(0.97));
+    let [low, median, high] = [0.1, 0.5, 0.97].map(|share| level_at(&hist, n, share));
     median > EMPTY_MAX_MEDIAN || high.saturating_sub(low) >= EMPTY_MAX_SPREAD
 }
 
@@ -807,17 +797,8 @@ fn ink(img: Band<'_>, screen: &Screen, region: Region) -> Ink {
             lumas.push(l);
         });
     }
-    let at = |share: f32| -> usize {
-        let want = (lumas.len() as f32 * share).ceil() as u32;
-        let mut seen = 0;
-        hist.iter()
-            .position(|&c| {
-                seen += c;
-                seen >= want
-            })
-            .unwrap_or(255)
-    };
-    let (plate, bright) = (at(0.5), at(0.985));
+    let [plate, bright] =
+        [0.5, 0.985].map(|share| usize::from(level_at(&hist, lumas.len() as u32, share)));
     if bright < plate + INK_MIN_CONTRAST {
         return out;
     }
