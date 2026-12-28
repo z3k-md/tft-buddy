@@ -1,6 +1,6 @@
-//! Runs the ingress and every pipeline one after another on a single thread, for the `state_check`
-//! example. The app runs them on threads of their own ([`crate::Hub`]). Like the hub, it starts a
-//! new epoch when the player list shows a new match ([`crate::matches`]).
+//! Runs the ingress and every pipeline one after another on a single thread, for tools that read
+//! recorded frames. The app runs them on threads of their own ([`crate::Hub`]). Like the hub, it
+//! starts a new epoch when the player list shows a new match ([`crate::matches`]).
 
 use std::sync::Arc;
 use std::time::Instant;

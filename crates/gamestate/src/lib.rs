@@ -12,9 +12,10 @@
 //!    (the round bar, the level box, the shop, the player list, ...) and then dropped. Nothing
 //!    keeps whole frames.
 //! 3. **Pipelines** ([`Pipeline`], in [`pipelines`]): one per region, each answering its own
-//!    question from its own crop. They don't share state, so each can be worked on, tested and
-//!    locked in on its own: the reads a pipeline gets right are kept as locked cases
-//!    (`tests/cases.rs`), and work on a weak one can't break them.
+//!    question from its own crop. All they see of each other is the game state so far
+//!    ([`Pipeline::see`]), so each can be worked on, tested and locked in on its own: the reads a
+//!    pipeline gets right are kept as locked cases (`tests/cases.rs`), and work on a weak one
+//!    can't break them.
 //!
 //! What a cut showed isn't yet what is so: a tooltip covers the gold, a digit is misread. The
 //! [`GameState`] keeps each field's last trusted value ([`Known`]) until a reading replaces it, and

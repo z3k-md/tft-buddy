@@ -33,7 +33,7 @@ pub fn luma_int(p: &Rgba<u8>) -> u32 {
     (p[0] as u32 * 299 + p[1] as u32 * 587 + p[2] as u32 * 114) / 1000
 }
 
-/// Rec. 601 luma in eighths of a bit, quick and rounded down: (77 R + 150 G + 29 B) >> 8.
+/// Rec. 601 luma in 256ths, quick and rounded down: (77 R + 150 G + 29 B) >> 8.
 pub fn luma_fast(p: &Rgba<u8>) -> u32 {
     (p[0] as u32 * 77 + p[1] as u32 * 150 + p[2] as u32 * 29) >> 8
 }

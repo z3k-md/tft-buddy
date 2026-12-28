@@ -3,9 +3,10 @@
 //!
 //! The board is let through only as the player's own, while planning, with nothing over it. The
 //! rest of a match's display (gold, XP, the shop, the player list) is let through in fights too:
-//! the player buys during them, and HP changes as they end. Everything else is dropped: carousels,
-//! a choice or a menu that dims the screen, the loading and result screens. A region that isn't
-//! let through is out of sight, and the game state holds what it last knew of it.
+//! the player buys during them, and HP changes as they end. Of a carousel only the round and the
+//! timer are. Nothing is of a choice or a menu that dims the screen, or of the result screen. The
+//! loading screen says itself whether it's there, so it's never held back here. A region that
+//! isn't let through is out of sight, and the game state holds what it last knew of it.
 //!
 //! What a frame shows is told by the game's own signs, not by the arena or the units:
 //! - the **badge** under each player's HP: dots, a tick or a cross while the fights are on,
