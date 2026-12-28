@@ -3,6 +3,17 @@
 What players see in each release: a few short lines, newest first. The app's Settings and the
 release page both show the top section.
 
+## 0.2.1
+
+- Ctrl+S opens the planner with your board from the game; change it in Settings
+- Either shortcut closes an open planner
+- Snapshot replaces the board you're on; plans you named are kept
+- Hover Collab in the game's trait list and the planner knows its champions
+- Right-clicking a champion in the game narrows Collab down too
+- Thief's Gloves count as one item in Explorer and Meta comps
+- Explorer tells two copies of a champion apart
+- Fixes for quick Undos, adding a comp twice and searching within a trait
+
 ## 0.2.0
 
 - The plan strip shows which champions in your plan you already have
