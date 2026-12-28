@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use crate::boards::{Boards, NO_COMP};
+use crate::boards::Boards;
 use crate::client::LinkError;
 
 /// The most one selection may hold, and the most of it that may be components: eight pair up in
@@ -389,7 +389,7 @@ struct Ask {
 impl Ask {
     /// What finishes the build in `comp`, best first. An item's worth in the comp is read with its
     /// worth to the champion anywhere, which counts for more the fewer builds the comp has.
-    fn next(&self, comp: u8, names: &[String]) -> Vec<NextItem> {
+    fn next(&self, comp: u8, boards: &Boards) -> Vec<NextItem> {
         let own = &self.in_comp[&comp];
         let own = (own.all.boards() >= MIN_BUILDS).then_some(own);
         let base = own.unwrap_or(&self.anywhere);
@@ -415,7 +415,7 @@ impl Ask {
                         .shrunk(COMP_SPREAD)
                 });
                 Some(NextItem {
-                    item_id: names[usize::from(*item)].clone(),
+                    item_id: boards.item_id(*item).to_owned(),
                     delta,
                     used,
                 })
@@ -502,12 +502,12 @@ impl Boards {
             return Err(LinkError::InvalidSelection);
         }
         let cells: Vec<u8> = (0..self.len())
-            .map(|b| cell(self.level[b], self.items_of(b).len()))
+            .map(|b| cell(self.level(b), self.items_of(b).len()))
             .collect();
-        let mut whole = vec![Tally::default(); self.comps.len()];
+        let mut whole = vec![Tally::default(); self.comps().len()];
         for (b, &cell) in cells.iter().enumerate() {
-            if self.comp[b] != NO_COMP {
-                whole[usize::from(self.comp[b])].add(cell, self.place[b]);
+            if let Some(comp) = self.comp(b) {
+                whole[usize::from(comp)].add(cell, self.place(b));
             }
         }
         let matches = self.matches(held, recipes, &cells, &whole)?;
@@ -531,7 +531,6 @@ impl Boards {
         cells: &[u8],
         whole: &[Tally],
     ) -> Result<Matches, LinkError> {
-        let at = |names: &[String], id: &String| names.iter().position(|n| n == id);
         let mut bits = Bits::default();
         let mut sets = Vec::new();
         for craft in crafts(&held.components, recipes) {
@@ -540,7 +539,7 @@ impl Boards {
                 .items
                 .iter()
                 .chain(&craft.items)
-                .map(|id| at(&self.items, id).map(|i| i as u8))
+                .map(|id| self.item_at(id))
                 .collect();
             if let Some(mut items) = items {
                 items.sort_unstable();
@@ -548,25 +547,22 @@ impl Boards {
                 sets.push(Set { craft, items, mask });
             }
         }
-        let units: Option<Vec<u8>> = held
-            .units
-            .iter()
-            .map(|id| at(&self.units, id).map(|u| u as u8))
-            .collect();
+        let units: Option<Vec<u8>> = held.units.iter().map(|id| self.unit_at(id)).collect();
         let by_item = bits.by_item();
         let fielded: Vec<bool> = (0..self.len())
             .map(|b| {
                 units.as_ref().is_some_and(|units| {
-                    let on = &self.unit[self.units_of(b)];
+                    let on = self.units_of(b);
                     units.iter().all(|u| on.contains(u))
                 })
             })
             .collect();
         let masks: Vec<u64> = (0..self.len())
-            .map(|b| mask_of(&by_item, &self.item[self.items_of(b)]))
+            .map(|b| mask_of(&by_item, self.items_of(b)))
             .collect();
 
-        let mut with = vec![Tally::default(); sets.len() * self.comps.len()];
+        let comps = self.comps().len();
+        let mut with = vec![Tally::default(); sets.len() * comps];
         let mut boards = 0;
         for (b, &mask) in masks.iter().enumerate() {
             if !fielded[b] {
@@ -576,16 +572,15 @@ impl Boards {
             for (s, set) in sets.iter().enumerate() {
                 if mask & set.mask == set.mask {
                     any = true;
-                    if self.comp[b] != NO_COMP {
-                        with[s * self.comps.len() + usize::from(self.comp[b])]
-                            .add(cells[b], self.place[b]);
+                    if let Some(comp) = self.comp(b) {
+                        with[s * comps + usize::from(comp)].add(cells[b], self.place(b));
                     }
                 }
             }
             boards += u32::from(any);
         }
         let picks = with.iter().enumerate().map(|(at, with)| {
-            let (set, comp) = (at / self.comps.len(), at % self.comps.len());
+            let (set, comp) = (at / comps, at % comps);
             let (all, places) = whole[comp].total();
             let games = with.boards();
             let fit = f64::from(games) / f64::from(all.max(1));
@@ -642,14 +637,16 @@ impl Boards {
     }
 
     fn comp_fits(&self, matches: &Matches, recipes: &[Recipe], cells: &[u8]) -> Vec<CompFit> {
-        let mut set_of = vec![None; usize::from(NO_COMP) + 1];
+        let mut set_of = vec![None; self.comps().len()];
         for pick in &matches.picks {
             set_of[usize::from(pick.comp)] = Some(pick.set);
         }
-        let mut hits = vec![Vec::new(); self.comps.len()];
+        let mut hits = vec![Vec::new(); self.comps().len()];
         for b in 0..self.len() {
-            if set_of[usize::from(self.comp[b])].is_some_and(|set| matches.holds(b, set)) {
-                hits[usize::from(self.comp[b])].push(b);
+            if let Some(comp) = self.comp(b).map(usize::from)
+                && set_of[comp].is_some_and(|set| matches.holds(b, set))
+            {
+                hits[comp].push(b);
             }
         }
         let usual = each(&matches.picks, |pick| {
@@ -680,15 +677,10 @@ impl Boards {
         }
         self.fill(&mut asks, recipes, cells);
 
-        let ids = |items: &[u8]| {
-            items
-                .iter()
-                .map(|&i| self.items[usize::from(i)].clone())
-                .collect()
-        };
+        let ids = |items: &[u8]| items.iter().map(|&i| self.item_id(i).to_owned()).collect();
         let mut fits = Vec::new();
         for (pick, usual) in matches.picks.iter().zip(usual) {
-            let comp = &self.comps[usize::from(pick.comp)];
+            let comp = &self.comps()[usize::from(pick.comp)];
             let craft = &matches.sets[pick.set].craft;
             let mut carries: Vec<_> = usual
                 .carries
@@ -697,10 +689,8 @@ impl Boards {
                     let ask = asks.iter().find(|a| a.unit == unit && a.items == items);
                     let builds = ask.map_or(0, |a| a.in_comp[&pick.comp].all.boards());
                     let carry = Carry {
-                        unit_id: self.units[usize::from(unit)].clone(),
-                        next: ask
-                            .map(|a| a.next(pick.comp, &self.items))
-                            .unwrap_or_default(),
+                        unit_id: self.unit_id(unit).to_owned(),
+                        next: ask.map(|a| a.next(pick.comp, self)).unwrap_or_default(),
                         item_ids: ids(&items),
                     };
                     (builds, carry)
@@ -773,11 +763,7 @@ impl Boards {
 
     /// Adds up the finished builds each ask is about, in one pass.
     fn fill(&self, asks: &mut [Ask], recipes: &[Recipe], cells: &[u8]) {
-        let completed: Vec<bool> = self
-            .items
-            .iter()
-            .map(|id| recipes.iter().any(|r| r.completed && r.item == *id))
-            .collect();
+        let completed = self.completed(recipes);
         let mut of_unit = vec![Vec::new(); 256];
         for (at, ask) in asks.iter().enumerate() {
             of_unit[usize::from(ask.unit)].push(at);
@@ -795,9 +781,9 @@ impl Boards {
                     if !others.iter().all(|&i| completed[usize::from(i)]) {
                         continue;
                     }
-                    ask.anywhere.add(&others, cell, self.place[b]);
-                    if let Some(own) = ask.in_comp.get_mut(&self.comp[b]) {
-                        own.add(&others, cell, self.place[b]);
+                    ask.anywhere.add(&others, cell, self.place(b));
+                    if let Some(own) = self.comp(b).and_then(|c| ask.in_comp.get_mut(&c)) {
+                        own.add(&others, cell, self.place(b));
                     }
                 }
             }
@@ -810,9 +796,9 @@ impl Boards {
         let mut counts: HashMap<(u8, [u8; MAX_FIELDED]), u32> = HashMap::new();
         for &b in boards
             .iter()
-            .filter(|&&b| LINEUP_LEVELS.contains(&self.level[b]))
+            .filter(|&&b| LINEUP_LEVELS.contains(&self.level(b)))
         {
-            let on = &self.unit[self.units_of(b)];
+            let on = self.units_of(b);
             if on.is_empty() || on.len() > MAX_FIELDED {
                 continue;
             }
@@ -821,7 +807,7 @@ impl Boards {
             units[..on.len()].copy_from_slice(on);
             units.sort_unstable();
             if units[..on.len()].windows(2).all(|w| w[0] != w[1]) {
-                *counts.entry((self.level[b], units)).or_default() += 1;
+                *counts.entry((self.level(b), units)).or_default() += 1;
             }
         }
         let ((level, units), count) = counts
@@ -831,7 +817,7 @@ impl Boards {
         let mut unit_ids: Vec<_> = units
             .iter()
             .filter(|&&u| u != u8::MAX)
-            .map(|&u| self.units[usize::from(u)].clone())
+            .map(|&u| self.unit_id(u).to_owned())
             .collect();
         unit_ids.sort_unstable();
         Some(FitLineup {
@@ -841,28 +827,10 @@ impl Boards {
         })
     }
 
-    /// The board's champions, each with its items.
-    pub(crate) fn copies_of(&self, b: usize) -> impl Iterator<Item = (u8, &[u8])> {
-        let mut at = self.items_of(b).start;
-        self.units_of(b).map(move |u| {
-            let start = at;
-            at += usize::from(self.held[u]);
-            (self.unit[u], &self.item[start..at])
-        })
+    /// By item number, whether it finishes a carry's build ([`Recipe::completed`]).
+    pub(crate) fn completed(&self, recipes: &[Recipe]) -> Vec<bool> {
+        self.which_items(|id| recipes.iter().any(|r| r.completed && r.item == id))
     }
-
-    pub(crate) fn units_of(&self, b: usize) -> Range<usize> {
-        run(&self.unit_end, b)
-    }
-
-    pub(crate) fn items_of(&self, b: usize) -> Range<usize> {
-        run(&self.item_end, b)
-    }
-}
-
-fn run(ends: &[u32], b: usize) -> Range<usize> {
-    let start = if b == 0 { 0 } else { ends[b - 1] };
-    start as usize..ends[b] as usize
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@
 //! changes under its name, so [`BoardStore::sync`] fetches only the ones that are new.
 
 use std::collections::HashSet;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -16,28 +17,28 @@ use crate::files::write_atomic;
 use crate::stats::ExplorerFiles;
 
 /// In the comps column: a board on no known comp.
-pub(crate) const NO_COMP: u8 = 255;
+const NO_COMP: u8 = 255;
 
 /// Every listed board, in flat columns. A board's unit copies, and all their items, are runs that
-/// follow the last board's.
+/// follow the last board's. Champions and items go by number, the same across every file.
 #[derive(Debug, Default)]
 pub struct Boards {
-    pub(crate) units: Vec<String>,
-    pub(crate) items: Vec<String>,
-    pub(crate) comps: Vec<CompName>,
+    units: Vec<String>,
+    items: Vec<String>,
+    comps: Vec<CompName>,
     // Per board.
-    pub(crate) place: Vec<u8>,
-    pub(crate) level: Vec<u8>,
-    pub(crate) comp: Vec<u8>,
+    place: Vec<u8>,
+    level: Vec<u8>,
+    comp: Vec<u8>,
     /// Where its copies end in `unit`.
-    pub(crate) unit_end: Vec<u32>,
+    unit_end: Vec<u32>,
     /// Where its items end in `item`.
-    pub(crate) item_end: Vec<u32>,
+    item_end: Vec<u32>,
     // Per unit copy.
-    pub(crate) unit: Vec<u8>,
-    pub(crate) held: Vec<u8>,
+    unit: Vec<u8>,
+    held: Vec<u8>,
     // Per held item.
-    pub(crate) item: Vec<u8>,
+    item: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -68,6 +69,66 @@ impl Boards {
 
     pub fn is_empty(&self) -> bool {
         self.place.is_empty()
+    }
+
+    pub(crate) fn comps(&self) -> &[CompName] {
+        &self.comps
+    }
+
+    pub(crate) fn unit_id(&self, unit: u8) -> &str {
+        &self.units[usize::from(unit)]
+    }
+
+    pub(crate) fn item_id(&self, item: u8) -> &str {
+        &self.items[usize::from(item)]
+    }
+
+    /// A champion's number; `None` when no board has it.
+    pub(crate) fn unit_at(&self, id: &str) -> Option<u8> {
+        self.units.iter().position(|u| u == id).map(|at| at as u8)
+    }
+
+    /// An item's number; `None` when no board has it.
+    pub(crate) fn item_at(&self, id: &str) -> Option<u8> {
+        self.items.iter().position(|i| i == id).map(|at| at as u8)
+    }
+
+    /// By item number, whether `which` says so of its id.
+    pub(crate) fn which_items(&self, which: impl Fn(&str) -> bool) -> Vec<bool> {
+        self.items.iter().map(|id| which(id)).collect()
+    }
+
+    pub(crate) fn place(&self, b: usize) -> u8 {
+        self.place[b]
+    }
+
+    pub(crate) fn level(&self, b: usize) -> u8 {
+        self.level[b]
+    }
+
+    /// Where the board's comp is in [`Boards::comps`]; `None` on no known comp.
+    pub(crate) fn comp(&self, b: usize) -> Option<u8> {
+        Some(self.comp[b]).filter(|&c| c != NO_COMP)
+    }
+
+    /// The board's champions, copies too.
+    pub(crate) fn units_of(&self, b: usize) -> &[u8] {
+        &self.unit[run(&self.unit_end, b)]
+    }
+
+    /// The items on all of them.
+    pub(crate) fn items_of(&self, b: usize) -> &[u8] {
+        &self.item[run(&self.item_end, b)]
+    }
+
+    /// The board's champions, each with its items.
+    pub(crate) fn copies_of(&self, b: usize) -> impl Iterator<Item = (u8, &[u8])> {
+        let mut at = run(&self.item_end, b).start;
+        run(&self.unit_end, b).map(move |u| {
+            let start = at;
+            at += usize::from(self.held[u]);
+            (self.unit[u], &self.item[start..at])
+        })
     }
 
     /// Adds a boards file's boards after the ones already here.
@@ -132,6 +193,12 @@ impl Boards {
         self.comp = column.to_vec();
         Ok(())
     }
+}
+
+/// Board `b`'s run in a column whose runs end at `ends`.
+fn run(ends: &[u32], b: usize) -> Range<usize> {
+    let start = if b == 0 { 0 } else { ends[b - 1] };
+    start as usize..ends[b] as usize
 }
 
 fn split<H: DeserializeOwned>(bytes: &[u8]) -> Result<(H, &[u8]), String> {

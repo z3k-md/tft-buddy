@@ -311,19 +311,19 @@ impl Boards {
     /// The comp's numbers with an emblem on the board and without, for every comp.
     pub fn emblem_split(&self, emblems: &[String]) -> Vec<EmblemSplit> {
         let emblem = self.among(emblems);
-        let mut sides = vec![[Vec::new(), Vec::new()]; self.comps.len()];
-        for (b, &comp) in self.comp.iter().enumerate() {
-            if let Some(sides) = sides.get_mut(usize::from(comp)) {
-                sides[usize::from(self.holds_any(b, &emblem))].push(b);
+        let mut sides = vec![[Vec::new(), Vec::new()]; self.comps().len()];
+        for b in 0..self.len() {
+            if let Some(comp) = self.comp(b) {
+                sides[usize::from(comp)][usize::from(self.holds_any(b, &emblem))].push(b);
             }
         }
         let slice = |boards: &[usize]| {
             let count = boards.len() as u32;
             let share = |most: u8| {
-                let placed = boards.iter().filter(|&&b| self.place[b] <= most).count();
+                let placed = boards.iter().filter(|&&b| self.place(b) <= most).count();
                 placed as f64 / f64::from(count)
             };
-            let places: u32 = boards.iter().map(|&b| u32::from(self.place[b])).sum();
+            let places: u32 = boards.iter().map(|&b| u32::from(self.place(b))).sum();
             (count >= MIN_BOARDS).then(|| CompSlice {
                 count,
                 avg_place: f64::from(places) / f64::from(count),
@@ -332,7 +332,7 @@ impl Boards {
                 lineup: self.top_lineup(boards),
             })
         };
-        self.comps
+        self.comps()
             .iter()
             .zip(&sides)
             .map(|(comp, [without, with])| EmblemSplit {
@@ -351,15 +351,15 @@ impl Boards {
         recipes: &[Recipe],
         emblems: &[String],
     ) -> Option<CompView> {
-        let comp = self.comps.iter().position(|c| c.key == ask.key)? as u8;
-        let unit = |id: &String| self.units.iter().position(|u| u == id).map(|u| u as u8);
+        let comp = self.comps().iter().position(|c| c.key == ask.key)? as u8;
+        let unit = |id: &String| self.unit_at(id);
         let base: Vec<u8> = ask.lineup.iter().map(unit).collect::<Option<_>>()?;
         if base.is_empty() || base.len() > MAX_FIELDED {
             return None;
         }
         let is_emblem = self.among(emblems);
         let games: Vec<Game> = (0..self.len())
-            .filter(|&b| self.comp[b] == comp)
+            .filter(|&b| self.comp(b) == Some(comp))
             .map(|b| self.game(b, &is_emblem))
             .collect();
         let pool: Vec<&Game> = games
@@ -369,8 +369,7 @@ impl Boards {
         let emblem = ask
             .emblem
             .as_ref()
-            .and_then(|id| self.items.iter().position(|i| i == id))
-            .map(|i| i as u8)
+            .and_then(|id| self.item_at(id))
             .filter(|&i| is_emblem[usize::from(i)]);
         let swap = ask
             .swap
@@ -421,26 +420,24 @@ impl Boards {
 
     /// Which of the boards' items are among `ids`.
     fn among(&self, ids: &[String]) -> Vec<bool> {
-        self.items.iter().map(|i| ids.contains(i)).collect()
+        self.which_items(|item| ids.iter().any(|id| id == item))
     }
 
     fn holds_any(&self, b: usize, which: &[bool]) -> bool {
-        self.item[self.items_of(b)]
-            .iter()
-            .any(|&i| which[usize::from(i)])
+        self.items_of(b).iter().any(|&i| which[usize::from(i)])
     }
 
     fn holds_item(&self, b: usize, item: u8) -> bool {
-        self.item[self.items_of(b)].contains(&item)
+        self.items_of(b).contains(&item)
     }
 
     fn game(&self, b: usize, is_emblem: &[bool]) -> Game {
-        let on = &self.unit[self.units_of(b)];
+        let on = self.units_of(b);
         let units = Units::of(on);
         Game {
             board: b,
-            cell: cell(self.level[b], self.items_of(b).len()),
-            place: self.place[b],
+            cell: cell(self.level(b), self.items_of(b).len()),
+            place: self.place(b),
             size: on.len(),
             units,
             distinct: units.iter().count() == on.len(),
@@ -516,7 +513,7 @@ impl Boards {
             let mut units: Vec<AddPick> = listed(joined, all * MIN_ADD, ADDS, picked)
                 .into_iter()
                 .map(|(u, t)| AddPick {
-                    unit_id: self.units[usize::from(u)].clone(),
+                    unit_id: self.unit_id(u).to_owned(),
                     games: t.boards(),
                     share: f64::from(t.boards()) / all,
                     delta: t.against_rest(&whole).map(|d| d.shrunk(VARIANT_SPREAD)),
@@ -528,7 +525,7 @@ impl Boards {
             }
             lists.push(AddList {
                 size: size as u8,
-                picked: picked.map(|u| self.units[usize::from(u)].clone()),
+                picked: picked.map(|u| self.unit_id(u).to_owned()),
                 units,
             });
             board.extend(picked);
@@ -555,7 +552,7 @@ impl Boards {
         if let Some(pair) = picked {
             swapped.entry(pair).or_default();
         }
-        let name = |u: u8| self.units[usize::from(u)].clone();
+        let name = |u: u8| self.unit_id(u).to_owned();
         let mut rows: Vec<SwapPick> = listed(swapped, f64::from(boards) * MIN_SWAP, SWAPS, picked)
             .into_iter()
             .map(|((out, into), t)| SwapPick {
@@ -584,7 +581,7 @@ impl Boards {
                     *on.entry(i).or_default().entry(unit).or_default() += 1;
                 }
             }
-            let mut held = self.item[self.items_of(g.board)].to_vec();
+            let mut held = self.items_of(g.board).to_vec();
             held.retain(|&i| is_emblem[usize::from(i)]);
             held.sort_unstable();
             held.dedup();
@@ -605,13 +602,13 @@ impl Boards {
                     holders.sort_by_key(|&(_, n)| Reverse(n));
                     holders.truncate(2);
                     EmblemPick {
-                        item_id: self.items[usize::from(i)].clone(),
+                        item_id: self.item_id(i).to_owned(),
                         games: t.boards(),
                         delta: against(&t, &none),
                         holders: holders
                             .into_iter()
                             .map(|(u, n)| EmblemHolderShare {
-                                unit_id: self.units[usize::from(u)].clone(),
+                                unit_id: self.unit_id(u).to_owned(),
                                 share: f64::from(n) / f64::from(held),
                             })
                             .collect(),
@@ -658,12 +655,8 @@ impl Boards {
         emblem: Option<(u8, u8)>,
         recipes: &[Recipe],
     ) -> Vec<BoardUnit> {
-        let completed: Vec<bool> = self
-            .items
-            .iter()
-            .map(|id| recipes.iter().any(|r| r.completed && r.item == *id))
-            .collect();
-        let gloves = self.gloves();
+        let completed = self.completed(recipes);
+        let gloves = self.item_at(THIEFS_GLOVES);
         let mut held: BTreeMap<u8, Held> = board.iter().map(|&u| (u, Held::default())).collect();
         for g in pool {
             for (unit, items) in self.copies_of(g.board) {
@@ -711,11 +704,11 @@ impl Boards {
                     None => held[unit].build(),
                 };
                 BoardUnit {
-                    unit_id: self.units[usize::from(*unit)].clone(),
+                    unit_id: self.unit_id(*unit).to_owned(),
                     item_ids: items
                         .into_iter()
                         .chain(mine)
-                        .map(|i| self.items[usize::from(i)].clone())
+                        .map(|i| self.item_id(i).to_owned())
                         .collect(),
                     new: !base.contains(unit),
                 }
@@ -723,14 +716,9 @@ impl Boards {
             .collect()
     }
 
-    fn gloves(&self) -> Option<u8> {
-        let at = self.items.iter().position(|i| i == THIEFS_GLOVES)?;
-        Some(at as u8)
-    }
-
     fn components(&self, pool: &[&Game], recipes: &[Recipe]) -> Vec<ComponentUse> {
-        let gloves = self.gloves();
-        let mut made = vec![0u32; self.items.len()];
+        let gloves = self.item_at(THIEFS_GLOVES);
+        let mut made = [0u32; 256];
         for g in pool {
             for (_, items) in self.copies_of(g.board) {
                 match gloves.filter(|i| items.contains(i)) {
@@ -741,9 +729,9 @@ impl Boards {
         }
         let mut used: BTreeMap<&str, u32> = BTreeMap::new();
         for r in recipes {
-            if let Some(at) = self.items.iter().position(|i| *i == r.item) {
+            if let Some(at) = self.item_at(&r.item) {
                 for part in &r.components {
-                    *used.entry(part).or_default() += made[at];
+                    *used.entry(part).or_default() += made[usize::from(at)];
                 }
             }
         }
