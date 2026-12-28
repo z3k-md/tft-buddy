@@ -103,15 +103,8 @@ wide! {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::fill;
     use image::Rgba;
-
-    fn fill(img: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32, c: [u8; 3]) {
-        for yy in y..y + h {
-            for xx in x..x + w {
-                img.put_pixel(xx, yy, Rgba([c[0], c[1], c[2], 255]));
-            }
-        }
-    }
 
     #[test]
     fn a_tooltip_running_off_the_edge_onto_dark_scenery_covers() {

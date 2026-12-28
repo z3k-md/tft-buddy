@@ -179,8 +179,8 @@ fn ink(spot: &RgbaImage, colour: [f32; 3]) -> RgbaImage {
 mod tests {
     use super::*;
     use crate::ingress::Ingress;
-    use buddy_vision::VisionError;
-    use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
+    use crate::testing::Says;
+    use buddy_vision::ocr::NoOcr;
 
     /// A loading screen in a window `w` by `h`, the card at `you` with a gold name.
     fn screen(w: u32, h: u32, you: usize) -> RgbaImage {
@@ -222,21 +222,6 @@ mod tests {
         match p.read(&loading_cut(frame, t_ms).expect("a loading screen")) {
             Reading::Loading { loading: Some(l) } => l,
             r => panic!("{r:?}"),
-        }
-    }
-
-    struct Says(&'static str);
-
-    impl TextReader for Says {
-        fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
-            let word = OcrWord {
-                text: self.0.into(),
-                x: 24.0,
-                y: 24.0,
-                w: image.width() as f32,
-                h: image.height() as f32,
-            };
-            Ok(vec![OcrLine { words: vec![word] }])
         }
     }
 

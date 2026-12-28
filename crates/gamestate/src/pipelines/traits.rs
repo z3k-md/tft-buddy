@@ -516,11 +516,12 @@ mod tests {
     use std::sync::Mutex;
 
     use buddy_vision::VisionError;
-    use buddy_vision::ocr::{OcrLine, OcrWord};
+    use buddy_vision::ocr::OcrLine;
 
     use image::imageops;
 
     use super::*;
+    use crate::testing::one_word;
 
     /// An engine that reads what it's told to, and counts how often it's asked.
     #[derive(Default)]
@@ -543,15 +544,7 @@ mod tests {
     impl TextReader for Told {
         fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
             *self.asked.lock().unwrap() += 1;
-            Ok(vec![OcrLine {
-                words: vec![OcrWord {
-                    text: (*self.says.lock().unwrap()).into(),
-                    x: 0.0,
-                    y: 0.0,
-                    w: image.width() as f32,
-                    h: image.height() as f32,
-                }],
-            }])
+            Ok(one_word(&self.says.lock().unwrap(), image))
         }
     }
 

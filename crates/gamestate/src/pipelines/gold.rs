@@ -198,6 +198,7 @@ fn repeat(img: &RgbaImage, n: u32, gap: f32) -> RgbaImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::fill;
 
     fn word(t: &str) -> text::Word {
         text::Word {
@@ -214,16 +215,10 @@ mod tests {
         // The coin, then two digits on one line.
         let cut = |first_top: u32| {
             let mut img = RgbaImage::from_pixel(135, 48, Rgba([10, 25, 30, 255]));
-            let mut fill = |x: u32, y: u32, w: u32, h: u32, c: [u8; 4]| {
-                for yy in y..y + h {
-                    for xx in x..x + w {
-                        img.put_pixel(xx, yy, Rgba(c));
-                    }
-                }
-            };
-            fill(6, 18, 22, 18, [200, 150, 60, 255]);
-            fill(38, first_top, 14, 36 - first_top, [240, 235, 225, 255]);
-            fill(56, 17, 12, 19, [240, 235, 225, 255]);
+            let pale = [240, 235, 225];
+            fill(&mut img, 6, 18, 22, 18, [200, 150, 60]);
+            fill(&mut img, 38, first_top, 14, 36 - first_top, pale);
+            fill(&mut img, 56, 17, 12, 19, pale);
             digits(&img).map(|d| d.dimensions())
         };
         assert_eq!(cut(17), Some((30, 19)));

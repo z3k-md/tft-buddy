@@ -343,6 +343,7 @@ fn label_lit(frame: &RgbaImage, screen: &Screen) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::fill;
 
     const HOME: Stage = Stage { stage: 2, round: 5 };
 
@@ -463,14 +464,6 @@ mod tests {
         };
         assert_eq!(open(&carousel).len(), 3, "the round, timer and loading");
         assert_eq!(open(&Cues::default()), [Region::Loading]);
-    }
-
-    fn fill(img: &mut RgbaImage, x: i32, y: i32, w: i32, h: i32, c: [u8; 3]) {
-        for yy in y..y + h {
-            for xx in x..x + w {
-                img.put_pixel(xx as u32, yy as u32, Rgba([c[0], c[1], c[2], 255]));
-            }
-        }
     }
 
     #[test]

@@ -70,6 +70,8 @@ pub mod rules;
 pub mod set;
 pub mod sight;
 pub mod state;
+#[cfg(test)]
+mod testing;
 pub mod text;
 pub mod units;
 

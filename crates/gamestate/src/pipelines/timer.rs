@@ -267,6 +267,7 @@ fn repeat(digits: &RgbaImage, n: usize) -> RgbaImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing;
     use image::Rgba;
 
     #[test]
@@ -292,11 +293,7 @@ mod tests {
 
     /// Fills a box of a cut with cream.
     fn fill(img: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32) {
-        for yy in y..y + h {
-            for xx in x..x + w {
-                img.put_pixel(xx, yy, Rgba([225, 210, 160, 255]));
-            }
-        }
+        testing::fill(img, x, y, w, h, [225, 210, 160]);
     }
 
     /// A cut of the bar's dark art.

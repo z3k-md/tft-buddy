@@ -210,25 +210,7 @@ pub fn letters(image: &RgbaImage) -> Vec<Letter> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use buddy_vision::VisionError;
-    use buddy_vision::ocr::{OcrLine, OcrWord};
-
-    /// An engine that reads the same text in everything, one word wide as the picture.
-    struct Says(&'static str);
-
-    impl TextReader for Says {
-        fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
-            Ok(vec![OcrLine {
-                words: vec![OcrWord {
-                    text: self.0.into(),
-                    x: 0.0,
-                    y: 0.0,
-                    w: image.width() as f32,
-                    h: image.height() as f32,
-                }],
-            }])
-        }
-    }
+    use crate::testing::Says;
 
     /// The height of the drawn letters' capitals.
     const SIZE: usize = 14;
