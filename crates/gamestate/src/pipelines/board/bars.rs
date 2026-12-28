@@ -153,8 +153,34 @@ impl FillFinder {
     /// blobs, kept when a blob is bar-shaped: thin, wide enough and mostly solid. Sorted top to
     /// bottom, then left to right.
     pub fn find(&mut self, img: &RgbaImage, s: f32) -> Vec<BarFill> {
+        self.scan(img, (5.0 * s).max(3.0) as u32);
+        self.join();
+        self.gather();
+        let (min_h, max_h) = ((3.0 * s).max(2.0) as u32, (12.0 * s).ceil() as u32);
+        let min_w = (14.0 * s) as u32;
+        let mut out: Vec<BarFill> = self
+            .blobs
+            .iter()
+            .flatten()
+            .filter(|(f, pixels)| {
+                let area = f.width() * f.height();
+                f.height() >= min_h
+                    && f.height() <= max_h
+                    && f.width() >= min_w
+                    && f.width() >= f.height() * 3
+                    && *pixels as f32 >= area as f32 * 0.6
+            })
+            .map(|(f, _)| *f)
+            .filter(|f| is_bar(img, f, s))
+            .collect();
+        out.sort_by_key(|f| (f.y0, f.x0));
+        out
+    }
+
+    /// Every row's runs, bridging gaps of up to `gap` pixels, and where each row's start, with
+    /// the end after the last.
+    fn scan(&mut self, img: &RgbaImage, gap: u32) {
         let (w, h) = img.dimensions();
-        let gap = (5.0 * s).max(3.0) as u32;
         let (runs, row_start) = (&mut self.runs, &mut self.row_start);
         let looks = &mut self.looks;
         runs.clear();
@@ -198,24 +224,25 @@ impl FillFinder {
             }
         }
         row_start.push(runs.len());
+    }
 
-        let parent = &mut self.parent;
-        parent.clear();
-        parent.extend(0..runs.len());
-        for row in 1..h as usize {
-            join_rows(
-                runs,
-                row_start[row - 1]..row_start[row],
-                row_start[row]..row_start[row + 1],
-                parent,
-            );
+    /// Joins the runs that touch from row to row.
+    fn join(&mut self) {
+        self.parent.clear();
+        self.parent.extend(0..self.runs.len());
+        for rows in self.row_start.windows(3) {
+            let (above, row) = (rows[0]..rows[1], rows[1]..rows[2]);
+            join_rows(&self.runs, above, row, &mut self.parent);
         }
+    }
 
+    /// Each joined blob's box and how many pixels of fill it has, at its root run's index.
+    fn gather(&mut self) {
         let blobs = &mut self.blobs;
         blobs.clear();
-        blobs.resize(runs.len(), None);
-        for (i, r) in runs.iter().enumerate() {
-            let root = find_root(parent, i);
+        blobs.resize(self.runs.len(), None);
+        for (i, r) in self.runs.iter().enumerate() {
+            let root = find_root(&mut self.parent, i);
             let entry = blobs[root].get_or_insert((
                 BarFill {
                     color: r.color,
@@ -232,25 +259,6 @@ impl FillFinder {
             entry.0.y1 = entry.0.y1.max(r.y);
             entry.1 += r.pixels;
         }
-
-        let (min_h, max_h) = ((3.0 * s).max(2.0) as u32, (12.0 * s).ceil() as u32);
-        let min_w = (14.0 * s) as u32;
-        let mut out: Vec<BarFill> = blobs
-            .iter()
-            .flatten()
-            .filter(|(f, pixels)| {
-                let area = f.width() * f.height();
-                f.height() >= min_h
-                    && f.height() <= max_h
-                    && f.width() >= min_w
-                    && f.width() >= f.height() * 3
-                    && *pixels as f32 >= area as f32 * 0.6
-            })
-            .map(|(f, _)| *f)
-            .filter(|f| is_bar(img, f, s))
-            .collect();
-        out.sort_by_key(|f| (f.y0, f.x0));
-        out
     }
 }
 
