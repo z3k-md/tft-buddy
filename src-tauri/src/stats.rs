@@ -197,7 +197,10 @@ impl Stats {
     /// Asks the server for a newer pack and its boards. Blocks on the network; runs on the refresh
     /// thread. The cached pack's boards come first, so comps open before any answer, or offline.
     fn refresh(&self) {
-        self.refresh_boards(|_, files| Ok(self.store.load(files)));
+        self.refresh_boards(|_, files| {
+            let _span = buddy_perf::span("stats.load_boards");
+            Ok(self.store.load(files))
+        });
         self.refresh_pack();
         self.refresh_boards(|client, files| self.store.sync(client, files).map(Some));
     }
