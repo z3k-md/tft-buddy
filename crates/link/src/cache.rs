@@ -2,14 +2,13 @@
 //! server payload kept in one file with its ETag, and refreshed with `If-None-Match`, so an
 //! unchanged payload costs a 304.
 
-use std::io;
 use std::path::Path;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::client::{Fetched, LinkError};
-use crate::files::{now_ms, read_json, write_atomic};
+use crate::files::{now_ms, read_json, write_json};
 
 /// What a cache file holds.
 pub(crate) trait Cached: Serialize + DeserializeOwned {
@@ -45,11 +44,6 @@ pub(crate) fn load<C: Cached>(path: &Path) -> Option<C> {
     })
 }
 
-/// Writes whole or not at all ([`write_atomic`]).
-pub(crate) fn store<C: Cached>(path: &Path, cached: &C) -> io::Result<()> {
-    write_atomic(path, &serde_json::to_vec(cached).map_err(io::Error::other)?)
-}
-
 /// Asks the server (`fetch`, given the ETag to send) for a newer payload than `cached`, stores
 /// what is now current and returns it, with whether it is new. `keep` makes a new payload the
 /// cached copy, given its ETag and the time, or refuses it.
@@ -76,7 +70,7 @@ pub(crate) fn refresh<C: Cached, P>(
         }
         Fetched::New { value, etag } => (keep(value, etag, now_ms())?, true),
     };
-    if let Err(e) = store(path, &current) {
+    if let Err(e) = write_json(path, &current) {
         log::warn!("{} {}: couldn't write: {e}", C::WHAT, path.display());
     }
     Ok((current, new))

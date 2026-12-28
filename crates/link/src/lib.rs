@@ -34,6 +34,6 @@ pub use client::{Client, ClientConfig, DEFAULT_SERVER_URL, Fetched, LinkError};
 pub use comp::{CompAsk, CompView, EmblemSplit, Swap};
 pub use contract::*;
 pub use explorer::{Exploration, Holding, Recipe};
-pub use files::{read_json, write_atomic};
+pub use files::{read_json, write_atomic, write_json};
 pub use setpack::{CachedPack, SetPackCache};
 pub use stats::{CachedStats, ExplorerFiles, StatsCache, StatsPack};

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::cache::{self, Cached};
 use crate::client::{Client, LinkError};
 use crate::contract::{SCHEMA, SetPack};
+use crate::files::write_json;
 
 /// What the cache file holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,9 +57,9 @@ impl SetPackCache {
         cache::load(&self.path)
     }
 
-    /// Writes whole or not at all ([`crate::write_atomic`]).
+    /// Writes whole or not at all.
     pub fn store(&self, cached: &CachedPack) -> io::Result<()> {
-        cache::store(&self.path, cached)
+        write_json(&self.path, cached)
     }
 
     /// Asks the server for a newer pack than the cached one and stores what comes back. Returns

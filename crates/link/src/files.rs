@@ -3,6 +3,7 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// Writes `bytes` to `path` whole or not at all, so a crash mid-write never leaves half a file:
@@ -28,6 +29,11 @@ fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut f = std::fs::File::create(path)?;
     f.write_all(bytes)?;
     f.sync_all()
+}
+
+/// Writes `value` to `path` as JSON, whole or not at all ([`write_atomic`]).
+pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+    write_atomic(path, &serde_json::to_vec(value)?)
 }
 
 /// The time now, Unix ms (0 if the clock is before 1970).
@@ -64,8 +70,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("deep/x.json");
         assert_eq!(read_json::<u32>(&path, "x"), None);
-        write_atomic(&path, b"1").unwrap();
-        write_atomic(&path, b"22").unwrap();
+        write_json(&path, &1).unwrap();
+        write_json(&path, &22).unwrap();
         assert_eq!(read_json::<u32>(&path, "x"), Some(22));
         assert!(!dir.join("deep/x.json.tmp").exists());
         write_atomic(&path, b"{ not json").unwrap();
