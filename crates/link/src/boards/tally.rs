@@ -3,10 +3,10 @@
 //! Final level and the number of items drive placement more than which items they are, so every
 //! comparison is between boards alike in both ([`Cell`]).
 
+use crate::stats::PLACEMENT_VARIANCE;
+
 /// Fewest boards without it in a cell for the cell to be compared.
 const MIN_CONTROL: u32 = 10;
-/// The variance of placements in a lobby (1 to 8, one each).
-const PLACEMENT_VARIANCE: f64 = 5.25;
 
 /// Boards alike enough to compare: their final level, and their items two by two.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

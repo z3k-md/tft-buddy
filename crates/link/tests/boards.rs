@@ -4,8 +4,6 @@
 
 mod common;
 
-use std::time::Duration;
-
 use buddy_link::*;
 use common::*;
 use serde::Deserialize;
@@ -180,16 +178,13 @@ fn a_sync_fetches_only_new_files_and_drops_old_ones() {
 fn a_dropped_connection_is_tried_once_more() {
     let files = expected().explorer;
     let names: Vec<_> = files.boards.iter().chain([&files.comps]).collect();
-    let mut replies = vec![Reply::Hang(Duration::ZERO)];
+    let mut replies = vec![Reply::Dropped];
     replies.extend(names.iter().map(|name| reply(name)));
     let store = BoardStore::new(temp_dir("boards-dropped"), rules());
     let boards = store.sync(&Fake::start(replies).client(), &files).unwrap();
     assert_eq!(boards.len(), fixture_boards().len());
 
-    let dropped = Fake::start(vec![
-        Reply::Hang(Duration::ZERO),
-        Reply::Hang(Duration::ZERO),
-    ]);
+    let dropped = Fake::start(vec![Reply::Dropped, Reply::Dropped]);
     let store = BoardStore::new(temp_dir("boards-dropped-twice"), rules());
     assert!(matches!(
         store.sync(&dropped.client(), &files),

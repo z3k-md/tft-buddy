@@ -88,10 +88,10 @@ fn walk(a: &Value, b: &Value, path: &str, out: &mut Vec<String>) {
 
 /// What the fake server answers one connection with.
 pub enum Reply {
-    /// A whole HTTP response, sent at once.
-    Now(Vec<u8>),
-    /// Reads the request, then says nothing for this long and closes.
-    Hang(Duration),
+    /// A whole HTTP response.
+    Whole(Vec<u8>),
+    /// Reads the request and closes without a word.
+    Dropped,
 }
 
 /// One request as the fake server saw it.
@@ -129,9 +129,7 @@ impl Fake {
                 let Ok((stream, _)) = listener.accept() else {
                     return;
                 };
-                let tx = tx.clone();
-                // Handled on its own thread so a hanging reply doesn't hold up the next one.
-                thread::spawn(move || answer(stream, reply, tx));
+                answer(stream, reply, &tx);
             }
         });
         Self { url, seen }
@@ -149,7 +147,7 @@ impl Fake {
     }
 }
 
-fn answer(stream: TcpStream, reply: Reply, tx: mpsc::Sender<Seen>) {
+fn answer(mut stream: TcpStream, reply: Reply, tx: &mpsc::Sender<Seen>) {
     let mut reader = BufReader::new(stream.try_clone().unwrap());
     let mut request_line = String::new();
     if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
@@ -175,12 +173,8 @@ fn answer(stream: TcpStream, reply: Reply, tx: mpsc::Sender<Seen>) {
         target,
         headers,
     });
-    let mut stream = stream;
-    match reply {
-        Reply::Now(bytes) => {
-            let _ = stream.write_all(&bytes);
-        }
-        Reply::Hang(time) => thread::sleep(time),
+    if let Reply::Whole(bytes) = reply {
+        let _ = stream.write_all(&bytes);
     }
 }
 
@@ -198,7 +192,7 @@ pub fn http(status: &str, content_type: &str, body: &str, extra: &[(&str, &str)]
     }
     text.push_str("\r\n");
     text.push_str(body);
-    Reply::Now(text.into_bytes())
+    Reply::Whole(text.into_bytes())
 }
 
 /// A board file.
@@ -209,7 +203,7 @@ pub fn file_reply(body: &[u8]) -> Reply {
     )
     .into_bytes();
     bytes.extend(body);
-    Reply::Now(bytes)
+    Reply::Whole(bytes)
 }
 
 pub fn json_reply(status: &str, body: &str) -> Reply {

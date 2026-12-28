@@ -8,14 +8,12 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::stats::{StatsBuild, StatsPack};
+use crate::stats::{PLACEMENT_VARIANCE, StatsBuild, StatsPack};
 
 /// Rows on fewer copies than this say next to nothing: they come last, most played first.
 const MIN_COPIES: u32 = 25;
 /// Rows on fewer copies than this rank after every one on more.
 const THIN_COPIES: u32 = 100;
-/// The standard deviation of placements in a lobby (1 to 8, one each).
-const PLACEMENT_SD: f64 = 2.291_287_847;
 const MAX_BUILDS: usize = 20;
 /// Thin builds are listed only to bring the list up to this many.
 const FEW_BUILDS: usize = 6;
@@ -169,7 +167,7 @@ fn rank(pack: &StatsPack, groups: BTreeMap<Vec<u32>, Placements>, average: f64) 
             thin: placed.count < THIN_COPIES,
         })
         .collect();
-    let noise = |r: &BuildRow| PLACEMENT_SD / f64::from(r.count).sqrt();
+    let noise = |r: &BuildRow| (PLACEMENT_VARIANCE / f64::from(r.count)).sqrt();
     let band_and_score = |r: &BuildRow| match r.count {
         THIN_COPIES.. => (0, r.delta + noise(r)),
         MIN_COPIES.. => (1, r.delta + noise(r)),

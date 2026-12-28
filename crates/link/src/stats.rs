@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::cache::Payload;
 
+/// The variance of placements in a lobby (1 to 8, one each).
+pub(crate) const PLACEMENT_VARIANCE: f64 = 5.25;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatsLineup {
     pub level: u8,
