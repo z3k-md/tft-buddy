@@ -64,13 +64,44 @@ describe('usePlanActions', () => {
     const { actions, said, ids } = await setup();
     const before = ids();
     actions.undo();
-    expect(said).toEqual([['Nothing to undo', 'info']]);
-    actions.addUnit(LUX);
     await settled();
+    expect(said).toEqual([['Nothing to undo', 'info']]);
+    // Pressed before the add is through, it still takes it back.
+    actions.addUnit(LUX);
     actions.undo();
     await settled();
     expect(ids()).toEqual(before);
     expect(said).toHaveLength(1);
+  });
+
+  test('of two plans opened in a hurry the last one stays, even when it was open before', async () => {
+    const { planner, actions } = await setup();
+    const { active, saved } = planner.state.value!;
+    const other = saved.find((p) => p.id !== active.id)!;
+    void actions.loadPlan(other.id);
+    expect(await actions.loadPlan(active.id)).toBe(true);
+    expect(planner.state.value!.active.id).toBe(active.id);
+  });
+
+  test('a comp added twice in a hurry makes one plan', async () => {
+    const { planner, actions } = await setup();
+    const before = planner.state.value!.saved.length;
+    const board = { unit_ids: [LUX, JINX], bonus_traits: [] };
+    void actions.addComp({ name: 'Duo' }, board);
+    expect(await actions.addComp({ name: 'Duo' }, board)).toBe(true);
+    expect(planner.state.value!.saved).toHaveLength(before + 1);
+  });
+
+  test('Clear pressed while a snapshot is read empties My board, not the plan before it', async () => {
+    const { planner, actions, ids } = await setup();
+    const { active } = planner.state.value!;
+    void actions.takeSnapshot();
+    void actions.edit({ kind: 'clear' });
+    await settled();
+    expect(planner.state.value!.active.name).toBe('My board');
+    expect(ids()).toEqual([]);
+    await actions.loadPlan(active.id);
+    expect(ids()).toEqual(active.units.map((u) => u.unit_id));
   });
 
   test('a comp is added once: again, it opens the plan with the same board', async () => {

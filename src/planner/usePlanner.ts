@@ -158,7 +158,9 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
       const lazy = typeof request === 'function';
       const edit = lazy ? s && request(s) : request;
       if (!s || !edit) return null;
-      const rule = lazy ? 'retry' : WHEN_STALE[edit.kind];
+      // One worked out from the state aims its index afresh on each try.
+      const aimed = lazy && WHEN_STALE[edit.kind] === 'pinned';
+      const rule = aimed ? 'retry' : WHEN_STALE[edit.kind];
       try {
         const out = await bridge.edit(rule === 'pinned' ? (seen ?? s.revision) : s.revision, edit);
         accept(out.state);

@@ -6,7 +6,7 @@ import type { CompBoard } from './comp';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith } from './plans';
-import type { Hex } from './types';
+import type { Hex, PlanSummary } from './types';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
@@ -22,7 +22,8 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     void edit({ kind: 'add', unit_id, hex });
   }
 
-  // These are worked out as they run, so quick presses each take the unit that is last by then.
+  // Whatever depends on the plan is worked out as the edit runs, once those before it are through:
+  // two quick presses take off two units.
   function removeCopy(unitId: string) {
     void edit((s) => {
       const at = s.active.units.findLastIndex((u) => u.unit_id === unitId);
@@ -47,12 +48,16 @@ export function usePlanActions(planner: Planner, toast: Toast) {
   }
 
   function undo() {
-    if (state.value?.can_undo) void edit({ kind: 'undo' });
-    else toast('Nothing to undo', 'info');
+    void edit((s) => {
+      if (s.can_undo) return { kind: 'undo' };
+      toast('Nothing to undo', 'info');
+      return null;
+    });
   }
 
   async function loadPlan(plan_id: string): Promise<boolean> {
-    return plan_id === state.value?.active.id || !!(await edit({ kind: 'load', plan_id }));
+    await edit((s) => (s.active.id === plan_id ? null : { kind: 'load', plan_id }));
+    return state.value?.active.id === plan_id;
   }
 
   async function newPlan(): Promise<boolean> {
@@ -62,17 +67,21 @@ export function usePlanActions(planner: Planner, toast: Toast) {
   /** A comp's board as a new plan. One that already has its champions and emblems opens instead. */
   async function addComp(comp: { name: string }, board: CompBoard | null): Promise<boolean> {
     const idx = index.value;
-    if (!board || !state.value || !idx) return false;
+    if (!board || !idx) return false;
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
-    const same = planWith(state.value.saved, known, bonus_traits, state.value.active.id);
+    const name = comp.name.trim() || null;
+    let same = undefined as PlanSummary | undefined;
+    const out = await edit((s) => {
+      same = planWith(s.saved, known, bonus_traits, s.active.id);
+      if (!same) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits };
+      return same.id === s.active.id ? null : { kind: 'load', plan_id: same.id };
+    });
     if (same) {
-      if (!(await loadPlan(same.id))) return false;
+      if (state.value?.active.id !== same.id) return false;
       toast(`Opened “${same.name}”, which has the same board`, 'info');
       return true;
     }
-    const name = comp.name.trim() || null;
-    const out = await edit({ kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits });
     if (out?.report?.kind !== 'add_comp') return false;
     const { skipped } = out.report;
     const missing = skipped.length ? ` · ${skipped.length} not in this set` : '';
