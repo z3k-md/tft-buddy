@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::cache::Payload;
 
-/// The contract version both sides speak (`SCHEMA` in contract.ts).
 pub const SCHEMA: u32 = 1;
 
 fn default_schema() -> u32 {
@@ -29,12 +28,11 @@ pub struct SetPackUnit {
     pub traits: Vec<String>,
     pub icon: Option<String>,
     // Added for the team planner; defaulted so packs from before them still parse.
-    /// Attack range in hexes, from the game data (1 melee, 4 most ranged units). `None` when the
-    /// game data lacks the unit, or in an older pack.
+    /// Attack range in hexes. `None` when the game data lacks the unit.
     #[serde(default)]
     pub range: Option<u8>,
-    /// The unit's size in the game data: 2 for Baron Nashor, 1 for everyone else. He stands on
-    /// one hex and takes two team slots; the planner reads it as team slots.
+    /// The unit's size in the game data: 2 for Baron Nashor, who stands on one hex and takes two
+    /// team slots, and 1 for everyone else.
     #[serde(default = "one_hex")]
     pub footprint: u8,
     /// The game data's raw role id, e.g. `DA_Role_AttackMarksman` or `DA_Role_MagicTank`.
@@ -80,7 +78,6 @@ pub struct SetPackItem {
     pub icon: Option<String>,
 }
 
-/// Every unit, trait and item of the set with its Riot id, names and icon URL.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetPack {
     #[serde(default = "default_schema")]

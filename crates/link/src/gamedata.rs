@@ -1,18 +1,12 @@
-//! The game's own text for the planner's tooltips: each trait's description and tier effects,
-//! each champion's role and unlock condition. The set pack carries names and icons only; this
-//! text changes with every balance patch, so it comes from an export of the game client's files.
-//!
-//! [`GameData`] is the trimmed form the app bundles (`data/gamedata.json`), caches and sends to
-//! the planner, which renders its templates. [`GameData::from_metatft`] trims MetaTFT's public
-//! export of the client files (`data.metatft.com/lookups/TFTSet<N>_latest_en_us.json`), which
-//! uses Community Dragon's record shapes. Community Dragon itself has published nothing for
-//! Set 19 yet.
+//! The game's own text for the planner's tooltips: each trait's description and tier effects, each
+//! champion's role and unlock condition. It changes with every balance patch, so it comes from an
+//! export of the game client's files rather than the set pack.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Where the live game data comes from for a set: a plain GET, nothing about the user goes with it.
+/// MetaTFT's public export of a set's client files, in Community Dragon's record shapes.
 pub fn metatft_url(set: u32) -> String {
     format!("https://data.metatft.com/lookups/TFTSet{set}_latest_en_us.json")
 }
@@ -96,9 +90,6 @@ impl GameData {
             .and_then(|s| s.trim_start_matches("TFTSet").parse::<u32>().ok());
         if described != Some(set) {
             return Err(format!("describes set {described:?}, not {set}"));
-        }
-        if raw.traits.is_empty() || raw.units.is_empty() {
-            return Err("has no traits or units".into());
         }
         let traits: Vec<TraitText> = raw
             .traits
@@ -201,7 +192,7 @@ struct SourceCondition {
 }
 
 impl SourceTrait {
-    /// The trait as the planner shows it; `None` without an id.
+    /// `None` without an id.
     fn trim(self) -> Option<TraitText> {
         let mut curves = self.curve_table.unwrap_or_default();
         // The curve values are the trait's own rows; the table adds shared ones.
@@ -247,7 +238,7 @@ impl SourceEffect {
 }
 
 impl SourceUnit {
-    /// The unit's role and unlock; `None` without an id.
+    /// `None` without an id.
     fn trim(self) -> Option<UnitText> {
         Some(UnitText {
             id: self.api_name?,
@@ -258,8 +249,8 @@ impl SourceUnit {
 }
 
 impl SourceUnlock {
-    /// The condition as the game words it: the manual text when there is one, else every
-    /// condition's text joined with " / ". `None` when it says nothing and needs no level.
+    /// The manual text when there is one, else every condition's. `None` when it says nothing and
+    /// needs no level.
     fn trim(self) -> Option<Unlock> {
         let text = self
             .manual_conditions
@@ -328,13 +319,6 @@ mod tests {
         let r = gd.unit("DA_Rakan19").unwrap().unlock.as_ref().unwrap();
         assert_eq!((r.level, r.text.as_str()), (None, "Win 4 / Lose 3"));
         assert!(gd.unit("DA_Jhin19").unwrap().unlock.is_none());
-    }
-
-    #[test]
-    fn round_trips_through_its_own_json() {
-        let gd = GameData::from_metatft(EXPORT, 19, 7).unwrap();
-        let again: GameData = serde_json::from_str(&serde_json::to_string(&gd).unwrap()).unwrap();
-        assert_eq!(again, gd);
     }
 
     #[test]

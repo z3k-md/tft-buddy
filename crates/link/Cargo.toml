@@ -1,6 +1,6 @@
 [package]
 name = "buddy-link"
-description = "The catalog server contract in Rust, the set pack cache and a blocking client for its API."
+description = "What the catalog server serves, kept on disk, and the answers ranked from it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,20 +1,5 @@
-//! The link to a catalog server, and the payload types the app shares with one:
-//!
-//! - [`Client`]: a blocking client for the set pack, the stats pack and the board files, with timeouts;
-//! - [`gamedata`]: the game's tooltip text (trait effects, roles, unlocks), trimmed from an
-//!   export of the client files;
-//! - [`setpack`]: the set pack's types, and its [`SetPackCache`]: kept on disk and refreshed with `If-None-Match`, so the app
-//!   starts with ids even when the server is down;
-//! - [`stats`]: the stats pack (comps, item builds, emblems from ranked games), its cache, and
-//!   the ranking of a unit's builds;
-//! - [`boards`]: the ranked boards themselves, kept on disk, and [`explorer`], which finds
-//!   the strongest comps for what the player has in them;
-//! - [`files`]: small files written whole or not at all, and read back leniently.
-//!
-//! The server's own files named here and in the tests (`packContract.ts`, `src/analysis/…`,
-//! `contract/…`) are in its repo, not this one.
-//!
-//! Portable: builds and tests on Linux. Nothing here reads the game or knows about Tauri.
+//! What the app gets from the catalog server (set data, ranked stats and boards), kept on disk so it
+//! works offline, and the answers ranked from it.
 
 pub mod boards;
 mod builds;

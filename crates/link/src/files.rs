@@ -6,10 +6,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-/// Writes `bytes` to `path` whole or not at all, so a crash mid-write never leaves half a file:
-/// through `<path>.tmp` beside it, flushed to disk, then a rename over the old file (Windows too:
-/// `MoveFileEx` with `REPLACE_EXISTING`). The flush means a power cut after the rename finds the
-/// new bytes, not an empty file. Makes the folder when it's missing.
+/// Writes `bytes` to `path` whole or not at all: to `<path>.tmp`, then a rename over the old file.
+/// It is flushed first, so a power cut after the rename finds the new bytes, not an empty file.
+/// Makes the folder when it's missing.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
@@ -17,12 +16,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut temp = path.as_os_str().to_owned();
     temp.push(".tmp");
     let temp = PathBuf::from(temp);
-    write_synced(&temp, bytes).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temp);
-    })?;
-    std::fs::rename(&temp, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temp);
-    })
+    write_synced(&temp, bytes)
+        .and_then(|()| std::fs::rename(&temp, path))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&temp);
+        })
 }
 
 fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -31,12 +29,12 @@ fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     f.sync_all()
 }
 
-/// Writes `value` to `path` as JSON, whole or not at all ([`write_atomic`]).
+/// Writes `value` to `path` as JSON, as [`write_atomic`] does.
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
     write_atomic(path, &serde_json::to_vec(value)?)
 }
 
-/// The time now, Unix ms (0 if the clock is before 1970).
+/// Unix ms.
 pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
