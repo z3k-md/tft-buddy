@@ -1,11 +1,10 @@
 <script setup lang="ts">
-  // The board's own bar: the plan's name, a pencil to rename it and a button that copies its team
-  // code, then Snapshot (where the build reads the board), Undo and Clear. On a snapshot, it also
-  // says which plan the highlights are on and moves them here. The pencil (or a double-click) turns
-  // the name into a field: Enter or a click away saves it, Esc keeps the old name.
-  import { computed, nextTick, ref } from 'vue';
-  import { MAX_NAME_CHARS, type BoardSeen } from './types';
+  // The board's own bar: the plan's name and what acts on the whole plan. On a snapshot it also says
+  // which plan the highlights are on, and moves them here.
+  import { computed, ref } from 'vue';
+  import type { BoardSeen } from './types';
   import Glyph from './Glyph.vue';
+  import NameField from './NameField.vue';
   import { renamed } from './plans';
   import type { PlanView } from './planView';
   import type { PlanActions } from './usePlanActions';
@@ -19,59 +18,43 @@
   }>();
   const emit = defineEmits<{
     snapshot: [];
-    /** Editing the name ended, saved or not: the search box can have the keyboard back. */
-    done: [];
+    /** The search box can have the keyboard back. */
+    focusSearch: [];
   }>();
   const { edit, undo, copyCode, reading } = props.actions;
   const canClear = computed(() => !!props.plan.units.length || !!props.plan.bonus_traits.length);
 
   const editing = ref(false);
-  const draft = ref('');
-  const input = ref<HTMLInputElement | null>(null);
-  async function start() {
-    draft.value = props.plan.name;
-    editing.value = true;
-    await nextTick();
-    input.value?.select();
-  }
-  /** Enter (`entered`), Esc or a blur; the blur that follows Enter or Esc finds editing over and does
-   * nothing. Enter alone saves an unsaved plan under the name it has. */
-  function finish(save: boolean, entered = false) {
-    if (!editing.value) return;
+  function rename(typed: string | null, entered: boolean) {
     editing.value = false;
     const { plan } = props;
-    const name = save && renamed(plan, draft.value, entered);
+    const name = typed !== null && renamed(plan, typed, entered);
     if (name) void edit({ kind: 'rename', plan_id: plan.id, name });
-    emit('done');
+    emit('focusSearch');
   }
 </script>
 
 <template>
   <div class="board-head">
-    <input
+    <NameField
       v-if="editing"
-      ref="input"
-      v-model="draft"
       class="board-title-input"
-      :maxlength="MAX_NAME_CHARS"
-      spellcheck="false"
       aria-label="Plan name"
-      @keydown.enter.prevent="finish(true, true)"
-      @keydown.esc.prevent.stop="finish(false)"
-      @blur="finish(true)"
+      :name="plan.name"
+      @end="rename"
     />
     <div v-else class="board-name">
       <span
         class="board-title"
         :title="`${plan.name} (double-click to ${plan.saved ? 'rename' : 'save'})`"
-        @dblclick="start"
+        @dblclick="editing = true"
         >{{ plan.name }}</span
       >
       <div class="title-tools">
         <button
           :title="plan.saved ? 'Rename this plan' : 'Name this plan to save it'"
           :aria-label="plan.saved ? 'Rename this plan' : 'Name this plan to save it'"
-          @click="start"
+          @click="editing = true"
         >
           <Glyph name="rename" />
         </button>

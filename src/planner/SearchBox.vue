@@ -1,12 +1,12 @@
 <script setup lang="ts">
   // The header's search box, with chips for what narrows it. Ctrl+Shift+S turns it into the field
   // for a copy's name.
-  import { nextTick, ref, watch } from 'vue';
+  import { ref } from 'vue';
+  import NameField from './NameField.vue';
   import { looksLikeTeamCode } from './search';
-  import { MAX_NAME_CHARS } from './types';
 
   const text = defineModel<string>({ required: true });
-  const props = defineProps<{
+  defineProps<{
     placeholder: string;
     /** "@" was typed: emblems are searched. */
     emblems: boolean;
@@ -24,22 +24,6 @@
   }>();
 
   const input = ref<HTMLInputElement | null>(null);
-  const nameInput = ref<HTMLInputElement | null>(null);
-  const draft = ref('');
-  watch(
-    () => props.naming,
-    async (suggested) => {
-      if (suggested === null) return;
-      draft.value = suggested;
-      await nextTick();
-      nameInput.value?.select();
-    }
-  );
-  /** Enter, Esc or a blur; the blur as the field goes finds the naming over. */
-  function finish(save: boolean) {
-    if (props.naming !== null) emit('named', (save && draft.value.trim()) || null);
-  }
-
   function onPaste(e: ClipboardEvent) {
     const pasted = e.clipboardData?.getData('text') ?? '';
     if (!looksLikeTeamCode(pasted)) return;
@@ -54,15 +38,10 @@
   <div class="search" :class="{ bonus: emblems }">
     <template v-if="naming !== null">
       <span class="search-label">Save as</span>
-      <input
-        ref="nameInput"
-        v-model="draft"
+      <NameField
         class="search-input"
-        :maxlength="MAX_NAME_CHARS"
-        spellcheck="false"
-        @keydown.enter.prevent="finish(true)"
-        @keydown.esc.prevent="finish(false)"
-        @blur="finish(false)"
+        :name="naming"
+        @end="(typed, entered) => emit('named', (entered && typed?.trim()) || null)"
       />
       <span class="search-hint"><kbd>↵</kbd> save · <kbd>Esc</kbd> cancel</span>
     </template>

@@ -79,7 +79,7 @@
       :board="board"
       :actions="actions"
       @snapshot="emit('snapshot')"
-      @done="emit('focusSearch')"
+      @focus-search="emit('focusSearch')"
     />
     <div class="board-row">
       <TraitColumn

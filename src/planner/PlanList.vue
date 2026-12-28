@@ -1,11 +1,12 @@
 <script setup lang="ts">
   // This game's boards, then the saved ones, each group under its heading. A click opens a board.
   // Save (naming it), rename and the two-click delete stay in the library.
-  import { computed, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue';
+  import { computed, onBeforeUnmount, onDeactivated, ref } from 'vue';
   import Art from './Art.vue';
   import { costVar, type CatalogIndex } from './catalog';
+  import NameField from './NameField.vue';
   import { planFaces, renamed } from './plans';
-  import { MAX_NAME_CHARS, type PlanSummary } from './types';
+  import type { PlanSummary } from './types';
   import { useIcons } from '../art';
 
   const props = defineProps<{
@@ -27,10 +28,8 @@
 
   const icons = useIcons();
   const editing = ref<string | null>(null);
-  const draft = ref('');
   const confirming = ref<string | null>(null);
   let confirmTimer = 0;
-  const input = ref<HTMLInputElement[] | null>(null);
   onBeforeUnmount(() => clearTimeout(confirmTimer));
   onDeactivated(() => {
     clearTimeout(confirmTimer);
@@ -48,19 +47,9 @@
     }))
   );
 
-  async function startRename(p: PlanSummary) {
-    editing.value = p.id;
-    draft.value = p.name;
-    await nextTick();
-    input.value?.[0]?.select();
-  }
-
-  /** Ends a rename: saves a non-empty name, or keeps the old one. Enter (`entered`) alone saves an
-   * unsaved board under the name it has. */
-  function finish(p: PlanSummary, save: boolean, entered = false) {
-    if (editing.value !== p.id) return;
+  function rename(p: PlanSummary, typed: string | null, entered: boolean) {
     editing.value = null;
-    const name = save && renamed(p, draft.value, entered);
+    const name = typed !== null && renamed(p, typed, entered);
     if (name) emit('rename', p.id, name);
     emit('done');
   }
@@ -94,16 +83,12 @@
           @click="emit('load', p.id)"
         />
         <div class="top">
-          <input
+          <NameField
             v-if="editing === p.id"
-            ref="input"
-            v-model="draft"
             class="rename"
             aria-label="Comp name"
-            :maxlength="MAX_NAME_CHARS"
-            @keydown.enter.stop.prevent="finish(p, true, true)"
-            @keydown.esc.stop.prevent="finish(p, false)"
-            @blur="finish(p, true)"
+            :name="p.name"
+            @end="(typed, entered) => rename(p, typed, entered)"
           />
           <span v-else class="name">{{ p.name }}</span>
           <span v-if="p.id === activeId" class="active-label">Active</span>
@@ -112,7 +97,7 @@
             class="save"
             title="Name it to keep it after this game"
             :aria-label="'Save ' + p.name"
-            @click="startRename(p)"
+            @click="editing = p.id"
           >
             Save
           </button>
@@ -121,7 +106,7 @@
             class="edit"
             title="Rename comp"
             :aria-label="'Rename ' + p.name"
-            @click="startRename(p)"
+            @click="editing = p.id"
           >
             <svg
               width="14"
