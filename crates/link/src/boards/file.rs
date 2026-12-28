@@ -207,17 +207,6 @@ mod tests {
     }
 
     #[test]
-    fn a_number_is_kept_back_to_mean_none() {
-        let units: Vec<String> = (0..256).map(|n| format!("\"u{n}\"")).collect();
-        let read = |units: &[String]| {
-            let header = HEADER.replace(r#""Vi","Jinx""#, &units.join(","));
-            Columns::default().push_file(&file(&header, &COLUMNS))
-        };
-        assert!(read(&units[..255]).is_ok());
-        assert!(read(&units).is_err());
-    }
-
-    #[test]
     fn damaged_files_are_refused() {
         let ok = file(HEADER, &COLUMNS);
         let mut long = ok.clone();

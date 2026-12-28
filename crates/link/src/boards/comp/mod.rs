@@ -153,14 +153,12 @@ impl Boards {
         });
 
         let games: Vec<Game> = comp.boards.iter().map(|&b| self.game(b)).collect();
-        let pool = games.iter();
-        let pool: Vec<&Game> = pool
-            .filter(|g| ask.with_emblem.is_none_or(|with| g.emblem == with))
-            .collect();
+        let wanted = |g: &&Game| ask.with_emblem.is_none_or(|with| g.emblem == with);
+        let pool: Vec<&Game> = games.iter().filter(wanted).collect();
         let mut board = match (swap, emblem) {
             (Some(Swapped { out, into }), _) => {
-                let swapped = base.iter().map(|&u| if u == out { into } else { u });
-                swapped.collect()
+                let swapped = |&u: &UnitNo| if u == out { into } else { u };
+                base.iter().map(swapped).collect()
             }
             (None, Some(emblem)) => self.rearranged(&pool, emblem, &base),
             (None, None) => base.clone(),

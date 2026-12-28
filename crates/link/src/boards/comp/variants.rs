@@ -176,15 +176,12 @@ impl Boards {
             return None;
         }
         let team = Units::of(team);
-        let on = pool.iter().copied();
-        let mut on: Vec<&Game> = on
-            .filter(|g| g.distinct && g.size == size && g.units.holds(team))
-            .collect();
+        let mut on: Vec<&Game> = pool.to_vec();
+        on.retain(|g| g.distinct && g.size == size && g.units.holds(team));
         if let Some(emblem) = emblem {
-            let with = on.iter().copied();
-            let with: Vec<&Game> = with.filter(|g| self.holds_item(g.board, emblem)).collect();
-            if with.len() >= MIN_EMBLEM_BOARDS {
-                on = with;
+            let with = |g: &&Game| self.holds_item(g.board, emblem);
+            if on.iter().copied().filter(with).count() >= MIN_EMBLEM_BOARDS {
+                on.retain(with);
             }
         }
         let whole: Tally = on.iter().map(|g| g.finish).collect();

@@ -35,15 +35,14 @@ impl Matches {
             })
             .collect();
         let units: Option<Vec<UnitNo>> = held.units.iter().map(|id| boards.unit(id)).collect();
-        let fields_all = |b| {
-            units.as_ref().is_some_and(|units| {
-                let on = boards.units_of(b);
-                units.iter().all(|u| on.contains(u))
-            })
-        };
-        let mask = |b| match fields_all(b) {
-            true => bits.of_board(boards.items_of(b)),
-            false => 0,
+        let mask = |b| {
+            let on = boards.units_of(b);
+            match &units {
+                Some(units) if units.iter().all(|u| on.contains(u)) => {
+                    bits.of_board(boards.items_of(b))
+                }
+                _ => 0,
+            }
         };
         Self {
             sets,
