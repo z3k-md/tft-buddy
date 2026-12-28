@@ -154,7 +154,7 @@
         <button @click="retry">Retry</button>
       </div>
       <div v-else-if="result && !all.length" class="message">
-        <b>No comp holds all of this</b>
+        <b>{{ result.boards ? 'Too few boards' : 'No comp holds all of this' }}</b>
         <button v-for="d in result.drops" :key="d.id" @click="release(d.id)">
           <Face :index="index" :id="d.id" />
           <span>Without {{ index.nameOf(d.id) }}</span>
