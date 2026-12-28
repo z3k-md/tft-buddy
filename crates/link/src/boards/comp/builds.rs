@@ -123,24 +123,24 @@ impl Boards {
         let mut held: BTreeMap<_, _> = board.iter().map(|&u| (u, Held::default())).collect();
         for g in pool {
             for (unit, items) in self.copies_of(g.board) {
-                let Some(held) = held.get_mut(&unit) else {
+                let Some(own) = held.get_mut(&unit) else {
                     continue;
                 };
-                held.copies += 1;
+                own.copies += 1;
                 if !self.finished(items) {
-                    held.filled += items.len() as u32;
+                    own.filled += items.len() as u32;
                     continue;
                 }
-                held.filled += SLOTS as u32;
+                own.filled += SLOTS as u32;
                 let mut build = items.to_vec();
                 build.sort_unstable();
                 let worn = worn.filter(|w| w.by == unit);
                 let builds = match worn.and_then(|w| build.iter().position(|&i| i == w.emblem)) {
                     Some(at) => {
                         build.remove(at);
-                        &mut held.beside
+                        &mut own.beside
                     }
-                    None => &mut held.whole,
+                    None => &mut own.whole,
                 };
                 if build.iter().all(|&i| self.kind(i).completed) {
                     builds.add(build, g.finish);

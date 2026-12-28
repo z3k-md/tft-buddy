@@ -4,6 +4,9 @@
 
 mod common;
 
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
 use buddy_link::*;
 use common::*;
 use serde::Deserialize;
@@ -34,11 +37,14 @@ fn reply(name: &str) -> Reply {
     file_reply(&bytes(name))
 }
 
-fn fixture_boards() -> Boards {
-    BoardStore::new(fixture_path("contract/boards"), rules())
-        .load(&expected().explorer)
-        .unwrap()
-}
+/// The server's boards, read from a copy: loading deletes a file it can't read.
+static BOARDS: LazyLock<Boards> = LazyLock::new(|| {
+    let (dir, files) = (temp_dir("boards-fixture"), expected().explorer);
+    for name in files.boards.iter().chain([&files.comps]) {
+        std::fs::write(dir.join(name), bytes(name)).unwrap();
+    }
+    BoardStore::new(dir, rules()).load(&files).unwrap()
+});
 
 /// Champions, and items to hold, as `unit:<id>` and `item:<id>`; `part:<id>` is a component.
 fn holding(terms: &[&str]) -> Holding {
@@ -74,23 +80,27 @@ fn rules() -> ItemRules {
 
 #[test]
 fn the_boards_hold_what_the_server_says() {
-    let boards = fixture_boards();
+    let boards = &*BOARDS;
     assert!(boards.len() > 1000);
     for Selection { terms, answer } in expected().selections {
         let terms: Vec<&str> = terms.iter().map(String::as_str).collect();
         let ours = boards.explore(&holding(&terms)).unwrap();
         assert_eq!(ours.boards, answer["overall"]["games"], "{terms:?}");
-        for comp in &ours.comps {
-            let theirs = answer["comps"].as_array().unwrap();
-            let theirs = theirs.iter().find(|c| c["key"] == comp.key).unwrap();
-            assert_eq!(comp.games, theirs["games"], "{terms:?} in {}", comp.key);
-        }
+        // Explorer lists comps with a hundred such boards, which here all hold it often enough.
+        let listed = ours.comps.iter().map(|c| (c.key.as_str(), c.games.into()));
+        let theirs = answer["comps"].as_array().unwrap().iter();
+        let theirs = theirs.map(|c| (c["key"].as_str().unwrap(), c["games"].as_u64().unwrap()));
+        assert_eq!(
+            listed.collect::<BTreeMap<&str, u64>>(),
+            theirs.filter(|(_, games)| *games >= 100).collect(),
+            "{terms:?}"
+        );
     }
 }
 
 #[test]
 fn a_selection_holds_at_most_twelve_things_and_eight_components() {
-    let boards = fixture_boards();
+    let boards = &*BOARDS;
     let ask = |terms: Vec<&str>| boards.explore(&holding(&terms));
     assert!(ask(vec!["unit:A1"; 12]).is_ok());
     assert_eq!(ask(vec!["unit:A1"; 13]), Err(TooMany));
@@ -107,7 +117,7 @@ fn a_selection_holds_at_most_twelve_things_and_eight_components() {
 /// deliberate change.
 #[test]
 fn the_explorer_fixture_is_what_explorer_answers() {
-    let boards = fixture_boards();
+    let boards = &*BOARDS;
     let cases: [&[&str]; 4] = [
         &[],
         &["item:Sword", "part:Wood", "part:Silk", "part:Iron"],
@@ -126,7 +136,7 @@ fn the_explorer_fixture_is_what_explorer_answers() {
 /// `emblem_split.json` as `explorer.json` is.
 #[test]
 fn the_comp_fixtures_are_what_the_boards_answer() {
-    let boards = fixture_boards();
+    let boards = &*BOARDS;
     let comp = &boards.explore(&holding(&[])).unwrap().comps[0];
     let open = |emblem: Option<&str>, adds: Vec<String>| {
         let ask = CompAsk {
@@ -165,7 +175,7 @@ fn a_sync_fetches_only_new_files_and_drops_old_ones() {
     let missing: Vec<_> = files.boards[1..].iter().chain([&files.comps]).collect();
     let fake = Fake::start(missing.iter().map(|name| reply(name)).collect());
     let boards = store.sync(&fake.client(), &files).unwrap();
-    assert_eq!(boards.len(), fixture_boards().len());
+    assert_eq!(boards.len(), BOARDS.len());
     for name in &missing {
         assert_eq!(fake.next().target, format!("/api/boards/{name}"));
     }
@@ -182,7 +192,7 @@ fn a_dropped_connection_is_tried_once_more() {
     replies.extend(names.iter().map(|name| reply(name)));
     let store = BoardStore::new(temp_dir("boards-dropped"), rules());
     let boards = store.sync(&Fake::start(replies).client(), &files).unwrap();
-    assert_eq!(boards.len(), fixture_boards().len());
+    assert_eq!(boards.len(), BOARDS.len());
 
     let dropped = Fake::start(vec![Reply::Dropped, Reply::Dropped]);
     let store = BoardStore::new(temp_dir("boards-dropped-twice"), rules());

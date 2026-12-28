@@ -155,11 +155,9 @@ impl Boards {
         let games: Vec<Game> = comp.boards.iter().map(|&b| self.game(b)).collect();
         let wanted = |g: &&Game| ask.with_emblem.is_none_or(|with| g.emblem == with);
         let pool: Vec<&Game> = games.iter().filter(wanted).collect();
+        // A swap is made on the board asked for, even with an emblem that would move it.
         let mut board = match (swap, emblem) {
-            (Some(Swapped { out, into }), _) => {
-                let swapped = |&u: &UnitNo| if u == out { into } else { u };
-                base.iter().map(swapped).collect()
-            }
+            (Some(swap), _) => swap.on(&base),
             (None, Some(emblem)) => self.rearranged(&pool, emblem, &base),
             (None, None) => base.clone(),
         };
@@ -170,7 +168,8 @@ impl Boards {
             }
         }
         let adds = (start..=board.len())
-            .filter_map(|n| self.joining(&pool, &board[..n], board.get(n).copied(), emblem));
+            .filter_map(|n| self.joining(&pool, &board[..n], board.get(n).copied(), emblem))
+            .collect();
 
         let exact = self.exactly(&pool, &board, emblem);
         let worn = emblem.and_then(|emblem| {
@@ -187,7 +186,7 @@ impl Boards {
                 self.emblem_picks(&games, emblem)
             },
             swaps: self.swaps(&pool, &base, swap),
-            adds: adds.collect(),
+            adds,
             components: self.components(&pool),
             board: board
                 .iter()
@@ -335,11 +334,32 @@ mod tests {
         assert_eq!(board(&v), "carry: blade edge slayer; tank: ");
         assert_eq!(v.games, 810);
         assert!(v.emblems.is_empty() && v.adds.is_empty() && v.swaps.is_empty());
-        let unknown = CompAsk {
-            key: "gone".into(),
+    }
+
+    #[test]
+    fn what_the_boards_dont_know_opens_nothing_and_changes_nothing() {
+        let mut b = Sample::default();
+        add(&mut b, 50, &[4], &[("carry", FULL)]);
+        let boards = b.boards();
+        let ask = |key: &str, lineup: &[&str]| CompAsk {
+            key: key.into(),
+            lineup: strings(lineup),
             ..CompAsk::default()
         };
-        assert_eq!(b.boards().open_comp(&unknown), None);
+        for ask in [ask("gone", &["carry"]), ask("c", &["gone"]), ask("c", &[])] {
+            assert_eq!(boards.open_comp(&ask), None, "{ask:?}");
+        }
+        let known = ask("c", &["carry"]);
+        let odd = CompAsk {
+            emblem: Some("gone".into()),
+            swap: Some(Swap {
+                out: "carry".into(),
+                into: "gone".into(),
+            }),
+            adds: strings(&["gone"]),
+            ..known.clone()
+        };
+        assert_eq!(boards.open_comp(&odd), boards.open_comp(&known));
     }
 
     #[test]
@@ -365,12 +385,6 @@ mod tests {
             used,
             [("glove", 1.5), ("bow", 1.0), ("sword", 1.0), ("rod", 0.5)]
         );
-        let alone = CompAsk {
-            lineup: vec![],
-            key: "c".into(),
-            ..CompAsk::default()
-        };
-        assert_eq!(b.boards().open_comp(&alone), None);
     }
 
     #[test]
@@ -407,6 +421,50 @@ mod tests {
         only.emblem = None;
         let v = open(&b, &["carry", "tank"], only);
         assert_eq!((v.games, v.emblems.len()), (300, 0));
+        let only = CompAsk {
+            with_emblem: Some(true),
+            ..CompAsk::default()
+        };
+        assert_eq!(open(&b, &["carry", "tank"], only).games, 70);
+    }
+
+    #[test]
+    fn a_picked_variant_is_listed_however_few_boards_have_it() {
+        let mut b = Sample::default();
+        add(&mut b, 300, &[4], &[("a", &[]), ("b", &[])]);
+        add(&mut b, 24, &[4], &[("a", &[]), ("c", &[])]);
+        let swaps = |ask| {
+            let v = open(&b, &["a", "b"], ask);
+            v.swaps.iter().map(|s| s.games).collect::<Vec<_>>()
+        };
+        assert!(swaps(CompAsk::default()).is_empty());
+        let picked = CompAsk {
+            swap: Some(Swap {
+                out: "b".into(),
+                into: "c".into(),
+            }),
+            ..CompAsk::default()
+        };
+        assert_eq!(swaps(picked), [24]);
+    }
+
+    #[test]
+    fn who_joins_an_emblem_is_told_by_its_own_boards_once_there_are_enough() {
+        let mut b = Sample::default();
+        let with: Fielded = &[("a", &["jazz"]), ("b", &[])];
+        add(&mut b, 199, &[4], with);
+        add(&mut b, 100, &[4], &[("a", &[]), ("c", &[])]);
+        let joins = |b: &Sample| {
+            let ask = CompAsk {
+                emblem: Some("jazz".into()),
+                ..CompAsk::default()
+            };
+            let view = open(b, &["a"], ask);
+            view.adds[0].units.iter().map(|u| u.games).sum::<u32>()
+        };
+        assert_eq!(joins(&b), 299);
+        add(&mut b, 1, &[4], with);
+        assert_eq!(joins(&b), 200);
     }
 
     #[test]

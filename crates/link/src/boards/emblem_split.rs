@@ -1,3 +1,5 @@
+//! Every comp's numbers for the Meta list, with an emblem on the board and without.
+
 use serde::Serialize;
 
 use super::numbers::BoardNo;
@@ -25,7 +27,6 @@ pub struct CompSlice {
 }
 
 impl Boards {
-    /// Every comp's numbers with an emblem on the board and without.
     pub fn emblem_split(&self) -> Vec<EmblemSplit> {
         let split = |comp: &Comp| {
             let boards = comp.boards.iter();
@@ -63,14 +64,15 @@ mod tests {
     #[test]
     fn a_comps_numbers_split_by_whether_an_emblem_was_held() {
         let mut b = Sample::default();
-        b.add(60, "c", 1, &[1, 4], &[("a", &["jazz"])]);
-        b.add(24, "c", 1, &[8], &[("a", &["blade"])]);
+        b.add(60, "c", 8, &[1, 4], &[("a", &["jazz"])]);
+        b.add(24, "c", 8, &[8], &[("a", &["blade"])]);
         let [split] = &b.boards().emblem_split()[..] else {
             panic!()
         };
         let with = split.with.as_ref().unwrap();
         assert_eq!((with.count, with.avg_place), (60, 2.5));
         assert_eq!((with.top4_rate, with.win_rate), (1.0, 0.5));
+        assert_eq!(with.lineup.as_ref().unwrap().count, 60);
         // Too few to say.
         assert_eq!(split.without, None);
     }

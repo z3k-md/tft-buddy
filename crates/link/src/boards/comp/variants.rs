@@ -85,6 +85,13 @@ pub(super) struct Swapped {
     pub into: UnitNo,
 }
 
+impl Swapped {
+    pub fn on(self, board: &[UnitNo]) -> Vec<UnitNo> {
+        let swapped = |&unit: &UnitNo| if unit == self.out { self.into } else { unit };
+        board.iter().map(swapped).collect()
+    }
+}
+
 impl Boards {
     /// Emblems, against the comp's boards without any.
     pub(super) fn emblem_picks(&self, games: &[Game], picked: Option<ItemNo>) -> Vec<EmblemPick> {
@@ -176,8 +183,8 @@ impl Boards {
             return None;
         }
         let team = Units::of(team);
-        let mut on: Vec<&Game> = pool.to_vec();
-        on.retain(|g| g.distinct && g.size == size && g.units.holds(team));
+        let joined_by = |g: &&Game| g.distinct && g.size == size && g.units.holds(team);
+        let mut on: Vec<&Game> = pool.iter().copied().filter(joined_by).collect();
         if let Some(emblem) = emblem {
             let with = |g: &&Game| self.holds_item(g.board, emblem);
             if on.iter().copied().filter(with).count() >= MIN_EMBLEM_BOARDS {

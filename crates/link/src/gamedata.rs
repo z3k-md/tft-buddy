@@ -322,6 +322,13 @@ mod tests {
     }
 
     #[test]
+    fn round_trips_through_its_own_json() {
+        let gd = GameData::from_metatft(EXPORT, 19, 7).unwrap();
+        let again: GameData = serde_json::from_str(&serde_json::to_string(&gd).unwrap()).unwrap();
+        assert_eq!(again, gd);
+    }
+
+    #[test]
     fn refuses_another_set_or_another_file() {
         assert!(GameData::from_metatft(EXPORT, 20, 0).is_err());
         assert!(GameData::from_metatft("{\"units\": []}", 19, 0).is_err());
