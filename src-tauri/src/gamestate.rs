@@ -51,6 +51,34 @@ const FRESH_MS: u64 = 2_000;
 /// How long without a frame before the capture counts as stalled and the match as gone.
 const STALL: Duration = Duration::from_secs(3);
 
+/// Whether a match is on, from the frames that come and what they show.
+#[derive(Default)]
+struct Presence {
+    last_frame: Option<Instant>,
+    /// When a frame last showed a match.
+    seen_match: Option<Instant>,
+}
+
+impl Presence {
+    /// A frame came.
+    fn frame(&mut self, now: Instant) {
+        self.last_frame = Some(now);
+    }
+
+    /// Whether a match is on; `shown` says whether the reader sees one now. Without frames what it
+    /// sees is old, and counts for nothing.
+    fn in_match(&mut self, shown: bool, now: Instant) -> bool {
+        let within = |at: Option<Instant>, long| at.is_some_and(|t| now.duration_since(t) < long);
+        if !within(self.last_frame, STALL) {
+            return false;
+        }
+        if shown {
+            self.seen_match = Some(now);
+        }
+        within(self.seen_match, MATCH_HOLD)
+    }
+}
+
 /// Reads the match off the game's window.
 pub struct ScreenSource {
     /// Where the collector keeps cuts, in dev builds.
@@ -130,11 +158,10 @@ impl MatchSource for ScreenSource {
                 pid: game.pid,
                 t_ms: crate::status::now_ms(),
             }));
-            let mut seen_match: Option<Instant> = None;
+            let mut presence = Presence::default();
             let mut game = game;
             let mut checked = Instant::now();
             let mut updated = Instant::now();
-            let mut last_frame: Option<Instant> = None;
             loop {
                 if checked.elapsed() >= POLL {
                     checked = Instant::now();
@@ -152,7 +179,7 @@ impl MatchSource for ScreenSource {
                         hub.submit(&frame.image, t_ms);
                         // Its buffer takes the next one.
                         drop(frame);
-                        last_frame = Some(Instant::now());
+                        presence.frame(Instant::now());
                     }
                     Err(RecvTimeoutError::Timeout) => {}
                     Err(RecvTimeoutError::Disconnected) => break,
@@ -162,11 +189,8 @@ impl MatchSource for ScreenSource {
                     let _span = buddy_perf::span("reader.publish");
                     let state = hub.state();
                     crate::perf::saw(&state);
-                    let stalled = last_frame.is_none_or(|t| t.elapsed() >= STALL);
-                    if !stalled && state.in_match(crate::status::now_ms(), FRESH_MS) {
-                        seen_match = Some(updated);
-                    }
-                    let in_match = !stalled && seen_match.is_some_and(|t| t.elapsed() < MATCH_HOLD);
+                    let shown = state.in_match(crate::status::now_ms(), FRESH_MS);
+                    let in_match = presence.in_match(shown, Instant::now());
                     update(in_match.then(|| state.match_state()).as_ref());
                     if let Some(stats) = &mut self.stats {
                         stats.update(&state, in_match.then_some(&game));
@@ -175,5 +199,49 @@ impl MatchSource for ScreenSource {
             }
             capture.stop();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame every 100 ms up to `last_frame`, and whether a match is on at `at`, when it was
+    /// last shown at `shown`.
+    fn on(shown: Option<u64>, last_frame: u64, at: u64) -> bool {
+        let start = Instant::now();
+        let mut presence = Presence::default();
+        let mut on = false;
+        for ms in (0..=at).step_by(100) {
+            let now = start + Duration::from_millis(ms);
+            if ms <= last_frame {
+                presence.frame(now);
+            }
+            on = presence.in_match(shown.is_some_and(|until| ms <= until), now);
+        }
+        on
+    }
+
+    #[test]
+    fn the_lobby_has_no_match() {
+        assert!(!on(None, 10_000, 10_000));
+        assert!(
+            !Presence::default().in_match(true, Instant::now()),
+            "no frame yet"
+        );
+    }
+
+    #[test]
+    fn a_missed_read_doesnt_end_the_match_until_the_hold_is_over() {
+        assert!(on(Some(1_000), 10_000, 1_000));
+        assert!(on(Some(1_000), 10_000, 5_900));
+        assert!(!on(Some(1_000), 10_000, 6_000));
+    }
+
+    /// However recently a match was shown, and whatever the reader still holds.
+    #[test]
+    fn a_stalled_capture_ends_the_match_at_once() {
+        assert!(on(Some(9_000), 1_000, 3_900));
+        assert!(!on(Some(9_000), 1_000, 4_000));
     }
 }
