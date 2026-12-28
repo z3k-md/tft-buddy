@@ -881,6 +881,33 @@ mod tests {
     }
 
     #[test]
+    fn a_seldom_held_emblem_takes_the_weakest_slot_of_the_usual_build() {
+        let mut b = Boards::default();
+        add(&mut b, 300, &[3, 4], &[("carry", FULL)]);
+        add(
+            &mut b,
+            300,
+            &[5, 6],
+            &[("carry", &["blade", "edge", "whisper"])],
+        );
+        add(
+            &mut b,
+            300,
+            &[4],
+            &[("carry", &["edge", "slayer", "whisper"])],
+        );
+        // Too few to say what goes beside it.
+        add(&mut b, 10, &[1], &[("carry", &["whisper", "edge", "jazz"])]);
+        let ask = CompAsk {
+            emblem: Some("jazz".into()),
+            ..CompAsk::default()
+        };
+        // The usual build is blade, edge and slayer, and boards did better without blade.
+        let v = open(&b, &["carry"], ask);
+        assert_eq!(board(&v), "carry: slayer edge jazz");
+    }
+
+    #[test]
     fn swaps_compare_with_the_board_and_adds_with_each_other() {
         let mut b = Boards::default();
         add(&mut b, 300, &[4, 5], &[("a", &[]), ("b", &[])]);
