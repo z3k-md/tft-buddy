@@ -15,7 +15,7 @@ use buddy_gamestate::GameState;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::commands::CommandResult;
+use crate::commands::{CommandResult, save_settings};
 use crate::locks::lock;
 use crate::native_window::{self, Rect};
 use crate::settings::{Settings, Spot};
@@ -236,13 +236,7 @@ fn on_header((x, y, w, _): Rect, header: u32, at: (i32, i32)) -> bool {
 /// state resizes the window and tells its page.
 #[tauri::command(rename_all = "snake_case")]
 pub fn stats_collapse(shared: State<'_, Arc<Shared>>, on: bool) -> CommandResult<()> {
-    shared
-        .update_settings(|s| Settings {
-            stats_collapsed: on,
-            ..s.clone()
-        })
-        .map(|_| ())
-        .map_err(|e| format!("couldn't save settings: {e}"))
+    save_settings(&shared, |s| s.stats_collapsed = on).map(|_| ())
 }
 
 #[cfg(test)]

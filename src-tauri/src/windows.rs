@@ -232,10 +232,7 @@ pub fn panel_moved(app: &AppHandle, x: i32, y: i32) {
 /// Forgets the panel's dragged spot and, while it's open, puts it back over the board.
 pub fn reset_panel_spot(app: &AppHandle) {
     let Some(shared) = shared(app) else { return };
-    if let Err(e) = shared.update_settings(|s| Settings {
-        panel_pos: None,
-        ..s.clone()
-    }) {
+    if let Err(e) = shared.update_settings(|s| s.panel_pos = None) {
         log::warn!("couldn't save the panel's spot: {e}");
     }
     if !panel_open() {
@@ -312,11 +309,7 @@ pub fn button_moved(app: &AppHandle, x: i32, y: i32) {
 /// The player dragged a window: `keep` puts its spot in the settings, saved once the drag
 /// settles.
 pub fn remember_spot(shared: &Shared, keep: impl FnOnce(&mut Settings)) {
-    shared.update_settings_unsaved(|s| {
-        let mut settings = s.clone();
-        keep(&mut settings);
-        settings
-    });
+    shared.update_settings_unsaved(keep);
     SPOT_DIRTY_AT.store(now_ms(), Ordering::SeqCst);
 }
 

@@ -136,25 +136,27 @@ impl Shared {
         read(&self.settings).clone()
     }
 
-    /// Saves the settings `change` makes from the ones in use, puts them to use, and returns both
-    /// (before, after). A failed save changes nothing.
+    /// Makes `change` to the settings in use, saves them, and returns them before and after. A
+    /// failed save changes nothing.
     pub fn update_settings(
         &self,
-        change: impl FnOnce(&Settings) -> Settings,
+        change: impl FnOnce(&mut Settings),
     ) -> io::Result<(Settings, Settings)> {
         let _turn = lock(&self.settings_turn);
         let old = self.settings();
-        let new = change(&old);
+        let mut new = old.clone();
+        change(&mut new);
         new.save(&self.settings_path)?;
         *write(&self.settings) = new.clone();
         Ok((old, new))
     }
 
-    /// Puts to use the settings `change` makes from the ones in use, without saving them
-    /// ([`Shared::save_settings`] does, later).
-    pub fn update_settings_unsaved(&self, change: impl FnOnce(&Settings) -> Settings) {
+    /// Makes `change` to the settings in use without saving them ([`Shared::save_settings`] does,
+    /// later).
+    pub fn update_settings_unsaved(&self, change: impl FnOnce(&mut Settings)) {
         let _turn = lock(&self.settings_turn);
-        let new = change(&self.settings());
+        let mut new = self.settings();
+        change(&mut new);
         *write(&self.settings) = new;
     }
 
@@ -398,27 +400,23 @@ mod tests {
         // The drag and the marks switch, after the page took its copy.
         let page = shared.settings();
         let spot = Spot { x: 0.5, y: 0.25 };
-        shared.update_settings_unsaved(|s| Settings {
-            button_pos: Some(spot),
-            panel_pos: Some(spot),
-            stats_pos: Some(spot),
-            stats_collapsed: true,
-            strip_pos: Some(spot),
-            strip_scale: 1.5,
-            ..s.clone()
+        shared.update_settings_unsaved(|s| {
+            s.button_pos = Some(spot);
+            s.panel_pos = Some(spot);
+            s.stats_pos = Some(spot);
+            s.stats_collapsed = true;
+            s.strip_pos = Some(spot);
+            s.strip_scale = 1.5;
         });
-        shared
-            .update_settings(|s| Settings {
-                shop_marks: false,
-                ..s.clone()
-            })
-            .unwrap();
+        shared.update_settings(|s| s.shop_marks = false).unwrap();
 
         let edited = Settings {
             hotkey: "Alt+P".into(),
             ..page
         };
-        let (old, new) = shared.update_settings(|s| edited.saved_over(s)).unwrap();
+        let (old, new) = shared
+            .update_settings(|s| *s = edited.saved_over(s))
+            .unwrap();
         assert_eq!(
             (old.button_pos, old.hotkey.as_str()),
             (Some(spot), "Ctrl+H")
@@ -441,10 +439,7 @@ mod tests {
         std::fs::write(dir.join("file"), b"").unwrap();
         let unwritable = dir.join("file").join("settings.json");
         let stuck = Shared::new(new.clone(), unwritable);
-        let failed = stuck.update_settings(|s| Settings {
-            shop_marks: true,
-            ..s.clone()
-        });
+        let failed = stuck.update_settings(|s| s.shop_marks = true);
         assert!(failed.is_err());
         assert_eq!(stuck.settings(), new);
         let _ = std::fs::remove_dir_all(&dir);

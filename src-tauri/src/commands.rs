@@ -31,7 +31,7 @@ pub fn set_settings(
         return Err(problem);
     }
     crate::startup::settings_changing(&app, &shared.settings(), &settings)?;
-    let (old, settings) = save_settings(&shared, |current| settings.saved_over(current))?;
+    let (old, settings) = save_settings(&shared, |s| *s = settings.saved_over(s))?;
     log::info!("settings changed: {settings:?}");
     send_status(&app, &shared);
     service.settings_changed();
@@ -52,10 +52,7 @@ pub fn set_shop_marks(
     shared: State<'_, Arc<Shared>>,
     on: bool,
 ) -> CommandResult<bool> {
-    save_settings(&shared, |current| Settings {
-        shop_marks: on,
-        ..current.clone()
-    })?;
+    save_settings(&shared, |s| s.shop_marks = on)?;
     log::info!("shop marks {}", if on { "on" } else { "off" });
     if !on && let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
         planner.clear_marks();
@@ -64,11 +61,10 @@ pub fn set_shop_marks(
     Ok(on)
 }
 
-/// Saves the settings `change` makes from the ones in use and puts them to use; a failed save
-/// changes nothing. Returns the settings before and after.
-fn save_settings(
+/// [`Shared::update_settings`], for a command: a failed save is said in words.
+pub(crate) fn save_settings(
     shared: &Shared,
-    change: impl FnOnce(&Settings) -> Settings,
+    change: impl FnOnce(&mut Settings),
 ) -> CommandResult<(Settings, Settings)> {
     shared
         .update_settings(change)

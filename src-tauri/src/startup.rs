@@ -19,10 +19,7 @@ pub fn first_run(app: &AppHandle, shared: &Shared) {
         log::warn!("{e}");
         return;
     }
-    if let Err(e) = shared.update_settings(|s| Settings {
-        start_with_windows: Some(true),
-        ..s.clone()
-    }) {
+    if let Err(e) = shared.update_settings(|s| s.start_with_windows = Some(true)) {
         log::warn!("couldn't save that TFT Buddy starts with Windows: {e}");
     }
 }
