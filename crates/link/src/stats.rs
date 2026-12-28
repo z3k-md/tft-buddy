@@ -420,7 +420,7 @@ mod tests {
             generated_ms: 0,
             sampled_boards: 0,
             comps: vec![],
-            items: ["A", "B", "C", "D"].map(String::from).to_vec(),
+            items: ["A", "B", "C", "D", "E"].map(String::from).to_vec(),
             builds: BTreeMap::from([("U".to_owned(), rows)]),
             emblems: vec![],
             explorer: None,
@@ -499,25 +499,34 @@ mod tests {
     }
 
     #[test]
-    fn thin_builds_only_fill_a_short_list() {
-        let mut rows: BuildRows = (0..4)
-            .flat_map(|a| (a..4).map(move |b| [a, b, 3, 200, 800]))
-            .collect();
-        rows.push([0, 0, 0, 40, 40]);
-        let b = builds(&pack(rows), "U", &[]);
-        assert_eq!(b.builds.len(), 10);
-        assert!(b.builds.iter().all(|r| !r.thin));
+    fn up_to_twenty_solid_builds_are_listed_and_thin_ones_only_fill_the_list_to_six() {
+        let every = |copies: u32| -> BuildRows {
+            let to_e = |from: u32| from..5;
+            to_e(0)
+                .flat_map(|a| to_e(a).flat_map(move |b| to_e(b).map(move |c| [a, b, c])))
+                .map(|[a, b, c]| [a, b, c, copies, 4 * copies])
+                .collect()
+        };
+        let listed = |rows| {
+            let rows = builds(&pack(rows), "U", &[]).builds;
+            (rows.len(), rows.iter().filter(|r| r.thin).count())
+        };
+        assert_eq!(listed(every(200)), (20, 0));
+        let solid_first = |solid: usize| [&every(200)[..solid], &every(40)[solid..]].concat();
+        assert_eq!(listed(solid_first(2)), (6, 4));
+        assert_eq!(listed(solid_first(10)), (10, 0));
     }
 
     #[test]
     fn unknown_units_and_items_give_nothing() {
         let p = pack(vec![[0, 1, 2, 300, 1200]]);
         assert_eq!(builds(&p, "V", &[]).average, None);
-        for id in ["Z", "D"] {
-            let b = builds(&p, "U", &held(&[id]));
+        // Not in the pack, in no build, unknown after two that are in one, and one too many.
+        for ids in [&["Z"][..], &["D"], &["A", "B", "Z"], &["A", "B", "C", "A"]] {
+            let b = builds(&p, "U", &held(ids));
             assert_eq!(b.average.unwrap().count, 300);
             assert_eq!(b.held, None);
-            assert!(b.items.is_empty() && b.builds.is_empty());
+            assert!(b.items.is_empty() && b.builds.is_empty(), "{ids:?}");
         }
     }
 
