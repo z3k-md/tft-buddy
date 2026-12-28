@@ -1,0 +1,35 @@
+[
+  {
+    "game": {
+      "pid": 7,
+      "client": { "x": -8, "y": 0, "width": 3440, "height": 1440 },
+      "foreground": true,
+      "minimized": false
+    },
+    "capturing": true,
+    "read_fps": 59.5,
+    "read_ms": 4.5,
+    "notice": "no English OCR",
+    "last_error": { "message": "capture ended", "t_ms": 1798000000000 },
+    "hotkey": "Ctrl+H",
+    "shop_marks": true,
+    "stats_window_available": true,
+    "hotkey_problem": "Another app holds Ctrl+H",
+    "version": "1.2.3",
+    "update": "1.3.0"
+  },
+  {
+    "game": null,
+    "capturing": false,
+    "read_fps": 0.0,
+    "read_ms": null,
+    "notice": null,
+    "last_error": null,
+    "hotkey": "",
+    "shop_marks": false,
+    "stats_window_available": false,
+    "hotkey_problem": null,
+    "version": "1.2.3",
+    "update": null
+  }
+]

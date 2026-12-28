@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "stats",
+  "description": "Dev builds' stats window over the game: it shows the game state as read and the game's Collab group, and reads nothing else. It can be dragged and collapsed by its header.",
+  "windows": ["stats"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging", "allow-perf-ui", "allow-planner-collab", "allow-stats-collapse"]
+}

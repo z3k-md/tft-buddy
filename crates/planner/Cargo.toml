@@ -1,0 +1,16 @@
+[package]
+name = "buddy-planner"
+description = "The team planner: catalog, plans and their store, edits, shop marks and team codes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Only for the SetPack the catalog is built from. Portable, like this crate.
+buddy-link = { path = "../link" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true

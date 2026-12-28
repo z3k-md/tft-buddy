@@ -1,0 +1,141 @@
+<script setup lang="ts">
+  // The strip under the board: the emblems the plan counts, each chip adjusting one copy at a
+  // time, then, once a unit is on the board, how many units and active traits the plan has. With
+  // neither it isn't there.
+  import type { Emblem } from './catalog';
+  import EmblemCounter from './EmblemCounter.vue';
+  import { useIcons } from '../art';
+
+  defineProps<{
+    /** The emblems the plan counts (its +1 traits). */
+    emblems: readonly (Emblem & { count: number })[];
+    /** The team size the plan needs; 0 with no units. */
+    teamSize: number;
+    /** The plan's active traits, unique ones left out. */
+    activeTraits: number;
+  }>();
+  const emit = defineEmits<{
+    adjust: [traitId: string, add: boolean];
+  }>();
+
+  /** More emblems than this show only their art: their names don't fit. */
+  const NAMED = 3;
+
+  const icons = useIcons();
+</script>
+
+<template>
+  <div v-if="emblems.length || teamSize" class="board-foot">
+    <div class="held">
+      <span
+        v-for="e in emblems"
+        :key="e.item.id"
+        class="held-chip"
+        :title="`Counting your ${e.item.name}`"
+      >
+        <img
+          v-if="icons.emblem(e.item.id, e.item.icon)"
+          :src="icons.emblem(e.item.id, e.item.icon)!"
+          alt=""
+          draggable="false"
+        />
+        <span
+          v-if="emblems.length <= NAMED || !icons.emblem(e.item.id, e.item.icon)"
+          class="held-name"
+          >{{ e.trait.name }}</span
+        >
+        <EmblemCounter
+          class="held-count"
+          :name="e.item.name"
+          :count="e.count"
+          @adjust="(add) => emit('adjust', e.trait.id, add)"
+        />
+      </span>
+    </div>
+    <div v-if="teamSize" class="totals">
+      <span title="Team slots this plan fills">
+        <b>{{ teamSize }}</b> {{ teamSize === 1 ? 'unit' : 'units' }}
+      </span>
+      <span title="Active traits, not counting unique ones">
+        <b>{{ activeTraits }}</b> {{ activeTraits === 1 ? 'trait' : 'traits' }}
+      </span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+  .board-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+    margin-top: 10px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    background: rgba(4, 7, 11, 0.35);
+  }
+
+  .held {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* Wide enough for the art and the count: a long name gives way first, then the row scrolls. */
+  .held-chip {
+    flex: 0 1 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 84px;
+    height: 28px;
+    padding: 0 2px 0 4px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+
+  .held-chip img {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+  }
+
+  .held-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .held-count {
+    flex: none;
+    margin-left: auto;
+  }
+
+  /* The plan's two totals, the largest figures on the board. */
+  .totals {
+    flex: none;
+    display: flex;
+    gap: 16px;
+    color: var(--muted);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+
+  .totals b {
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+</style>

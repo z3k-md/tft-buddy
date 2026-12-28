@@ -1,0 +1,20 @@
+# Rust
+/target
+
+# Web
+node_modules
+dist
+*.local
+
+# Logs
+logs
+*.log
+
+# Editor and OS
+.idea
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+*.sw?
+
+.env

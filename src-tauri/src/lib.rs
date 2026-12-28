@@ -1,0 +1,432 @@
+//! TFT Buddy: the team planner over TFT. A floating button and a chord open the planner panel over
+//! the game, and the overlay frames the shop cards of the active plan. With no game the app lives
+//! in the tray, whose menu opens the planner on the desk. docs/compliance.md lists the rules it
+//! keeps.
+
+mod art;
+mod commands;
+mod gamedata;
+mod gamestate;
+mod hotkey;
+mod http;
+mod latest;
+mod live_match;
+mod locks;
+mod logger;
+mod native_window;
+mod overlay;
+mod panel_shots;
+mod perf;
+mod planner;
+mod service;
+mod setpack;
+mod settings;
+mod shop;
+mod star_log;
+mod startup;
+mod stats;
+mod stats_window;
+mod status;
+mod strip;
+mod threads;
+mod ticks;
+mod tray;
+mod updates;
+mod usage;
+mod windows;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+
+use crate::art::{ART_EVENT, ArtCache};
+use crate::planner::{MarksFeed, Planner};
+use crate::service::Service;
+use crate::setpack::SetPacks;
+use crate::settings::{SETTINGS_FILE, Settings};
+use crate::status::{STATUS_EVENT, Shared};
+
+/// How often the status goes out to the windows.
+const STATUS_TICK: Duration = Duration::from_secs(1);
+
+pub fn run() {
+    logger::init();
+    let builder = tauri::Builder::default()
+        // First, as the plugin asks: a second copy (dev or installed, which share plans.json)
+        // exits at once, and this one opens the planner instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            log::info!("another copy started: opening the planner");
+            windows::open_panel(app);
+        }))
+        // The planner chord, registered from Rust only while TFT or the panel is in front. The
+        // windows get no permission to use it.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // Both used from Rust alone: no window is granted them.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .setup(|app| {
+            // It lives in the menu bar, with no Dock icon, and never takes the front from TFT.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            setup(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(|window, event| match (window.label(), event) {
+            (windows::BUTTON, WindowEvent::Moved(pos)) => {
+                let (x, y) = native_window::moved_to(window, *pos);
+                windows::button_moved(window.app_handle(), x, y);
+            }
+            (windows::PANEL, WindowEvent::Moved(pos)) => {
+                let (x, y) = native_window::moved_to(window, *pos);
+                windows::panel_moved(window.app_handle(), x, y);
+            }
+            (stats_window::LABEL, WindowEvent::Moved(pos)) => {
+                let (x, y) = native_window::moved_to(window, *pos);
+                stats_window::moved(window.app_handle(), x, y);
+            }
+            (strip::LABEL, WindowEvent::Moved(pos)) => {
+                let (x, y) = native_window::moved_to(window, *pos);
+                strip::moved(window.app_handle(), x, y);
+            }
+            (windows::PANEL, WindowEvent::Focused(on)) => {
+                native_window::keyboard_moved(window, *on);
+            }
+            // Alt+F4 on a window over the game hides it: the app has one of each, made at start.
+            (windows::PANEL, WindowEvent::CloseRequested { api, .. }) => {
+                api.prevent_close();
+                windows::close_panel(window.app_handle(), true);
+            }
+            (
+                windows::BUTTON | stats_window::LABEL | strip::LABEL | ticks::LABEL,
+                WindowEvent::CloseRequested { api, .. },
+            ) => api.prevent_close(),
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_status,
+            commands::get_settings,
+            commands::set_settings,
+            commands::set_shop_marks,
+            commands::quit,
+            hotkey::planner_chord_recording,
+            art::art_manifest,
+            gamedata::planner_gamedata,
+            planner::planner_state,
+            planner::planner_edit,
+            planner::planner_catalog,
+            planner::planner_close,
+            planner::planner_toggle,
+            planner::planner_reset_spot,
+            planner::planner_collab,
+            planner::planner_collab_pick,
+            planner::planner_done_list,
+            planner::planner_done,
+            planner::planner_board,
+            planner::planner_snapshot,
+            stats::stats_overview,
+            stats::stats_builds,
+            stats::stats_explore,
+            stats::stats_open_comp,
+            stats::stats_emblem_split,
+            stats_window::stats_collapse,
+            strip::strip_resize,
+            perf::perf_ui,
+        ]);
+    let app = match builder.build(tauri::generate_context!()) {
+        Ok(app) => app,
+        Err(e) => {
+            log::error!("couldn't start: {e}");
+            return;
+        }
+    };
+    #[cfg(target_os = "macos")]
+    native_window::never_activate();
+    app.run(|app, event| {
+        // Opened again while it runs, which on a Mac starts no second copy.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = event {
+            windows::open_panel(app);
+        }
+        if let RunEvent::Exit = event {
+            if let Some(planner) = app.try_state::<Arc<Planner>>() {
+                planner.flush();
+            }
+            if let Some(service) = app.try_state::<Service>() {
+                service.shutdown(Duration::from_secs(5));
+            }
+            perf::stop();
+            log::info!("TFT Buddy stopped");
+        }
+    });
+}
+
+fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let config_dir = app.path().app_config_dir()?;
+    let settings_path = config_dir.join(SETTINGS_FILE);
+    let settings = Settings::load(&settings_path);
+    log::info!("settings from {}: {settings:?}", settings_path.display());
+
+    let data_dir = data_dir(app);
+    let shared = Arc::new(Shared::new(settings, settings_path));
+    app.manage(shared.clone());
+    // Early, so trouble further on doesn't keep a fix from arriving.
+    let cache_dir = app.path().app_cache_dir()?;
+    updates::start(app.clone(), shared.clone(), &cache_dir);
+    startup::first_run(app, &shared);
+
+    // The set pack and its icons: the bundled catalog or the cache at once, then the server's
+    // newer pack when it can be reached.
+    let art_app = app.clone();
+    let art = Arc::new(ArtCache::new(cache_dir.join("art"), move || {
+        let _ = art_app.emit(ART_EVENT, ());
+    }));
+    let setpacks = SetPacks::load(
+        cache_dir.join(buddy_link::SetPackCache::FILE),
+        buddy_planner::Catalog::bundled_pack(),
+        art,
+    );
+    app.manage(setpacks.clone());
+    setpack::refresh_from(&setpacks, &shared.settings().server);
+
+    // The planner: its catalog is the pack in use at start (a newer one applies next start).
+    let catalog = buddy_planner::Catalog::from_setpack(&setpacks.pack());
+    // The game's tooltip text for the catalog's set: cached or bundled now, the live patch's
+    // when it downloads.
+    let gamedata = gamedata::GameDataStore::load(
+        catalog.set,
+        &cache_dir,
+        data_dir
+            .as_ref()
+            .map(|d| d.join(gamedata::BUNDLED_FILE))
+            .as_deref(),
+    );
+    gamedata.refresh_in_background(app.clone());
+    app.manage(gamedata.clone());
+
+    // The stats pack, from the same server: the cache now, the server's in the background.
+    let stats_app = app.clone();
+    app.manage(stats::Stats::start(
+        move || {
+            let _ = stats_app.emit(stats::STATS_EVENT, ());
+        },
+        &cache_dir,
+        catalog.set,
+        &shared.settings().server,
+    ));
+
+    let plans = planner::plans_path(app)?;
+    let star_log = gamestate::DEV.then(|| cache_dir.join(star_log::FILE));
+    let planner = Planner::start(app.clone(), catalog, plans, star_log);
+    app.manage(planner.clone());
+
+    if let Err(e) = overlay::create(app) {
+        log::error!("couldn't create the overlay: {e}");
+    }
+    if let Err(e) = ticks::create(app) {
+        log::error!("couldn't create the tick boxes: {e}");
+    }
+    if let Err(e) = strip::create(app) {
+        log::error!("couldn't create the plan strip: {e}");
+    }
+    if let Err(e) = windows::create(app) {
+        log::error!("couldn't create the planner windows: {e}");
+    }
+    if let Err(e) = stats_window::create(app) {
+        log::error!("couldn't create the stats window: {e}");
+    }
+    tray::create(app)?;
+
+    match Service::start(shared.clone(), MarksFeed::new(planner, shared.clone())) {
+        Ok(service) => {
+            app.manage(service);
+        }
+        Err(e) => shared.error(format!("couldn't start the capture service: {e}")),
+    }
+    windows::start_following(app.clone(), shared.clone())?;
+    panel_shots::start(app.clone(), &cache_dir);
+    live_match::start(app, &cache_dir);
+    perf::start(app.clone(), shared.clone(), &cache_dir);
+    start_status_ticker(app.clone(), shared.clone())?;
+    // A new install shows itself: with TFT closed there's only the tray icon to find.
+    if !shared.settings().welcomed {
+        windows::open_panel(app);
+    }
+    Ok(())
+}
+
+/// The bundled data. Dev builds read the repo's `data` folder; installed builds read the
+/// bundled resources. A missing folder is fine.
+fn data_dir(app: &AppHandle) -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .map(|repo| repo.join("data"))
+    } else {
+        app.path().resource_dir().ok().map(|dir| dir.join("data"))
+    }
+}
+
+/// Sends `status` to every window once a second.
+fn start_status_ticker(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name("buddy-status".into())
+        .spawn(move || {
+            loop {
+                {
+                    let _span = buddy_perf::span("status");
+                    let status = shared.status();
+                    let _ = app.emit(STATUS_EVENT, &status);
+                    tray::update(&app, &status);
+                }
+                std::thread::sleep(STATUS_TICK);
+            }
+        })?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    /// A window listening for a name nothing sends hears nothing and says nothing, so each event
+    /// sent from here must have the name its listener in the UI has. (The `planner://` events are
+    /// `buddy_planner::api`'s.)
+    #[test]
+    fn the_ui_listens_for_the_events_sent() {
+        let bridge = include_str!("../../src/planner/bridge.ts");
+        for (event, listener) in [
+            (ART_EVENT, include_str!("../../src/art/index.ts")),
+            (STATUS_EVENT, include_str!("../../src/api.ts")),
+            (gamedata::GAMEDATA_EVENT, bridge),
+            (windows::OPENED_EVENT, bridge),
+            (
+                stats::STATS_EVENT,
+                include_str!("../../src/planner/types.ts"),
+            ),
+            (
+                tray::SETTINGS_EVENT,
+                include_str!("../../src/panel/PanelView.vue"),
+            ),
+            (ticks::EVENT, include_str!("../../src/ticks/ticks.ts")),
+            (
+                stats_window::EVENT,
+                include_str!("../../src/stats/types.ts"),
+            ),
+            (perf::EVENT, include_str!("../../src/perf.ts")),
+        ] {
+            assert!(
+                listener.contains(&format!("'{event}'")),
+                "nothing in the UI listens for {event}"
+            );
+        }
+    }
+
+    /// The command names between `start` and the closing `]` of the first list after it.
+    fn names(source: &str, start: &str) -> Vec<String> {
+        let at = source.find(start).expect(start) + start.len();
+        let list = &source[at..at + source[at..].find(']').expect("list end")];
+        list.split(',')
+            .map(|s| s.trim().trim_matches('"'))
+            .map(|s| s.rsplit("::").next().unwrap_or(s).to_owned())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
+    /// Tauri refuses a command a window isn't granted, and the UI reads a refusal as "nothing
+    /// there", so a new command must be in build.rs's manifest and granted to each window that
+    /// calls it, named here. The lists are kept by hand, not read from the UI: a window that starts
+    /// calling a command it isn't listed for still passes, as does one that stopped calling one.
+    #[test]
+    fn each_window_is_granted_the_commands_it_calls_and_no_others() {
+        let windows: [(&str, &str, &[&str]); 6] = [
+            (
+                overlay::LABEL,
+                include_str!("../capabilities/overlay.json"),
+                &[],
+            ),
+            (
+                strip::LABEL,
+                include_str!("../capabilities/strip.json"),
+                &["art_manifest", "strip_resize"],
+            ),
+            (
+                ticks::LABEL,
+                include_str!("../capabilities/ticks.json"),
+                &["planner_done"],
+            ),
+            (
+                stats_window::LABEL,
+                include_str!("../capabilities/stats.json"),
+                &["planner_collab", "stats_collapse"],
+            ),
+            (
+                windows::BUTTON,
+                include_str!("../capabilities/button.json"),
+                &["get_status", "planner_toggle", "set_shop_marks"],
+            ),
+            (
+                windows::PANEL,
+                include_str!("../capabilities/panel.json"),
+                &[
+                    "get_status",
+                    "get_settings",
+                    "set_settings",
+                    "set_shop_marks",
+                    "quit",
+                    "planner_chord_recording",
+                    "art_manifest",
+                    "planner_gamedata",
+                    "planner_state",
+                    "planner_edit",
+                    "planner_catalog",
+                    "planner_close",
+                    "planner_reset_spot",
+                    "planner_collab",
+                    "planner_collab_pick",
+                    "planner_done_list",
+                    "planner_done",
+                    "planner_board",
+                    "planner_snapshot",
+                    "stats_overview",
+                    "stats_builds",
+                    "stats_explore",
+                    "stats_open_comp",
+                    "stats_emblem_split",
+                ],
+            ),
+        ];
+        let mut called = BTreeSet::new();
+        for (label, capability, calls) in windows {
+            let capability: serde_json::Value = serde_json::from_str(capability).unwrap();
+            assert_eq!(capability["windows"], serde_json::json!([label]));
+            let granted: BTreeSet<String> = capability["permissions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|p| p.as_str()?.strip_prefix("allow-"))
+                .map(|name| name.replace('-', "_"))
+                .collect();
+            // Every window sends what it timed.
+            let calls: BTreeSet<String> = calls
+                .iter()
+                .chain(&["perf_ui"])
+                .map(|&c| c.into())
+                .collect();
+            assert_eq!(granted, calls, "the {label} window's grants");
+            called.extend(calls);
+        }
+
+        let set = |names: Vec<String>| names.into_iter().collect::<BTreeSet<_>>();
+        let handlers = set(names(include_str!("lib.rs"), "generate_handler!["));
+        let manifest = set(names(include_str!("../build.rs"), ".commands(&["));
+        assert_eq!(
+            handlers, called,
+            "the commands, and those some window calls"
+        );
+        assert_eq!(handlers, manifest, "the commands, and build.rs's manifest");
+    }
+}

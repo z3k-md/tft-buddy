@@ -1,0 +1,182 @@
+// `bun test`. The edit protocol: edits run one at a time, an edit aimed at a unit by index goes
+// against the revision the user saw, and the others retry once on a fresh state.
+import { describe, expect, test } from 'bun:test';
+import { mountSetup } from '../testing';
+import type { PlannerBridge } from './bridge';
+import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import { createMockBridge } from './mock';
+import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { EditError, PlanState } from './types';
+import { usePlanner } from './usePlanner';
+
+async function until<T>(get: () => T | null | undefined): Promise<T> {
+  for (let i = 0; i < 200; i++) {
+    const v = get();
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, 2));
+  }
+  throw new Error('timed out');
+}
+
+/** usePlanner over a mock with latency; `broadcasts: false` drops the state events it sends. */
+async function setup(
+  opts: {
+    broadcasts?: boolean;
+    state?: (mock: PlannerBridge) => Promise<PlanState>;
+    snapshot?: PlannerBridge['snapshot'];
+  } = {}
+) {
+  const mock = createMockBridge({ latency: 5, catalog: catalogFromSetpack(pack as SetPackJson) });
+  let push: ((s: PlanState) => void) | null = null;
+  const bridge: PlannerBridge = {
+    ...mock,
+    state: () => (opts.state ? opts.state(mock) : mock.state()),
+    snapshot: opts.snapshot ?? mock.snapshot,
+    onState: async (cb) => {
+      push = cb;
+      return opts.broadcasts === false ? () => undefined : mock.onState(cb);
+    },
+  };
+  const errors: EditError[] = [];
+  const p = mountSetup(() => usePlanner(bridge, (e) => errors.push(e))).result;
+  const first = await until(() => p.state.value);
+  return { mock, p, errors, first, push: (s: PlanState) => push!(s) };
+}
+
+describe('usePlanner', () => {
+  test('a second edit by the same index is refused as stale, not applied to the next unit', async () => {
+    const { p, errors, first } = await setup();
+    const before = first.active.units.length;
+    expect(before).toBeGreaterThan(1);
+    const a = p.send({ kind: 'remove', index: 0 });
+    const b = p.send({ kind: 'remove', index: 0 });
+    expect(await a).not.toBeNull();
+    expect(await b).toBeNull();
+    expect(errors.map((e) => e.code)).toEqual(['stale_revision']);
+    expect(p.state.value!.active.units.length).toBe(before - 1);
+  });
+
+  test('the state read after a stale edit never replaces a newer one', async () => {
+    let stall: (() => Promise<void>) | null = null;
+    const { mock, p, errors, first, push } = await setup({
+      broadcasts: false,
+      state: async (mock) => {
+        const read = await mock.state();
+        await stall?.();
+        return read;
+      },
+    });
+    // Another screen removes a unit; this one never hears of it, so its next index edit is stale.
+    await mock.edit(first.revision, { kind: 'remove', index: 0 });
+    // While the stale edit reads the state back, a newer edit lands and its event arrives first.
+    stall = async () => {
+      stall = null;
+      push((await mock.edit(first.revision + 1, { kind: 'remove', index: 0 })).state);
+    };
+    expect(await p.send({ kind: 'remove', index: 0 })).toBeNull();
+    expect(errors.map((e) => e.code)).toEqual(['stale_revision']);
+    expect(p.state.value!.revision).toBe(first.revision + 2);
+  });
+
+  test('an add made against a state changed elsewhere retries and lands', async () => {
+    const { mock, p, errors, first } = await setup({ broadcasts: false });
+    // Another screen removes a unit; this one never hears of it.
+    await mock.edit(first.revision, { kind: 'remove', index: 0 });
+    expect(p.state.value!.revision).toBe(first.revision);
+    const out = await p.send({ kind: 'add', unit_id: 'DA_Jinx19', hex: null });
+    expect(out).not.toBeNull();
+    expect(errors).toEqual([]);
+    expect(out!.state.revision).toBe(first.revision + 2);
+    expect(out!.state.active.units.length).toBe(first.active.units.length);
+    expect(out!.state.active.units.at(-1)!.unit_id).toBe('DA_Jinx19');
+  });
+
+  test('an add queued behind a board change lands on the changed board', async () => {
+    const { p, errors, first } = await setup();
+    const a = p.send({ kind: 'remove', index: 0 });
+    const b = p.send({ kind: 'add', unit_id: 'DA_Jinx19', hex: null });
+    await a;
+    const out = await b;
+    expect(errors).toEqual([]);
+    expect(out!.state.revision).toBe(first.revision + 2);
+    expect(out!.state.active.units.length).toBe(first.active.units.length);
+  });
+
+  test('a worked-out edit is computed against the state it runs on', async () => {
+    const { p, errors, first } = await setup();
+    const seen: number[] = [];
+    void p.send({ kind: 'remove', index: 0 });
+    const out = await p.send((s) => {
+      seen.push(s.revision);
+      return { kind: 'remove', index: s.active.units.length - 1 };
+    });
+    expect(errors).toEqual([]);
+    expect(seen).toEqual([first.revision + 1]);
+    expect(out!.state.active.units.length).toBe(first.active.units.length - 2);
+    expect(out!.state.active.units).toEqual(first.active.units.slice(1, -1));
+  });
+
+  test('a worked-out edit that finds nothing to do sends nothing', async () => {
+    const { p, first } = await setup();
+    expect(await p.send(() => null)).toBeNull();
+    expect(p.state.value!.revision).toBe(first.revision);
+  });
+
+  test('a broadcast older than the state shown is ignored', async () => {
+    const { p, first, push } = await setup({ broadcasts: false });
+    const out = await p.send({ kind: 'remove', index: 0 });
+    expect(p.state.value!.revision).toBe(first.revision + 1);
+    push(first);
+    expect(p.state.value).toBe(out!.state);
+  });
+});
+
+describe('usePlanner and ticks', () => {
+  test('a champion ticked off in the shop shows, and can be marked again', async () => {
+    const { p, mock } = await setup();
+    await until(() => p.state.value);
+    expect([...p.done.value]).toEqual([]);
+    // Ticked on its card: the list arrives as an event.
+    await mock.setDone('DA_Jinx19', true);
+    expect([...p.done.value]).toEqual(['DA_Jinx19']);
+    await p.setDone('DA_Jinx19', false);
+    expect([...p.done.value]).toEqual([]);
+  });
+});
+
+describe('usePlanner and Collab', () => {
+  test('a picked group carries Collab in the index; dropping the pick takes it away', async () => {
+    const { p } = await setup();
+    await until(() => p.collab.value);
+    expect(p.collab.value!.left).toHaveLength(40);
+    expect(p.index.value!.unit('DA_Camille19')!.traits).not.toContain('DA_Collab19');
+    await p.pickCollab(1);
+    expect(p.collab.value!.group).toBe(1);
+    expect(p.index.value!.unit('DA_Camille19')!.traits).toContain('DA_Collab19');
+    expect(p.index.value!.trait('DA_Collab19')!.lobby_dependent).toBe(false);
+    await p.pickCollab(null);
+    expect(p.index.value!.unit('DA_Camille19')!.traits).not.toContain('DA_Collab19');
+  });
+});
+
+describe('snapshot', () => {
+  test('lands in turn with the edits, as the plan "My board", and undoes in one step', async () => {
+    const { p, errors, first } = await setup();
+    const played = p.send({ kind: 'add', unit_id: first.active.units[0].unit_id, hex: null });
+    const out = await p.snapshot();
+    expect(await played).not.toBeNull();
+    expect(errors).toEqual([]);
+    expect(out!.state.active.name).toBe('My board');
+    expect(out!.added).toBe(p.state.value!.active.units.length);
+    await p.send({ kind: 'undo' });
+    expect(p.state.value!.active.units).toEqual([]);
+  });
+
+  test('a refusal is told and changes nothing', async () => {
+    const why: EditError = { code: 'no_known_units', message: 'No board seen yet this match' };
+    const { p, errors, first } = await setup({ snapshot: () => Promise.reject(why) });
+    expect(await p.snapshot()).toBeNull();
+    expect(errors).toEqual([why]);
+    expect(p.state.value).toBe(first);
+  });
+});

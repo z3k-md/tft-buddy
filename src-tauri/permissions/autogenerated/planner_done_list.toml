@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-planner-done-list"
+description = "Enables the planner_done_list command without any pre-configured scope."
+commands.allow = ["planner_done_list"]
+
+[[permission]]
+identifier = "deny-planner-done-list"
+description = "Denies the planner_done_list command without any pre-configured scope."
+commands.deny = ["planner_done_list"]

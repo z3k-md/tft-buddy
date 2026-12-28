@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "button",
+  "description": "The floating button over the game: it toggles the panel (right-click: the shop marks) and can be dragged.",
+  "windows": ["button"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "allow-get-status",
+    "allow-perf-ui",
+    "allow-planner-toggle",
+    "allow-set-shop-marks"
+  ]
+}

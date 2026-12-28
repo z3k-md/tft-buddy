@@ -1,0 +1,126 @@
+// How the planner screens talk to Rust, the only writer of plan state (crates/planner/README.md).
+// `tauriBridge` calls the app's commands; mock.ts stands in for them in a plain browser
+// (`bun run vite`, then http://localhost:1430/), in memory, so every screen can be used without
+// the app.
+import { errorText } from '../errors';
+import { invoke } from '../perf';
+import { listen } from '@tauri-apps/api/event';
+import type {
+  BoardSeen,
+  Catalog,
+  CollabPickArgs,
+  CollabStatus,
+  DoneArgs,
+  EditError,
+  EditOutcome,
+  PlanEdit,
+  PlannerEditArgs,
+  PlanState,
+  SnapshotOutcome,
+  Builds,
+  CompAsk,
+  CompView,
+  EmblemSplit,
+  StatsOverview,
+  Exploration,
+  Holding,
+} from './types';
+import { COMMANDS, EVENTS, STATS_COMMANDS, STATS_EVENT } from './types';
+import type { GameData } from './gamedata';
+
+/** The game's tooltip text (src-tauri/src/gamedata.rs), and the event that says it changed. */
+const GAMEDATA_COMMAND = 'planner_gamedata';
+const GAMEDATA_EVENT = 'gamedata';
+
+/** Sent by the shell when it has just shown the panel: focus and select the search box. */
+const OPENED_EVENT = 'planner://opened';
+
+export interface PlannerBridge {
+  catalog(): Promise<Catalog>;
+  state(): Promise<PlanState>;
+  /** Rejects with an EditError; nothing changed then. */
+  edit(expected_revision: number, edit: PlanEdit): Promise<EditOutcome>;
+  /** Hides the panel and gives TFT the focus back. */
+  close(): Promise<void>;
+  onState(cb: (s: PlanState) => void): Promise<() => void>;
+  onOpened(cb: () => void): Promise<() => void>;
+  /** The game's tooltip text for the catalog's set; null when there is none. */
+  gamedata(): Promise<GameData | null>;
+  /** Called when newer tooltip text is in use (a new patch's). */
+  onGamedata(cb: () => void): Promise<() => void>;
+  /** This game's Collab group as far as the shop has shown it; null when the set has none. */
+  collab(): Promise<CollabStatus | null>;
+  /** Picks this game's Collab group; null goes back to what the shop shows. */
+  pickCollab(group: number | null): Promise<CollabStatus | null>;
+  onCollab(cb: (c: CollabStatus) => void): Promise<() => void>;
+  /** The unit ids ticked off this match: the shop has stopped marking them. */
+  done(): Promise<string[]>;
+  setDone(unit_id: string, done: boolean): Promise<string[]>;
+  onDone(cb: (unit_ids: string[]) => void): Promise<() => void>;
+  /** The board Snapshot would copy. */
+  board(): Promise<BoardSeen>;
+  onBoard(cb: (b: BoardSeen) => void): Promise<() => void>;
+  /** Copies it into the plan "My board" and makes that active. Rejects with an EditError. */
+  snapshot(): Promise<SnapshotOutcome>;
+  /** The stats pack's status, comps and emblems (src-tauri/src/stats.rs). */
+  stats(): Promise<StatsOverview>;
+  /** The strongest comps for what the player says they have. */
+  explore(holding: Holding): Promise<Exploration>;
+  /** A comp's board with the player's picks, and what else changes it. */
+  openComp(ask: CompAsk): Promise<CompView>;
+  /** Every comp's numbers with an emblem on the board and without. */
+  emblemSplit(): Promise<EmblemSplit[]>;
+  /** A unit's ranked builds holding `holding`; null when there is no pack. */
+  statsBuilds(unit_id: string, holding: string[]): Promise<Builds | null>;
+  /** Called when the overview changed; ask again. */
+  onStats(cb: () => void): Promise<() => void>;
+}
+
+/** A refusal from `planner_edit` as an EditError, whatever shape it arrived in. */
+export function asEditError(e: unknown): EditError {
+  if (e && typeof e === 'object' && 'code' in e && 'message' in e) return e as EditError;
+  return { code: 'bad_index', message: errorText(e) };
+}
+
+export function tauriBridge(): PlannerBridge {
+  return {
+    catalog: () => invoke<Catalog>(COMMANDS.catalog),
+    state: () => invoke<PlanState>(COMMANDS.state),
+    edit: (expected_revision, edit) => {
+      const args: PlannerEditArgs = { expected_revision, edit };
+      return invoke<EditOutcome>(COMMANDS.edit, { args }).catch((e: unknown) => {
+        throw asEditError(e);
+      });
+    },
+    close: () => invoke<void>(COMMANDS.close),
+    onState: (cb) => listen<PlanState>(EVENTS.state, (e) => cb(e.payload)),
+    onOpened: (cb) => listen(OPENED_EVENT, () => cb()),
+    gamedata: () => invoke<GameData | null>(GAMEDATA_COMMAND),
+    onGamedata: (cb) => listen(GAMEDATA_EVENT, () => cb()),
+    collab: () => invoke<CollabStatus | null>(COMMANDS.collab),
+    pickCollab: (group) => {
+      const args: CollabPickArgs = { group };
+      return invoke<CollabStatus | null>(COMMANDS.collabPick, { args });
+    },
+    onCollab: (cb) => listen<CollabStatus>(EVENTS.collab, (e) => cb(e.payload)),
+    done: () => invoke<string[]>(COMMANDS.doneList),
+    setDone: (unit_id, done) => {
+      const args: DoneArgs = { unit_id, done };
+      return invoke<string[]>(COMMANDS.done, { args });
+    },
+    onDone: (cb) => listen<string[]>(EVENTS.done, (e) => cb(e.payload)),
+    board: () => invoke<BoardSeen>(COMMANDS.board),
+    onBoard: (cb) => listen<BoardSeen>(EVENTS.board, (e) => cb(e.payload)),
+    snapshot: () =>
+      invoke<SnapshotOutcome>(COMMANDS.snapshot).catch((e: unknown) => {
+        throw asEditError(e);
+      }),
+    stats: () => invoke<StatsOverview>(STATS_COMMANDS.overview),
+    explore: (holding) => invoke<Exploration>(STATS_COMMANDS.explore, { holding }),
+    openComp: (ask) => invoke<CompView>(STATS_COMMANDS.openComp, { ask }),
+    emblemSplit: () => invoke<EmblemSplit[]>(STATS_COMMANDS.emblemSplit),
+    statsBuilds: (unit_id, holding) =>
+      invoke<Builds | null>(STATS_COMMANDS.builds, { unit_id, holding }),
+    onStats: (cb) => listen(STATS_EVENT, () => cb()),
+  };
+}

@@ -1,0 +1,619 @@
+{
+  "set": 19,
+  "version": "16.23.1",
+  "units": [
+    {
+      "id": "DA_Elise19",
+      "name": "Elise",
+      "base_name": "Elise",
+      "cost": 1,
+      "traits": [
+        "DA_Frontman19",
+        "DA_IonicSpark19"
+      ],
+      "range": 1,
+      "role": "tank",
+      "slots": 1,
+      "planner_id": 1021,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Elise19.png"
+    },
+    {
+      "id": "DA_Annie19",
+      "name": "Annie",
+      "base_name": "Annie",
+      "cost": 2,
+      "traits": [
+        "DA_Arcanist19",
+        "DA_IonicSpark19",
+        "DA_Juggernaut19"
+      ],
+      "range": 1,
+      "role": "tank",
+      "slots": 1,
+      "planner_id": 1008,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Annie19.png"
+    },
+    {
+      "id": "DA_Lux19",
+      "name": "Lux",
+      "base_name": "Lux",
+      "cost": 2,
+      "traits": [
+        "DA_IonicSpark19",
+        "DA_Prodigy19"
+      ],
+      "range": 4,
+      "role": "caster",
+      "slots": 1,
+      "planner_id": 1047,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Lux19.png"
+    },
+    {
+      "id": "DA_Briar19",
+      "name": "Briar",
+      "base_name": "Briar",
+      "cost": 3,
+      "traits": [
+        "DA_IonicSpark19",
+        "DA_Mosher19"
+      ],
+      "range": 1,
+      "role": "assassin",
+      "slots": 1,
+      "planner_id": 1015,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Briar19.png"
+    },
+    {
+      "id": "DA_Tibbers19",
+      "name": "Tibbers",
+      "base_name": "Tibbers",
+      "cost": 3,
+      "traits": [
+        "DA_Bodyguard19",
+        "DA_IonicSpark19"
+      ],
+      "range": 1,
+      "role": "tank",
+      "slots": 1,
+      "planner_id": 1075,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Tibbers19.png"
+    },
+    {
+      "id": "DA_Aurora19",
+      "name": "Aurora",
+      "base_name": "Aurora",
+      "cost": 4,
+      "traits": [
+        "DA_IonicSpark19",
+        "DA_Renegade19"
+      ],
+      "range": 4,
+      "role": "caster",
+      "slots": 1,
+      "planner_id": 1011,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Aurora19.png"
+    },
+    {
+      "id": "DA_Jinx19",
+      "name": "Jinx",
+      "base_name": "Jinx",
+      "cost": 4,
+      "traits": [
+        "DA_Hitmaker19",
+        "DA_IonicSpark19"
+      ],
+      "range": 4,
+      "role": "carry",
+      "slots": 1,
+      "planner_id": 1033,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Jinx19.png"
+    },
+    {
+      "id": "DA_Shyvana19",
+      "name": "Shyvana",
+      "base_name": "Shyvana",
+      "cost": 4,
+      "traits": [
+        "DA_Frontman19",
+        "DA_IonicSpark19"
+      ],
+      "range": 1,
+      "role": "tank",
+      "slots": 1,
+      "planner_id": 1065,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Shyvana19.png"
+    },
+    {
+      "id": "DA_Gwen19",
+      "name": "Gwen",
+      "base_name": "Gwen",
+      "cost": 5,
+      "traits": [
+        "DA_IonicSpark19",
+        "DA_Gwen19_UniqueTrait"
+      ],
+      "range": 2,
+      "role": "fighter",
+      "slots": 1,
+      "planner_id": 1028,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Gwen19.png"
+    },
+    {
+      "id": "DA_AkaliKDA19",
+      "name": "K/DA Akali",
+      "base_name": "Akali",
+      "cost": 5,
+      "traits": [
+        "DA_KDA19"
+      ],
+      "range": 1,
+      "role": "assassin",
+      "slots": 1,
+      "planner_id": 1004,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_AkaliKDA19.png"
+    },
+    {
+      "id": "DA_Akali_TrueDamage19",
+      "name": "True Damage Akali",
+      "base_name": "Akali",
+      "cost": 5,
+      "traits": [
+        "DA_TrueDamage19",
+        "DA_Akali_TrueDamage19_UniqueTrait"
+      ],
+      "range": 1,
+      "role": "fighter",
+      "slots": 1,
+      "planner_id": 1002,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Akali_TrueDamage19.png"
+    },
+    {
+      "id": "DA_BaronNashor19",
+      "name": "Baron Nashor",
+      "base_name": "Baron Nashor",
+      "cost": 7,
+      "traits": [
+        "DA_BaronNashor19_UniqueTrait"
+      ],
+      "range": 2,
+      "role": "fighter",
+      "slots": 2,
+      "planner_id": 1013,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_BaronNashor19.png"
+    },
+    {
+      "id": "DA_Sona19",
+      "name": "Sona",
+      "base_name": "Sona",
+      "cost": 7,
+      "traits": [
+        "DA_Collab19",
+        "DA_Sona19_UniqueTrait"
+      ],
+      "range": 10,
+      "role": "specialist",
+      "slots": 1,
+      "planner_id": 1068,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Sona19.png"
+    }
+  ],
+  "traits": [
+    {
+      "id": "DA_Arcanist19",
+      "name": "Arcanist",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Arcanist19.png"
+    },
+    {
+      "id": "DA_Bodyguard19",
+      "name": "Bodyguard",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Bodyguard19.png"
+    },
+    {
+      "id": "DA_Collab19",
+      "name": "Collab",
+      "breakpoints": [
+        3,
+        5
+      ],
+      "unique": false,
+      "kind": "origin",
+      "lobby_dependent": true,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Collab19.png"
+    },
+    {
+      "id": "DA_Akali_TrueDamage19_UniqueTrait",
+      "name": "Freestyle",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "kind": "unique",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Akali_TrueDamage19_UniqueTrait.png"
+    },
+    {
+      "id": "DA_Frontman19",
+      "name": "Frontman",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Frontman19.png"
+    },
+    {
+      "id": "DA_Hitmaker19",
+      "name": "Hitmaker",
+      "breakpoints": [
+        2,
+        4
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Hitmaker19.png"
+    },
+    {
+      "id": "DA_IonicSpark19",
+      "name": "Ionic Spark",
+      "breakpoints": [
+        3,
+        5,
+        7,
+        10
+      ],
+      "unique": false,
+      "kind": "origin",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_IonicSpark19.png"
+    },
+    {
+      "id": "DA_Juggernaut19",
+      "name": "Juggernaut",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Juggernaut19.png"
+    },
+    {
+      "id": "DA_KDA19",
+      "name": "K/DA",
+      "breakpoints": [
+        3,
+        5,
+        7,
+        10,
+        13,
+        15,
+        21
+      ],
+      "unique": false,
+      "kind": "origin",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_KDA19.png"
+    },
+    {
+      "id": "DA_Gwen19_UniqueTrait",
+      "name": "Melodic Heart",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "kind": "unique",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Gwen19_UniqueTrait.png"
+    },
+    {
+      "id": "DA_BaronNashor19_UniqueTrait",
+      "name": "One Monster Band",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "kind": "unique",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_BaronNashor19_UniqueTrait.png"
+    },
+    {
+      "id": "DA_Prodigy19",
+      "name": "Prodigy",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Prodigy19.png"
+    },
+    {
+      "id": "DA_Sona19_UniqueTrait",
+      "name": "Producer",
+      "breakpoints": [
+        1
+      ],
+      "unique": true,
+      "kind": "unique",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Sona19_UniqueTrait.png"
+    },
+    {
+      "id": "DA_Renegade19",
+      "name": "Renegade",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Renegade19.png"
+    },
+    {
+      "id": "DA_DemonVision19",
+      "name": "Rock",
+      "breakpoints": [
+        3,
+        4,
+        5,
+        7
+      ],
+      "unique": false,
+      "kind": "origin",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_DemonVision19.png"
+    },
+    {
+      "id": "DA_Mosher19",
+      "name": "Slayer",
+      "breakpoints": [
+        2,
+        4,
+        6
+      ],
+      "unique": false,
+      "kind": "class",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Mosher19.png"
+    },
+    {
+      "id": "DA_TrueDamage19",
+      "name": "True Damage",
+      "breakpoints": [
+        3,
+        5
+      ],
+      "unique": false,
+      "kind": "origin",
+      "lobby_dependent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_TrueDamage19.png"
+    }
+  ],
+  "items": [
+    {
+      "id": "DA_Component_BFSword",
+      "name": "B.F. Sword",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_BFSword.png"
+    },
+    {
+      "id": "DA_Component_ChainVest",
+      "name": "Chain Vest",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_ChainVest.png"
+    },
+    {
+      "id": "DA_Component_FryingPan",
+      "name": "Frying Pan",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_FryingPan.png"
+    },
+    {
+      "id": "DA_Component_NeedlesslyLargeRod",
+      "name": "Needlessly Large Rod",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_NeedlesslyLargeRod.png"
+    },
+    {
+      "id": "DA_Component_NegatronCloak",
+      "name": "Negatron Cloak",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_NegatronCloak.png"
+    },
+    {
+      "id": "DA_Component_RecurveBow",
+      "name": "Recurve Bow",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_RecurveBow.png"
+    },
+    {
+      "id": "DA_Component_SparringGloves",
+      "name": "Sparring Gloves",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_SparringGloves.png"
+    },
+    {
+      "id": "DA_Component_Spatula",
+      "name": "Spatula",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_Spatula.png"
+    },
+    {
+      "id": "DA_Component_TearOfTheGoddess",
+      "name": "Tear Of The Goddess",
+      "kind": "component",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_TearOfTheGoddess.png"
+    },
+    {
+      "id": "DA_BlueBuff",
+      "name": "Blue Buff",
+      "kind": "completed",
+      "components": [
+        "DA_Component_TearOfTheGoddess",
+        "DA_Component_TearOfTheGoddess"
+      ],
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_BlueBuff.png"
+    },
+    {
+      "id": "DA_BrambleVest",
+      "name": "Bramble Vest",
+      "kind": "completed",
+      "components": [
+        "DA_Component_ChainVest",
+        "DA_Component_ChainVest"
+      ],
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_BrambleVest.png"
+    },
+    {
+      "id": "DA_GuinsoosRageblade",
+      "name": "Guinsoo's Rageblade",
+      "kind": "completed",
+      "components": [
+        "DA_Component_RecurveBow",
+        "DA_Component_NeedlesslyLargeRod"
+      ],
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_GuinsoosRageblade.png"
+    },
+    {
+      "id": "DA_InfinityEdge",
+      "name": "Infinity Edge",
+      "kind": "completed",
+      "components": [
+        "DA_Component_BFSword",
+        "DA_Component_SparringGloves"
+      ],
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_InfinityEdge.png"
+    },
+    {
+      "id": "DA_JeweledGauntlet",
+      "name": "Jeweled Gauntlet",
+      "kind": "completed",
+      "components": [
+        "DA_Component_NeedlesslyLargeRod",
+        "DA_Component_SparringGloves"
+      ],
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_JeweledGauntlet.png"
+    },
+    {
+      "id": "DA_AdaptiveHelm_Radiant",
+      "name": "Radiant Adaptive Helm",
+      "kind": "radiant",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_AdaptiveHelm_Radiant.png"
+    },
+    {
+      "id": "DA_Artifact_Fishbones",
+      "name": "Fishbones",
+      "kind": "artifact",
+      "components": null,
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Artifact_Fishbones.png"
+    },
+    {
+      "id": "DA_IonicSpark19_Emblem",
+      "name": "Ionic Spark Emblem",
+      "kind": "emblem",
+      "components": [
+        "DA_Component_Spatula",
+        "DA_Component_NegatronCloak"
+      ],
+      "grants_trait": "DA_IonicSpark19",
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_IonicSpark19_Emblem.png"
+    },
+    {
+      "id": "DA_KDA19_Emblem",
+      "name": "K/DA Emblem",
+      "kind": "emblem",
+      "components": [
+        "DA_Component_Spatula",
+        "DA_Component_NeedlesslyLargeRod"
+      ],
+      "grants_trait": "DA_KDA19",
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_KDA19_Emblem.png"
+    },
+    {
+      "id": "TFT_Emblem_CHANGEME",
+      "name": "Prodigy Emblem",
+      "kind": "emblem",
+      "components": [
+        "DA_Component_FryingPan",
+        "DA_Component_TearOfTheGoddess"
+      ],
+      "grants_trait": "DA_Prodigy19",
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/TFT_Emblem_CHANGEME.png"
+    },
+    {
+      "id": "DA_TacticiansCrown",
+      "name": "Tacticians Crown",
+      "kind": "special",
+      "components": [
+        "DA_Component_Spatula",
+        "DA_Component_Spatula"
+      ],
+      "grants_trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_TacticiansCrown.png"
+    }
+  ],
+  "summons": [
+    {
+      "id": "TFT19_Demonvision_InfernalIdol",
+      "name": "Idol",
+      "trait_id": "DA_DemonVision19",
+      "count": 3,
+      "empowers_adjacent": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_DemonVision19.png"
+    }
+  ]
+}

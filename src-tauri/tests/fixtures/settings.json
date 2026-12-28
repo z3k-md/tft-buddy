@@ -1,0 +1,17 @@
+{
+  "shop_marks": false,
+  "shop_fps": 12.5,
+  "show_stats_window": false,
+  "plan_strip": false,
+  "log_performance": true,
+  "button_pos": { "x": 0.5, "y": 0.25 },
+  "panel_pos": { "x": 0.4, "y": 0.375 },
+  "stats_pos": { "x": 0.75, "y": 0.125 },
+  "stats_collapsed": true,
+  "strip_pos": { "x": 0.25, "y": 0.875 },
+  "strip_scale": 1.25,
+  "hotkey": "Ctrl+Shift+Space",
+  "server": { "server_url": "https://example.com/catalog" },
+  "start_with_windows": false,
+  "welcomed": false
+}

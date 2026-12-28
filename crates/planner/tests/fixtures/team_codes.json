@@ -1,0 +1,1034 @@
+{
+ "about": "TFT Team Planner codes, version 02: \"02\" + 10 slots of 3 lowercase hex digits (000 = empty, filled slots first) + set name. Champions only. See docs/team-codes.md.",
+ "set": "TFTSet19",
+ "table_source": "https://data.metatft.com/lookups/TFTSet19_latest_en_us.json (units[].code, release rls-19.2.0.6144448.Set19.Shipping.pbe, generated 2026-12-15T01:39:20.527Z); unit ids as in data/setpack.json",
+ "units": [
+  {
+   "id": "DA_19_Ahri",
+   "name": "Ahri",
+   "cost": 4,
+   "planner_id": 1001
+  },
+  {
+   "id": "DA_Akali_TrueDamage19",
+   "name": "True Damage Akali",
+   "cost": 5,
+   "planner_id": 1002
+  },
+  {
+   "id": "DA_AkaliKDA19",
+   "name": "K/DA Akali",
+   "cost": 5,
+   "planner_id": 1004
+  },
+  {
+   "id": "DA_Alistar19",
+   "name": "Alistar",
+   "cost": 4,
+   "planner_id": 1005
+  },
+  {
+   "id": "DA_Alune19",
+   "name": "Alune",
+   "cost": 4,
+   "planner_id": 1006
+  },
+  {
+   "id": "DA_Amumu19",
+   "name": "Amumu",
+   "cost": 3,
+   "planner_id": 1007
+  },
+  {
+   "id": "DA_Annie19",
+   "name": "Annie",
+   "cost": 2,
+   "planner_id": 1008
+  },
+  {
+   "id": "DA_Aphelios19",
+   "name": "Aphelios",
+   "cost": 5,
+   "planner_id": 1009
+  },
+  {
+   "id": "DA_Ashe19",
+   "name": "Ashe",
+   "cost": 2,
+   "planner_id": 1010
+  },
+  {
+   "id": "DA_Aurora19",
+   "name": "Aurora",
+   "cost": 4,
+   "planner_id": 1011
+  },
+  {
+   "id": "DA_Bard19",
+   "name": "Bard",
+   "cost": 3,
+   "planner_id": 1012
+  },
+  {
+   "id": "DA_BaronNashor19",
+   "name": "Baron Nashor",
+   "cost": 7,
+   "planner_id": 1013
+  },
+  {
+   "id": "DA_Braum19",
+   "name": "Braum",
+   "cost": 3,
+   "planner_id": 1014
+  },
+  {
+   "id": "DA_Briar19",
+   "name": "Briar",
+   "cost": 3,
+   "planner_id": 1015
+  },
+  {
+   "id": "DA_Camille19",
+   "name": "Camille",
+   "cost": 2,
+   "planner_id": 1016
+  },
+  {
+   "id": "DA_Draven19",
+   "name": "Draven",
+   "cost": 3,
+   "planner_id": 1018
+  },
+  {
+   "id": "DA_DrMundo19",
+   "name": "Dr. Mundo",
+   "cost": 5,
+   "planner_id": 1019
+  },
+  {
+   "id": "DA_Ekko19",
+   "name": "Ekko",
+   "cost": 3,
+   "planner_id": 1020
+  },
+  {
+   "id": "DA_Elise19",
+   "name": "Elise",
+   "cost": 1,
+   "planner_id": 1021
+  },
+  {
+   "id": "DA_Evelynn19",
+   "name": "Evelynn",
+   "cost": 3,
+   "planner_id": 1022
+  },
+  {
+   "id": "DA_Ezreal19",
+   "name": "Ezreal",
+   "cost": 2,
+   "planner_id": 1023
+  },
+  {
+   "id": "DA_Galio19",
+   "name": "Galio",
+   "cost": 3,
+   "planner_id": 1024
+  },
+  {
+   "id": "DA_Garen19",
+   "name": "Garen",
+   "cost": 4,
+   "planner_id": 1025
+  },
+  {
+   "id": "DA_Gnar19",
+   "name": "Gnar",
+   "cost": 1,
+   "planner_id": 1026
+  },
+  {
+   "id": "DA_Gragas19",
+   "name": "Gragas",
+   "cost": 2,
+   "planner_id": 1027
+  },
+  {
+   "id": "DA_Gwen19",
+   "name": "Gwen",
+   "cost": 5,
+   "planner_id": 1028
+  },
+  {
+   "id": "DA_Illaoi19",
+   "name": "Illaoi",
+   "cost": 2,
+   "planner_id": 1029
+  },
+  {
+   "id": "DA_Janna19",
+   "name": "Janna",
+   "cost": 5,
+   "planner_id": 1030
+  },
+  {
+   "id": "DA_Jax19",
+   "name": "Jax",
+   "cost": 2,
+   "planner_id": 1031
+  },
+  {
+   "id": "DA_Jhin19",
+   "name": "Jhin",
+   "cost": 4,
+   "planner_id": 1032
+  },
+  {
+   "id": "DA_Jinx19",
+   "name": "Jinx",
+   "cost": 4,
+   "planner_id": 1033
+  },
+  {
+   "id": "DA_Kaisa19",
+   "name": "Kai'Sa",
+   "cost": 3,
+   "planner_id": 1034
+  },
+  {
+   "id": "DA_Karthus19",
+   "name": "Karthus",
+   "cost": 2,
+   "planner_id": 1035
+  },
+  {
+   "id": "DA_Katarina19",
+   "name": "Katarina",
+   "cost": 1,
+   "planner_id": 1036
+  },
+  {
+   "id": "DA_Kayle19",
+   "name": "Kayle",
+   "cost": 4,
+   "planner_id": 1037
+  },
+  {
+   "id": "DA_Kayn19",
+   "name": "Kayn",
+   "cost": 1,
+   "planner_id": 1038
+  },
+  {
+   "id": "DA_Kennen19",
+   "name": "Kennen",
+   "cost": 1,
+   "planner_id": 1039
+  },
+  {
+   "id": "DA_Kobuko19",
+   "name": "Kobuko",
+   "cost": 1,
+   "planner_id": 1040
+  },
+  {
+   "id": "DA_KSante19",
+   "name": "K'Sante",
+   "cost": 3,
+   "planner_id": 1041
+  },
+  {
+   "id": "DA_Leona19",
+   "name": "Leona",
+   "cost": 4,
+   "planner_id": 1042
+  },
+  {
+   "id": "DA_Lillia19",
+   "name": "Lillia",
+   "cost": 1,
+   "planner_id": 1043
+  },
+  {
+   "id": "DA_Locke19",
+   "name": "Locke",
+   "cost": 4,
+   "planner_id": 1044
+  },
+  {
+   "id": "DA_Lucian19",
+   "name": "Lucian",
+   "cost": 2,
+   "planner_id": 1045
+  },
+  {
+   "id": "DA_Lulu19",
+   "name": "Lulu",
+   "cost": 2,
+   "planner_id": 1046
+  },
+  {
+   "id": "DA_Lux19",
+   "name": "Lux",
+   "cost": 2,
+   "planner_id": 1047
+  },
+  {
+   "id": "DA_Malzahar19",
+   "name": "Malzahar",
+   "cost": 3,
+   "planner_id": 1048
+  },
+  {
+   "id": "DA_Mel19",
+   "name": "Mel",
+   "cost": 4,
+   "planner_id": 1049
+  },
+  {
+   "id": "DA_MissFortune19",
+   "name": "Miss Fortune",
+   "cost": 5,
+   "planner_id": 1050
+  },
+  {
+   "id": "DA_Neeko19",
+   "name": "Neeko",
+   "cost": 1,
+   "planner_id": 1052
+  },
+  {
+   "id": "DA_Nidalee19",
+   "name": "Nidalee",
+   "cost": 5,
+   "planner_id": 1053
+  },
+  {
+   "id": "DA_Nunu19",
+   "name": "Nunu & Willump",
+   "cost": 5,
+   "planner_id": 1054
+  },
+  {
+   "id": "DA_Pyke19",
+   "name": "Pyke",
+   "cost": 5,
+   "planner_id": 1056
+  },
+  {
+   "id": "DA_Qiyana19",
+   "name": "Qiyana",
+   "cost": 2,
+   "planner_id": 1057
+  },
+  {
+   "id": "DA_Rell19",
+   "name": "Rell",
+   "cost": 5,
+   "planner_id": 1058
+  },
+  {
+   "id": "DA_RenataGlasc19",
+   "name": "Renata Glasc",
+   "cost": 2,
+   "planner_id": 1059
+  },
+  {
+   "id": "DA_Renekton19",
+   "name": "Renekton",
+   "cost": 2,
+   "planner_id": 1060
+  },
+  {
+   "id": "DA_Samira19",
+   "name": "Samira",
+   "cost": 2,
+   "planner_id": 1061
+  },
+  {
+   "id": "DA_Senna19",
+   "name": "Senna",
+   "cost": 3,
+   "planner_id": 1062
+  },
+  {
+   "id": "DA_Seraphine19_Indie",
+   "name": "Seraphine",
+   "cost": 2,
+   "planner_id": 1063
+  },
+  {
+   "id": "DA_Sett19",
+   "name": "Sett",
+   "cost": 1,
+   "planner_id": 1064
+  },
+  {
+   "id": "DA_Shyvana19",
+   "name": "Shyvana",
+   "cost": 4,
+   "planner_id": 1065
+  },
+  {
+   "id": "DA_Smeech19",
+   "name": "Smeech",
+   "cost": 7,
+   "planner_id": 1066
+  },
+  {
+   "id": "DA_Sona19",
+   "name": "Sona",
+   "cost": 7,
+   "planner_id": 1068
+  },
+  {
+   "id": "DA_Swain19",
+   "name": "Swain",
+   "cost": 3,
+   "planner_id": 1069
+  },
+  {
+   "id": "DA_Syndra19",
+   "name": "Syndra",
+   "cost": 3,
+   "planner_id": 1070
+  },
+  {
+   "id": "DA_Taliyah19",
+   "name": "Taliyah",
+   "cost": 5,
+   "planner_id": 1071
+  },
+  {
+   "id": "DA_Taric19",
+   "name": "Taric",
+   "cost": 1,
+   "planner_id": 1072
+  },
+  {
+   "id": "DA_Teemo19",
+   "name": "Teemo",
+   "cost": 5,
+   "planner_id": 1073
+  },
+  {
+   "id": "DA_Thresh19",
+   "name": "Thresh",
+   "cost": 4,
+   "planner_id": 1074
+  },
+  {
+   "id": "DA_Tibbers19",
+   "name": "Tibbers",
+   "cost": 3,
+   "planner_id": 1075
+  },
+  {
+   "id": "DA_Tristana19",
+   "name": "Tristana",
+   "cost": 2,
+   "planner_id": 1076
+  },
+  {
+   "id": "DA_TwistedFate19",
+   "name": "Twisted Fate",
+   "cost": 5,
+   "planner_id": 1077
+  },
+  {
+   "id": "DA_Varus19",
+   "name": "Varus",
+   "cost": 1,
+   "planner_id": 1078
+  },
+  {
+   "id": "DA_Vayne19",
+   "name": "Vayne",
+   "cost": 4,
+   "planner_id": 1079
+  },
+  {
+   "id": "DA_Vi19",
+   "name": "Vi",
+   "cost": 5,
+   "planner_id": 1080
+  },
+  {
+   "id": "DA_Viego19",
+   "name": "Viego",
+   "cost": 3,
+   "planner_id": 1081
+  },
+  {
+   "id": "DA_Vladimir19",
+   "name": "Vladimir",
+   "cost": 5,
+   "planner_id": 1082
+  },
+  {
+   "id": "DA_Wukong19",
+   "name": "Wukong",
+   "cost": 4,
+   "planner_id": 1083
+  },
+  {
+   "id": "DA_Xayah19",
+   "name": "Xayah",
+   "cost": 4,
+   "planner_id": 1084
+  },
+  {
+   "id": "DA_Yasuo19",
+   "name": "Yasuo",
+   "cost": 4,
+   "planner_id": 1085
+  },
+  {
+   "id": "DA_Yone19",
+   "name": "Yone",
+   "cost": 4,
+   "planner_id": 1086
+  },
+  {
+   "id": "DA_Yorick19",
+   "name": "Yorick",
+   "cost": 4,
+   "planner_id": 1087
+  },
+  {
+   "id": "DA_Yunara19",
+   "name": "Yunara",
+   "cost": 1,
+   "planner_id": 1088
+  },
+  {
+   "id": "DA_Yuumi19",
+   "name": "Yuumi",
+   "cost": 4,
+   "planner_id": 1089
+  },
+  {
+   "id": "DA_Zac19",
+   "name": "Zac",
+   "cost": 4,
+   "planner_id": 1090
+  },
+  {
+   "id": "DA_Zeri19",
+   "name": "Zeri",
+   "cost": 5,
+   "planner_id": 1091
+  },
+  {
+   "id": "DA_Ziggs19",
+   "name": "Ziggs",
+   "cost": 1,
+   "planner_id": 1092
+  },
+  {
+   "id": "DA_Zoe19",
+   "name": "Zoe",
+   "cost": 1,
+   "planner_id": 1093
+  },
+  {
+   "id": "DA_Olaf19",
+   "name": "Olaf",
+   "cost": 1,
+   "planner_id": 1095
+  },
+  {
+   "id": "DA_Rakan19",
+   "name": "Rakan",
+   "cost": 7,
+   "planner_id": 1096
+  },
+  {
+   "id": "DA_Graves19",
+   "name": "Graves",
+   "cost": 4,
+   "planner_id": 1097
+  },
+  {
+   "id": "DA_Nasus19",
+   "name": "Nasus",
+   "cost": 2,
+   "planner_id": 1098
+  },
+  {
+   "id": "DA_Mordekaiser19",
+   "name": "Mordekaiser",
+   "cost": 5,
+   "planner_id": 1099
+  },
+  {
+   "id": "DA_LeeSin19",
+   "name": "Lee Sin",
+   "cost": 5,
+   "planner_id": 1103
+  }
+ ],
+ "decode": [
+  {
+   "name": "PBE client export (8 units, PBE suffix)",
+   "text": "0243a43241440d43f41942d447000000None",
+   "set": "None",
+   "units": [
+    "DA_Vladimir19",
+    "DA_Thresh19",
+    "DA_Locke19",
+    "DA_Kayle19",
+    "DA_Yorick19",
+    "DA_Mel19",
+    "DA_Swain19",
+    "DA_Olaf19"
+   ],
+   "source": "https://github.com/ericchen1121/tft84-planner/pull/5",
+   "checked": "unit list stated by the source (screenshot-confirmed order)"
+  },
+  {
+   "name": "YouTube PBE \"Zeri Exodia\" (9 units, one empty slot)",
+   "text": "Team code: 0243f4434383f43fb41e412400407000TFTSet19",
+   "set": "TFTSet19",
+   "units": [
+    "DA_Yorick19",
+    "DA_Zeri19",
+    "DA_Vi19",
+    "DA_Bard19",
+    "DA_DrMundo19",
+    "DA_Nunu19",
+    "DA_Leona19",
+    "DA_Galio19",
+    "DA_Jax19"
+   ],
+   "source": "https://www.youtube.com/watch?v=hrdMJN5yLf0",
+   "checked": "the title names Zeri only; found inside description text"
+  },
+  {
+   "name": "tactics.tools comp led by Qiyana, Evelynn and Gragas",
+   "text": "0240f4034213fc3fe4113e93ee3f3449TFTSet19",
+   "set": "TFTSet19",
+   "units": [
+    "DA_Kennen19",
+    "DA_Gragas19",
+    "DA_Qiyana19",
+    "DA_Ekko19",
+    "DA_Evelynn19",
+    "DA_KSante19",
+    "DA_19_Ahri",
+    "DA_Alune19",
+    "DA_Aurora19",
+    "DA_Graves19"
+   ],
+   "source": "https://tactics.tools/team-compositions",
+   "checked": "every decoded unit is in that comp's own unit list on the page (fetched 2026-12-18)"
+  },
+  {
+   "name": "tactics.tools comp led by Jax, Seraphine and Nasus",
+   "text": "0240f41340744a4273f44113ed412438TFTSet19",
+   "set": "TFTSet19",
+   "units": [
+    "DA_Kennen19",
+    "DA_Lillia19",
+    "DA_Jax19",
+    "DA_Nasus19",
+    "DA_Seraphine19_Indie",
+    "DA_Bard19",
+    "DA_KSante19",
+    "DA_Alistar19",
+    "DA_Leona19",
+    "DA_Vi19"
+   ],
+   "source": "https://tactics.tools/team-compositions",
+   "checked": "every decoded unit is in that comp's own unit list on the page (fetched 2026-12-18)"
+  },
+  {
+   "name": "tactics.tools comp led by Draven, Kai'Sa and Braum",
+   "text": "024474034053f63fa40a42d3ed437435TFTSet19",
+   "set": "TFTSet19",
+   "units": [
+    "DA_Olaf19",
+    "DA_Gragas19",
+    "DA_Illaoi19",
+    "DA_Braum19",
+    "DA_Draven19",
+    "DA_Kaisa19",
+    "DA_Swain19",
+    "DA_Alistar19",
+    "DA_Vayne19",
+    "DA_TwistedFate19"
+   ],
+   "source": "https://tactics.tools/team-compositions",
+   "checked": "every decoded unit is in that comp's own unit list on the page (fetched 2026-12-18)"
+  },
+  {
+   "name": "tactics.tools comp led by Vayne, Zac and Graves",
+   "text": "0240244743042543944943743f441420TFTSet19",
+   "set": "TFTSet19",
+   "units": [
+    "DA_Gnar19",
+    "DA_Olaf19",
+    "DA_Taric19",
+    "DA_Samira19",
+    "DA_Viego19",
+    "DA_Graves19",
+    "DA_Vayne19",
+    "DA_Yorick19",
+    "DA_Yuumi19",
+    "DA_Pyke19"
+   ],
+   "source": "https://tactics.tools/team-compositions",
+   "checked": "every decoded unit is in that comp's own unit list on the page (fetched 2026-12-18)"
+  },
+  {
+   "name": "tactics.tools comp led by Xayah, Wukong and Lee Sin",
+   "text": "024054154004113ee43b43c43e441406TFTSet19",
+   "set": "TFTSet19",
+   "units": [
+    "DA_Illaoi19",
+    "DA_Lucian19",
+    "DA_Galio19",
+    "DA_KSante19",
+    "DA_Alune19",
+    "DA_Wukong19",
+    "DA_Xayah19",
+    "DA_Yone19",
+    "DA_Yuumi19",
+    "DA_Janna19"
+   ],
+   "source": "https://tactics.tools/team-compositions",
+   "checked": "every decoded unit is in that comp's own unit list on the page (fetched 2026-12-18)"
+  }
+ ],
+ "decode_raw": [
+  {
+   "name": "Set 18 code (Ahri 1001, Cinderling 1015, Pebbles 1065 in Community Dragon)",
+   "text": "023e93f7429000000000000000000000TFTSet18",
+   "version": 2,
+   "set": "TFTSet18",
+   "ids": [
+    1001,
+    1015,
+    1065
+   ],
+   "source": "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/tftchampions-teamplanner.json"
+  },
+  {
+   "name": "v1 code, Set 13, uppercase hex, 9 units",
+   "text": "01122E0834040238073B00TFTSet13",
+   "version": 1,
+   "set": "TFTSet13",
+   "ids": [
+    18,
+    46,
+    8,
+    52,
+    4,
+    2,
+    56,
+    7,
+    59
+   ],
+   "source": "seemeta.com, as quoted in https://github.com/dungnt1312/TftCoaching/blob/HEAD/crates/tft-core/src/riot_team_planner_code.rs"
+  },
+  {
+   "name": "v1 example from the format gist",
+   "text": "010102030405060708090ATFTSet13",
+   "version": 1,
+   "set": "TFTSet13",
+   "ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "source": "https://gist.github.com/bangingheads/243e396f78be1a4d49dc0577abf57a0b"
+  },
+  {
+   "name": "empty slots in the middle are skipped",
+   "text": "023e9000445000000000000000000000TFTSet19",
+   "version": 2,
+   "set": "TFTSet19",
+   "ids": [
+    1001,
+    1093
+   ],
+   "source": "synthetic (the gist: blanks may sit in any slot)"
+  },
+  {
+   "name": "uppercase hex, surrounding whitespace",
+   "text": "  0243A43241440D43F41942D447000000TFTSet19\n",
+   "version": 2,
+   "set": "TFTSet19",
+   "ids": [
+    1082,
+    1074,
+    1044,
+    1037,
+    1087,
+    1049,
+    1069,
+    1095
+   ],
+   "source": "synthetic"
+  }
+ ],
+ "encode": [
+  {
+   "name": "PBE client export, written back with the PBE suffix",
+   "units": [
+    "DA_Vladimir19",
+    "DA_Thresh19",
+    "DA_Locke19",
+    "DA_Kayle19",
+    "DA_Yorick19",
+    "DA_Mel19",
+    "DA_Swain19",
+    "DA_Olaf19"
+   ],
+   "set": "None",
+   "code": "0243a43241440d43f41942d447000000None"
+  },
+  {
+   "name": "Zeri Exodia round trip",
+   "units": [
+    "DA_Yorick19",
+    "DA_Zeri19",
+    "DA_Vi19",
+    "DA_Bard19",
+    "DA_DrMundo19",
+    "DA_Nunu19",
+    "DA_Leona19",
+    "DA_Galio19",
+    "DA_Jax19"
+   ],
+   "set": "TFTSet19",
+   "code": "0243f4434383f43fb41e412400407000TFTSet19"
+  },
+  {
+   "name": "tactics.tools comp led by Qiyana, Evelynn and Gragas round trip",
+   "units": [
+    "DA_Kennen19",
+    "DA_Gragas19",
+    "DA_Qiyana19",
+    "DA_Ekko19",
+    "DA_Evelynn19",
+    "DA_KSante19",
+    "DA_19_Ahri",
+    "DA_Alune19",
+    "DA_Aurora19",
+    "DA_Graves19"
+   ],
+   "set": "TFTSet19",
+   "code": "0240f4034213fc3fe4113e93ee3f3449TFTSet19"
+  },
+  {
+   "name": "tactics.tools comp led by Jax, Seraphine and Nasus round trip",
+   "units": [
+    "DA_Kennen19",
+    "DA_Lillia19",
+    "DA_Jax19",
+    "DA_Nasus19",
+    "DA_Seraphine19_Indie",
+    "DA_Bard19",
+    "DA_KSante19",
+    "DA_Alistar19",
+    "DA_Leona19",
+    "DA_Vi19"
+   ],
+   "set": "TFTSet19",
+   "code": "0240f41340744a4273f44113ed412438TFTSet19"
+  },
+  {
+   "name": "tactics.tools comp led by Draven, Kai'Sa and Braum round trip",
+   "units": [
+    "DA_Olaf19",
+    "DA_Gragas19",
+    "DA_Illaoi19",
+    "DA_Braum19",
+    "DA_Draven19",
+    "DA_Kaisa19",
+    "DA_Swain19",
+    "DA_Alistar19",
+    "DA_Vayne19",
+    "DA_TwistedFate19"
+   ],
+   "set": "TFTSet19",
+   "code": "024474034053f63fa40a42d3ed437435TFTSet19"
+  },
+  {
+   "name": "tactics.tools comp led by Vayne, Zac and Graves round trip",
+   "units": [
+    "DA_Gnar19",
+    "DA_Olaf19",
+    "DA_Taric19",
+    "DA_Samira19",
+    "DA_Viego19",
+    "DA_Graves19",
+    "DA_Vayne19",
+    "DA_Yorick19",
+    "DA_Yuumi19",
+    "DA_Pyke19"
+   ],
+   "set": "TFTSet19",
+   "code": "0240244743042543944943743f441420TFTSet19"
+  },
+  {
+   "name": "tactics.tools comp led by Xayah, Wukong and Lee Sin round trip",
+   "units": [
+    "DA_Illaoi19",
+    "DA_Lucian19",
+    "DA_Galio19",
+    "DA_KSante19",
+    "DA_Alune19",
+    "DA_Wukong19",
+    "DA_Xayah19",
+    "DA_Yone19",
+    "DA_Yuumi19",
+    "DA_Janna19"
+   ],
+   "set": "TFTSet19",
+   "code": "024054154004113ee43b43c43e441406TFTSet19"
+  },
+  {
+   "name": "Baron takes one slot",
+   "units": [
+    "DA_BaronNashor19"
+   ],
+   "set": "TFTSet19",
+   "code": "023f5000000000000000000000000000TFTSet19"
+  },
+  {
+   "name": "both Akalis are different champions",
+   "units": [
+    "DA_AkaliKDA19",
+    "DA_Akali_TrueDamage19"
+   ],
+   "set": "TFTSet19",
+   "code": "023ec3ea000000000000000000000000TFTSet19"
+  },
+  {
+   "name": "a repeated unit fills one slot",
+   "units": [
+    "DA_19_Ahri",
+    "DA_19_Ahri",
+    "DA_Zoe19"
+   ],
+   "set": "TFTSet19",
+   "code": "023e9445000000000000000000000000TFTSet19"
+  }
+ ],
+ "import": [
+  {
+   "name": "Set 18 code is refused (ids are reused across sets)",
+   "text": "023e93f7429000000000000000000000TFTSet18",
+   "error": "other-set"
+  },
+  {
+   "name": "v1 code is refused",
+   "text": "01122E0834040238073B00TFTSet13",
+   "error": "other-set"
+  },
+  {
+   "name": "unknown id is reported, known ones load",
+   "text": "023e9fff445000000000000000000000TFTSet19",
+   "units": [
+    "DA_19_Ahri",
+    "DA_Zoe19"
+   ],
+   "unknown": [
+    4095
+   ]
+  },
+  {
+   "name": "only unknown ids",
+   "text": "02fff000000000000000000000000000TFTSet19",
+   "error": "no-known-units"
+  },
+  {
+   "name": "a non-shop form sharing an id is not in the table",
+   "text": "023fd000000000000000000000000000TFTSet19",
+   "units": [
+    "DA_Elise19"
+   ],
+   "unknown": []
+  }
+ ],
+ "encode_refused": [
+  {
+   "units": [],
+   "error": "empty"
+  },
+  {
+   "units": [
+    "DA_19_Ahri",
+    "DA_Akali_TrueDamage19",
+    "DA_AkaliKDA19",
+    "DA_Alistar19",
+    "DA_Alune19",
+    "DA_Amumu19",
+    "DA_Annie19",
+    "DA_Aphelios19",
+    "DA_Ashe19",
+    "DA_Aurora19",
+    "DA_Bard19"
+   ],
+   "error": "too-many"
+  },
+  {
+   "units": [
+    "DA_19_Ahri",
+    "TFT19_Elise"
+   ],
+   "error": "no-id"
+  }
+ ],
+ "invalid": [
+  {
+   "text": "",
+   "why": "empty"
+  },
+  {
+   "text": "02",
+   "why": "too short"
+  },
+  {
+   "text": "03000000000000000000000000000000TFTSet19",
+   "why": "unknown version"
+  },
+  {
+   "text": "02zzz000000000000000000000000000TFTSet19",
+   "why": "not hex"
+  },
+  {
+   "text": "02000000000000000000000000000000TFTSet19",
+   "why": "every slot empty"
+  },
+  {
+   "text": "023e9000000000000000000000000000",
+   "why": "no set suffix"
+  },
+  {
+   "text": "023e900000000000000000000000000TFTSet19",
+   "why": "29 hex digits"
+  },
+  {
+   "text": "023e90000000000000000000000000000TFTSet19",
+   "why": "31 hex digits"
+  },
+  {
+   "text": "x023e9000000000000000000000000000TFTSet19",
+   "why": "glued to a word"
+  },
+  {
+   "text": "3:DA_Ahri19:1:",
+   "why": "another tool's format"
+  }
+ ]
+}

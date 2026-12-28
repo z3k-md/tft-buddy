@@ -1,0 +1,2162 @@
+[
+  {
+    "average": {
+      "avg_place": 4.2273211710864524,
+      "count": 15951
+    },
+    "builds": [
+      {
+        "avg_place": 3.7242798353909463,
+        "count": 243,
+        "delta": -0.5030413356955061,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_RabadonsDeathcap",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9511691884456672,
+        "count": 2908,
+        "delta": -0.2761519826407852,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GuinsoosRageblade",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.7982456140350878,
+        "count": 114,
+        "delta": -0.4290755570513647,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GiantSlayer",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9971883786316775,
+        "count": 1067,
+        "delta": -0.23013279245477491,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GuinsoosRageblade",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9444444444444446,
+        "count": 306,
+        "delta": -0.2828767266420078,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GuinsoosRageblade",
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9285714285714284,
+        "count": 126,
+        "delta": -0.29874974251502406,
+        "item_ids": [
+          "DA_VoidStaff",
+          "DA_GuinsoosRageblade",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.972972972972973,
+        "count": 185,
+        "delta": -0.25434819811347964,
+        "item_ids": [
+          "DA_GiantSlayer",
+          "DA_GuinsoosRageblade",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.064207650273224,
+        "count": 732,
+        "delta": -0.16311352081322816,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GiantSlayer",
+          "DA_GuinsoosRageblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.091954022988506,
+        "count": 174,
+        "delta": -0.1353671480979468,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GiantSlayer",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.291666666666667,
+        "count": 2328,
+        "delta": 0.06434549558021452,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_RedBuff",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.217522658610272,
+        "count": 331,
+        "delta": -0.009798512476180576,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GuinsoosRageblade",
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.148760330578512,
+        "count": 121,
+        "delta": -0.0785608405079401,
+        "item_ids": [
+          "DA_VoidStaff",
+          "DA_GuinsoosRageblade",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.257142857142857,
+        "count": 315,
+        "delta": 0.029821686056404673,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GiantSlayer",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.340625,
+        "count": 640,
+        "delta": 0.11330382891354773,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_RabadonsDeathcap",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.3097345132743365,
+        "count": 113,
+        "delta": 0.0824133421878841,
+        "item_ids": [
+          "DA_VoidStaff",
+          "DA_JeweledGauntlet",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.433691756272402,
+        "count": 558,
+        "delta": 0.2063705851859492,
+        "item_ids": [
+          "DA_VoidStaff",
+          "DA_JeweledGauntlet",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.357142857142857,
+        "count": 126,
+        "delta": 0.12982168605640432,
+        "item_ids": [
+          "DA_VoidStaff",
+          "DA_RabadonsDeathcap",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.463636363636364,
+        "count": 220,
+        "delta": 0.2363151925499114,
+        "item_ids": [
+          "DA_VoidStaff",
+          "DA_JeweledGauntlet",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.424460431654676,
+        "count": 139,
+        "delta": 0.19713926056822384,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_RedBuff",
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.551724137931035,
+        "count": 406,
+        "delta": 0.32440296684458225,
+        "item_ids": [
+          "DA_JeweledGauntlet",
+          "DA_GuinsoosRageblade",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      }
+    ],
+    "held": {
+      "avg_place": 4.2273211710864524,
+      "count": 15951
+    },
+    "holding": [],
+    "items": [
+      {
+        "avg_place": 4.108622620380739,
+        "count": 3572,
+        "delta": -0.11869855070571322,
+        "item_ids": [
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.12819750148721,
+        "count": 6724,
+        "delta": -0.09912366959924235,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.09700176366843,
+        "count": 1134,
+        "delta": -0.13031940741802206,
+        "item_ids": [
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.1687077944374495,
+        "count": 8737,
+        "delta": -0.0586133766490029,
+        "item_ids": [
+          "DA_GuinsoosRageblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.163052208835341,
+        "count": 2490,
+        "delta": -0.064268962251111,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.205859375,
+        "count": 12800,
+        "delta": -0.021461796086452267,
+        "item_ids": [
+          "DA_JeweledGauntlet"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.215189873417722,
+        "count": 237,
+        "delta": -0.012131297668730667,
+        "item_ids": [
+          "DA_Quicksilver"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.3584905660377355,
+        "count": 5830,
+        "delta": 0.1311693949512831,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.365468886941279,
+        "count": 1141,
+        "delta": 0.138147715854827,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.4478703115066756,
+        "count": 3146,
+        "delta": 0.2205491404202231,
+        "item_ids": [
+          "DA_VoidStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.447513812154696,
+        "count": 181,
+        "delta": 0.22019264106824377,
+        "item_ids": [
+          "DA_NashorsTooth"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.669410150891633,
+        "count": 729,
+        "delta": 0.44208897980518014,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.582191780821918,
+        "count": 146,
+        "delta": 0.3548706097354657,
+        "item_ids": [
+          "DA_HandOfJustice"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.181818181818182,
+        "count": 44,
+        "delta": -0.04550298926827079,
+        "item_ids": [
+          "DA_TitansResolve"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.487804878048781,
+        "count": 82,
+        "delta": 0.2604837069623285,
+        "item_ids": [
+          "DA_ThiefsGloves"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.5,
+        "count": 26,
+        "delta": 0.27267882891354756,
+        "item_ids": [
+          "DA_LastWhisper"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.571428571428571,
+        "count": 28,
+        "delta": 0.34410740034211873,
+        "item_ids": [
+          "DA_BlueBuff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.8125,
+        "count": 32,
+        "delta": 0.5851788289135476,
+        "item_ids": [
+          "DA_AdaptiveHelm"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.891304347826087,
+        "count": 46,
+        "delta": 0.6639831767396345,
+        "item_ids": [
+          "DA_InfinityEdge"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.575757575757576,
+        "count": 66,
+        "delta": 1.3484364046711237,
+        "item_ids": [
+          "DA_SpearOfShojin"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.5777777777777775,
+        "count": 45,
+        "delta": 1.350456606691325,
+        "item_ids": [
+          "DA_EdgeOfNight"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.75,
+        "count": 12,
+        "delta": -0.47732117108645244,
+        "item_ids": [
+          "DA_Bloodthirster"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.545454545454546,
+        "count": 11,
+        "delta": 0.3181333743680934,
+        "item_ids": [
+          "DA_KrakensFury"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.0,
+        "count": 6,
+        "delta": 0.7726788289135476,
+        "item_ids": [
+          "DA_SpiritVisage"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.166666666666667,
+        "count": 6,
+        "delta": -0.06065450441978548,
+        "item_ids": [
+          "DA_SunfireCape"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.333333333333333,
+        "count": 3,
+        "delta": 1.1060121622468806,
+        "item_ids": [
+          "DA_IonicSpark"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.333333333333333,
+        "count": 3,
+        "delta": 0.10601216224688059,
+        "item_ids": [
+          "DA_SteadfastHeart"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.0,
+        "count": 2,
+        "delta": -0.22732117108645244,
+        "item_ids": [
+          "DA_BrambleVest"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 8.0,
+        "count": 2,
+        "delta": 3.7726788289135476,
+        "item_ids": [
+          "DA_Crownguard"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.5,
+        "count": 2,
+        "delta": 1.2726788289135476,
+        "item_ids": [
+          "DA_Evenshroud"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.0,
+        "count": 2,
+        "delta": 1.7726788289135476,
+        "item_ids": [
+          "DA_SteraksGage"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.0,
+        "count": 2,
+        "delta": -0.22732117108645244,
+        "item_ids": [
+          "DA_WarmogsArmor"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Kayle19"
+  },
+  {
+    "average": {
+      "avg_place": 4.2273211710864524,
+      "count": 15951
+    },
+    "builds": [
+      {
+        "avg_place": 3.9511691884456672,
+        "count": 2908,
+        "delta": -0.21753860599178232,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9971883786316775,
+        "count": 1067,
+        "delta": -0.171519415805772,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9444444444444446,
+        "count": 306,
+        "delta": -0.2242633499930049,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9285714285714284,
+        "count": 126,
+        "delta": -0.24013636586602116,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_VoidStaff",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.972972972972973,
+        "count": 185,
+        "delta": -0.19573482146447674,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GiantSlayer",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.064207650273224,
+        "count": 732,
+        "delta": -0.10450014416422526,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.217522658610272,
+        "count": 331,
+        "delta": 0.048814864172822325,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.148760330578512,
+        "count": 121,
+        "delta": -0.019947463858937198,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_VoidStaff",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.551724137931035,
+        "count": 406,
+        "delta": 0.38301634349358515,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.523809523809524,
+        "count": 147,
+        "delta": 0.3551017293720742,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_VoidStaff",
+          "DA_Morellonomicon"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.5607476635514015,
+        "count": 107,
+        "delta": 0.39203986911395194,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_RabadonsDeathcap",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.724137931034483,
+        "count": 609,
+        "delta": 0.5554301365970336,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_VoidStaff",
+          "DA_JeweledGauntlet"
+        ],
+        "thin": false
+      }
+    ],
+    "held": {
+      "avg_place": 4.1687077944374495,
+      "count": 8737
+    },
+    "holding": [
+      "DA_GuinsoosRageblade"
+    ],
+    "items": [
+      {
+        "avg_place": 4.002777777777778,
+        "count": 3240,
+        "delta": -0.16593001665967133,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.8656716417910446,
+        "count": 134,
+        "delta": -0.30303615264640493,
+        "item_ids": [
+          "DA_GuinsoosRageblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.030369961347322,
+        "count": 1811,
+        "delta": -0.13833783309012748,
+        "item_ids": [
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9951298701298703,
+        "count": 616,
+        "delta": -0.17357792430757923,
+        "item_ids": [
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.121171573000297,
+        "count": 6726,
+        "delta": -0.04753622143715219,
+        "item_ids": [
+          "DA_JeweledGauntlet"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.16412213740458,
+        "count": 1310,
+        "delta": -0.004585657032869506,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.333333333333333,
+        "count": 633,
+        "delta": 0.1646255388958835,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.470167064439141,
+        "count": 838,
+        "delta": 0.3014592700016916,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.5440613026819925,
+        "count": 1305,
+        "delta": 0.37535350824454294,
+        "item_ids": [
+          "DA_VoidStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.786111111111111,
+        "count": 360,
+        "delta": 0.6174033166736619,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.241379310344827,
+        "count": 29,
+        "delta": 0.07267151590737786,
+        "item_ids": [
+          "DA_TitansResolve"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.491525423728813,
+        "count": 59,
+        "delta": 0.3228176292913636,
+        "item_ids": [
+          "DA_NashorsTooth"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.704225352112676,
+        "count": 71,
+        "delta": 0.5355175576752265,
+        "item_ids": [
+          "DA_Quicksilver"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.723076923076923,
+        "count": 65,
+        "delta": 0.5543691286394736,
+        "item_ids": [
+          "DA_HandOfJustice"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.88,
+        "count": 25,
+        "delta": 1.7112922055625504,
+        "item_ids": [
+          "DA_EdgeOfNight"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.25,
+        "count": 24,
+        "delta": 1.0812922055625505,
+        "item_ids": [
+          "DA_InfinityEdge"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.526315789473684,
+        "count": 19,
+        "delta": 2.3576079950362345,
+        "item_ids": [
+          "DA_SpearOfShojin"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.076923076923077,
+        "count": 13,
+        "delta": 0.9082152824856271,
+        "item_ids": [
+          "DA_LastWhisper"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.0,
+        "count": 9,
+        "delta": 0.8312922055625505,
+        "item_ids": [
+          "DA_ThiefsGloves"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.375,
+        "count": 8,
+        "delta": 1.2062922055625505,
+        "item_ids": [
+          "DA_AdaptiveHelm"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.1666666666666665,
+        "count": 6,
+        "delta": -1.002041127770783,
+        "item_ids": [
+          "DA_Bloodthirster"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.6,
+        "count": 5,
+        "delta": 0.4312922055625501,
+        "item_ids": [
+          "DA_BlueBuff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.2,
+        "count": 5,
+        "delta": 1.0312922055625506,
+        "item_ids": [
+          "DA_KrakensFury"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 8.0,
+        "count": 2,
+        "delta": 3.8312922055625505,
+        "item_ids": [
+          "DA_Crownguard"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Kayle19"
+  },
+  {
+    "average": {
+      "avg_place": 4.2273211710864524,
+      "count": 15951
+    },
+    "builds": [
+      {
+        "avg_place": 3.9511691884456672,
+        "count": 2908,
+        "delta": -0.17000238455463013,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9971883786316775,
+        "count": 1067,
+        "delta": -0.12398319436861982,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9444444444444446,
+        "count": 306,
+        "delta": -0.1767271285558527,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.064207650273224,
+        "count": 732,
+        "delta": -0.05696392272707307,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.217522658610272,
+        "count": 331,
+        "delta": 0.09635108560997452,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.551724137931035,
+        "count": 406,
+        "delta": 0.43055256493073735,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.724137931034483,
+        "count": 609,
+        "delta": 0.6029663580341857,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet",
+          "DA_VoidStaff"
+        ],
+        "thin": false
+      }
+    ],
+    "held": {
+      "avg_place": 4.121171573000297,
+      "count": 6726
+    },
+    "holding": [
+      "DA_GuinsoosRageblade",
+      "DA_JeweledGauntlet"
+    ],
+    "items": [
+      {
+        "avg_place": 3.9511691884456672,
+        "count": 2908,
+        "delta": -0.17000238455463013,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9971883786316775,
+        "count": 1067,
+        "delta": -0.12398319436861982,
+        "item_ids": [
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.9444444444444446,
+        "count": 306,
+        "delta": -0.1767271285558527,
+        "item_ids": [
+          "DA_ArchangelsStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.064207650273224,
+        "count": 732,
+        "delta": -0.05696392272707307,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.217522658610272,
+        "count": 331,
+        "delta": 0.09635108560997452,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.551724137931035,
+        "count": 406,
+        "delta": 0.43055256493073735,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.724137931034483,
+        "count": 609,
+        "delta": 0.6029663580341857,
+        "item_ids": [
+          "DA_VoidStaff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.3636363636363638,
+        "count": 55,
+        "delta": -0.7575352093639336,
+        "item_ids": [
+          "DA_GuinsoosRageblade"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.742424242424242,
+        "count": 66,
+        "delta": -0.37874733057605514,
+        "item_ids": [
+          "DA_JeweledGauntlet"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.166666666666667,
+        "count": 42,
+        "delta": 0.04549509366636961,
+        "item_ids": [
+          "DA_NashorsTooth"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.611111111111111,
+        "count": 36,
+        "delta": 0.48993953811081337,
+        "item_ids": [
+          "DA_HandOfJustice"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.978947368421053,
+        "count": 95,
+        "delta": 0.8577757954207552,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.413793103448276,
+        "count": 29,
+        "delta": 1.2926215304479785,
+        "item_ids": [
+          "DA_Quicksilver"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.0,
+        "count": 12,
+        "delta": 1.8788284269997026,
+        "item_ids": [
+          "DA_EdgeOfNight"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.333333333333333,
+        "count": 9,
+        "delta": 0.2121617603330357,
+        "item_ids": [
+          "DA_TitansResolve"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 7.0,
+        "count": 8,
+        "delta": 2.8788284269997026,
+        "item_ids": [
+          "DA_SpearOfShojin"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.666666666666667,
+        "count": 3,
+        "delta": 2.5454950936663696,
+        "item_ids": [
+          "DA_AdaptiveHelm"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 7.0,
+        "count": 3,
+        "delta": 2.8788284269997026,
+        "item_ids": [
+          "DA_InfinityEdge"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.0,
+        "count": 3,
+        "delta": 1.8788284269997026,
+        "item_ids": [
+          "DA_KrakensFury"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.5,
+        "count": 2,
+        "delta": -0.6211715730002974,
+        "item_ids": [
+          "DA_Bloodthirster"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 7.0,
+        "count": 2,
+        "delta": 2.8788284269997026,
+        "item_ids": [
+          "DA_BlueBuff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.5,
+        "count": 2,
+        "delta": 1.3788284269997026,
+        "item_ids": [
+          "DA_LastWhisper"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Kayle19"
+  },
+  {
+    "average": {
+      "avg_place": 4.2273211710864524,
+      "count": 15951
+    },
+    "builds": [
+      {
+        "avg_place": 3.3636363636363638,
+        "count": 55,
+        "delta": -0.5020352781546809,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.25,
+        "count": 16,
+        "delta": 0.3843283582089554,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.5833333333333335,
+        "count": 12,
+        "delta": -0.28233830845771113,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_ArchangelsStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.4166666666666665,
+        "count": 12,
+        "delta": -0.4490049751243781,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_GiantSlayer"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.888888888888889,
+        "count": 9,
+        "delta": 0.02321724709784423,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_HextechGunblade"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.777777777777778,
+        "count": 9,
+        "delta": 1.912106135986733,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_VoidStaff"
+        ],
+        "thin": true
+      }
+    ],
+    "held": {
+      "avg_place": 3.8656716417910446,
+      "count": 134
+    },
+    "holding": [
+      "DA_GuinsoosRageblade",
+      "DA_GuinsoosRageblade"
+    ],
+    "items": [
+      {
+        "avg_place": 3.3636363636363638,
+        "count": 55,
+        "delta": -0.5020352781546809,
+        "item_ids": [
+          "DA_JeweledGauntlet"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.25,
+        "count": 16,
+        "delta": 0.3843283582089554,
+        "item_ids": [
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.5833333333333335,
+        "count": 12,
+        "delta": -0.28233830845771113,
+        "item_ids": [
+          "DA_ArchangelsStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.4166666666666665,
+        "count": 12,
+        "delta": -0.4490049751243781,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.888888888888889,
+        "count": 9,
+        "delta": 0.02321724709784423,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.777777777777778,
+        "count": 9,
+        "delta": 1.912106135986733,
+        "item_ids": [
+          "DA_VoidStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.125,
+        "count": 8,
+        "delta": 1.2593283582089554,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 2.857142857142857,
+        "count": 7,
+        "delta": -1.0085287846481874,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.5,
+        "count": 6,
+        "delta": 1.6343283582089554,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Kayle19"
+  },
+  {
+    "average": {
+      "avg_place": 4.2273211710864524,
+      "count": 15951
+    },
+    "builds": [
+      {
+        "avg_place": 3.3636363636363638,
+        "count": 55,
+        "delta": -0.5020352781546809,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_JeweledGauntlet"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.25,
+        "count": 16,
+        "delta": 0.3843283582089554,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.5833333333333335,
+        "count": 12,
+        "delta": -0.28233830845771113,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_ArchangelsStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.4166666666666665,
+        "count": 12,
+        "delta": -0.4490049751243781,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_GiantSlayer"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.888888888888889,
+        "count": 9,
+        "delta": 0.02321724709784423,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_HextechGunblade"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.777777777777778,
+        "count": 9,
+        "delta": 1.912106135986733,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_GuinsoosRageblade",
+          "DA_VoidStaff"
+        ],
+        "thin": true
+      }
+    ],
+    "held": {
+      "avg_place": 3.3636363636363638,
+      "count": 55
+    },
+    "holding": [
+      "DA_GuinsoosRageblade",
+      "DA_GuinsoosRageblade",
+      "DA_JeweledGauntlet"
+    ],
+    "items": [
+      {
+        "avg_place": 3.3636363636363638,
+        "count": 55,
+        "delta": -0.5020352781546809,
+        "item_ids": [
+          "DA_JeweledGauntlet"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.25,
+        "count": 16,
+        "delta": 0.3843283582089554,
+        "item_ids": [
+          "DA_RabadonsDeathcap"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.5833333333333335,
+        "count": 12,
+        "delta": -0.28233830845771113,
+        "item_ids": [
+          "DA_ArchangelsStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.4166666666666665,
+        "count": 12,
+        "delta": -0.4490049751243781,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.888888888888889,
+        "count": 9,
+        "delta": 0.02321724709784423,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.777777777777778,
+        "count": 9,
+        "delta": 1.912106135986733,
+        "item_ids": [
+          "DA_VoidStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.125,
+        "count": 8,
+        "delta": 1.2593283582089554,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 2.857142857142857,
+        "count": 7,
+        "delta": -1.0085287846481874,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.5,
+        "count": 6,
+        "delta": 1.6343283582089554,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Kayle19"
+  },
+  {
+    "average": {
+      "avg_place": 4.47024757492399,
+      "count": 6907
+    },
+    "builds": [
+      {
+        "avg_place": 4.134693877551021,
+        "count": 245,
+        "delta": -0.33555369737296914,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_StrikersFlail",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.236162361623617,
+        "count": 271,
+        "delta": -0.23408521330037324,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_InfinityEdge",
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.3533718689788055,
+        "count": 2595,
+        "delta": -0.11687570594518437,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_LastWhisper",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.31,
+        "count": 200,
+        "delta": -0.16024757492399022,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_Deathblade",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.4511873350923485,
+        "count": 758,
+        "delta": -0.01906023983164129,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_LastWhisper",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.373056994818653,
+        "count": 193,
+        "delta": -0.09719058010533654,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_LastWhisper",
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.5036496350364965,
+        "count": 137,
+        "delta": 0.03340206011250668,
+        "item_ids": [
+          "DA_GiantSlayer",
+          "DA_InfinityEdge",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.615259740259741,
+        "count": 616,
+        "delta": 0.1450121653357508,
+        "item_ids": [
+          "DA_GiantSlayer",
+          "DA_InfinityEdge",
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.654545454545454,
+        "count": 220,
+        "delta": 0.1842978796214645,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_InfinityEdge",
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.9504950495049505,
+        "count": 101,
+        "delta": 0.4802474745809606,
+        "item_ids": [
+          "DA_GuinsoosRageblade",
+          "DA_InfinityEdge",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 5.258928571428571,
+        "count": 112,
+        "delta": 0.7886809965045813,
+        "item_ids": [
+          "DA_GiantSlayer",
+          "DA_LastWhisper",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      }
+    ],
+    "held": {
+      "avg_place": 4.47024757492399,
+      "count": 6907
+    },
+    "holding": [],
+    "items": [
+      {
+        "avg_place": 4.31989247311828,
+        "count": 372,
+        "delta": -0.15035510180570988,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.429123711340206,
+        "count": 6208,
+        "delta": -0.04112386358378384,
+        "item_ids": [
+          "DA_InfinityEdge"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.4336370352130015,
+        "count": 4061,
+        "delta": -0.03661053971098838,
+        "item_ids": [
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.423368740515933,
+        "count": 1318,
+        "delta": -0.046878834408056846,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.474236123666606,
+        "count": 5531,
+        "delta": 0.003988548742616338,
+        "item_ids": [
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.501492537313433,
+        "count": 670,
+        "delta": 0.031244962389442854,
+        "item_ids": [
+          "DA_GuinsoosRageblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.714542190305206,
+        "count": 1114,
+        "delta": 0.24429461538121622,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.891472868217054,
+        "count": 258,
+        "delta": 0.42122529329306424,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.856060606060606,
+        "count": 132,
+        "delta": 0.3858130311366166,
+        "item_ids": [
+          "DA_KrakensFury"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 3.7241379310344827,
+        "count": 29,
+        "delta": -0.7461096438895072,
+        "item_ids": [
+          "DA_EdgeOfNight"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.138888888888889,
+        "count": 72,
+        "delta": -0.33135868603510055,
+        "item_ids": [
+          "DA_Quicksilver"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.642857142857143,
+        "count": 84,
+        "delta": 0.1726095679331534,
+        "item_ids": [
+          "DA_HandOfJustice"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.125,
+        "count": 40,
+        "delta": 0.6547524250760102,
+        "item_ids": [
+          "DA_SteraksGage"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.045454545454546,
+        "count": 22,
+        "delta": -0.424793029469444,
+        "item_ids": [
+          "DA_ThiefsGloves"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.5,
+        "count": 16,
+        "delta": 2.02975242507601,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.333333333333333,
+        "count": 15,
+        "delta": 0.8630857584093432,
+        "item_ids": [
+          "DA_Bloodthirster"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.818181818181818,
+        "count": 11,
+        "delta": 1.3479342432578285,
+        "item_ids": [
+          "DA_TitansResolve"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.4,
+        "count": 5,
+        "delta": -0.07024757492398948,
+        "item_ids": [
+          "DA_JeweledGauntlet"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.666666666666667,
+        "count": 3,
+        "delta": 0.19641909174267713,
+        "item_ids": [
+          "DA_NashorsTooth"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.0,
+        "count": 2,
+        "delta": 1.5297524250760102,
+        "item_ids": [
+          "DA_ArchangelsStaff"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.0,
+        "count": 2,
+        "delta": 1.5297524250760102,
+        "item_ids": [
+          "DA_DragonsClaw"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.5,
+        "count": 2,
+        "delta": 0.02975242507601017,
+        "item_ids": [
+          "DA_Evenshroud"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.0,
+        "count": 2,
+        "delta": 1.5297524250760102,
+        "item_ids": [
+          "DA_SteadfastHeart"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.0,
+        "count": 2,
+        "delta": -1.4702475749239898,
+        "item_ids": [
+          "DA_VoidStaff"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Jhin19"
+  },
+  {
+    "average": {
+      "avg_place": 4.47024757492399,
+      "count": 6907
+    },
+    "builds": [
+      {
+        "avg_place": 4.134693877551021,
+        "count": 245,
+        "delta": -0.2944298337891853,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_StrikersFlail",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.236162361623617,
+        "count": 271,
+        "delta": -0.1929613497165894,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_GuinsoosRageblade",
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.3533718689788055,
+        "count": 2595,
+        "delta": -0.07575184236140053,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_LastWhisper",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.31,
+        "count": 200,
+        "delta": -0.11912371134020638,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_Deathblade",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.4511873350923485,
+        "count": 758,
+        "delta": 0.022063623752142547,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_LastWhisper",
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.373056994818653,
+        "count": 193,
+        "delta": -0.056066716521552706,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_LastWhisper",
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.5036496350364965,
+        "count": 137,
+        "delta": 0.07452592369629052,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_GiantSlayer",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.615259740259741,
+        "count": 616,
+        "delta": 0.18613602891953462,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_GiantSlayer",
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.654545454545454,
+        "count": 220,
+        "delta": 0.22542174320524833,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_InfinityEdge",
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.9504950495049505,
+        "count": 101,
+        "delta": 0.5213713381647445,
+        "item_ids": [
+          "DA_InfinityEdge",
+          "DA_GuinsoosRageblade",
+          "DA_Deathblade"
+        ],
+        "thin": false
+      }
+    ],
+    "held": {
+      "avg_place": 4.429123711340206,
+      "count": 6208
+    },
+    "holding": [
+      "DA_InfinityEdge"
+    ],
+    "items": [
+      {
+        "avg_place": 4.244224422442244,
+        "count": 303,
+        "delta": -0.18489928889796214,
+        "item_ids": [
+          "DA_HextechGunblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.3699455119013475,
+        "count": 3487,
+        "delta": -0.05917819943885849,
+        "item_ids": [
+          "DA_Deathblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.380234505862647,
+        "count": 1194,
+        "delta": -0.04888920547755937,
+        "item_ids": [
+          "DA_StrikersFlail"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.431340872374798,
+        "count": 4952,
+        "delta": 0.002217161034591797,
+        "item_ids": [
+          "DA_LastWhisper"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.395626242544732,
+        "count": 503,
+        "delta": -0.033497468795474106,
+        "item_ids": [
+          "DA_GuinsoosRageblade"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.606129398410896,
+        "count": 881,
+        "delta": 0.17700568707069042,
+        "item_ids": [
+          "DA_GiantSlayer"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.562691131498471,
+        "count": 327,
+        "delta": 0.13356742015826484,
+        "item_ids": [
+          "DA_InfinityEdge"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.695187165775401,
+        "count": 187,
+        "delta": 0.2660634544351952,
+        "item_ids": [
+          "DA_RedBuff"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.805825242718447,
+        "count": 103,
+        "delta": 0.3767015313782407,
+        "item_ids": [
+          "DA_KrakensFury"
+        ],
+        "thin": false
+      },
+      {
+        "avg_place": 4.0,
+        "count": 63,
+        "delta": -0.429123711340206,
+        "item_ids": [
+          "DA_Quicksilver"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.534246575342466,
+        "count": 73,
+        "delta": 0.10512286400225967,
+        "item_ids": [
+          "DA_HandOfJustice"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.085714285714285,
+        "count": 35,
+        "delta": 0.6565905743740794,
+        "item_ids": [
+          "DA_SteraksGage"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 3.6363636363636362,
+        "count": 22,
+        "delta": -0.7927600749765698,
+        "item_ids": [
+          "DA_EdgeOfNight"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 5.230769230769231,
+        "count": 13,
+        "delta": 0.8016455194290248,
+        "item_ids": [
+          "DA_Bloodthirster"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.461538461538462,
+        "count": 13,
+        "delta": 2.0324147501982557,
+        "item_ids": [
+          "DA_Morellonomicon"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 6.777777777777778,
+        "count": 9,
+        "delta": 2.3486540664375717,
+        "item_ids": [
+          "DA_TitansResolve"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.333333333333333,
+        "count": 6,
+        "delta": -0.09579037800687296,
+        "item_ids": [
+          "DA_ThiefsGloves"
+        ],
+        "thin": true
+      },
+      {
+        "avg_place": 4.666666666666667,
+        "count": 3,
+        "delta": 0.23754295532646097,
+        "item_ids": [
+          "DA_NashorsTooth"
+        ],
+        "thin": true
+      }
+    ],
+    "unit_id": "DA_Jhin19"
+  }
+]

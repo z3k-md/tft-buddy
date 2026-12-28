@@ -1,0 +1,54 @@
+# Working with the game
+
+What TFT Buddy reads, shows and sends. A change to any of it is a decision to make on purpose, not in a code review.
+
+TFT Buddy isn't registered with Riot yet.
+
+## It never touches the game
+
+- **No process access.** It never opens the game's process, reads or writes its memory, injects code or hooks its input or graphics. It finds the game by its window's class and title and its program's name in the system's process list, which opens nothing. On a Mac it uses the system's list of windows.
+- **No game files.** It doesn't read or change anything in the game's folder.
+- **No input.** It never sends the game a key or a click, and never acts for the player.
+
+Dev builds open the app's own processes to show their CPU and memory use, and no others.
+
+## What it reads
+
+Frames of the game's window, through Windows Graphics Capture, or ScreenCaptureKit on a Mac: the ways streaming apps use. Only the game's own window is captured. Frames stay in memory.
+
+- **The shop:** the five cards' names, and their traits, which tell the match's Collab group.
+- **The match,** with the [screen reader](reader.md): the round, timer, level, XP, gold, streak, shop, traits and augments, the player's own board and bench, and the player list. Only the player's own board and bench are used, by the plan strip and Snapshot. The rest isn't shown.
+
+Nothing read is saved or uploaded. Dev builds save crops of single parts of the screen on the developer's own machine, to test the reader with.
+
+Units are named by a custom convolutional net, bundled with the app and run on the player's computer.
+
+## What it shows
+
+- **Shop highlights.** A frame around each shop card whose champion is in the player's plan. They follow the shop as it changes. The player picks the champions, before or during the match. The app ranks nothing, suggests nothing and never buys.
+- **2★ boxes.** Clicking one stops the highlights for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
+- **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards.
+- **The planner.** It takes the keyboard while it's open, and gives it back when it closes.
+- **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. They show for what the player opens. Nothing read off the screen picks them.
+- **Plan strip.** A checklist of the champions the player planned, lit once they're on the player's own board or bench, with their stars. It can be turned off in Settings.
+- **Snapshot.** A button that copies the champions on the player's own board into a plan, as the game's own planner does.
+- **Explorer.** Ranks comps for the items and champions the player picks by hand. Nothing read off the screen fills it in.
+
+In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments.
+
+The windows over the game are ordinary windows, not drawn inside it. The highlights let every click through. The hex, the boxes and the strip take clicks but never the keyboard.
+
+The planner shortcut is registered with the operating system, and only while the game or the planner is in front.
+
+## What it sends
+
+Plain downloads, with nothing about the player in them:
+
+| From | What | When |
+| --- | --- | --- |
+| `ddragon.leagueoflegends.com` | Champion, trait and item icons | Once each |
+| `data.metatft.com` | The game's tooltip text | At start and every six hours |
+| `tftbuddy-catalog.zee.md` | Set data, stats and ranked boards | At start; stats hourly |
+| `tftbuddy.zee.md` and GitHub | Updates | At start and hourly |
+
+The stats server can be changed or turned off in Settings. Plans never leave the computer.

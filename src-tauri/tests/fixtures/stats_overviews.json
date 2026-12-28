@@ -1,0 +1,25 @@
+[
+  { "status": { "kind": "off" }, "fetched_ms": null, "pack": null },
+  { "status": { "kind": "loading" }, "fetched_ms": null, "pack": null },
+  {
+    "status": { "kind": "ready" },
+    "fetched_ms": 1798000000000,
+    "pack": {
+      "set": 19,
+      "patch": "19.2",
+      "platform": "na1",
+      "lobby_floor_score": 2000,
+      "sampled_boards": 215224,
+      "comps": [],
+      "items": ["DA_InfinityEdge"],
+      "emblems": [],
+      "explorer_boards": "comps-1.bin"
+    }
+  },
+  {
+    "status": { "kind": "error", "message": "the server answered 500" },
+    "fetched_ms": null,
+    "pack": null
+  },
+  { "status": { "kind": "other_set", "set": 20 }, "fetched_ms": null, "pack": null }
+]

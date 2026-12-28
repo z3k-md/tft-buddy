@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TFT Buddy",
+  "identifier": "md.zee.tftbuddy",
+  "build": {
+    "beforeDevCommand": "bun run vite",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "bun run vite build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: https://ddragon.leagueoflegends.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'",
+      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: https://ddragon.leagueoflegends.com; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost ws://localhost:1430; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'",
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ],
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$APPCACHE/art/**"
+        ]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "resources": {
+      "../data/gamedata.json": "data/gamedata.json"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "z3k-md",
+    "copyright": "© 2026 z3k-md",
+    "category": "Utility",
+    "shortDescription": "The team planner over TFT",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://tftbuddy.zee.md/update/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE5OUZCNTlBNURDODczNUUKUldSZWM4aGRtcldmcVdoUnRWZ0NjWm9PTURYSzNvRENleTFJRWJ1YlpIM21SMDdNdVNPRllvRXIK",
+      "windows": {
+        "installMode": "quiet"
+      },
+      "requireSignedVersion": true
+    }
+  }
+}

@@ -1,0 +1,68 @@
+// The planner's hover tooltips, one at a time, as the game shows them: a trait's (its text, tiers
+// and champions) and a champion's (role, traits, unlock, preferred items). Anything that names a trait or a
+// champion calls `tips.enter` on hover and `tips.leave` after; TipLayer.vue draws the open one.
+// A tooltip opens after a short rest, moves at once from one anchor to the next, and stays open
+// while the pointer crosses into it, so its champions can be clicked.
+import { shallowRef } from 'vue';
+import { clientRect } from './zoom';
+
+export type TipTarget =
+  /** `emblem`: the item id of the emblem hovered, for its recipe over the trait's text. */
+  | { kind: 'trait'; id: string; emblem?: string }
+  /** `build`: with the items it does best with (a champion on the board or in
+   * the roster). */
+  | { kind: 'unit'; id: string; build?: boolean };
+
+export interface OpenTip {
+  target: TipTarget;
+  /** The anchor's client rect when it opened. */
+  rect: DOMRect;
+}
+
+/** The rest before a tooltip first opens, and the grace before one closes. */
+const SHOW_MS = 300;
+const HIDE_MS = 160;
+
+const open = shallowRef<OpenTip | null>(null);
+let showTimer: ReturnType<typeof setTimeout> | undefined;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearTimers() {
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+}
+
+export const tips = {
+  open,
+  /**
+   * The pointer came onto an anchor: open its tooltip (at once when one is already open). With
+   * `grace`, an open tooltip waits out the close grace first, so the pointer can still reach it
+   * across the new anchor (a trait badge's tooltip, crossing its champion's portrait). With
+   * `beside`, it opens clear of that element's sides, level with the anchor.
+   */
+  enter(target: TipTarget, anchor: Element | null, grace = false, beside?: Element | null) {
+    if (!anchor) return;
+    clearTimers();
+    const show = () => {
+      const a = clientRect(anchor);
+      const b = beside ? clientRect(beside) : a;
+      open.value = { target, rect: new DOMRect(b.x, a.y, b.width, a.height) };
+    };
+    if (open.value && grace) hideTimer = setTimeout(show, HIDE_MS);
+    else if (open.value) show();
+    else showTimer = setTimeout(show, SHOW_MS);
+  },
+  /** The pointer left an anchor or the tooltip: close unless it comes back soon. */
+  leave() {
+    clearTimers();
+    if (open.value) hideTimer = setTimeout(() => (open.value = null), HIDE_MS);
+  },
+  /** The pointer is over the tooltip itself. */
+  hold() {
+    clearTimeout(hideTimer);
+  },
+  close() {
+    clearTimers();
+    open.value = null;
+  },
+};

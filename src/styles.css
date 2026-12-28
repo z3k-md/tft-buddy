@@ -1,0 +1,315 @@
+:root {
+  color-scheme: dark;
+  /* The game client's look: navy slate under hextech gold, cream text. */
+  --bg: #0c1118;
+  --panel: #131923;
+  --panel-2: #19202b;
+  --panel-3: #1f2733;
+  --border: #2c3340;
+  --text: #f0e6d2;
+  --muted: #a09b8c;
+  --faint: #6b6a63;
+  --accent: #c8aa6e;
+  --accent-dim: rgba(200, 170, 110, 0.14);
+  /* Dark ink for text and glyphs drawn on a gold fill. */
+  --accent-ink: #1a1408;
+  /* A champion on the team, in the roster: a colour no unit cost uses, and its ink. */
+  --picked: #1fe5e5;
+  --picked-ink: #04191c;
+  --gold-bright: #f0d590;
+  --gold-dark: #785a28;
+  /* Hairline gold for frames and dividers. */
+  --gold-line: rgba(200, 170, 110, 0.32);
+  --display: 'Cinzel', 'Palatino Linotype', Georgia, serif;
+  /* Text sizes, by role: micro for labels drawn on art (pips, key numbers), caption for meta and
+     hints, small for controls and secondary text, body for names and the text read most, title
+     for headings. */
+  --fs-micro: 10px;
+  --fs-caption: 12.5px;
+  --fs-small: 14px;
+  --fs-body: 15.5px;
+  --fs-title: 17px;
+  /* Control heights: buttons, switches and segmented bars. */
+  --ctl: 34px;
+  --ctl-lg: 36px;
+  --mid: #fbbf24;
+  --low: #f87171;
+  --radius: 2px;
+  /* A champion the set locks until a condition is met in the match. */
+  --unlock: #f0a35e;
+  /* A comp's numbers, from well below an average player's to well above (stats.ts `grade`). */
+  --worst: #f87171;
+  --worse: #fb9d5b;
+  --par: #f3d25c;
+  --better: #a8d65c;
+  --best: #3fca7c;
+  /* Unit costs and trait tiers, the colours TFT players know them by. */
+  --cost-1: #a3acb7;
+  --cost-2: #3fca7c;
+  --cost-3: #4b9bff;
+  --cost-4: #c46cf0;
+  --cost-5: #f5b93a;
+  /* 7-costs are prismatic, as in the game: --cost-7 where one flat colour will do, and the
+     rainbow rim (background: var(--prismatic); animation: var(--prism-motion)) on cards and hexes. */
+  --cost-7: #8f7cff;
+  --prismatic: conic-gradient(
+    from var(--prism-angle),
+    #fff1cf,
+    #ff9bd6 60deg,
+    #a97cff 120deg,
+    #5181ff 180deg,
+    #2fe3cc 240deg,
+    #1fd994 275deg,
+    #d9f7c4 320deg,
+    #fff1cf
+  );
+  /* A pointy-top hex, as a clip-path. */
+  --hex-clip: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  /* Riot's trait styles: 1 bronze, 2 silver, 3 unique, 4 gold, 5 prismatic. */
+  --trait-1: #a86f42;
+  --trait-2: #8796a6;
+  --trait-3: #e0873a;
+  --trait-4: #d4a531;
+  --trait-5: linear-gradient(135deg, #f7a8d8, #a7c4ff 45%, #9cf2d4);
+  /* A trait whose membership depends on the lobby: TraitList's LOBBY tag. */
+  --coach: #c4b5fd;
+  --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* The overlay and planner windows are transparent everywhere they draw nothing. */
+html.overlay,
+html.overlay body,
+html.overlay #app {
+  background: transparent;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: linear-gradient(180deg, var(--panel-3), var(--panel-2));
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--gold-dark);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+input[type='number'] {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 4px 8px;
+  width: 84px;
+  font-family: var(--mono);
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+h2 {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--gold-dark) 70%, var(--panel-3));
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+
+/* The prismatic rim of a 7-cost champion: its colours turn slowly round the frame. */
+@property --prism-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: -30deg;
+}
+
+@keyframes prism-turn {
+  to {
+    --prism-angle: 330deg;
+  }
+}
+
+:root {
+  --prism-motion: prism-turn 7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --prism-motion: none;
+  }
+}
+
+/* A champion's hex portrait: a frame in its cost colour (--c; prismatic for 7-costs) and the
+   art inset in it. Each user clips both to its hex. */
+.hex-frame {
+  inset: 0;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 100%, white 25%), var(--c));
+}
+
+.prismatic .hex-frame {
+  background: var(--prismatic);
+  animation: var(--prism-motion);
+}
+
+.hex-face {
+  inset: 2.5px;
+  background: #0b1017;
+  overflow: hidden;
+}
+
+.hex-face .art {
+  transform: scale(1.12);
+}
+
+/* The game's hextech button: a gold rim round a navy face, two corners cut as the search box's
+   are, and a gold glyph that brightens on hover. Every icon button in the panel is one: Close,
+   the board's tools, the header's. A clip would cut a CSS border off at the corners, so the rim
+   is the button's own background and the face (::before) sits 1.5px in, cut the same. */
+button.tool {
+  --cut: 7px;
+  --rim: linear-gradient(180deg, var(--accent), var(--gold-dark));
+  --face: linear-gradient(180deg, #1e2631, #0e131a);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--ctl);
+  height: var(--ctl);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--rim);
+  color: var(--accent);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  transition: color 80ms;
+}
+
+/* A 45° cut moves 0.41px along each edge for every 1px in. */
+button.tool::before {
+  --in: calc(var(--cut) - 0.6px);
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  background: var(--face);
+  clip-path: polygon(
+    var(--in) 0,
+    100% 0,
+    100% calc(100% - var(--in)),
+    calc(100% - var(--in)) 100%,
+    0 100%,
+    0 var(--in)
+  );
+}
+
+button.tool > * {
+  position: relative;
+}
+
+button.tool svg {
+  width: 20px;
+  height: 20px;
+}
+
+button.tool:hover:not(:disabled),
+button.tool.on {
+  --rim: linear-gradient(180deg, var(--gold-bright), var(--accent));
+  --face: linear-gradient(180deg, #2a3442, #141b24);
+  color: var(--gold-bright);
+}
+
+/* The clip hides an outline: focus brightens the rim instead. */
+button.tool:focus-visible {
+  outline: none;
+  --rim: var(--gold-bright);
+}
+
+/* stats.ts `grade`. */
+.worst {
+  color: var(--worst);
+}
+.worse {
+  color: var(--worse);
+}
+.par {
+  color: var(--par);
+}
+.better {
+  color: var(--better);
+}
+.best {
+  color: var(--best);
+}

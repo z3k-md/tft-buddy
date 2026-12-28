@@ -1,0 +1,7285 @@
+{
+  "set": 19,
+  "release": "rls-19.2.0.6144448.Set19.Shipping.pbe",
+  "source": "metatft",
+  "fetched_ms": 1797879603264,
+  "roles": {
+    "DA_MysticalInstrumentRole": "Instrument",
+    "DA_Role_AttackAssassin": "Attack Assassin",
+    "DA_Role_AttackCaster": "Attack Caster",
+    "DA_Role_AttackFighter": "Attack Fighter",
+    "DA_Role_AttackMarksman": "Attack Marksman",
+    "DA_Role_AttackSpecialist": "Attack Specialist",
+    "DA_Role_AttackSpecialist_Ammo": "Attack Specialist",
+    "DA_Role_AttackSpecialist_Rage": "Attack Specialist",
+    "DA_Role_AttackSpecialist_Time": "Attack Specialist",
+    "DA_Role_AttackTank": "Attack Tank",
+    "DA_Role_AttackTank_Manaless": "Attack Tank",
+    "DA_Role_HybridAssassin": "Hybrid Assassin",
+    "DA_Role_HybridCaster": "Hybrid Caster",
+    "DA_Role_HybridFighter": "Hybrid Fighter",
+    "DA_Role_HybridMarksman": "Hybrid Marksman",
+    "DA_Role_HybridSpecialist": "Hybrid Specialist",
+    "DA_Role_HybridSpecialist_Ammo": "Hybrid Specialist",
+    "DA_Role_HybridSpecialist_Rage": "Hybrid Specialist",
+    "DA_Role_HybridSpecialist_Time": "Hybrid Specialist",
+    "DA_Role_HybridTank": "Hybrid Tank",
+    "DA_Role_MagicAssassin": "Magic Assassin",
+    "DA_Role_MagicCaster": "Magic Caster",
+    "DA_Role_MagicFighter": "Magic Fighter",
+    "DA_Role_MagicMarksman": "Magic Marksman",
+    "DA_Role_MagicSpecialist": "Magic Specialist",
+    "DA_Role_MagicSpecialist_Ammo": "Magic Specialist",
+    "DA_Role_MagicSpecialist_Rage": "Magic Specialist",
+    "DA_Role_MagicSpecialist_Time": "Magic Specialist",
+    "DA_Role_MagicTank": "Magic Tank",
+    "DA_Role_MagicTank_Manaless": "Magic Tank"
+  },
+  "traits": [
+    {
+      "id": "DA_Akali_TrueDamage19_UniqueTrait",
+      "name": "Freestyle",
+      "desc": "Akali gains a different passive on each side of the True Damage record. A-Side prints gold. B-Side restores player health.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {}
+    },
+    {
+      "id": "DA_Alistar19_UniqueTrait",
+      "name": "Country",
+      "desc": "Combat start: If your strongest Alistar has over <TFTCurveTable row=\"Country_HealthThreshold\"/> bonus Health, he gains <TFTCurveTable row=\"Country_Durability\" format=\"p\"/> Durability.\r\n\r\n<Rules>Current:</> <TFTAttribute style=\"rules\" attributeID=\"TFTTraitAttributes.Stack7\"/> <Rules>Bonus</> <img id=\"Icon.Health\"/>",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            60.0
+          ],
+          [
+            2.0,
+            90.0
+          ],
+          [
+            3.0,
+            135.0
+          ],
+          [
+            4.0,
+            180.0
+          ]
+        ],
+        "Country_Durability": [
+          [
+            1.0,
+            0.15
+          ],
+          [
+            4.0,
+            0.15
+          ]
+        ],
+        "Country_HealthThreshold": [
+          [
+            1.0,
+            450.0
+          ],
+          [
+            4.0,
+            450.0
+          ]
+        ],
+        "Damage": [
+          [
+            1.0,
+            100.0
+          ],
+          [
+            2.0,
+            150.0
+          ],
+          [
+            3.0,
+            2500.0
+          ],
+          [
+            4.0,
+            1500.0
+          ]
+        ],
+        "HealAP": [
+          [
+            1.0,
+            285.0
+          ],
+          [
+            2.0,
+            320.0
+          ],
+          [
+            3.0,
+            2000.0
+          ],
+          [
+            4.0,
+            3000.0
+          ]
+        ],
+        "HealingIncreaseBasedOnMissingHealthMax": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "HexRange": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "StunDuration": [
+          [
+            1.0,
+            1.5
+          ],
+          [
+            2.0,
+            1.75
+          ],
+          [
+            3.0,
+            8.0
+          ],
+          [
+            4.0,
+            8.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Amumu19_UniqueTrait",
+      "name": "Emo",
+      "desc": "Amumu gains <TFTCurveTable row=\"BonusArmorMR\" column=\"1\"/>/<TFTCurveTable row=\"BonusArmorMR\" column=\"2\"/>/<TFTCurveTable row=\"BonusArmorMR\" column=\"3\"/> Armor and Magic Resist if he starts combat with no adjacent allies.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AOEHexRange": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            50.0
+          ],
+          [
+            2.0,
+            75.0
+          ],
+          [
+            3.0,
+            112.5
+          ],
+          [
+            4.0,
+            150.0
+          ]
+        ],
+        "BonusArmorMR": [
+          [
+            1.0,
+            25.0
+          ],
+          [
+            2.0,
+            40.0
+          ],
+          [
+            3.0,
+            55.0
+          ],
+          [
+            4.0,
+            80.0
+          ]
+        ],
+        "HealAP": [
+          [
+            1.0,
+            450.0
+          ],
+          [
+            2.0,
+            575.0
+          ],
+          [
+            3.0,
+            725.0
+          ],
+          [
+            4.0,
+            850.0
+          ]
+        ],
+        "NoAlliesWithinHexRangeTOOLTIPONLY": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "NumTargets": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "SpellDamageAP": [
+          [
+            1.0,
+            100.0
+          ],
+          [
+            2.0,
+            150.0
+          ],
+          [
+            3.0,
+            240.0
+          ],
+          [
+            4.0,
+            410.0
+          ]
+        ],
+        "StunDuration": [
+          [
+            1.0,
+            1.25
+          ],
+          [
+            2.0,
+            1.5
+          ],
+          [
+            3.0,
+            1.75
+          ],
+          [
+            4.0,
+            1.75
+          ]
+        ],
+        "TossHexRange": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_BaronNashor19_UniqueTrait",
+      "name": "One Monster Band",
+      "desc": "Baron Nashor takes up 2 team slots and is unstoppable. \r\n\r\nAfter the first time Baron Nashor casts, he envelops the board in song, stealing <TFTCurveTable row=\"UniqueTrait_StatSteal\" format=\"p\"/> Attack Damage, Ability Power, Attack Speed, and Critical Strike Chance from all enemies.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ADDamage": [
+          [
+            1.0,
+            550.0
+          ],
+          [
+            2.0,
+            825.0
+          ],
+          [
+            3.0,
+            2475.0
+          ],
+          [
+            4.0,
+            2475.0
+          ]
+        ],
+        "ADDamagePerSummonAttack": [
+          [
+            1.0,
+            35.0
+          ],
+          [
+            2.0,
+            55.0
+          ],
+          [
+            3.0,
+            250.0
+          ],
+          [
+            4.0,
+            250.0
+          ]
+        ],
+        "APDamage": [
+          [
+            1.0,
+            650.0
+          ],
+          [
+            2.0,
+            1000.0
+          ],
+          [
+            3.0,
+            3000.0
+          ],
+          [
+            4.0,
+            3000.0
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            140.0
+          ],
+          [
+            2.0,
+            210.0
+          ],
+          [
+            3.0,
+            315.0
+          ],
+          [
+            4.0,
+            535.5
+          ]
+        ],
+        "BenchPercentScaleDecrease": [
+          [
+            1.0,
+            0.9
+          ],
+          [
+            4.0,
+            0.9
+          ]
+        ],
+        "KnockupDuration": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "NumAttacksPerSummon": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "NumEnemiesToTarget": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "UniqueTrait_StatSteal": [
+          [
+            1.0,
+            0.05
+          ],
+          [
+            3.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_DrMundo19_UniqueTrait",
+      "name": "Record Mogul",
+      "desc": "Gain a Record Contract now and every <TFTCurveTable row=\"NumRounds\"/> rounds. Contracted champions gain <TFTCurveTable row=\"HeadlinerDA\" format=\"percent\"/> Damage Amp and their kills grant Dr. Mundo <TFTCurveTable row=\"PermanentHealth\"/> permanent Health. \r\n\r\n<rules>Total Health:</> <TFTAttribute style=\"rules\" attributeId=\"TFTCalculationAttributes.GenericCalc1\"/><rules></>\r\n<rules>Next Contract:</> <TFTAttribute style=\"rules\" attributeId=\"TFTTraitAttributes.Stack2\"/><rules>/</><TFTCurveTable style=\"rules\" row=\"NumRounds\"/>\r\n\r\n<Rules>The Record Contract is returned when the Recording Artist is sold or benched.</>",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "BaseNumContracts": [
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "HeadlinerDA": [
+          [
+            1.0,
+            0.05
+          ]
+        ],
+        "NumRounds": [
+          [
+            1.0,
+            4.0
+          ]
+        ],
+        "PermanentHealth": [
+          [
+            1.0,
+            25.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Garen19_UniqueTrait",
+      "name": "Synthwave",
+      "desc": "At <TFTCurveTable row=\"UniqueTrait_HealthThreshold\" format=\"p\"/> Health, gain Shield for <TFTCurveTable row=\"UniqueTrait_ShieldDuration\"/> seconds equal to <TFTCurveTable row=\"UniqueTrait_PercentHealShieldRepeat\" format=\"p\"/> of Healing and Shielding received this combat.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "<TFTConditionalStyle attributeId=\"TFTTraitAttributes.Stack2\" value=\"0\" activeStyle=\"hide\"><rules>Shield Gained Last Combat: </><TFTAttribute attributeID=\"TFTTraitAttributes.Stack2\" style=\"rules\"/></>",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            60.0
+          ],
+          [
+            2.0,
+            90.0
+          ],
+          [
+            3.0,
+            135.0
+          ],
+          [
+            4.0,
+            180.0
+          ]
+        ],
+        "Damage": [
+          [
+            1.0,
+            70.0
+          ],
+          [
+            2.0,
+            105.0
+          ],
+          [
+            3.0,
+            1500.0
+          ],
+          [
+            4.0,
+            2000.0
+          ]
+        ],
+        "HealAP": [
+          [
+            1.0,
+            375.0
+          ],
+          [
+            2.0,
+            435.0
+          ],
+          [
+            3.0,
+            1500.0
+          ],
+          [
+            4.0,
+            2000.0
+          ]
+        ],
+        "HealOverSeconds": [
+          [
+            1.0,
+            0.9
+          ],
+          [
+            4.0,
+            0.9
+          ]
+        ],
+        "HealPercentHealth": [
+          [
+            1.0,
+            0.12
+          ],
+          [
+            4.0,
+            0.12
+          ]
+        ],
+        "HexRange": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            4.0,
+            10.0
+          ]
+        ],
+        "PercentHealUpFront": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ],
+        "UniqueTrait_HealthThreshold": [
+          [
+            1.0,
+            0.35
+          ],
+          [
+            4.0,
+            0.35
+          ]
+        ],
+        "UniqueTrait_PercentHealShieldRepeat": [
+          [
+            1.0,
+            0.4
+          ],
+          [
+            4.0,
+            0.4
+          ]
+        ],
+        "UniqueTrait_ShieldDuration": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "WeakenDuration": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "WeakenPercent": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            4.0,
+            10.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Gwen19_UniqueTrait",
+      "name": "Melodic Heart",
+      "desc": "For the first <TFTCurveTable row=\"UniqueTraitSeconds\"/> seconds of combat, your strongest Gwen is surrounded by Mist and cannot be targeted by attacks. Allies gain <TFTCurveTable row=\"UniqueTraitDR\" format=\"percent\"/> Durability while within the Mist.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            2.0,
+            15.0
+          ],
+          [
+            3.0,
+            22.5
+          ],
+          [
+            4.0,
+            30.0
+          ]
+        ],
+        "BonusAutoDamageAP": [
+          [
+            1.0,
+            60.0
+          ],
+          [
+            2.0,
+            90.0
+          ],
+          [
+            3.0,
+            1000.0
+          ],
+          [
+            4.0,
+            9999.0
+          ]
+        ],
+        "BonusConeDamageAP": [
+          [
+            1.0,
+            22.0
+          ],
+          [
+            2.0,
+            35.0
+          ],
+          [
+            3.0,
+            500.0
+          ],
+          [
+            4.0,
+            9999.0
+          ]
+        ],
+        "ConeOnHitEffectiveness": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ],
+        "RecastEffectiveness": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "RefundManaAmount": [
+          [
+            1.0,
+            50.0
+          ],
+          [
+            3.0,
+            200.0
+          ],
+          [
+            4.0,
+            200.0
+          ]
+        ],
+        "RefundManaNumEnemies": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "RowDamageAP": [
+          [
+            1.0,
+            90.0
+          ],
+          [
+            2.0,
+            135.0
+          ],
+          [
+            3.0,
+            4000.0
+          ],
+          [
+            4.0,
+            99999.0
+          ]
+        ],
+        "SplitDamageAP": [
+          [
+            1.0,
+            870.0
+          ],
+          [
+            2.0,
+            1375.0
+          ],
+          [
+            3.0,
+            8000.0
+          ],
+          [
+            4.0,
+            99999.0
+          ]
+        ],
+        "UniqueTraitDR": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ],
+        "UniqueTraitHexRange": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "UniqueTraitSeconds": [
+          [
+            1.0,
+            12.0
+          ],
+          [
+            4.0,
+            12.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Janna19_UniqueTrait",
+      "name": "Windblessed",
+      "desc": "Combat Start: Your strongest Janna releases a tornado that travels forward, knocking up enemies in its path for <TFTCurveTable row=\"UniqueKnockupDuration\" column=\"1\"/>/<TFTCurveTable row=\"UniqueKnockupDuration\" column=\"2\"/>/<TFTCurveTable row=\"UniqueKnockupDuration\" column=\"3\"/> seconds.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            35.0
+          ],
+          [
+            2.0,
+            52.5
+          ],
+          [
+            3.0,
+            78.75
+          ],
+          [
+            4.0,
+            105.0
+          ]
+        ],
+        "MissileDamageAP": [
+          [
+            1.0,
+            155.0
+          ],
+          [
+            2.0,
+            250.0
+          ],
+          [
+            3.0,
+            9999.0
+          ],
+          [
+            4.0,
+            20000.0
+          ]
+        ],
+        "MissileHexRange": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "NumCastsForStorm": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "NumMissiles": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "StormDamageAP": [
+          [
+            1.0,
+            1950.0
+          ],
+          [
+            2.0,
+            3000.0
+          ],
+          [
+            3.0,
+            9000.0
+          ],
+          [
+            4.0,
+            9000.0
+          ]
+        ],
+        "StormDuration": [
+          [
+            1.0,
+            45.0
+          ],
+          [
+            4.0,
+            45.0
+          ]
+        ],
+        "StormTickRate": [
+          [
+            1.0,
+            0.5
+          ],
+          [
+            4.0,
+            0.5
+          ]
+        ],
+        "UniqueKnockupDuration": [
+          [
+            1.0,
+            1.25
+          ],
+          [
+            2.0,
+            1.75
+          ],
+          [
+            3.0,
+            99.0
+          ],
+          [
+            4.0,
+            99.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Malzahar19_UniqueTrait",
+      "name": "Composer",
+      "desc": "Mystical Instruments can appear in your Shop. There is one of each rarity. \r\n\r\nFor each one you have, your team gains <TFTCurveTable row=\"UniqueTrait_APPerInstrument\" format=\"percent\"/> Ability Power. Malzahar gains double.\r\n\r\nIf he has dealt <TFTCurveTable row=\"UniqueTrait_DamageDealt_TOOLTIPONLYEDITUNLOCKCONDITION\"/> damage and you have all 5 instruments, Malzahar writes his masterpiece, unlocking Baron Nashor.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "<Rules>Team Bonus:</> <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\" style=\"rules\" format=\"percent\"/> <img id=\"Icon.AP\"/>\r\n<Rules>Damage Dealt:</> <TFTAttribute attributeID=\"TFTTraitAttributes.Stack3\" style=\"rules\"/>",
+      "curves": {
+        "AOEHexRange": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            35.0
+          ],
+          [
+            2.0,
+            52.5
+          ],
+          [
+            3.0,
+            78.75
+          ],
+          [
+            4.0,
+            105.0
+          ]
+        ],
+        "DamageAP": [
+          [
+            1.0,
+            275.0
+          ],
+          [
+            2.0,
+            415.0
+          ],
+          [
+            3.0,
+            660.0
+          ],
+          [
+            4.0,
+            1122.0
+          ]
+        ],
+        "DamageOverSecondsDONTCHANGE": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "PrimaryTickRate": [
+          [
+            1.0,
+            0.25
+          ],
+          [
+            4.0,
+            0.25
+          ]
+        ],
+        "SecondaryDamageAP": [
+          [
+            1.0,
+            36.0
+          ],
+          [
+            2.0,
+            54.0
+          ],
+          [
+            3.0,
+            86.0
+          ],
+          [
+            4.0,
+            153.0
+          ]
+        ],
+        "ShredDuration": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "ShredPercent": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            4.0,
+            30.0
+          ]
+        ],
+        "UniqueTrait_APPerInstrument": [
+          [
+            1.0,
+            0.03
+          ],
+          [
+            4.0,
+            0.03
+          ]
+        ],
+        "UniqueTrait_DamageDealt_TOOLTIPONLYEDITUNLOCKCONDITION": [
+          [
+            1.0,
+            60000.0
+          ],
+          [
+            4.0,
+            60000.0
+          ]
+        ],
+        "UniqueTrait_GLP_NumInstruments": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "UniqueTrait_GLP_NumShops": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            4.0,
+            10.0
+          ]
+        ],
+        "UniqueTrait_MalzaharBonusAPPercent": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_MissFortune19_UniqueTrait",
+      "name": "8-Bit",
+      "desc": "Keep score of your team's damage dealt, with Miss Fortune’s damage contributing triple. When you beat a high score, get a prize.\r\n\r\nCurrent Score: <TFTAttribute attributeID=\"TFTTraitAttributes.Stack\"/>\r\n{Set19.Unit.MissFortune.Tooltip.NextBreakpoint}\r\n\r\n<colorStat>High Scores:</>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre1} <TFTCurveTable row=\"BreakpointToPoints\" column=\"1\"{Set19.Unit.MissFortune.Tooltip.Dim1}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre2} <TFTCurveTable row=\"BreakpointToPoints\" column=\"2\"{Set19.Unit.MissFortune.Tooltip.Dim2}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre3} <TFTCurveTable row=\"BreakpointToPoints\" column=\"3\"{Set19.Unit.MissFortune.Tooltip.Dim3}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre4} <TFTCurveTable row=\"BreakpointToPoints\" column=\"4\"{Set19.Unit.MissFortune.Tooltip.Dim4}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre5} <TFTCurveTable row=\"BreakpointToPoints\" column=\"5\"{Set19.Unit.MissFortune.Tooltip.Dim5}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre6} <TFTCurveTable row=\"BreakpointToPoints\" column=\"6\"{Set19.Unit.MissFortune.Tooltip.Dim6}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre7} <TFTCurveTable row=\"BreakpointToPoints\" column=\"7\"{Set19.Unit.MissFortune.Tooltip.Dim7}/>\r\n{Set19.Unit.MissFortune.Tooltip.DimPre8} <TFTCurveTable row=\"BreakpointToPoints\" column=\"8\"{Set19.Unit.MissFortune.Tooltip.Dim8}/>",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "8BitMissFortuneBonusScoreMultiplier": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            85.0
+          ],
+          [
+            2.0,
+            127.5
+          ],
+          [
+            3.0,
+            190.0
+          ],
+          [
+            4.0,
+            250.0
+          ]
+        ],
+        "BreakpointToPoints": [
+          [
+            1.0,
+            50000.0
+          ],
+          [
+            2.0,
+            80000.0
+          ],
+          [
+            3.0,
+            125000.0
+          ],
+          [
+            4.0,
+            175000.0
+          ],
+          [
+            5.0,
+            275000.0
+          ],
+          [
+            6.0,
+            500000.0
+          ],
+          [
+            7.0,
+            700000.0
+          ],
+          [
+            8.0,
+            1000000.0
+          ]
+        ],
+        "DamageAmountMagic": [
+          [
+            1.0,
+            15.0
+          ],
+          [
+            2.0,
+            25.0
+          ],
+          [
+            3.0,
+            908.0
+          ],
+          [
+            4.0,
+            908.0
+          ]
+        ],
+        "DamageAmountPhysical": [
+          [
+            1.0,
+            150.0
+          ],
+          [
+            2.0,
+            225.0
+          ],
+          [
+            3.0,
+            1337.0
+          ],
+          [
+            4.0,
+            9999.0
+          ]
+        ],
+        "DamageReductionPerHit": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ],
+        "MinimumDamagePercent": [
+          [
+            1.0,
+            0.2
+          ],
+          [
+            4.0,
+            0.2
+          ]
+        ],
+        "PinballAimbotMaxAngleCheck": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            4.0,
+            30.0
+          ]
+        ],
+        "PinballBounceRandomAngleAmount": [
+          [
+            1.0,
+            25.0
+          ],
+          [
+            4.0,
+            25.0
+          ]
+        ],
+        "ProjectileHitNumBeforeExpire": [
+          [
+            1.0,
+            12.0
+          ],
+          [
+            4.0,
+            12.0
+          ]
+        ],
+        "ProjectileSpeedBase": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "ProjectileSpeedIncrease": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "ProjectileSpeedMax": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Nidalee19_UniqueTrait",
+      "name": "Mariachi",
+      "desc": "When Nidalee casts her Ability while above <TFTCurveTable row=\"HealthThresholdCougar\" column=\"1\" format=\"percent\"/> Health, she transforms into Cougar Form and casts Pounce Party. Otherwise, she casts Dance of Life. \r\n\r\nWhenever she drops below <TFTCurveTable row=\"HealthThresholdHuman\" column=\"1\" format=\"percent\"/> Health, she leaps away and transforms back to Human form.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "3Star5CostMaxHealthRegen": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.2
+          ],
+          [
+            4.0,
+            0.2
+          ]
+        ],
+        "AOEHexRange": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            50.0
+          ],
+          [
+            2.0,
+            75.0
+          ],
+          [
+            3.0,
+            112.5
+          ],
+          [
+            4.0,
+            150.0
+          ]
+        ],
+        "CougarManaReduction": [
+          [
+            1.0,
+            15.0
+          ],
+          [
+            4.0,
+            15.0
+          ]
+        ],
+        "ExtraDamagePercentPerPounce": [
+          [
+            1.0,
+            0.4
+          ],
+          [
+            3.0,
+            0.75
+          ],
+          [
+            4.0,
+            0.75
+          ]
+        ],
+        "FlowerDamageAP": [
+          [
+            1.0,
+            80.0
+          ],
+          [
+            2.0,
+            120.0
+          ],
+          [
+            3.0,
+            500.0
+          ],
+          [
+            4.0,
+            850.0
+          ]
+        ],
+        "HealAP": [
+          [
+            1.0,
+            350.0
+          ],
+          [
+            2.0,
+            525.0
+          ],
+          [
+            3.0,
+            2000.0
+          ],
+          [
+            4.0,
+            5100.0
+          ]
+        ],
+        "HealPercentWeaken": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HealthThresholdCougar": [
+          [
+            1.0,
+            0.75
+          ],
+          [
+            4.0,
+            0.75
+          ]
+        ],
+        "HealthThresholdHuman": [
+          [
+            1.0,
+            0.5
+          ],
+          [
+            4.0,
+            0.5
+          ]
+        ],
+        "NumFlowers": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "NumPounces": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            99.0
+          ],
+          [
+            4.0,
+            99.0
+          ]
+        ],
+        "PounceDamageAP": [
+          [
+            1.0,
+            150.0
+          ],
+          [
+            2.0,
+            225.0
+          ],
+          [
+            3.0,
+            4000.0
+          ],
+          [
+            4.0,
+            4000.0
+          ]
+        ],
+        "PounceSearchRadius": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "SpearDamageAP": [
+          [
+            1.0,
+            360.0
+          ],
+          [
+            2.0,
+            540.0
+          ],
+          [
+            3.0,
+            8000.0
+          ],
+          [
+            4.0,
+            9999.0
+          ]
+        ],
+        "UniqueCougarDA": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "UniqueHumanDurability": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "WeakenDuration": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "WeakenLevel": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Nunu19_UniqueTrait",
+      "name": "Disco",
+      "desc": "Your team heals for <TFTCurveTable row=\"PercentHealthPerSecond\" format=\"percent\"/> max Health per second. \r\n\r\nEnter Disco Fever after casting <TFTCurveTable row=\"CastRequirement\"/> times, granting your team <TFTCurveTable row=\"PercentAttackSpeed\" format=\"percent\"/> Attack Speed.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "CastRequirement": [
+          [
+            0.0,
+            5.0
+          ],
+          [
+            1.0,
+            5.0
+          ]
+        ],
+        "PercentAttackSpeed": [
+          [
+            0.0,
+            1.25
+          ],
+          [
+            1.0,
+            1.25
+          ]
+        ],
+        "PercentHealthPerSecond": [
+          [
+            0.0,
+            0.008
+          ],
+          [
+            1.0,
+            0.008
+          ]
+        ],
+        "PercentHealthTickRate": [
+          [
+            0.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Rakan19_UniqueTrait",
+      "name": "Boy Band",
+      "desc": "Rakan is accompanied by <TFTCurveTable row=\"NumClones\"/> placeable clones that have <TFTCurveTable row=\"CloneHealthMulitiplier\" format=\"p\"/> of his max Health, deal <TFTCurveTable row=\"CloneDamageMultiplier\" format=\"p\"/> damage, and copy his completed, Radiant, and Emblem items.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            60.0
+          ],
+          [
+            2.0,
+            90.0
+          ],
+          [
+            3.0,
+            135.0
+          ],
+          [
+            4.0,
+            180.0
+          ]
+        ],
+        "CloneDamageMultiplier": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ],
+        "CloneHealthMulitiplier": [
+          [
+            1.0,
+            0.5
+          ],
+          [
+            4.0,
+            0.5
+          ]
+        ],
+        "Damage": [
+          [
+            1.0,
+            70.0
+          ],
+          [
+            2.0,
+            105.0
+          ],
+          [
+            3.0,
+            1500.0
+          ],
+          [
+            4.0,
+            2000.0
+          ]
+        ],
+        "HealAP": [
+          [
+            1.0,
+            375.0
+          ],
+          [
+            2.0,
+            435.0
+          ],
+          [
+            3.0,
+            1500.0
+          ],
+          [
+            4.0,
+            2000.0
+          ]
+        ],
+        "HealOverSeconds": [
+          [
+            1.0,
+            0.9
+          ],
+          [
+            4.0,
+            0.9
+          ]
+        ],
+        "HealPercentHealth": [
+          [
+            1.0,
+            0.12
+          ],
+          [
+            4.0,
+            0.12
+          ]
+        ],
+        "HexRange": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            4.0,
+            10.0
+          ]
+        ],
+        "NumClones": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            9.0
+          ],
+          [
+            4.0,
+            9.0
+          ]
+        ],
+        "PercentHealUpFront": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ],
+        "UniqueTrait_HealthThreshold": [
+          [
+            1.0,
+            0.35
+          ],
+          [
+            4.0,
+            0.35
+          ]
+        ],
+        "UniqueTrait_PercentHealShieldRepeat": [
+          [
+            1.0,
+            0.4
+          ],
+          [
+            4.0,
+            0.4
+          ]
+        ],
+        "UniqueTrait_ShieldDuration": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "WeakenDuration": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "WeakenPercent": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            4.0,
+            10.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Rell19_UniqueTrait",
+      "name": "Beat Master",
+      "desc": "At <TFTCurveTable row=\"Trait_PercentHealthTransform\" format=\"p\"/> Health, Rell mounts up and fully heals over <TFTCurveTable row=\"Trait_ReviveTime\"/> seconds.\r\n\r\nWhile mounted, her max Mana is reduced by <TFTCurveTable row=\"Trait_MaxManaReduction\"/> and every 3rd attack deals <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\"/>/<TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc2\"/>/<TFTCurveTable row=\"Trait_LineDamagePercentArmorMR_Level3\" format=\"p\"/> of her total Armor and Magic Resist as magic damage in a line. ",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            50.0
+          ],
+          [
+            2.0,
+            75.0
+          ],
+          [
+            3.0,
+            112.5
+          ],
+          [
+            4.0,
+            150.0
+          ]
+        ],
+        "PercentArmorMRSpeakerDamage": [
+          [
+            1.0,
+            0.8
+          ],
+          [
+            2.0,
+            1.2
+          ],
+          [
+            3.0,
+            15.0
+          ],
+          [
+            4.0,
+            15.0
+          ]
+        ],
+        "ShieldAmount": [
+          [
+            1.0,
+            650.0
+          ],
+          [
+            2.0,
+            800.0
+          ],
+          [
+            3.0,
+            2000.0
+          ],
+          [
+            4.0,
+            2000.0
+          ]
+        ],
+        "ShieldDuration": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "SlamDamageMultOfConeDamage": [
+          [
+            1.0,
+            1.8
+          ],
+          [
+            3.0,
+            20.0
+          ],
+          [
+            4.0,
+            20.0
+          ]
+        ],
+        "SlamSingleTargetDamageMultOfConeDamage": [
+          [
+            1.0,
+            1.2
+          ],
+          [
+            3.0,
+            20.0
+          ],
+          [
+            4.0,
+            20.0
+          ]
+        ],
+        "SpeakerAttackSpeed": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "Trait_LineDamagePercentArmorMR_Level1": [
+          [
+            1.0,
+            0.7
+          ],
+          [
+            4.0,
+            0.7
+          ]
+        ],
+        "Trait_LineDamagePercentArmorMR_Level2": [
+          [
+            1.0,
+            1.05
+          ],
+          [
+            4.0,
+            1.05
+          ]
+        ],
+        "Trait_LineDamagePercentArmorMR_Level3": [
+          [
+            1.0,
+            5.0
+          ],
+          [
+            4.0,
+            5.0
+          ]
+        ],
+        "Trait_MaxManaReduction": [
+          [
+            1.0,
+            45.0
+          ],
+          [
+            4.0,
+            45.0
+          ]
+        ],
+        "Trait_PercentHealthTransform": [
+          [
+            1.0,
+            0.5
+          ],
+          [
+            4.0,
+            0.5
+          ]
+        ],
+        "Trait_ReviveTime": [
+          [
+            1.0,
+            1.5
+          ],
+          [
+            4.0,
+            1.5
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.GenericCalc1": [
+          0.7,
+          0.7,
+          0.7,
+          0.7
+        ],
+        "TFTCalculationAttributes.GenericCalc2": [
+          1.05,
+          1.05,
+          1.05,
+          1.05
+        ]
+      }
+    },
+    {
+      "id": "DA_Seraphine19_IndieTrait",
+      "name": "Indie",
+      "desc": "After combat, Seraphine attracts new followers, granting you a random champion. \r\n \r\nWhen you 3-star a champion, she becomes a Rising Star, upgrading her Ability and granting you a special subscriber reward. \r\n\r\nAfter 3-starring <TFTCurveTable row=\"RewardsForSecondUpgrade\" column=\"1\"/> champions, she becomes a Superstar!",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "<rules>Number of 3-stars:</> <TFTAttribute attributeID=\"TFTTraitAttributes.Stack3\" style=\"rules\"/> <img id=\"Icon.3star\"/>",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            2.0,
+            45.0
+          ],
+          [
+            3.0,
+            67.5
+          ],
+          [
+            4.0,
+            90.0
+          ]
+        ],
+        "DamageAP": [
+          [
+            1.0,
+            520.0
+          ],
+          [
+            2.0,
+            780.0
+          ],
+          [
+            3.0,
+            1150.0
+          ],
+          [
+            4.0,
+            1955.0
+          ]
+        ],
+        "ExtraNoteDamageAP": [
+          [
+            1.0,
+            20.0
+          ],
+          [
+            2.0,
+            30.0
+          ],
+          [
+            3.0,
+            45.0
+          ],
+          [
+            4.0,
+            75.0
+          ]
+        ],
+        "HealAmount": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HealRadius": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HighNoteDamageAP": [
+          [
+            1.0,
+            45.0
+          ],
+          [
+            2.0,
+            68.0
+          ],
+          [
+            3.0,
+            100.0
+          ],
+          [
+            4.0,
+            170.0
+          ]
+        ],
+        "PopularityForReward": [
+          [
+            1.0,
+            20.0
+          ],
+          [
+            4.0,
+            20.0
+          ]
+        ],
+        "PopularityPerFreeReroll": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "PopularityPerPaidReroll": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "RewardsForFirstUpgrade": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "RewardsForSecondUpgrade": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "RisingStarExtraNotes": [
+          [
+            1.0,
+            6.0
+          ],
+          [
+            4.0,
+            6.0
+          ]
+        ],
+        "ShieldAmount": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "ShieldDuration": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Seraphine19_RisingStarTrait",
+      "name": "Rising Star",
+      "desc": "After combat, Seraphine attracts new followers, granting you a random champion. \r\n \r\nWhen you 3-star a champion, she becomes a Rising Star, upgrading her Ability and granting you a special subscriber reward. \r\n\r\nAfter 3-starring <TFTCurveTable row=\"RewardsForSecondUpgrade\" column=\"1\"/> champions, she becomes a Superstar!",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "<rules>Number of 3-stars:</> <TFTAttribute attributeID=\"TFTTraitAttributes.Stack3\" style=\"rules\"/> <img id=\"Icon.3star\"/>",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            2.0,
+            45.0
+          ],
+          [
+            3.0,
+            67.5
+          ],
+          [
+            4.0,
+            90.0
+          ]
+        ],
+        "DamageAP": [
+          [
+            1.0,
+            520.0
+          ],
+          [
+            2.0,
+            780.0
+          ],
+          [
+            3.0,
+            1150.0
+          ],
+          [
+            4.0,
+            1955.0
+          ]
+        ],
+        "ExtraNoteDamageAP": [
+          [
+            1.0,
+            20.0
+          ],
+          [
+            2.0,
+            30.0
+          ],
+          [
+            3.0,
+            45.0
+          ],
+          [
+            4.0,
+            75.0
+          ]
+        ],
+        "HealAmount": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HealRadius": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HighNoteDamageAP": [
+          [
+            1.0,
+            45.0
+          ],
+          [
+            2.0,
+            68.0
+          ],
+          [
+            3.0,
+            100.0
+          ],
+          [
+            4.0,
+            170.0
+          ]
+        ],
+        "PopularityForReward": [
+          [
+            1.0,
+            20.0
+          ],
+          [
+            4.0,
+            20.0
+          ]
+        ],
+        "PopularityPerFreeReroll": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "PopularityPerPaidReroll": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "RewardsForFirstUpgrade": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "RewardsForSecondUpgrade": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "RisingStarExtraNotes": [
+          [
+            1.0,
+            6.0
+          ],
+          [
+            4.0,
+            6.0
+          ]
+        ],
+        "ShieldAmount": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "ShieldDuration": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Seraphine19_SuperstarTrait",
+      "name": "Superstar",
+      "desc": "After combat, Seraphine attracts new followers, granting you a random champion. \r\n \r\nWhen you 3-star a champion, she becomes a Rising Star, upgrading her Ability and granting you a special subscriber reward. \r\n\r\nAfter 3-starring <TFTCurveTable row=\"RewardsForSecondUpgrade\" column=\"1\"/> champions, she becomes a Superstar!",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "<rules>Number of 3-stars:</> <TFTAttribute attributeID=\"TFTTraitAttributes.Stack3\" style=\"rules\"/> <img id=\"Icon.3star\"/>",
+      "curves": {
+        "AutoAttackDamage": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            2.0,
+            45.0
+          ],
+          [
+            3.0,
+            67.5
+          ],
+          [
+            4.0,
+            90.0
+          ]
+        ],
+        "DamageAP": [
+          [
+            1.0,
+            520.0
+          ],
+          [
+            2.0,
+            780.0
+          ],
+          [
+            3.0,
+            1150.0
+          ],
+          [
+            4.0,
+            1955.0
+          ]
+        ],
+        "ExtraNoteDamageAP": [
+          [
+            1.0,
+            20.0
+          ],
+          [
+            2.0,
+            30.0
+          ],
+          [
+            3.0,
+            45.0
+          ],
+          [
+            4.0,
+            75.0
+          ]
+        ],
+        "HealAmount": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HealRadius": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "HighNoteDamageAP": [
+          [
+            1.0,
+            45.0
+          ],
+          [
+            2.0,
+            68.0
+          ],
+          [
+            3.0,
+            100.0
+          ],
+          [
+            4.0,
+            170.0
+          ]
+        ],
+        "PopularityForReward": [
+          [
+            1.0,
+            20.0
+          ],
+          [
+            4.0,
+            20.0
+          ]
+        ],
+        "PopularityPerFreeReroll": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "PopularityPerPaidReroll": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "RewardsForFirstUpgrade": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "RewardsForSecondUpgrade": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "RisingStarExtraNotes": [
+          [
+            1.0,
+            6.0
+          ],
+          [
+            4.0,
+            6.0
+          ]
+        ],
+        "ShieldAmount": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "ShieldDuration": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Sona19_UniqueTrait",
+      "name": "Producer",
+      "desc": "When Sona is fielded, choose a band to feature, gaining their trait.\r\n\r\nSona converts all bonus Attack Damage and Attack Speed into Ability Power.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 1000,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "{Set19.Unit.Sona.Feature.TooltipDescription}",
+      "curves": {
+        "HeartsteelGoldOnKill": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            50.0
+          ]
+        ],
+        "HeartsteelKillBuffer": [
+          [
+            1.0,
+            0.2
+          ],
+          [
+            3.0,
+            0.2
+          ]
+        ],
+        "Heartsteel_ADAP": [
+          [
+            1.0,
+            15.0
+          ],
+          [
+            3.0,
+            15.0
+          ]
+        ],
+        "IonicSparkHealAmount": [
+          [
+            1.0,
+            300.0
+          ],
+          [
+            2.0,
+            400.0
+          ],
+          [
+            3.0,
+            1000.0
+          ]
+        ],
+        "IonicSparkHealFrequency": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ],
+        "IonicSparkNumUnits": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            10.0
+          ]
+        ],
+        "IonicSparkPostCombatConsumables": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "IonicSparkPresentIncrease": [
+          [
+            1.0,
+            0.2
+          ],
+          [
+            2.0,
+            0.3
+          ],
+          [
+            3.0,
+            5.0
+          ]
+        ],
+        "IonicSpark_AttackSpeed": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            3.0,
+            0.3
+          ]
+        ],
+        "KDAFrequency": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ],
+        "KDAMultiplier": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "KDAPercentHealthPerMissile": [
+          [
+            1.0,
+            0.01
+          ],
+          [
+            2.0,
+            0.015
+          ],
+          [
+            3.0,
+            0.99
+          ]
+        ],
+        "KDA_ManaRegen": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            3.0,
+            3.0
+          ]
+        ],
+        "PentakillNumItems": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            10.0
+          ]
+        ],
+        "PentakillScreamADAPBoost": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            2.0,
+            0.15
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "Pentakill_Health": [
+          [
+            1.0,
+            200.0
+          ],
+          [
+            3.0,
+            200.0
+          ]
+        ],
+        "TrueDamageDamageDealtPerBling": [
+          [
+            1.0,
+            10000000000.0
+          ],
+          [
+            3.0,
+            10000000000.0
+          ]
+        ],
+        "TrueDamageFrequency": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            3.0,
+            3.0
+          ]
+        ],
+        "TrueDamagePercentDamageRepeat": [
+          [
+            1.0,
+            0.2
+          ],
+          [
+            2.0,
+            0.3
+          ],
+          [
+            3.0,
+            5.0
+          ]
+        ],
+        "TrueDamage_PercentTrueDamage": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Teemo19_UniqueTrait",
+      "name": "Hype Man",
+      "desc": "",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 1000,
+          "style": 6,
+          "desc": "Whenever a Hyperpop champion deals <TFTCurveTable row=\"DamageDealtPerHype\" column=\"0\"/> damage or takes <TFTCurveTable row=\"DamageTakenPerHype\" column=\"0\"/> damage, store an extra Hyperpop Hype.\r\n\r\n<Rules>Hype Stored This Combat:</> <TFTAttribute style=\"rules\" attributeID=\"TFTTraitAttributes.Stack\"/>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "DamageDealtPerHype": [
+          [
+            0.0,
+            2500.0
+          ],
+          [
+            10.0,
+            2500.0
+          ]
+        ],
+        "DamageTakenPerHype": [
+          [
+            0.0,
+            2500.0
+          ],
+          [
+            10.0,
+            2500.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_TwistedFate19_UniqueTrait",
+      "name": "Tango",
+      "desc": "Twisted Fate marks the nearest ally as his Tango Partner. They ignite with passion, gaining <TFTCurveTable row=\"TraitAttackSpeed\" format=\"p\"/> Attack Speed. Their damage <TFTCurveTable row=\"BurnPercent\"/>% <keyword>Burns</> and <TFTCurveTable row=\"WoundPercent\"/>% <keyword>Wounds</> enemies for <TFTCurveTable row=\"Duration\"/> seconds.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "<rules>Burn: Deals a percent of the target’s max Health as true damage every second.</>\r\n<rules>Wound: Reduces healing received.</>",
+      "curves": {
+        "1MatchGold": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            100.0
+          ],
+          [
+            4.0,
+            100.0
+          ]
+        ],
+        "2MatchGold": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            100.0
+          ],
+          [
+            4.0,
+            100.0
+          ]
+        ],
+        "3Star5CostDamage": [
+          [
+            1.0,
+            100.0
+          ],
+          [
+            2.0,
+            150.0
+          ],
+          [
+            3.0,
+            2000.0
+          ],
+          [
+            4.0,
+            5000.0
+          ]
+        ],
+        "APDamage": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            2.0,
+            45.0
+          ],
+          [
+            3.0,
+            1000.0
+          ],
+          [
+            4.0,
+            2500.0
+          ]
+        ],
+        "AttackSpeed": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            2.0,
+            45.0
+          ],
+          [
+            3.0,
+            67.5
+          ],
+          [
+            4.0,
+            90.0
+          ]
+        ],
+        "BurnPercent": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "Duration": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "LootChance": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            2.0,
+            0.2
+          ],
+          [
+            3.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "ManaGrant": [
+          [
+            1.0,
+            8.0
+          ],
+          [
+            4.0,
+            8.0
+          ]
+        ],
+        "PercentDamagePerCost": [
+          [
+            1.0,
+            0.18
+          ],
+          [
+            4.0,
+            0.18
+          ]
+        ],
+        "PrimaryTargetDamage": [
+          [
+            1.0,
+            125.0
+          ],
+          [
+            2.0,
+            190.0
+          ],
+          [
+            3.0,
+            2000.0
+          ],
+          [
+            4.0,
+            5000.0
+          ]
+        ],
+        "SecondaryOnHitEffectiveness": [
+          [
+            1.0,
+            0.3
+          ],
+          [
+            4.0,
+            0.3
+          ]
+        ],
+        "TraitAttackSpeed": [
+          [
+            1.0,
+            0.15
+          ],
+          [
+            4.0,
+            0.15
+          ]
+        ],
+        "UniqueTrait_MaxHealthDamage": [
+          [
+            1.0,
+            0.2
+          ],
+          [
+            4.0,
+            0.2
+          ]
+        ],
+        "WoundPercent": [
+          [
+            1.0,
+            33.0
+          ],
+          [
+            4.0,
+            33.0
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.AttackSpeedCalc1": [
+          1.15,
+          1.15,
+          1.15,
+          1.15
+        ]
+      }
+    },
+    {
+      "id": "DA_Zeri19_UniqueTrait",
+      "name": "Goth",
+      "desc": "The first time your strongest Zeri damages an enemy each combat, vampiric bats steal <TFTCurveTable row=\"UniqueTraitADSteal\" format=\"percent\"/> Attack Damage from them, bringing it back to her.",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 300,
+          "style": 6,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ArmorPen": [
+          [
+            1.0,
+            0.35
+          ],
+          [
+            4.0,
+            0.35
+          ]
+        ],
+        "AutoAttackDamage": [
+          [
+            1.0,
+            60.0
+          ],
+          [
+            2.0,
+            90.0
+          ],
+          [
+            3.0,
+            135.0
+          ],
+          [
+            4.0,
+            202.5
+          ]
+        ],
+        "BonusFighterDamage": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "BonusTankDamage": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "LaserDamageAD": [
+          [
+            1.0,
+            125.0
+          ],
+          [
+            2.0,
+            190.0
+          ],
+          [
+            3.0,
+            1000.0
+          ],
+          [
+            4.0,
+            9999.0
+          ]
+        ],
+        "LaserDamageAP": [
+          [
+            1.0,
+            30.0
+          ],
+          [
+            2.0,
+            45.0
+          ],
+          [
+            3.0,
+            500.0
+          ],
+          [
+            4.0,
+            850.0
+          ]
+        ],
+        "NumLasers": [
+          [
+            1.0,
+            6.0
+          ],
+          [
+            4.0,
+            6.0
+          ]
+        ],
+        "SimulateAutoEveryXLasers": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "UniqueTraitADSteal": [
+          [
+            1.0,
+            0.08
+          ],
+          [
+            4.0,
+            0.08
+          ]
+        ],
+        "UniqueTraitHealthThreshold": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Arcanist19",
+      "name": "Arcanist",
+      "desc": "Your team gains Ability Power, Arcanists gain more.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"NonArcanistAP\" column=\"1\" format=\"percent\" icon=\"Icon.AP\"/>, <TFTCurveTable row=\"ArcanistAP\" column=\"1\" format=\"percent\" icon=\"Icon.AP\"/>  for Arcanists"
+        },
+        {
+          "min_units": 4,
+          "max_units": 5,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"NonArcanistAP\" column=\"2\" format=\"percent\" icon=\"Icon.AP\"/>, <TFTCurveTable row=\"ArcanistAP\" column=\"2\" format=\"percent\" icon=\"Icon.AP\"/>  for Arcanists"
+        },
+        {
+          "min_units": 6,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(6) <TFTCurveTable row=\"NonArcanistAP\" column=\"3\" format=\"percent\" icon=\"Icon.AP\"/>, <TFTCurveTable row=\"ArcanistAP\" column=\"3\" format=\"percent\" icon=\"Icon.AP\"/>  for Arcanists"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ArcanistAP": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.5
+          ],
+          [
+            3.0,
+            0.8
+          ]
+        ],
+        "NonArcanistAP": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.12
+          ],
+          [
+            2.0,
+            0.18
+          ],
+          [
+            3.0,
+            0.35
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Bodyguard19",
+      "name": "Bodyguard",
+      "desc": "While at least one Bodyguard is alive, your team gains <TFTCurveTable row=\"NonBodyguardDefenses\" column=\"1\"/> Armor and Magic Resist. Bodyguards gain more.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"TooltipBodyguardExtraDefenses\" column=\"1\" icon=\"icon.Armor, icon.MR\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 5,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"TooltipBodyguardExtraDefenses\" column=\"2\" icon=\"icon.Armor, icon.MR\"/>"
+        },
+        {
+          "min_units": 6,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(6) <TFTCurveTable row=\"TooltipBodyguardExtraDefenses\" column=\"3\" icon=\"icon.Armor, icon.MR\"/>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "BodyguardDefensees": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            37.0
+          ],
+          [
+            2.0,
+            70.0
+          ],
+          [
+            3.0,
+            120.0
+          ]
+        ],
+        "NonBodyguardDefenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            15.0
+          ],
+          [
+            3.0,
+            15.0
+          ]
+        ],
+        "TooltipBodyguardExtraDefenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            22.0
+          ],
+          [
+            2.0,
+            55.0
+          ],
+          [
+            3.0,
+            105.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Choreographer19",
+      "name": "Choreographer",
+      "desc": "Allies who start in the front 2 rows gain Shield. All other allies gain Damage Amp. Choreographers gain double. ",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"Shield\" column=\"1\"/> Shield; <TFTCurveTable row=\"DamageAmp\" column=\"1\" format=\"percent\" icon=\"icon.DamageAmp\"/> "
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"Shield\" column=\"2\"/> Shield; <TFTCurveTable row=\"DamageAmp\" column=\"2\" format=\"percent\" icon=\"icon.DamageAmp\"/> "
+        },
+        {
+          "min_units": 4,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"Shield\" column=\"3\"/> Shield; <TFTCurveTable row=\"DamageAmp\" column=\"3\" format=\"percent\" icon=\"icon.DamageAmp\"/>  "
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(5) <TFTCurveTable row=\"Shield\" column=\"4\"/> Shield; <TFTCurveTable row=\"DamageAmp\" column=\"4\" format=\"percent\" icon=\"icon.DamageAmp\"/> "
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ChoreographerPercentMult": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "DamageAmp": [
+          [
+            1.0,
+            0.06
+          ],
+          [
+            2.0,
+            0.09
+          ],
+          [
+            3.0,
+            0.13
+          ],
+          [
+            4.0,
+            0.18
+          ]
+        ],
+        "DashPercentHealthTriger": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.5
+          ]
+        ],
+        "Shield": [
+          [
+            1.0,
+            150.0
+          ],
+          [
+            2.0,
+            225.0
+          ],
+          [
+            3.0,
+            375.0
+          ],
+          [
+            4.0,
+            550.0
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.GenericCalc1": [
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ]
+      }
+    },
+    {
+      "id": "DA_Collab19",
+      "name": "Collab",
+      "desc": "Collab champions become inspired after taking or dealing damage <TFTCurveTable row=\"CollabDamageInstancesToTrigger\"/> times, gaining Attack Damage and Ability Power.\r\n\r\nEvery <TFTCurveTable row=\"CollabInspirationToCashNum\"/> inspirations during player combat, gain copies of Collab champions. (<TFTAttribute attributeID=\"TFTTraitAttributes.Stack\" precision=\"0\"/>/<TFTCurveTable row=\"CollabInspirationToCashNum\" precision=\"0\"/>)",
+      "effects": [
+        {
+          "min_units": 3,
+          "max_units": 4,
+          "style": 1,
+          "desc": "(3) <TFTCurveTable row=\"CollabInspiredADAP\" format=\"percent\" icon=\"icon.AD, icon.AP\"/>"
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(5) <TFTCurveTable row=\"CollabInspiredADAP\" icon=\"icon.AD, icon.AP\" format=\"percent\" column=\"2\"/>"
+        }
+      ],
+      "post_desc": "<rules>Each game a different set of champions gain the Collab trait!</>",
+      "curves": {
+        "CollabDamageInstancesToTrigger": [
+          [
+            1.0,
+            8.0
+          ],
+          [
+            2.0,
+            8.0
+          ]
+        ],
+        "CollabInspirationToCashNum": [
+          [
+            1.0,
+            7.0
+          ],
+          [
+            2.0,
+            7.0
+          ]
+        ],
+        "CollabInspiredADAP": [
+          [
+            1.0,
+            0.12
+          ],
+          [
+            2.0,
+            0.25
+          ]
+        ],
+        "CollabInspiredPercentStatBonus": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            2.0,
+            1.0
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.MagicDamageCalc1": [
+          0.12,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "TFTCalculationAttributes.PhysicalDamageCalc1": [
+          0.12,
+          0.25,
+          0.25,
+          0.25
+        ]
+      }
+    },
+    {
+      "id": "DA_DemonVision19",
+      "name": "Rock",
+      "desc": "",
+      "effects": [
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(3) Summon the Infernal Idol. "
+        },
+        {
+          "min_units": 4,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(4) He heals for <TFTCurveTable format=\"p\" row=\"HealPercent\"/> of damage dealt by Rock champions."
+        },
+        {
+          "min_units": 5,
+          "max_units": 6,
+          "style": 3,
+          "desc": "(5) On cast, he fires a massive blast through the most enemies!"
+        },
+        {
+          "min_units": 7,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(7) Every <TFTCurveTable row=\"DamageRepeatDuration\"/> seconds he lives, <TFTCurveTable row=\"DamageRepeatNumTargets\"/> bolts blast nearby enemies, repeating <TFTCurveTable format=\"p\" row=\"DamageRepeatPercent\"/> of damage dealt by Rock champions as magic damage."
+        }
+      ],
+      "post_desc": "<rules>The Infernal Idol grows stronger based on the star level of your Rock champions.</>",
+      "curves": {
+        "DamageRepeatDuration": [
+          [
+            1.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "DamageRepeatNumTargets": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "DamageRepeatPercent": [
+          [
+            1.0,
+            0.18
+          ],
+          [
+            4.0,
+            0.18
+          ]
+        ],
+        "HealPercent": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_EDM19",
+      "name": "EDM",
+      "desc": "",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(2) EDM Abilities become harder, better, faster, and stronger."
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "UpgradeAbility": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Encore19",
+      "name": "Encore",
+      "desc": "When Encore champions fire projectiles with their Abilities, they fire an extra one with reduced effectiveness. ",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"RecastEffectiveness\" column=\"1\" format=\"percent\"/> effectiveness"
+        },
+        {
+          "min_units": 4,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(4) <TFTCurveTable row=\"RecastEffectiveness\" column=\"2\" format=\"percent\"/> effectiveness"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "RecastEffectiveness": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Frontman19",
+      "name": "Frontman",
+      "desc": "Your team gains <TFTCurveTable row=\"AllyMaxHealth\" column=\"1\"/> Health. Frontmen gain more, which increases after the first time they cast.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"TitanPreCast\" format=\"percent\" column=\"1\" icon=\"icon.Health\"/>, increased to <TFTCurveTable row=\"TitanPostCast\" format=\"percent\" column=\"1\" icon=\"icon.Health\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 5,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"TitanPreCast\" format=\"percent\" column=\"2\" icon=\"icon.Health\"/>, increased to <TFTCurveTable row=\"TitanPostCast\" format=\"percent\" column=\"2\" icon=\"icon.Health\"/>"
+        },
+        {
+          "min_units": 6,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(6) <TFTCurveTable row=\"TitanPreCast\" format=\"percent\" column=\"3\" icon=\"icon.Health\"/>, increased to <TFTCurveTable row=\"TitanPostCast\" format=\"percent\" column=\"3\" icon=\"icon.Health\"/>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AllyMaxHealth": [
+          [
+            0.0,
+            100.0
+          ],
+          [
+            3.0,
+            100.0
+          ]
+        ],
+        "TitanPostCast": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.25
+          ],
+          [
+            2.0,
+            0.4
+          ],
+          [
+            3.0,
+            0.6
+          ]
+        ],
+        "TitanPreCast": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.15
+          ],
+          [
+            2.0,
+            0.22
+          ],
+          [
+            3.0,
+            0.35
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.HealthCalc1": [
+          1.15,
+          1.22,
+          1.35,
+          1.35
+        ],
+        "TFTCalculationAttributes.HealthCalc2": [
+          1.4,
+          1.62,
+          1.95,
+          1.95
+        ]
+      }
+    },
+    {
+      "id": "DA_GlitterBomb19",
+      "name": "Hyperpop",
+      "desc": "Hyperpop champions gain Health and Attack Speed. After player combat, they generate <TFTCurveTable row=\"1StarPoints\" column=\"1\"/>/<TFTCurveTable row=\"2StarPoints\" column=\"1\"/>/<TFTCurveTable row=\"3StarPoints\" column=\"1\"/>/<TFTCurveTable row=\"4StarPoints\" column=\"1\"/> Hype based on their star level + <TFTCurveTable row=\"KillsPerPoint\" column=\"1\"/> Hype per takedown.\r\n\r\nEach time you hit a new Hype Level, gain special rewards! At higher trait tiers, gain more Hype!",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"BaseHealth\" column=\"1\" icon=\"icon.Health\"/>, <TFTCurveTable row=\"BaseAttackSpeed\" column=\"1\" format=\"percent\" icon=\"icon.AS\"/>"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"BaseHealth\" column=\"2\" icon=\"icon.Health\"/>, <TFTCurveTable row=\"BaseAttackSpeed\" column=\"2\" format=\"percent\" icon=\"icon.AS\"/>, <TFTCurveTable row=\"HypeMult\" column=\"2\"/>x Hype"
+        },
+        {
+          "min_units": 4,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"BaseHealth\" column=\"3\" icon=\"icon.Health\"/>, <TFTCurveTable row=\"BaseAttackSpeed\" column=\"3\" format=\"percent\" icon=\"icon.AS\"/>, <TFTCurveTable row=\"HypeMult\" column=\"3\"/>x Hype"
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(5) <TFTCurveTable row=\"BaseHealth\" column=\"4\" icon=\"icon.Health\"/>, <TFTCurveTable row=\"BaseAttackSpeed\" column=\"4\" format=\"percent\" icon=\"icon.AS\"/>, <TFTCurveTable row=\"HypeMult\" column=\"4\"/>x Hype"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "1StarPoints": [
+          [
+            0.0,
+            3.0
+          ],
+          [
+            10.0,
+            3.0
+          ]
+        ],
+        "2StarPoints": [
+          [
+            0.0,
+            6.0
+          ],
+          [
+            10.0,
+            6.0
+          ]
+        ],
+        "3StarPoints": [
+          [
+            0.0,
+            12.0
+          ],
+          [
+            10.0,
+            12.0
+          ]
+        ],
+        "4StarPoints": [
+          [
+            0.0,
+            40.0
+          ],
+          [
+            10.0,
+            40.0
+          ]
+        ],
+        "AttackSpeedPerHypeLevel": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.03
+          ],
+          [
+            3.0,
+            0.05
+          ],
+          [
+            4.0,
+            0.06
+          ]
+        ],
+        "BaseAttackSpeed": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.2
+          ],
+          [
+            4.0,
+            0.33
+          ]
+        ],
+        "BaseHealth": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            100.0
+          ],
+          [
+            3.0,
+            200.0
+          ],
+          [
+            4.0,
+            350.0
+          ]
+        ],
+        "FlatHealthPerHypeLevel": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            30.0
+          ],
+          [
+            4.0,
+            60.0
+          ]
+        ],
+        "HypeMult": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            2.0,
+            1.5
+          ],
+          [
+            3.0,
+            2.5
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "KillsPerPoint": [
+          [
+            0.0,
+            1.0
+          ],
+          [
+            10.0,
+            1.0
+          ]
+        ],
+        "PercentIncreasePerLevel": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0
+          ]
+        ],
+        "TakedownTimer": [
+          [
+            0.0,
+            0.5
+          ],
+          [
+            4.0,
+            0.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Heartsteel19",
+      "name": "Heartsteel",
+      "desc": "",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(1) Heartsteel members grant your team bonuses."
+        },
+        {
+          "min_units": 3,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(3) Choose a Bias, empowering their Ability."
+        },
+        {
+          "min_units": 5,
+          "max_units": 6,
+          "style": 3,
+          "desc": "(5) Choose a 2nd Bias."
+        },
+        {
+          "min_units": 7,
+          "max_units": 6,
+          "style": 4,
+          "desc": "(7) Heartsteel champions gain an additional <TFTCurveTable row=\"StanIncreaseTooltip1\" format=\"percent\"/> of active Heartsteel bonuses."
+        },
+        {
+          "min_units": 7,
+          "max_units": 300,
+          "style": 5,
+          "desc": "(7) Heartsteel champions gain an additional <TFTCurveTable row=\"StanIncreaseTooltip1\" format=\"percent\"/> of active Heartsteel bonuses.\r\n<colorRadiant>Prismatic:</> Buckle up—HEARTSTEEL IS BACK!"
+        }
+      ],
+      "post_desc": "<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.SettActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Sett: <TFTCurveTable row=\"SettHealth\" icon=\"Icon.Health\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.KaynActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Kayn: <TFTCurveTable row=\"KaynAD\" icon=\"Icon.AD\" format=\"percent\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.EzrealActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Ezreal: <TFTCurveTable row=\"EzrealCritChance\" icon=\"Icon.Critchance\" format=\"percent\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.KSanteActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">K'Sante: <TFTCurveTable row=\"KSanteArmorMR\" icon=\"Icon.Armor, Icon.MR\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.AluneActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Alune: <TFTCurveTable row=\"AluneAP\" icon=\"Icon.AP\" format=\"percent\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.YoneActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Yone: <TFTCurveTable row=\"YoneOmnivamp\" icon=\"Icon.Omnivamp\" format=\"percent\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.ApheliosActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Aphelios: <TFTCurveTable row=\"ApheliosAS\" icon=\"Icon.AS\" format=\"percent\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.EmblemActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Emblem: <TFTCurveTable row=\"EmblemDurability\" icon=\"Icon.Dura\" format=\"percent\"/></>\r\n<TFTConditionalStyle tag=\"Set19.Trait.Heartsteel.SonaActive\" activeStyle=\"TooltipBody\" inactiveStyle=\"dim\">Sona: <TFTCurveTable row=\"SonaHealShieldPower\" format=\"percent\"/> increased Healing/Shielding</>",
+      "curves": {
+        "AluneAP": [
+          [
+            1.0,
+            0.07
+          ],
+          [
+            4.0,
+            0.07
+          ]
+        ],
+        "ApheliosAS": [
+          [
+            1.0,
+            0.06
+          ],
+          [
+            4.0,
+            0.06
+          ]
+        ],
+        "EmblemDurability": [
+          [
+            1.0,
+            0.03
+          ],
+          [
+            4.0,
+            0.03
+          ]
+        ],
+        "EzrealCritChance": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ],
+        "KSanteArmorMR": [
+          [
+            1.0,
+            8.0
+          ],
+          [
+            4.0,
+            8.0
+          ]
+        ],
+        "KaynAD": [
+          [
+            1.0,
+            0.07
+          ],
+          [
+            4.0,
+            0.07
+          ]
+        ],
+        "NumBiases": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "PrismaticBonusADAP": [
+          [
+            1.0,
+            0.75
+          ],
+          [
+            4.0,
+            0.75
+          ]
+        ],
+        "PrismaticBonusARMR": [
+          [
+            1.0,
+            75.0
+          ],
+          [
+            4.0,
+            75.0
+          ]
+        ],
+        "PrismaticBonusAS": [
+          [
+            1.0,
+            1.5
+          ],
+          [
+            4.0,
+            1.5
+          ]
+        ],
+        "PrismaticCarHitMaxHealthDamage": [
+          [
+            1.0,
+            0.4
+          ],
+          [
+            4.0,
+            0.4
+          ]
+        ],
+        "SettHealth": [
+          [
+            1.0,
+            75.0
+          ],
+          [
+            4.0,
+            75.0
+          ]
+        ],
+        "SonaHealShieldPower": [
+          [
+            1.0,
+            0.05
+          ],
+          [
+            4.0,
+            0.05
+          ]
+        ],
+        "StanIncreaseTooltip1": [
+          [
+            1.0,
+            1.4
+          ],
+          [
+            4.0,
+            1.4
+          ]
+        ],
+        "StanPercentIncrease": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ],
+          [
+            4.0,
+            1.2
+          ]
+        ],
+        "YoneOmnivamp": [
+          [
+            1.0,
+            0.05
+          ],
+          [
+            4.0,
+            0.05
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.ArmorCalc1": [
+          0.0,
+          0.0,
+          0.0,
+          0.036
+        ],
+        "TFTCalculationAttributes.AttackSpeedCalc1": [
+          0.06,
+          0.06,
+          0.06,
+          0.06
+        ],
+        "TFTCalculationAttributes.DamageAmpCalc1": [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "TFTCalculationAttributes.DurabilityCalc1": [
+          0.0375,
+          0.0375,
+          0.0375,
+          0.0375
+        ],
+        "TFTCalculationAttributes.GenericCalc1": [
+          0.0,
+          0.0,
+          0.0,
+          1.2
+        ],
+        "TFTCalculationAttributes.GenericCalc2": [
+          0.05,
+          0.05,
+          0.05,
+          0.05
+        ],
+        "TFTCalculationAttributes.GenericCalc3": [
+          0.0,
+          0.0,
+          0.0,
+          0.06
+        ],
+        "TFTCalculationAttributes.HealthCalc1": [
+          75.0,
+          75.0,
+          75.0,
+          75.0
+        ],
+        "TFTCalculationAttributes.HealthCalc2": [
+          0.0,
+          0.0,
+          0.0,
+          90.0
+        ],
+        "TFTCalculationAttributes.HealthCalc3": [
+          0.05,
+          0.05,
+          0.05,
+          0.05
+        ],
+        "TFTCalculationAttributes.MagicDamageCalc1": [
+          0.07,
+          0.07,
+          0.07,
+          0.07
+        ],
+        "TFTCalculationAttributes.MagicDamageCalc2": [
+          0.0,
+          0.0,
+          0.0,
+          0.084
+        ],
+        "TFTCalculationAttributes.PhysicalDamageCalc1": [
+          0.07,
+          0.07,
+          0.07,
+          0.07
+        ],
+        "TFTCalculationAttributes.PhysicalDamageCalc2": [
+          0.0,
+          0.0,
+          0.0,
+          0.084
+        ],
+        "TFTCalculationAttributes.PhysicalDamageCalc3": [
+          0.0,
+          0.0,
+          0.0,
+          0.072
+        ],
+        "TFTCalculationAttributes.ShieldCalc1": [
+          8.0,
+          8.0,
+          8.0,
+          8.0
+        ],
+        "TFTCalculationAttributes.ShieldCalc2": [
+          0.0,
+          0.0,
+          0.0,
+          9.6
+        ],
+        "TFTCalculationAttributes.ShieldCalc3": [
+          0.0,
+          0.0,
+          0.0,
+          0.06
+        ],
+        "TFTCalculationAttributes.TrueDamageCalc1": [
+          0.0,
+          0.0,
+          0.0,
+          0.12
+        ],
+        "TFTCalculationAttributes.TrueDamageCalc3": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "id": "DA_Heavenscale19",
+      "name": "Gu Feng",
+      "desc": "Gu Feng champions gain stats, scaling with your player level.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"HeavenscaleStats\" column=\"1\"/>% <img id=\"icon.AD\"/><img id=\"icon.AP\"/> and <TFTCurveTable row=\"HeavenscaleStats\" column=\"1\"/> <img id=\"icon.Armor\"/><img id=\"icon.MR\"/> per level."
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) and <TFTCurveTable row=\"HeavenscaleHPPercent\" column=\"2\" format=\"percent\"/> <img id=\"icon.Health\"/> per level."
+        },
+        {
+          "min_units": 4,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(4) Choose between two Scrolls that can be equipped by Gu Feng champions. One of the Scrolls opens a <colorStatReduced>dangerous</> path to Level 11."
+        }
+      ],
+      "post_desc": "<rules>Stats:</> <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\" style=\"rules\"/><rules>%</> <img id=\"icon.AD\"/><img id=\"icon.AP\"/>, <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\" style=\"rules\"/> <img id=\"icon.Armor\"/><img id=\"icon.MR\"/><TFTConditionalStyle attributeId=\"TFTLevelAttributes.Level\" value=\"2, 3\" inactiveStyle=\"hide\" activeStyle=\"rules\">, <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc2\" format=\"percentminusone\"/> <img id=\"icon.Health\"/></> ",
+      "curves": {
+        "FinaleXayahFeatherDamage": [
+          [
+            0.0,
+            500.0
+          ],
+          [
+            3.0,
+            500.0
+          ]
+        ],
+        "HeavenscaleHPPercent": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.02
+          ],
+          [
+            3.0,
+            0.02
+          ]
+        ],
+        "HeavenscaleStats": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ],
+        "HeavenscaleUnitsBonusPercent": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "Level11XP": [
+          [
+            0.0,
+            999.0
+          ],
+          [
+            3.0,
+            999.0
+          ]
+        ],
+        "TimeLeftInPhaseToOpenUltimatum": [
+          [
+            0.0,
+            3.0
+          ],
+          [
+            3.0,
+            3.0
+          ]
+        ],
+        "XPPerStage": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Hitmaker19",
+      "name": "Hitmaker",
+      "desc": "Hitmakers gain <TFTCurveTable row=\"BaseAD\" format=\"percent\" column=\"1\"/> Attack Damage. The Hitmakers with the most items become Big Shots, gaining even more Attack Damage.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"NumHitmakers\" column=\"1\"/> Big Shot, <TFTCurveTable row=\"BonusAD\" format=\"percent\" icon=\"icon.AD\" column=\"1\"/> "
+        },
+        {
+          "min_units": 4,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(4) <TFTCurveTable row=\"NumHitmakers\" column=\"2\"/> Big Shots, <TFTCurveTable row=\"BonusAD\" format=\"percent\" icon=\"icon.AD\" column=\"2\"/>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "BaseAD": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.12
+          ],
+          [
+            2.0,
+            0.12
+          ]
+        ],
+        "BonusAD": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.2
+          ],
+          [
+            2.0,
+            0.45
+          ]
+        ],
+        "NumHitmakers": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            2.0
+          ]
+        ],
+        "TopHitMakerPercentScaleIncrease": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.1
+          ],
+          [
+            2.0,
+            1.1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Illbeats19",
+      "name": "Illbeats",
+      "desc": "Open the Illbeats Mixer to allocate Decibels. Illbeats champions receive different stats based on your mix. Your team gains <TFTCurveTable row=\"SelflessStatMult\" format=\"percent\"/> of the mix.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"Remix\" column=\"1\"/> Decibels"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"Remix\" column=\"2\"/> Decibels"
+        },
+        {
+          "min_units": 4,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(4) <TFTCurveTable row=\"Remix\" column=\"3\"/> Decibels. The mix is <TFTCurveTable row=\"StatMult\" column=\"3\" format=\"percentMinusOne\"/> stronger."
+        }
+      ],
+      "post_desc": "Health: <TFTAttribute format=\"percent\" precision=\"1\" style=\"\" attributeID=\"TFTCalculationAttributes.HealthCalc1\"/> <img id=\"icon.Health\"/> \r\nAttack Damage: <TFTAttribute format=\"percent\" precision=\"1\" style=\"\" attributeID=\"TFTCalculationAttributes.PhysicalDamageCalc1\"/> <img id=\"icon.AD\"/>\r\nAbility Power: <TFTAttribute format=\"percent\" precision=\"1\" style=\"\" attributeID=\"TFTCalculationAttributes.MagicDamageCalc1\"/> <img id=\"icon.AP\"/> \r\nGold Chance on Kill: <TFTAttribute format=\"percent\" precision=\"1\" style=\"\" attributeID=\"TFTCalculationAttributes.GenericCalc2\"/> <img id=\"icon.Coin\"/><TFTConditionalStyle attributeId=\"TFTTraitAttributes.Stack8\" value=\"0\" activeStyle=\"hide\">\r\n<rules>(Total Gold: </><TFTAttribute attributeID=\"TFTTraitAttributes.Stack8\" style=\"rules\"/><rules>)</></>",
+      "curves": {
+        "MaxRemixPerChannel": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            3.0,
+            10.0
+          ]
+        ],
+        "Remix": [
+          [
+            1.0,
+            10.0
+          ],
+          [
+            2.0,
+            16.0
+          ],
+          [
+            3.0,
+            18.0
+          ]
+        ],
+        "SelflessStatMult": [
+          [
+            1.0,
+            0.5
+          ],
+          [
+            3.0,
+            0.5
+          ]
+        ],
+        "StacksPerSliderTick": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "StatMult": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            2.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_IonicSpark19",
+      "name": "Ionic Spark",
+      "desc": "Fans cheer on Ionic Spark members with gifts every <TFTCurveTable row=\"LetterFrequency\"/> seconds. Ionic Spark members gain Health.",
+      "effects": [
+        {
+          "min_units": 3,
+          "max_units": 4,
+          "style": 1,
+          "desc": "(3) <TFTCurveTable row=\"BonusHealth\" column=\"1\" icon=\"icon.Health\"/>; Letters that restore <TFTCurveTable row=\"LetterHealPercent\" column=\"1\" format=\"percent\"/> Health and grant <TFTCurveTable row=\"LetterASGain\" icon=\"icon.AS\" column=\"1\" format=\"percent\"/>"
+        },
+        {
+          "min_units": 5,
+          "max_units": 6,
+          "style": 3,
+          "desc": "(5) <TFTCurveTable row=\"BonusHealth\" column=\"2\" icon=\"icon.Health\"/>; Personalized gifts that grant <TFTCurveTable row=\"PersonalGiftAD\" icon=\"icon.AD\" format=\"percent\"/> or <TFTCurveTable row=\"PersonalGiftAP\" icon=\"icon.AP\" format=\"percent\"/>"
+        },
+        {
+          "min_units": 7,
+          "max_units": 9,
+          "style": 4,
+          "desc": "(7) <TFTCurveTable row=\"BonusHealth\" column=\"3\" icon=\"icon.Health\"/>; Every <TFTCurveTable row=\"PerformanceNumRounds\" column=\"1\"/> player combats, gain gold and a consumable!"
+        },
+        {
+          "min_units": 10,
+          "max_units": 1000,
+          "style": 5,
+          "desc": "(10) Fans rush the stage!"
+        }
+      ],
+      "post_desc": "<TFTConditionalStyle attributeId=\"TFTLevelAttributes.Level\" value=\"3, 4, 5\" activeStyle=\"rules\" inactiveStyle=\"hide\">Next Delivery: <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc2\"/> player combat<TFTConditionalStyle attributeId=\"TFTCalculationAttributes.GenericCalc2\" value=\"1\" activeStyle=\"hide\">s</></> ",
+      "curves": {
+        "BonusHealth": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            100.0
+          ],
+          [
+            2.0,
+            225.0
+          ],
+          [
+            3.0,
+            400.0
+          ],
+          [
+            4.0,
+            1200.0
+          ]
+        ],
+        "EasterEggFanLetterSpeedMultiplier": [
+          [
+            0.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "FanGroupsVisible": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            3.0
+          ],
+          [
+            4.0,
+            3.0
+          ]
+        ],
+        "GoldPercent": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.1
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ],
+        "LetterASGain": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.07
+          ],
+          [
+            4.0,
+            0.07
+          ]
+        ],
+        "LetterFrequency": [
+          [
+            0.0,
+            4.0
+          ],
+          [
+            4.0,
+            4.0
+          ]
+        ],
+        "LetterHealPercent": [
+          [
+            0.0,
+            0.02
+          ],
+          [
+            4.0,
+            0.02
+          ]
+        ],
+        "PerformanceNumRounds": [
+          [
+            0.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "PersonalGiftAD": [
+          [
+            0.0,
+            0.25
+          ],
+          [
+            4.0,
+            0.25
+          ]
+        ],
+        "PersonalGiftAP": [
+          [
+            0.0,
+            0.25
+          ],
+          [
+            4.0,
+            0.25
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.AttackSpeedCalc1": [
+          1.07,
+          1.07,
+          1.07,
+          1.07
+        ]
+      }
+    },
+    {
+      "id": "DA_Jazz19",
+      "name": "Jazz",
+      "desc": "For each active trait (except uniques), your team gains bonus Health and Damage Amp.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"JazzHealthPercent\" column=\"1\" format=\"percent\"/> <img id=\"Icon.Health\"/>, <TFTCurveTable row=\"JazzDamageAmp\" column=\"1\" format=\"percent\"/> <img id=\"Icon.DamageAmp\"/>"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"JazzHealthPercent\" column=\"2\" format=\"percent\"/> <img id=\"Icon.Health\"/>, <TFTCurveTable row=\"JazzDamageAmp\" column=\"2\" format=\"percent\"/> <img id=\"Icon.DamageAmp\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(4) Jazz champions gain <TFTCurveTable row=\"JazzChampionBonus\" column=\"3\" format=\"percent\" precision=\"0\"/> more from this bonus."
+        }
+      ],
+      "post_desc": "<rules>Health:</> <TFTAttribute style=\"rules\" format=\"percentMinusOne\" attributeID=\"TFTCalculationAttributes.HealthCalc1\" precision=\"1\"/>\r\n<rules>Damage Amp:</> <TFTAttribute style=\"rules\" format=\"percent\" attributeID=\"TFTCalculationAttributes.DamageAmpCalc1\" precision=\"1\"/>",
+      "curves": {
+        "JazzChampionBonus": [
+          [
+            0.0,
+            0.5
+          ],
+          [
+            3.0,
+            0.5
+          ]
+        ],
+        "JazzDamageAmp": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.01
+          ],
+          [
+            2.0,
+            0.015
+          ],
+          [
+            3.0,
+            0.015
+          ]
+        ],
+        "JazzHealthPercent": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.01
+          ],
+          [
+            2.0,
+            0.015
+          ],
+          [
+            3.0,
+            0.015
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Juggernaut19",
+      "name": "Juggernaut",
+      "desc": "Juggernauts gain Durability, increasing based on their missing Health.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"MinFrontmanDurability\" format=\"percent\" column=\"1\" icon=\"icon.Dura\"/> to <TFTCurveTable row=\"MaxFrontmanDurability\" format=\"percent\" column=\"1\" icon=\"icon.Dura\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 5,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"MinFrontmanDurability\" format=\"percent\" column=\"2\" icon=\"icon.Dura\"/> to <TFTCurveTable row=\"MaxFrontmanDurability\" format=\"percent\" column=\"2\" icon=\"icon.Dura\"/>"
+        },
+        {
+          "min_units": 6,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(6) <TFTCurveTable row=\"MinFrontmanDurability\" format=\"percent\" column=\"3\" icon=\"icon.Dura\"/> to <TFTCurveTable row=\"MaxFrontmanDurability\" format=\"percent\" column=\"3\" icon=\"icon.Dura\"/>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AllyDurability": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "BonusDurabilityFromTargettingUnits": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.05
+          ],
+          [
+            3.0,
+            0.05
+          ]
+        ],
+        "FrontmanDurability": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.2
+          ],
+          [
+            3.0,
+            0.3
+          ]
+        ],
+        "MaxFrontmanDurability": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.25
+          ],
+          [
+            2.0,
+            0.35
+          ],
+          [
+            3.0,
+            0.48
+          ]
+        ],
+        "MinFrontmanDurability": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.18
+          ],
+          [
+            2.0,
+            0.28
+          ],
+          [
+            3.0,
+            0.35
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_KDA19",
+      "name": "K/DA",
+      "desc": "K/DA champions release new songs based on their total star level. At combat start and after <TFTCurveTable row=\"MidCombatTrigger\"/> seconds, they gain power for each of their songs.",
+      "effects": [
+        {
+          "min_units": 3,
+          "max_units": 4,
+          "style": 1,
+          "desc": "(3<img id=\"icon.Star\"/>) POP/STARS: Abilities cost <TFTCurveTable row=\"ManaReduction\" format=\"p\"/> less Mana."
+        },
+        {
+          "min_units": 5,
+          "max_units": 6,
+          "style": 3,
+          "desc": "(5<img id=\"icon.Star\"/>) DRUM GO DUM: <TFTCurveTable row=\"MaxHealthShield\" format=\"p\"/> <img id=\"icon.Health\"/> Shield for <TFTCurveTable row=\"ShieldDuration\"/> seconds."
+        },
+        {
+          "min_units": 7,
+          "max_units": 9,
+          "style": 3,
+          "desc": "(7<img id=\"icon.Star\"/>) VILLAIN: <TFTCurveTable row=\"DecayingAS\" format=\"p\"/> <img id=\"icon.AS\"/> that decays over <TFTCurveTable row=\"ASDuration\"/> seconds."
+        },
+        {
+          "min_units": 10,
+          "max_units": 12,
+          "style": 3,
+          "desc": "(10<img id=\"icon.Star\"/>) I'LL SHOW YOU: Boost all previous effects by <TFTCurveTable row=\"PreviousTraitBoost\" format=\"minus1\"/>."
+        },
+        {
+          "min_units": 13,
+          "max_units": 14,
+          "style": 3,
+          "desc": "(13<img id=\"icon.Star\"/>) WATCH ME: Stun all enemies for <TFTCurveTable row=\"StunDuration\"/> seconds."
+        },
+        {
+          "min_units": 15,
+          "max_units": 20,
+          "style": 4,
+          "desc": "(15<img id=\"icon.Star\"/>) FIRESTARTER: Enemies take <TFTCurveTable row=\"PercentMaxHealthDamage\" format=\"p\"/> max Health magic damage over <TFTCurveTable row=\"DamageOverSeconds\"/> seconds."
+        },
+        {
+          "min_units": 21,
+          "max_units": 300,
+          "style": 5,
+          "desc": "(<TFTCurveTable row=\"PrismaticStarLevels\"/><img id=\"icon.Star\"/>) GIRLS: K/DA members ascend to 4-star. "
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ASDuration": [
+          [
+            1.0,
+            8.0
+          ]
+        ],
+        "DamageOverSeconds": [
+          [
+            1.0,
+            8.0
+          ]
+        ],
+        "DecayingAS": [
+          [
+            1.0,
+            0.45
+          ]
+        ],
+        "ManaReduction": [
+          [
+            1.0,
+            0.08
+          ]
+        ],
+        "MaxHealthShield": [
+          [
+            1.0,
+            0.12
+          ]
+        ],
+        "MidCombatTrigger": [
+          [
+            1.0,
+            8.0
+          ]
+        ],
+        "PercentMaxHealthDamage": [
+          [
+            1.0,
+            0.08
+          ]
+        ],
+        "PermanentADAP": [
+          [
+            1.0,
+            0.04
+          ]
+        ],
+        "PreviousTraitBoost": [
+          [
+            1.0,
+            1.25
+          ]
+        ],
+        "PrismaticActive": [
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "PrismaticStarLevels": [
+          [
+            1.0,
+            21.0
+          ]
+        ],
+        "ShieldDuration": [
+          [
+            1.0,
+            8.0
+          ]
+        ],
+        "StunDuration": [
+          [
+            1.0,
+            0.8
+          ]
+        ],
+        "TriggerOnCombatStart": [
+          [
+            1.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Manager19",
+      "name": "Manager",
+      "desc": "Gain a spotlight hex. The ally standing in it gains bonuses at combat start and every <TFTCurveTable row=\"Interval\" column=\"1\"/> seconds.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"ADAP\" icon=\"icon.AD, icon.AP\" column=\"1\" format=\"p\"/>"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 4,
+          "desc": "(3) AND <TFTCurveTable row=\"Mana\" column=\"2\"/> Mana"
+        },
+        {
+          "min_units": 4,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(4) AND they drop <TFTCurveTable row=\"Gold\" column=\"3\"/> Gold!<TFTConditionalStyle attributeId=\"TFTTraitAttributes.Stack\" value=\"0\" activeStyle=\"hide\" inactiveStyle=\"Rules\"> (Total: <TFTAttribute attributeID=\"TFTTraitAttributes.Stack\"/>)</>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ADAP": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.06
+          ],
+          [
+            3.0,
+            0.06
+          ]
+        ],
+        "Gold": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "HealthPercent": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.15
+          ],
+          [
+            3.0,
+            0.25
+          ]
+        ],
+        "HexStatMultiplier": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "Interval": [
+          [
+            0.0,
+            5.0
+          ],
+          [
+            3.0,
+            5.0
+          ]
+        ],
+        "Mana": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            8.0
+          ],
+          [
+            3.0,
+            8.0
+          ]
+        ],
+        "NumHexes": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.GenericCalc2": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "TFTCalculationAttributes.ManaCalc1": [
+          0.0,
+          8.0,
+          8.0,
+          8.0
+        ],
+        "TFTCalculationAttributes.PhysicalDamageCalc1": [
+          0.06,
+          0.06,
+          0.06,
+          0.06
+        ]
+      }
+    },
+    {
+      "id": "DA_Mosher19",
+      "name": "Slayer",
+      "desc": "Slayers gain Attack Speed and Omnivamp, which increases up to <TFTCurveTable row=\"IncreaseMaxBasedOnMissingHealth\" column=\"1\" format=\"percent\"/>, based on their missing Health.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"AttackSpeed\" column=\"1\" format=\"percent\" icon=\"Icon.AS\"/>, <TFTCurveTable row=\"Omnivamp\" column=\"1\" format=\"percent\" icon=\"Icon.Omnivamp\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 5,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"AttackSpeed\" column=\"2\" format=\"percent\" icon=\"Icon.AS\"/>, <TFTCurveTable row=\"Omnivamp\" column=\"2\" format=\"percent\" icon=\"Icon.Omnivamp\"/>"
+        },
+        {
+          "min_units": 6,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(6) <TFTCurveTable row=\"AttackSpeed\" column=\"3\" format=\"percent\" icon=\"Icon.AS\"/>, <TFTCurveTable row=\"Omnivamp\" column=\"3\" format=\"percent\" icon=\"Icon.Omnivamp\"/>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AttackSpeed": [
+          [
+            1.0,
+            0.2
+          ],
+          [
+            2.0,
+            0.35
+          ],
+          [
+            3.0,
+            0.55
+          ]
+        ],
+        "IncreaseMaxBasedOnMissingHealth": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "Omnivamp": [
+          [
+            1.0,
+            0.08
+          ],
+          [
+            2.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.12
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_MysticInstrument19",
+      "name": "Mystical Instrument",
+      "desc": "Collect all five Mystical instruments to write Malzahar’s masterpiece and unlock Baron Nashor! \r\n\r\nCannot be fielded in combat.",
+      "effects": [
+        {
+          "min_units": 0,
+          "max_units": 300,
+          "style": 1,
+          "desc": ""
+        }
+      ],
+      "post_desc": "",
+      "curves": {}
+    },
+    {
+      "id": "DA_OceanSong19",
+      "name": "Beach Pop",
+      "desc": "Gain placeable instruments that empower adjacent allies. Empowered allies regenerate <TFTCurveTable row=\"HPRegen\" format=\"percent\" column=\"1\"/> Health every <TFTCurveTable row=\"RegenEveryXSeconds\" column=\"1\"/> seconds.\r\n\r\nEmpowered Beach Pop champions gain Attack Speed and also regenerate Mana every <TFTCurveTable row=\"RegenEveryXSeconds\" column=\"1\"/> seconds.",
+      "effects": [
+        {
+          "min_units": 0,
+          "max_units": 300,
+          "style": 1,
+          "desc": "Placeholder so validation lets me chuck it in"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ADAP": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "ArmorMR": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "AttackSpeed": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.25
+          ],
+          [
+            2.0,
+            0.45
+          ],
+          [
+            3.0,
+            0.45
+          ]
+        ],
+        "BongoUniqueEveryXSeconds": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            8.0
+          ],
+          [
+            3.0,
+            8.0
+          ]
+        ],
+        "BongoUniqueKnockupDuration": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "DamageAmp": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "EmpowerEveryXSeconds": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "EmpoweredAttackDamageAP": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "HPRegen": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.02
+          ],
+          [
+            3.0,
+            0.02
+          ]
+        ],
+        "ManaRegen": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            5.0
+          ],
+          [
+            2.0,
+            9.0
+          ],
+          [
+            3.0,
+            9.0
+          ]
+        ],
+        "MaracasUniqueGoldPercent": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.04
+          ],
+          [
+            3.0,
+            0.04
+          ]
+        ],
+        "MaxHealth": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "NumEmpoweredAttacks": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "OceanBreezeAfterXSeconds": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            10.0
+          ],
+          [
+            3.0,
+            10.0
+          ]
+        ],
+        "OceanBreezeHealing": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.2
+          ]
+        ],
+        "OceanBreezeMana": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.0
+          ],
+          [
+            3.0,
+            30.0
+          ]
+        ],
+        "OceansongMultiplier": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "PanFluteUniqueEveryXSeconds": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            5.0
+          ],
+          [
+            3.0,
+            5.0
+          ]
+        ],
+        "PanFluteUniqueStartNumItems": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "PanFluteUniqueTriggerNumItems": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "RainstickUniqueEveryXSeconds": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            5.0
+          ],
+          [
+            3.0,
+            5.0
+          ]
+        ],
+        "RainstickUniqueOverDuration": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            3.0
+          ],
+          [
+            3.0,
+            3.0
+          ]
+        ],
+        "RainstickUniquePercentIncrease": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.05
+          ],
+          [
+            3.0,
+            0.05
+          ]
+        ],
+        "RainstickUniquePercentManaGain": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.15
+          ],
+          [
+            3.0,
+            0.15
+          ]
+        ],
+        "RegenEveryXSeconds": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            3.0
+          ],
+          [
+            3.0,
+            3.0
+          ]
+        ],
+        "SteelDrumsUniqueDecayDuration": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            15.0
+          ],
+          [
+            3.0,
+            15.0
+          ]
+        ],
+        "SteelDrumsUniqueStartARMRGain": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            200.0
+          ],
+          [
+            3.0,
+            200.0
+          ]
+        ],
+        "TraitLevelMultiplier": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "UkeleleUniqueHexRange": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ],
+        "UkeleleUniqueOverDuration": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ],
+        "UkeleleUniquePercentMaxHealth": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.2
+          ],
+          [
+            3.0,
+            0.2
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Pentakill19",
+      "name": "Pentakill",
+      "desc": "Pentakill members gain Attack Damage and Ability Power. \r\n\r\nThe first few enemies to drop below <TFTCurveTable row=\"ExecuteThreshold\" format=\"p\"/> Health are executed and summon an allied ghoul in their place.",
+      "effects": [
+        {
+          "min_units": 3,
+          "max_units": 4,
+          "style": 1,
+          "desc": "(3) <TFTCurveTable row=\"ADAP\" column=\"1\" format=\"p\"/> <img id=\"icon.AD\"/><img id=\"icon.AP\"/>, <TFTCurveTable row=\"NumGhouls\" column=\"1\"/> enemies"
+        },
+        {
+          "min_units": 5,
+          "max_units": 6,
+          "style": 3,
+          "desc": "(5) <TFTCurveTable row=\"ADAP\" column=\"2\" format=\"p\"/> <img id=\"icon.AD\"/><img id=\"icon.AP\"/>, <TFTCurveTable row=\"NumGhouls\" column=\"2\"/> enemies"
+        },
+        {
+          "min_units": 7,
+          "max_units": 6,
+          "style": 4,
+          "desc": "(7) <TFTCurveTable row=\"ADAP\" column=\"3\" format=\"p\"/> <img id=\"icon.AD\"/><img id=\"icon.AP\"/>, <TFTCurveTable row=\"NumGhouls\" column=\"3\"/> enemies. The first enemy to die summons the Iron Maiden instead."
+        },
+        {
+          "min_units": 7,
+          "max_units": 1000,
+          "style": 5,
+          "desc": "(7) <TFTCurveTable row=\"ADAP\" column=\"3\" format=\"p\"/> <img id=\"icon.AD\"/><img id=\"icon.AP\"/>. MOSH PIT!!!!!!!"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "ADAP": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.15
+          ],
+          [
+            2.0,
+            0.35
+          ],
+          [
+            3.0,
+            0.4
+          ]
+        ],
+        "ExecuteThreshold": [
+          [
+            0.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.1
+          ]
+        ],
+        "NumGhouls": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ],
+        "PrismaticMaxHealthDamagePerSecond": [
+          [
+            0.0,
+            0.12
+          ],
+          [
+            3.0,
+            0.12
+          ]
+        ],
+        "PrismaticMaxHealthHealPerSecond": [
+          [
+            0.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Prodigy19",
+      "name": "Prodigy",
+      "desc": "Your team gains <TFTCurveTable row=\"AllyBonusManaRegen\" column=\"1\"/> Mana Regen. Prodigies gain more. ",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"ProdigyBonusManaRegen\" column=\"1\" icon=\"icon.ManaRegen\"/>"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"ProdigyBonusManaRegen\" column=\"2\" icon=\"icon.ManaRegen\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"ProdigyBonusManaRegen\" column=\"3\" icon=\"icon.ManaRegen\"/>"
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(5) <TFTCurveTable row=\"ProdigyBonusManaRegen\" column=\"4\" icon=\"icon.ManaRegen\"/>; The lowest Health ally heals for <TFTCurveTable row=\"PercentDamageAllyHeal\" format=\"p\" column=\"4\"/> of damage dealt by Prodigies' abilties."
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AllyBonusManaRegen": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            4.0,
+            1.0
+          ]
+        ],
+        "PercentDamageAllyHeal": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ],
+        "ProdigyBonusManaRegen": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            2.0,
+            3.0
+          ],
+          [
+            3.0,
+            5.0
+          ],
+          [
+            4.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Renegade19",
+      "name": "Renegade",
+      "desc": "Renegades gain <Keyword>Precision</>, Critical Strike Chance, and Critical Strike Damage.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"CritChance\" format=\"p\" column=\"1\" icon=\"Icon.Critchance\"/>,  <TFTCurveTable row=\"CritDamage\" format=\"p\" column=\"1\" icon=\"Icon.Critdmg\"/>"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"CritChance\" format=\"p\" column=\"2\" icon=\"Icon.Critchance\"/>,  <TFTCurveTable row=\"CritDamage\" format=\"p\" column=\"2\" icon=\"Icon.Critdmg\"/>"
+        },
+        {
+          "min_units": 4,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"CritChance\" format=\"p\" column=\"3\" icon=\"Icon.Critchance\"/>,  <TFTCurveTable row=\"CritDamage\" format=\"p\" column=\"3\" icon=\"Icon.Critdmg\"/>"
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(5) <TFTCurveTable row=\"CritChance\" format=\"p\" column=\"4\" icon=\"Icon.Critchance\"/>,  <TFTCurveTable row=\"CritDamage\" format=\"p\" column=\"4\" icon=\"Icon.Critdmg\"/> Additionally, Renegades gain <TFTCurveTable row=\"Durability\" format=\"p\" column=\"4\"/> Durability."
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "CritChance": [
+          [
+            1.0,
+            0.15
+          ],
+          [
+            3.0,
+            0.25
+          ],
+          [
+            4.0,
+            0.35
+          ]
+        ],
+        "CritDamage": [
+          [
+            1.0,
+            0.12
+          ],
+          [
+            3.0,
+            0.2
+          ],
+          [
+            4.0,
+            0.22
+          ]
+        ],
+        "Durability": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.DurabilityCalc1": [
+          1.0,
+          1.0,
+          1.0,
+          1.1
+        ]
+      }
+    },
+    {
+      "id": "DA_RnB19",
+      "name": "R&B",
+      "desc": "",
+      "effects": [
+        {
+          "min_units": 1,
+          "max_units": 1,
+          "style": 1,
+          "desc": "(1) Your team takes <TFTCurveTable row=\"AbilityDamageBlocked\" format=\"p\" column=\"1\"/> less damage from Abilities."
+        },
+        {
+          "min_units": 2,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(2) Your strongest Mel and Rell are soul-linked. <TFTCurveTable row=\"DamageRedirection\" format=\"p\" column=\"1\"/> of damage Mel takes is redirected to Rell. Rell heals for <TFTCurveTable row=\"MelGunblade\" format=\"p\" column=\"1\"/> of damage dealt by Mel."
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "AbilityDamageBlocked": [
+          [
+            1.0,
+            0.06
+          ],
+          [
+            2.0,
+            0.06
+          ]
+        ],
+        "DamageRedirection": [
+          [
+            1.0,
+            0.7
+          ],
+          [
+            2.0,
+            0.7
+          ]
+        ],
+        "Level": [
+          [
+            1.0,
+            1.0
+          ],
+          [
+            2.0,
+            2.0
+          ]
+        ],
+        "MelGunblade": [
+          [
+            1.0,
+            0.25
+          ],
+          [
+            2.0,
+            0.25
+          ]
+        ]
+      },
+      "attributes": {
+        "TFTCalculationAttributes.DurabilityCalc1": [
+          1.06,
+          1.06,
+          1.06,
+          1.06
+        ],
+        "TFTCalculationAttributes.GenericCalc1": [
+          1.7,
+          1.7,
+          1.7,
+          1.7
+        ]
+      }
+    },
+    {
+      "id": "DA_Swiftstriker19",
+      "name": "Swiftstriker",
+      "desc": "Your team gains <TFTCurveTable row=\"TeamAS\" column=\"1\" format=\"percent\"/> Attack Speed. \r\n\r\nSwiftstrikers gain more every <TFTCurveTable row=\"Period\" column=\"1\"/> seconds, up to <TFTCurveTable row=\"Stacks\" column=\"1\"/> times.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"SwiftieAS\" column=\"1\" format=\"percent\" icon=\"Icon.AS\"/> per stack"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"SwiftieAS\" column=\"2\" format=\"percent\" icon=\"Icon.AS\"/> per stack"
+        },
+        {
+          "min_units": 4,
+          "max_units": 4,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"SwiftieAS\" column=\"3\" format=\"percent\" icon=\"Icon.AS\"/> per stack"
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(5) <TFTCurveTable row=\"SwiftieAS\" column=\"4\" format=\"percent\" icon=\"Icon.AS\"/> per stack"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "Period": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            2.0
+          ],
+          [
+            4.0,
+            2.0
+          ]
+        ],
+        "Stacks": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            5.0
+          ],
+          [
+            4.0,
+            5.0
+          ]
+        ],
+        "SwiftieAS": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.05
+          ],
+          [
+            2.0,
+            0.08
+          ],
+          [
+            4.0,
+            0.22
+          ]
+        ],
+        "TeamAS": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.1
+          ],
+          [
+            4.0,
+            0.1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Trickshot19",
+      "name": "Trickshot",
+      "desc": "Trickshots' attacks and Abilities ricochet. Each ricochet deals a percentage of the previous bounce's damage.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 2,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"NumRichochets\" column=\"1\"/> richochet; <TFTCurveTable row=\"RichochetDamage\" format=\"percent\" column=\"1\"/> of previous damage"
+        },
+        {
+          "min_units": 3,
+          "max_units": 3,
+          "style": 3,
+          "desc": "(3) <TFTCurveTable row=\"NumRichochets\" column=\"2\"/> richochet; <TFTCurveTable row=\"RichochetDamage\" format=\"percent\" column=\"2\"/> of previous damage"
+        },
+        {
+          "min_units": 4,
+          "max_units": 300,
+          "style": 4,
+          "desc": "(4) <TFTCurveTable row=\"NumRichochets\" column=\"3\"/> richochets; <TFTCurveTable row=\"RichochetDamage\" format=\"percent\" column=\"3\"/> of previous damage"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "NumRichochets": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            2.0,
+            1.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ],
+        "RichochetDamage": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.22
+          ],
+          [
+            2.0,
+            0.3
+          ],
+          [
+            3.0,
+            0.3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_TrueDamage19",
+      "name": "True Damage",
+      "desc": "While on the A-Side, earn Bling for winning player combat. On the B-Side, earn Bling for losing.\r\n\r\nEvery <TFTCurveTable row=\"RoundsBetweenCashouts\"/> rounds, choose to convert Bling into rewards or Keep Rising.",
+      "effects": [
+        {
+          "min_units": 3,
+          "max_units": 2,
+          "style": 1,
+          "desc": "\r\n<Bright>A-Side: Win</>\r\n3) True Damage members deal <TFTCurveTable row=\"SideB_BonusTDPercent\" format=\"p\"/> bonus true damage. Gain <TFTCurveTable row=\"SideB_BlingGainOnKill\"/> Bling on kill + <TFTCurveTable row=\"SideB_BlingGainOnWin\" column=\"1\"/> if you win combat."
+        },
+        {
+          "min_units": 3,
+          "max_units": 4,
+          "style": 1,
+          "desc": "\r\n<Bright>B-Side: Lose</>\r\n3) After losing, gain <TFTCurveTable row=\"SideA_BlingGainOnLoss\"/> Bling + <TFTCurveTable row=\"SideA_RepGainOnLoss\"/> per consecutive loss on the B-Side. If you win, lose <TFTCurveTable row=\"SideA_BlingPercentLossOnWin\" format=\"p\"/> of your Bling."
+        },
+        {
+          "min_units": 5,
+          "max_units": 4,
+          "style": 4,
+          "desc": "5) <TFTCurveTable column=\"2\" row=\"SideB_BonusTDPercent\" format=\"p\"/> true damage. <TFTCurveTable column=\"2\" row=\"SideB_BlingGainOnKill\"/> Bling on kill + <TFTCurveTable row=\"SideB_BlingGainOnWin\" column=\"2\"/> if you win combat."
+        },
+        {
+          "min_units": 5,
+          "max_units": 4,
+          "style": 5,
+          "desc": "5) <TFTCurveTable column=\"3\" row=\"SideB_BonusTDPercent\" format=\"p\"/> true damage. <TFTCurveTable column=\"3\" row=\"SideB_BlingGainOnKill\"/> Bling on kill + <TFTCurveTable row=\"SideB_BlingGainOnWin\" column=\"3\"/> if you win combat.\r\n<colorRadiant>Prismatic:</> KNOW MY NAME blasts from the record player! \r\n<rules>True Damage members deal 99% bonus true damage and earn double the bling.</>"
+        },
+        {
+          "min_units": 5,
+          "max_units": 4,
+          "style": 4,
+          "desc": "5) Each round after combat, heal <TFTCurveTable column=\"2\" row=\"SideA_HealEachRound\"/> player Health and gain <TFTCurveTable column=\"2\" row=\"SideA_XPGainEachRound\"/> XP."
+        },
+        {
+          "min_units": 5,
+          "max_units": 1000,
+          "style": 5,
+          "desc": "5) Each round after combat, heal <TFTCurveTable column=\"3\" row=\"SideA_HealEachRound\"/> player Health and gain <TFTCurveTable column=\"3\" row=\"SideA_XPGainEachRound\"/> XP. \r\n<colorRadiant>Prismatic:</> GIANTS blasts from the record player! \r\n<rules>True Damage members deal 99% bonus true damage and drop gold on kill.</>"
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "RoundsBetweenCashouts": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ],
+        "SideA_BlingGainOnLoss": [
+          [
+            1.0,
+            22.0
+          ],
+          [
+            3.0,
+            22.0
+          ]
+        ],
+        "SideA_BlingPercentLossOnWin": [
+          [
+            1.0,
+            0.1
+          ],
+          [
+            2.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "SideA_HealEachRound": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ],
+        "SideA_RepGainOnLoss": [
+          [
+            1.0,
+            4.0
+          ],
+          [
+            3.0,
+            4.0
+          ]
+        ],
+        "SideA_XPGainEachRound": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            2.0
+          ],
+          [
+            3.0,
+            2.0
+          ]
+        ],
+        "SideB_BlingGainOnKill": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            2.0,
+            4.0
+          ],
+          [
+            3.0,
+            10.0
+          ]
+        ],
+        "SideB_BlingGainOnWin": [
+          [
+            1.0,
+            15.0
+          ],
+          [
+            2.0,
+            20.0
+          ],
+          [
+            3.0,
+            30.0
+          ]
+        ],
+        "SideB_BonusTDPercent": [
+          [
+            1.0,
+            0.18
+          ],
+          [
+            2.0,
+            0.3
+          ],
+          [
+            3.0,
+            0.67
+          ]
+        ],
+        "SideB_ExecuteThreshold": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ],
+        "SideB_Omnivamp": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "DA_Virtuosos19",
+      "name": "Classical",
+      "desc": "Classical champions <keyword>Captivate</> enemies in unique ways. They gain Damage Amp, increased by <TFTCurveTable row=\"DAFromCaptivating\" format=\"percent\" column=\"1\"/> every <TFTCurveTable row=\"SecondsPerDA\" column=\"1\"/> seconds an enemy is Captivated.",
+      "effects": [
+        {
+          "min_units": 2,
+          "max_units": 3,
+          "style": 1,
+          "desc": "(2) <TFTCurveTable row=\"VirtuosoDA\" format=\"percent\" column=\"1\" icon=\"icon.damageamp\"/>; the Captivated deal <TFTCurveTable row=\"CaptivateDamageReduction\" format=\"percent\" column=\"1\"/> reduced damage."
+        },
+        {
+          "min_units": 4,
+          "max_units": 5,
+          "style": 3,
+          "desc": "(4) <TFTCurveTable row=\"VirtuosoDA\" format=\"percent\" column=\"2\" icon=\"icon.damageamp\"/>; the Captivated throw roses on death, healing a Classical champion for <TFTCurveTable row=\"VirtuosoHeal\" icon=\"icon.Health\" column=\"2\" format=\"percent\"/>"
+        },
+        {
+          "min_units": 6,
+          "max_units": 1000,
+          "style": 4,
+          "desc": "(6) <TFTCurveTable row=\"VirtuosoDA\" format=\"percent\" column=\"3\" icon=\"icon.damageamp\"/>; the Captivated have a <TFTCurveTable row=\"PercentCaptivateToBench\" format=\"percent\" column=\"3\"/> chance to join your bench on death."
+        }
+      ],
+      "post_desc": "",
+      "curves": {
+        "BLPIncreasePerMiss": [
+          [
+            0.0,
+            0.03
+          ],
+          [
+            3.0,
+            0.03
+          ]
+        ],
+        "CaptivateDamageReduction": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.1
+          ],
+          [
+            3.0,
+            0.1
+          ]
+        ],
+        "DAFromCaptivating": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.01
+          ],
+          [
+            3.0,
+            0.01
+          ]
+        ],
+        "DATickCheckRate": [
+          [
+            0.0,
+            0.25
+          ],
+          [
+            3.0,
+            0.25
+          ]
+        ],
+        "NumVirtuososToHeal": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            1.0
+          ],
+          [
+            3.0,
+            1.0
+          ]
+        ],
+        "PercentCaptivateToBench": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.15
+          ]
+        ],
+        "SecondsPerDA": [
+          [
+            0.0,
+            6.0
+          ],
+          [
+            3.0,
+            6.0
+          ]
+        ],
+        "VirtuosoDA": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.08
+          ],
+          [
+            2.0,
+            0.2
+          ],
+          [
+            3.0,
+            0.38
+          ]
+        ],
+        "VirtuosoHeal": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.08
+          ],
+          [
+            3.0,
+            0.08
+          ]
+        ]
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "TFT_GoldenEgg",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_TheTower_TrainingDummy",
+      "role": "DA_Role_MagicTank_Manaless",
+      "unlock": null
+    },
+    {
+      "id": "TFT_BlueGolem",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_TrainingDummy",
+      "role": "DA_Role_MagicTank_Manaless",
+      "unlock": null
+    },
+    {
+      "id": "DA_19_Ahri",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_AkaliKDA19",
+      "role": "DA_Role_AttackAssassin",
+      "unlock": {
+        "level": null,
+        "text": "12 unique star levels of K/DA without True Damage Akali unlocked."
+      }
+    },
+    {
+      "id": "DA_Akali_TrueDamage19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": {
+        "level": null,
+        "text": "Earn 320 True Damage Bling without K/DA Akali unlocked."
+      }
+    },
+    {
+      "id": "DA_Alistar19",
+      "role": "DA_Role_MagicTank",
+      "unlock": {
+        "level": 7,
+        "text": "A Chain Vest equipped to a Caster or Marksman."
+      }
+    },
+    {
+      "id": "DA_Alune19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": {
+        "level": 7,
+        "text": "4 unique Heartsteel or Prodigy champions."
+      }
+    },
+    {
+      "id": "DA_Amumu19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Annie19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Aphelios19",
+      "role": "DA_Role_AttackMarksman",
+      "unlock": {
+        "level": null,
+        "text": "2-star Alune or Yone."
+      }
+    },
+    {
+      "id": "DA_Ashe19",
+      "role": "DA_Role_AttackMarksman",
+      "unlock": {
+        "level": null,
+        "text": "A Beach Pop champion with 2 items."
+      }
+    },
+    {
+      "id": "DA_Aurora19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Bard19",
+      "role": "DA_Role_MagicMarksman",
+      "unlock": null
+    },
+    {
+      "id": "Meep",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "DA_BaronNashor19_Accordian",
+      "role": "DA_MysticalInstrumentRole",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_BaronNashor_Accordion",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_BaronNashor19_Banjo",
+      "role": "DA_MysticalInstrumentRole",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_BaronNashor_Banjo",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_BaronNashor19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": {
+        "level": null,
+        "text": "Collect all 5 members of Baron's ensemble. / Deal 60000 damage with your strongest Malzahar."
+      }
+    },
+    {
+      "id": "DA_BaronNashor19_Drum",
+      "role": "DA_MysticalInstrumentRole",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_BaronNashor_Drum",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_BaronNashor19_RiftHerald",
+      "role": "DA_MysticalInstrumentRole",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_BaronNashor_RiftHerald",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_BaronNashor19_Trumpet",
+      "role": "DA_MysticalInstrumentRole",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_BaronNashor_Trumpet",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Braum19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Briar19",
+      "role": "DA_Role_AttackAssassin",
+      "unlock": null
+    },
+    {
+      "id": "DA_Camille19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Chogath",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Draven19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_DrMundo19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Ekko19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Elise",
+      "role": "DA_Role_MagicAssassin",
+      "unlock": null
+    },
+    {
+      "id": "DA_Elise19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Evelynn19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": {
+        "level": null,
+        "text": "3 unique K/DA or Renegade champions."
+      }
+    },
+    {
+      "id": "DA_Ezreal19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Galio19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Garen19",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Gnar19",
+      "role": "DA_Role_HybridSpecialist_Ammo",
+      "unlock": null
+    },
+    {
+      "id": "DA_Gragas19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Graves19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Gwen19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": {
+        "level": null,
+        "text": "Ionic Spark fans cheer 250 times."
+      }
+    },
+    {
+      "id": "DA_Illaoi19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Janna19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": {
+        "level": null,
+        "text": "Earn 25 interest while fielding Xayah."
+      }
+    },
+    {
+      "id": "DA_Jax19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Jhin19",
+      "role": "DA_Role_AttackSpecialist_Ammo",
+      "unlock": null
+    },
+    {
+      "id": "DA_Jinx19",
+      "role": "DA_Role_AttackMarksman",
+      "unlock": {
+        "level": 7,
+        "text": "3 items on an Ionic Spark or Hitmaker champion."
+      }
+    },
+    {
+      "id": "DA_Kaisa19",
+      "role": "DA_Role_AttackMarksman",
+      "unlock": null
+    },
+    {
+      "id": "DA_Karthus19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Katarina19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Kayle19",
+      "role": "DA_Role_MagicMarksman",
+      "unlock": {
+        "level": 7,
+        "text": "4 unique Pentakill or Swiftstriker champions."
+      }
+    },
+    {
+      "id": "DA_Kayn19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Kennen19",
+      "role": "DA_Role_MagicTank_Manaless",
+      "unlock": null
+    },
+    {
+      "id": "DA_Kobuko19",
+      "role": "DA_Role_MagicTank",
+      "unlock": {
+        "level": null,
+        "text": "2-star Ziggs with 1 item"
+      }
+    },
+    {
+      "id": "DA_KSante19",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_LeeSin19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": {
+        "level": null,
+        "text": "Deal 40 player damage while fielding Xayah."
+      }
+    },
+    {
+      "id": "DA_Leona19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Lillia19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Locke19",
+      "role": "DA_Role_MagicAssassin",
+      "unlock": null
+    },
+    {
+      "id": "DA_Lucian19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Lulu19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": {
+        "level": null,
+        "text": "Have your Hyperpop champions cast 10 times with the trait active."
+      }
+    },
+    {
+      "id": "DA_Lux19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Malzahar19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Mel19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_MissFortune19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Mordekaiser19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": {
+        "level": null,
+        "text": "9 unique star levels of Pentakill."
+      }
+    },
+    {
+      "id": "DA_Nasus19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Neeko19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Nidalee19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Nidalee_Cougar",
+      "role": "DA_Role_MagicFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Nunu19",
+      "role": "DA_Role_MagicSpecialist",
+      "unlock": null
+    },
+    {
+      "id": "DA_Olaf19",
+      "role": "DA_Role_AttackTank_Manaless",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Demonvision_InfernalIdol",
+      "role": "DA_Role_HybridTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Pyke19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": {
+        "level": 7,
+        "text": "Have 85 or more gold at the end of combat."
+      }
+    },
+    {
+      "id": "DA_Qiyana19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Rakan19",
+      "role": "DA_Role_MagicAssassin",
+      "unlock": {
+        "level": null,
+        "text": "Win 4 combats in a row at Level 8+ / Lose 3 combats in a row at Level 8+"
+      }
+    },
+    {
+      "id": "DA_Rakan19_UniqueTraitHistoryOverride",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "DA_Rell19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_RenataGlasc19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Renekton19",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Samira19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": {
+        "level": null,
+        "text": "2 items on a Classical, Renegade, or Trickshot champion."
+      }
+    },
+    {
+      "id": "DA_Senna19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Seraphine19_Indie",
+      "role": "DA_Role_MagicCaster",
+      "unlock": {
+        "level": null,
+        "text": "Reroll 4 times before Stage 2 Carousel."
+      }
+    },
+    {
+      "id": "DA_Sett19",
+      "role": "DA_Role_AttackTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Shyvana19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "TFT_Shyvana19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Smeech19",
+      "role": "DA_Role_AttackSpecialist_Time",
+      "unlock": {
+        "level": 9,
+        "text": "Activate 9 or more non-unique traits."
+      }
+    },
+    {
+      "id": "DA_Sona19",
+      "role": "DA_Role_MagicSpecialist",
+      "unlock": {
+        "level": 10,
+        "text": "Collab champions are inspired 20 times during player combat."
+      }
+    },
+    {
+      "id": "DA_Sona19_UniqueTraitHistoryOverride",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "DA_Swain19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Syndra19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Taliyah19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": {
+        "level": null,
+        "text": "A champion of each cost starts in a Beach Pop hex."
+      }
+    },
+    {
+      "id": "DA_Taric19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Teemo19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": {
+        "level": null,
+        "text": "Collect 900 Hyperpop Hype."
+      }
+    },
+    {
+      "id": "DA_Thresh19",
+      "role": "DA_Role_MagicTank",
+      "unlock": {
+        "level": null,
+        "text": "Enemies spend 275 seconds Captivated by Classical."
+      }
+    },
+    {
+      "id": "DA_Tibbers19",
+      "role": "DA_Role_AttackTank",
+      "unlock": {
+        "level": null,
+        "text": "2-star Annie holding 1 item."
+      }
+    },
+    {
+      "id": "DA_Tristana19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": {
+        "level": null,
+        "text": "Get 5 kills with Hyperpop active."
+      }
+    },
+    {
+      "id": "DA_TwistedFate19",
+      "role": "DA_Role_MagicMarksman",
+      "unlock": null
+    },
+    {
+      "id": "DA_Varus19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Vayne19",
+      "role": "DA_Role_AttackMarksman",
+      "unlock": {
+        "level": 7,
+        "text": "5 unique star levels of Rock or Trickshot."
+      }
+    },
+    {
+      "id": "DA_Vi19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Viego19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Vladimir19",
+      "role": "DA_Role_MagicFighter",
+      "unlock": {
+        "level": 8,
+        "text": "Only 1 champion in the 2 front rows of the battlefield."
+      }
+    },
+    {
+      "id": "DA_Wukong19",
+      "role": "DA_Role_AttackTank",
+      "unlock": {
+        "level": null,
+        "text": "Allies deal 25000 damage while fielding Xayah."
+      }
+    },
+    {
+      "id": "DA_Xayah19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Yasuo19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": {
+        "level": 7,
+        "text": "6 unique star levels of True Damage or Slayer champions."
+      }
+    },
+    {
+      "id": "DA_Yone19",
+      "role": "DA_Role_AttackFighter",
+      "unlock": null
+    },
+    {
+      "id": "DA_Yorick19",
+      "role": "DA_Role_MagicTank",
+      "unlock": null
+    },
+    {
+      "id": "DA_Yunara19",
+      "role": "DA_Role_AttackMarksman",
+      "unlock": null
+    },
+    {
+      "id": "DA_Yuumi19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Zac19",
+      "role": "DA_Role_MagicTank",
+      "unlock": {
+        "level": 7,
+        "text": "5 unique Beach Pop or Juggernaut champions."
+      }
+    },
+    {
+      "id": "DA_Zeri19",
+      "role": "DA_Role_AttackCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_Ziggs19",
+      "role": "DA_Role_MagicMarksman",
+      "unlock": null
+    },
+    {
+      "id": "DA_Zoe19",
+      "role": "DA_Role_MagicCaster",
+      "unlock": null
+    },
+    {
+      "id": "DA_19_IonicSparkFan",
+      "role": "DA_Role_AttackTank_Manaless",
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Bongos",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Maracas",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Panflute",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Rainstick",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Steeldrum",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "TFT19_Ukelele",
+      "role": null,
+      "unlock": null
+    },
+    {
+      "id": "DA_19_Pentakill_Ghoul",
+      "role": "DA_Role_AttackTank_Manaless",
+      "unlock": null
+    },
+    {
+      "id": "DA_19_Pentakill_Maiden",
+      "role": "DA_Role_AttackTank_Manaless",
+      "unlock": null
+    }
+  ]
+}

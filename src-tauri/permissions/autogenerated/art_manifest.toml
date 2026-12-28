@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-art-manifest"
+description = "Enables the art_manifest command without any pre-configured scope."
+commands.allow = ["art_manifest"]
+
+[[permission]]
+identifier = "deny-art-manifest"
+description = "Denies the art_manifest command without any pre-configured scope."
+commands.deny = ["art_manifest"]

@@ -1,0 +1,179 @@
+//! The screen reader as the app's source of match state ([`ScreenSource`]).
+//!
+//! It captures whole frames of the game, up to [`FPS`] a second, through `buddy_capture` like the
+//! shop service, and hands each to `buddy_gamestate`'s hub: the hub cuts the frame into its regions,
+//! drops it, and reads each region on a thread of its own. Every [`UPDATE_EVERY`] what it knows goes
+//! out as a `buddy_match` state, which is all the app's features see of it (`crate::live_match`), and
+//! whole to dev builds' stats window (`crate::stats_window`).
+//!
+//! A match is on while a round or the player list was seen in a cut the lanes took in the last
+//! [`FRESH_MS`], and for [`MATCH_HOLD`] after. TFT keeps its window between matches, so the lobby
+//! has none; a capture that stops sending frames ends it after [`STALL`].
+//!
+//! No frame is kept, and a release build keeps nothing it reads. Dev builds save cuts with new
+//! pixels to a dataset, in `dataset` under the app's cache folder, a few per region per game
+//! (`buddy_gamestate::collector`), to be labelled and scored against. Hiding what's shown in
+//! Settings stops none of it.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use buddy_capture::{
+    CaptureConfig, RowPicker, find_game_window, refresh_game_window, start_capture,
+};
+use buddy_gamestate::collector::Collector;
+use buddy_gamestate::hub::MakeOcr;
+use buddy_gamestate::{GameProcess, Hub};
+use buddy_match::{MatchSource, MatchState};
+use buddy_planner::Catalog;
+use buddy_vision::ocr::TextReader;
+use crossbeam_channel::RecvTimeoutError;
+use tauri::AppHandle;
+
+use crate::stats_window::StatsWindow;
+
+/// Every build reads the game state. Only dev builds also save cuts of it, log it, and show it in
+/// the stats window.
+pub const DEV: bool = cfg!(debug_assertions);
+/// Frames captured a second, at most.
+pub const FPS: f64 = 10.0;
+/// How often what's known goes out.
+const UPDATE_EVERY: Duration = Duration::from_millis(200);
+/// How often the game window is looked for, and re-checked while captured.
+const POLL: Duration = Duration::from_secs(1);
+/// How long a match stays on after the last frame that showed it, so a missed read doesn't
+/// flicker what's shown for it.
+const MATCH_HOLD: Duration = Duration::from_secs(5);
+/// How recently a round or a player must have been seen to show a match: the state holds what it
+/// last knew, through covered cuts and a stuck lane alike, and that's no evidence.
+const FRESH_MS: u64 = 2_000;
+/// How long without a frame before the capture counts as stalled and the match as gone.
+const STALL: Duration = Duration::from_secs(3);
+
+/// Reads the match off the game's window.
+pub struct ScreenSource {
+    /// Where the collector keeps cuts, in dev builds.
+    dataset: Option<PathBuf>,
+    stats: Option<StatsWindow>,
+}
+
+impl ScreenSource {
+    /// Names what it reads by `catalog`.
+    pub fn new(app: AppHandle, catalog: Arc<Catalog>, cache_dir: &Path) -> Self {
+        if !buddy_gamestate::set::use_catalog(catalog) {
+            log::warn!("game-state reader: names things by the bundled catalog");
+        }
+        Self {
+            dataset: DEV.then(|| cache_dir.join("dataset")),
+            stats: DEV.then(|| StatsWindow::new(app)),
+        }
+    }
+}
+
+/// A text reader for one lane's thread.
+fn make_ocr() -> Arc<dyn TextReader> {
+    #[cfg(any(windows, target_os = "macos"))]
+    match buddy_vision::ocr::OsOcr::new() {
+        Ok(ocr) => return Arc::new(ocr),
+        Err(e) => log::warn!("game-state reader: no OCR for a lane ({e})"),
+    }
+    Arc::new(buddy_vision::ocr::NoOcr)
+}
+
+impl MatchSource for ScreenSource {
+    fn follow(&mut self, update: &mut dyn FnMut(Option<&MatchState>)) {
+        let make: MakeOcr = Arc::new(make_ocr);
+        let collector = self
+            .dataset
+            .clone()
+            .map(|dir| Arc::new(Collector::new(dir)));
+        let hub = match Hub::start(make, collector) {
+            Ok(hub) => hub,
+            Err(e) => {
+                log::warn!("couldn't start the game-state reader: {e}");
+                return;
+            }
+        };
+        log::info!("reading the game state at up to {FPS} fps");
+        if let Some(dir) = &self.dataset {
+            log::info!("dev: collecting cuts into {}", dir.display());
+        }
+
+        loop {
+            // No match until the reader sees one.
+            if let Some(stats) = &self.stats {
+                stats.hide();
+            }
+            update(None);
+            let game = match find_game_window() {
+                Some(g) if !g.minimized => g,
+                _ => {
+                    std::thread::sleep(POLL);
+                    continue;
+                }
+            };
+            let config = CaptureConfig {
+                name: "reader",
+                min_interval: Duration::from_secs_f64(1.0 / FPS),
+                rows: RowPicker::new(|_, h| 0..h),
+            };
+            let capture = match start_capture(&game, config) {
+                Ok(c) => c,
+                Err(e) => {
+                    log::warn!("game-state reader: couldn't capture the game: {e}");
+                    std::thread::sleep(Duration::from_secs(10));
+                    continue;
+                }
+            };
+            hub.restart(Some(GameProcess {
+                pid: game.pid,
+                t_ms: crate::status::now_ms(),
+            }));
+            let mut seen_match: Option<Instant> = None;
+            let mut game = game;
+            let mut checked = Instant::now();
+            let mut updated = Instant::now();
+            let mut last_frame: Option<Instant> = None;
+            loop {
+                if checked.elapsed() >= POLL {
+                    checked = Instant::now();
+                    match refresh_game_window(&game) {
+                        Some(g) if !g.minimized => game = g,
+                        _ => break,
+                    }
+                }
+                if capture.is_finished() {
+                    break;
+                }
+                match capture.frames().recv_timeout(Duration::from_millis(250)) {
+                    Ok(frame) => {
+                        let t_ms = frame.t_ms();
+                        hub.submit(&frame.image, t_ms);
+                        // Its buffer takes the next one.
+                        drop(frame);
+                        last_frame = Some(Instant::now());
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+                if updated.elapsed() >= UPDATE_EVERY {
+                    updated = Instant::now();
+                    let _span = buddy_perf::span("reader.publish");
+                    let state = hub.state();
+                    crate::perf::saw(&state);
+                    let stalled = last_frame.is_none_or(|t| t.elapsed() >= STALL);
+                    if !stalled && state.in_match(crate::status::now_ms(), FRESH_MS) {
+                        seen_match = Some(updated);
+                    }
+                    let in_match = !stalled && seen_match.is_some_and(|t| t.elapsed() < MATCH_HOLD);
+                    update(in_match.then(|| state.match_state()).as_ref());
+                    if let Some(stats) = &mut self.stats {
+                        stats.update(&state, in_match.then_some(&game));
+                    }
+                }
+            }
+            capture.stop();
+        }
+    }
+}

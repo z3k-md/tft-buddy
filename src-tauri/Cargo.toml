@@ -1,0 +1,78 @@
+[package]
+name = "tft-buddy"
+description = "Desktop app: the team planner over TFT, with shop marks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "tft_buddy_lib"
+crate-type = ["rlib"]
+doctest = false
+
+[[bin]]
+name = "tft-buddy"
+path = "src/main.rs"
+test = false
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+crossbeam-channel.workspace = true
+flexi_logger = "0.32"
+# Dev builds save the game-state reader's samples as PNGs (src/gamestate.rs).
+image = { workspace = true, features = ["png"] }
+buddy-capture = { path = "../crates/capture" }
+buddy-gamestate = { path = "../crates/gamestate" }
+buddy-link = { path = "../crates/link" }
+buddy-match = { path = "../crates/match" }
+buddy-perf = { path = "../crates/perf" }
+buddy-planner = { path = "../crates/planner" }
+buddy-vision = { path = "../crates/vision" }
+log.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tauri = { version = "2.12", features = ["protocol-asset", "tray-icon"] }
+# The planner chord, registered from Rust while TFT or the panel is in front.
+tauri-plugin-global-shortcut = "2.4"
+# One copy at a time: a second launch opens the planner in the running one.
+tauri-plugin-single-instance = "2.5"
+# New versions from GitHub, installed while TFT is closed (src/updates.rs), and starting with Windows.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
+tauri-plugin-autostart = "2.7"
+# Game art from Data Dragon (HTTPS), cached on disk (src/art.rs). TLS comes with buddy-link.
+ureq.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The overlay's own window styles: a frameless popup that never takes focus or clicks; the tick
+# boxes' window region; and dev builds' panel screenshots (a memory stream for WebView2's
+# CapturePreview, and when the last input was) and own CPU and memory use (src/usage.rs).
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_ProcessStatus",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+# The same WebView2 bindings Tauri uses, for dev builds' panel screenshots.
+webview2-com = "0.39"
+
+# The same windows on a Mac: panels that never activate the app (src/native_window/macos.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-graphics = "0.3"
+objc2-foundation = "0.3"
+# Dev builds' panel screenshots.
+objc2-web-kit = "0.3"

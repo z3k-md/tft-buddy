@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-planner-board"
+description = "Enables the planner_board command without any pre-configured scope."
+commands.allow = ["planner_board"]
+
+[[permission]]
+identifier = "deny-planner-board"
+description = "Denies the planner_board command without any pre-configured scope."
+commands.deny = ["planner_board"]

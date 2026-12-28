@@ -1,0 +1,57 @@
+[package]
+name = "buddy-capture"
+description = "Finds the TFT game window and captures its pixels through Windows Graphics Capture."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+buddy-perf = { path = "../perf" }
+crossbeam-channel.workspace = true
+image.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+log.workspace = true
+windows = { workspace = true, features = [
+  "Foundation",
+  "Graphics_Capture",
+  "Graphics_DirectX_Direct3D11",
+  "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Threading",
+  "Win32_System_WinRT_Direct3D11",
+  "Win32_System_WinRT_Graphics_Capture",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+log.workspace = true
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-foundation = "0.3"
+objc2-screen-capture-kit = "0.3"
+
+[dev-dependencies]
+# Only examples/grab.rs encodes image files.
+image = { workspace = true, features = ["png", "jpeg"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# examples/grab.rs: per-monitor DPI awareness, so the client area is in physical pixels.
+windows = { workspace = true, features = ["Win32_UI_HiDpi"] }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-strip-resize"
+description = "Enables the strip_resize command without any pre-configured scope."
+commands.allow = ["strip_resize"]
+
+[[permission]]
+identifier = "deny-strip-resize"
+description = "Denies the strip_resize command without any pre-configured scope."
+commands.deny = ["strip_resize"]

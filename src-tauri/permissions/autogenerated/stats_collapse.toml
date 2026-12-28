@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stats-collapse"
+description = "Enables the stats_collapse command without any pre-configured scope."
+commands.allow = ["stats_collapse"]
+
+[[permission]]
+identifier = "deny-stats-collapse"
+description = "Denies the stats_collapse command without any pre-configured scope."
+commands.deny = ["stats_collapse"]

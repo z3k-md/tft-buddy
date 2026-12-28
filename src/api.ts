@@ -1,0 +1,79 @@
+// The app's own commands: status and settings. The planner's live in planner/bridge.ts.
+import { invoke } from './perf';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { createMarksSwitch } from './marks';
+
+export interface Status {
+  /** The game window, while it's open. */
+  game: object | null;
+  capturing: boolean;
+  read_fps: number;
+  read_ms: number | null;
+  /** Something that keeps the shop marks from working, in one line. */
+  notice: string | null;
+  last_error: { message: string; t_ms: number } | null;
+  /** The planner chord as set ("Ctrl+H"); empty when it’s off. */
+  hotkey: string;
+  /** The shop marks are on (Settings.shop_marks); the button's right-click flips it. */
+  shop_marks: boolean;
+  /** This build has the game-state reader's stats window. */
+  stats_window_available: boolean;
+  /** Why the chord can’t open the planner (another app holds it), while that lasts. */
+  hotkey_problem: string | null;
+  /** The version running. */
+  version: string;
+  /** The newer version that installs once TFT and the planner are closed. */
+  update: string | null;
+}
+
+export interface Settings {
+  shop_marks: boolean;
+  shop_fps: number;
+  show_stats_window: boolean;
+  plan_strip: boolean;
+  log_performance: boolean;
+  button_pos: { x: number; y: number } | null;
+  panel_pos: { x: number; y: number } | null;
+  /** The stats window's top-right corner, once dragged. */
+  stats_pos: { x: number; y: number } | null;
+  stats_collapsed: boolean;
+  /** The plan strip, once dragged, as shares of the room it has to move in. */
+  strip_pos: { x: number; y: number } | null;
+  /** The plan strip's size, set by its grip. */
+  strip_scale: number;
+  hotkey: string;
+  server: { server_url: string };
+  /** Start with Windows; null until an installed build has turned it on. */
+  start_with_windows: boolean | null;
+  /** The welcome has been read. */
+  welcomed: boolean;
+}
+
+/** In a plain browser (`bun run vite`) there is no backend. */
+export const HAS_BACKEND = '__TAURI_INTERNALS__' in window;
+
+const getStatus = () => invoke<Status>('get_status');
+
+/** Calls back with the status now and then once a second, and keeps the marks switch to it. */
+export async function watchStatus(onStatus: (status: Status) => void): Promise<UnlistenFn> {
+  const take = (status: Status) => {
+    shopMarks.fromStatus(status.shop_marks);
+    onStatus(status);
+  };
+  const unlisten = await listen<Status>('status', (event) => take(event.payload));
+  getStatus()
+    .then(take)
+    .catch(() => undefined);
+  return unlisten;
+}
+
+export const getSettings = () => invoke<Settings>('get_settings');
+
+/** Turns the shop marks on or off and saves it; resolves to the setting as saved. */
+const setShopMarks = (on: boolean) => invoke<boolean>('set_shop_marks', { on });
+/** The shop marks switch this window shows, in every place it shows it. */
+export const shopMarks = createMarksSwitch(setShopMarks);
+export const setSettings = (settings: Settings) => invoke<Settings>('set_settings', { settings });
+export const quit = () => invoke<void>('quit');
+/** Settings is recording a chord: Rust releases the planner chord meanwhile. */
+export const setChordRecording = (on: boolean) => invoke<void>('planner_chord_recording', { on });

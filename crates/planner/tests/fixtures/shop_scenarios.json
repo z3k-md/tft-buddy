@@ -1,0 +1,1895 @@
+[
+  {
+    "name": "duplicates",
+    "note": "Two Jinx cards both get a mark; Elise is planned too; an unplanned Akali and Sona don't.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300040,
+          "frame": {
+            "epoch": 1,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Elise19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "ambiguous",
+                "candidate_ids": [
+                  "DA_AkaliKDA19",
+                  "DA_Akali_TrueDamage19"
+                ],
+                "confidence": 0.95,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Sona19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 2,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Elise19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "akali_one_variant",
+    "note": "An Akali card with only the K/DA Akali planned: marked, with a \"?\". A unit off the board (Lux) still marks; a bought slot is empty.",
+    "value": {
+      "plan": "akali_kda",
+      "plan_revision": 7,
+      "steps": [
+        {
+          "now_ms": 1797650300035,
+          "frame": {
+            "epoch": 1,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "ambiguous",
+                "candidate_ids": [
+                  "DA_AkaliKDA19",
+                  "DA_Akali_TrueDamage19"
+                ],
+                "confidence": 0.95,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Elise19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": true,
+                "unit_id": "DA_AkaliKDA19"
+              },
+              {
+                "index": 3,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Lux19"
+              },
+              {
+                "index": 4,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "akali_both",
+    "note": "Both Akalis planned: the Akali card is marked without a \"?\".",
+    "value": {
+      "plan": "both_akalis_baron",
+      "plan_revision": 9,
+      "steps": [
+        {
+          "now_ms": 1797650300035,
+          "frame": {
+            "epoch": 1,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Tibbers19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "ambiguous",
+                "candidate_ids": [
+                  "DA_AkaliKDA19",
+                  "DA_Akali_TrueDamage19"
+                ],
+                "confidence": 0.95,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Briar19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": null
+              },
+              {
+                "index": 2,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 3,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Lux19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "blank",
+    "note": "An empty shop (all bought) clears the marks.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300040,
+          "frame": {
+            "epoch": 1,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300165,
+          "frame": {
+            "epoch": 1,
+            "seq": 1,
+            "t_ms": 1797650300125,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300375,
+            "marks": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "hidden",
+    "note": "The shop row isn't on screen (an augment choice): no marks, whatever the slots say.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300040,
+          "frame": {
+            "epoch": 1,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300165,
+          "frame": {
+            "epoch": 1,
+            "seq": 1,
+            "t_ms": 1797650300125,
+            "visible": false,
+            "slots": [
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300375,
+            "marks": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stale",
+    "note": "A frame exactly FRESH_MS old still marks; one a millisecond older clears.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300250,
+          "frame": {
+            "epoch": 1,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Lux19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300376,
+          "frame": {
+            "epoch": 1,
+            "seq": 1,
+            "t_ms": 1797650300125,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300375,
+            "marks": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "out_of_order",
+    "note": "A frame older than the last accepted one, or the same one again, is dropped and the marks stay.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300040,
+          "frame": {
+            "epoch": 2,
+            "seq": 11,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300060,
+          "frame": {
+            "epoch": 2,
+            "seq": 10,
+            "t_ms": 1797650299875,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": null
+        },
+        {
+          "now_ms": 1797650300165,
+          "frame": {
+            "epoch": 2,
+            "seq": 12,
+            "t_ms": 1797650300125,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300375,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Lux19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300170,
+          "frame": {
+            "epoch": 2,
+            "seq": 12,
+            "t_ms": 1797650300125,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "resized",
+    "note": "The window went from 3440x1440 to 2560x1080: a new epoch starts at seq 0 and is accepted with its new rects; a late frame of the old epoch is dropped.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300040,
+          "frame": {
+            "epoch": 3,
+            "seq": 50,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Elise19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 2,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Elise19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300290,
+          "frame": {
+            "epoch": 4,
+            "seq": 0,
+            "t_ms": 1797650300250,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3383,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.4174,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Elise19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.5756,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6547,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300500,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3383,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 2,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.0756,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Elise19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300300,
+          "frame": {
+            "epoch": 3,
+            "seq": 51,
+            "t_ms": 1797650300125,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Elise19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "empty",
+                "candidate_ids": [],
+                "confidence": 0.99,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "reroll_and_confidence",
+    "note": "Low confidence, unknown and changed slots never mark; a reroll clears every mark at once and they return on the next steady read.",
+    "value": {
+      "plan": "ionic_spark",
+      "plan_revision": 42,
+      "steps": [
+        {
+          "now_ms": 1797650300040,
+          "frame": {
+            "epoch": 5,
+            "seq": 0,
+            "t_ms": 1797650300000,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Jinx19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Lux19"
+                ],
+                "confidence": 0.7,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Elise19"
+                ],
+                "confidence": 0.97,
+                "changed": true,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Briar19"
+                ],
+                "confidence": 0.8,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300250,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19"
+              },
+              {
+                "index": 4,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Briar19"
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300165,
+          "frame": {
+            "epoch": 5,
+            "seq": 1,
+            "t_ms": 1797650300125,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Shyvana19"
+                ],
+                "confidence": 0.97,
+                "changed": true,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Annie19"
+                ],
+                "confidence": 0.97,
+                "changed": true,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "confidence": 0.0,
+                "changed": true,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Aurora19"
+                ],
+                "confidence": 0.97,
+                "changed": true,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Gwen19"
+                ],
+                "confidence": 0.97,
+                "changed": true,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300375,
+            "marks": []
+          }
+        },
+        {
+          "now_ms": 1797650300290,
+          "frame": {
+            "epoch": 5,
+            "seq": 2,
+            "t_ms": 1797650300250,
+            "visible": true,
+            "slots": [
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Shyvana19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Annie19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Sona19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Aurora19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "resolved",
+                "candidate_ids": [
+                  "DA_Gwen19"
+                ],
+                "confidence": 0.97,
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300500,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Shyvana19"
+              },
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Annie19"
+              },
+              {
+                "index": 3,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Aurora19"
+              },
+              {
+                "index": 4,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Gwen19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

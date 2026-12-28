@@ -1,0 +1,232 @@
+//! Import, and the team code in the state.
+
+use super::*;
+
+#[test]
+fn import_makes_an_auto_placed_plan() {
+    let dir = TempDir::new("import");
+    let mut s = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    let out = apply(
+        &mut s,
+        PlanEdit::Import {
+            code: "Team code: 0243f4434383f43fb41e412400407000TFTSet19 (Zeri)".into(),
+            name: None,
+        },
+    )
+    .unwrap();
+    let st = out.state;
+    assert_eq!(st.active.name, "Imported");
+    assert_eq!(st.saved.len(), 2);
+    let ids: Vec<&str> = st.active.units.iter().map(|u| u.unit_id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "DA_Yorick19",
+            "DA_Zeri19",
+            "DA_Vi19",
+            "DA_Bard19",
+            "DA_DrMundo19",
+            "DA_Nunu19",
+            "DA_Leona19",
+            "DA_Galio19",
+            "DA_Jax19"
+        ]
+    );
+    let c = set19();
+    for u in &st.active.units {
+        let h = u.hex.expect("9 units all fit");
+        let front = c.unit(&u.unit_id).unwrap().front_liner();
+        assert_eq!(h.row <= 1, front, "{}", u.unit_id);
+    }
+    assert_eq!(
+        out.report,
+        Some(EditReport::Import(ImportReport {
+            added: ids.iter().map(|s| s.to_string()).collect(),
+            unknown_ids: vec![],
+            set: "TFTSet19".into()
+        }))
+    );
+    assert_eq!(
+        st.team_code,
+        TeamCodeExport::Ok {
+            code: "0243f4434383f43fb41e412400407000TFTSet19".into()
+        }
+    );
+
+    // A second import has the same name, and isn't saved either; a PBE code loads; unknown ids are reported.
+    let out = apply(
+        &mut s,
+        PlanEdit::Import {
+            code: "023e9fff445000000000000000000000None".into(),
+            name: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(out.state.active.name, "Imported");
+    assert!(out.state.saved.iter().all(|p| !p.saved));
+    let Some(EditReport::Import(r)) = out.report else {
+        panic!()
+    };
+    assert_eq!(
+        (r.added, r.unknown_ids, r.set.as_str()),
+        (
+            vec!["DA_19_Ahri".to_owned(), "DA_Zoe19".to_owned()],
+            vec![0xfff],
+            PBE_SET
+        )
+    );
+    let st = ok(
+        &mut s,
+        PlanEdit::Import {
+            code: "023e9000000000000000000000000000TFTSet19".into(),
+            name: Some("Ahri".into()),
+        },
+    );
+    assert_eq!(st.active.name, "Ahri");
+
+    let import = |code: &str| PlanEdit::Import {
+        code: code.into(),
+        name: None,
+    };
+    assert_eq!(refused(&mut s, import("hello")), EditErrorCode::NotACode);
+    assert_eq!(
+        refused(&mut s, import("023e93f7429000000000000000000000TFTSet18")),
+        EditErrorCode::OtherSet
+    );
+    assert_eq!(
+        refused(&mut s, import("01122E0834040238073B00TFTSet13")),
+        EditErrorCode::OtherSet
+    );
+    assert_eq!(
+        refused(&mut s, import("02fff000000000000000000000000000TFTSet19")),
+        EditErrorCode::NoKnownUnits
+    );
+    assert_eq!(
+        refused(
+            &mut s,
+            PlanEdit::Import {
+                code: "023e9000000000000000000000000000TFTSet19".into(),
+                name: Some("".into())
+            }
+        ),
+        EditErrorCode::BadName
+    );
+    // With both wrong, the code is what the refusal is about.
+    let both = PlanEdit::Import {
+        code: "hello".into(),
+        name: Some("".into()),
+    };
+    assert_eq!(refused(&mut s, both), EditErrorCode::NotACode);
+    let e = apply(&mut s, import("023e93f7429000000000000000000000TFTSet18")).unwrap_err();
+    assert!(e.message.contains("Set 18"), "{}", e.message);
+}
+
+#[test]
+fn the_state_carries_the_team_code() {
+    let dir = TempDir::new("code");
+    let mut s = open(&dir);
+    ok(&mut s, add("DA_19_Ahri"));
+    ok(&mut s, add("DA_19_Ahri"));
+    let st = ok(&mut s, add("DA_Zoe19"));
+    assert_eq!(
+        st.team_code,
+        TeamCodeExport::Ok {
+            code: "023e9445000000000000000000000000TFTSet19".into()
+        }
+    );
+    let c = set19();
+    for u in c.units.iter().take(9) {
+        ok(&mut s, add(&u.id));
+    }
+    assert!(matches!(
+        s.state().team_code,
+        TeamCodeExport::Refused {
+            reason: ExportRefusal::TooMany,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
+    let dir = TempDir::new("add-comp");
+    let mut s = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    let unit_ids = [
+        "DA_Bard19",
+        "DA_Galio19",
+        "DA_Kayle19",
+        "DA_NotAUnit",
+        "DA_Galio19",
+        "DA_Galio19",
+    ]
+    .map(String::from)
+    .to_vec();
+    let out = apply(
+        &mut s,
+        PlanEdit::AddComp {
+            name: Some("Swiftstriker Kayle".into()),
+            unit_ids,
+            bonus_traits: vec!["DA_Arcanist19".into(), "DA_NotATrait".into()],
+        },
+    )
+    .unwrap();
+    let st = out.state;
+    assert_eq!(st.active.name, "Swiftstriker Kayle");
+    assert_eq!(st.active.bonus_traits, ["DA_Arcanist19"]);
+    assert_eq!(st.saved[1].bonus_traits, ["DA_Arcanist19"]);
+    assert_eq!(st.saved.len(), 2);
+    assert!(!st.can_undo);
+    let ids: Vec<&str> = st.active.units.iter().map(|u| u.unit_id.as_str()).collect();
+    // The third Galio is past the cap.
+    assert_eq!(ids, ["DA_Bard19", "DA_Galio19", "DA_Kayle19", "DA_Galio19"]);
+    let c = set19();
+    for u in &st.active.units {
+        let h = u.hex.expect("four units fit");
+        assert_eq!(
+            h.row <= 1,
+            c.unit(&u.unit_id).unwrap().front_liner(),
+            "{}",
+            u.unit_id
+        );
+    }
+    assert_eq!(
+        out.report,
+        Some(EditReport::AddComp(AddCompReport {
+            added: ids.iter().map(|s| s.to_string()).collect(),
+            skipped: vec!["DA_NotAUnit".into(), "DA_Galio19".into()],
+        }))
+    );
+
+    // Without a name Rust picks one; nothing known is refused and changes nothing.
+    let out = apply(
+        &mut s,
+        PlanEdit::AddComp {
+            name: None,
+            unit_ids: vec!["DA_Jinx19".into()],
+            bonus_traits: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(out.state.active.name, "Comp");
+    let before = out.state.saved.len();
+    let e = apply(
+        &mut s,
+        PlanEdit::AddComp {
+            name: None,
+            unit_ids: vec!["DA_NotAUnit".into()],
+            bonus_traits: vec![],
+        },
+    )
+    .unwrap_err();
+    assert_eq!(e.code, EditErrorCode::NoKnownUnits);
+    assert_eq!(s.state().saved.len(), before);
+    // A bad name is refused first.
+    let both = PlanEdit::AddComp {
+        name: Some(" ".into()),
+        unit_ids: vec!["DA_NotAUnit".into()],
+        bonus_traits: vec![],
+    };
+    assert_eq!(refused(&mut s, both), EditErrorCode::BadName);
+}

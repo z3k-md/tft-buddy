@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stats-explore"
+description = "Enables the stats_explore command without any pre-configured scope."
+commands.allow = ["stats_explore"]
+
+[[permission]]
+identifier = "deny-stats-explore"
+description = "Denies the stats_explore command without any pre-configured scope."
+commands.deny = ["stats_explore"]

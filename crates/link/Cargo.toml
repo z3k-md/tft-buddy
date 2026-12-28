@@ -1,0 +1,23 @@
+[package]
+name = "buddy-link"
+description = "The catalog server contract in Rust, the set pack cache and a blocking client for its API."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+log.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+# Blocking, no async runtime, so it runs on the app's own threads.
+# gzip: the stats pack comes down at a quarter of its size.
+ureq = { workspace = true, features = ["gzip"] }
+
+# HTTPS is the OS's own (client::os_tls). Other builds, for tests, have none.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+ureq = { workspace = true, features = ["native-tls"] }

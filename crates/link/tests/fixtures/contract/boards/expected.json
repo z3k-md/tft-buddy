@@ -1,0 +1,1427 @@
+{
+ "explorer": {
+  "boards": [
+   "boards-0-19bqliiaroo0m.bin",
+   "boards-1-3odb4z0uymb7y.bin",
+   "boards-2-1w5idf2ujx3o7.bin",
+   "boards-3-2y246ugrgrswi.bin"
+  ],
+  "comps": "comps-q7pexinupmek.bin"
+ },
+ "selections": [
+  {
+   "terms": [],
+   "answer": {
+    "overall": {
+     "games": 1440,
+     "avg": 4.5
+    },
+    "units": [
+     {
+      "id": "A1",
+      "games": 468,
+      "level": {
+       "delta": -0.05167991637453008,
+       "noise": 0.12898591719517588
+      }
+     },
+     {
+      "id": "A2",
+      "games": 468,
+      "level": {
+       "delta": -0.05167991637453008,
+       "noise": 0.12898591719517588
+      }
+     },
+     {
+      "id": "A3",
+      "games": 468,
+      "level": {
+       "delta": -0.05167991637453008,
+       "noise": 0.12898591719517588
+      }
+     },
+     {
+      "id": "A4",
+      "games": 468,
+      "level": {
+       "delta": -0.05167991637453008,
+       "noise": 0.12898591719517588
+      }
+     },
+     {
+      "id": "A5",
+      "games": 468,
+      "level": {
+       "delta": -0.05167991637453008,
+       "noise": 0.12898591719517588
+      }
+     },
+     {
+      "id": "A6",
+      "games": 468,
+      "level": {
+       "delta": -0.05167991637453008,
+       "noise": 0.12898591719517588
+      }
+     },
+     {
+      "id": "B1",
+      "games": 496,
+      "level": {
+       "delta": 0.0179546969565231,
+       "noise": 0.12745345633597513
+      }
+     },
+     {
+      "id": "B2",
+      "games": 496,
+      "level": {
+       "delta": 0.0179546969565231,
+       "noise": 0.12745345633597513
+      }
+     },
+     {
+      "id": "B3",
+      "games": 496,
+      "level": {
+       "delta": 0.0179546969565231,
+       "noise": 0.12745345633597513
+      }
+     },
+     {
+      "id": "B4",
+      "games": 496,
+      "level": {
+       "delta": 0.0179546969565231,
+       "noise": 0.12745345633597513
+      }
+     },
+     {
+      "id": "B5",
+      "games": 496,
+      "level": {
+       "delta": 0.0179546969565231,
+       "noise": 0.12745345633597513
+      }
+     },
+     {
+      "id": "B6",
+      "games": 496,
+      "level": {
+       "delta": 0.0179546969565231,
+       "noise": 0.12745345633597513
+      }
+     },
+     {
+      "id": "C1",
+      "games": 476,
+      "level": {
+       "delta": 0.0340738884073484,
+       "noise": 0.12850420844648827
+      }
+     },
+     {
+      "id": "C2",
+      "games": 476,
+      "level": {
+       "delta": 0.0340738884073484,
+       "noise": 0.12850420844648827
+      }
+     },
+     {
+      "id": "C3",
+      "games": 476,
+      "level": {
+       "delta": 0.0340738884073484,
+       "noise": 0.12850420844648827
+      }
+     },
+     {
+      "id": "C4",
+      "games": 476,
+      "level": {
+       "delta": 0.0340738884073484,
+       "noise": 0.12850420844648827
+      }
+     },
+     {
+      "id": "C5",
+      "games": 476,
+      "level": {
+       "delta": 0.0340738884073484,
+       "noise": 0.12850420844648827
+      }
+     },
+     {
+      "id": "C6",
+      "games": 476,
+      "level": {
+       "delta": 0.0340738884073484,
+       "noise": 0.12850420844648827
+      }
+     },
+     {
+      "id": "Flex1",
+      "games": 983,
+      "level": {
+       "delta": 0.002213880744638118,
+       "noise": 0.1454406940551107
+      }
+     },
+     {
+      "id": "Flex2",
+      "games": 961,
+      "level": {
+       "delta": -0.06922008912570735,
+       "noise": 0.13962946702641504
+      }
+     },
+     {
+      "id": "Flex3",
+      "games": 958,
+      "level": {
+       "delta": 0.09214589098014682,
+       "noise": 0.1373989403106477
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "Belt",
+      "games": 1054,
+      "boards": 780,
+      "level": {
+       "delta": -0.04797371669882201,
+       "noise": 0.1214654243812276
+      }
+     },
+     {
+      "id": "Bow",
+      "games": 1068,
+      "boards": 807,
+      "level": {
+       "delta": -0.09422572762343037,
+       "noise": 0.12185974420810389
+      }
+     },
+     {
+      "id": "Jazz_Emblem",
+      "games": 1092,
+      "boards": 793,
+      "level": {
+       "delta": 0.07760642429302095,
+       "noise": 0.121642841745017
+      }
+     },
+     {
+      "id": "Rod",
+      "games": 1062,
+      "boards": 777,
+      "level": {
+       "delta": -0.0883598778861426,
+       "noise": 0.12118834955681002
+      }
+     },
+     {
+      "id": "Sword",
+      "games": 1102,
+      "boards": 810,
+      "level": {
+       "delta": -0.03325202501217935,
+       "noise": 0.12181445680000903
+      }
+     },
+     {
+      "id": "Tear",
+      "games": 1130,
+      "boards": 812,
+      "level": {
+       "delta": 0.021722058636471066,
+       "noise": 0.12194856332563041
+      }
+     }
+    ],
+    "comps": [
+     {
+      "key": "1jncwghr",
+      "name": "Comp B1",
+      "games": 496,
+      "level": null,
+      "expected": 4.397177419354839,
+      "lineup": null,
+      "holders": []
+     },
+     {
+      "key": "27nd2goq",
+      "name": "Comp C1",
+      "games": 476,
+      "level": null,
+      "expected": 4.61344537815126,
+      "lineup": null,
+      "holders": []
+     },
+     {
+      "key": "2eyefolu",
+      "name": "Comp A1",
+      "games": 468,
+      "level": null,
+      "expected": 4.493589743589744,
+      "lineup": null,
+      "holders": []
+     }
+    ]
+   }
+  },
+  {
+   "terms": [
+    "unit:A1"
+   ],
+   "answer": {
+    "overall": {
+     "games": 468,
+     "avg": 4.493589743589744
+    },
+    "units": [
+     {
+      "id": "A1",
+      "games": 468,
+      "level": null
+     },
+     {
+      "id": "A2",
+      "games": 468,
+      "level": null
+     },
+     {
+      "id": "A3",
+      "games": 468,
+      "level": null
+     },
+     {
+      "id": "A4",
+      "games": 468,
+      "level": null
+     },
+     {
+      "id": "A5",
+      "games": 468,
+      "level": null
+     },
+     {
+      "id": "A6",
+      "games": 468,
+      "level": null
+     },
+     {
+      "id": "Flex1",
+      "games": 316,
+      "level": {
+       "delta": -0.1272910819634573,
+       "noise": 0.25492585882598967
+      }
+     },
+     {
+      "id": "Flex2",
+      "games": 332,
+      "level": {
+       "delta": -0.09129494566896372,
+       "noise": 0.26292173372276306
+      }
+     },
+     {
+      "id": "Flex3",
+      "games": 305,
+      "level": {
+       "delta": 0.021858065208448733,
+       "noise": 0.24350863110921886
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "Belt",
+      "games": 344,
+      "boards": 257,
+      "level": {
+       "delta": -0.07427047020507023,
+       "noise": 0.21733667547314564
+      }
+     },
+     {
+      "id": "Bow",
+      "games": 342,
+      "boards": 258,
+      "level": {
+       "delta": -0.08303339580507298,
+       "noise": 0.21656213300033814
+      }
+     },
+     {
+      "id": "Jazz_Emblem",
+      "games": 346,
+      "boards": 256,
+      "level": {
+       "delta": 0.19480737207742801,
+       "noise": 0.2164271767637943
+      }
+     },
+     {
+      "id": "Rod",
+      "games": 362,
+      "boards": 255,
+      "level": {
+       "delta": -0.06735175488689779,
+       "noise": 0.21643429176034845
+      }
+     },
+     {
+      "id": "Sword",
+      "games": 347,
+      "boards": 265,
+      "level": {
+       "delta": -0.03964759951714013,
+       "noise": 0.21793943085909098
+      }
+     },
+     {
+      "id": "Tear",
+      "games": 382,
+      "boards": 272,
+      "level": {
+       "delta": -0.10705237758603563,
+       "noise": 0.22006188619773193
+      }
+     }
+    ],
+    "comps": [
+     {
+      "key": "2eyefolu",
+      "name": "Comp A1",
+      "games": 468,
+      "level": null,
+      "expected": 4.493589743589744,
+      "lineup": {
+       "level": 9,
+       "unit_ids": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "Flex1",
+        "Flex2",
+        "Flex3"
+       ],
+       "count": 49
+      },
+      "holders": []
+     }
+    ]
+   }
+  },
+  {
+   "terms": [
+    "item:Sword"
+   ],
+   "answer": {
+    "overall": {
+     "games": 810,
+     "avg": 4.461728395061728
+    },
+    "units": [
+     {
+      "id": "A1",
+      "games": 265,
+      "level": {
+       "delta": -0.04102839264972453,
+       "noise": 0.17199457243117602
+      }
+     },
+     {
+      "id": "A2",
+      "games": 265,
+      "level": {
+       "delta": -0.04102839264972453,
+       "noise": 0.17199457243117602
+      }
+     },
+     {
+      "id": "A3",
+      "games": 265,
+      "level": {
+       "delta": -0.04102839264972453,
+       "noise": 0.17199457243117602
+      }
+     },
+     {
+      "id": "A4",
+      "games": 265,
+      "level": {
+       "delta": -0.04102839264972453,
+       "noise": 0.17199457243117602
+      }
+     },
+     {
+      "id": "A5",
+      "games": 265,
+      "level": {
+       "delta": -0.04102839264972453,
+       "noise": 0.17199457243117602
+      }
+     },
+     {
+      "id": "A6",
+      "games": 265,
+      "level": {
+       "delta": -0.04102839264972453,
+       "noise": 0.17199457243117602
+      }
+     },
+     {
+      "id": "B1",
+      "games": 274,
+      "level": {
+       "delta": 0.03753757574759614,
+       "noise": 0.17104448719055673
+      }
+     },
+     {
+      "id": "B2",
+      "games": 274,
+      "level": {
+       "delta": 0.03753757574759614,
+       "noise": 0.17104448719055673
+      }
+     },
+     {
+      "id": "B3",
+      "games": 274,
+      "level": {
+       "delta": 0.03753757574759614,
+       "noise": 0.17104448719055673
+      }
+     },
+     {
+      "id": "B4",
+      "games": 274,
+      "level": {
+       "delta": 0.03753757574759614,
+       "noise": 0.17104448719055673
+      }
+     },
+     {
+      "id": "B5",
+      "games": 274,
+      "level": {
+       "delta": 0.03753757574759614,
+       "noise": 0.17104448719055673
+      }
+     },
+     {
+      "id": "B6",
+      "games": 274,
+      "level": {
+       "delta": 0.03753757574759614,
+       "noise": 0.17104448719055673
+      }
+     },
+     {
+      "id": "C1",
+      "games": 271,
+      "level": {
+       "delta": -0.001894909224124251,
+       "noise": 0.1710860773146299
+      }
+     },
+     {
+      "id": "C2",
+      "games": 271,
+      "level": {
+       "delta": -0.001894909224124251,
+       "noise": 0.1710860773146299
+      }
+     },
+     {
+      "id": "C3",
+      "games": 271,
+      "level": {
+       "delta": -0.001894909224124251,
+       "noise": 0.1710860773146299
+      }
+     },
+     {
+      "id": "C4",
+      "games": 271,
+      "level": {
+       "delta": -0.001894909224124251,
+       "noise": 0.1710860773146299
+      }
+     },
+     {
+      "id": "C5",
+      "games": 271,
+      "level": {
+       "delta": -0.001894909224124251,
+       "noise": 0.1710860773146299
+      }
+     },
+     {
+      "id": "C6",
+      "games": 271,
+      "level": {
+       "delta": -0.001894909224124251,
+       "noise": 0.1710860773146299
+      }
+     },
+     {
+      "id": "Flex1",
+      "games": 563,
+      "level": {
+       "delta": 0.046736883653776436,
+       "noise": 0.19932864120493637
+      }
+     },
+     {
+      "id": "Flex2",
+      "games": 526,
+      "level": {
+       "delta": -0.12731345338567557,
+       "noise": 0.18330822247567882
+      }
+     },
+     {
+      "id": "Flex3",
+      "games": 539,
+      "level": {
+       "delta": 0.09332658683308045,
+       "noise": 0.18321348758913045
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "Belt",
+      "games": 513,
+      "boards": 397,
+      "level": {
+       "delta": -0.045336613729102325,
+       "noise": 0.16139465773430842
+      }
+     },
+     {
+      "id": "Bow",
+      "games": 540,
+      "boards": 422,
+      "level": {
+       "delta": -0.16787502414238803,
+       "noise": 0.16167606420432384
+      }
+     },
+     {
+      "id": "Jazz_Emblem",
+      "games": 561,
+      "boards": 418,
+      "level": {
+       "delta": 0.03542313204073305,
+       "noise": 0.16185610420368315
+      }
+     },
+     {
+      "id": "Rod",
+      "games": 523,
+      "boards": 405,
+      "level": {
+       "delta": -0.16463676361726032,
+       "noise": 0.16112669233205043
+      }
+     },
+     {
+      "id": "Sword",
+      "games": 1102,
+      "boards": 810,
+      "level": null
+     },
+     {
+      "id": "Tear",
+      "games": 578,
+      "boards": 428,
+      "level": {
+       "delta": 0.12885449057192097,
+       "noise": 0.16181368969602933
+      }
+     }
+    ],
+    "comps": [
+     {
+      "key": "1jncwghr",
+      "name": "Comp B1",
+      "games": 274,
+      "level": {
+       "delta": 0.004103252306558844,
+       "noise": 0.21102543770296578
+      },
+      "expected": 4.399013955669468,
+      "lineup": {
+       "level": 8,
+       "unit_ids": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "B6",
+        "Flex1",
+        "Flex3"
+       ],
+       "count": 21
+      },
+      "holders": [
+       {
+        "item_id": "Sword",
+        "unit_id": "B1",
+        "games": 217
+       }
+      ]
+     },
+     {
+      "key": "27nd2goq",
+      "name": "Comp C1",
+      "games": 271,
+      "level": {
+       "delta": -0.08602058341188785,
+       "noise": 0.2167446345678695
+      },
+      "expected": 4.57639869832051,
+      "lineup": {
+       "level": 9,
+       "unit_ids": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "Flex1",
+        "Flex2",
+        "Flex3"
+       ],
+       "count": 31
+      },
+      "holders": [
+       {
+        "item_id": "Sword",
+        "unit_id": "C1",
+        "games": 199
+       }
+      ]
+     },
+     {
+      "key": "2eyefolu",
+      "name": "Comp A1",
+      "games": 265,
+      "level": {
+       "delta": -0.03964759951714013,
+       "noise": 0.21793943085909098
+      },
+      "expected": 4.47639217371372,
+      "lineup": {
+       "level": 8,
+       "unit_ids": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "Flex1",
+        "Flex3"
+       ],
+       "count": 30
+      },
+      "holders": [
+       {
+        "item_id": "Sword",
+        "unit_id": "A1",
+        "games": 192
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "terms": [
+    "item:Jazz_Emblem"
+   ],
+   "answer": {
+    "overall": {
+     "games": 793,
+     "avg": 4.615384615384615
+    },
+    "units": [
+     {
+      "id": "A1",
+      "games": 256,
+      "level": {
+       "delta": 0.02118483991611453,
+       "noise": 0.17426353122800278
+      }
+     },
+     {
+      "id": "A2",
+      "games": 256,
+      "level": {
+       "delta": 0.02118483991611453,
+       "noise": 0.17426353122800278
+      }
+     },
+     {
+      "id": "A3",
+      "games": 256,
+      "level": {
+       "delta": 0.02118483991611453,
+       "noise": 0.17426353122800278
+      }
+     },
+     {
+      "id": "A4",
+      "games": 256,
+      "level": {
+       "delta": 0.02118483991611453,
+       "noise": 0.17426353122800278
+      }
+     },
+     {
+      "id": "A5",
+      "games": 256,
+      "level": {
+       "delta": 0.02118483991611453,
+       "noise": 0.17426353122800278
+      }
+     },
+     {
+      "id": "A6",
+      "games": 256,
+      "level": {
+       "delta": 0.02118483991611453,
+       "noise": 0.17426353122800278
+      }
+     },
+     {
+      "id": "B1",
+      "games": 285,
+      "level": {
+       "delta": -0.049403395204321916,
+       "noise": 0.1708399596846963
+      }
+     },
+     {
+      "id": "B2",
+      "games": 285,
+      "level": {
+       "delta": -0.049403395204321916,
+       "noise": 0.1708399596846963
+      }
+     },
+     {
+      "id": "B3",
+      "games": 285,
+      "level": {
+       "delta": -0.049403395204321916,
+       "noise": 0.1708399596846963
+      }
+     },
+     {
+      "id": "B4",
+      "games": 285,
+      "level": {
+       "delta": -0.049403395204321916,
+       "noise": 0.1708399596846963
+      }
+     },
+     {
+      "id": "B5",
+      "games": 285,
+      "level": {
+       "delta": -0.049403395204321916,
+       "noise": 0.1708399596846963
+      }
+     },
+     {
+      "id": "B6",
+      "games": 285,
+      "level": {
+       "delta": -0.049403395204321916,
+       "noise": 0.1708399596846963
+      }
+     },
+     {
+      "id": "C1",
+      "games": 252,
+      "level": {
+       "delta": 0.03440395192039935,
+       "noise": 0.17529830814498729
+      }
+     },
+     {
+      "id": "C2",
+      "games": 252,
+      "level": {
+       "delta": 0.03440395192039935,
+       "noise": 0.17529830814498729
+      }
+     },
+     {
+      "id": "C3",
+      "games": 252,
+      "level": {
+       "delta": 0.03440395192039935,
+       "noise": 0.17529830814498729
+      }
+     },
+     {
+      "id": "C4",
+      "games": 252,
+      "level": {
+       "delta": 0.03440395192039935,
+       "noise": 0.17529830814498729
+      }
+     },
+     {
+      "id": "C5",
+      "games": 252,
+      "level": {
+       "delta": 0.03440395192039935,
+       "noise": 0.17529830814498729
+      }
+     },
+     {
+      "id": "C6",
+      "games": 252,
+      "level": {
+       "delta": 0.03440395192039935,
+       "noise": 0.17529830814498729
+      }
+     },
+     {
+      "id": "Flex1",
+      "games": 541,
+      "level": {
+       "delta": -0.02302214642362896,
+       "noise": 0.1919038209975314
+      }
+     },
+     {
+      "id": "Flex2",
+      "games": 539,
+      "level": {
+       "delta": -0.015401715009728966,
+       "noise": 0.1918241830619787
+      }
+     },
+     {
+      "id": "Flex3",
+      "games": 513,
+      "level": {
+       "delta": 0.0623610668850173,
+       "noise": 0.18364057723366448
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "Belt",
+      "games": 515,
+      "boards": 405,
+      "level": {
+       "delta": 0.033365892853937554,
+       "noise": 0.16343925758652858
+      }
+     },
+     {
+      "id": "Bow",
+      "games": 530,
+      "boards": 416,
+      "level": {
+       "delta": 0.006880864455592627,
+       "noise": 0.16341144505408123
+      }
+     },
+     {
+      "id": "Jazz_Emblem",
+      "games": 1092,
+      "boards": 793,
+      "level": null
+     },
+     {
+      "id": "Rod",
+      "games": 517,
+      "boards": 388,
+      "level": {
+       "delta": -0.160835217358831,
+       "noise": 0.1628431350228268
+      }
+     },
+     {
+      "id": "Sword",
+      "games": 535,
+      "boards": 418,
+      "level": {
+       "delta": -0.08005962618965715,
+       "noise": 0.16310908494714016
+      }
+     },
+     {
+      "id": "Tear",
+      "games": 539,
+      "boards": 404,
+      "level": {
+       "delta": 0.06983422840611841,
+       "noise": 0.1628119736399742
+      }
+     }
+    ],
+    "comps": [
+     {
+      "key": "1jncwghr",
+      "name": "Comp B1",
+      "games": 285,
+      "level": {
+       "delta": -0.03717094770864331,
+       "noise": 0.21212149517235723
+      },
+      "expected": 4.381364778293299,
+      "lineup": {
+       "level": 8,
+       "unit_ids": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "B6",
+        "Flex1",
+        "Flex3"
+       ],
+       "count": 25
+      },
+      "holders": [
+       {
+        "item_id": "Jazz_Emblem",
+        "unit_id": "B1",
+        "games": 227
+       }
+      ]
+     },
+     {
+      "key": "27nd2goq",
+      "name": "Comp C1",
+      "games": 252,
+      "level": {
+       "delta": 0.0914931518477048,
+       "noise": 0.21202112876885063
+      },
+      "expected": 4.656500979020768,
+      "lineup": {
+       "level": 9,
+       "unit_ids": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "Flex1",
+        "Flex2",
+        "Flex3"
+       ],
+       "count": 30
+      },
+      "holders": [
+       {
+        "item_id": "Jazz_Emblem",
+        "unit_id": "C1",
+        "games": 188
+       }
+      ]
+     },
+     {
+      "key": "2eyefolu",
+      "name": "Comp A1",
+      "games": 256,
+      "level": {
+       "delta": 0.19480737207742801,
+       "noise": 0.2164271767637943
+      },
+      "expected": 4.5818358181205445,
+      "lineup": {
+       "level": 9,
+       "unit_ids": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "Flex1",
+        "Flex2",
+        "Flex3"
+       ],
+       "count": 28
+      },
+      "holders": [
+       {
+        "item_id": "Jazz_Emblem",
+        "unit_id": "A1",
+        "games": 187
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "terms": [
+    "unit:A1",
+    "item:Sword"
+   ],
+   "answer": {
+    "overall": {
+     "games": 265,
+     "avg": 4.532075471698113
+    },
+    "units": [
+     {
+      "id": "A1",
+      "games": 265,
+      "level": null
+     },
+     {
+      "id": "A2",
+      "games": 265,
+      "level": null
+     },
+     {
+      "id": "A3",
+      "games": 265,
+      "level": null
+     },
+     {
+      "id": "A4",
+      "games": 265,
+      "level": null
+     },
+     {
+      "id": "A5",
+      "games": 265,
+      "level": null
+     },
+     {
+      "id": "A6",
+      "games": 265,
+      "level": null
+     },
+     {
+      "id": "Flex1",
+      "games": 185,
+      "level": {
+       "delta": -0.09618062719207779,
+       "noise": 0.34356232645391954
+      }
+     },
+     {
+      "id": "Flex2",
+      "games": 182,
+      "level": {
+       "delta": -0.4325128205128207,
+       "noise": 0.36694860955082265
+      }
+     },
+     {
+      "id": "Flex3",
+      "games": 173,
+      "level": {
+       "delta": 0.1563752117768739,
+       "noise": 0.31589926162122367
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "Belt",
+      "games": 166,
+      "boards": 132,
+      "level": {
+       "delta": -0.07100421321629447,
+       "noise": 0.28990160414050337
+      }
+     },
+     {
+      "id": "Bow",
+      "games": 171,
+      "boards": 133,
+      "level": {
+       "delta": -0.19889101473922882,
+       "noise": 0.2858936110361461
+      }
+     },
+     {
+      "id": "Jazz_Emblem",
+      "games": 200,
+      "boards": 150,
+      "level": {
+       "delta": 0.15628517823639765,
+       "noise": 0.287939932651634
+      }
+     },
+     {
+      "id": "Rod",
+      "games": 175,
+      "boards": 134,
+      "level": {
+       "delta": -0.19824806789625904,
+       "noise": 0.28728297209939585
+      }
+     },
+     {
+      "id": "Sword",
+      "games": 347,
+      "boards": 265,
+      "level": null
+     },
+     {
+      "id": "Tear",
+      "games": 195,
+      "boards": 146,
+      "level": {
+       "delta": -0.004888335179033001,
+       "noise": 0.29044206008910906
+      }
+     }
+    ],
+    "comps": [
+     {
+      "key": "2eyefolu",
+      "name": "Comp A1",
+      "games": 265,
+      "level": {
+       "delta": -0.03964759951714013,
+       "noise": 0.21793943085909098
+      },
+      "expected": 4.47639217371372,
+      "lineup": {
+       "level": 8,
+       "unit_ids": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "Flex1",
+        "Flex3"
+       ],
+       "count": 30
+      },
+      "holders": [
+       {
+        "item_id": "Sword",
+        "unit_id": "A1",
+        "games": 192
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "terms": [
+    "unit:A1",
+    "unit:Flex2",
+    "item:Bow",
+    "item:Sword"
+   ],
+   "answer": {
+    "overall": {
+     "games": 89,
+     "avg": 3.9775280898876404
+    },
+    "units": [
+     {
+      "id": "A1",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "A2",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "A3",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "A4",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "A5",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "A6",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "Flex1",
+      "games": 50,
+      "level": {
+       "delta": -0.5631975867269984,
+       "noise": 0.64353731165583
+      }
+     },
+     {
+      "id": "Flex2",
+      "games": 89,
+      "level": null
+     },
+     {
+      "id": "Flex3",
+      "games": 54,
+      "level": {
+       "delta": 0.3307291666666665,
+       "noise": 0.593248657585133
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "Belt",
+      "games": 47,
+      "boards": 42,
+      "level": {
+       "delta": -0.2729256336681013,
+       "noise": 0.5073260616478309
+      }
+     },
+     {
+      "id": "Bow",
+      "games": 115,
+      "boards": 89,
+      "level": null
+     },
+     {
+      "id": "Jazz_Emblem",
+      "games": 66,
+      "boards": 43,
+      "level": {
+       "delta": 0.5040650406504065,
+       "noise": 0.4957683313304596
+      }
+     },
+     {
+      "id": "Rod",
+      "games": 52,
+      "boards": 40,
+      "level": {
+       "delta": -0.2023339907955293,
+       "noise": 0.4998408772575418
+      }
+     },
+     {
+      "id": "Sword",
+      "games": 109,
+      "boards": 89,
+      "level": null
+     },
+     {
+      "id": "Tear",
+      "games": 61,
+      "boards": 48,
+      "level": {
+       "delta": 0.23563218390804605,
+       "noise": 0.6162436551952247
+      }
+     }
+    ],
+    "comps": [
+     {
+      "key": "2eyefolu",
+      "name": "Comp A1",
+      "games": 89,
+      "level": {
+       "delta": -0.22241313321851328,
+       "noise": 0.27115126023011427
+      },
+      "expected": 4.313473125021759,
+      "lineup": {
+       "level": 8,
+       "unit_ids": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "Flex2",
+        "Flex3"
+       ],
+       "count": 13
+      },
+      "holders": [
+       {
+        "item_id": "Bow",
+        "unit_id": "A1",
+        "games": 61
+       },
+       {
+        "item_id": "Sword",
+        "unit_id": "A1",
+        "games": 59
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "terms": [
+    "unit:A1",
+    "unit:B1",
+    "unit:C1",
+    "item:Jazz_Emblem",
+    "item:Sword"
+   ],
+   "answer": {
+    "overall": {
+     "games": 0,
+     "avg": 0
+    },
+    "units": [],
+    "items": [],
+    "comps": []
+   }
+  },
+  {
+   "terms": [
+    "unit:Nobody"
+   ],
+   "answer": {
+    "overall": {
+     "games": 0,
+     "avg": 0
+    },
+    "units": [],
+    "items": [],
+    "comps": []
+   }
+  }
+ ]
+}

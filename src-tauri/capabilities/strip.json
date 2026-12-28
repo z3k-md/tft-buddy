@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "strip",
+  "description": "Dev builds' plan strip over the game: it shows the active plan with the champions' art, and can be dragged and resized.",
+  "windows": ["strip"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging", "allow-perf-ui", "allow-art-manifest", "allow-strip-resize"]
+}

@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TFT Buddy</title>
+<meta name="description" content="A better in-game team planner for TFT.">
+<meta property="og:title" content="TFT Buddy"><meta property="og:description" content="A better in-game team planner for TFT."><meta property="og:image" content="https://tftbuddy.zee.md/planner-buddy.jpg">
+<meta name="theme-color" content="#0c1118"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>@font-face{font-family:Cinzel;font-weight:700;font-display:swap;src:url(cinzel.woff2)}
+.site{--bg:#0c1118;--line:#2c3340;--text:#f0e6d2;--muted:#a9a495;--gold:#c8aa6e;--bright:#f0d590;--dark:#785a28;--display:'Cinzel','Palatino Linotype',Georgia,serif;
+ background:var(--bg);color:var(--text);font:16px/1.55 'Segoe UI',system-ui,sans-serif;container-type:inline-size}
+.in{max-width:1120px;margin:auto;padding:0 clamp(16px,4cqw,40px)}
+.site a{color:var(--bright);text-decoration:none}
+.nav{display:flex;align-items:center;gap:10px;font-weight:600;padding-top:16px;padding-bottom:16px}.nav img{width:28px;height:28px}.nav span{flex:1}.nav a{font-weight:400;font-size:14px;color:var(--muted)}
+h1,h2{font-family:var(--display);font-weight:700;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,5.6cqw,54px);line-height:1.1;margin-bottom:14px}
+h2{font-size:clamp(21px,3cqw,30px);line-height:1.2;margin-bottom:10px}
+p{margin:0}.lead{color:var(--muted);font-size:clamp(16px,2.4cqw,19px);max-width:56ch}
+.hero{padding-top:clamp(24px,4cqw,56px);padding-bottom:clamp(24px,4cqw,40px)}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
+.btn{font-weight:650;padding:12px 22px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.small{font-size:13.5px;color:var(--muted)}
+.scene{position:relative;container-type:inline-size;aspect-ratio:16/9;max-width:1280px;margin:auto;--u:calc(100cqw/2560);overflow:hidden}
+.scene>div{--u:calc(100cqw/2560)}
+.scene img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mark{position:absolute;left:calc(var(--u)*var(--x));top:calc(var(--u)*1236);width:calc(var(--u)*258);height:calc(var(--u)*204)}
+.mark i{position:absolute;inset:calc(var(--u)*-7) calc(var(--u)*-7) 0;border:max(2px,calc(var(--u)*5)) solid;border-image:linear-gradient(160deg,var(--bright),var(--gold) 40%,var(--dark) 70%,var(--gold)) 1;box-shadow:0 0 0 1px rgba(0,0,0,.8)}
+.mark b{position:absolute;top:calc(var(--u)*-7);right:calc(var(--u)*8);width:calc(var(--u)*30);height:calc(var(--u)*40);background:linear-gradient(180deg,var(--bright),var(--gold) 55%,var(--dark));clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.mark svg{position:absolute;left:15%;top:12%;width:70%;fill:none;stroke:#1a1408;stroke-width:2.6}
+.sec{padding-top:clamp(48px,8cqw,96px)}.sec p{color:var(--muted);max-width:58ch}
+.sec .scene,.shot{margin-top:20px}.shot{display:block;width:100%;height:auto;border:1px solid var(--dark)}
+.cmp .old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+.cmp .bar{position:absolute;top:0;bottom:0;left:var(--at);width:2px;margin-left:-1px;background:var(--bright);pointer-events:none}
+.cmp .bar::after{content:'';position:absolute;top:50%;left:50%;width:34px;height:34px;transform:translate(-50%,-50%) rotate(45deg);background:var(--bg);border:2px solid var(--bright)}
+.cmp .bar::before{content:'\2194';position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-54%);color:var(--bright);font-size:18px}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.cmp:focus-within .bar{width:4px;margin-left:-2px}
+.ends{display:flex;justify-content:space-between;font-size:14px;margin-top:8px;color:var(--muted)}.ends b{color:var(--bright);font-weight:600}
+.two{display:grid;gap:24px;align-items:center}
+@container(min-width:900px){.two{grid-template-columns:4fr 7fr;gap:48px}.two .shot{margin:0}.two.flip{grid-template-columns:7fr 4fr}.flip .shot{order:-1}}
+kbd{font:600 13px 'Segoe UI',sans-serif;border:1px solid var(--dark);color:var(--bright);padding:1px 7px;background:#131923}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:24px;margin:20px 0 0}.facts dt{font-weight:600;color:var(--text)}.facts dd{margin:2px 0 0;color:var(--muted);font-size:15px}
+.end{padding-top:clamp(40px,7cqw,72px);padding-bottom:36px}
+footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:20px;font-size:12.5px;color:var(--muted)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:20px}figure{margin:0}figure img{display:block;width:100%}figcaption{font-size:14px;color:var(--muted);margin-top:8px}figcaption b{color:var(--bright);font-weight:600}
+.crop{position:relative;container-type:inline-size;overflow:hidden}.crop>div{--u:calc(100cqw/822)}.crop .mark{top:calc(var(--u)*12)}.ends{padding-top:2px}.duo{display:grid;gap:clamp(40px,6cqw,56px) 24px}@container(min-width:900px){.duo{grid-template-columns:1fr 1fr}}.duo img{display:block;width:100%;aspect-ratio:1550/1000;object-fit:cover;object-position:left top;border:1px solid var(--dark)}
+ul.facts{display:flex;flex-wrap:wrap;gap:8px 32px;list-style:none;margin:0 0 28px;padding:0;font-weight:600}.sec h2{margin-bottom:0}.duo h2{margin-bottom:20px}.site .soon{background:#1b222c;color:var(--muted);cursor:default}
+.tk{position:absolute;left:calc(var(--u)*var(--x));top:calc(var(--u)*5);width:calc(var(--u)*82);height:calc(var(--u)*42);box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*6);border:calc(var(--u)*2) solid rgba(0,0,0,.85);border-radius:0 0 0 calc(var(--u)*10);background:linear-gradient(180deg,var(--bright),var(--gold) 60%,var(--dark));color:#1a1408;font-size:calc(var(--u)*20);font-weight:800;line-height:1}
+.tk s{box-sizing:border-box;width:calc(var(--u)*18);height:calc(var(--u)*18);border:calc(var(--u)*2.5) solid #1a1408;border-radius:calc(var(--u)*4);background:rgba(255,255,255,.35)}.tk.on{background:var(--bright)}.tk.on s{background:#1a1408}
+.cur{position:absolute;left:calc(var(--u)*212);top:calc(var(--u)*26);width:calc(var(--u)*44)}
+ul.facts{gap:10px}ul.facts li{border:1px solid var(--dark);padding:5px 14px;font-size:14px;color:var(--bright)}
+.shot{max-width:800px}footer.in{border:0;font-size:10.5px;line-height:1.5;color:#7d796e;max-width:760px;margin:0 auto;text-align:center;text-wrap:balance}.site a.btn{background:linear-gradient(180deg,var(--bright),var(--gold));color:#1a1408}.site a.btn:hover{filter:brightness(1.08)}.site a:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+html{background:#0c1118;color-scheme:dark}body{margin:0}</style>
+<div class="site">
+ <div class="nav in"><img src="icon.svg" alt=""><span>TFT Buddy</span><a href="https://github.com/z3k-md/tft-buddy/releases">Release notes</a><a href="https://github.com/z3k-md/tft-buddy">GitHub</a></div>
+ <section class="hero in"><h1>A better in-game team planner</h1>
+  <div class="cta"><a class="btn" href="/download">Download for Windows</a><span class="btn soon">Mac coming soon</span></div></section>
+<div class="scene cmp" style="--at:47%"><img src="planner-buddy.jpg" alt="TFT Buddy with a Beach Pop comp on the board"><div><span class="mark" style="--x:998"><i></i><b><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></b></span><span class="mark" style="--x:1538"><i></i><b><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></b></span></div><div class="old"><img src="planner-default.jpg" alt="TFT's own Team Planner with the same comp"></div><span class="bar"></span><input type="range" min="0" max="100" value="47" aria-label="Compare TFT's Team Planner with TFT Buddy"></div><div class="ends in"><span>In-game planner</span><b>TFT Buddy</b></div>
+ <section class="sec in"><h2>Positioning</h2>
+ <div class="pair"><figure><img loading="lazy" src="board-default.jpg" alt="Nine champions in a list of tiles"><figcaption>In-game planner</figcaption></figure><figure><img loading="lazy" src="board-buddy.jpg" alt="The same nine champions placed on hexes"><figcaption><b>TFT Buddy</b></figcaption></figure></div></section>
+ <section class="sec in"><h2>Shop highlights</h2>
+ <div class="pair"><figure><img loading="lazy" src="shop-default.jpg" alt="Illaoi and Zoe with a small green badge"><figcaption>In-game planner</figcaption></figure><figure><div class="crop"><img loading="lazy" src="shop-buddy.jpg" alt="Illaoi and Zoe framed in gold"><div><span class="mark" style="--x:8"><i></i></span><span class="tk" style="--x:191"><s></s>2★</span><span class="mark" style="--x:548"><i></i></span><span class="tk" style="--x:731"><s></s>2★</span></div></div><figcaption><b>TFT Buddy</b></figcaption></figure></div></section>
+ <section class="sec in"><h2>Got your 2★? Turn it off</h2>
+ <div class="pair"><figure><div class="crop"><img loading="lazy" src="shop-buddy.jpg" alt="Ticking Illaoi's 2-star box"><div><span class="mark" style="--x:8"><i></i></span><span class="tk on" style="--x:191"><s></s>2★</span><span class="mark" style="--x:548"><i></i></span><span class="tk" style="--x:731"><s></s>2★</span><svg class="cur" viewBox="0 0 24 24"><path d="M4 2l15 12-7 1-4 7z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg></div></div><figcaption>Tick Illaoi</figcaption></figure><figure><div class="crop"><img loading="lazy" src="shop-buddy.jpg" alt="Illaoi no longer highlighted, Zoe still framed"><div><span class="mark" style="--x:548"><i></i></span><span class="tk" style="--x:731"><s></s>2★</span></div></div><figcaption>Only Zoe lights up</figcaption></figure></div></section>
+ <section class="sec in"><h2>Meta comps</h2><img class="shot" src="comps.jpg" alt="Ranked comps with their placement"></section>
+ <section class="end in"><ul class="facts"><li>Free</li><li>No ads</li><li>Auto updates</li><li>Never touches the game</li></ul><div class="cta" style="margin:0"><a class="btn" href="/download">Download for Windows</a><span class="btn soon">Mac coming soon</span></div><p class="small" style="margin-top:12px">Windows warning? More info, then Run anyway.</p></section>
+ <footer class="in">TFT Buddy isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</footer>
+</div>
+<script>const c=document.querySelector('.cmp');c.querySelector('input').oninput=e=>c.style.setProperty('--at',e.target.value+'%')</script></html>

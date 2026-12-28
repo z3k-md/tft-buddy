@@ -1,0 +1,10 @@
+[package]
+name = "buddy-cases"
+description = "Finds the real screenshots some tests read, which aren't published."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

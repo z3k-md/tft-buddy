@@ -1,0 +1,41 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": { "**": false, "main": true, "develop": true }
+  },
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/update/latest.json",
+      "destination": "https://github.com/z3k-md/tft-buddy/releases/latest/download/latest.json",
+      "permanent": false
+    },
+    {
+      "source": "/download",
+      "destination": "https://github.com/z3k-md/tft-buddy/releases/latest/download/TFT-Buddy-Setup.exe",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path(pack|setpack)",
+      "destination": "https://pub-b4efc584ac634d738d73ac02974cc216.r2.dev/api/:path"
+    },
+    {
+      "source": "/api/boards/:name",
+      "destination": "https://pub-b4efc584ac634d738d73ac02974cc216.r2.dev/api/boards/:name"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ]
+    }
+  ]
+}

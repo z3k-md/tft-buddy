@@ -1,0 +1,16 @@
+[
+  {
+    "name": "pick",
+    "note": "Use group 8 (index 7) this game.",
+    "value": {
+      "group": 7
+    }
+  },
+  {
+    "name": "shop",
+    "note": "Drop the pick: back to what the shop shows.",
+    "value": {
+      "group": null
+    }
+  }
+]

@@ -1,0 +1,135 @@
+[
+  {
+    "key": "1jncwghr",
+    "with": {
+      "count": 285,
+      "avg_place": 4.470175438596491,
+      "top4_rate": 0.4982456140350877,
+      "win_rate": 0.14035087719298245,
+      "lineup": {
+        "level": 8,
+        "unit_ids": [
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5",
+          "B6",
+          "Flex1",
+          "Flex3"
+        ],
+        "count": 25
+      }
+    },
+    "without": {
+      "count": 211,
+      "avg_place": 4.298578199052133,
+      "top4_rate": 0.5545023696682464,
+      "win_rate": 0.12796208530805686,
+      "lineup": {
+        "level": 9,
+        "unit_ids": [
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5",
+          "B6",
+          "Flex1",
+          "Flex2",
+          "Flex3"
+        ],
+        "count": 20
+      }
+    }
+  },
+  {
+    "key": "27nd2goq",
+    "with": {
+      "count": 252,
+      "avg_place": 4.734126984126984,
+      "top4_rate": 0.4444444444444444,
+      "win_rate": 0.09523809523809523,
+      "lineup": {
+        "level": 9,
+        "unit_ids": [
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5",
+          "C6",
+          "Flex1",
+          "Flex2",
+          "Flex3"
+        ],
+        "count": 30
+      }
+    },
+    "without": {
+      "count": 224,
+      "avg_place": 4.477678571428571,
+      "top4_rate": 0.5178571428571429,
+      "win_rate": 0.11607142857142858,
+      "lineup": {
+        "level": 9,
+        "unit_ids": [
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5",
+          "C6",
+          "Flex1",
+          "Flex2",
+          "Flex3"
+        ],
+        "count": 23
+      }
+    }
+  },
+  {
+    "key": "2eyefolu",
+    "with": {
+      "count": 256,
+      "avg_place": 4.66015625,
+      "top4_rate": 0.44921875,
+      "win_rate": 0.11328125,
+      "lineup": {
+        "level": 9,
+        "unit_ids": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "Flex1",
+          "Flex2",
+          "Flex3"
+        ],
+        "count": 28
+      }
+    },
+    "without": {
+      "count": 212,
+      "avg_place": 4.2924528301886795,
+      "top4_rate": 0.5566037735849056,
+      "win_rate": 0.16037735849056603,
+      "lineup": {
+        "level": 8,
+        "unit_ids": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "Flex2",
+          "Flex3"
+        ],
+        "count": 23
+      }
+    }
+  }
+]

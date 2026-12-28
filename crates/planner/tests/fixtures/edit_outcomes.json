@@ -1,0 +1,470 @@
+[
+  {
+    "name": "plain",
+    "note": "Most edits report nothing beyond the new state.",
+    "value": {
+      "state": {
+        "revision": 42,
+        "active": {
+          "id": "pl_0002",
+          "name": "Ionic Spark Jinx",
+          "source": "mine",
+          "saved": true,
+          "units": [
+            {
+              "unit_id": "DA_Jinx19",
+              "hex": {
+                "row": 3,
+                "col": 0
+              }
+            },
+            {
+              "unit_id": "DA_Elise19",
+              "hex": {
+                "row": 0,
+                "col": 2
+              }
+            },
+            {
+              "unit_id": "DA_Shyvana19",
+              "hex": {
+                "row": 0,
+                "col": 3
+              }
+            },
+            {
+              "unit_id": "DA_Tibbers19",
+              "hex": {
+                "row": 0,
+                "col": 4
+              }
+            },
+            {
+              "unit_id": "DA_Briar19",
+              "hex": {
+                "row": 0,
+                "col": 1
+              }
+            },
+            {
+              "unit_id": "DA_Gwen19",
+              "hex": {
+                "row": 0,
+                "col": 5
+              }
+            },
+            {
+              "unit_id": "DA_Lux19",
+              "hex": {
+                "row": 3,
+                "col": 6
+              }
+            },
+            {
+              "unit_id": "DA_Aurora19",
+              "hex": {
+                "row": 3,
+                "col": 5
+              }
+            },
+            {
+              "unit_id": "DA_Annie19",
+              "hex": {
+                "row": 3,
+                "col": 1
+              }
+            }
+          ],
+          "summons": [],
+          "bonus_traits": [
+            "DA_Prodigy19"
+          ],
+          "updated_ms": 1797650061000,
+          "schema": 2
+        },
+        "saved": [
+          {
+            "id": "pl_0001",
+            "name": "New board",
+            "source": "mine",
+            "saved": false,
+            "unit_ids": [],
+            "bonus_traits": [],
+            "updated_ms": 1797650000000
+          },
+          {
+            "id": "pl_0002",
+            "name": "Ionic Spark Jinx",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Jinx19",
+              "DA_Elise19",
+              "DA_Shyvana19",
+              "DA_Tibbers19",
+              "DA_Briar19",
+              "DA_Gwen19",
+              "DA_Lux19",
+              "DA_Aurora19",
+              "DA_Annie19"
+            ],
+            "bonus_traits": [
+              "DA_Prodigy19"
+            ],
+            "updated_ms": 1797650061000
+          },
+          {
+            "id": "pl_0003",
+            "name": "K/DA Akali",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_AkaliKDA19",
+              "DA_Jinx19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650095000
+          },
+          {
+            "id": "pl_0004",
+            "name": "Two Akalis and Baron",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_BaronNashor19",
+              "DA_AkaliKDA19",
+              "DA_Akali_TrueDamage19",
+              "DA_Jinx19",
+              "DA_Jinx19",
+              "DA_Sona19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650120000
+          },
+          {
+            "id": "pl_0005",
+            "name": "Eleven for a code",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Elise19",
+              "DA_Briar19",
+              "DA_Tibbers19",
+              "DA_Shyvana19",
+              "DA_Gwen19",
+              "DA_AkaliKDA19",
+              "DA_Akali_TrueDamage19",
+              "DA_Jinx19",
+              "DA_Lux19",
+              "DA_Annie19",
+              "DA_Aurora19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650180000
+          }
+        ],
+        "dirty": true,
+        "error": null,
+        "can_undo": true,
+        "team_code": {
+          "kind": "ok",
+          "code": "024093fd4294333f74044173f33f0000TFTSet19"
+        }
+      },
+      "report": null
+    }
+  },
+  {
+    "name": "import_with_unknown",
+    "note": "An import that skipped an id the catalog doesn't know (0xfff).",
+    "value": {
+      "state": {
+        "revision": 62,
+        "active": {
+          "id": "pl_0006",
+          "name": "Imported 19:42",
+          "source": "mine",
+          "saved": true,
+          "units": [
+            {
+              "unit_id": "DA_Jinx19",
+              "hex": {
+                "row": 3,
+                "col": 3
+              }
+            },
+            {
+              "unit_id": "DA_Lux19",
+              "hex": {
+                "row": 3,
+                "col": 2
+              }
+            }
+          ],
+          "summons": [],
+          "bonus_traits": [],
+          "updated_ms": 1797650200000,
+          "schema": 2
+        },
+        "saved": [
+          {
+            "id": "pl_0001",
+            "name": "New board",
+            "source": "mine",
+            "saved": false,
+            "unit_ids": [],
+            "bonus_traits": [],
+            "updated_ms": 1797650000000
+          },
+          {
+            "id": "pl_0002",
+            "name": "Ionic Spark Jinx",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Jinx19",
+              "DA_Elise19",
+              "DA_Shyvana19",
+              "DA_Tibbers19",
+              "DA_Briar19",
+              "DA_Gwen19",
+              "DA_Lux19",
+              "DA_Aurora19",
+              "DA_Annie19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650061000
+          },
+          {
+            "id": "pl_0003",
+            "name": "K/DA Akali",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_AkaliKDA19",
+              "DA_Jinx19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650095000
+          },
+          {
+            "id": "pl_0004",
+            "name": "Two Akalis and Baron",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_BaronNashor19",
+              "DA_AkaliKDA19",
+              "DA_Akali_TrueDamage19",
+              "DA_Jinx19",
+              "DA_Jinx19",
+              "DA_Sona19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650120000
+          },
+          {
+            "id": "pl_0005",
+            "name": "Eleven for a code",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Elise19",
+              "DA_Briar19",
+              "DA_Tibbers19",
+              "DA_Shyvana19",
+              "DA_Gwen19",
+              "DA_AkaliKDA19",
+              "DA_Akali_TrueDamage19",
+              "DA_Jinx19",
+              "DA_Lux19",
+              "DA_Annie19",
+              "DA_Aurora19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650180000
+          },
+          {
+            "id": "pl_0006",
+            "name": "Imported 19:42",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Jinx19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650200000
+          }
+        ],
+        "dirty": true,
+        "error": null,
+        "can_undo": false,
+        "team_code": {
+          "kind": "ok",
+          "code": "02409417000000000000000000000000TFTSet19"
+        }
+      },
+      "report": {
+        "kind": "import",
+        "added": [
+          "DA_Jinx19",
+          "DA_Lux19"
+        ],
+        "unknown_ids": [
+          4095
+        ],
+        "set": "TFTSet19"
+      }
+    }
+  },
+  {
+    "name": "add_comp_with_skipped",
+    "note": "A comp added from the stats pack; a unit the catalog doesn't know was skipped.",
+    "value": {
+      "state": {
+        "revision": 62,
+        "active": {
+          "id": "pl_0006",
+          "name": "Comp",
+          "source": "mine",
+          "saved": true,
+          "units": [
+            {
+              "unit_id": "DA_Jinx19",
+              "hex": {
+                "row": 3,
+                "col": 3
+              }
+            },
+            {
+              "unit_id": "DA_Lux19",
+              "hex": {
+                "row": 3,
+                "col": 2
+              }
+            }
+          ],
+          "summons": [],
+          "bonus_traits": [],
+          "updated_ms": 1797650200000,
+          "schema": 2
+        },
+        "saved": [
+          {
+            "id": "pl_0001",
+            "name": "New board",
+            "source": "mine",
+            "saved": false,
+            "unit_ids": [],
+            "bonus_traits": [],
+            "updated_ms": 1797650000000
+          },
+          {
+            "id": "pl_0002",
+            "name": "Ionic Spark Jinx",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Jinx19",
+              "DA_Elise19",
+              "DA_Shyvana19",
+              "DA_Tibbers19",
+              "DA_Briar19",
+              "DA_Gwen19",
+              "DA_Lux19",
+              "DA_Aurora19",
+              "DA_Annie19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650061000
+          },
+          {
+            "id": "pl_0003",
+            "name": "K/DA Akali",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_AkaliKDA19",
+              "DA_Jinx19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650095000
+          },
+          {
+            "id": "pl_0004",
+            "name": "Two Akalis and Baron",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_BaronNashor19",
+              "DA_AkaliKDA19",
+              "DA_Akali_TrueDamage19",
+              "DA_Jinx19",
+              "DA_Jinx19",
+              "DA_Sona19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650120000
+          },
+          {
+            "id": "pl_0005",
+            "name": "Eleven for a code",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Elise19",
+              "DA_Briar19",
+              "DA_Tibbers19",
+              "DA_Shyvana19",
+              "DA_Gwen19",
+              "DA_AkaliKDA19",
+              "DA_Akali_TrueDamage19",
+              "DA_Jinx19",
+              "DA_Lux19",
+              "DA_Annie19",
+              "DA_Aurora19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650180000
+          },
+          {
+            "id": "pl_0006",
+            "name": "Comp",
+            "source": "mine",
+            "saved": true,
+            "unit_ids": [
+              "DA_Jinx19",
+              "DA_Lux19"
+            ],
+            "bonus_traits": [],
+            "updated_ms": 1797650200000
+          }
+        ],
+        "dirty": true,
+        "error": null,
+        "can_undo": false,
+        "team_code": {
+          "kind": "ok",
+          "code": "02409417000000000000000000000000TFTSet19"
+        }
+      },
+      "report": {
+        "kind": "add_comp",
+        "added": [
+          "DA_Jinx19",
+          "DA_Lux19"
+        ],
+        "skipped": [
+          "DA_NotAUnit"
+        ]
+      }
+    }
+  }
+]

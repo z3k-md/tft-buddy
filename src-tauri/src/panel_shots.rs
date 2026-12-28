@@ -1,0 +1,292 @@
+//! Dev builds screenshot the planner panel about once a second while it's open, so a change to the
+//! UI can be discussed against what was just on it. A capture holds up the panel's mouse input for
+//! about 90 ms, so each one waits until the player's hands are still ([`QUIET`]): never mid-drag.
+//! The panel's own page is captured (WebView2's CapturePreview, or WKWebView's snapshot on a Mac):
+//! never the game or another window.
+//! A frame the same as the last one is skipped, and only the newest [`KEEP`] stay, as
+//! `<unix ms>.png` in `panel-shots` under the app's cache folder.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use tauri::AppHandle;
+#[cfg(any(windows, target_os = "macos"))]
+use tauri::Manager;
+
+use crate::status::now_ms;
+use crate::threads;
+
+/// Only dev builds record the panel.
+pub const ENABLED: bool = cfg!(debug_assertions);
+/// How many screenshots are kept; older ones are deleted.
+pub const KEEP: usize = 300;
+const EVERY: Duration = Duration::from_secs(1);
+/// How long the mouse and keyboard must have been still before a screenshot.
+const QUIET: Duration = Duration::from_millis(400);
+/// How often a screenshot that is due checks for that.
+const QUIET_POLL: Duration = Duration::from_millis(50);
+
+/// Screenshots the panel every [`EVERY`] while it's open, for the life of the app.
+pub fn start(app: AppHandle, cache_dir: &Path) {
+    if !ENABLED {
+        return;
+    }
+    let dir = cache_dir.join("panel-shots");
+    let shown = dir.display().to_string();
+    let started = threads::spawn("buddy-panel-shots", "the panel screenshots", move || {
+        let mut last: Option<Vec<u8>> = None;
+        let mut failed = false;
+        loop {
+            std::thread::sleep(EVERY);
+            while crate::windows::panel_open() && input_idle() < QUIET {
+                std::thread::sleep(QUIET_POLL);
+            }
+            if !crate::windows::panel_open() {
+                continue;
+            }
+            let _span = buddy_perf::span("panel_shot");
+            match shoot(&app) {
+                Ok(png) if last.as_ref() != Some(&png) => {
+                    if let Err(e) = save(&dir, &png) {
+                        log::warn!("couldn't save a panel screenshot: {e}");
+                    }
+                    last = Some(png);
+                }
+                Ok(_) => {}
+                // Said once: it would repeat every second.
+                Err(e) if !failed => {
+                    failed = true;
+                    log::warn!("couldn't screenshot the panel: {e}");
+                }
+                Err(_) => {}
+            }
+        }
+    });
+    if started {
+        log::info!("dev: screenshotting the open panel into {shown}");
+    }
+}
+
+/// How long since the last mouse or keyboard input: only when it was, never what it was.
+#[cfg(windows)]
+fn input_idle() -> Duration {
+    use windows::Win32::System::SystemInformation::GetTickCount;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: `last` is ours and says its own size.
+    if !unsafe { GetLastInputInfo(&mut last) }.as_bool() {
+        return Duration::MAX;
+    }
+    // SAFETY: no arguments.
+    ticks_since(unsafe { GetTickCount() }, last.dwTime)
+}
+
+#[cfg(target_os = "macos")]
+fn input_idle() -> Duration {
+    use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGEventType};
+
+    /// `kCGAnyInputEventType`.
+    const ANY: CGEventType = CGEventType(u32::MAX);
+    let seconds = CGEventSource::seconds_since_last_event_type(
+        CGEventSourceStateID::CombinedSessionState,
+        ANY,
+    );
+    Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn input_idle() -> Duration {
+    Duration::MAX
+}
+
+/// From one `GetTickCount` to a later one; the count starts over every 49.7 days. An input newer
+/// than `now` (it came in between the two reads) is no time ago.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn ticks_since(now: u32, then: u32) -> Duration {
+    let ms = now.wrapping_sub(then);
+    Duration::from_millis(if ms > u32::MAX / 2 { 0 } else { ms.into() })
+}
+
+/// Writes one screenshot and deletes the oldest past [`KEEP`].
+fn save(dir: &Path, png: &[u8]) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    fs::write(dir.join(format!("{}.png", now_ms())), png)?;
+    let mut shots: Vec<PathBuf> = fs::read_dir(dir)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "png"))
+        .collect();
+    // Same-length millisecond names: by name is by time.
+    shots.sort();
+    let excess = shots.len().saturating_sub(KEEP);
+    for old in &shots[..excess] {
+        let _ = fs::remove_file(old);
+    }
+    Ok(())
+}
+
+/// The panel's page as a PNG.
+#[cfg(windows)]
+fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
+    use std::sync::mpsc;
+
+    use webview2_com::CapturePreviewCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
+    use windows::Win32::System::Com::{IStream, STREAM_SEEK_END, STREAM_SEEK_SET};
+    use windows::Win32::UI::Shell::SHCreateMemStream;
+
+    /// The whole stream, from its start.
+    fn read_all(stream: &IStream) -> windows::core::Result<Vec<u8>> {
+        let mut len = 0u64;
+        unsafe {
+            stream.Seek(0, STREAM_SEEK_END, Some(&mut len))?;
+            stream.Seek(0, STREAM_SEEK_SET, None)?;
+        }
+        let mut bytes = vec![0u8; len as usize];
+        let mut filled = 0usize;
+        while filled < bytes.len() {
+            let mut read = 0u32;
+            let rest = &mut bytes[filled..];
+            unsafe { stream.Read(rest.as_mut_ptr().cast(), rest.len() as u32, Some(&mut read)) }
+                .ok()?;
+            if read == 0 {
+                break;
+            }
+            filled += read as usize;
+        }
+        bytes.truncate(filled);
+        Ok(bytes)
+    }
+
+    let window = app
+        .get_webview_window(crate::windows::PANEL)
+        .ok_or("no panel window")?;
+    let (tx, rx) = mpsc::channel::<Result<Vec<u8>, String>>();
+    // Runs on the main thread, where the capture also completes.
+    window
+        .with_webview(move |webview| {
+            let start = || -> windows::core::Result<()> {
+                let core = unsafe { webview.controller().CoreWebView2()? };
+                let stream = unsafe { SHCreateMemStream(None) }.ok_or_else(|| {
+                    windows::core::Error::from(windows::Win32::Foundation::E_OUTOFMEMORY)
+                })?;
+                let done = {
+                    let (tx, stream) = (tx.clone(), stream.clone());
+                    CapturePreviewCompletedHandler::create(Box::new(move |result| {
+                        let png = result.and_then(|()| read_all(&stream));
+                        let _ = tx.send(png.map_err(|e| e.to_string()));
+                        Ok(())
+                    }))
+                };
+                unsafe {
+                    core.CapturePreview(
+                        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+                        &stream,
+                        &done,
+                    )
+                }
+            };
+            if let Err(e) = start() {
+                let _ = tx.send(Err(e.to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    rx.recv_timeout(Duration::from_secs(3))
+        .map_err(|_| "the capture didn't finish".to_owned())?
+}
+
+/// The panel's page as a PNG.
+#[cfg(target_os = "macos")]
+fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
+    use std::sync::mpsc;
+
+    use block2::RcBlock;
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+    use objc2_foundation::{NSDictionary, NSError};
+    use objc2_web_kit::WKWebView;
+
+    fn png(image: &NSImage) -> Option<Vec<u8>> {
+        let bitmap = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
+        // SAFETY: no properties, so none of the wrong type.
+        let png = unsafe {
+            bitmap.representationUsingType_properties(
+                NSBitmapImageFileType::PNG,
+                &NSDictionary::new(),
+            )
+        };
+        Some(png?.to_vec())
+    }
+
+    let window = app
+        .get_webview_window(crate::windows::PANEL)
+        .ok_or("no panel window")?;
+    let (tx, rx) = mpsc::channel::<Result<Vec<u8>, String>>();
+    // Runs on the main thread, where the snapshot also completes.
+    window
+        .with_webview(move |webview| {
+            let done = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
+                // SAFETY: each is null or an object that lives through this call.
+                let shot = match unsafe { (image.as_ref(), error.as_ref()) } {
+                    (Some(image), _) => png(image).ok_or("no picture in it".to_owned()),
+                    (_, Some(error)) => Err(error.localizedDescription().to_string()),
+                    _ => Err("no answer".to_owned()),
+                };
+                let _ = tx.send(shot);
+            });
+            // SAFETY: the panel's own page, on the main thread, and a block that takes what this
+            // passes it.
+            unsafe {
+                if let Some(page) = webview.inner().cast::<WKWebView>().as_ref() {
+                    page.takeSnapshotWithConfiguration_completionHandler(None, &done);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    rx.recv_timeout(Duration::from_secs(3))
+        .map_err(|_| "the capture didn't finish".to_owned())?
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn shoot(_: &AppHandle) -> Result<Vec<u8>, String> {
+    Err("panel screenshots need Windows or a Mac".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idle_time_survives_the_tick_count_starting_over() {
+        assert_eq!(ticks_since(1_000, 600), Duration::from_millis(400));
+        assert_eq!(ticks_since(99, u32::MAX - 100), Duration::from_millis(200));
+        assert_eq!(ticks_since(600, 601), Duration::ZERO);
+    }
+
+    #[test]
+    fn saving_keeps_only_the_newest() {
+        let dir = std::env::temp_dir().join(format!("tft-buddy-panel-shots-{}", now_ms()));
+        fs::create_dir_all(&dir).unwrap();
+        for ms in 0..(KEEP as u64 + 5) {
+            fs::write(
+                dir.join(format!("{:013}.png", 1_000_000_000_000 + ms)),
+                b"x",
+            )
+            .unwrap();
+        }
+        save(&dir, b"new").unwrap();
+        let mut names: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names.len(), KEEP);
+        // The 6 oldest went; the new one stayed.
+        assert_eq!(names[0], format!("{:013}.png", 1_000_000_000_006u64));
+        assert!(fs::read(dir.join(names.last().unwrap())).unwrap() == b"new");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

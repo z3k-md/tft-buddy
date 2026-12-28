@@ -1,0 +1,646 @@
+//! Units followed and named over boards and shops made up here, through what [`Units`] shows of them.
+
+use super::follow::GONE_MS;
+use super::*;
+use crate::layout::Px;
+use crate::state::TraitRow;
+
+const JINX: &str = "DA_Jinx19";
+const LUX: &str = "DA_Lux19";
+
+/// A unit read: what it looks like, by a number, and what its picture says.
+fn unit(spot: Spot, star: u8, looks: usize, says: Says) -> BoardUnit {
+    BoardUnit {
+        place: spot.place(),
+        spot,
+        star: Some(star),
+        unit_id: None,
+        look: Some(look(Sign::along(looks), says)),
+        bar: Px::default(),
+        body: Px::default(),
+    }
+}
+
+/// A look that says so as surely as one can.
+fn look(sign: Sign, says: Says) -> Look {
+    let near = Sight::shared().toward(match &says {
+        Says::Champion(id) => Some((id, 1.0)),
+        _ => None,
+    });
+    Look {
+        sign,
+        near,
+        says,
+        giant: false,
+    }
+}
+
+fn is(id: &str) -> Says {
+    Says::Champion(id.into())
+}
+
+const BENCH: Spot = Spot::Bench(0);
+const HEX: Spot = Spot::Hex { row: 3, column: 2 };
+
+fn board(t_ms: u64, units: &[BoardUnit]) -> BoardRead {
+    BoardRead {
+        t_ms,
+        enemies: false,
+        covered: false,
+        units: units.to_vec(),
+        instruments: None,
+    }
+}
+
+/// Reads the same board every 100 ms over `[from, to]`: the names it ends with.
+fn names(u: &mut Units, from: u64, to: u64, units: &[BoardUnit]) -> Vec<Option<String>> {
+    let mut last = Vec::new();
+    for t in (from..=to).step_by(100) {
+        let mut read = board(t, units);
+        u.board(&mut read);
+        last = read.units.into_iter().map(|u| u.unit_id).collect();
+    }
+    last
+}
+
+fn shop(u: &mut Units, t_ms: u64, cards: [&str; SHOP_SLOTS]) {
+    let slots = cards.map(|c| ShopSlot {
+        name: (!c.is_empty()).then(|| c.into()),
+        unread: false,
+        changed: false,
+    });
+    u.shop(&slots, t_ms);
+}
+
+const FULL: [&str; SHOP_SLOTS] = ["Jinx", "Lux", "Jinx", "Ashe", "Viego"];
+
+fn id(name: &str) -> Vec<Option<String>> {
+    vec![Some(name.into())]
+}
+
+#[test]
+fn looks_name_a_unit_together() {
+    let mut u = Units::default();
+    // Like Jinx, but not enough for one look to say so.
+    let like = |id, how| {
+        let mut unit = unit(BENCH, 1, 0, Says::Stranger);
+        unit.look.as_mut().unwrap().near = Sight::shared().toward(Some((id, how)));
+        [unit]
+    };
+    let mut read = board(0, &like(JINX, 0.42));
+    assert!(u.board(&mut read), "more looks would settle it");
+    assert_eq!(read.units[0].unit_id, None);
+    // Looks at the same moment say little more than one.
+    assert_eq!(names(&mut u, 100, 500, &like(JINX, 0.42)), [None]);
+    assert_eq!(names(&mut u, 600, 3_500, &like(JINX, 0.42)), id(JINX));
+    // A few looks that say someone else change nothing; many do.
+    assert_eq!(names(&mut u, 3_600, 3_800, &like(LUX, 0.42)), id(JINX));
+    assert_eq!(names(&mut u, 3_900, 7_000, &like(LUX, 0.42)), [None]);
+}
+
+#[test]
+fn the_units_followed_tell_what_each_way_says() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    names(&mut u, 1_200, 2_700, &[unit(BENCH, 1, 3, Says::Stranger)]);
+    names(&mut u, 2_800, 9_000, &[unit(BENCH, 1, 3, is(LUX))]);
+    let unit = u.followed().next().unwrap();
+    assert_eq!((unit.spot, unit.star), (BENCH, Some(1)));
+    assert_eq!((unit.name, unit.bought.as_deref()), (None, Some(JINX)));
+    let near = |id| unit.near.iter().find(|(n, _)| *n == id).unwrap().1;
+    assert!(near(LUX) > 0.5 && near(LUX) < 1.0 && near(JINX) == 0.0);
+    // Off the board, it's no longer one of them.
+    names(&mut u, 9_100, 9_100, &[]);
+    assert_eq!(u.followed().count(), 0);
+}
+
+#[test]
+fn a_very_sure_look_names_a_unit_at_once() {
+    let mut u = Units::default();
+    assert_eq!(
+        names(&mut u, 0, 0, &[unit(BENCH, 1, 0, is(JINX))]),
+        id(JINX)
+    );
+}
+
+#[test]
+fn a_bought_unit_has_its_cards_name_wherever_it_goes() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    let new = |spot| [unit(spot, 1, 3, Says::Stranger)];
+    assert_eq!(names(&mut u, 1_200, 2_700, &new(BENCH)), id(JINX));
+    // Dragged, it is off every spot for a while, and then on another.
+    assert_eq!(names(&mut u, 2_800, 3_700, &[]), []);
+    assert_eq!(names(&mut u, 3_800, 3_800, &new(HEX)), id(JINX));
+    // A tooltip over it says nothing against it.
+    let covered = [unit(HEX, 1, 9, Says::Nothing)];
+    assert_eq!(names(&mut u, 3_900, 9_000, &covered), id(JINX));
+}
+
+#[test]
+fn a_covered_unit_keeps_its_name_only_from_a_moment_ago() {
+    let mut u = Units::default();
+    let jinx = [unit(BENCH, 1, 0, is(JINX))];
+    let covered = [unit(BENCH, 1, 9, Says::Nothing)];
+    assert_eq!(names(&mut u, 0, 1_000, &jinx), id(JINX));
+    assert_eq!(names(&mut u, 1_100, 3_000, &covered), id(JINX));
+    // After a fight another may stand under the tooltip.
+    assert_eq!(names(&mut u, 40_000, 41_000, &covered), [None]);
+}
+
+#[test]
+fn a_named_unit_may_look_like_no_one() {
+    let mut u = Units::default();
+    let both = |sign, says: Says| {
+        let odd = |spot| unit(spot, 1, sign, says.clone());
+        [odd(BENCH), odd(HEX)]
+    };
+    let jinx = Some(JINX.to_owned());
+    names(&mut u, 0, 100, &[unit(HEX, 1, 0, is(JINX))]);
+    // Lit up as it lands, and then as an item lands on it.
+    let odd = |sign| [unit(HEX, 1, sign, Says::Stranger)];
+    assert_eq!(names(&mut u, 200, 1_000, &odd(5)), id(JINX));
+    assert_eq!(names(&mut u, 1_100, 4_000, &odd(6)), id(JINX));
+    // One look that's sure it's another is enough.
+    assert_eq!(
+        names(&mut u, 4_100, 4_100, &[unit(HEX, 1, 7, is(LUX))]),
+        id(LUX)
+    );
+    // A fight changes no one on the board, but the bench may.
+    names(&mut u, 5_000, 5_000, &both(0, is(JINX)));
+    assert_eq!(
+        names(&mut u, 40_000, 40_000, &both(5, Says::Stranger)),
+        [None, jinx]
+    );
+}
+
+#[test]
+fn a_unit_put_down_looking_like_no_one_is_the_one_that_left() {
+    let jinx = Some(JINX.to_owned());
+    let moved = |put_down: &[BoardUnit]| {
+        let mut u = Units::default();
+        names(&mut u, 0, 100, &[unit(BENCH, 1, 0, is(JINX))]);
+        names(&mut u, 200, 1_000, &[]);
+        names(&mut u, 1_100, 1_100, put_down)
+    };
+    // Lit up, it's about as near to its own champion as to any.
+    let mut lit = unit(HEX, 1, 5, Says::Stranger);
+    lit.look.as_mut().unwrap().near = Sight::shared().toward(Some((JINX, 0.3)));
+    assert_eq!(moved(std::slice::from_ref(&lit)), [jinx]);
+    // Of two that came, either may be it. One with other stars isn't, nor is one like another.
+    let two = [lit.clone(), unit(BENCH, 1, 6, Says::Stranger)];
+    assert_eq!(moved(&two), [None, None]);
+    let starred = BoardUnit {
+        star: Some(3),
+        ..lit.clone()
+    };
+    assert_eq!(moved(&[starred]), [None]);
+    lit.look.as_mut().unwrap().near = Sight::shared().toward(Some((LUX, 0.42)));
+    assert_eq!(moved(&[lit]), [None]);
+}
+
+/// Each look alone leaves both open; together they say Lux.
+#[test]
+fn looks_that_add_up_to_another_champion_outweigh_being_the_only_one() {
+    let mut u = Units::default();
+    names(&mut u, 0, 100, &[unit(HEX, 1, 0, is(JINX))]);
+    let sight = Sight::shared();
+    let both = |lux, jinx| {
+        let (lux, jinx) = (
+            sight.toward(Some((LUX, lux))),
+            sight.toward(Some((JINX, jinx))),
+        );
+        lux.into_iter().zip(jinx).map(|(a, b)| a.max(b)).collect()
+    };
+    let mut like_both = unit(HEX, 1, 5, Says::Stranger);
+    like_both.look.as_mut().unwrap().near = both(0.62, 0.46);
+    let lux = [like_both];
+    let mut read = board(200, &lux);
+    assert!(u.board(&mut read), "more looks would settle it");
+    assert_eq!(names(&mut u, 300, 7_000, &lux), id(LUX));
+    assert!(!u.board(&mut board(7_100, &lux)), "settled");
+}
+
+#[test]
+fn a_unit_bought_as_another_is_sold_isnt_the_one_sold() {
+    let mut lit = unit(BENCH, 1, 5, Says::Stranger);
+    lit.look.as_mut().unwrap().near = Sight::shared().toward(Some((JINX, 0.3)));
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[unit(HEX, 1, 0, is(JINX))]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["Jinx", "", "Jinx", "Ashe", "Viego"]);
+    names(&mut u, 1_100, 1_100, &[]);
+    assert_eq!(names(&mut u, 1_200, 1_200, &[lit]), [None]);
+}
+
+#[test]
+fn a_unit_whose_stars_cant_be_read_has_the_ones_it_had() {
+    let mut u = Units::default();
+    names(&mut u, 0, 100, &[unit(HEX, 2, 0, is(JINX))]);
+    let mut read = board(200, &[unit(HEX, 2, 0, is(JINX))]);
+    read.units[0].star = None;
+    u.board(&mut read);
+    assert_eq!(read.units[0].star, Some(2));
+}
+
+#[test]
+fn a_look_sure_its_another_isnt_outvoted_by_the_looks_before() {
+    let mut u = Units::default();
+    names(&mut u, 0, 20_000, &[unit(HEX, 1, 0, is(JINX))]);
+    let lux = [unit(HEX, 1, 0, is(LUX))];
+    assert_eq!(names(&mut u, 20_100, 20_100, &lux), id(LUX));
+    // It was only something passing over: the unit is remembered.
+    let jinx = [unit(HEX, 1, 0, is(JINX))];
+    assert_eq!(names(&mut u, 20_200, 20_200, &jinx), id(JINX));
+}
+
+#[test]
+fn odd_looks_that_add_up_to_another_champion_are_another_unit() {
+    let mut u = Units::default();
+    names(&mut u, 0, 100, &[unit(HEX, 1, 0, is(JINX))]);
+    let mut like_lux = unit(HEX, 1, 5, Says::Stranger);
+    like_lux.look.as_mut().unwrap().near = Sight::shared().toward(Some((LUX, 0.42)));
+    let lux = [like_lux];
+    assert_eq!(names(&mut u, 200, 400, &lux), id(JINX));
+    assert_eq!(names(&mut u, 500, 7_000, &lux), id(LUX));
+}
+
+#[test]
+fn a_name_goes_with_its_unit() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    let jinx = |spot| unit(spot, 1, 3, Says::Stranger);
+    let other = |spot| unit(spot, 1, 4, Says::Stranger);
+    assert_eq!(names(&mut u, 1_200, 2_700, &[jinx(BENCH)]), id(JINX));
+    // Another unit where it stood is not it.
+    let mut swapped = names(&mut u, 2_800, 2_800, &[other(BENCH), jinx(HEX)]);
+    assert_eq!(swapped, [None, Some(JINX.into())]);
+    swapped = names(&mut u, 2_900, 2_900, &[jinx(BENCH), other(HEX)]);
+    assert_eq!(swapped, [Some(JINX.into()), None]);
+    // Sold, and remembered no longer than a drag takes.
+    names(&mut u, 3_000, 3_000 + GONE_MS, &[other(HEX)]);
+    assert_eq!(names(&mut u, 6_100, 6_100, &[jinx(BENCH)]), [None]);
+}
+
+#[test]
+fn two_names_that_differ_name_no_one() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    let stranger = [unit(BENCH, 1, 3, Says::Stranger)];
+    assert_eq!(names(&mut u, 1_200, 2_700, &stranger), id(JINX));
+    let lux = [unit(BENCH, 1, 3, is(LUX))];
+    assert_eq!(names(&mut u, 2_800, 5_000, &lux), [None]);
+}
+
+#[test]
+fn two_buys_at_once_are_told_apart_only_by_their_pictures() {
+    let bought = |second: Says| {
+        let mut u = Units::default();
+        names(&mut u, 0, 1_000, &[]);
+        shop(&mut u, 1_000, FULL);
+        shop(&mut u, 1_100, ["", "", "Jinx", "Ashe", "Viego"]);
+        let units = [
+            unit(BENCH, 1, 3, Says::Stranger),
+            unit(Spot::Bench(1), 1, 4, second),
+        ];
+        names(&mut u, 1_200, 2_700, &units)
+    };
+    assert_eq!(bought(Says::Stranger), [None, None]);
+    // The one seen to be Lux leaves the other Jinx.
+    let both = [Some(JINX.into()), Some(LUX.into())];
+    assert_eq!(bought(is(LUX)), both);
+}
+
+#[test]
+fn a_unit_that_lands_before_its_own_card_is_seen_to_go_isnt_another_buys() {
+    // Lux merged with copies nobody could make out; Jinx lands before the shop is read again.
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["Jinx", "", "Jinx", "Ashe", "Viego"]);
+    let jinx = [unit(BENCH, 1, 3, Says::Stranger)];
+    assert_eq!(names(&mut u, 2_000, 2_900, &jinx), [None]);
+    shop(&mut u, 3_000, ["", "", "Jinx", "Ashe", "Viego"]);
+    assert_eq!(names(&mut u, 3_000, 9_000, &jinx), [None]);
+}
+
+#[test]
+fn a_unit_that_came_as_another_starred_up_isnt_the_buys() {
+    // Jinx goes into a third copy of herself, read too raggedly to be sure of, as another
+    // unit is put down.
+    let mut u = Units::default();
+    let one = |spot, looks| unit(spot, 1, looks, Says::Stranger);
+    names(&mut u, 0, 1_000, &[one(HEX, 3)]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    let after = [unit(HEX, 2, 3, Says::Stranger), one(BENCH, 4)];
+    assert_eq!(names(&mut u, 1_200, 9_000, &after), [None, None]);
+}
+
+#[test]
+fn a_unit_moved_as_a_buy_lands_isnt_it() {
+    // Jinx lands and is lost from sight for a moment as another unit is put on the board,
+    // where it looks different.
+    let mut u = Units::default();
+    let one = |spot, looks| unit(spot, 1, looks, Says::Stranger);
+    let there = one(Spot::Bench(1), 4);
+    names(&mut u, 0, 1_000, std::slice::from_ref(&there));
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    names(&mut u, 1_200, 1_800, &[one(BENCH, 3), there]);
+    let mut moved = one(HEX, 5);
+    moved.look = Some(look(Sign::leaning(5, 4), Says::Stranger));
+    assert_eq!(names(&mut u, 1_900, 4_000, &[moved.clone()]), [None]);
+    let back = [one(BENCH, 3), moved];
+    assert_eq!(names(&mut u, 4_100, 4_100, &back), [None, None]);
+}
+
+#[test]
+fn a_unit_there_before_the_buy_isnt_its() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    let there = [unit(BENCH, 1, 3, Says::Stranger)];
+    names(&mut u, 1_100, 1_100, &there);
+    shop(&mut u, 2_000, FULL);
+    shop(&mut u, 2_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    assert_eq!(names(&mut u, 2_200, 9_000, &there), [None]);
+}
+
+#[test]
+fn a_buy_made_in_a_fight_is_matched_when_the_board_comes_back() {
+    let after_a_fight = |units: &[BoardUnit]| {
+        let mut u = Units::default();
+        let there = unit(HEX, 1, 5, Says::Stranger);
+        names(&mut u, 0, 1_000, std::slice::from_ref(&there));
+        shop(&mut u, 19_900, FULL);
+        shop(&mut u, 20_000, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+        let mut units = units.to_vec();
+        units.push(there);
+        names(&mut u, 40_000, 42_000, &units)
+    };
+    let new = |slot, looks, says| unit(Spot::Bench(slot), 1, looks, says);
+    // All that changed is one more unit.
+    let one = after_a_fight(&[new(0, 3, Says::Stranger)]);
+    assert_eq!(one, [Some(JINX.into()), None]);
+    // An orb or a carousel brought another: either could be it, but for its picture.
+    let two = |says| after_a_fight(&[new(0, 3, Says::Stranger), new(1, 4, says)]);
+    assert_eq!(two(Says::Stranger), [None, None, None]);
+    assert_eq!(two(is(JINX)), [None, Some(JINX.into()), None]);
+}
+
+#[test]
+fn a_unit_that_comes_long_after_a_buy_isnt_its() {
+    let mut u = Units::default();
+    let new = [unit(BENCH, 1, 3, Says::Stranger)];
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    names(&mut u, 1_200, 4_000, &[]);
+    assert_eq!(names(&mut u, 4_100, 9_000, &new), [None]);
+}
+
+#[test]
+fn a_star_up_keeps_its_copies_name() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    let one = |spot| unit(spot, 1, 3, Says::Stranger);
+    names(&mut u, 1_200, 3_000, &[one(HEX)]);
+    // Two more from an orb, and the three merge.
+    names(
+        &mut u,
+        3_100,
+        3_200,
+        &[one(HEX), one(BENCH), one(Spot::Bench(1))],
+    );
+    let two = [unit(HEX, 2, 3, Says::Stranger)];
+    assert_eq!(names(&mut u, 3_300, 3_300, &two), id(JINX));
+}
+
+#[test]
+fn a_unit_keeps_its_name_through_the_flash_of_a_star_up() {
+    let mut u = Units::default();
+    names(&mut u, 0, 100, &[unit(HEX, 1, 0, is(JINX))]);
+    let lit = [unit(HEX, 2, 5, Says::Stranger)];
+    assert_eq!(names(&mut u, 200, 1_000, &lit), id(JINX));
+    // A star less, or two more, is another unit.
+    let one = [unit(HEX, 1, 6, Says::Stranger)];
+    assert_eq!(names(&mut u, 1_100, 1_100, &one), [None]);
+}
+
+#[test]
+fn a_buy_that_stars_up_names_what_it_made() {
+    let mut u = Units::default();
+    let one = |spot| unit(spot, 1, 3, Says::Stranger);
+    names(&mut u, 0, 1_000, &[one(HEX), one(BENCH)]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    let two = [unit(HEX, 2, 3, Says::Stranger)];
+    assert_eq!(names(&mut u, 1_200, 3_000, &two), id(JINX));
+}
+
+const BRAUM: &str = "DA_Braum19";
+const AMUMU: &str = "DA_Amumu19";
+
+/// Braum's traits, and Amumu's own when he's there.
+fn list(amumu: bool) -> TraitsRead {
+    let row = |name: &str, active| TraitRow {
+        name: Some(name.into()),
+        count: 1,
+        active,
+    };
+    let mut rows = vec![row("Illbeats", false), row("Juggernaut", false)];
+    if amumu {
+        rows.insert(0, row("Emo", true));
+    }
+    TraitsRead {
+        rows,
+        more: Some(0),
+    }
+}
+
+/// Reads the same board and list every 100 ms over `[from, to]`: the names it ends with.
+fn fitted(
+    u: &mut Units,
+    (from, to): (u64, u64),
+    units: &[BoardUnit],
+    (list, changed_ms): (&TraitsRead, u64),
+    level: u32,
+) -> Vec<Option<String>> {
+    let mut last = Vec::new();
+    for t in (from..=to).step_by(100) {
+        let mut read = board(t, units);
+        u.board(&mut read);
+        u.fit(&mut read, Some(Beside { list, changed_ms }), Some(level));
+        last = read.units.into_iter().map(|u| u.unit_id).collect();
+    }
+    last
+}
+
+/// Braum, whom his picture names, and a stranger beside him.
+fn braum_and_a_stranger() -> [BoardUnit; 2] {
+    [
+        unit(HEX, 1, 0, is(BRAUM)),
+        unit(Spot::Hex { row: 3, column: 4 }, 1, 1, Says::Stranger),
+    ]
+}
+
+#[test]
+fn the_trait_list_names_a_unit_no_one_else_could() {
+    let (mut u, units, list) = (Units::default(), braum_and_a_stranger(), list(true));
+    let both = [Some(BRAUM.into()), Some(AMUMU.into())];
+    assert_eq!(
+        fitted(&mut u, (0, 500), &units, (&list, 0), 2)[1],
+        None,
+        "not at once"
+    );
+    assert_eq!(fitted(&mut u, (600, 1_500), &units, (&list, 0), 2), both);
+    // It keeps the name on the bench, where the list says nothing of it.
+    let mut benched = units.clone();
+    benched[1].spot = BENCH;
+    benched[1].place = BENCH.place();
+    assert_eq!(names(&mut u, 1_600, 1_800, &benched), both);
+}
+
+#[test]
+fn a_list_that_denies_a_name_it_gave_names_the_unit_anew() {
+    // Read wrong at first: Country is Alistar's alone, as Emo is Amumu's.
+    let (mut u, units, wrong) = (Units::default(), braum_and_a_stranger(), list(true));
+    let named = fitted(&mut u, (0, 1_500), &units, (&wrong, 0), 2);
+    assert_eq!(named[1].as_deref(), Some(AMUMU));
+    let mut right = wrong.clone();
+    right.rows[0].name = Some("Country".into());
+    let named = fitted(&mut u, (1_600, 2_100), &units, (&right, 1_600), 2);
+    assert_eq!(named, [Some(BRAUM.into()), None], "not at once");
+    let named = fitted(&mut u, (2_200, 3_100), &units, (&right, 1_600), 2);
+    assert_eq!(named, [Some(BRAUM.into()), Some("DA_Alistar19".into())]);
+}
+
+#[test]
+fn of_two_units_read_on_one_spot_the_list_names_the_one_it_means() {
+    // One is dragged over the other.
+    let (mut u, mut units, list) = (Units::default(), braum_and_a_stranger(), list(true));
+    units[1].spot = units[0].spot;
+    let both = [Some(BRAUM.into()), Some(AMUMU.into())];
+    assert_eq!(fitted(&mut u, (0, 1_500), &units, (&list, 0), 2), both);
+}
+
+#[test]
+fn a_name_new_from_the_list_has_the_board_read_again() {
+    let (mut u, units, list) = (Units::default(), braum_and_a_stranger(), list(true));
+    let mut again = |t| {
+        let mut read = board(t, &units);
+        u.board(&mut read);
+        let beside = Beside {
+            list: &list,
+            changed_ms: 10_000,
+        };
+        u.fit(&mut read, Some(beside), Some(2))
+    };
+    assert!(again(10_000));
+    assert!(again(10_100), "between two looks at the list too");
+    again(11_000);
+    assert!(!again(11_100), "it has its name");
+}
+
+#[test]
+fn a_buy_has_the_board_read_until_it_lands_or_doesnt() {
+    let mut u = Units::default();
+    names(&mut u, 0, 1_000, &[]);
+    let again = |u: &mut Units, t| u.board(&mut board(t, &[]));
+    assert!(!again(&mut u, 1_050));
+    shop(&mut u, 1_100, FULL);
+    shop(&mut u, 1_200, ["", "Lux", "Jinx", "Ashe", "Viego"]);
+    assert!(again(&mut u, 1_300));
+    // Nothing came of it.
+    for t in (1_400..20_000).step_by(100) {
+        again(&mut u, t);
+    }
+    assert!(!again(&mut u, 20_000));
+}
+
+#[test]
+fn only_one_unit_is_the_summon() {
+    const IDOL: &str = "TFT19_Demonvision_InfernalIdol";
+    let at = |column| Spot::Hex { row: 0, column };
+    let mut behind = unit(at(3), 1, 1, is(IDOL));
+    behind.look.as_mut().unwrap().near = Sight::shared().toward(Some((IDOL, 0.8)));
+    let units = [behind, unit(at(4), 1, 0, is(IDOL))];
+    let mut u = Units::default();
+    let named = names(&mut u, 0, 3_000, &units[..1]);
+    assert_eq!(named, id(IDOL), "alone, it's taken for one");
+    let named = names(&mut u, 3_100, 3_100, &units);
+    assert_eq!(named, [None, Some(IDOL.into())]);
+}
+
+#[test]
+fn a_board_the_list_hasnt_caught_up_with_is_read_again() {
+    let (mut u, units, before) = (Units::default(), braum_and_a_stranger(), list(false));
+    fitted(&mut u, (0, 1_000), &units[..1], (&before, 0), 1);
+    let mut read = board(1_100, &units);
+    u.board(&mut read);
+    let beside = Beside {
+        list: &before,
+        changed_ms: 0,
+    };
+    assert!(u.fit(&mut read, Some(beside), Some(1)));
+}
+
+#[test]
+fn the_list_names_a_unit_that_no_look_ever_showed() {
+    let (mut u, mut units) = (Units::default(), braum_and_a_stranger());
+    units[1].look = None;
+    let named = fitted(&mut u, (10_000, 12_000), &units, (&list(true), 10_000), 2);
+    assert_eq!(named[1].as_deref(), Some(AMUMU));
+}
+
+#[test]
+fn a_unit_being_dragged_isnt_in_the_list_yet() {
+    let (mut u, units, before) = (Units::default(), braum_and_a_stranger(), list(false));
+    fitted(&mut u, (0, 1_000), &units[..1], (&before, 0), 1);
+    // Held over the board for a while, then put down.
+    let named = fitted(&mut u, (1_100, 6_000), &units, (&before, 0), 1);
+    assert_eq!(named[1], None);
+    let named = fitted(&mut u, (6_100, 7_500), &units, (&list(true), 6_100), 1);
+    assert_eq!(named[1].as_deref(), Some(AMUMU));
+}
+
+/// It stands there besides the team, so it doesn't make up for a champion out of sight.
+#[test]
+fn a_training_dummy_is_named_and_takes_no_team_slot() {
+    const DUMMY: &str = "DA_TrainingDummy";
+    let mut units = braum_and_a_stranger().to_vec();
+    units.push(unit(Spot::Hex { row: 0, column: 3 }, 1, 5, is(DUMMY)));
+    let (mut u, list) = (Units::default(), list(true));
+    let named = fitted(&mut u, (10_000, 12_000), &units, (&list, 10_000), 2);
+    assert_eq!(named[1..], [Some(AMUMU.into()), Some(DUMMY.into())]);
+    let named = fitted(&mut Units::default(), (0, 3_000), &units, (&list, 0), 3);
+    assert_eq!(named[1..], [None, Some(DUMMY.into())]);
+}
+
+#[test]
+fn with_a_unit_out_of_sight_the_list_names_no_one() {
+    let (mut u, units, list) = (Units::default(), braum_and_a_stranger(), list(true));
+    assert_eq!(fitted(&mut u, (0, 3_000), &units, (&list, 0), 3)[1], None);
+}
+
+#[test]
+fn a_dummy_larger_than_any_should_be_is_the_towers() {
+    let mut dummy = unit(HEX, 1, 0, is("DA_TrainingDummy"));
+    let plain = names(&mut Units::default(), 0, 1_000, &[dummy.clone()]);
+    assert_eq!(plain, id("DA_TrainingDummy"));
+    dummy.look.as_mut().unwrap().giant = true;
+    assert_eq!(names(&mut Units::default(), 0, 1_000, &[dummy]), id(TOWER));
+    let mut jinx = unit(HEX, 1, 0, is(JINX));
+    jinx.look.as_mut().unwrap().giant = true;
+    assert_eq!(names(&mut Units::default(), 0, 1_000, &[jinx]), id(JINX));
+}

@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "set": 19,
+  "version": "16.23.1",
+  "generated_ms": 1797647719655,
+  "units": [
+    {
+      "id": "DA_AkaliKDA19",
+      "name": "K/DA Akali",
+      "base_name": "Akali",
+      "cost": 5,
+      "traits": ["DA_KDA19"],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_AkaliKDA19.png",
+      "range": 1,
+      "footprint": 1,
+      "role": "DA_Role_AttackAssassin",
+      "planner_id": 1004
+    },
+    {
+      "id": "DA_Akali_TrueDamage19",
+      "name": "True Damage Akali",
+      "base_name": "Akali",
+      "cost": 5,
+      "traits": ["DA_TrueDamage19","DA_Akali_TrueDamage19_UniqueTrait"],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Akali_TrueDamage19.png",
+      "range": 1,
+      "footprint": 1,
+      "role": "DA_Role_MagicFighter",
+      "planner_id": 1002
+    },
+    {
+      "id": "DA_Jinx19",
+      "name": "Jinx",
+      "base_name": "Jinx",
+      "cost": 4,
+      "traits": ["DA_Hitmaker19","DA_IonicSpark19"],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Jinx19.png",
+      "range": 4,
+      "footprint": 1,
+      "role": "DA_Role_AttackMarksman",
+      "planner_id": 1033
+    },
+    {
+      "id": "DA_Galio19",
+      "name": "Galio",
+      "base_name": "Galio",
+      "cost": 3,
+      "traits": ["DA_Frontman19","DA_Jazz19"],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Galio19.png",
+      "range": 1,
+      "footprint": 1,
+      "role": "DA_Role_MagicTank",
+      "planner_id": 1024
+    },
+    {
+      "id": "DA_Lucian19",
+      "name": "Lucian",
+      "base_name": "Lucian",
+      "cost": 2,
+      "traits": ["DA_Encore19","DA_Hitmaker19","DA_Jazz19"],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Lucian19.png",
+      "range": 4,
+      "footprint": 1,
+      "role": "DA_Role_AttackCaster",
+      "planner_id": 1045
+    },
+    {
+      "id": "DA_Smeech19",
+      "name": "Smeech",
+      "base_name": "Smeech",
+      "cost": 7,
+      "traits": ["DA_Jazz19","DA_Mosher19"],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Smeech19.png",
+      "range": 1,
+      "footprint": 1,
+      "role": "DA_Role_AttackSpecialist_Time",
+      "planner_id": 1066
+    }
+  ],
+  "traits": [
+    {
+      "id": "DA_Jazz19",
+      "name": "Jazz",
+      "breakpoints": [2,3,4],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Jazz19.png"
+    },
+    {
+      "id": "DA_Hitmaker19",
+      "name": "Hitmaker",
+      "breakpoints": [2,4],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Hitmaker19.png"
+    },
+    {
+      "id": "DA_KDA19",
+      "name": "K/DA",
+      "breakpoints": [3,5,7,10,13,15,21],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_KDA19.png"
+    },
+    {
+      "id": "DA_TrueDamage19",
+      "name": "True Damage",
+      "breakpoints": [3,5],
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_TrueDamage19.png"
+    }
+  ],
+  "items": [
+    {
+      "id": "DA_Component_BFSword",
+      "name": "B.F. Sword",
+      "category": "Component",
+      "components": null,
+      "trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_BFSword.png"
+    },
+    {
+      "id": "DA_Component_NeedlesslyLargeRod",
+      "name": "Needlessly Large Rod",
+      "category": "Component",
+      "components": null,
+      "trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_NeedlesslyLargeRod.png"
+    },
+    {
+      "id": "DA_Component_RecurveBow",
+      "name": "Recurve Bow",
+      "category": "Component",
+      "components": null,
+      "trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_RecurveBow.png"
+    },
+    {
+      "id": "DA_Component_SparringGloves",
+      "name": "Sparring Gloves",
+      "category": "Component",
+      "components": null,
+      "trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_SparringGloves.png"
+    },
+    {
+      "id": "DA_GuinsoosRageblade",
+      "name": "Guinsoo's Rageblade",
+      "category": "Completed",
+      "components": ["DA_Component_RecurveBow","DA_Component_NeedlesslyLargeRod"],
+      "trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_GuinsoosRageblade.png"
+    },
+    {
+      "id": "DA_InfinityEdge",
+      "name": "Infinity Edge",
+      "category": "Completed",
+      "components": ["DA_Component_BFSword","DA_Component_SparringGloves"],
+      "trait": null,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_InfinityEdge.png"
+    },
+    {
+      "id": "DA_Jazz19_Emblem",
+      "name": "Jazz Emblem",
+      "category": "Emblem",
+      "components": null,
+      "trait": "DA_Jazz19",
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Jazz19_Emblem.png"
+    },
+    {
+      "id": "DA_GlitterBomb19_Emblem",
+      "name": "Hyperpop Emblem",
+      "category": "Emblem",
+      "components": null,
+      "trait": "DA_GlitterBomb19",
+      "icon": null
+    }
+  ]
+}

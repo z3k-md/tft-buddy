@@ -1,0 +1,313 @@
+[
+  {
+    "name": "empty",
+    "note": "A new plan with no units.",
+    "value": {
+      "id": "pl_0001",
+      "name": "New board",
+      "source": "mine",
+      "saved": false,
+      "units": [],
+      "summons": [],
+      "bonus_traits": [],
+      "updated_ms": 1797650000000,
+      "schema": 2
+    }
+  },
+  {
+    "name": "ionic_spark",
+    "note": "Nine placed units, tanks in front and carries behind, and a +1 Prodigy (its emblem has an irregular id).",
+    "value": {
+      "id": "pl_0002",
+      "name": "Ionic Spark Jinx",
+      "source": "mine",
+      "saved": true,
+      "units": [
+        {
+          "unit_id": "DA_Jinx19",
+          "hex": {
+            "row": 3,
+            "col": 0
+          }
+        },
+        {
+          "unit_id": "DA_Elise19",
+          "hex": {
+            "row": 0,
+            "col": 2
+          }
+        },
+        {
+          "unit_id": "DA_Shyvana19",
+          "hex": {
+            "row": 0,
+            "col": 3
+          }
+        },
+        {
+          "unit_id": "DA_Tibbers19",
+          "hex": {
+            "row": 0,
+            "col": 4
+          }
+        },
+        {
+          "unit_id": "DA_Briar19",
+          "hex": {
+            "row": 0,
+            "col": 1
+          }
+        },
+        {
+          "unit_id": "DA_Gwen19",
+          "hex": {
+            "row": 0,
+            "col": 5
+          }
+        },
+        {
+          "unit_id": "DA_Lux19",
+          "hex": {
+            "row": 3,
+            "col": 6
+          }
+        },
+        {
+          "unit_id": "DA_Aurora19",
+          "hex": {
+            "row": 3,
+            "col": 5
+          }
+        },
+        {
+          "unit_id": "DA_Annie19",
+          "hex": {
+            "row": 3,
+            "col": 1
+          }
+        }
+      ],
+      "summons": [],
+      "bonus_traits": [
+        "DA_Prodigy19"
+      ],
+      "updated_ms": 1797650061000,
+      "schema": 2
+    }
+  },
+  {
+    "name": "akali_kda",
+    "note": "Only the K/DA Akali, plus a unit off the board (hex null).",
+    "value": {
+      "id": "pl_0003",
+      "name": "K/DA Akali",
+      "source": "mine",
+      "saved": true,
+      "units": [
+        {
+          "unit_id": "DA_AkaliKDA19",
+          "hex": {
+            "row": 0,
+            "col": 3
+          }
+        },
+        {
+          "unit_id": "DA_Jinx19",
+          "hex": {
+            "row": 3,
+            "col": 0
+          }
+        },
+        {
+          "unit_id": "DA_Lux19",
+          "hex": null
+        }
+      ],
+      "summons": [],
+      "bonus_traits": [],
+      "updated_ms": 1797650095000,
+      "schema": 2
+    }
+  },
+  {
+    "name": "both_akalis_baron",
+    "note": "Both Akalis, Baron on (0,2), Jinx twice, +1 Ionic Spark and KDA, and a unit off the board.",
+    "value": {
+      "id": "pl_0004",
+      "name": "Two Akalis and Baron",
+      "source": "mine",
+      "saved": true,
+      "units": [
+        {
+          "unit_id": "DA_BaronNashor19",
+          "hex": {
+            "row": 0,
+            "col": 2
+          }
+        },
+        {
+          "unit_id": "DA_AkaliKDA19",
+          "hex": {
+            "row": 0,
+            "col": 0
+          }
+        },
+        {
+          "unit_id": "DA_Akali_TrueDamage19",
+          "hex": {
+            "row": 0,
+            "col": 6
+          }
+        },
+        {
+          "unit_id": "DA_Jinx19",
+          "hex": {
+            "row": 3,
+            "col": 0
+          }
+        },
+        {
+          "unit_id": "DA_Jinx19",
+          "hex": {
+            "row": 3,
+            "col": 6
+          }
+        },
+        {
+          "unit_id": "DA_Sona19",
+          "hex": {
+            "row": 3,
+            "col": 3
+          }
+        },
+        {
+          "unit_id": "DA_Lux19",
+          "hex": null
+        }
+      ],
+      "summons": [],
+      "bonus_traits": [
+        "DA_IonicSpark19",
+        "DA_KDA19"
+      ],
+      "updated_ms": 1797650120000,
+      "schema": 2
+    }
+  },
+  {
+    "name": "eleven",
+    "note": "Eleven distinct units: too many for a team code.",
+    "value": {
+      "id": "pl_0005",
+      "name": "Eleven for a code",
+      "source": "mine",
+      "saved": true,
+      "units": [
+        {
+          "unit_id": "DA_Elise19",
+          "hex": {
+            "row": 0,
+            "col": 0
+          }
+        },
+        {
+          "unit_id": "DA_Briar19",
+          "hex": {
+            "row": 0,
+            "col": 1
+          }
+        },
+        {
+          "unit_id": "DA_Tibbers19",
+          "hex": {
+            "row": 0,
+            "col": 2
+          }
+        },
+        {
+          "unit_id": "DA_Shyvana19",
+          "hex": {
+            "row": 0,
+            "col": 3
+          }
+        },
+        {
+          "unit_id": "DA_Gwen19",
+          "hex": {
+            "row": 0,
+            "col": 4
+          }
+        },
+        {
+          "unit_id": "DA_AkaliKDA19",
+          "hex": {
+            "row": 0,
+            "col": 5
+          }
+        },
+        {
+          "unit_id": "DA_Akali_TrueDamage19",
+          "hex": {
+            "row": 0,
+            "col": 6
+          }
+        },
+        {
+          "unit_id": "DA_Jinx19",
+          "hex": {
+            "row": 3,
+            "col": 0
+          }
+        },
+        {
+          "unit_id": "DA_Lux19",
+          "hex": {
+            "row": 3,
+            "col": 1
+          }
+        },
+        {
+          "unit_id": "DA_Annie19",
+          "hex": {
+            "row": 3,
+            "col": 2
+          }
+        },
+        {
+          "unit_id": "DA_Aurora19",
+          "hex": {
+            "row": 3,
+            "col": 3
+          }
+        }
+      ],
+      "summons": [],
+      "bonus_traits": [],
+      "updated_ms": 1797650180000,
+      "schema": 2
+    }
+  },
+  {
+    "name": "summon_shape",
+    "note": "The wire shape of a summon on its hex. Rust keeps one only while its trait count is reached; this catalog has no Rock units, so this is shape only.",
+    "value": {
+      "id": "pl_0006",
+      "name": "Idol",
+      "source": "mine",
+      "saved": true,
+      "units": [],
+      "summons": [
+        {
+          "summon_id": "TFT19_Demonvision_InfernalIdol",
+          "hex": {
+            "row": 0,
+            "col": 3
+          }
+        }
+      ],
+      "bonus_traits": [],
+      "updated_ms": 1797650000000,
+      "schema": 2
+    }
+  }
+]

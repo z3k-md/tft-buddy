@@ -1,0 +1,235 @@
+[
+  {
+    "name": "add_auto",
+    "note": "Add, placed by Rust.",
+    "value": {
+      "expected_revision": 42,
+      "edit": {
+        "kind": "add",
+        "unit_id": "DA_Jinx19",
+        "hex": null
+      }
+    }
+  },
+  {
+    "name": "add_at_hex",
+    "note": "Add on a chosen hex (Baron needs (0,2) and (0,3) free).",
+    "value": {
+      "expected_revision": 43,
+      "edit": {
+        "kind": "add",
+        "unit_id": "DA_BaronNashor19",
+        "hex": {
+          "row": 0,
+          "col": 2
+        }
+      }
+    }
+  },
+  {
+    "name": "remove",
+    "note": "Remove the last unit (Backspace on an empty search).",
+    "value": {
+      "expected_revision": 44,
+      "edit": {
+        "kind": "remove",
+        "index": 8
+      }
+    }
+  },
+  {
+    "name": "place",
+    "note": "Drag a unit to a free hex.",
+    "value": {
+      "expected_revision": 45,
+      "edit": {
+        "kind": "place",
+        "index": 0,
+        "hex": {
+          "row": 3,
+          "col": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "swap",
+    "note": "Drag a unit onto another: they trade hexes.",
+    "value": {
+      "expected_revision": 46,
+      "edit": {
+        "kind": "swap",
+        "a": 1,
+        "b": 2
+      }
+    }
+  },
+  {
+    "name": "adjust_bonus_add",
+    "note": "Add one to a trait, as an emblem the player holds would.",
+    "value": {
+      "expected_revision": 47,
+      "edit": {
+        "kind": "adjust_bonus",
+        "trait_id": "DA_IonicSpark19",
+        "add": true
+      }
+    }
+  },
+  {
+    "name": "adjust_bonus_remove",
+    "note": "Remove one copy of an emblem.",
+    "value": {
+      "expected_revision": 48,
+      "edit": {
+        "kind": "adjust_bonus",
+        "trait_id": "DA_IonicSpark19",
+        "add": false
+      }
+    }
+  },
+  {
+    "name": "clear",
+    "note": "Remove every unit.",
+    "value": {
+      "expected_revision": 50,
+      "edit": {
+        "kind": "clear"
+      }
+    }
+  },
+  {
+    "name": "undo",
+    "note": "Undo the clear.",
+    "value": {
+      "expected_revision": 51,
+      "edit": {
+        "kind": "undo"
+      }
+    }
+  },
+  {
+    "name": "new_named",
+    "note": "A new empty plan with a name.",
+    "value": {
+      "expected_revision": 52,
+      "edit": {
+        "kind": "new",
+        "name": "Rerolling Briar"
+      }
+    }
+  },
+  {
+    "name": "new_default",
+    "note": "A new empty plan; Rust names it.",
+    "value": {
+      "expected_revision": 53,
+      "edit": {
+        "kind": "new",
+        "name": null
+      }
+    }
+  },
+  {
+    "name": "save_as",
+    "note": "Save a copy of the active plan under a name.",
+    "value": {
+      "expected_revision": 54,
+      "edit": {
+        "kind": "save_as",
+        "name": "Jinx, fast 8"
+      }
+    }
+  },
+  {
+    "name": "load",
+    "note": "Switch plans (Alt+2).",
+    "value": {
+      "expected_revision": 55,
+      "edit": {
+        "kind": "load",
+        "plan_id": "pl_0002"
+      }
+    }
+  },
+  {
+    "name": "rename",
+    "note": "Rename a plan.",
+    "value": {
+      "expected_revision": 56,
+      "edit": {
+        "kind": "rename",
+        "plan_id": "pl_0001",
+        "name": "Scratch"
+      }
+    }
+  },
+  {
+    "name": "delete",
+    "note": "Delete a plan.",
+    "value": {
+      "expected_revision": 57,
+      "edit": {
+        "kind": "delete",
+        "plan_id": "pl_0001"
+      }
+    }
+  },
+  {
+    "name": "import_named",
+    "note": "Paste a code with surrounding text, naming the plan.",
+    "value": {
+      "expected_revision": 58,
+      "edit": {
+        "kind": "import",
+        "code": "Team code: 0243a43241440d43f41942d447000000None",
+        "name": "PBE comp"
+      }
+    }
+  },
+  {
+    "name": "import_default",
+    "note": "Paste a bare code; Rust names the plan.",
+    "value": {
+      "expected_revision": 59,
+      "edit": {
+        "kind": "import",
+        "code": "023e9fff445000000000000000000000TFTSet19",
+        "name": null
+      }
+    }
+  },
+  {
+    "name": "place_summon",
+    "note": "Moves the Infernal Idol (the first summon) to the front row's left end.",
+    "value": {
+      "expected_revision": 7,
+      "edit": {
+        "kind": "place_summon",
+        "index": 0,
+        "hex": {
+          "row": 0,
+          "col": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "add_comp",
+    "note": "Adds a comp from the stats pack as a new plan; Rust names it when no name is given.",
+    "value": {
+      "expected_revision": 12,
+      "edit": {
+        "kind": "add_comp",
+        "name": "Swiftstriker Kayle",
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Kayle19",
+          "DA_Olaf19"
+        ],
+        "bonus_traits": []
+      }
+    }
+  }
+]

@@ -1,0 +1,122 @@
+//! The planner core's behaviour: the catalog, the store (edits, undo, auto-placement,
+//! persistence, recovery, migration), team codes and shop matching. One test binary, one
+//! module per part.
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use buddy_planner::team_code::{self, PBE_SET};
+use buddy_planner::*;
+use serde::Deserialize;
+
+#[path = "../common/mod.rs"]
+mod common;
+use common::{Case, ShopScenario, TempDir, persist, set19};
+
+const T0: u64 = 1_797_000_000_000;
+
+fn fixture<T: serde::de::DeserializeOwned>(file: &str) -> T {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(file);
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn catalog() -> Arc<Catalog> {
+    Arc::new(set19())
+}
+
+fn open(dir: &TempDir) -> PlanStore {
+    PlanStore::open(catalog(), dir.join("plans.json"), T0)
+}
+
+/// Applies an edit against the current revision and writes it, as the app does.
+fn apply(s: &mut PlanStore, edit: PlanEdit) -> Result<EditOutcome, EditError> {
+    let rev = s.revision();
+    let now = T0 + 1000 * (rev + 1);
+    let mut outcome = s.edit(rev, edit, now)?;
+    persist(s);
+    outcome.state = s.state();
+    Ok(outcome)
+}
+
+fn ok(s: &mut PlanStore, edit: PlanEdit) -> PlanState {
+    apply(s, edit.clone())
+        .unwrap_or_else(|e| panic!("{edit:?}: {e:?}"))
+        .state
+}
+
+fn refused(s: &mut PlanStore, edit: PlanEdit) -> EditErrorCode {
+    let before = s.state();
+    let code = apply(s, edit.clone())
+        .map(|o| panic!("{edit:?} was applied: {:?}", o.state.active))
+        .unwrap_err()
+        .code;
+    assert_eq!(s.state(), before, "a refused {edit:?} changed nothing");
+    code
+}
+
+fn add(unit_id: &str) -> PlanEdit {
+    PlanEdit::Add {
+        unit_id: unit_id.into(),
+        hex: None,
+    }
+}
+
+fn add_at(unit_id: &str, row: u8, col: u8) -> PlanEdit {
+    PlanEdit::Add {
+        unit_id: unit_id.into(),
+        hex: Some(Hex { row, col }),
+    }
+}
+
+/// Units of a role (front-liners, the rest, or any), every id once and then again, so
+/// none is asked for more than [`MAX_COPIES`] times.
+fn ids(front: Option<bool>) -> Vec<String> {
+    let c = catalog();
+    let one: Vec<String> = c
+        .units
+        .iter()
+        .filter(|u| front.is_none_or(|f| u.front_liner() == f))
+        .map(|u| u.id.clone())
+        .collect();
+    one.iter().chain(one.iter()).cloned().collect()
+}
+
+/// Adds `n` auto-placed units of a role, skipping champions the plan already holds twice.
+fn fill(s: &mut PlanStore, front: Option<bool>, n: usize) {
+    let mut pool = ids(front).into_iter();
+    for _ in 0..n {
+        let id = pool
+            .by_ref()
+            .find(|id| s.active().units.iter().filter(|u| &u.unit_id == id).count() < MAX_COPIES)
+            .expect("enough units in the catalog");
+        ok(s, add(&id));
+    }
+}
+
+fn hex(row: u8, col: u8) -> Option<Hex> {
+    Some(Hex { row, col })
+}
+
+fn hexes(s: &PlanStore) -> Vec<Option<Hex>> {
+    s.active().units.iter().map(|u| u.hex).collect()
+}
+
+fn bonus(trait_id: &str, add: bool) -> PlanEdit {
+    PlanEdit::AdjustBonus {
+        trait_id: trait_id.into(),
+        add,
+    }
+}
+
+mod catalog;
+mod edits;
+mod import;
+mod marks;
+mod persistence;
+mod snapshot;
+mod summons;
+mod team_codes;
+mod undo;

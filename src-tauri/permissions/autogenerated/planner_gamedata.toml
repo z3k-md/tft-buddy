@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-planner-gamedata"
+description = "Enables the planner_gamedata command without any pre-configured scope."
+commands.allow = ["planner_gamedata"]
+
+[[permission]]
+identifier = "deny-planner-gamedata"
+description = "Denies the planner_gamedata command without any pre-configured scope."
+commands.deny = ["planner_gamedata"]

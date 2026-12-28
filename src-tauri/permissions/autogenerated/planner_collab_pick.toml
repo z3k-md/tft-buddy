@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-planner-collab-pick"
+description = "Enables the planner_collab_pick command without any pre-configured scope."
+commands.allow = ["planner_collab_pick"]
+
+[[permission]]
+identifier = "deny-planner-collab-pick"
+description = "Denies the planner_collab_pick command without any pre-configured scope."
+commands.deny = ["planner_collab_pick"]

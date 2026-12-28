@@ -1,0 +1,662 @@
+//! The stats pack: comps, item builds and emblem deltas from the catalog server, and the ranked
+//! boards opened comps and Explorer run on, shown only for what the player picks by hand
+//! (docs/compliance.md).
+//!
+//! Unless the server is off in Settings, the cached pack is used at once
+//! and a background thread asks the server for a newer one at start, every hour and whenever the
+//! URL changes; nothing waits on it. A pack for another set than the catalog's is never shown. The
+//! boards the pack names are kept on disk beside it, and every question about them is answered here.
+
+use std::path::Path;
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use buddy_link::stats::{Builds, StatsComp, StatsEmblem};
+use buddy_link::{
+    BoardStore, Boards, CachedStats, Client, ClientConfig, CompAsk, CompView, EmblemSplit,
+    Exploration, ExplorerFiles, Holding, LinkError, Recipe, StatsCache,
+};
+use buddy_planner::Catalog;
+use buddy_planner::catalog::ItemKind;
+use serde::Serialize;
+use tauri::State;
+
+use crate::locks::lock;
+use crate::planner::Planner;
+use crate::settings::ServerSettings;
+use crate::threads;
+
+/// Sent (with no payload) whenever [`StatsOverview`] changes; the windows ask again.
+pub const STATS_EVENT: &str = "stats";
+/// How often the server is asked for a newer pack while one is set.
+const REFRESH_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// Where the stats stand.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum StatsStatus {
+    /// The server is off in Settings.
+    Off,
+    /// The server is being asked.
+    Loading,
+    /// The pack shown is the server's latest.
+    Ready,
+    /// The last refresh failed; a cached pack, if any, is still shown.
+    Error { message: String },
+    /// The server's pack is for another set than the catalog; nothing is shown.
+    OtherSet { set: u32 },
+}
+
+/// What the panel shows of the stats: everything but the builds, which it asks for one unit at a
+/// time ([`stats_builds`]).
+#[derive(Debug, Clone, Serialize)]
+pub struct StatsOverview {
+    pub status: StatsStatus,
+    /// When the pack shown was last confirmed current, Unix ms.
+    pub fetched_ms: Option<u64>,
+    pub pack: Option<OverviewPack>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OverviewPack {
+    pub set: u32,
+    pub patch: String,
+    pub platform: String,
+    pub lobby_floor_score: u32,
+    pub sampled_boards: u32,
+    pub comps: Vec<StatsComp>,
+    /// The craftable completed items the builds count: the item strip's picker.
+    pub items: Vec<String>,
+    pub emblems: Vec<StatsEmblem>,
+    /// Which ranked boards Explorer and an opened comp have to work with, as a name that changes
+    /// when they do; `None` until they are here.
+    pub explorer_boards: Option<String>,
+}
+
+/// The boards in memory, and the files they were read from.
+struct Loaded {
+    files: ExplorerFiles,
+    boards: Boards,
+}
+
+struct Inner {
+    status: StatsStatus,
+    /// The server to ask, `None` when none is set (or the URL can't be one).
+    client: Option<Client>,
+    /// Bumped on each change of server, so an answer from the last one is dropped.
+    generation: u64,
+    /// The last pack this server sent, whatever its set: its ETag makes the next ask a 304.
+    last: Option<Arc<CachedStats>>,
+    /// The pack shown: `last` when it is for the catalog's set.
+    current: Option<Arc<CachedStats>>,
+    /// The boards for `current`, or for the pack before it while the new ones download.
+    boards: Option<Arc<Loaded>>,
+    /// Why the last ones couldn't be fetched, until some are.
+    boards_error: Option<String>,
+}
+
+pub struct Stats {
+    /// Runs whenever [`StatsOverview`] changes.
+    on_change: Box<dyn Fn() + Send + Sync>,
+    cache: StatsCache,
+    store: BoardStore,
+    catalog_set: u32,
+    inner: Mutex<Inner>,
+    /// Wakes the refresh thread early (a new server).
+    wake: Sender<()>,
+}
+
+impl Stats {
+    /// Loads the cache (when a server is set) and starts the refresh thread. `on_change` runs
+    /// whenever [`StatsOverview`] changes.
+    pub fn start(
+        on_change: impl Fn() + Send + Sync + 'static,
+        cache_dir: &Path,
+        catalog_set: u32,
+        settings: &ServerSettings,
+    ) -> Arc<Self> {
+        let (wake, woken) = mpsc::channel();
+        let stats = Arc::new(Self {
+            on_change: Box::new(on_change),
+            cache: StatsCache::new(cache_dir.join(StatsCache::FILE)),
+            store: BoardStore::new(cache_dir.join(BoardStore::DIR)),
+            catalog_set,
+            inner: Mutex::new(Inner {
+                status: StatsStatus::Off,
+                client: None,
+                generation: 0,
+                last: None,
+                current: None,
+                boards: None,
+                boards_error: None,
+            }),
+            wake,
+        });
+        stats.set_server(settings);
+        let worker = stats.clone();
+        threads::spawn("buddy-stats", "the stats refresh", move || {
+            loop {
+                worker.refresh();
+                match woken.recv_timeout(REFRESH_EVERY) {
+                    Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            }
+        });
+        stats
+    }
+
+    /// Points the stats at the server in `settings`: none clears them, a new one shows its own
+    /// cached pack until the refresh thread has asked it.
+    fn set_server(&self, settings: &ServerSettings) {
+        let (client, status) = match settings.url() {
+            None => (None, StatsStatus::Off),
+            Some(url) => match Client::new(ClientConfig::new(url)) {
+                Ok(c) => (Some(c), StatsStatus::Loading),
+                Err(e) => {
+                    log::warn!("stats: no server to ask: {e}");
+                    let message = e.to_string();
+                    (None, StatsStatus::Error { message })
+                }
+            },
+        };
+        // Only this server's own pack, read before the lock (a disk read, no network).
+        let last = client.as_ref().and_then(|c| {
+            self.cache
+                .load()
+                .filter(|cached| cached.server == c.base_url())
+                .map(Arc::new)
+        });
+        {
+            let mut inner = lock(&self.inner);
+            inner.generation += 1;
+            inner.client = client;
+            inner.current = last.clone().filter(|c| self.fits(c));
+            inner.last = last;
+            inner.boards = None;
+            inner.boards_error = None;
+            inner.status = status;
+        }
+        (self.on_change)();
+    }
+
+    /// Settings were saved: a new server URL is asked at once.
+    pub fn settings_changed(&self, old: &ServerSettings, new: &ServerSettings) {
+        if old.server_url == new.server_url {
+            return;
+        }
+        self.set_server(new);
+        let _ = self.wake.send(());
+    }
+
+    /// Whether a pack is for the catalog's set.
+    fn fits(&self, cached: &CachedStats) -> bool {
+        cached.pack.set == self.catalog_set
+    }
+
+    /// Asks the server for a newer pack and its boards. Blocks on the network; runs on the refresh
+    /// thread. The cached pack's boards come first, so comps open before any answer, or offline.
+    fn refresh(&self) {
+        self.refresh_boards(|_, files| Ok(self.store.load(files)));
+        self.refresh_pack();
+        self.refresh_boards(|client, files| self.store.sync(client, files).map(Some));
+    }
+
+    /// Swaps in the boards `get` finds for the pack shown, unless they are already in memory.
+    fn refresh_boards(
+        &self,
+        get: impl Fn(&Client, &ExplorerFiles) -> Result<Option<Boards>, LinkError>,
+    ) {
+        let (client, generation, files) = {
+            let inner = lock(&self.inner);
+            let files = inner
+                .current
+                .as_ref()
+                .and_then(|c| c.pack.explorer.clone())
+                .filter(|f| inner.boards.as_ref().is_none_or(|b| b.files != *f));
+            let (Some(client), Some(files)) = (inner.client.clone(), files) else {
+                return;
+            };
+            (client, inner.generation, files)
+        };
+        match get(&client, &files) {
+            Ok(Some(boards)) => {
+                let mut inner = lock(&self.inner);
+                if inner.generation != generation {
+                    return;
+                }
+                log::info!("ranked boards: {} loaded", boards.len());
+                inner.boards = Some(Arc::new(Loaded { files, boards }));
+                inner.boards_error = None;
+            }
+            Ok(None) => return,
+            // The boards already in memory stay in use, and the next refresh tries again.
+            Err(e) => {
+                log::warn!("ranked boards: {e}");
+                let mut inner = lock(&self.inner);
+                if inner.generation == generation {
+                    inner.boards_error = Some(e.to_string());
+                }
+                return;
+            }
+        }
+        (self.on_change)();
+    }
+
+    fn refresh_pack(&self) {
+        let (client, generation, last) = {
+            let inner = lock(&self.inner);
+            let Some(client) = inner.client.clone() else {
+                return;
+            };
+            (client, inner.generation, inner.last.as_deref().cloned())
+        };
+        let result = self.cache.refresh(&client, last);
+        {
+            let mut inner = lock(&self.inner);
+            // The server changed while this one was asked: its answer no longer counts.
+            if inner.generation != generation {
+                return;
+            }
+            match result {
+                Ok((cached, new)) => {
+                    let cached = Arc::new(cached);
+                    if !self.fits(&cached) {
+                        log::info!(
+                            "stats pack: for set {}, not the catalog's {}; not shown",
+                            cached.pack.set,
+                            self.catalog_set
+                        );
+                        inner.current = None;
+                        inner.status = StatsStatus::OtherSet {
+                            set: cached.pack.set,
+                        };
+                    } else {
+                        if new {
+                            log::info!(
+                                "stats pack: patch {}, {} boards, {} comps, {} units with builds",
+                                cached.pack.patch,
+                                cached.pack.sampled_boards,
+                                cached.pack.comps.len(),
+                                cached.pack.builds.len()
+                            );
+                        }
+                        inner.current = Some(cached.clone());
+                        inner.status = StatsStatus::Ready;
+                    }
+                    inner.last = Some(cached);
+                }
+                Err(e) => {
+                    if e.is_unreachable() {
+                        log::info!("stats pack: the server isn't reachable ({e})");
+                    } else {
+                        log::warn!("stats pack: {e}");
+                    }
+                    inner.status = StatsStatus::Error {
+                        message: e.to_string(),
+                    };
+                }
+            }
+        }
+        (self.on_change)();
+    }
+
+    pub fn overview(&self) -> StatsOverview {
+        let inner = lock(&self.inner);
+        StatsOverview {
+            status: inner.status.clone(),
+            fetched_ms: inner.current.as_ref().map(|c| c.fetched_ms),
+            pack: inner.current.as_ref().map(|c| {
+                let p = &c.pack;
+                OverviewPack {
+                    set: p.set,
+                    patch: p.patch.clone(),
+                    platform: p.platform.clone(),
+                    lobby_floor_score: p.lobby_floor_score,
+                    sampled_boards: p.sampled_boards,
+                    comps: p.comps.clone(),
+                    items: p.items.clone(),
+                    emblems: p.emblems.clone(),
+                    explorer_boards: inner.boards.as_ref().map(|b| b.files.comps.clone()),
+                }
+            }),
+        }
+    }
+
+    /// The ranked boards, or why there are none.
+    fn boards(&self) -> Result<Arc<Loaded>, String> {
+        let inner = lock(&self.inner);
+        if let Some(loaded) = &inner.boards {
+            return Ok(loaded.clone());
+        }
+        if let Some(e) = &inner.boards_error {
+            return Err(format!("Couldn't download the ranked boards: {e}"));
+        }
+        let listed = inner.current.as_ref().map(|c| c.pack.explorer.is_some());
+        Err(match listed {
+            Some(true) => "The ranked boards are still downloading.",
+            Some(false) => "This catalog server has no ranked boards.",
+            None => "This needs a catalog server with stats for this set.",
+        }
+        .into())
+    }
+
+    pub fn builds(&self, unit_id: &str, holding: &[String]) -> Option<Builds> {
+        let current = lock(&self.inner).current.clone()?;
+        Some(buddy_link::stats::builds(&current.pack, unit_id, holding))
+    }
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn stats_overview(stats: State<'_, Arc<Stats>>) -> StatsOverview {
+    let _span = buddy_perf::span("stats.overview");
+    stats.overview()
+}
+
+/// The builds for one unit, holding `holding` (completed item ids); `None` with no pack.
+#[tauri::command(rename_all = "snake_case")]
+pub fn stats_builds(
+    stats: State<'_, Arc<Stats>>,
+    unit_id: String,
+    holding: Vec<String>,
+) -> Option<Builds> {
+    let _span = buddy_perf::span("stats.builds");
+    stats.builds(&unit_id, &holding)
+}
+
+/// What the catalog's items are made from, for Explorer.
+fn recipes(catalog: &Catalog) -> Vec<Recipe> {
+    let recipe = |i: &buddy_planner::catalog::CatalogItem| {
+        Some(Recipe {
+            item: i.id.clone(),
+            components: i.components.clone()?,
+            completed: i.kind == ItemKind::Completed,
+        })
+    };
+    catalog.items.iter().filter_map(recipe).collect()
+}
+
+fn emblems(catalog: &Catalog) -> Vec<String> {
+    let emblems = catalog.items.iter().filter(|i| i.kind == ItemKind::Emblem);
+    emblems.map(|i| i.id.clone()).collect()
+}
+
+/// `ask` of the ranked boards. Tens of milliseconds over every board: off the threads that keep
+/// the panel moving.
+async fn on_boards<R: Send + 'static>(
+    stats: &Stats,
+    span: &'static str,
+    ask: impl FnOnce(&Boards) -> R + Send + 'static,
+) -> Result<R, String> {
+    let loaded = stats.boards()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _span = buddy_perf::span(span);
+        ask(&loaded.boards)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// The strongest comps for what the player says they have, by past ranked boards, and what their
+/// carries build next. Runs on the boards in memory; nothing is sent.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stats_explore(
+    stats: State<'_, Arc<Stats>>,
+    planner: State<'_, Arc<Planner>>,
+    holding: Holding,
+) -> Result<Exploration, String> {
+    let recipes = recipes(planner.catalog());
+    on_boards(&stats, "stats.explore", move |boards| {
+        boards.explore(&holding, &recipes)
+    })
+    .await?
+    .map_err(|e| e.to_string())
+}
+
+/// A comp's board with the player's picks and the best items on it, and what else changes it, by past
+/// ranked boards. Runs on the boards in memory; nothing is sent.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stats_open_comp(
+    stats: State<'_, Arc<Stats>>,
+    planner: State<'_, Arc<Planner>>,
+    ask: CompAsk,
+) -> Result<CompView, String> {
+    let (recipes, emblems) = (recipes(planner.catalog()), emblems(planner.catalog()));
+    on_boards(&stats, "stats.open_comp", move |boards| {
+        boards.open_comp(&ask, &recipes, &emblems)
+    })
+    .await?
+    .ok_or_else(|| "The ranked boards don't have this comp yet.".into())
+}
+
+/// Every comp's numbers with an emblem on the board, and without.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stats_emblem_split(
+    stats: State<'_, Arc<Stats>>,
+    planner: State<'_, Arc<Planner>>,
+) -> Result<Vec<EmblemSplit>, String> {
+    let emblems = emblems(planner.catalog());
+    on_boards(&stats, "stats.emblem_split", move |boards| {
+        boards.emblem_split(&emblems)
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::path::PathBuf;
+    use std::sync::mpsc::Receiver;
+
+    use buddy_link::StatsPack;
+
+    use super::*;
+
+    const SET: u32 = 19;
+
+    fn pack(set: u32, patch: &str) -> StatsPack {
+        StatsPack {
+            schema: buddy_link::stats::STATS_SCHEMA,
+            set,
+            patch: patch.into(),
+            platform: "na1".into(),
+            lobby_floor_score: 0,
+            patch_start_ms: 0,
+            newest_game_ms: 0,
+            generated_ms: 0,
+            sampled_boards: 0,
+            comps: vec![],
+            items: vec![],
+            builds: BTreeMap::new(),
+            emblems: vec![],
+            explorer: None,
+        }
+    }
+
+    /// A catalog server that sends the pack `answer` gives, or an error for `None`.
+    fn server(answer: impl Fn() -> Option<StatsPack> + Send + 'static) -> ServerSettings {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let server_url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let request = BufReader::new(stream.try_clone().unwrap()).lines();
+                request
+                    .map_while(Result::ok)
+                    .take_while(|line| !line.is_empty())
+                    .for_each(drop);
+                let (status, body) = match answer() {
+                    Some(pack) => ("200 OK", serde_json::to_string(&pack).unwrap()),
+                    None => ("500 Internal Server Error", String::new()),
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        ServerSettings { server_url }
+    }
+
+    /// A server that says when it's asked, and answers with `pack` once told to.
+    fn held(pack: StatsPack) -> (ServerSettings, Receiver<()>, Sender<()>) {
+        let (asked, asks) = mpsc::channel();
+        let (go, wait) = mpsc::channel::<()>();
+        let settings = server(move || {
+            let _ = asked.send(());
+            let _ = wait.recv();
+            Some(pack.clone())
+        });
+        (settings, asks, go)
+    }
+
+    /// An empty cache folder, or one holding `cached`, sent by the server it's paired with.
+    fn cache_dir(name: &str, cached: Option<(&ServerSettings, StatsPack)>) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("buddy-stats-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        if let Some((from, pack)) = cached {
+            StatsCache::new(dir.join(StatsCache::FILE))
+                .store(&CachedStats {
+                    server: from.server_url.clone(),
+                    etag: None,
+                    fetched_ms: 5,
+                    pack,
+                })
+                .unwrap();
+        }
+        dir
+    }
+
+    /// The stats started, and a word each time they change: the first is already taken.
+    fn start(dir: &Path, settings: &ServerSettings) -> (Arc<Stats>, Receiver<()>) {
+        let (tx, changes) = mpsc::channel();
+        let on_change = move || {
+            let _ = tx.send(());
+        };
+        let stats = Stats::start(on_change, dir, SET, settings);
+        next(&changes);
+        (stats, changes)
+    }
+
+    fn next(signals: &Receiver<()>) {
+        signals.recv_timeout(Duration::from_secs(10)).unwrap();
+    }
+
+    /// What the UI is sent, one of each status, as src/planner/stats.test.ts also reads it. The
+    /// comps and emblems are the pack's own, held to the UI's types by the link crate's stats.json.
+    #[test]
+    fn the_overview_reaches_the_ui_in_the_shape_it_reads() {
+        let empty = |status| StatsOverview {
+            status,
+            fetched_ms: None,
+            pack: None,
+        };
+        let ready = StatsOverview {
+            status: StatsStatus::Ready,
+            fetched_ms: Some(1_798_000_000_000),
+            pack: Some(OverviewPack {
+                set: SET,
+                patch: "19.2".into(),
+                platform: "na1".into(),
+                lobby_floor_score: 2000,
+                sampled_boards: 215_224,
+                comps: vec![],
+                items: vec!["DA_InfinityEdge".into()],
+                emblems: vec![],
+                explorer_boards: Some("comps-1.bin".into()),
+            }),
+        };
+        let sent = [
+            empty(StatsStatus::Off),
+            empty(StatsStatus::Loading),
+            ready,
+            empty(StatsStatus::Error {
+                message: "the server answered 500".into(),
+            }),
+            empty(StatsStatus::OtherSet { set: SET + 1 }),
+        ];
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/stats_overviews.json")).unwrap();
+        assert_eq!(serde_json::to_value(sent).unwrap(), fixture);
+    }
+
+    /// The status, and the patch of the pack shown.
+    fn shown(stats: &Stats) -> (StatsStatus, Option<String>) {
+        let overview = stats.overview();
+        (overview.status, overview.pack.map(|p| p.patch))
+    }
+
+    #[test]
+    fn a_cached_pack_shows_at_once_but_only_for_the_server_it_came_from() {
+        let (ours, _asks, _go) = held(pack(SET, "new"));
+        let (other, _other_asks, _other_go) = held(pack(SET, "new"));
+        let dir = cache_dir("cached", Some((&ours, pack(SET, "cached"))));
+        let (stats, _changes) = start(&dir, &ours);
+        assert_eq!(shown(&stats), (StatsStatus::Loading, Some("cached".into())));
+        let (stats, _changes) = start(&dir, &other);
+        assert_eq!(shown(&stats), (StatsStatus::Loading, None));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_answer_from_the_server_before_is_dropped() {
+        let (old, old_asks, old_go) = held(pack(SET, "old"));
+        let (new, new_asks, new_go) = held(pack(SET, "new"));
+        let dir = cache_dir("generation", None);
+        let (stats, changes) = start(&dir, &old);
+        next(&old_asks);
+        // Another server is named while the first is still answering.
+        stats.settings_changed(&old, &new);
+        next(&changes);
+        old_go.send(()).unwrap();
+        // The new one is asked only once the old one's answer is dealt with.
+        next(&new_asks);
+        assert_eq!(shown(&stats), (StatsStatus::Loading, None));
+        new_go.send(()).unwrap();
+        next(&changes);
+        assert_eq!(shown(&stats), (StatsStatus::Ready, Some("new".into())));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_pack_for_another_set_is_never_shown() {
+        let next_set = server(|| Some(pack(SET + 1, "new")));
+        let dir = cache_dir("other-set", Some((&next_set, pack(SET, "cached"))));
+        let (stats, changes) = start(&dir, &next_set);
+        next(&changes);
+        assert_eq!(
+            shown(&stats),
+            (StatsStatus::OtherSet { set: SET + 1 }, None)
+        );
+        // Nor from the cache at the next start.
+        let (stats, _changes) = start(&dir, &next_set);
+        assert_eq!(shown(&stats).1, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_refresh_keeps_the_pack_and_turning_stats_off_clears_it() {
+        let broken = server(|| None);
+        let dir = cache_dir("failed", Some((&broken, pack(SET, "cached"))));
+        let (stats, changes) = start(&dir, &broken);
+        next(&changes);
+        let (status, patch) = shown(&stats);
+        assert!(matches!(status, StatsStatus::Error { .. }), "{status:?}");
+        assert_eq!(patch.as_deref(), Some("cached"));
+        assert!(stats.builds("DA_Jinx19", &[]).is_some());
+
+        let off = ServerSettings {
+            server_url: "off".into(),
+        };
+        stats.settings_changed(&broken, &off);
+        next(&changes);
+        assert_eq!(shown(&stats), (StatsStatus::Off, None));
+        assert!(stats.builds("DA_Jinx19", &[]).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

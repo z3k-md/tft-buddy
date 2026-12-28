@@ -1,0 +1,16 @@
+[
+  {
+    "name": "none_yet",
+    "note": "A new match: nothing to copy yet.",
+    "value": {
+      "units": 0
+    }
+  },
+  {
+    "name": "seen",
+    "note": "Eight units on the board.",
+    "value": {
+      "units": 8
+    }
+  }
+]
