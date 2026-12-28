@@ -2,15 +2,7 @@
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
   import { computed, onMounted, ref, toRaw } from 'vue';
-  import {
-    getSettings,
-    HAS_BACKEND,
-    quit,
-    rehearseUpdate,
-    setSettings,
-    type Settings,
-    type Status,
-  } from '../api';
+  import { getSettings, HAS_BACKEND, quit, setSettings, type Settings, type Status } from '../api';
   import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../planner/Glyph.vue';
@@ -20,6 +12,7 @@
   import { newest } from './changelog';
   import SettingChord from './SettingChord.vue';
   import SettingSwitch from './SettingSwitch.vue';
+  import SettingUpdate from './SettingUpdate.vue';
   import { readText, statsText } from './settingsText';
 
   const props = defineProps<{
@@ -143,6 +136,7 @@
               @set="(on) => save((s) => (s.plan_strip = on))"
             />
           </div>
+          <SettingUpdate class="item" :ready="status?.update ?? null" />
         </section>
 
         <p v-if="status?.notice" class="meta notice">{{ status.notice }}</p>
@@ -215,18 +209,11 @@
               @set="(on) => save((s) => (s.log_performance = on))"
             />
           </div>
-          <div class="item row">
-            <span>Update</span>
-            <button @click="rehearseUpdate()">Rehearse</button>
-          </div>
         </section>
       </template>
     </main>
 
     <p v-if="error" class="strip error">{{ error }}</p>
-    <p v-if="status?.update" class="strip notice">
-      Version {{ status.update }} installs itself once you’re not in a game.
-    </p>
     <ul v-if="notesOpen && release" class="strip notes">
       <li v-for="note in release.notes" :key="note">{{ note }}</li>
     </ul>

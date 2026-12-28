@@ -82,7 +82,9 @@ export const shopMarks = createMarksSwitch(setShopMarks);
 export const toggleMarks = () => void shopMarks.set(!shopMarks.on.value).catch(() => undefined);
 export const setSettings = (settings: Settings) => invoke<Settings>('set_settings', { settings });
 export const quit = () => invoke<void>('quit');
-/** Dev builds: goes through an update without installing anything. */
-export const rehearseUpdate = () => invoke<void>('rehearse_update');
+/** Checks for an update now and downloads it: the version that is ready, or null. */
+export const checkForUpdate = () => invoke<string | null>('update_check');
+/** Installs the downloaded update now, in a game too. The app restarts. */
+export const installUpdate = () => invoke<void>('update_install');
 /** Settings is recording a chord: Rust releases the planner chord meanwhile. */
 export const setChordRecording = (on: boolean) => invoke<void>('planner_chord_recording', { on });

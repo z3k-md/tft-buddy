@@ -136,7 +136,8 @@ pub fn run() {
             stats_window::stats_collapse,
             strip::strip_resize,
             perf::perf_ui,
-            updates::rehearse_update,
+            updates::update_check,
+            updates::update_install,
         ]);
     let app = match builder.build(tauri::generate_context!()) {
         Ok(app) => app,
@@ -380,7 +381,8 @@ mod tests {
                     "set_settings",
                     "set_shop_marks",
                     "quit",
-                    "rehearse_update",
+                    "update_check",
+                    "update_install",
                     "planner_chord_recording",
                     "art_manifest",
                     "planner_gamedata",

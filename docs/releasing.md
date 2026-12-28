@@ -8,7 +8,7 @@ Pushing `main` runs `.github/workflows/release.yml`, which builds and publishes 
 
 ## Updates
 
-Installed copies check `https://tftbuddy.zee.md/update/latest.json` at start and every 15 minutes. `site/vercel.json` passes that on to the newest release. An update downloads in the background and installs as soon as the player isn't in a game: a card in the corner of the screen counts down three seconds, the app restarts in the tray, and a planner that was open opens again. A game counts from its loading screen until its shop has been gone 75 seconds.
+Installed copies check `https://tftbuddy.zee.md/update/latest.json` at start and every 15 minutes. `site/vercel.json` passes that on to the newest release. An update downloads in the background and installs as soon as the player isn't in a game: a card in the corner of the screen counts down three seconds, the app restarts in the tray, and a planner that was open opens again. A game counts from its loading screen until its shop has been gone 75 seconds. Settings can check at once, and install at once, in a game too.
 
 Each update installs by the rules of the version it replaces, so a change to them shows only from the release after the one that carries it.
 
