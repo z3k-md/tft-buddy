@@ -2,7 +2,7 @@
 // game's Collab group once it is known), the latest PlanState, the Collab status, and `send`,
 // which puts an edit through the bridge with the revision last rendered.
 // Edits run one at a time, in order, so fast typing (`jin↵ lux↵`) never races a revision.
-import { shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { errorText } from '../errors';
 import { useSubscriptions } from '../lifecycle';
 import type { PlannerBridge } from './bridge';
@@ -23,20 +23,29 @@ import type {
   SnapshotOutcome,
 } from './types';
 
-/** Edits that don't address units by index: safe to retry once on a fresh state. */
-const RETRYABLE = new Set<PlanEdit['kind']>([
-  'add',
-  'new',
-  'save_as',
-  'load',
-  'follow',
-  'rename',
-  'import',
-  'add_comp',
-  'adjust_bonus',
-]);
-/** Edits that point at a unit (or summon) by index: they go against the board the user saw. */
-const PINNED = new Set<PlanEdit['kind']>(['remove', 'place', 'swap', 'place_summon']);
+/**
+ * What becomes of an edit when the plan changed first. `retry`: it means the same on any board, so
+ * it runs on the latest one. `refuse`: it takes something away, so a change this screen hasn't seen
+ * stops it. `pinned`: it points at a unit by index, so it runs only on the board the player saw.
+ */
+const WHEN_STALE: Record<PlanEdit['kind'], 'retry' | 'refuse' | 'pinned'> = {
+  add: 'retry',
+  adjust_bonus: 'retry',
+  new: 'retry',
+  save_as: 'retry',
+  load: 'retry',
+  follow: 'retry',
+  rename: 'retry',
+  import: 'retry',
+  add_comp: 'retry',
+  clear: 'refuse',
+  undo: 'refuse',
+  delete: 'refuse',
+  remove: 'pinned',
+  place: 'pinned',
+  swap: 'pinned',
+  place_summon: 'pinned',
+};
 
 /** An edit, or one worked out from the state it runs against (so it can't aim at a stale index). */
 export type EditRequest = PlanEdit | ((s: PlanState) => PlanEdit | null);
@@ -44,7 +53,7 @@ export type Planner = ReturnType<typeof usePlanner>;
 
 export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => void) {
   const index = shallowRef<CatalogIndex | null>(null);
-  const searcher = shallowRef<Searcher | null>(null);
+  const searcher = computed(() => index.value && new Searcher(index.value));
   const state = shallowRef<PlanState | null>(null);
   const loadError = shallowRef<string | null>(null);
   /** The game's tooltip text; null until it loads, or when there is none. */
@@ -74,9 +83,7 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
     if (!catalog) return;
     const t = text.value;
     const live = withCollab(withLiveBreakpoints(catalog, t), collab.value);
-    const idx = new CatalogIndex(live, t?.unlockable);
-    index.value = idx;
-    searcher.value = new Searcher(idx);
+    index.value = new CatalogIndex(live, t?.unlockable);
   }
 
   async function load() {
@@ -142,44 +149,34 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
 
   let queue: Promise<unknown> = Promise.resolve();
 
-  /**
-   * Applies an edit; null when Rust refused it (onError has been told why) or a worked-out edit
-   * found nothing to do. An index edit goes against the revision the user saw when they made it:
-   * when an edit queued ahead of it changes the board first, Rust refuses it as stale instead of
-   * letting it hit whichever unit moved into that index.
-   */
+  /** Applies an edit; null when Rust refused it (onError has been told why) or a worked-out edit
+   * found nothing to do. */
   function send(request: EditRequest): Promise<EditOutcome | null> {
     const seen = state.value?.revision;
-    const run = async (): Promise<EditOutcome | null> => {
-      for (let attempt = 0; ; attempt++) {
-        const s = state.value;
-        if (!s) return null;
-        const lazy = typeof request === 'function';
-        const edit = lazy ? request(s) : request;
-        if (!edit) return null;
-        const pinned = !lazy && PINNED.has(edit.kind) && seen !== undefined;
-        try {
-          const out = await bridge.edit(pinned ? seen : s.revision, edit);
-          accept(out.state);
-          return out;
-        } catch (raw) {
-          const err = asEditError(raw);
-          if (err.code === 'stale_revision') {
-            try {
-              accept(await bridge.state());
-            } catch {
-              // Keep the old state; the error below says what happened.
-            }
-            if (attempt === 0 && (lazy || RETRYABLE.has(edit.kind))) continue;
-            onError({ code: err.code, message: 'The plan changed elsewhere. Try again.' });
-            return null;
-          }
+    const run = async (retried: boolean): Promise<EditOutcome | null> => {
+      const s = state.value;
+      const lazy = typeof request === 'function';
+      const edit = lazy ? s && request(s) : request;
+      if (!s || !edit) return null;
+      const rule = lazy ? 'retry' : WHEN_STALE[edit.kind];
+      try {
+        const out = await bridge.edit(rule === 'pinned' ? (seen ?? s.revision) : s.revision, edit);
+        accept(out.state);
+        return out;
+      } catch (raw) {
+        const err = asEditError(raw);
+        if (err.code !== 'stale_revision') {
           onError(err);
           return null;
         }
+        // Without an answer the old state stays; the error below says what happened.
+        await bridge.state().then(accept, () => undefined);
+        if (rule === 'retry' && !retried) return run(true);
+        onError({ code: err.code, message: 'The plan changed elsewhere. Try again.' });
+        return null;
       }
     };
-    return inTurn(run);
+    return inTurn(() => run(false));
   }
 
   /** Runs `job` once the edits sent before it are through. */

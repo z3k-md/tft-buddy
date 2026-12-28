@@ -12,26 +12,17 @@ import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { BoardSeen, CollabStatus, EditError, PlanState } from './types';
 import { usePlanner } from './usePlanner';
 
-async function until<T>(get: () => T | null | undefined): Promise<T> {
-  for (let i = 0; i < 200; i++) {
-    const v = get();
-    if (v) return v;
-    await new Promise((r) => setTimeout(r, 2));
-  }
-  throw new Error('timed out');
-}
-
 const status = (name: string) =>
   (statuses as { name: string; value: CollabStatus }[]).find((c) => c.name === name)!.value;
 
-/** usePlanner over a mock with latency; `broadcasts: false` drops the state events it sends. */
+/** usePlanner over a mock; `broadcasts: false` drops the state events it sends. */
 async function setup(
   opts: {
     broadcasts?: boolean;
     state?: (mock: PlannerBridge) => Promise<PlanState>;
   } & Partial<Pick<PlannerBridge, 'snapshot' | 'collab' | 'pickCollab'>> = {}
 ) {
-  const mock = createMockBridge({ latency: 5, catalog: catalogFromSetpack(pack as SetPackJson) });
+  const mock = createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) });
   let push: ((s: PlanState) => void) | null = null;
   const bridge: PlannerBridge = {
     ...mock,
@@ -44,7 +35,8 @@ async function setup(
   };
   const errors: EditError[] = [];
   const p = mountSetup(() => usePlanner(bridge, (e) => errors.push(e))).result;
-  const first = await until(() => p.state.value);
+  await settled();
+  const first = p.state.value!;
   return { mock, p, errors, first, push: (s: PlanState) => push!(s) };
 }
 
@@ -96,6 +88,14 @@ describe('usePlanner', () => {
     expect(out!.state.active.units.at(-1)!.unit_id).toBe('DA_Jinx19');
   });
 
+  test('an edit that takes something away is refused when the plan changed elsewhere', async () => {
+    const { mock, p, errors, first } = await setup({ broadcasts: false });
+    await mock.edit(first.revision, { kind: 'remove', index: 0 });
+    expect(await p.send({ kind: 'clear' })).toBeNull();
+    expect(errors.map((e) => e.code)).toEqual(['stale_revision']);
+    expect(p.state.value!.active.units).toHaveLength(first.active.units.length - 1);
+  });
+
   test('an add queued behind a board change lands on the changed board', async () => {
     const { p, errors, first } = await setup();
     const a = p.send({ kind: 'remove', index: 0 });
@@ -139,7 +139,6 @@ describe('usePlanner', () => {
 describe('usePlanner and ticks', () => {
   test('a champion ticked off in the shop shows, and can be marked again', async () => {
     const { p, mock } = await setup();
-    await until(() => p.state.value);
     expect([...p.done.value]).toEqual([]);
     // Ticked on its card: the list arrives as an event.
     await mock.setDone('DA_Jinx19', true);
@@ -156,7 +155,6 @@ describe('usePlanner and Collab', () => {
       collab: async () => fresh,
       pickCollab: async (group) => ({ ...fresh, group, picked: group }),
     });
-    await until(() => p.collab.value);
     expect(p.index.value!.unit('DA_Camille19')!.traits).not.toContain('DA_Collab19');
     await p.pickCollab(1);
     expect(p.collab.value!.group).toBe(1);
@@ -224,6 +222,13 @@ describe('answers that come out of order', () => {
     const p = mountSetup(() => usePlanner(bridge, () => undefined)).result;
     return { mock, p, asked, events };
   }
+
+  test('a planner that can’t load says why', async () => {
+    const { p, asked } = setup();
+    asked.state.reject(new Error('no plans'));
+    await settled();
+    expect(p.loadError.value).toContain('no plans');
+  });
 
   test('the first state is dropped when a newer one was sent before it', async () => {
     const { mock, p, asked, events } = setup();
