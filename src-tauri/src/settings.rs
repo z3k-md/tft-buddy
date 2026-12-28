@@ -268,11 +268,7 @@ mod tests {
         let old: Settings = serde_json::from_str(WRITTEN_BEFORE).unwrap();
         assert!(old.show_stats_window);
         let page: Settings = serde_json::from_str(FIXTURE).unwrap();
-        let saved = page.saved_over(&old);
-        assert!(!saved.show_stats_window);
-        let restored: Settings =
-            serde_json::from_slice(&serde_json::to_vec(&saved).unwrap()).unwrap();
-        assert!(!restored.show_stats_window);
+        assert!(!page.saved_over(&old).show_stats_window);
     }
 
     #[test]

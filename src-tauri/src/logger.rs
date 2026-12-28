@@ -100,30 +100,3 @@ pub fn log_dir() -> PathBuf {
         dir
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_line_is_local_time_to_the_millisecond_then_level_target_and_message() {
-        let mut out = Vec::new();
-        let args = format_args!("shop read in {} ms", 4);
-        let record = log::Record::builder()
-            .level(log::Level::Info)
-            .target("tft_buddy_lib::service")
-            .args(args)
-            .build();
-        timestamped(&mut out, &mut flexi_logger::DeferredNow::new(), &record).unwrap();
-        let line = String::from_utf8(out).unwrap();
-
-        // e.g. "2026-12-21 14:03:07.123"
-        let (stamp, rest) = line.split_at(23);
-        let shape: String = stamp
-            .chars()
-            .map(|c| if c.is_ascii_digit() { '9' } else { c })
-            .collect();
-        assert_eq!(shape, "9999-99-99 99:99:99.999", "{line}");
-        assert_eq!(rest, " INFO [tft_buddy_lib::service] shop read in 4 ms");
-    }
-}

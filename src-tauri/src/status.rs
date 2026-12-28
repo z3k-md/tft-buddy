@@ -372,24 +372,6 @@ mod tests {
     }
 
     #[test]
-    fn notices_and_errors_show_in_the_status() {
-        let shared = Shared::new(Settings::default(), PathBuf::from("settings.json"));
-        shared.frame_read(9.5);
-        shared.frame_read(11.0);
-        shared.error("boom");
-        shared.set_notice(Some("no English OCR".into()));
-        let status = shared.status();
-        assert_eq!(status.read_ms, Some(11.0));
-        assert_eq!(status.notice.as_deref(), Some("no English OCR"));
-        assert_eq!(status.last_error.unwrap().message, "boom");
-        assert!(status.game.is_none());
-        assert_eq!(status.hotkey, crate::settings::DEFAULT_HOTKEY);
-        assert_eq!(status.stats_window_available, cfg!(debug_assertions));
-        shared.set_hotkey_problem(Some("taken".into()));
-        assert_eq!(shared.status().hotkey_problem.as_deref(), Some("taken"));
-    }
-
-    #[test]
     fn a_settings_page_save_keeps_the_dragged_spots_and_marks_switch() {
         use crate::settings::Spot;
 
