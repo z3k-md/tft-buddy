@@ -26,7 +26,7 @@
 //! |---|---|---|
 //! | `planner://state` | [`crate::PlanState`] | after any change: edits, and `dirty` or `error` changing |
 //! | `planner://marks` | [`crate::ShopMarks`] | when they change, now and then while they don't, and on a watchdog clear |
-//! | `planner://collab` | [`crate::CollabStatus`] | when what the shop has shown of the game's Collab group, or the player's pick, changes, and when a new game starts |
+//! | `planner://collab` | [`crate::CollabStatus`] | when what the game has shown of its Collab group, or the player's pick, changes, and when a new game starts |
 //! | `planner://done` | `Vec<String>` | when the champions ticked off change, a new match's empty list included |
 //! | `planner://board` | [`crate::BoardSeen`] | when the board Snapshot would copy gains or loses a unit, and when it's forgotten as its match is over |
 //! | `planner://strip` | [`crate::PlanStrip`] | when the plan strip changes or hides, and now and then while it shows |

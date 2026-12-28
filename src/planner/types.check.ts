@@ -87,6 +87,7 @@ export const collabStatus = object({
   left: array(uint),
   group: nullable(uint),
   picked: nullable(uint),
+  told: nullable(uint),
   seen: array(str),
   ruled_out: array(str),
   against: uint,

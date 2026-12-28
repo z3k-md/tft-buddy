@@ -62,4 +62,4 @@ curl -sS -o /tmp/gd.json "$(cargo run -q -p buddy-link --example gamedata -- --u
 cargo run -q -p buddy-link --example gamedata -- /tmp/gd.json 19 > data/gamedata.json
 ```
 
-`bun scripts/augments.ts` rebuilds the augment icons the reader knows.
+`bun scripts/augments.ts` rebuilds the augment icons the reader knows, and `bun scripts/faces.ts` the champion portraits.

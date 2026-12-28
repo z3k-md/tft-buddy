@@ -2,8 +2,14 @@
 //!
 //! Set 19's Collab is a lobby trait: each game picks one of 40 fixed groups of five or six
 //! champions and gives them Collab, and Sona always has it. The groups are known
-//! (`data/collab.json`, [`CollabGroups`]); which one this game uses is not, until the shop shows
-//! it.
+//! (`data/collab.json`, [`CollabGroups`]); which one this game uses is not, until the game shows
+//! it: all at once in the trait's own tooltip, or a champion at a time in the shop and in the panel
+//! a right-click opens.
+//!
+//! # The tooltip
+//!
+//! It has the portrait of everyone with Collab this game, which is one group and no other
+//! ([`CollabGroups::shown_by`]). So it settles the group at once, whatever the shop has said.
 //!
 //! # What the shop says
 //!
@@ -19,6 +25,9 @@
 //! without rules out every group holding it, so a few ordinary shops settle the game's group
 //! (simulated on the set's shop odds: half the games by the fifth shop, nine in ten by the
 //! ninth).
+//!
+//! A champion's panel lists its traits the same way, and says the same of its champion: one
+//! sighting a game, which stands with Collab once it was read with it.
 //!
 //! # Settling on a group
 //!
@@ -38,10 +47,10 @@
 //!
 //! # The player's word
 //!
-//! The player can pick the group outright, over what the shop has shown. The host keeps all of
+//! The player can pick the group outright, over what the game has shown. The host keeps all of
 //! it per game and clears it when the next one starts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use buddy_link::name_key;
 use serde::{Deserialize, Serialize};
@@ -109,6 +118,31 @@ impl CollabGroups {
 
     fn in_any(&self, unit_id: &str) -> bool {
         !self.groups_of(unit_id).is_empty()
+    }
+
+    /// Everyone who can have it, each once, by id.
+    pub fn everyone(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.members.keys().chain(&self.always).cloned().collect();
+        ids.sort();
+        ids
+    }
+
+    /// The group whose tooltip has these portraits: it and [`CollabGroups::always`], no more and
+    /// no fewer. One may be unknown (`None`); no two groups are that alike.
+    pub fn shown_by(&self, portraits: &[Option<String>]) -> Option<usize> {
+        let known: BTreeSet<&String> = portraits.iter().flatten().collect();
+        let shows = |group: &Vec<String>| {
+            let has_it = |id: &&String| group.contains(id) || self.always.contains(id);
+            portraits.len() == group.len() + self.always.len()
+                && known.len() + 1 >= portraits.len()
+                && known.iter().all(has_it)
+        };
+        self.groups.iter().position(shows)
+    }
+
+    /// What a champion's trait lines, as read, say about it and Collab: see the module docs.
+    pub fn says(&self, catalog: &Catalog, unit_id: &str, lines: &[String]) -> Option<bool> {
+        card_says(catalog, &self.trait_id, unit_id, lines)
     }
 }
 
@@ -219,30 +253,32 @@ pub struct CollabStatus {
     pub always: Vec<String>,
     /// Every group, by index: the picker lists them.
     pub groups: Vec<Vec<String>>,
-    /// Groups still possible from what the shop has shown, by index, in order. All of them
-    /// before any evidence.
+    /// Groups still possible from what the shop and the panels have shown, by index, in order. All
+    /// of them before any evidence.
     pub left: Vec<usize>,
-    /// The game's group: the player's pick, else the one group left.
+    /// The game's group: the player's pick, else the one the tooltip showed, else the one left.
     pub group: Option<usize>,
     /// The player's pick for this game.
     pub picked: Option<usize>,
-    /// Champions the shop showed with Collab, in catalog order.
+    /// The group the trait's tooltip showed.
+    pub told: Option<usize>,
+    /// Champions the shop or their panel showed with Collab, in catalog order.
     pub seen: Vec<String>,
-    /// Champions the shop showed without it, in catalog order.
+    /// Champions they showed without it, in catalog order.
     pub ruled_out: Vec<String>,
     /// The evidence against the game's group (or, while none is settled, the groups left): 0
-    /// when everything the shop has shown fits it. See the module docs.
+    /// when everything they have shown fits it. See the module docs.
     pub against: u32,
 }
 
 /// The arguments of `planner_collab_pick`: pick a group for this game, or (`None`) go back to
-/// what the shop shows.
+/// what the game shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollabPickArgs {
     pub group: Option<usize>,
 }
 
-/// What one game's shops have said about its Collab group, and the player's pick.
+/// What one game has shown of its Collab group, and the player's pick.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Collab {
     /// Sightings with Collab, per unit.
@@ -253,6 +289,10 @@ pub(crate) struct Collab {
     /// unread frames, ended by a settled empty slot, a confident read of another champion, or
     /// a reroll. A card counts once while it lasts, whatever it contributes.
     cards: [Option<Card>; SHOP_SLOTS],
+    /// What the panel of each unit said: whether it has Collab.
+    panels: BTreeMap<String, bool>,
+    /// The group the trait's tooltip showed.
+    told: Option<usize>,
     /// The last frame's shop was on screen: a reroll is every card changing in an open shop.
     was_visible: bool,
     /// The player's pick for this game.
@@ -353,6 +393,25 @@ impl Collab {
         changed
     }
 
+    /// Counts what a unit's panel said. Returns whether the evidence changed.
+    pub fn note_panel(&mut self, groups: &CollabGroups, unit_id: &str, has: bool) -> bool {
+        let known = self.panels.get(unit_id).copied();
+        if groups.always.iter().any(|a| a == unit_id)
+            || !groups.in_any(unit_id)
+            || known == Some(true)
+            || known == Some(has)
+        {
+            return false;
+        }
+        self.panels.insert(unit_id.to_owned(), has);
+        true
+    }
+
+    /// Takes the group the trait's tooltip showed. Returns whether that's news.
+    pub fn note_tooltip(&mut self, group: usize) -> bool {
+        self.told.replace(group) != Some(group)
+    }
+
     /// Sets the player's pick for this game, or (`None`) drops it.
     pub fn pick(&mut self, group: Option<usize>) {
         self.picked = group;
@@ -363,16 +422,27 @@ impl Collab {
         *self = Self::default();
     }
 
+    /// Each unit seen with Collab (`has`) or without it, and how many times.
+    fn sightings(&self, has: bool) -> BTreeMap<&str, u32> {
+        let cards = if has { &self.collab } else { &self.not };
+        let mut out: BTreeMap<&str, u32> = cards.iter().map(|(u, n)| (u.as_str(), *n)).collect();
+        for (u, _) in self.panels.iter().filter(|(_, h)| **h == has) {
+            *out.entry(u).or_default() += 1;
+        }
+        out
+    }
+
     /// The evidence against each group: see the module docs.
     fn penalties(&self, groups: &CollabGroups) -> Vec<u32> {
-        let with: u32 = self.collab.values().map(|n| n * COLLAB_WEIGHT).sum();
-        let mut out = vec![with; groups.groups.len()];
-        for (u, n) in &self.collab {
+        let with = self.sightings(true);
+        let all: u32 = with.values().map(|n| n * COLLAB_WEIGHT).sum();
+        let mut out = vec![all; groups.groups.len()];
+        for (u, n) in with {
             for &g in groups.groups_of(u) {
                 out[g] -= n * COLLAB_WEIGHT;
             }
         }
-        for (u, n) in &self.not {
+        for (u, n) in self.sightings(false) {
             for &g in groups.groups_of(u) {
                 out[g] += n;
             }
@@ -387,13 +457,14 @@ impl Collab {
             .filter(|&g| penalties[g] == best)
             .collect();
         let picked = self.picked.filter(|&g| g < groups.groups.len());
-        let group = picked.or((left.len() == 1).then(|| left[0]));
-        let in_catalog_order = |m: &BTreeMap<String, u32>| -> Vec<String> {
-            catalog
-                .units
-                .iter()
-                .filter(|u| m.contains_key(&u.id))
-                .map(|u| u.id.clone())
+        let only = (left.len() == 1).then(|| left[0]);
+        let group = picked.or(self.told).or(only);
+        let in_catalog_order = |has: bool| -> Vec<String> {
+            let sightings = self.sightings(has);
+            let units = catalog.units.iter().map(|u| &u.id);
+            units
+                .filter(|id| sightings.contains_key(id.as_str()))
+                .cloned()
                 .collect()
         };
         CollabStatus {
@@ -404,8 +475,9 @@ impl Collab {
             against: group.map_or(best, |g| penalties[g]),
             left,
             picked,
-            seen: in_catalog_order(&self.collab),
-            ruled_out: in_catalog_order(&self.not),
+            told: self.told,
+            seen: in_catalog_order(true),
+            ruled_out: in_catalog_order(false),
         }
     }
 }
@@ -729,6 +801,66 @@ mod tests {
         let s = collab.status(&g, &c);
         assert_eq!(s.group, Some(1));
         assert_eq!(s.against, 1, "the misread still stands against it");
+    }
+
+    fn portraits(ids: &[String]) -> Vec<Option<String>> {
+        ids.iter().cloned().map(Some).collect()
+    }
+
+    #[test]
+    fn a_tooltip_shows_a_group_only_with_exactly_its_portraits() {
+        let g = CollabGroups::for_catalog(&set19()).unwrap();
+        for (i, group) in g.groups.iter().enumerate() {
+            let shown = portraits(&[group.as_slice(), &g.always].concat());
+            assert_eq!(g.shown_by(&shown), Some(i));
+            for hidden in 0..shown.len() {
+                let mut shown = shown.clone();
+                shown[hidden] = None;
+                assert_eq!(g.shown_by(&shown), Some(i), "one unknown");
+                shown[(hidden + 1) % group.len()] = None;
+                assert_eq!(g.shown_by(&shown), None, "two unknown");
+            }
+            assert_eq!(g.shown_by(&shown[1..]), None);
+            assert_eq!(g.shown_by(&portraits(group)), None, "without Sona");
+            let stranger = [shown, portraits(&["DA_Jax19".into()])].concat();
+            assert_eq!(g.shown_by(&stranger), None);
+        }
+        assert_eq!(g.shown_by(&[]), None);
+    }
+
+    #[test]
+    fn the_tooltip_settles_the_group_over_what_the_shop_says() {
+        let c = set19();
+        let g = CollabGroups::for_catalog(&c).unwrap();
+        let mut collab = Collab::default();
+        // Group 1's Nasus misread without Collab.
+        let wrong = shop(vec![slot("DA_Nasus19", Some("Classical / Bodyguard"))]);
+        collab.note_shop(&g, &c, &wrong);
+        assert!(collab.note_tooltip(1));
+        assert!(!collab.note_tooltip(1), "seen again");
+        let s = collab.status(&g, &c);
+        assert_eq!((s.group, s.told, s.against), (Some(1), Some(1), 1));
+        collab.pick(Some(7));
+        assert_eq!(collab.status(&g, &c).group, Some(7), "the player's word");
+    }
+
+    #[test]
+    fn a_panel_counts_once_a_game_and_keeps_collab_once_read_with_it() {
+        let c = set19();
+        let g = CollabGroups::for_catalog(&c).unwrap();
+        let mut collab = Collab::default();
+        let mut note = |id: &str, has| collab.note_panel(&g, id, has);
+        assert!(note("DA_Nasus19", false));
+        assert!(!note("DA_Nasus19", false));
+        assert!(note("DA_Nasus19", true), "its last line was missed before");
+        assert!(!note("DA_Nasus19", false));
+        assert!(!note("DA_Sona19", true), "she always has it");
+        assert!(!note("DA_Jax19", false), "in no group");
+        assert!(note("DA_Katarina19", false));
+        let s = collab.status(&g, &c);
+        assert_eq!(s.seen, ["DA_Nasus19"]);
+        assert_eq!(s.ruled_out, ["DA_Katarina19"]);
+        assert!(s.left.iter().all(|&i| g.groups[i].contains(&s.seen[0])));
     }
 
     #[test]

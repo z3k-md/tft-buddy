@@ -35,10 +35,16 @@ pub enum Region {
     Augments,
     /// The loading screen's cards, a player's name on each. Cut only while it's on screen.
     Loading,
+    /// A trait's tooltip beside the trait list. Cut only while one is open, as are the next two.
+    TraitTip,
+    /// A trait's tooltip beside the panel of a unit.
+    UnitTip,
+    /// The top of the panel a right-click on a unit opens: its traits and name.
+    UnitPanel,
 }
 
 impl Region {
-    pub const ALL: [Region; 12] = [
+    pub const ALL: [Region; 15] = [
         Region::Stage,
         Region::Timer,
         Region::Level,
@@ -51,6 +57,9 @@ impl Region {
         Region::Traits,
         Region::Augments,
         Region::Loading,
+        Region::TraitTip,
+        Region::UnitTip,
+        Region::UnitPanel,
     ];
 
     /// Stable: it names the region's case and dataset folders.
@@ -68,8 +77,20 @@ impl Region {
             Region::Traits => "traits",
             Region::Augments => "augments",
             Region::Loading => "loading",
+            Region::TraitTip => "trait_tip",
+            Region::UnitTip => "unit_tip",
+            Region::UnitPanel => "unit_panel",
         }
     }
+
+    /// The regions that are only now and then on screen, and cut only then
+    /// ([`crate::pipelines::shown`]).
+    pub const PASSING: [Region; 4] = [
+        Region::Loading,
+        Region::TraitTip,
+        Region::UnitTip,
+        Region::UnitPanel,
+    ];
 
     /// Regions no longer read, whose cuts may still lie in an older dataset: walks over it skip
     /// their folders. The shop odds follow from the level ([`crate::odds`]).
@@ -89,6 +110,9 @@ impl Region {
             Region::Traits => layout::TRAITS,
             Region::Augments => layout::AUGMENTS,
             Region::Loading => layout::LOADING,
+            Region::TraitTip => layout::TRAIT_TIP,
+            Region::UnitTip => layout::UNIT_TIP,
+            Region::UnitPanel => layout::UNIT_PANEL,
             // The full-width band the shop reader is built around.
             Region::Shop => {
                 let rows = buddy_vision::shop::rows(screen.width, screen.height);

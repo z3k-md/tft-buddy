@@ -16,7 +16,8 @@ mod state;
 
 pub use check::Checker;
 pub use state::{
-    Augment, Latest, MatchState, Place, Player, ShopSlot, Spot, Stage, TraitCount, Unit, Xp,
+    Augment, CollabSign, Latest, MatchState, Place, Player, ShopSlot, Spot, Stage, TraitCount,
+    Unit, Xp,
 };
 
 /// Follows the live game and says what it knows of the match.

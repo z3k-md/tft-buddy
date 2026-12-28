@@ -42,7 +42,8 @@
 //! [`mask`] splits ink into connected blobs, [`pixel`] measures pixels and their
 //! spread, and [`text`] reads text and redraws glyphs so the OS engine reads them.
 //!
-//! The `augment_pack` example draws the icons the player's augments are known by.
+//! The `augment_pack` example draws the icons the player's augments are known by, and `face_pack`
+//! the portraits of the champions in a trait's tooltip.
 
 pub mod augments;
 pub mod bench;
@@ -50,6 +51,7 @@ pub mod collector;
 pub mod cut;
 pub mod digits;
 pub mod engine;
+pub mod faces;
 pub mod gate;
 pub mod hub;
 pub mod ingress;

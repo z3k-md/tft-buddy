@@ -18,6 +18,7 @@ function status(left: number[], seen: string[] = [], ruled_out: string[] = []): 
     left,
     group: left.length === 1 ? left[0] : null,
     picked: null,
+    told: null,
     seen,
     ruled_out,
     against: 0,

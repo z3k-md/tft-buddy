@@ -59,8 +59,10 @@ pub struct Match {
     /// The player's word given since the shop was last shown: on a new match it belongs to the
     /// new one, so it outlives forgetting the last.
     said_away: Vec<Said>,
-    /// What this match's shops say of its Collab group, and the player's pick.
+    /// What this match has shown of its Collab group, and the player's pick.
     collab: Collab,
+    /// When it began, Unix ms: what the game's panels showed before is the last match's.
+    began_ms: u64,
     /// The champions the player ticked off this match: unit ids.
     done: BTreeSet<String>,
     /// The board is from a match under way: set by the match's first shop, until it's over.
@@ -104,7 +106,7 @@ impl FromStr for LastGame {
 /// One thing the player said about the match.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Said {
-    /// This game's Collab group; `None` goes back to what the shop shows.
+    /// This game's Collab group; `None` goes back to what the game shows.
     Collab(Option<usize>),
     /// A champion ticked off, or its tick taken back.
     Done(DoneArgs),
@@ -248,6 +250,28 @@ impl Match {
         self.collab.note_shop(groups, catalog, frame)
     }
 
+    /// The match began at `t_ms`: what was seen earlier isn't this one's.
+    pub fn began(&mut self, t_ms: u64) {
+        self.began_ms = t_ms;
+    }
+
+    /// Takes the group that Collab's tooltip showed at `t_ms`. Returns whether the evidence changed.
+    pub fn note_collab_tooltip(&mut self, group: usize, t_ms: u64) -> bool {
+        t_ms >= self.began_ms && self.collab.note_tooltip(group)
+    }
+
+    /// Takes whether a unit has Collab, as its panel said at `t_ms`. Returns whether the evidence
+    /// changed.
+    pub fn note_collab_panel(
+        &mut self,
+        groups: &CollabGroups,
+        unit_id: &str,
+        has: bool,
+        t_ms: u64,
+    ) -> bool {
+        t_ms >= self.began_ms && self.collab.note_panel(groups, unit_id, has)
+    }
+
     /// The champions the player ticked off this match: unit ids.
     pub fn done(&self) -> &BTreeSet<String> {
         &self.done
@@ -324,6 +348,19 @@ mod tests {
         pick(&mut g);
         assert!(!g.new_game(Some(2)));
         assert_eq!(g.collab.picked, Some(PICK));
+    }
+
+    #[test]
+    fn what_the_last_match_showed_of_collab_isnt_the_next_ones() {
+        let groups = CollabGroups::bundled();
+        let mut g = Match::default();
+        assert!(g.note_collab_tooltip(3, 100));
+        g.forget();
+        g.began(500);
+        assert!(!g.note_collab_tooltip(3, 100), "told again");
+        assert!(!g.note_collab_panel(&groups, "DA_Jinx19", true, 499));
+        assert!(g.note_collab_panel(&groups, "DA_Jinx19", true, 500));
+        assert!(g.note_collab_tooltip(4, 600));
     }
 
     /// A shop read at `t_ms`: every card `kind` (a resolved one is Jinx), the shop at `x`.

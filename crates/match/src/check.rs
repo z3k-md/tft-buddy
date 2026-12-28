@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::state::{Latest, MatchState, ShopSlot, Spot};
+use crate::state::{CollabSign, Latest, MatchState, ShopSlot, Spot};
 
 /// Holds a source to the interface: give it each state in turn, and it says what's wrong with it.
 /// For tests and replays; a source passes when nothing ever is.
@@ -84,6 +84,15 @@ impl Checker {
             let id = &row.trait_id;
             must(self.ids.contains(id), &|| format!("no trait {id}"));
         }
+        for sign in &state.collab {
+            let ids = match &sign.value {
+                CollabSign::Everyone(ids) => ids.as_slice(),
+                CollabSign::Unit { unit_id, .. } => std::slice::from_ref(unit_id),
+            };
+            for id in ids {
+                must(self.ids.contains(id), &|| format!("no unit {id}: Collab"));
+            }
+        }
         let players = || state.players.iter().map(|p| &p.value);
         let places: Vec<u8> = players().map(|p| p.place).collect();
         must(
@@ -141,10 +150,18 @@ fn times(state: &MatchState) -> Vec<(String, u64)> {
         ("augments", at(&state.augments)),
     ];
     let players = state.players.iter();
+    let collab = state.collab.iter().map(|sign| {
+        let of = match &sign.value {
+            CollabSign::Everyone(_) => "everyone",
+            CollabSign::Unit { unit_id, .. } => unit_id,
+        };
+        (format!("Collab of {of}"), sign.as_of_ms)
+    });
     fields
         .into_iter()
         .filter_map(|(name, t)| Some((name.to_owned(), t?)))
         .chain(players.map(|p| (format!("place {}", p.value.place), p.as_of_ms)))
+        .chain(collab)
         .collect()
 }
 

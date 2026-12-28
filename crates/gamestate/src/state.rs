@@ -1,5 +1,7 @@
 //! What the pipelines read ([`Reading`]), and the game state made of it ([`GameState`]).
 
+use std::collections::BTreeMap;
+
 // What every source of match state has in common with this one.
 pub use buddy_match::{Place, Spot, Stage, Xp};
 use buddy_planner::Stars;
@@ -16,6 +18,7 @@ use crate::pipelines::board::instruments::{Instrument, Instruments};
 use crate::pipelines::board::{Phase, RoundKind};
 use crate::rows::{self, Rows};
 use crate::rules;
+use crate::set;
 use crate::sight::Look;
 use crate::units::{Beside, Followed, Units};
 
@@ -230,6 +233,23 @@ impl Augment {
     }
 }
 
+/// The unit whose panel is open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanelUnit {
+    pub unit_id: String,
+    /// Whether its traits have Collab among them; `None` when they can't tell.
+    pub collab: Option<bool>,
+}
+
+/// Who has Collab, as the game's own panels have shown it this match, each with when, Unix ms.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CollabSeen {
+    /// Everyone with it, off its tooltip.
+    pub everyone: Option<(Vec<String>, u64)>,
+    /// Whether a unit has it, off the unit's panel.
+    pub units: BTreeMap<String, (bool, u64)>,
+}
+
 /// What one pipeline read from one cut. A field is `None` when its spot showed nothing to read
 /// (the element is off screen), and a [`Field`] without a value when the text made no sense.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -273,6 +293,18 @@ pub enum Reading {
         /// In the order they came; `None` while there are none, or something covers them.
         augments: Option<Vec<Augment>>,
     },
+    TraitTip {
+        /// Everyone in the tooltip, `None` for one who isn't known; `None` without a tooltip.
+        portraits: Option<Vec<Option<String>>>,
+    },
+    UnitTip {
+        /// The same.
+        portraits: Option<Vec<Option<String>>>,
+    },
+    UnitPanel {
+        /// `None` when its name couldn't be read.
+        unit: Option<PanelUnit>,
+    },
     Board {
         /// `None` unless the cut shows the player's planning board.
         board: Option<BoardRead>,
@@ -307,6 +339,9 @@ impl Reading {
             Reading::Board { .. } => Region::Board,
             Reading::Traits { .. } => Region::Traits,
             Reading::Augments { .. } => Region::Augments,
+            Reading::TraitTip { .. } => Region::TraitTip,
+            Reading::UnitTip { .. } => Region::UnitTip,
+            Reading::UnitPanel { .. } => Region::UnitPanel,
         }
     }
 
@@ -328,7 +363,10 @@ impl Reading {
             Reading::Loading { .. }
             | Reading::Board { .. }
             | Reading::Traits { .. }
-            | Reading::Augments { .. } => false,
+            | Reading::Augments { .. }
+            | Reading::TraitTip { .. }
+            | Reading::UnitTip { .. }
+            | Reading::UnitPanel { .. } => false,
         }
     }
 
@@ -360,6 +398,10 @@ impl Reading {
                     .as_ref()
                     .map(|a| a.iter().map(|a| &a.name).collect::<Vec<_>>()),
             }),
+            Reading::TraitTip { portraits } | Reading::UnitTip { portraits } => {
+                json!({ "portraits": portraits })
+            }
+            Reading::UnitPanel { unit } => json!({ "unit": unit }),
         }
     }
 }
@@ -455,6 +497,8 @@ pub struct GameState {
     pub traits: Known<TraitsRead>,
     /// The player's augments, in the order they came.
     pub augments: Known<Vec<Augment>>,
+    /// Who has Collab this match, so far as the game has shown it.
+    pub collab: CollabSeen,
     /// The newest round in which it was known which augments the player had.
     #[serde(skip)]
     pub(crate) augments_in: Option<Stage>,
@@ -465,7 +509,7 @@ pub struct GameState {
     #[serde(skip)]
     pub(crate) instruments: Instruments,
     /// Each region's pipeline, by region name.
-    pub lanes: std::collections::BTreeMap<&'static str, Lane>,
+    pub lanes: BTreeMap<&'static str, Lane>,
     /// When and why the readings last started over: a capture restart or a new match.
     pub epoch: Epoch,
 }
@@ -564,6 +608,26 @@ impl GameState {
                 false
             }
             Reading::Board { board, phase, .. } => self.read_board(board, phase, t_ms),
+            // Another trait's tooltip shows no group.
+            Reading::TraitTip { portraits } | Reading::UnitTip { portraits } => {
+                let group = set::collab()
+                    .zip(portraits)
+                    .and_then(|(groups, shown)| groups.shown_by(&shown).map(|i| &groups.groups[i]));
+                if let Some(group) = group {
+                    self.collab.everyone = Some((group.clone(), t_ms));
+                }
+                false
+            }
+            Reading::UnitPanel { unit } => {
+                if let Some(PanelUnit {
+                    unit_id,
+                    collab: Some(has),
+                }) = unit
+                {
+                    self.collab.units.insert(unit_id, (has, t_ms));
+                }
+                false
+            }
         }
     }
 
@@ -656,7 +720,7 @@ impl GameState {
             Region::Streak => self.streak.still(t_ms),
             Region::Shop => self.shop.still(t_ms),
             Region::Players => self.players.iter_mut().for_each(|p| p.still(t_ms)),
-            Region::Loading => {}
+            Region::Loading | Region::TraitTip | Region::UnitTip | Region::UnitPanel => {}
             Region::Board => self.board.still(t_ms),
             Region::Traits => self.traits.still(t_ms),
             Region::Augments => self.augments.still(t_ms),
@@ -689,7 +753,7 @@ impl GameState {
             Region::Streak => lost(&mut self.streak, sight),
             Region::Shop => lost(&mut self.shop, sight),
             Region::Players => self.players.iter_mut().for_each(|p| lost(p, sight)),
-            Region::Loading => {}
+            Region::Loading | Region::TraitTip | Region::UnitTip | Region::UnitPanel => {}
             Region::Board => lost(&mut self.board, sight),
             Region::Traits => lost(&mut self.traits, sight),
             Region::Augments => lost(&mut self.augments, sight),
@@ -792,6 +856,28 @@ mod tests {
         s.apply(Reading::Players { players: None }, 2_400);
         assert!(s.players[0].value.is_some());
         assert!(!s.in_match(2_400, 2_000), "nor is a held player list");
+    }
+
+    #[test]
+    fn who_has_collab_comes_off_its_tooltip_and_the_panels() {
+        let mut s = GameState::default();
+        let shown = |ids: &[String]| ids.iter().cloned().map(Some).collect::<Vec<_>>();
+        let groups = set::collab().expect("the set's groups");
+        let group = &groups.groups[4];
+        // Another trait's.
+        let portraits = Some(shown(&group[1..]));
+        s.apply(Reading::TraitTip { portraits }, 1);
+        assert_eq!(s.collab, CollabSeen::default());
+        let portraits = Some(shown(&[group.as_slice(), &groups.always].concat()));
+        s.apply(Reading::UnitTip { portraits }, 2);
+        s.apply(Reading::TraitTip { portraits: None }, 3);
+        assert_eq!(s.collab.everyone, Some((group.clone(), 2)));
+        for (collab, t_ms) in [(None, 4), (Some(true), 5)] {
+            let unit_id = "DA_Zeri19".to_owned();
+            let unit = Some(PanelUnit { unit_id, collab });
+            s.apply(Reading::UnitPanel { unit }, t_ms);
+        }
+        assert_eq!(s.collab.units, [("DA_Zeri19".into(), (true, 5))].into());
     }
 
     #[test]

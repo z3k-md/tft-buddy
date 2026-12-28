@@ -49,9 +49,9 @@ fn seen(frame: &RgbaImage) -> [(Scene, Vec<Region>); 2] {
     })
 }
 
-/// Every region but these. The loading screen is never up in a match.
+/// Every region but these, and those that aren't always up.
 fn all_but(closed: &[Region]) -> Vec<Region> {
-    let open = |r: &Region| *r != Region::Loading && !closed.contains(r);
+    let open = |r: &Region| !Region::PASSING.contains(r) && !closed.contains(r);
     Region::ALL.into_iter().filter(open).collect()
 }
 

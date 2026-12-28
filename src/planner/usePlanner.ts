@@ -48,7 +48,7 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
   const loadError = shallowRef<string | null>(null);
   /** The game's tooltip text; null until it loads, or when there is none. */
   const text = shallowRef<GameText | null>(null);
-  /** This game's Collab group as far as the shop has shown it; null when the set has none. */
+  /** This game's Collab group as far as the game has shown it; null when the set has none. */
   const collab = shallowRef<CollabStatus | null>(null);
   /** The champions ticked off this match: the shop has stopped marking them. */
   const done = shallowRef<ReadonlySet<string>>(new Set());
@@ -107,7 +107,7 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
       if (regroup) reindex();
     }
   );
-  /** Picks this game's Collab group; null goes back to what the shop shows. */
+  /** Picks this game's Collab group; null goes back to what the game shows. */
   async function pickCollab(group: number | null) {
     collabStatus.accept(await bridge.pickCollab(group));
   }

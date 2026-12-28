@@ -7,8 +7,10 @@
 use std::sync::Arc;
 
 use buddy_vision::ocr::TextReader;
+use image::RgbaImage;
 
 use crate::cut::Region;
+use crate::layout::Screen;
 use crate::pipeline::Pipeline;
 
 pub mod augments;
@@ -22,8 +24,22 @@ pub mod shop;
 pub mod stage;
 pub mod streak;
 pub mod timer;
+pub mod tips;
 pub mod traits;
+pub mod unit_panel;
 pub mod xp;
+
+/// Whether `region` is on screen, for those that only now and then are ([`Region::PASSING`]): the
+/// others always say so.
+pub fn shown(region: Region, frame: &RgbaImage, screen: &Screen) -> bool {
+    match region {
+        Region::Loading => loading::shown(frame, screen),
+        Region::TraitTip | Region::UnitTip | Region::UnitPanel => {
+            tips::edge(frame, region.px(screen), screen.scale).is_some()
+        }
+        _ => true,
+    }
+}
 
 /// A new pipeline for a region, reading text with `ocr`.
 pub fn make(region: Region, ocr: Arc<dyn TextReader>) -> Box<dyn Pipeline> {
@@ -40,5 +56,7 @@ pub fn make(region: Region, ocr: Arc<dyn TextReader>) -> Box<dyn Pipeline> {
         Region::Traits => Box::new(traits::TraitsPipeline::new(ocr)),
         Region::Augments => Box::new(augments::AugmentsPipeline),
         Region::Loading => Box::new(loading::LoadingPipeline::new(ocr)),
+        Region::TraitTip | Region::UnitTip => Box::new(tips::TipPipeline { region }),
+        Region::UnitPanel => Box::new(unit_panel::UnitPanelPipeline { ocr }),
     }
 }

@@ -114,7 +114,8 @@ pub fn text_in(words: &[Word], r: Px) -> String {
     join(words.iter().filter(|w| w.inside(r)))
 }
 
-fn join<'a>(words: impl Iterator<Item = &'a Word>) -> String {
+/// The words, left to right, joined by spaces.
+pub fn join<'a>(words: impl Iterator<Item = &'a Word>) -> String {
     let mut words: Vec<&Word> = words.collect();
     words.sort_by(|a, b| a.x.total_cmp(&b.x));
     words

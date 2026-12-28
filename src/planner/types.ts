@@ -22,7 +22,7 @@ export const COMMANDS = {
   toggle: 'planner_toggle',
   /** () => void: forgets where the panel was dragged and puts it back over the board. */
   resetSpot: 'planner_reset_spot',
-  /** () => CollabStatus | null: this game's Collab group as far as the shop has shown it; null
+  /** () => CollabStatus | null: this game's Collab group as far as the game has shown it; null
    * when the set has no known groups. */
   collab: 'planner_collab',
   /** ({ args: CollabPickArgs }) => CollabStatus | null, after the change. */
@@ -43,7 +43,7 @@ export const EVENTS = {
   /** ShopMarks, when they change, now and then while they don't, and on a watchdog clear. */
   marks: 'planner://marks',
   /**
-   * CollabStatus, when what the shop has shown of the game's Collab group or the player's pick
+   * CollabStatus, when what the game has shown of its Collab group or the player's pick
    * changes, and when a new game starts.
    */
   collab: 'planner://collab',
@@ -185,28 +185,31 @@ export interface PlanUnit {
 }
 
 /** Which champions have Collab this game (crates/planner/src/collab.rs): one of the set's
- * groups, picked by the player or settled by what the shop's cards have shown. */
+ * groups, picked by the player or settled by what the game has shown. */
 export interface CollabStatus {
   trait_id: string;
   /** Units that have it every game (Sona). */
   always: string[];
   /** Every group, by index. */
   groups: string[][];
-  /** Groups still possible from what the shop has shown, by index; all before any evidence. */
+  /** Groups still possible from what the shop and the units' panels have shown, by index; all before
+   * any evidence. */
   left: number[];
-  /** The game's group: the player's pick, else the one group left. */
+  /** The game's group: the player's pick, else the one the tooltip showed, else the one left. */
   group: number | null;
   /** The player's pick for this game. */
   picked: number | null;
-  /** Champions the shop showed with Collab, in catalog order. */
+  /** The group the trait's tooltip showed. */
+  told: number | null;
+  /** Champions the shop or their panel showed with Collab, in catalog order. */
   seen: string[];
-  /** Champions the shop showed without it, in catalog order. */
+  /** Champions they showed without it, in catalog order. */
   ruled_out: string[];
-  /** The shop's reads against the game's group (or the groups left); 0 when everything fits. */
+  /** The evidence against the game's group (or the groups left); 0 when everything fits. */
   against: number;
 }
 
-/** `planner_collab_pick`'s arguments: null goes back to what the shop shows. */
+/** `planner_collab_pick`'s arguments: null goes back to what the game shows. */
 export interface CollabPickArgs {
   group: number | null;
 }

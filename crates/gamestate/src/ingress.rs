@@ -7,6 +7,7 @@ use image::RgbaImage;
 use crate::cut::{Cut, CutMeta, Region, crop};
 use crate::gate::{self, Gate, Verdict};
 use crate::layout::Screen;
+use crate::pipelines;
 use crate::state::Stage;
 
 #[derive(Default)]
@@ -39,8 +40,8 @@ impl Ingress {
     }
 
     /// Cuts every region out of a frame captured at `t_ms`, whatever it shows. Regions wholly off
-    /// the frame, a loading screen that isn't showing, and cuts whose meta wouldn't load back
-    /// ([`CutMeta::check`]) are left out.
+    /// the frame, those that aren't showing ([`pipelines::shown`]), and cuts whose meta wouldn't
+    /// load back ([`CutMeta::check`]) are left out.
     pub fn cut(&mut self, frame: &RgbaImage, t_ms: u64) -> Vec<Cut> {
         self.cut_if(frame, t_ms, |_| true)
     }
@@ -64,7 +65,7 @@ impl Ingress {
                 if r.is_empty() {
                     return None;
                 }
-                if region == Region::Loading && !crate::pipelines::loading::shown(frame, &screen) {
+                if !pipelines::shown(region, frame, &screen) {
                     return None;
                 }
                 let _span = buddy_perf::span_of("frame.cut", region.name()).size((r.w, r.h));
@@ -98,8 +99,8 @@ mod tests {
     fn every_region_is_cut_from_a_frame() {
         let frame = RgbaImage::new(3440, 1440);
         let cuts = Ingress::new().cut(&frame, 7);
-        // All but the loading screen, which a black frame doesn't show.
-        assert_eq!(cuts.len(), Region::ALL.len() - 1);
+        // All but those that a black frame doesn't show.
+        assert_eq!(cuts.len(), Region::ALL.len() - Region::PASSING.len());
         for c in &cuts {
             assert_eq!(c.meta.t_ms, 7);
             assert_eq!(c.region().px(&c.screen()).w, c.image.width());

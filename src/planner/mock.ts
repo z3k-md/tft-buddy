@@ -131,6 +131,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       left: groups.map((_, i) => i),
       group: collabPick,
       picked: collabPick,
+      told: null,
       seen: [],
       ruled_out: [],
       against: 0,

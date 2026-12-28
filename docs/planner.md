@@ -60,4 +60,4 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 ## Collab
 
-Set 19 gives Collab to one of 40 groups of champions each match. The traits on the shop's cards rule groups out until one is left. You can also pick it in the Traits tab.
+Set 19 gives Collab to one of 40 groups of champions each match. Hover Collab in the game's trait list and its tooltip settles the group at once. Until then, the traits on the shop's cards and in the panel of each unit you right-click rule groups out until one is left. Once few are left, the Traits tab shows who's in all of them, and dims who's only in some. You can also pick the group there.

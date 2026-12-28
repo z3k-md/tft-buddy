@@ -110,6 +110,11 @@ impl Picture {
         Self::new(rows.map(|(x, y)| luma(image.get_pixel(x, y))))
     }
 
+    #[cfg(test)]
+    pub fn values(&self) -> impl Iterator<Item = f32> {
+        self.0.iter().copied()
+    }
+
     pub fn likeness(&self, other: &Self) -> f32 {
         self.0.iter().zip(&other.0).map(|(a, b)| a * b).sum()
     }

@@ -501,9 +501,10 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// The regions cut from a frame that shows no loading screen.
+    /// The regions cut from a frame that shows only what's always there.
     fn in_match() -> impl Iterator<Item = Region> {
-        Region::ALL.into_iter().filter(|&r| r != Region::Loading)
+        let always = |r: &Region| !Region::PASSING.contains(r);
+        Region::ALL.into_iter().filter(always)
     }
 
     fn wait_for(what: &str, mut done: impl FnMut() -> bool) {

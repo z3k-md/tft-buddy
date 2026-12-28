@@ -36,6 +36,13 @@ Beach Pop's instruments have no health bar. `pipelines/board/instruments.rs` fin
 
 `pipelines/augments.rs` finds the strip of icons over the item bench and names each by its colour and picture, from `augments.json` and `augments.bin`. Run `bun scripts/augments.ts` when a patch adds some. Augments that share an icon are told apart by the round they were picked in.
 
+## Tooltips and panels
+
+A trait's tooltip and a unit's panel show only while the player has them open. A look at where the panel's bronze edge would be (`pipelines/tips.rs`) says so, before anything is cut.
+
+- **Tooltips** (`pipelines/tips.rs`): the champions with the trait, each known by their portrait (`faces.rs`, `faces.bin`). Run `bun scripts/faces.ts` when `data/collab.json` or the set's art changes.
+- **A unit's panel** (`pipelines/unit_panel.rs`): the unit's name, and whether Collab is among its traits. It says a unit is without Collab only when every trait line was read.
+
 ## Changing it
 
 The locked cases (`tests/cases.rs`) are real crops and what they must read as. A change must keep them all right. They aren't published ([why](building.md#tests-on-real-screenshots)), and neither are the training and scoring tools.

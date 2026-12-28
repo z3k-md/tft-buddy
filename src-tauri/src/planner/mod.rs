@@ -6,7 +6,8 @@
 //! the overlay ([`marks`]), and the live match's units the plan strip and Snapshot ([`board`]).
 //!
 //! The shop's frames also say which champions have Collab this game (`buddy_planner::collab`: the
-//! cards' trait lines against the set's known groups), sent as `planner://collab`.
+//! cards' trait lines against the set's known groups), and so do the panels the live match's state
+//! tells of; it's sent as `planner://collab`.
 //!
 //! Ticks, Collab and the units held are forgotten when the next match starts
 //! (`buddy_planner::this_match`), and an empty plan becomes active when the last one is over and
@@ -20,7 +21,7 @@ mod marks;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use buddy_match::MatchState;
+use buddy_match::{CollabSign, Latest, MatchState};
 use buddy_planner::api::events;
 use buddy_planner::{
     BoardSeen, Catalog, CollabGroups, CollabPickArgs, CollabStatus, DoneArgs, EditError,
@@ -216,6 +217,7 @@ impl Planner {
     /// The last match was just forgotten: the windows hear so, and the strip, the board Snapshot
     /// copies and the star log start over.
     fn match_began(&self, this_match: &mut ThisMatch, t_ms: u64) {
+        this_match.known.began(t_ms);
         self.sync_collab(this_match, Notify::IfChanged);
         self.send_done(&this_match.known);
         lock(&self.strip).holding.clear();
@@ -270,6 +272,7 @@ impl Planner {
         };
         self.sync_strip(state, show_strip);
         self.sync_board(state);
+        self.note_collab(&state.collab);
         let Some(log) = &self.star_log else { return };
         let _span = buddy_perf::span("star_log.state");
         let wanted = {
@@ -280,13 +283,38 @@ impl Planner {
         lock(log).state(state, &wanted, now_ms());
     }
 
+    /// Takes what the game's own panels have told of Collab.
+    fn note_collab(&self, signs: &[Latest<CollabSign>]) {
+        let Some(groups) = &self.collab_groups else {
+            return;
+        };
+        let mut this_match = lock(&self.this_match);
+        let known = &mut this_match.known;
+        let mut changed = false;
+        for Latest { value, as_of_ms } in signs {
+            changed |= match value {
+                CollabSign::Everyone(ids) => groups
+                    .groups
+                    .iter()
+                    .position(|group| group == ids)
+                    .is_some_and(|group| known.note_collab_tooltip(group, *as_of_ms)),
+                CollabSign::Unit { unit_id, has } => {
+                    known.note_collab_panel(groups, unit_id, *has, *as_of_ms)
+                }
+            };
+        }
+        if changed {
+            self.sync_collab(&mut this_match, Notify::IfChanged);
+        }
+    }
+
     /// Where this game's Collab group stands; `None` when the set has no known groups.
     pub fn collab(&self) -> Option<CollabStatus> {
         let groups = self.collab_groups.as_ref()?;
         Some(lock(&self.this_match).known.collab(groups, &self.catalog))
     }
 
-    /// Picks this game's Collab group, or (`None`) goes back to what the shop shows.
+    /// Picks this game's Collab group, or (`None`) goes back to what the game shows.
     pub fn pick_collab(&self, args: CollabPickArgs) -> Option<CollabStatus> {
         let mut this_match = lock(&self.this_match);
         this_match.known.say(Said::Collab(args.group));
@@ -302,10 +330,11 @@ impl Planner {
         if when == Notify::IfChanged && this_match.collab_sent.as_ref() == Some(&status) {
             return Some(status);
         }
-        // What the shop has shown, each time it changes: the log says why a group was settled.
+        // What the game has shown, each time it changes: the log says why a group was settled.
         log::info!(
-            "planner: Collab group {:?} ({} left, {} against); with {:?}; without {:?}",
+            "planner: Collab group {:?}, told {:?} ({} left, {} against); with {:?}; without {:?}",
             status.group,
+            status.told,
             status.left.len(),
             status.against,
             status.seen,

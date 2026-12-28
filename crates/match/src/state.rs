@@ -49,6 +49,9 @@ pub struct MatchState {
     /// Everyone in the match, the player too, from first place down. A place nothing is known of
     /// is left out.
     pub players: Vec<Latest<Player>>,
+    /// Who has Collab, the trait each game gives to other champions: what the game has told of it
+    /// so far, each sign once.
+    pub collab: Vec<Latest<CollabSign>>,
 }
 
 /// The stage and round, "2-1".
@@ -181,6 +184,15 @@ pub struct Augment {
     pub ids: Vec<String>,
     /// The round it was picked in; `None` when it isn't known.
     pub since: Option<Stage>,
+}
+
+/// Something the game told of Collab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CollabSign {
+    /// Everyone it was given to this game, by unit id.
+    Everyone(Vec<String>),
+    /// Whether one champion has it.
+    Unit { unit_id: String, has: bool },
 }
 
 /// Someone in the match.

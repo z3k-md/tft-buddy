@@ -2,12 +2,14 @@
 //! how it was read. What stays behind is the reader's own business: sight, doubts, raw text, pixels,
 //! lanes and scenes.
 
-use buddy_match::{Augment, Latest, MatchState, Player, ShopSlot, Spot, TraitCount, Unit};
+use buddy_match::{
+    Augment, CollabSign, Latest, MatchState, Player, ShopSlot, Spot, TraitCount, Unit,
+};
 use buddy_planner::SlotKind;
 
 use crate::known::Known;
 use crate::set;
-use crate::state::{self, GameState};
+use crate::state::{self, CollabSeen, GameState};
 use crate::units;
 
 impl GameState {
@@ -32,6 +34,7 @@ impl GameState {
                 .zip(&self.players)
                 .filter_map(|(place, row)| latest(row, |p| player(place, p)))
                 .collect(),
+            collab: collab_signs(&self.collab),
         }
     }
 }
@@ -86,6 +89,21 @@ fn augment(augment: &state::Augment) -> Augment {
         ids: augment.ids.clone(),
         since: augment.since,
     }
+}
+
+fn collab_signs(seen: &CollabSeen) -> Vec<Latest<CollabSign>> {
+    let everyone = seen.everyone.iter().map(|(ids, as_of_ms)| Latest {
+        value: CollabSign::Everyone(ids.clone()),
+        as_of_ms: *as_of_ms,
+    });
+    let units = seen.units.iter().map(|(id, &(has, as_of_ms))| Latest {
+        value: CollabSign::Unit {
+            unit_id: id.clone(),
+            has,
+        },
+        as_of_ms,
+    });
+    everyone.chain(units).collect()
 }
 
 fn player(place: u8, player: &state::Player) -> Player {
@@ -213,6 +231,15 @@ mod tests {
                 },
                 60,
             ),
+            (
+                Reading::UnitPanel {
+                    unit: Some(state::PanelUnit {
+                        unit_id: "DA_Jinx19".into(),
+                        collab: Some(true),
+                    }),
+                },
+                70,
+            ),
         ] {
             state.apply(reading, t_ms);
         }
@@ -248,6 +275,14 @@ mod tests {
             told.traits.expect("the traits").value[0].trait_id,
             listed.id
         );
+        let jinx = CollabSign::Unit {
+            unit_id: "DA_Jinx19".into(),
+            has: true,
+        };
+        let [sign] = told.collab.as_slice() else {
+            panic!("{:?}", told.collab);
+        };
+        assert_eq!((&sign.value, sign.as_of_ms), (&jinx, 70));
         let who: Vec<_> = told
             .players
             .iter()

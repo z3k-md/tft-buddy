@@ -1,11 +1,13 @@
 <script setup lang="ts">
-  // This game's Collab group, at the top of the Traits tab. While the shop hasn't settled it, it
-  // says how many of the set's groups are still possible and what the shop has shown; once one
-  // is left (or the player picks one) it lists the group's champions. "Pick" opens the groups,
-  // those still possible first, filtered by a champion's name; picking one overrides the shop
-  // for this game, and "Use shop" drops the pick.
+  // This game's Collab champions, at the top of the Traits tab. While the game hasn't settled the
+  // group, it says how many of the set's are still possible, and once those are few, shows their
+  // champions: solid when every group left has them, dimmed when only some do. "Pick" opens the
+  // groups, those still possible first, filtered by a champion's name; picking one overrides what
+  // the game shows for this match, and "Drop pick" goes back to that.
   import { computed, nextTick, ref } from 'vue';
+  import Face from './Face.vue';
   import TraitIcon from './TraitIcon.vue';
+  import { collabFaces } from './collab';
   import type { CatalogIndex } from './catalog';
   import type { CollabStatus } from './types';
 
@@ -14,7 +16,7 @@
     index: CatalogIndex;
   }>();
   const emit = defineEmits<{
-    /** A group for this game, or null to go back to what the shop shows. */
+    /** A group for this game, or null to go back to what the game shows. */
     pick: [group: number | null];
   }>();
 
@@ -26,9 +28,8 @@
   const name = (id: string) => props.index.nameOf(id);
   const names = (ids: readonly string[]) => ids.map(name);
   const total = computed(() => props.status.groups.length);
-  const group = computed(() =>
-    props.status.group === null ? null : (props.status.groups[props.status.group] ?? null)
-  );
+  const known = computed(() => props.status.group !== null);
+  const faces = computed(() => collabFaces(props.status));
 
   /** At most three names, then "+n". */
   function few(ids: readonly string[]): string {
@@ -66,7 +67,7 @@
 </script>
 
 <template>
-  <div class="collab" :class="{ known: !!group }">
+  <div class="collab" :class="{ known }">
     <div class="head">
       <span class="hex">
         <TraitIcon v-if="trait" :id="trait.id" :icon="trait.icon" />
@@ -75,35 +76,34 @@
         <span class="title">
           {{ trait?.name ?? 'Collab' }}
           <span v-if="status.picked !== null" class="src">your pick</span>
-          <span v-else-if="group" class="src">from the shop</span>
+          <span v-else-if="known" class="src">from the game</span>
           <span v-else class="src"> {{ status.left.length }} of {{ total }} groups left </span>
         </span>
-        <span v-if="group" class="units">
-          {{ names(group).join(' · ') }}
-          <template v-if="status.always.length">
-            <span class="plus">+ {{ names(status.always).join(', ') }}</span>
-          </template>
-        </span>
-        <span v-else-if="status.seen.length || status.ruled_out.length" class="units dim">
+        <span v-if="!known && (status.seen.length || status.ruled_out.length)" class="units">
           <template v-if="status.seen.length">with {{ few(status.seen) }}</template>
           <template v-if="status.seen.length && status.ruled_out.length"> · </template>
           <template v-if="status.ruled_out.length">not {{ few(status.ruled_out) }}</template>
         </span>
-        <span v-else class="units dim">The shop's cards show it; or pick the group</span>
+        <span v-else-if="!known" class="units">Hover it in the game’s trait list</span>
       </span>
       <span class="end">
         <button
           v-if="status.picked !== null"
           class="btn"
-          title="Drop your pick and go by what the shop shows"
+          title="Go by what the game shows"
           @click="choose(null)"
         >
-          Use shop
+          Drop pick
         </button>
         <button class="btn" :aria-expanded="open" @click="toggle">
-          {{ open ? 'Close' : group ? 'Change' : 'Pick' }}
+          {{ open ? 'Close' : known ? 'Change' : 'Pick' }}
         </button>
       </span>
+    </div>
+
+    <div v-if="faces && !open" class="faces">
+      <Face v-for="id in faces.sure" :id="id" :key="id" :index="index" />
+      <Face v-for="id in faces.maybe" :id="id" :key="id" class="maybe" :index="index" />
     </div>
 
     <div v-if="open" class="picker">
@@ -123,7 +123,7 @@
           :key="g.i"
           class="group"
           :class="{ out: !g.left, on: status.group === g.i }"
-          :title="g.left ? 'Use this group this game' : 'The shop ruled this group out'"
+          :title="g.left ? 'Use this group this game' : 'The game has ruled this group out'"
           @click="choose(g.i)"
         >
           <span class="n">{{ g.i + 1 }}</span>
@@ -206,18 +206,26 @@
 
   .units {
     font-size: var(--fs-caption);
-    color: var(--text);
+    color: var(--faint);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .units.dim {
-    color: var(--faint);
+  .faces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
   }
 
-  .units .plus {
-    color: var(--faint);
+  .faces .maybe {
+    border-style: dashed;
+    opacity: 0.45;
+  }
+
+  .faces .maybe:hover {
+    opacity: 1;
   }
 
   .end {

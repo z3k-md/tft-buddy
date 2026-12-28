@@ -149,6 +149,13 @@ pub const LOADING_PORTRAIT_R: f32 = 33.0;
 /// Every name and portrait.
 pub const LOADING: Spot = Spot::new(Anchor::Center, -735.0, 425.0, 1470.0, 770.0);
 
+/// A trait's tooltip beside the trait list, wherever down the list its trait is, and one beside a
+/// unit's panel. Its left edge is a few units in.
+pub const TRAIT_TIP: Spot = Spot::new(Anchor::Left, 328.0, 340.0, 456.0, 1060.0);
+pub const UNIT_TIP: Spot = Spot::new(Anchor::Right, -789.0, 200.0, 456.0, 900.0);
+/// The traits and the name in a unit's panel, its left edge a few units in.
+pub const UNIT_PANEL: Spot = Spot::new(Anchor::Right, -337.0, 290.0, 280.0, 216.0);
+
 #[cfg(test)]
 mod tests {
     use super::*;

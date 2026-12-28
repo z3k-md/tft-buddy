@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use buddy_planner::{Catalog, CatalogTrait};
+use buddy_planner::{Catalog, CatalogTrait, CollabGroups};
 
 static CATALOG: OnceLock<Arc<Catalog>> = OnceLock::new();
 
@@ -15,6 +15,13 @@ pub fn use_catalog(catalog: Arc<Catalog>) -> bool {
 /// The catalog given to [`use_catalog`]; the bundled one when none was by now.
 pub(crate) fn catalog() -> &'static Catalog {
     CATALOG.get_or_init(|| Arc::new(Catalog::bundled()))
+}
+
+/// The set's Collab groups, if it has them.
+pub(crate) fn collab() -> Option<&'static CollabGroups> {
+    static GROUPS: OnceLock<Option<CollabGroups>> = OnceLock::new();
+    let groups = GROUPS.get_or_init(|| CollabGroups::for_catalog(catalog()));
+    groups.as_ref()
 }
 
 /// How many champions a trait's first tier takes.

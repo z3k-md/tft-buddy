@@ -17,6 +17,7 @@ Dev builds open the app's own processes to show their CPU and memory use, and no
 Frames of the game's window, through Windows Graphics Capture, or ScreenCaptureKit on a Mac: the ways streaming apps use. Only the game's own window is captured. Frames stay in memory.
 
 - **The shop:** the five cards' names, and their traits, which tell the match's Collab group.
+- **What the player opens:** the champions in a trait's tooltip and the traits in a unit's panel, for the same group. TFT Buddy opens neither itself.
 - **The match,** with the [screen reader](reader.md): the round, timer, level, XP, gold, streak, shop, traits and augments, the player's own board and bench, and the player list. Only the player's own board and bench are used, by the plan strip and Snapshot. The rest isn't shown.
 
 Nothing read is saved or uploaded. Dev builds save crops of single parts of the screen on the developer's own machine, to test the reader with.
@@ -27,7 +28,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 
 - **Shop highlights.** A frame around each shop card whose champion is in the player's plan. They follow the shop as it changes. The player picks the champions, before or during the match. The app ranks nothing, suggests nothing and never buys.
 - **2★ boxes.** Clicking one stops the highlights for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
-- **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards.
+- **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards, and from the Collab tooltip and unit panels the player opens.
 - **The planner.** It takes the keyboard while it's open, and gives it back when it closes.
 - **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. They show for what the player opens. Nothing read off the screen picks them.
 - **Plan strip.** A checklist of the champions the player planned, lit once they're on the player's own board or bench, with their stars. It can be turned off in Settings.

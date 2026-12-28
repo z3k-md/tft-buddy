@@ -12,6 +12,26 @@ export function collabMembers(status: CollabStatus | null): string[] | null {
   return group ? [...status.always, ...group] : null;
 }
 
+/** More champions than this in doubt says nothing yet. */
+const MANY = 20;
+
+/** Who has Collab as far as the game has shown it: `sure`, whichever of the groups left it is, and
+ * `maybe`, those in the most of them first. Null while that's still anyone. */
+export function collabFaces(status: CollabStatus): { sure: string[]; maybe: string[] } | null {
+  const known = collabMembers(status);
+  if (known) return { sure: known, maybe: [] };
+  const count = new Map<string, number>();
+  for (const g of status.left)
+    for (const id of status.groups[g]) count.set(id, (count.get(id) ?? 0) + 1);
+  const ids = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!);
+  const maybe = ids.filter((id) => count.get(id)! < status.left.length);
+  if (maybe.length > MANY) return null;
+  return {
+    sure: [...status.always, ...ids.filter((id) => count.get(id) === status.left.length)],
+    maybe,
+  };
+}
+
 /** The catalog with the game's Collab group carrying the trait; unchanged while none is known. */
 export function withCollab(catalog: Catalog, status: CollabStatus | null): Catalog {
   const members = collabMembers(status);

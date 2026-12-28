@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import statuses from '../../crates/planner/tests/fixtures/collab_statuses.json';
 import { CatalogIndex } from './catalog';
-import { collabMembers, withCollab } from './collab';
+import { collabFaces, collabMembers, withCollab } from './collab';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import { tallyTraits } from './tally';
 import type { CollabStatus } from './types';
@@ -13,6 +13,25 @@ const catalog = catalogFromSetpack(pack as SetPackJson);
 const status = (name: string) =>
   (statuses as { name: string; value: CollabStatus }[]).find((c) => c.name === name)!.value;
 const u = (unit_id: string) => ({ unit_id, hex: null });
+
+describe('collabFaces', () => {
+  test('a new game says nothing yet', () => {
+    expect(collabFaces(status('fresh'))).toBeNull();
+  });
+
+  test('a champion in every group left is sure, the others are not', () => {
+    const { sure, maybe } = collabFaces(status('narrowing'))!;
+    const left = status('narrowing').left.map((g) => status('narrowing').groups[g]);
+    expect(sure).toEqual(['DA_Sona19', 'DA_Nasus19']);
+    expect(new Set([...sure.slice(1), ...maybe])).toEqual(new Set(left.flat()));
+  });
+
+  test('the game told outright: its group, and no doubt', () => {
+    const { sure, maybe } = collabFaces(status('told'))!;
+    expect(sure).toEqual(['DA_Sona19', ...status('told').groups[7]]);
+    expect(maybe).toEqual([]);
+  });
+});
 
 describe('withCollab', () => {
   test('no group yet: the catalog is unchanged and Collab stays lobby-dependent', () => {
