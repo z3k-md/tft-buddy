@@ -100,8 +100,8 @@ pub struct CompFit {
     pub left: Vec<String>,
     /// The board most played with the items on their usual carries; `None` when none repeats.
     pub lineup: Option<StatsLineup>,
-    /// The champions usually holding the items, the one with the most first. With no items, the
-    /// comp's main carry.
+    /// The champions usually holding the items, the one with the most first; one twice when two
+    /// copies of it do. With no items, the comp's main carry.
     pub carries: Vec<Carry>,
 }
 
@@ -394,6 +394,28 @@ mod tests {
         on.sort_unstable();
         assert_eq!(on, [("split", 2), ("stacked", 1)]);
         assert_eq!(e.boards, 300);
+    }
+
+    #[test]
+    fn two_copies_of_a_champion_are_two_holders() {
+        let [gloves, _] = THIEFS_GLOVES;
+        let on = |copies: &[(&str, &[&str])], held: &[&str]| {
+            let mut b = Sample::default();
+            add(&mut b, 150, "comp", &[4], copies);
+            let e = b.boards().explore(&holding(held, &[])).unwrap();
+            let carries = e.comps[0].carries.iter();
+            let mut on: Vec<_> = carries.map(|c| c.item_ids.join(" ")).collect();
+            on.sort_unstable();
+            on
+        };
+        let twins: &[(&str, &[&str])] = &[("a", &["blade"]), ("a", &["blade"])];
+        assert_eq!(on(twins, &["blade", "blade"]), ["blade", "blade"]);
+        // Nobody wears anything beside Thief's Gloves.
+        let twins: &[(&str, &[&str])] = &[("a", &[gloves]), ("a", &["blade"])];
+        assert_eq!(on(twins, &[gloves, "blade"]), [gloves, "blade"]);
+        // All of it on one copy is one holder, the other copy or not.
+        let twins: &[(&str, &[&str])] = &[("a", &["blade", "edge"]), ("a", &["slayer"])];
+        assert_eq!(on(twins, &["blade", "edge"]), ["blade edge"]);
     }
 
     #[test]

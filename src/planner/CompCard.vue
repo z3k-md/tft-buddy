@@ -48,7 +48,7 @@
       <Face v-for="u in units" :key="u.id" :index="index" :id="u.id" :carry="u.carry" />
     </div>
     <div class="carries">
-      <section v-for="c in carries" :key="c.unit_id">
+      <section v-for="(c, i) in carries" :key="i">
         <div class="who">
           <Face :index="index" :id="c.unit_id" />
           <span class="name">{{ index.nameOf(c.unit_id) }}</span>
