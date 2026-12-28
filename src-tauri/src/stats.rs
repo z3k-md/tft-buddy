@@ -14,8 +14,8 @@ use std::time::Duration;
 
 use buddy_link::stats::{Builds, StatsComp, StatsEmblem};
 use buddy_link::{
-    BoardStore, Boards, Cache, Cached, Client, ClientConfig, CompAsk, CompView, EmblemSplit,
-    Exploration, ExplorerFiles, Holding, LinkError, Recipe, StatsPack,
+    BoardStore, Boards, Cache, Cached, Client, CompAsk, CompView, EmblemSplit, Exploration,
+    ExplorerFiles, Holding, LinkError, Recipe, StatsPack,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::ItemKind;
@@ -152,7 +152,7 @@ impl Stats {
     fn set_server(&self, settings: &ServerSettings) {
         let (client, status) = match settings.url() {
             None => (None, StatsStatus::Off),
-            Some(url) => match Client::new(ClientConfig::new(url)) {
+            Some(url) => match Client::new(url) {
                 Ok(c) => (Some(c), StatsStatus::Loading),
                 Err(e) => {
                     log::warn!("stats: no server to ask: {e}");

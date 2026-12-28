@@ -97,7 +97,7 @@ pub fn refresh_from(packs: &Arc<SetPacks>, settings: &crate::settings::ServerSet
         log::info!("set pack: the server is off; using the bundled catalog");
         return;
     };
-    match Client::new(buddy_link::ClientConfig::new(url)) {
+    match Client::new(url) {
         Ok(client) => packs.refresh_in_background(client),
         Err(e) => log::warn!("set pack: no server to ask: {e}"),
     }

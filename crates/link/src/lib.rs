@@ -28,7 +28,7 @@ pub mod stats;
 
 pub use boards::{BoardStore, Boards};
 pub use cache::{Cache, Cached};
-pub use client::{Client, ClientConfig, DEFAULT_SERVER_URL, LinkError};
+pub use client::{Client, DEFAULT_SERVER_URL, LinkError};
 pub use comp::{CompAsk, CompView, EmblemSplit, Swap};
 pub use explorer::{Exploration, Holding, Recipe};
 pub use files::{read_json, write_atomic, write_json};

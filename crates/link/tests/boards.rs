@@ -227,7 +227,7 @@ fn a_name_that_would_leave_the_folder_is_refused() {
         boards: vec!["../../evil.bin".into()],
         comps: "comps-1.bin".into(),
     };
-    let client = Client::new(ClientConfig::new(closed_port_url())).unwrap();
+    let client = Client::new(&closed_port_url()).unwrap();
     let store = BoardStore::new(temp_dir("boards-names"));
     assert!(matches!(
         store.sync(&client, &files),

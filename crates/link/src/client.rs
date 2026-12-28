@@ -1,19 +1,14 @@
-//! A blocking client for a catalog server: the set pack, the stats pack and its board files. The
-//! server is any file host with the same three paths.
+//! A blocking client for a catalog server, which is any file host with the same paths.
 //!
-//! Blocking on purpose: the app calls it from its own worker threads and doesn't want an async
-//! runtime. Never call it on Tauri's main thread or inside an async task; use `spawn_blocking` or a
-//! thread.
-//!
-//! Every failure becomes a [`LinkError`] whose text can be shown to the player as is: the server
-//! answers errors as JSON `{ "error": "..." }`, and that message is passed through.
+//! Never call it on Tauri's main thread or inside an async task: it runs on the app's own worker
+//! threads, which spares it an async runtime.
 
 use std::io;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use ureq::config::ConfigBuilder;
-use ureq::http::{self, Method, StatusCode};
+use ureq::http::{HeaderName, Response, StatusCode, Uri, header};
 use ureq::typestate::AgentScope;
 
 use crate::explorer::{MAX_COMPONENTS, MAX_HELD};
@@ -26,9 +21,11 @@ pub const DEFAULT_SERVER_URL: &str = "https://tftbuddy-catalog.zee.md";
 /// Largest answer read into memory. The set pack is under 100 KB, the stats pack about 500 KB and a
 /// board file about 1 MB; anything near this is not a catalog server.
 const MAX_BODY: u64 = 16 * 1024 * 1024;
+const TIMEOUT: Duration = Duration::from_secs(10);
 /// For a board file: 1 MB has to make it over a slow connection.
 const BOARD_FILE_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// Shown to the player as it reads.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
     #[error(
@@ -58,32 +55,13 @@ pub enum LinkError {
 
 impl LinkError {
     /// Whether the server couldn't be reached at all (down, wrong address, too slow), as
-    /// opposed to answering with an error. Callers back off on these and fall back to caches.
+    /// opposed to answering with an error.
     pub fn is_unreachable(&self) -> bool {
         matches!(self, LinkError::Unreachable { .. } | LinkError::Timeout)
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct ClientConfig {
-    /// e.g. "http://localhost:3000", without a trailing slash (one is trimmed).
-    pub base_url: String,
-    /// For every request.
-    pub timeout: Duration,
-}
-
-impl ClientConfig {
-    /// Defaults: 10 s requests.
-    pub fn new(base_url: impl Into<String>) -> Self {
-        Self {
-            base_url: base_url.into(),
-            timeout: Duration::from_secs(10),
-        }
-    }
-}
-
 /// The result of a conditional GET.
-#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Fetched<T> {
     /// 304: the copy we have is current.
     NotModified,
@@ -96,133 +74,105 @@ pub(crate) enum Fetched<T> {
 /// Cheap to clone; clones share connections.
 #[derive(Clone)]
 pub struct Client {
-    config: ClientConfig,
+    base_url: String,
+    timeout: Duration,
     agent: ureq::Agent,
-}
-
-impl std::fmt::Debug for Client {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Client")
-            .field("base_url", &self.config.base_url)
-            .finish()
-    }
 }
 
 impl Client {
     /// Checks the URL but doesn't contact the server. A URL without a scheme
     /// ("localhost:3000") is taken as http.
-    pub fn new(mut config: ClientConfig) -> Result<Self, LinkError> {
-        config.base_url = base_url(&config.base_url)?;
+    pub fn new(url: &str) -> Result<Self, LinkError> {
+        let base_url = base_url(url)?;
         let agent = os_tls(ureq::Agent::config_builder())
             // Error statuses come back as responses, so their JSON `error` can be read.
             .http_status_as_error(false)
             .user_agent(format!("tft-buddy/{}", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Some(config.timeout))
+            .timeout_connect(Some(TIMEOUT))
             // Bun closes idle keep-alive connections after 10 s; reusing one it is about to close
             // fails the request, so let ours go first.
             .max_idle_age(Duration::from_secs(4))
             .build()
             .new_agent();
-        Ok(Self { config, agent })
+        Ok(Self {
+            base_url,
+            timeout: TIMEOUT,
+            agent,
+        })
     }
 
     pub fn base_url(&self) -> &str {
-        &self.config.base_url
+        &self.base_url
     }
 
     /// `GET /api/boards/<name>`: a board file the stats pack names.
     pub(crate) fn board_file(&self, name: &str) -> Result<Vec<u8>, LinkError> {
-        let timeout = self.config.timeout.max(BOARD_FILE_TIMEOUT);
-        let mut response = self.get(&format!("/api/boards/{name}"), None, timeout)?;
-        response
+        self.get(&format!("/api/boards/{name}"), None, BOARD_FILE_TIMEOUT)?
             .body_mut()
             .with_config()
             .limit(MAX_BODY)
             .read_to_vec()
-            .map_err(|e| from_ureq(e, self.base_url()))
+            .map_err(|e| from_ureq(e, &self.base_url))
     }
 
-    /// A conditional GET of a payload that declares contract version `schema`.
+    /// GETs a JSON payload that declares contract version `schema`, unless `etag` is still current.
     pub(crate) fn fetch<T: DeserializeOwned>(
         &self,
         path: &str,
         etag: Option<&str>,
         schema: u32,
     ) -> Result<Fetched<T>, LinkError> {
-        let mut response = self.get(path, etag, self.config.timeout)?;
+        let mut response = self.get(path, etag, self.timeout)?;
         if response.status() == StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);
         }
-        let etag = response
-            .headers()
-            .get(http::header::ETAG)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned);
-        let value = self.read_json(&mut response, &format!("GET {path}"), schema)?;
+        let etag = header_text(&response, header::ETAG);
+        let content_type = header_text(&response, header::CONTENT_TYPE).unwrap_or_default();
+        let text = read_text(&mut response, &self.base_url)?;
+        let value = decode(&text, schema).map_err(|e| match e {
+            LinkError::Decode(_) if !content_type.contains("json") => LinkError::Decode(format!(
+                "GET {path}: expected JSON, got {}",
+                describe_body(&content_type, &text)
+            )),
+            LinkError::Decode(message) => LinkError::Decode(format!("GET {path}: {message}")),
+            other => other,
+        })?;
         Ok(Fetched::New { value, etag })
     }
 
-    // ---- plumbing ----
-
-    /// GETs `path`, conditional on `etag` when given, and returns a 2xx or 304 response; any
-    /// other status becomes the matching error, with the server's message. `timeout` covers the
-    /// whole exchange, body included.
+    /// A 2xx or 304 response; any other status is an error, with the server's message. `timeout`
+    /// covers the whole exchange, body included.
     fn get(
         &self,
         path: &str,
         etag: Option<&str>,
         timeout: Duration,
-    ) -> Result<http::Response<ureq::Body>, LinkError> {
-        let url = format!("{}{path}", self.config.base_url);
-        let mut builder = http::Request::builder()
-            .method(Method::GET)
-            .uri(&url)
-            .header(http::header::ACCEPT, "application/json");
+    ) -> Result<Response<ureq::Body>, LinkError> {
+        let mut request = self
+            .agent
+            .get(format!("{}{path}", self.base_url))
+            .header(header::ACCEPT, "application/json");
         if let Some(etag) = etag {
-            builder = builder.header(http::header::IF_NONE_MATCH, etag);
+            request = request.header(header::IF_NONE_MATCH, etag);
         }
-        let request = builder
-            .body(())
-            .map_err(|e| LinkError::BadUrl(format!("{url} ({e})")))?;
-        let request = self
-            .agent
-            .configure_request(request)
+        let mut response = request
+            .config()
             .timeout_global(Some(timeout))
-            .build();
-        let mut response = self
-            .agent
-            .run(request)
-            .map_err(|e| from_ureq(e, &self.config.base_url))?;
+            .build()
+            .call()
+            .map_err(|e| from_ureq(e, &self.base_url))?;
         let status = response.status();
         if status.is_success() || status == StatusCode::NOT_MODIFIED {
             return Ok(response);
         }
-        let body = read_text(&mut response, &self.config.base_url).unwrap_or_default();
+        let body = read_text(&mut response, &self.base_url).unwrap_or_default();
         Err(status_error(status, &body))
     }
+}
 
-    fn read_json<T: DeserializeOwned>(
-        &self,
-        response: &mut http::Response<ureq::Body>,
-        what: &str,
-        schema: u32,
-    ) -> Result<T, LinkError> {
-        let content_type = response
-            .headers()
-            .get(http::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_owned();
-        let text = read_text(response, &self.config.base_url)?;
-        decode_schema(&text, schema).map_err(|e| match e {
-            LinkError::Decode(_) if !content_type.contains("json") => LinkError::Decode(format!(
-                "{what}: expected JSON, got {}",
-                describe_body(&content_type, &text)
-            )),
-            LinkError::Decode(message) => LinkError::Decode(format!("{what}: {message}")),
-            other => other,
-        })
-    }
+fn header_text(response: &Response<ureq::Body>, name: HeaderName) -> Option<String> {
+    let value = response.headers().get(name)?.to_str().ok()?;
+    Some(value.to_owned())
 }
 
 /// HTTPS through the OS's own TLS and certificate store (SChannel on Windows, Secure Transport on a
@@ -245,22 +195,16 @@ pub fn os_tls(config: ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope> {
 
 /// Parses a payload, checking its contract version first, so a server on another version is
 /// reported as that rather than as whichever field moved.
-fn decode_schema<T: DeserializeOwned>(text: &str, expected: u32) -> Result<T, LinkError> {
-    let value: serde_json::Value =
-        serde_json::from_str(text).map_err(|e| LinkError::Decode(e.to_string()))?;
-    if let Some(found) = schema_mismatch(&value, expected) {
+fn decode<T: DeserializeOwned>(text: &str, expected: u32) -> Result<T, LinkError> {
+    let garbled = |e: serde_json::Error| LinkError::Decode(e.to_string());
+    let value: serde_json::Value = serde_json::from_str(text).map_err(garbled)?;
+    if let Some(found) = value.get("schema").and_then(serde_json::Value::as_u64)
+        && found != u64::from(expected)
+    {
+        let found = u32::try_from(found).unwrap_or(u32::MAX);
         return Err(LinkError::Schema { found, expected });
     }
-    serde_json::from_value(value).map_err(|e| LinkError::Decode(e.to_string()))
-}
-
-/// The `schema` a payload declares when it isn't ours.
-fn schema_mismatch(value: &serde_json::Value, expected: u32) -> Option<u32> {
-    value
-        .get("schema")
-        .and_then(serde_json::Value::as_u64)
-        .filter(|&s| s != u64::from(expected))
-        .map(|s| u32::try_from(s).unwrap_or(u32::MAX))
+    serde_json::from_value(value).map_err(garbled)
 }
 
 /// The base URL as requests use it: trimmed, scheme checked, no trailing slash.
@@ -272,7 +216,7 @@ fn base_url(raw: &str) -> Result<String, LinkError> {
         return Err(LinkError::BadUrl(raw.to_owned()));
     }
     let url = format!("{scheme}://{rest}");
-    let uri: http::Uri = url.parse().map_err(|_| LinkError::BadUrl(raw.to_owned()))?;
+    let uri: Uri = url.parse().map_err(|_| LinkError::BadUrl(raw.to_owned()))?;
     let web = uri
         .scheme_str()
         .is_some_and(|s| s.eq_ignore_ascii_case("http") || s.eq_ignore_ascii_case("https"));
@@ -283,7 +227,7 @@ fn base_url(raw: &str) -> Result<String, LinkError> {
     Ok(url)
 }
 
-fn read_text(response: &mut http::Response<ureq::Body>, url: &str) -> Result<String, LinkError> {
+fn read_text(response: &mut Response<ureq::Body>, url: &str) -> Result<String, LinkError> {
     response
         .body_mut()
         .with_config()
@@ -331,7 +275,7 @@ fn describe_body(content_type: &str, body: &str) -> String {
 }
 
 /// A transport error as the caller sees it: can't connect, too slow, or garbled.
-pub(crate) fn from_ureq(error: ureq::Error, url: &str) -> LinkError {
+fn from_ureq(error: ureq::Error, url: &str) -> LinkError {
     let unreachable = |message: String| LinkError::Unreachable {
         url: url.to_owned(),
         message,
@@ -409,6 +353,18 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_silent_server_times_out() {
+        // Connections wait in the listener's queue, never answered.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = Client {
+            timeout: Duration::from_millis(100),
+            ..Client::new(&listener.local_addr().unwrap().to_string()).unwrap()
+        };
+        let answer = client.fetch::<serde_json::Value>("/", None, 1);
+        assert!(matches!(answer, Err(LinkError::Timeout)));
     }
 
     #[test]

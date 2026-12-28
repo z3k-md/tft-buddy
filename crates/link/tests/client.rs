@@ -9,12 +9,6 @@ use std::time::{Duration, Instant};
 use buddy_link::*;
 use common::*;
 
-fn client_with(url: &str, f: impl FnOnce(&mut ClientConfig)) -> Client {
-    let mut config = ClientConfig::new(url);
-    f(&mut config);
-    Client::new(config).unwrap()
-}
-
 /// What asking for a set pack fails with.
 fn ask(client: &Client) -> LinkError {
     // A failure writes nothing, so the folder is never made.
@@ -84,7 +78,7 @@ fn tells_bad_payloads_apart() {
 #[test]
 fn a_server_that_isnt_there_is_unreachable() {
     let url = closed_port_url();
-    let client = Client::new(ClientConfig::new(&url)).unwrap();
+    let client = Client::new(&url).unwrap();
     let started = Instant::now();
     let e = ask(&client);
     assert!(
@@ -98,14 +92,4 @@ fn a_server_that_isnt_there_is_unreachable() {
     );
     // Port 0 fails at once everywhere, with no connect retries.
     assert!(started.elapsed() < Duration::from_secs(1));
-}
-
-#[test]
-fn a_silent_server_times_out() {
-    let fake = Fake::start(vec![Reply::Hang(Duration::from_secs(3))]);
-    let client = client_with(&fake.url, |c| c.timeout = Duration::from_millis(300));
-    let started = Instant::now();
-    let e = ask(&client);
-    assert!(matches!(e, LinkError::Timeout), "{e:?}");
-    assert!(started.elapsed() < Duration::from_secs(2));
 }

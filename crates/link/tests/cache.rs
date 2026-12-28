@@ -43,7 +43,7 @@ fn refreshes_with_the_cached_etag_and_keeps_its_copy_when_the_server_is_down() {
     assert!(second.fetched_ms >= first.fetched_ms);
     assert_eq!(cache.load().as_ref(), Some(&second));
 
-    let down = Client::new(ClientConfig::new(closed_port_url())).unwrap();
+    let down = Client::new(&closed_port_url()).unwrap();
     let e = cache.refresh(&down, cache.load()).unwrap_err();
     assert!(e.is_unreachable(), "{e:?}");
     assert_eq!(cache.load(), Some(second));

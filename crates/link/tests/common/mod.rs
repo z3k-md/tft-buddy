@@ -145,7 +145,7 @@ impl Fake {
     }
 
     pub fn client(&self) -> Client {
-        Client::new(ClientConfig::new(&self.url)).unwrap()
+        Client::new(&self.url).unwrap()
     }
 }
 
