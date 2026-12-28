@@ -12,8 +12,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::boards::Boards;
-use crate::explorer::{FitLineup, MAX_FIELDED, Recipe, SLOTS, Tally, cell};
+use super::Boards;
+use super::explorer::{Recipe, SLOTS};
+use super::lineup::MAX_FIELDED;
+use super::tally::{Tally, cell};
+use crate::stats::StatsLineup;
 
 /// How far a build, or an emblem or a champion, usually moves a comp's placement (a standard
 /// deviation), which its delta is shrunk against.
@@ -155,7 +158,7 @@ pub struct CompSlice {
     pub avg_place: f64,
     pub top4_rate: f64,
     pub win_rate: f64,
-    pub lineup: Option<FitLineup>,
+    pub lineup: Option<StatsLineup>,
 }
 
 /// A set of champions.

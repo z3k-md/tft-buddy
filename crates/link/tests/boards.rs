@@ -90,13 +90,12 @@ fn the_boards_hold_what_the_server_says() {
 fn a_selection_holds_at_most_twelve_things_and_eight_components() {
     let boards = fixture_boards();
     let ask = |terms: Vec<&str>| boards.explore(&holding(&terms), &recipes());
-    let refused = |e| matches!(e, Err(LinkError::InvalidSelection));
     assert!(ask(vec!["unit:A1"; 12]).is_ok());
-    assert!(refused(ask(vec!["unit:A1"; 13])));
+    assert_eq!(ask(vec!["unit:A1"; 13]), Err(TooMany));
     assert!(ask(vec!["part:Iron"; 8]).is_ok());
-    assert!(refused(ask(vec!["part:Iron"; 9])));
+    assert_eq!(ask(vec!["part:Iron"; 9]), Err(TooMany));
     assert_eq!(
-        LinkError::InvalidSelection.to_string(),
+        TooMany.to_string(),
         "Explorer takes at most 12 picks, 8 of them components."
     );
 }

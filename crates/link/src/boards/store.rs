@@ -1,0 +1,129 @@
+//! The board files on disk.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use super::Boards;
+use crate::client::{Client, LinkError};
+use crate::files::write_atomic;
+use crate::stats::ExplorerFiles;
+
+/// The board files on disk, in a folder of their own.
+pub struct BoardStore {
+    dir: PathBuf,
+}
+
+impl BoardStore {
+    /// The folder's name inside the app's cache directory.
+    pub const DIR: &str = "boards";
+
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    /// The listed files from disk alone; `None` when one is missing or can't be read.
+    pub fn load(&self, files: &ExplorerFiles) -> Option<Boards> {
+        self.read(files, |_, path| Ok(std::fs::read(path)?))
+            .inspect_err(|e| log::info!("ranked boards: not all on disk ({e})"))
+            .ok()
+    }
+
+    /// The listed files, fetching the ones not on disk yet. Files no longer listed are deleted once
+    /// all the listed ones are here.
+    pub fn sync(&self, client: &Client, files: &ExplorerFiles) -> Result<Boards, LinkError> {
+        let boards = self.read(files, |name, path| match std::fs::read(path) {
+            Ok(bytes) => Ok(bytes),
+            // A first sync is dozens of requests: one dropped connection shouldn't end it.
+            Err(_) => match client.board_file(name) {
+                Err(LinkError::Unreachable { .. }) => client.board_file(name),
+                answer => answer,
+            },
+        })?;
+        self.keep_only(files);
+        Ok(boards)
+    }
+
+    fn read(
+        &self,
+        files: &ExplorerFiles,
+        get: impl Fn(&str, &Path) -> Result<Vec<u8>, LinkError>,
+    ) -> Result<Boards, LinkError> {
+        let mut boards = Boards::default();
+        for name in files.boards.iter().chain([&files.comps]) {
+            // The name comes from the server and becomes a path here.
+            if !is_file_name(name) {
+                return Err(LinkError::Decode(format!(
+                    "{name:?} isn't a board file's name"
+                )));
+            }
+            let path = self.dir.join(name);
+            let bytes = get(name, &path)?;
+            let read = if *name == files.comps {
+                boards.set_comps(&bytes)
+            } else {
+                boards.push_file(&bytes)
+            };
+            if let Err(problem) = read {
+                // A damaged copy would fail every time: the next sync fetches it again.
+                let _ = std::fs::remove_file(&path);
+                return Err(LinkError::Decode(format!("{name}: {problem}")));
+            }
+            if !path.exists()
+                && let Err(e) = write_atomic(&path, &bytes)
+            {
+                log::warn!("ranked boards {}: couldn't write: {e}", path.display());
+            }
+        }
+        Ok(boards)
+    }
+
+    fn keep_only(&self, files: &ExplorerFiles) {
+        let listed: HashSet<&str> = files
+            .boards
+            .iter()
+            .chain([&files.comps])
+            .map(String::as_str)
+            .collect();
+        let Ok(entries) = std::fs::read_dir(&self.dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if name
+                .to_str()
+                .is_some_and(|n| is_file_name(n) && !listed.contains(n))
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+fn is_file_name(name: &str) -> bool {
+    name.len() <= 128
+        && name.strip_suffix(".bin").is_some_and(|stem| {
+            !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_plain_names_become_paths() {
+        assert!(is_file_name("boards-12-19bqliiaroo0m.bin"));
+        for bad in [
+            "",
+            ".bin",
+            "../x.bin",
+            "a/b.bin",
+            "a\\b.bin",
+            "C:x.bin",
+            "x.bin.exe",
+            "x",
+        ] {
+            assert!(!is_file_name(bad), "{bad:?}");
+        }
+    }
+}

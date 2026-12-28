@@ -9,22 +9,18 @@
 //! comparison is between boards alike in both ([`cell`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use crate::boards::Boards;
-use crate::client::LinkError;
+use super::Boards;
+use super::tally::{Tally, cell};
+use crate::stats::StatsLineup;
 
 /// The most one selection may hold, and the most of it that may be components: eight pair up in
 /// 105 ways.
-pub(crate) const MAX_HELD: usize = 12;
-pub(crate) const MAX_COMPONENTS: usize = 8;
-/// Fewest boards without it in a cell for the cell to be compared.
-const MIN_CONTROL: u32 = 10;
-/// The variance of placements in a lobby (1 to 8, one each).
-const PLACEMENT_VARIANCE: f64 = 5.25;
+const MAX_HELD: usize = 12;
+const MAX_COMPONENTS: usize = 8;
 /// How far a whole selection, or one more item, usually moves a comp's placement (a standard
 /// deviation). A difference is shrunk towards none by its noise against this.
 const HELD_SPREAD: f64 = 0.25;
@@ -43,15 +39,15 @@ const MIN_BUILDS: u32 = 300;
 /// The share of builds a next item needs, and the fewest of them.
 const MIN_USE: f64 = 0.04;
 const MIN_USES: u32 = 25;
-/// Fewest boards that played a lineup for it to be shown, and the levels one is shown for.
-const MIN_LINEUP: u32 = 3;
-const LINEUP_LEVELS: Range<u8> = 8..11;
-/// The most champions a lineup can have.
-pub(crate) const MAX_FIELDED: usize = 16;
 /// The threads one answer may use: the game is running beside it.
 const THREADS: usize = 4;
 /// A finished build.
-pub(crate) const SLOTS: usize = 3;
+pub(super) const SLOTS: usize = 3;
+
+/// The player holds more than Explorer takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("Explorer takes at most {MAX_HELD} picks, {MAX_COMPONENTS} of them components.")]
+pub struct TooMany;
 
 /// What the player has. Ids may repeat.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -97,18 +93,10 @@ pub struct CompFit {
     pub crafted: Vec<String>,
     pub left: Vec<String>,
     /// The board most played with the items on their usual carries; `None` when none repeats.
-    pub lineup: Option<FitLineup>,
+    pub lineup: Option<StatsLineup>,
     /// The champions usually holding the items, the one with the most first. With no items, the
     /// comp's main carry.
     pub carries: Vec<Carry>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct FitLineup {
-    pub level: u8,
-    /// Sorted.
-    pub unit_ids: Vec<String>,
-    pub count: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -133,85 +121,6 @@ pub struct Drop {
     pub id: String,
     /// The boards holding everything else.
     pub boards: u32,
-}
-
-/// Boards alike enough to compare: their final level, and their items two by two.
-const CELLS: usize = 13 * 7;
-pub(crate) fn cell(level: u8, items: usize) -> u8 {
-    level.min(12) * 7 + items.min(12) as u8 / 2
-}
-
-/// Boards and their placements added up, by [`cell`].
-#[derive(Clone)]
-pub(crate) struct Tally([(u32, u32); CELLS]);
-
-impl Default for Tally {
-    fn default() -> Self {
-        Self([(0, 0); CELLS])
-    }
-}
-
-/// A difference in average placement and its standard error.
-#[derive(Clone, Copy)]
-pub(crate) struct Delta {
-    mean: f64,
-    noise: f64,
-}
-
-impl Delta {
-    /// Moved towards none, the more so the noisier it is.
-    pub(crate) fn shrunk(self, spread: f64) -> f64 {
-        let spread = spread * spread;
-        self.mean * spread / (spread + self.noise * self.noise)
-    }
-}
-
-impl Tally {
-    pub(crate) fn add(&mut self, cell: u8, place: u8) {
-        let (n, sum) = &mut self.0[usize::from(cell)];
-        *n += 1;
-        *sum += u32::from(place);
-    }
-
-    /// (boards, placements added up) over every cell.
-    pub(crate) fn total(&self) -> (u32, u32) {
-        self.0
-            .iter()
-            .fold((0, 0), |(n, sum), l| (n + l.0, sum + l.1))
-    }
-
-    pub(crate) fn boards(&self) -> u32 {
-        self.total().0
-    }
-
-    /// These boards and those of `other`.
-    pub(crate) fn plus(&self, other: &Self) -> Self {
-        let mut both = self.clone();
-        for (a, b) in both.0.iter_mut().zip(&other.0) {
-            *a = (a.0 + b.0, a.1 + b.1);
-        }
-        both
-    }
-
-    /// These boards against the rest of `whole`, which contains them, each cell weighted by its
-    /// share of these. Cells with too few other boards are skipped; `None` when none compares.
-    pub(crate) fn against_rest(&self, whole: &Self) -> Option<Delta> {
-        let (mut boards, mut sum, mut variance) = (0.0, 0.0, 0.0);
-        for (&(n, places), &(all, all_places)) in self.0.iter().zip(&whole.0) {
-            let others = all - n;
-            if n == 0 || others < MIN_CONTROL {
-                continue;
-            }
-            let (n, others) = (f64::from(n), f64::from(others));
-            boards += n;
-            sum += f64::from(places) - n * f64::from(all_places - places) / others;
-            variance += n * n * (1.0 / n + 1.0 / others);
-        }
-        (boards > 0.0).then(|| Delta {
-            mean: sum / boards,
-            noise: (PLACEMENT_VARIANCE * variance).sqrt() / boards,
-        })
-    }
 }
 
 /// One way to use the components: what they make, and which are left.
@@ -269,7 +178,7 @@ struct Bits(Vec<(u8, u32)>);
 
 impl Bits {
     /// The bits of a set of items, new ones added as needed.
-    fn of_set(&mut self, set: &[u8]) -> Result<u64, LinkError> {
+    fn of_set(&mut self, set: &[u8]) -> Result<u64, TooMany> {
         let mut mask = 0;
         for (at, &item) in set.iter().enumerate() {
             let copy = set[..at].iter().filter(|&&i| i == item).count() as u32;
@@ -281,7 +190,7 @@ impl Bits {
                 }
             };
             if bit >= 64 {
-                return Err(LinkError::InvalidSelection);
+                return Err(TooMany);
             }
             mask |= 1 << bit;
         }
@@ -406,14 +315,7 @@ impl Ask {
                 let anywhere = self.anywhere.with[item].against_rest(&self.anywhere.all);
                 let prior = anywhere.map_or(0.0, |d| d.shrunk(ITEM_SPREAD));
                 let here = own.and_then(|own| with.against_rest(&own.all));
-                let delta = here.map_or(prior, |d| {
-                    prior
-                        + Delta {
-                            mean: d.mean - prior,
-                            ..d
-                        }
-                        .shrunk(COMP_SPREAD)
-                });
+                let delta = here.map_or(prior, |d| d.shrunk_towards(prior, COMP_SPREAD));
                 Some(NextItem {
                     item_id: boards.item_id(*item).to_owned(),
                     delta,
@@ -434,7 +336,7 @@ const NO_WAY: Way = [u8::MAX; MAX_HELD];
 #[derive(Default)]
 struct Usual {
     carries: Vec<(u8, Vec<u8>)>,
-    lineup: Option<FitLineup>,
+    lineup: Option<StatsLineup>,
 }
 
 /// Every way `copies` hold `items` (sorted), added to `found`: `way` has the holders of the first
@@ -495,11 +397,11 @@ fn without(items: &[u8], held: &[u8]) -> Option<Vec<u8>> {
 
 impl Boards {
     /// The strongest comps for what the player has, and what their carries build next.
-    pub fn explore(&self, held: &Holding, recipes: &[Recipe]) -> Result<Exploration, LinkError> {
+    pub fn explore(&self, held: &Holding, recipes: &[Recipe]) -> Result<Exploration, TooMany> {
         if held.items.len() + held.components.len() + held.units.len() > MAX_HELD
             || held.components.len() > MAX_COMPONENTS
         {
-            return Err(LinkError::InvalidSelection);
+            return Err(TooMany);
         }
         let cells: Vec<u8> = (0..self.len())
             .map(|b| cell(self.level(b), self.items_of(b).len()))
@@ -530,7 +432,7 @@ impl Boards {
         recipes: &[Recipe],
         cells: &[u8],
         whole: &[Tally],
-    ) -> Result<Matches, LinkError> {
+    ) -> Result<Matches, TooMany> {
         let mut bits = Bits::default();
         let mut sets = Vec::new();
         for craft in crafts(&held.components, recipes) {
@@ -614,7 +516,7 @@ impl Boards {
         recipes: &[Recipe],
         cells: &[u8],
         whole: &[Tally],
-    ) -> Result<Vec<Drop>, LinkError> {
+    ) -> Result<Vec<Drop>, TooMany> {
         let mut drops: Vec<(usize, Drop)> = Vec::new();
         type Part = fn(&mut Holding) -> &mut Vec<String>;
         let parts: [Part; 3] = [|h| &mut h.items, |h| &mut h.components, |h| &mut h.units];
@@ -790,45 +692,8 @@ impl Boards {
         }
     }
 
-    /// The whole board played most among `boards`, the higher level on a tie. Boards with two of a
-    /// unit are left out: the planner can't field them.
-    pub(crate) fn top_lineup(&self, boards: &[usize]) -> Option<FitLineup> {
-        let mut counts: HashMap<(u8, [u8; MAX_FIELDED]), u32> = HashMap::new();
-        for &b in boards
-            .iter()
-            .filter(|&&b| LINEUP_LEVELS.contains(&self.level(b)))
-        {
-            let on = self.units_of(b);
-            if on.is_empty() || on.len() > MAX_FIELDED {
-                continue;
-            }
-            // Past the last champion comes a number no champion has.
-            let mut units = [u8::MAX; MAX_FIELDED];
-            units[..on.len()].copy_from_slice(on);
-            units.sort_unstable();
-            if units[..on.len()].windows(2).all(|w| w[0] != w[1]) {
-                *counts.entry((self.level(b), units)).or_default() += 1;
-            }
-        }
-        let ((level, units), count) = counts
-            .into_iter()
-            .filter(|&(_, n)| n >= MIN_LINEUP)
-            .max_by(|(a, n), (b, m)| n.cmp(m).then_with(|| a.cmp(b)))?;
-        let mut unit_ids: Vec<_> = units
-            .iter()
-            .filter(|&&u| u != u8::MAX)
-            .map(|&u| self.unit_id(u).to_owned())
-            .collect();
-        unit_ids.sort_unstable();
-        Some(FitLineup {
-            level,
-            unit_ids,
-            count,
-        })
-    }
-
     /// By item number, whether it finishes a carry's build ([`Recipe::completed`]).
-    pub(crate) fn completed(&self, recipes: &[Recipe]) -> Vec<bool> {
+    pub(super) fn completed(&self, recipes: &[Recipe]) -> Vec<bool> {
         self.which_items(|id| recipes.iter().any(|r| r.completed && r.item == id))
     }
 }
@@ -878,72 +743,6 @@ mod tests {
 
     fn keys(e: &Exploration) -> Vec<&str> {
         e.comps.iter().map(|c| c.key.as_str()).collect()
-    }
-
-    /// `n` boards at a level with six items, all placed the same.
-    fn placed(n: usize, level: u8, place: u8) -> Tally {
-        let mut tally = Tally::default();
-        for _ in 0..n {
-            tally.add(cell(level, 6), place);
-        }
-        tally
-    }
-
-    /// The difference before it's shrunk.
-    fn mean(some: &Tally, others: &Tally) -> Option<f64> {
-        some.against_rest(&some.plus(others)).map(|d| d.mean)
-    }
-
-    #[test]
-    fn boards_compare_only_with_others_at_their_level_and_number_of_items() {
-        // Better boards, but only for being a level higher more often.
-        let some = placed(300, 9, 3).plus(&placed(100, 8, 5));
-        let others = placed(100, 9, 3).plus(&placed(300, 8, 5));
-        assert_eq!(mean(&some, &others), Some(0.0));
-        // One place better on three of four boards.
-        let others = placed(100, 9, 4).plus(&placed(300, 8, 5));
-        assert_eq!(mean(&some, &others), Some(-0.75));
-        // Nine boards are too few to compare with: only level 8 counts.
-        let others = placed(9, 9, 8).plus(&placed(10, 8, 4));
-        assert_eq!(mean(&some, &others), Some(1.0));
-        assert_eq!(mean(&some, &placed(300, 10, 8)), None);
-        // Items count two by two.
-        assert!(cell(9, 6) == cell(9, 7) && cell(9, 7) != cell(9, 8));
-    }
-
-    #[test]
-    fn a_difference_shrinks_by_its_noise_against_the_usual_spread() {
-        let shrunk = |n| {
-            let (some, others) = (placed(n, 9, 3), placed(n, 9, 4));
-            let delta = some.against_rest(&some.plus(&others)).unwrap();
-            delta.shrunk(0.5_f64.sqrt())
-        };
-        // Placements vary by 5.25, so 21 boards against 21 have a noise of the square root of 0.5.
-        assert!((shrunk(21) + 0.5).abs() < 1e-12);
-        // Four times the boards halve it.
-        assert!((shrunk(84) + 0.8).abs() < 1e-12);
-    }
-
-    #[test]
-    fn the_lineup_is_the_late_board_played_most_that_the_planner_can_field() {
-        let mut b = Boards::default();
-        let mut add = |n, level, units: &[&str]| {
-            let units: Vec<(&str, &[&str])> = units.iter().map(|&u| (u, &[][..])).collect();
-            b.add(n, "comp", level, &[4], &units);
-        };
-        add(9, 7, &["early"]);
-        add(9, 8, &["twin", "twin"]);
-        add(3, 8, &["z", "a"]);
-        add(3, 9, &["c", "b"]);
-        let all: Vec<usize> = (0..b.len()).collect();
-        let lineup = |boards: &[usize]| {
-            let lineup = b.top_lineup(boards)?;
-            Some((lineup.level, lineup.unit_ids.join(" "), lineup.count))
-        };
-        // The higher level on a tie.
-        assert_eq!(lineup(&all), Some((9, "b c".into(), 3)));
-        assert_eq!(lineup(&all[..21]), Some((8, "a z".into(), 3)));
-        assert_eq!(lineup(&all[..20]), None);
     }
 
     #[test]

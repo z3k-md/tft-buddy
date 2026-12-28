@@ -14,7 +14,7 @@ export const STATS_COMMANDS = {
   emblemSplit: 'stats_emblem_split',
 } as const;
 
-/** What the player says they have (crates/link/src/explorer.rs). Ids may repeat. */
+/** What the player says they have (crates/link/src/boards/explorer.rs). Ids may repeat. */
 export interface Holding {
   /** Finished items and emblems. */
   items: string[];
@@ -60,7 +60,7 @@ export interface Exploration {
   drops: { id: string; boards: number }[];
 }
 
-/** A comp opened up, and the player's picks (crates/link/src/comp.rs). */
+/** A comp opened up, and the player's picks (crates/link/src/boards/comp.rs). */
 export interface CompAsk {
   key: string;
   /** The board it starts from. */

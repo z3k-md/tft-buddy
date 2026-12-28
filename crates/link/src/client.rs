@@ -11,8 +11,6 @@ use ureq::config::ConfigBuilder;
 use ureq::http::{HeaderName, Response, StatusCode, Uri, header};
 use ureq::typestate::AgentScope;
 
-use crate::explorer::{MAX_COMPONENTS, MAX_HELD};
-
 /// TFT Buddy's own server: static files, published every six hours to a public bucket.
 /// `site/vercel.json` passes this address on to it, so the files can move without
 /// an app update.
@@ -28,12 +26,6 @@ const BOARD_FILE_TIMEOUT: Duration = Duration::from_secs(60);
 /// Shown to the player as it reads.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
-    #[error(
-        "Explorer takes at most {} picks, {} of them components.",
-        MAX_HELD,
-        MAX_COMPONENTS
-    )]
-    InvalidSelection,
     #[error(
         "{0:?} isn't a server URL; expected one like https://example.com or http://localhost:3000"
     )]
