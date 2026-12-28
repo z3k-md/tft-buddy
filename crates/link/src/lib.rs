@@ -1,10 +1,9 @@
 //! The link to a catalog server, and the payload types the app shares with one:
 //!
-//! - [`contract`]: the set pack's types, mirrored with serde so the JSON matches field for field;
 //! - [`Client`]: a blocking client for the set pack, the stats pack and the board files, with timeouts;
 //! - [`gamedata`]: the game's tooltip text (trait effects, roles, unlocks), trimmed from an
 //!   export of the client files;
-//! - [`SetPackCache`]: the set pack kept on disk and refreshed with `If-None-Match`, so the app
+//! - [`setpack`]: the set pack's types, and its [`SetPackCache`]: kept on disk and refreshed with `If-None-Match`, so the app
 //!   starts with ids even when the server is down;
 //! - [`stats`]: the stats pack (comps, item builds, emblems from ranked games), its cache, and
 //!   the ranking of a unit's builds;
@@ -21,7 +20,6 @@ pub mod boards;
 mod cache;
 pub mod client;
 pub mod comp;
-pub mod contract;
 pub mod explorer;
 pub mod files;
 pub mod gamedata;
@@ -31,8 +29,9 @@ pub mod stats;
 pub use boards::{BoardStore, Boards};
 pub use client::{Client, ClientConfig, DEFAULT_SERVER_URL, Fetched, LinkError};
 pub use comp::{CompAsk, CompView, EmblemSplit, Swap};
-pub use contract::*;
 pub use explorer::{Exploration, Holding, Recipe};
 pub use files::{read_json, write_atomic, write_json};
-pub use setpack::{CachedPack, SetPackCache};
+/// The name `buddy-planner` has for it.
+pub use setpack as contract;
+pub use setpack::*;
 pub use stats::{CachedStats, ExplorerFiles, StatsCache, StatsPack};

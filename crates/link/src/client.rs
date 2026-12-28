@@ -16,8 +16,8 @@ use ureq::config::ConfigBuilder;
 use ureq::http::{self, Method, StatusCode};
 use ureq::typestate::AgentScope;
 
-use crate::contract::{SCHEMA, SetPack};
 use crate::explorer::{MAX_COMPONENTS, MAX_HELD};
+use crate::setpack::{SCHEMA, SetPack};
 use crate::stats::{STATS_SCHEMA, StatsPack};
 
 /// TFT Buddy's own server: static files, published every six hours to a public bucket.
