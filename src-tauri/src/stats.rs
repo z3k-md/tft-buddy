@@ -445,10 +445,12 @@ pub async fn stats_emblem_split(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::collections::BTreeMap;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::Receiver;
 
     use buddy_link::StatsPack;
@@ -478,25 +480,33 @@ mod tests {
 
     /// A catalog server that sends the pack `answer` gives, or an error for `None`.
     fn server(answer: impl Fn() -> Option<StatsPack> + Send + 'static) -> ServerSettings {
+        serve(move |_| answer().map(|pack| serde_json::to_vec(&pack).unwrap()))
+    }
+
+    /// A catalog server that sends what `answer` gives for the path asked, or an error for `None`.
+    fn serve(answer: impl Fn(&str) -> Option<Vec<u8>> + Send + 'static) -> ServerSettings {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let server_url = format!("http://{}", listener.local_addr().unwrap());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let mut stream = stream.unwrap();
-                let request = BufReader::new(stream.try_clone().unwrap()).lines();
-                request
+                let request: Vec<String> = BufReader::new(stream.try_clone().unwrap())
+                    .lines()
                     .map_while(Result::ok)
                     .take_while(|line| !line.is_empty())
-                    .for_each(drop);
-                let (status, body) = match answer() {
-                    Some(pack) => ("200 OK", serde_json::to_string(&pack).unwrap()),
-                    None => ("500 Internal Server Error", String::new()),
+                    .collect();
+                // "GET /api/pack HTTP/1.1"
+                let path = request[0].split(' ').nth(1).unwrap();
+                let (status, body) = match answer(path) {
+                    Some(body) => ("200 OK", body),
+                    None => ("500 Internal Server Error", vec![]),
                 };
                 let _ = write!(
                     stream,
-                    "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
                     body.len()
                 );
+                let _ = stream.write_all(&body);
             }
         });
         ServerSettings { server_url }
@@ -545,6 +555,43 @@ mod tests {
 
     fn next(signals: &Receiver<()>) {
         signals.recv_timeout(Duration::from_secs(10)).unwrap();
+    }
+
+    /// A pack of this patch that names its own files of ranked boards.
+    fn pack_with_boards(patch: &str) -> StatsPack {
+        StatsPack {
+            explorer: Some(ExplorerFiles {
+                boards: vec![format!("boards-{patch}.bin")],
+                comps: format!("comps-{patch}.bin"),
+            }),
+            ..pack(SET, patch)
+        }
+    }
+
+    /// A file of ranked boards, or of their comps: `boards` boards with no units, on no known comp.
+    fn board_file(path: &str, boards: usize) -> Vec<u8> {
+        let (header, columns) = if path.contains("comps") {
+            (
+                format!(r#"{{"comps":[],"boards":{boards}}}"#),
+                vec![255; boards],
+            )
+        } else {
+            let header =
+                format!(r#"{{"units":[],"items":[],"boards":{boards},"copies":0,"held":0}}"#);
+            (header, vec![0; 2 * boards])
+        };
+        let length = (header.len() as u32).to_le_bytes();
+        [b"TFTB", &length[..], header.as_bytes(), &columns].concat()
+    }
+
+    /// How many ranked boards a question is asked of, or what the player is told.
+    fn asked_of(stats: &Stats) -> Result<usize, String> {
+        tauri::async_runtime::block_on(on_boards(stats, "test", Boards::len))
+    }
+
+    /// The name the UI knows the boards in use by.
+    fn boards_named(stats: &Stats) -> Option<String> {
+        stats.overview().pack?.explorer_boards
     }
 
     /// What the UI is sent, one of each status, as src/planner/stats.test.ts also reads it. The
@@ -636,6 +683,98 @@ mod tests {
         // Nor from the cache at the next start.
         let (stats, _changes) = start(&dir, &next_set);
         assert_eq!(shown(&stats).1, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn without_ranked_boards_the_player_is_told_why() {
+        let none = server(|| Some(pack(SET, "new")));
+        let dir = cache_dir("no-boards", None);
+        let (stats, changes) = start(&dir, &none);
+        next(&changes);
+        assert_eq!(
+            asked_of(&stats),
+            Err("This catalog server has no ranked boards.".into())
+        );
+        stats.settings_changed(
+            &none,
+            &ServerSettings {
+                server_url: "off".into(),
+            },
+        );
+        assert_eq!(
+            asked_of(&stats),
+            Err("This needs a catalog server with stats for this set.".into())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ranked_boards_answer_once_theyre_here_and_until_newer_ones_are() {
+        let (go, wait) = mpsc::channel::<()>();
+        let packs = Cell::new(0);
+        let settings = serve(move |path| {
+            if path == "/api/pack" {
+                packs.set(packs.get() + 1);
+                let pack = pack_with_boards(&packs.get().to_string());
+                return Some(serde_json::to_vec(&pack).unwrap());
+            }
+            if path.contains("/boards-") {
+                let _ = wait.recv();
+            }
+            Some(board_file(
+                path,
+                if path.contains("-1.bin") { 3 } else { 5 },
+            ))
+        });
+        let dir = cache_dir("boards", None);
+        let (stats, changes) = start(&dir, &settings);
+        next(&changes);
+        assert_eq!(shown(&stats).1.as_deref(), Some("1"));
+        let waiting = Err("The ranked boards are still downloading.".into());
+        assert_eq!((asked_of(&stats), boards_named(&stats)), (waiting, None));
+        go.send(()).unwrap();
+        next(&changes);
+        let first = (Ok(3), Some("comps-1.bin".into()));
+        assert_eq!((asked_of(&stats), boards_named(&stats)), first);
+
+        // The next pack names newer ones: the old ones answer while they download.
+        stats.wake.send(()).unwrap();
+        next(&changes);
+        assert_eq!(shown(&stats).1.as_deref(), Some("2"));
+        assert_eq!((asked_of(&stats), boards_named(&stats)), first);
+        go.send(()).unwrap();
+        next(&changes);
+        let newer = (Ok(5), Some("comps-2.bin".into()));
+        assert_eq!((asked_of(&stats), boards_named(&stats)), newer);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ranked_boards_that_cant_be_fetched_say_so_until_they_are() {
+        let up = Arc::new(AtomicBool::new(false));
+        let is_up = up.clone();
+        let settings = serve(move |path| match path {
+            "/api/pack" => Some(serde_json::to_vec(&pack_with_boards("1")).unwrap()),
+            _ => is_up.load(Ordering::SeqCst).then(|| board_file(path, 3)),
+        });
+        let dir = cache_dir("boards-failed", None);
+        let (stats, changes) = start(&dir, &settings);
+        next(&changes);
+        // The pack is asked for again only once the boards' failure is noted.
+        stats.wake.send(()).unwrap();
+        next(&changes);
+        let told = asked_of(&stats).unwrap_err();
+        assert!(
+            told.starts_with("Couldn't download the ranked boards: "),
+            "{told}"
+        );
+        up.store(true, Ordering::SeqCst);
+        stats.wake.send(()).unwrap();
+        while asked_of(&stats).is_err() {
+            next(&changes);
+        }
+        assert_eq!(asked_of(&stats), Ok(3));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
