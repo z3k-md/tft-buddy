@@ -38,8 +38,12 @@ export function inComponentOrder(items: readonly CatalogItem[]): CatalogItem[] {
     .sort((a, b) => componentRank(a.id) - componentRank(b.id) || a.name.localeCompare(b.name));
 }
 
-/** Holds one more item, a repeat included; with all three held it takes the last one's place. */
+/** It takes all three slots. */
+const THIEFS_GLOVES = 'DA_ThiefsGloves';
+
+/** Holds one more item, a repeat included; with no slot left it takes the last one's place. */
 export function holdItem(held: readonly string[], id: string): string[] {
+  if (id === THIEFS_GLOVES || held.includes(THIEFS_GLOVES)) return [id];
   return [...held.slice(0, MAX_HELD - 1), id];
 }
 

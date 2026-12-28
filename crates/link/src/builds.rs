@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use crate::boards::THIEFS_GLOVES;
 use crate::stats::{PLACEMENT_VARIANCE, StatsBuild, StatsPack};
 
 /// Rows on fewer copies than this say next to nothing: they come last, most played first.
@@ -40,7 +41,8 @@ pub struct Outcome {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BuildRow {
-    /// One item, or a whole build: the held items first, as held, then the rest.
+    /// One item, or a whole build: the held items first, as held, then the rest. Thief's Gloves are
+    /// a whole build alone.
     pub item_ids: Vec<String>,
     /// Copies that held it.
     pub count: u32,
@@ -75,13 +77,17 @@ impl Builds {
         let kept = &held[..held.len().min(2)];
 
         let mut among = Placements::default();
+        let mut all_held = Placements::default();
         let mut by_build: BTreeMap<Vec<u32>, Placements> = BTreeMap::new();
         let mut by_item: BTreeMap<Vec<u32>, Placements> = BTreeMap::new();
         for build in finished {
-            let Some(mut rest) = beyond(build, kept) else {
+            let Some(mut rest) = beyond(built(pack, build), kept) else {
                 continue;
             };
             among.add(build);
+            if beyond(&rest, &held[kept.len()..]).is_some() {
+                all_held.add(build);
+            }
             by_build
                 .entry([kept, &rest].concat())
                 .or_default()
@@ -93,8 +99,7 @@ impl Builds {
             }
         }
 
-        let holds_all = |b: &&StatsBuild| beyond(b, &held).is_some();
-        answer.held = Placements::of(finished.iter().filter(holds_all)).outcome();
+        answer.held = all_held.outcome();
         answer.items = rank(pack, by_item, among.average());
         answer.builds = rank(pack, by_build, among.average());
         let solid = answer.builds.iter().filter(|r| !r.thin).count();
@@ -109,10 +114,19 @@ fn numbers(pack: &StatsPack, ids: &[String]) -> Option<Vec<u32>> {
     ids.iter().map(number).collect()
 }
 
+/// The items of `build` that somebody built: Thief's Gloves made up the other two.
+fn built<'a>(pack: &StatsPack, build: &'a StatsBuild) -> &'a [u32] {
+    let is_gloves = |&i: &u32| THIEFS_GLOVES.contains(&pack.items[i as usize].as_str());
+    match build.items.iter().position(is_gloves) {
+        Some(at) => &build.items[at..=at],
+        None => &build.items,
+    }
+}
+
 /// What `build` holds beyond `held`; `None` when it lacks one of them. An item held twice needs two
 /// copies of it.
-fn beyond(build: &StatsBuild, held: &[u32]) -> Option<Vec<u32>> {
-    let mut rest = build.items.to_vec();
+fn beyond(build: &[u32], held: &[u32]) -> Option<Vec<u32>> {
+    let mut rest = build.to_vec();
     for h in held {
         rest.remove(rest.iter().position(|r| r == h)?);
     }
@@ -127,9 +141,9 @@ struct Placements {
 }
 
 impl Placements {
-    fn of<'a>(builds: impl IntoIterator<Item = &'a StatsBuild>) -> Self {
+    fn of(builds: &[StatsBuild]) -> Self {
         let mut all = Self::default();
-        builds.into_iter().for_each(|b| all.add(b));
+        builds.iter().for_each(|b| all.add(b));
         all
     }
 
@@ -309,6 +323,27 @@ mod tests {
         let solid_first = |solid: usize| [&every(200)[..solid], &every(40)[solid..]].concat();
         assert_eq!(listed(solid_first(2)), (6, 4));
         assert_eq!(listed(solid_first(10)), (10, 0));
+    }
+
+    #[test]
+    fn thiefs_gloves_are_a_whole_build_alone() {
+        let mut p = pack(vec![
+            [0, 1, 2, 200, 800],
+            [0, 1, 4, 150, 450],
+            [2, 3, 4, 150, 450],
+        ]);
+        p.items[4] = THIEFS_GLOVES[0].into();
+        let b = Builds::of(&p, "U", &[]);
+        assert_eq!(ids(&b.builds), [THIEFS_GLOVES[0], "ABC"]);
+        assert_eq!(b.builds[0].count, 300);
+        assert_eq!(
+            b.items.iter().map(|r| r.count).collect::<Vec<_>>(),
+            [300, 200, 200, 200]
+        );
+        // Nothing goes beside them, and what they made up was never built.
+        let b = Builds::of(&p, "U", &held(&[THIEFS_GLOVES[0]]));
+        assert_eq!((b.held.unwrap().count, b.items.len()), (300, 0));
+        assert_eq!(Builds::of(&p, "U", &held(&["D"])).held, None);
     }
 
     #[test]

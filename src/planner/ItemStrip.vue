@@ -235,7 +235,7 @@
           </div>
         </section>
       </div>
-      <p v-else-if="builds" class="hint">No ranked games with these yet.</p>
+      <p v-else-if="builds && !builds.held" class="hint">No ranked games with these yet.</p>
     </template>
   </div>
 </template>

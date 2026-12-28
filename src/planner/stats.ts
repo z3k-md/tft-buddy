@@ -51,8 +51,8 @@ export function rankRows<T extends { delta: number; count: number }>(rows: reado
   ];
 }
 
-/** The three items a champion does best with: the first of its ranked builds, unless even that one
- * is on too few boards to say. */
+/** The build a champion does best with: the first of its ranked ones, unless even that one is on
+ * too few boards to say. */
 export function preferredBuild(builds: Builds | null): BuildRow | null {
   const best = builds?.builds[0];
   return best && best.count >= MIN ? best : null;

@@ -21,6 +21,7 @@ pub use emblem_split::EmblemSplit;
 pub use explorer::{Exploration, Holding, TooMany};
 use file::{Columns, CompName};
 use items::ItemKind;
+pub(crate) use items::THIEFS_GLOVES;
 pub use items::{ItemRules, Recipe};
 use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;

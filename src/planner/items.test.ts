@@ -20,4 +20,6 @@ test('a click holds one more, the same item again included, and swaps the third 
   expect(holdItem(['A'], 'A')).toEqual(['A', 'A']);
   expect(holdItem(['A', 'A'], 'B')).toEqual(['A', 'A', 'B']);
   expect(holdItem(['A', 'A', 'B'], 'C')).toEqual(['A', 'A', 'C']);
+  expect(holdItem(['A', 'B'], 'DA_ThiefsGloves')).toEqual(['DA_ThiefsGloves']);
+  expect(holdItem(['DA_ThiefsGloves'], 'A')).toEqual(['A']);
 });

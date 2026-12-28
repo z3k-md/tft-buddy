@@ -19,7 +19,7 @@ fn a_real_pack_loses_nothing() {
 #[test]
 fn the_builds_fixture_is_what_builds_answers() {
     let p: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
-    let cases: [(&str, &[&str]); 7] = [
+    let cases: [(&str, &[&str]); 8] = [
         ("DA_Kayle19", &[]),
         ("DA_Kayle19", &["DA_GuinsoosRageblade"]),
         (
@@ -38,6 +38,7 @@ fn the_builds_fixture_is_what_builds_answers() {
                 "DA_JeweledGauntlet",
             ],
         ),
+        ("DA_Kayle19", &["DA_ThiefsGloves"]),
         ("DA_Jhin19", &[]),
         ("DA_Jhin19", &["DA_InfinityEdge"]),
     ];

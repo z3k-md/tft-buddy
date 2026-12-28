@@ -6,7 +6,7 @@ use super::numbers::ItemNo;
 /// A finished build.
 pub(super) const SLOTS: usize = 3;
 /// Each takes all of its holder's slots, and fills the other two with items nobody built.
-pub(super) const THIEFS_GLOVES: [&str; 2] = ["DA_ThiefsGloves", "DA_ThiefsGlovesRadiant"];
+pub(crate) const THIEFS_GLOVES: [&str; 2] = ["DA_ThiefsGloves", "DA_ThiefsGlovesRadiant"];
 
 /// The catalog's say on items: fixed while the app runs.
 #[derive(Debug, Clone, Default)]

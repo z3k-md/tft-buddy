@@ -62,7 +62,8 @@ test("Explorer's answers match statsTypes.ts", () => {
 test("Rust's ranked builds match statsTypes.ts", () => {
   const all = array(builds)(kept, 'stats_builds.json');
   for (const b of all) {
-    expect(b.builds.every((r) => r.item_ids.length === 3)).toBe(true);
+    const whole = (ids: string[]) => ids.length === 3 || ids.join() === 'DA_ThiefsGloves';
+    expect(b.builds.every((r) => whole(r.item_ids))).toBe(true);
     // Ranked rows come first.
     for (const rows of [b.builds, b.items]) {
       const firstThin = rows.findIndex((r) => r.thin);
