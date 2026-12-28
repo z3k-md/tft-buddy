@@ -45,7 +45,7 @@ use std::time::{Duration, Instant};
 
 use image::RgbaImage;
 
-use crate::band::{Band, level_at};
+use crate::band::{Band, level_at, luma};
 use crate::enlarge::level;
 use crate::hud::HudLock;
 pub use crate::hud::hud_offset;
@@ -208,12 +208,9 @@ impl Looks {
     }
 }
 
-pub struct ShopReader {
-    ocr: Box<dyn TextReader>,
-    /// Read trait lines too, or only names.
-    traits_on: bool,
-    /// Frame size the signatures belong to.
-    size: (u32, u32),
+/// What has been read of the shop on screen, all forgotten together.
+#[derive(Default)]
+struct Cached {
     /// The previous frame's letters.
     prev: Option<[Ink; SHOP_SLOTS]>,
     /// The letters the cached names were read from, and how their strips looked.
@@ -225,6 +222,93 @@ pub struct ShopReader {
     traits: [Traits; SHOP_SLOTS],
     /// Frame time of the last OCR pass in this shop.
     last_ocr: Option<Instant>,
+}
+
+impl Cached {
+    /// The names row is worth another read though no letters moved: a card looks different since
+    /// it was read, and its own read says otherwise. The row may have been read while the card
+    /// was still fading in. Not at once: the names stand meanwhile, and the marks mustn't wait
+    /// on this.
+    fn relit(&self, looks: &Looks) -> bool {
+        self.rereads < MAX_CHECKS
+            && self.read_from.as_ref().is_some_and(|(_, from)| {
+                (0..SHOP_SLOTS).any(|i| {
+                    let c = &self.checks[i];
+                    looks.occupied[i]
+                        && c.is_of(&looks.inks[i])
+                        && !agrees(&self.names[i], &c.text)
+                        && differs(&from[i], &looks.names[i])
+                })
+            })
+    }
+
+    /// The cards the names row read nothing on, not yet read alone.
+    fn unread(&self, looks: &Looks) -> Vec<usize> {
+        (0..SHOP_SLOTS)
+            .filter(|&i| {
+                looks.occupied[i]
+                    && self.names[i].is_empty()
+                    && !self.checks[i].is_of(&looks.inks[i])
+            })
+            .collect()
+    }
+
+    /// The cards to read alone on a still frame: every one not read alone yet, and on a `retry`
+    /// those whose two reads disagree, a few times.
+    fn checks_due(&self, looks: &Looks, retry: bool) -> Vec<usize> {
+        (0..SHOP_SLOTS)
+            .filter(|&i| {
+                let c = &self.checks[i];
+                looks.occupied[i]
+                    && (!c.is_of(&looks.inks[i])
+                        || (retry && c.tries < MAX_CHECKS && !agrees(&self.names[i], &c.text)))
+            })
+            .collect()
+    }
+
+    /// The trait lines are to be read on a still frame: a card's never were since it came, or on
+    /// a `retry` they changed or were read only once.
+    fn traits_due(&self, looks: &Looks, retry: bool) -> bool {
+        (0..SHOP_SLOTS).any(|i| {
+            let t = &self.traits[i];
+            match t.from {
+                Some((_, lines)) if t.is_of(&looks.inks[i]) => {
+                    retry
+                        && looks.occupied[i]
+                        && (differs(&lines, &looks.traits[i]) || t.reads < TRAIT_READS)
+                }
+                _ => true,
+            }
+        })
+    }
+
+    /// Puts what is known of the cards now shown into `cards`: what was read of a card that
+    /// has moved since is left out.
+    fn fill_cards(&self, looks: &Looks, cards: &mut [CardRead; SHOP_SLOTS]) {
+        for (i, card) in cards.iter_mut().enumerate() {
+            let check = Some(&self.checks[i]).filter(|c| c.is_of(&looks.inks[i]));
+            card.name = if self.names[i].is_empty() {
+                check.map(|c| c.text.clone()).unwrap_or_default()
+            } else {
+                self.names[i].clone()
+            };
+            card.confirmed = check.is_some_and(|c| agrees(&self.names[i], &c.text));
+            let t = &self.traits[i];
+            card.traits = t
+                .from
+                .filter(|(_, lines)| t.is_of(&looks.inks[i]) && !differs(lines, &looks.traits[i]))
+                .map(|_| t.lines.clone());
+        }
+    }
+}
+
+pub struct ShopReader {
+    ocr: Box<dyn TextReader>,
+    /// Read trait lines too, or only names.
+    traits_on: bool,
+    /// Frame size what's cached belongs to.
+    size: (u32, u32),
+    cached: Cached,
     /// Where the bottom HUD is, locked once found.
     hud: HudLock,
 }
@@ -235,13 +319,7 @@ impl ShopReader {
             ocr,
             traits_on: true,
             size: (0, 0),
-            prev: None,
-            read_from: None,
-            names: Default::default(),
-            rereads: 0,
-            checks: Default::default(),
-            traits: Default::default(),
-            last_ocr: None,
+            cached: Cached::default(),
             hud: HudLock::default(),
         }
     }
@@ -257,13 +335,7 @@ impl ShopReader {
     /// Drops every cached read: the next frame's names are read from scratch. The HUD's place
     /// stays, so a capture that restarts mid-game puts the marks back on the same pixel.
     pub fn reset(&mut self) {
-        self.prev = None;
-        self.read_from = None;
-        self.names = Default::default();
-        self.rereads = 0;
-        self.checks = Default::default();
-        self.traits = Default::default();
-        self.last_ocr = None;
+        self.cached = Cached::default();
     }
 
     /// Reads a whole frame.
@@ -353,6 +425,7 @@ impl ShopReader {
         };
         for (i, card) in out.cards.iter_mut().enumerate() {
             card.changed = self
+                .cached
                 .prev
                 .as_ref()
                 .is_none_or(|prev| redrawn(&prev[i], &looks.inks[i]));
@@ -363,28 +436,30 @@ impl ShopReader {
         let changed: [bool; SHOP_SLOTS] = std::array::from_fn(|i| {
             out.cards[i].changed
                 || self
+                    .cached
                     .read_from
                     .as_ref()
                     .is_none_or(|(from, _)| redrawn(&from[i], &looks.inks[i]))
         });
         let any_changed = changed.contains(&true);
         if any_changed {
-            self.rereads = 0;
+            self.cached.rereads = 0;
         }
         let quiet = self
+            .cached
             .last_ocr
             .map_or(Duration::ZERO, |at| now.saturating_duration_since(at));
-        let relit = quiet >= STILL && self.relit(&looks);
+        let relit = quiet >= STILL && self.cached.relit(&looks);
         if any_changed {
             on_change(changed);
         }
         if any_changed || relit {
-            self.rereads += u8::from(relit);
+            self.cached.rereads += u8::from(relit);
             self.read_names(img, &screen, &looks, &changed)?;
             out.ocr_ran = true;
         }
         // A card the row read nothing on is read alone at once: the marks want its name now.
-        let unread = self.unread(&looks);
+        let unread = self.cached.unread(&looks);
         let mut checked = !unread.is_empty();
         if checked {
             self.check(img, &screen, &unread, &looks.inks)?;
@@ -393,38 +468,21 @@ impl ShopReader {
         // then the trait lines.
         if !out.ocr_ran && !checked && quiet >= STILL {
             let retry = quiet >= RETRY;
-            let due = self.checks_due(&looks, retry);
+            let due = self.cached.checks_due(&looks, retry);
             if !due.is_empty() {
                 self.check(img, &screen, &due, &looks.inks)?;
                 checked = true;
-            } else if self.traits_due(&looks, retry) {
+            } else if self.traits_on && self.cached.traits_due(&looks, retry) {
                 self.read_traits(img, &screen, &looks)?;
                 out.traits_ran = true;
             }
         }
         if out.ocr_ran || checked || out.traits_ran {
-            self.last_ocr = Some(now);
+            self.cached.last_ocr = Some(now);
         }
-        self.fill_cards(&looks, &mut out.cards);
-        self.prev = Some(looks.inks);
+        self.cached.fill_cards(&looks, &mut out.cards);
+        self.cached.prev = Some(looks.inks);
         Ok(out)
-    }
-
-    /// The names row is worth another read though no letters moved: a card looks different since
-    /// it was read, and its own read says otherwise. The row may have been read while the card
-    /// was still fading in. Not at once: the names stand meanwhile, and the marks mustn't wait
-    /// on this.
-    fn relit(&self, looks: &Looks) -> bool {
-        self.rereads < MAX_CHECKS
-            && self.read_from.as_ref().is_some_and(|(_, from)| {
-                (0..SHOP_SLOTS).any(|i| {
-                    let c = &self.checks[i];
-                    looks.occupied[i]
-                        && c.is_of(&looks.inks[i])
-                        && !agrees(&self.names[i], &c.text)
-                        && differs(&from[i], &looks.names[i])
-                })
-            })
     }
 
     /// Reads the names row, in one OCR call.
@@ -437,7 +495,7 @@ impl ShopReader {
     ) -> Result<(), VisionError> {
         let _span = buddy_perf::span("shop.names");
         let lines = self.ocr_row(img, screen, row_of(layout::CARD_NAME))?;
-        for (i, slot) in self.names.iter_mut().enumerate() {
+        for (i, slot) in self.cached.names.iter_mut().enumerate() {
             let card = layout::shop_card(i);
             let name = text_in(
                 &lines,
@@ -449,49 +507,8 @@ impl ShopReader {
                 *slot = name;
             }
         }
-        self.read_from = Some((looks.inks, looks.names));
+        self.cached.read_from = Some((looks.inks, looks.names));
         Ok(())
-    }
-
-    /// The cards the names row read nothing on, not yet read alone.
-    fn unread(&self, looks: &Looks) -> Vec<usize> {
-        (0..SHOP_SLOTS)
-            .filter(|&i| {
-                looks.occupied[i]
-                    && self.names[i].is_empty()
-                    && !self.checks[i].is_of(&looks.inks[i])
-            })
-            .collect()
-    }
-
-    /// The cards to read alone on a still frame: every one not read alone yet, and on a `retry`
-    /// those whose two reads disagree, a few times.
-    fn checks_due(&self, looks: &Looks, retry: bool) -> Vec<usize> {
-        (0..SHOP_SLOTS)
-            .filter(|&i| {
-                let c = &self.checks[i];
-                looks.occupied[i]
-                    && (!c.is_of(&looks.inks[i])
-                        || (retry && c.tries < MAX_CHECKS && !agrees(&self.names[i], &c.text)))
-            })
-            .collect()
-    }
-
-    /// The trait lines are to be read on a still frame: a card's never were since it came, or on
-    /// a `retry` they changed or were read only once.
-    fn traits_due(&self, looks: &Looks, retry: bool) -> bool {
-        self.traits_on
-            && (0..SHOP_SLOTS).any(|i| {
-                let t = &self.traits[i];
-                match t.from {
-                    Some((_, lines)) if t.is_of(&looks.inks[i]) => {
-                        retry
-                            && looks.occupied[i]
-                            && (differs(&lines, &looks.traits[i]) || t.reads < TRAIT_READS)
-                    }
-                    _ => true,
-                }
-            })
     }
 
     /// Reads every card's trait lines, in one OCR call.
@@ -503,7 +520,7 @@ impl ShopReader {
     ) -> Result<(), VisionError> {
         let _span = buddy_perf::span("shop.traits");
         let lines = self.ocr_row(img, screen, row_of(layout::CARD_TRAITS))?;
-        for (i, t) in self.traits.iter_mut().enumerate() {
+        for (i, t) in self.cached.traits.iter_mut().enumerate() {
             let card = layout::shop_card(i);
             t.lines = lines_in(
                 &lines,
@@ -513,25 +530,6 @@ impl ShopReader {
             t.from = Some((looks.inks[i], looks.traits[i]));
         }
         Ok(())
-    }
-
-    /// Puts what is known of the cards now shown into `cards`: what was read of a card that
-    /// has moved since is left out.
-    fn fill_cards(&self, looks: &Looks, cards: &mut [CardRead; SHOP_SLOTS]) {
-        for (i, card) in cards.iter_mut().enumerate() {
-            let check = Some(&self.checks[i]).filter(|c| c.is_of(&looks.inks[i]));
-            card.name = if self.names[i].is_empty() {
-                check.map(|c| c.text.clone()).unwrap_or_default()
-            } else {
-                self.names[i].clone()
-            };
-            card.confirmed = check.is_some_and(|c| agrees(&self.names[i], &c.text));
-            let t = &self.traits[i];
-            card.traits = t
-                .from
-                .filter(|(_, lines)| t.is_of(&looks.inks[i]) && !differs(lines, &looks.traits[i]))
-                .map(|_| t.lines.clone());
-        }
     }
 
     /// The isolated read of each of `cards`' names, in one OCR call: each name strip cleaned up
@@ -553,32 +551,8 @@ impl ShopReader {
                     .map(|c| isolate(&c, scale))
             })
             .collect();
-        let width = strips
-            .iter()
-            .flatten()
-            .map(|s| s.width())
-            .max()
-            .unwrap_or(0);
         let mut texts = vec![String::new(); cards.len()];
-        if width > 0 {
-            let row_h = strips
-                .iter()
-                .flatten()
-                .map(|s| s.height())
-                .max()
-                .unwrap_or(0);
-            let pitch = row_h + CHECK_GAP;
-            let mut sheet = RgbaImage::from_pixel(
-                width + 2 * CHECK_GAP,
-                pitch * cards.len() as u32 + CHECK_GAP,
-                image::Rgba([255, 255, 255, 255]),
-            );
-            for (k, s) in strips.iter().enumerate() {
-                if let Some(s) = s {
-                    let y = CHECK_GAP + pitch * k as u32;
-                    image::imageops::overlay(&mut sheet, s, i64::from(CHECK_GAP), i64::from(y));
-                }
-            }
+        if let Some((sheet, pitch)) = stack(&strips) {
             let lines = self.ocr.read(&sheet)?;
             for (k, text) in texts.iter_mut().enumerate() {
                 let band = Bbox {
@@ -591,7 +565,7 @@ impl ShopReader {
             }
         }
         for (&i, text) in cards.iter().zip(texts) {
-            let c = &mut self.checks[i];
+            let c = &mut self.cached.checks[i];
             c.tries = reads_after(c.tries, c.is_of(&inks[i]));
             c.from = Some(inks[i]);
             c.text = text;
@@ -669,15 +643,32 @@ const CHECK_SCALE: f32 = 3.0;
 /// White space around each strip on the isolated read's sheet, px.
 const CHECK_GAP: u32 = 30;
 
+/// The strips one under another on white, [`CHECK_GAP`] apart and around, and how far each starts
+/// below the one before; a missing one leaves its place empty. `None` when all are missing.
+fn stack(strips: &[Option<RgbaImage>]) -> Option<(RgbaImage, u32)> {
+    let width = strips.iter().flatten().map(RgbaImage::width).max()?;
+    let pitch = strips.iter().flatten().map(RgbaImage::height).max()? + CHECK_GAP;
+    let mut sheet = RgbaImage::from_pixel(
+        width + 2 * CHECK_GAP,
+        pitch * strips.len() as u32 + CHECK_GAP,
+        image::Rgba([255, 255, 255, 255]),
+    );
+    for (k, strip) in (0u32..).zip(strips) {
+        if let Some(strip) = strip {
+            let y = CHECK_GAP + pitch * k;
+            image::imageops::overlay(&mut sheet, strip, i64::from(CHECK_GAP), i64::from(y));
+        }
+    }
+    Some((sheet, pitch))
+}
+
 /// A name strip cleaned up for the isolated read: its light, unsaturated text black on white
 /// and the rest white, rows mostly lit dropped (the plate's edges), enlarged by `scale` without
 /// blurring.
 fn isolate(crop: &RgbaImage, scale: f32) -> RgbaImage {
     let (w, h) = crop.dimensions();
-    let luma =
-        |p: &image::Rgba<u8>| 0.299 * p.0[0] as f32 + 0.587 * p.0[1] as f32 + 0.114 * p.0[2] as f32;
     // Text is the brightest grey on the plate; a dimmed screen dims it too.
-    let mut lumas: Vec<f32> = crop.pixels().map(luma).collect();
+    let mut lumas: Vec<f32> = crop.pixels().map(|p| luma(&p.0)).collect();
     lumas.sort_by(f32::total_cmp);
     let top = lumas.get(lumas.len() * 99 / 100).copied().unwrap_or(0.0);
     let floor = (top - 60.0).clamp(100.0, 170.0);
