@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 
 use super::super::Boards;
-use super::super::items::SLOTS;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::MAX_HELD;
 use crate::stats::StatsLineup;
@@ -27,7 +26,7 @@ const NOBODY: Way = [UnitNo::NONE; MAX_HELD];
 
 impl Boards {
     /// Who holds what on the most of `boards`, and the lineup played most when they do. With no
-    /// items, the champion most often holding three.
+    /// items, the champion most often with a finished build.
     pub(super) fn usual(&self, boards: &[BoardNo], items: &[ItemNo]) -> Usual {
         let mut played: BTreeMap<Way, Vec<BoardNo>> = BTreeMap::new();
         for &b in boards {
@@ -64,9 +63,9 @@ impl Boards {
         }
     }
 
-    /// Each champion with three items, as the one of a way.
+    /// Each champion with a finished build, as the one of a way.
     fn finished_by(&self, b: BoardNo) -> Vec<Way> {
-        let full = self.copies_of(b).filter(|(_, on)| on.len() == SLOTS);
+        let full = self.copies_of(b).filter(|(_, on)| self.finished(on));
         each_once(full.map(|(unit, _)| with(NOBODY, 0, unit)).collect())
     }
 

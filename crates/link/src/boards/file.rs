@@ -3,13 +3,15 @@
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+use super::items::THIEFS_GLOVES;
 use super::numbers::{CompNo, ItemNo, UnitNo};
 
 /// In the comps column: a board on no known comp.
 const NO_COMP: u8 = 255;
 
 /// The files' boards one after the other, in flat columns. A board's unit copies, and all their
-/// items, are runs that follow the last board's.
+/// items, are runs that follow the last board's. Thief's Gloves stand alone on their holder, without
+/// the items they made up.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Columns {
     /// Ids by number.
@@ -84,20 +86,29 @@ impl Columns {
         let units = renumber(&mut self.units, header.units, units)?;
         let items = renumber(&mut self.items, header.items, items)?;
 
-        let (mut copy, mut item) = (0, 0);
-        let (unit_base, item_base) = (self.unit.len(), self.item.len());
+        let is_gloves: Vec<bool> = self
+            .items
+            .iter()
+            .map(|id| THIEFS_GLOVES.contains(&id.as_str()))
+            .collect();
+        let mut copies = units.into_iter().zip(copies);
+        let mut items = &items[..];
         for (&result, &count) in results.iter().zip(counts) {
             self.place.push((result & 7) + 1);
             self.level.push(result >> 3);
-            let end = copy + usize::from(count);
-            item += sum(&copies[copy..end], |c| c >> 4);
-            copy = end;
-            self.unit_end.push(offset(unit_base + copy)?);
-            self.item_end.push(offset(item_base + item)?);
+            for (unit, copy) in copies.by_ref().take(usize::from(count)) {
+                let (mut on, after) = items.split_at(usize::from(copy >> 4));
+                items = after;
+                if let Some(at) = on.iter().position(|&i| is_gloves[usize::from(i)]) {
+                    on = &on[at..=at];
+                }
+                self.unit.push(UnitNo(unit));
+                self.held.push(on.len() as u8);
+                self.item.extend(on.iter().map(|&i| ItemNo(i)));
+            }
+            self.unit_end.push(offset(self.unit.len())?);
+            self.item_end.push(offset(self.item.len())?);
         }
-        self.unit.extend(units.into_iter().map(UnitNo));
-        self.held.extend(copies.iter().map(|c| c >> 4));
-        self.item.extend(items.into_iter().map(ItemNo));
         Ok(())
     }
 
@@ -204,6 +215,21 @@ mod tests {
                 (3, 9, true, "Jinx Bow, Zed".into())
             ]
         );
+    }
+
+    #[test]
+    fn thiefs_gloves_stand_alone_whichever_slot_they_are_in() {
+        for gloves in THIEFS_GLOVES {
+            let header = format!(
+                r#"{{"units":["Vi","Jinx"],"items":["Bow","{gloves}"],"boards":1,"copies":2,"held":4}}"#
+            );
+            let mut columns = Columns::default();
+            let board = [2 | 9 << 3, 2, 0, 1, 1 | 3 << 4, 1 | 1 << 4, 0, 1, 0, 0];
+            columns.push_file(&file(&header, &board)).unwrap();
+            assert_eq!(columns.held, [1, 1]);
+            assert_eq!(columns.item, [ItemNo(1), ItemNo(0)]);
+            assert_eq!(columns.item_end, [2]);
+        }
     }
 
     #[test]

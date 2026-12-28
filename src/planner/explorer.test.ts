@@ -82,6 +82,8 @@ test("a card tells what is to be made from what is held, and a leftover's items"
   expect(row.items.map((i) => i.make)).toEqual([false, true]);
   expect(row.slot).toBe(3);
   expect(row.next[0].started).toBe(true);
+  const carries = [{ unit_id: unit, item_ids: [IE.id], next: [] }];
+  expect(carryRows(index, comp({ carries }), [])[0].slot).toBeNull();
 });
 
 test('carries share the room for next items evenly', () => {

@@ -14,8 +14,8 @@ const SPREAD: f64 = 0.2;
 /// The best build is one of this many most played: among hundreds, the best by its numbers is a
 /// lucky one.
 const BUILDS: usize = 10;
-/// Items a champion holds on average for the board to show a build on it.
-const MIN_HELD: f64 = 1.0;
+/// Slots a champion fills on average for the board to show a build on it.
+const MIN_FILLED: f64 = 1.0;
 /// A component is listed when a board uses this many.
 const MIN_COMPONENTS: f64 = 0.5;
 
@@ -67,7 +67,8 @@ impl Builds {
 #[derive(Default)]
 struct Held {
     copies: u32,
-    items: u32,
+    /// Slots filled on them.
+    filled: u32,
     whole: Builds,
     /// The other two items beside the picked emblem.
     beside: Builds,
@@ -75,7 +76,7 @@ struct Held {
 
 impl Held {
     fn build(&self) -> Vec<ItemNo> {
-        if f64::from(self.items) < MIN_HELD * f64::from(self.copies) {
+        if f64::from(self.filled) < MIN_FILLED * f64::from(self.copies) {
             return Vec::new();
         }
         let most = || {
@@ -126,11 +127,12 @@ impl Boards {
                     continue;
                 };
                 held.copies += 1;
-                held.items += items.len() as u32;
-                let Some(build) = self.finished(items) else {
+                if !self.finished(items) {
+                    held.filled += items.len() as u32;
                     continue;
-                };
-                let mut build = build.to_vec();
+                }
+                held.filled += SLOTS as u32;
+                let mut build = items.to_vec();
                 build.sort_unstable();
                 let worn = worn.filter(|w| w.by == unit);
                 let builds = match worn.and_then(|w| build.iter().position(|&i| i == w.emblem)) {
@@ -152,10 +154,8 @@ impl Boards {
     pub(super) fn components(&self, pool: &[&Game]) -> Vec<ComponentUse> {
         let mut made = [0u32; 256];
         for g in pool {
-            for (_, items) in self.copies_of(g.board) {
-                for i in self.built(items) {
-                    made[usize::from(i.0)] += 1;
-                }
+            for i in self.items_of(g.board) {
+                made[usize::from(i.0)] += 1;
             }
         }
         let mut used: BTreeMap<&str, u32> = BTreeMap::new();

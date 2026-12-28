@@ -27,7 +27,7 @@ pub fn rules() -> ItemRules {
             recipe("gauntlet", "glove", "rod"),
             recipe("gunblade", "rod", "sword"),
             recipe("whisper", "bow", "glove"),
-            recipe(THIEFS_GLOVES, "glove", "glove"),
+            recipe(THIEFS_GLOVES[0], "glove", "glove"),
             recipe("jazz", "spatula", "sword"),
         ],
         emblems: strings(&["jazz", "rock"]),

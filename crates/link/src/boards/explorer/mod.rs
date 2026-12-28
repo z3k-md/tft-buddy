@@ -109,7 +109,7 @@ pub struct CompFit {
 pub struct Carry {
     pub unit_id: String,
     pub item_ids: Vec<String>,
-    /// What finishes its build, best first; none once it holds three.
+    /// What finishes its build, best first; none once it's finished.
     pub next: Vec<NextItem>,
 }
 
@@ -305,6 +305,7 @@ fn each<T: Sync, R: Send>(of: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::items::THIEFS_GLOVES;
     use super::super::testing::{Sample, strings};
     use super::*;
 
@@ -446,6 +447,26 @@ mod tests {
             .explore(&holding(&["blade", "edge", "whisper"], &[]))
             .unwrap();
         assert!(e.comps[0].carries[0].next.is_empty());
+    }
+
+    #[test]
+    fn thiefs_gloves_finish_a_build_alone() {
+        let mut b = Sample::default();
+        let [gloves, _] = THIEFS_GLOVES;
+        add(&mut b, 300, "comp", &[4], &[("a", &[gloves])]);
+        let e = b.boards().explore(&holding(&[gloves], &[])).unwrap();
+        assert!(e.comps[0].carries[0].next.is_empty());
+        // They are what to build with nothing held, and never a second item.
+        let e = b.boards().explore(&Holding::default()).unwrap();
+        assert_eq!(e.comps[0].carries[0].next[0].item_id, gloves);
+        add(&mut b, 300, "comp", &[4], &[("a", &["blade"])]);
+        let e = b.boards().explore(&holding(&["blade"], &[])).unwrap();
+        assert!(e.comps[0].carries[0].next.is_empty());
+        // Of two champions with one item each, the one whose build it more often is comes first.
+        add(&mut b, 200, "two", &[4], &[("z", &["edge"]), ("y", &[gloves])]);
+        let e = b.boards().explore(&holding(&["edge", gloves], &[]));
+        let carries = &e.unwrap().comps[0].carries;
+        assert_eq!([&carries[0].unit_id, &carries[1].unit_id], ["y", "z"]);
     }
 
     #[test]

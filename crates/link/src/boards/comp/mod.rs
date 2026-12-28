@@ -343,11 +343,18 @@ mod tests {
     }
 
     #[test]
-    fn components_count_what_was_built_not_what_thiefs_gloves_made_up() {
+    fn thiefs_gloves_are_a_whole_build_of_two_components() {
+        let mut b = Sample::default();
+        // Held by few, but they fill every slot of the ones who do.
+        let few: Fielded = &[("carry", &[]), ("thief", &THIEFS_GLOVES[..1])];
+        add(&mut b, 40, &[4], few);
+        add(&mut b, 60, &[4], &[("carry", &[]), ("thief", &[])]);
+        let v = open(&b, &["carry", "thief"], CompAsk::default());
+        assert!(board(&v).ends_with("thief: DA_ThiefsGloves"));
+
         let mut b = Sample::default();
         add(&mut b, 50, &[4], &[("carry", FULL)]);
-        let gloves = &[THIEFS_GLOVES, "blade", "slayer"];
-        add(&mut b, 50, &[4], &[("carry", gloves)]);
+        add(&mut b, 50, &[4], &[("carry", &THIEFS_GLOVES[..1])]);
         let v = open(&b, &["carry"], CompAsk::default());
         let used: Vec<_> = v
             .components

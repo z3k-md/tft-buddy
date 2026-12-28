@@ -80,8 +80,8 @@ export function carryRows(index: CatalogIndex, comp: ExploreComp, held: readonly
       have.set(id, left - 1);
       return { id, make: left <= 0 };
     }),
-    /** The number of the item it builds next; null once it has all three. */
-    slot: c.item_ids.length < 3 ? c.item_ids.length + 1 : null,
+    /** The number of the item it builds next; null when there's none. */
+    slot: c.next.length ? c.item_ids.length + 1 : null,
     next: c.next.slice(0, shown[i]).map((n) => ({
       ...n,
       /** A leftover component is half of it. */

@@ -73,7 +73,7 @@ impl NextItems {
             asks[at].in_comp.insert(comp, Builds::default());
         }
         for b in boards.all() {
-            for (unit, on) in boards.copies_of(b).filter(|(_, on)| on.len() == SLOTS) {
+            for (unit, on) in boards.copies_of(b).filter(|(_, on)| boards.finished(on)) {
                 for ask in &mut asks[usize::from(unit.0)] {
                     let Some(others) = without(on, &ask.items) else {
                         continue;
