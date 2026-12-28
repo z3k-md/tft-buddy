@@ -86,7 +86,7 @@
     addBonus: (id) => actions.adjustEmblem(id, true),
     openPlan,
     addComp: addMetaComp,
-    read: explorer.read,
+    read: (line) => (pack.value ? explorer.read(line) : null),
     explore,
     notify: (words) => toast(words, 'info'),
   });

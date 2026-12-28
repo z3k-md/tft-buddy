@@ -1,9 +1,9 @@
 // The planner's search: the query and the pinned trait that narrows it, what they find (search.ts,
 // then the saved plans and meta comps that match, as the Comps library finds them), and the cursor
-// ↑/↓ move through all of it. Enter looks the cursor's unit up in Explorer (or the emblem after
-// "@", or whatever else the query is there: an item, a trait at a breakpoint), and Ctrl+Enter adds
-// it to the board; a query naming two variants ("akali") does neither until the cursor picks one.
-// On a comp, both open it, but Enter first looks up what the query is in Explorer ("kayle ie").
+// ↑/↓ move through all of it. Enter adds the cursor's unit to the board (or one emblem after "@"),
+// and Ctrl+Enter looks it up in Explorer, or whatever else the query is there: an item, a trait at a
+// breakpoint, several at once ("kayle ie"). A query naming two variants ("akali") does neither until
+// the cursor picks one. On a comp, Enter opens it.
 import { computed, ref, watch, type Ref } from 'vue';
 import { plural } from './messages';
 import { Rank, type Searcher } from './search';
@@ -175,7 +175,8 @@ export function useSearch(opts: SearchOptions) {
     return !cursorMoved.value && units[0]?.base_name === variants ? variants : null;
   });
 
-  /** What Enter looks up in Explorer, with its name; null when it does something else. */
+  /** What Ctrl+Enter looks up in Explorer, with its name. Enter does too when nothing found can be
+   * added. */
   const lookup = computed<{ terms: Term[]; name: string } | null>(() => {
     const idx = index.value;
     const { mode, units, named, traits } = results.value;
@@ -188,7 +189,6 @@ export function useSearch(opts: SearchOptions) {
       const emblem = idx.emblems.find((e) => e.trait.id === traits[cursor.value]?.id);
       return emblem ? called([itemTerm(idx, emblem.item.id)]) : null;
     }
-    // A comp's row opens it, once the cursor was moved there.
     const unit = units[cursor.value];
     if (!cursorMoved.value && !named) {
       const terms = opts.read(query.value);
@@ -220,15 +220,16 @@ export function useSearch(opts: SearchOptions) {
     if (undecided.value) opts.notify(`Two ${undecided.value}s: ↓ to pick one`);
     return !!undecided.value;
   }
-  /** Ctrl+Enter: what it adds ends the search. */
+  /** Enter: what it adds ends the search. */
   function add() {
-    if (addAtCursor()) query.value = '';
+    if (!resultCount.value) commit();
+    else if (addAtCursor()) query.value = '';
   }
-  /** Ctrl+Shift+Enter: the search stays, so more of what it found can follow. */
+  /** Shift+Enter: the search stays, so more of what it found can follow. */
   function addMore() {
     addAtCursor();
   }
-  /** Enter. */
+  /** Ctrl+Enter. */
   function commit() {
     const found = lookup.value;
     if (found) {
@@ -236,7 +237,7 @@ export function useSearch(opts: SearchOptions) {
       opts.explore(found.terms);
     } else if (!asksWhich()) openComp(cursor.value - results.value.units.length);
   }
-  /** Shift+Enter: everything the text matches. */
+  /** Ctrl+Shift+Enter: everything the text matches. */
   function commitAll() {
     const text = query.value.trim().replace(/^@/, '');
     if (!text) return;

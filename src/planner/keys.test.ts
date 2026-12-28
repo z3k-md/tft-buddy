@@ -36,20 +36,25 @@ describe('keyAction', () => {
     expect(press('ArrowDown', searching, true)).toBe('down');
   });
 
-  test('Enter looks things up and Ctrl+Enter adds them, on every screen', () => {
-    for (const at of [board, searching, comps, explorer]) {
-      expect(press('Enter', at)).toBe('choose');
-      expect(press('shift+Enter', at)).toBe('chooseAll');
-      expect(press('ctrl+Enter', at)).toBe('add');
-      expect(press('cmd+Enter', at)).toBe('add');
-      expect(press('ctrl+shift+Enter', at)).toBe('addMore');
+  test('Enter is for the screen that is up, and Ctrl+Enter for the other', () => {
+    for (const at of [board, searching]) {
+      expect(press('Enter', at)).toBe('add');
+      expect(press('shift+Enter', at)).toBe('addMore');
+      expect(press('ctrl+Enter', at)).toBe('choose');
+      expect(press('cmd+Enter', at)).toBe('choose');
+      expect(press('ctrl+shift+Enter', at)).toBe('chooseAll');
     }
+    expect(press('Enter', explorer)).toBe('choose');
+    expect(press('shift+Enter', explorer)).toBe('chooseAll');
+    expect(press('ctrl+Enter', explorer)).toBe('add');
+    expect(press('Enter', comps)).toBe('choose');
   });
 
-  test('without ranked boards there is no Explorer to open, and Enter adds', () => {
+  test('without ranked boards there is no Explorer to open, and every Enter adds', () => {
     const offline = { ...searching, canExplore: false };
     expect(press('ctrl+e', offline)).toBeNull();
     expect(press('Enter', offline)).toBe('add');
+    expect(press('ctrl+Enter', offline)).toBe('add');
     expect(press('shift+Enter', offline)).toBe('addMore');
   });
 

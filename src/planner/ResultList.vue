@@ -47,9 +47,9 @@
     /** A one-line note over the results (the trait filter, a cost filter, Akali). */
     note: string | null;
     byTrait: ReadonlyMap<string, TraitTally>;
-    /** Enter looks things up in Explorer, and Ctrl+Enter adds them. */
+    /** Ctrl+Enter looks things up in Explorer. */
     canExplore: boolean;
-    /** What Enter looks up. */
+    /** What Ctrl+Enter looks up. */
     lookup: { terms: Term[]; name: string } | null;
   }>();
   const emit = defineEmits<{
@@ -180,13 +180,11 @@
     if (!props.canExplore || props.mode === 'roster') return null;
     const unit = props.units.at(props.cursor);
     const onComp = !unit && compCount.value > 0;
-    if (!props.lookup) return onComp ? { enter: 'open' } : null;
-    const { name } = props.lookup;
-    let ctrl: string | undefined;
-    if (unit) ctrl = unit.name === name ? 'add' : `add ${unit.name}`;
-    else if (onComp) ctrl = 'open comp';
-    else if (props.traits.length) ctrl = 'add';
-    return { enter: `search ${name}`, ctrl };
+    if (!props.lookup) return onComp ? { enter: 'open comp' } : null;
+    const search = `search ${props.lookup.name}`;
+    if (unit) return { enter: `add ${unit.name}`, ctrl: search };
+    if (onComp) return { enter: 'open comp', ctrl: search };
+    return props.traits.length ? { enter: 'add', ctrl: search } : { enter: search };
   });
 
   const { more, measure } = useMoreBelow(list);

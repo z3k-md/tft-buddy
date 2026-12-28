@@ -1,4 +1,5 @@
-// The planner's keys: what a press does on the screen that's up. PlannerView does it.
+// The planner's keys: what a press does on the screen that's up. PlannerView does it. Enter is for
+// that screen: it adds to the board, or to Explorer's terms. Ctrl+Enter is for the other one.
 export type View = 'board' | 'comps' | 'explorer';
 
 export type KeyAction =
@@ -48,7 +49,6 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | null {
     if (key === 'e' && at.canExplore) return once('explorer');
     if (key === 's') return e.shiftKey ? 'saveAs' : 'nothing';
     if (key === 'z' && at.view === 'board') return 'undo';
-    if (e.key === 'Enter') return once(e.shiftKey ? 'addMore' : 'add');
   }
   switch (e.key) {
     case 'ArrowUp':
@@ -62,10 +62,13 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | null {
     case 'Tab':
       if (!at.lists) return null;
       return e.shiftKey ? 'previousList' : 'nextList';
-    case 'Enter':
+    case 'Enter': {
       // Without stats there's nothing to look up.
-      if (at.view === 'board' && !at.canExplore) return once(e.shiftKey ? 'addMore' : 'add');
+      const across = (e.ctrlKey || e.metaKey) && at.canExplore;
+      const adds = (at.view === 'board') !== across;
+      if (adds) return once(e.shiftKey ? 'addMore' : 'add');
       return once(e.shiftKey ? 'chooseAll' : 'choose');
+    }
     case 'Backspace':
       // Holding it to clear the search mustn't go on into the board, or Explorer's terms.
       return at.typed || e.repeat || at.view === 'comps' ? null : 'erase';

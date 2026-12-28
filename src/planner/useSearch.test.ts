@@ -95,7 +95,7 @@ describe('useSearch', () => {
     expect(s.cursorMoved.value).toBe(false);
   });
 
-  test('with a trait pinned that one Akali has, she is the one Ctrl+Enter adds', async () => {
+  test('with a trait pinned that one Akali has, she is the one Enter adds', async () => {
     const { s, added, notes, type } = setup();
     s.pinned.value = index.traits.find((t) => t.name === 'K/DA')!.id;
     await type('akali');
@@ -126,7 +126,7 @@ describe('useSearch', () => {
     expect(added).toEqual([picked.id]);
   });
 
-  test('Ctrl+Enter adds and clears the query; with Shift it keeps it', async () => {
+  test('Enter adds and clears the query; Shift+Enter keeps it', async () => {
     const { s, added, type } = setup();
     await type('jinx');
     const jinx = s.results.value.units[0];
@@ -139,7 +139,7 @@ describe('useSearch', () => {
     expect(s.query.value).toBe('');
   });
 
-  test('Enter looks a champion up at the star it is played at, and clears the query', async () => {
+  test('Ctrl+Enter looks a champion up at the star it is played at, and clears the query', async () => {
     const { s, added, explored, type } = setup();
     await type('jinx');
     expect(s.lookup.value?.name).toBe('Jinx');
@@ -149,7 +149,7 @@ describe('useSearch', () => {
     expect(s.query.value).toBe('');
   });
 
-  test('Enter looks up what else a query names, and a row the cursor was moved to', async () => {
+  test('Ctrl+Enter looks up what else a query names, and a row the cursor was moved to', async () => {
     const { s, type } = setup();
     const name = async (q: string) => {
       await type(q);
@@ -174,7 +174,20 @@ describe('useSearch', () => {
     expect(await name('')).toBeUndefined();
   });
 
-  test('Shift+Enter looks up everything the text matches', async () => {
+  test('Enter looks up what cannot go on the board, when nothing else was found', async () => {
+    const { s, added, explored, type } = setup();
+    await type('infinity edge');
+    s.add();
+    expect(explored).toEqual([[{ kind: 'item', id: expect.any(String) }]]);
+    expect(s.query.value).toBe('');
+    await type('zzzz');
+    s.add();
+    expect(added).toEqual([]);
+    expect(explored).toHaveLength(1);
+    expect(s.query.value).toBe('zzzz');
+  });
+
+  test('Ctrl+Shift+Enter looks up everything the text matches', async () => {
     const { s, explored, type } = setup();
     s.commitAll();
     await type(' ja ');
@@ -195,7 +208,7 @@ describe('useSearch', () => {
     expect(s.query.value).toBe('ja');
   });
 
-  test('"@" searches emblem traits, and click and Ctrl+Enter each add one copy', async () => {
+  test('"@" searches emblem traits, and click and Enter each add one copy', async () => {
     const { s, added, bonus, type } = setup();
     await type('@prodigy');
     expect(s.bonusMode.value).toBe(true);
@@ -282,7 +295,7 @@ describe('useSearch', () => {
     const { s, opened, type } = setup();
     await type('reroll');
     expect(s.results.value.units).toEqual([]);
-    s.commit();
+    s.add();
     expect(opened).toEqual(['kayle']);
   });
 
