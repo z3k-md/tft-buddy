@@ -46,7 +46,7 @@
   import { errorText } from '../errors';
   import { useSubscriptions } from '../lifecycle';
   import type { StatsComp } from './statsTypes';
-  import type { EditError, Hex, RosterGroup } from './types';
+  import type { EditError, Hex } from './types';
   import { MAX_NAME_CHARS } from './types';
   import { preloadImages, useIcons } from '../art';
   import { useStorageNotice, useToast } from './notices';
@@ -272,26 +272,6 @@
     pinnedTrait.value = pinnedTrait.value === id ? null : id;
     if (pinnedTrait.value) tab.value = 'units';
     emblemStatsId.value = null;
-  }
-
-  const GROUP_KEY = 'buddy.planner.group';
-  const savedGroup = ref<RosterGroup>(
-    (['cost', 'origin', 'class', 'trait', 'name'] as const).find(
-      (g) => g === localStorage.getItem(GROUP_KEY)
-    ) ?? 'cost'
-  );
-  /** The grouping shown: Trait stands for Origin when the catalog tells origins from classes,
-   * and Origin or Class for Trait when it doesn't. */
-  const group = computed<RosterGroup>(() => {
-    const g = savedGroup.value;
-    const kinds = index.value?.hasKinds ?? false;
-    if (kinds && g === 'trait') return 'origin';
-    if (!kinds && (g === 'origin' || g === 'class')) return 'trait';
-    return g;
-  });
-  function setGroup(g: RosterGroup) {
-    savedGroup.value = g;
-    localStorage.setItem(GROUP_KEY, g);
   }
 
   const byTrait = computed(() => new Map(tallies.value.map((t) => [t.trait.id, t])));
@@ -785,14 +765,12 @@
           :in-plan="inPlan"
           :plan-id="state.active.id"
           :note="results.note"
-          :group="group"
           :by-trait="byTrait"
           @remove-emblem="(id) => adjustBonus(id, false)"
           @pick="pick"
           @add-unit="addUnit"
           @drop-unit="dropUnit"
           @remove-unit="removeUnit"
-          @group="setGroup"
           @hover="hover"
         />
         <div v-else-if="shownTab === 'emblems'" class="browser-body scroll">

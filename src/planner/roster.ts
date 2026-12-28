@@ -1,4 +1,5 @@
 // The roster in its groups (ResultList.vue): by cost, by origin, class or trait, or A–Z.
+import { computed, ref } from 'vue';
 import { byCostThenName, type CatalogIndex } from './catalog';
 import type { TraitTally } from './tally';
 import type { CatalogTrait, CatalogUnit, RosterGroup } from './types';
@@ -16,6 +17,28 @@ export interface Section {
 type Tallies = ReadonlyMap<string, TraitTally>;
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+const GROUP_KEY = 'buddy.planner.group';
+const GROUPS: readonly RosterGroup[] = ['cost', 'origin', 'class', 'trait', 'name'];
+
+/** The grouping to show for the one chosen: Trait stands for Origin when the catalog tells origins
+ * from classes, and Origin or Class for Trait when it doesn't. */
+export function groupFor(chosen: RosterGroup, hasKinds: boolean): RosterGroup {
+  if (hasKinds) return chosen === 'trait' ? 'origin' : chosen;
+  return chosen === 'origin' || chosen === 'class' ? 'trait' : chosen;
+}
+
+/** The grouping the player chose last, kept for the next time. */
+export function useRosterGroup(index: () => CatalogIndex) {
+  const chosen = ref(GROUPS.find((g) => g === localStorage.getItem(GROUP_KEY)) ?? 'cost');
+  return computed<RosterGroup>({
+    get: () => groupFor(chosen.value, index().hasKinds),
+    set(group) {
+      chosen.value = group;
+      localStorage.setItem(GROUP_KEY, group);
+    },
+  });
+}
 
 /** Trait group order: the plan's traits first (most units first), then the rest by name. */
 export function traitOrder(index: CatalogIndex, byTrait: Tallies): string[] {

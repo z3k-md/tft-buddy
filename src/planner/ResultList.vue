@@ -20,7 +20,7 @@
   import { MAX_COPIES } from './types';
   import { useIcons } from '../art';
   import { plural } from './messages';
-  import { reached, rosterSections, sharedNames, traitOrder } from './roster';
+  import { reached, rosterSections, sharedNames, traitOrder, useRosterGroup } from './roster';
   import { rosterDrag } from './rosterDrag';
   import { tips, type TipTarget } from './tips';
   import { useMoreBelow } from './useMoreBelow';
@@ -38,13 +38,11 @@
     /** The lit row, counted through the units (or traits), then the comps. */
     cursor: number;
     /** How many copies of each unit the plan has. */
-    inPlan: Map<string, number>;
+    inPlan: ReadonlyMap<string, number>;
     /** The active plan: a new one re-sorts the trait groups. */
     planId: string;
     /** A one-line note over the results (the trait filter, a cost filter, Akali). */
     note: string | null;
-    /** How the roster is grouped. */
-    group: RosterGroup;
     byTrait: ReadonlyMap<string, TraitTally>;
   }>();
   const emit = defineEmits<{
@@ -55,9 +53,9 @@
     removeUnit: [id: string];
     removeEmblem: [traitId: string];
     hover: [i: number];
-    group: [group: RosterGroup];
   }>();
 
+  const group = useRosterGroup(() => props.index);
   /** The groupings on offer: Origin and Class when the catalog tells them apart, else Trait. */
   const groups = computed<[RosterGroup, string][]>(() =>
     props.index.hasKinds
@@ -79,12 +77,12 @@
    * champions in. */
   const order = ref<string[]>([]);
   watch(
-    () => [props.group, props.planId, props.mode === 'roster'] as const,
+    () => [group.value, props.planId, props.mode === 'roster'] as const,
     () => (order.value = traitOrder(props.index, props.byTrait)),
     { immediate: true }
   );
   const sections = computed(() =>
-    rosterSections(props.index, props.units, props.group, props.byTrait, order.value)
+    rosterSections(props.index, props.units, group.value, props.byTrait, order.value)
   );
   const twins = computed(() => sharedNames(props.index.units));
 
@@ -171,7 +169,7 @@
 
   const { more, measure } = useMoreBelow(list);
   watch(
-    () => [props.units, props.traits, props.comps, props.mode, props.group],
+    () => [props.units, props.traits, props.comps, props.mode, group.value],
     () => void nextTick(measure)
   );
 
@@ -227,7 +225,7 @@
             role="tab"
             :class="{ on: group === g }"
             :aria-selected="group === g"
-            @click="emit('group', g)"
+            @click="group = g"
           >
             {{ label }}
           </button>

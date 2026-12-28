@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { reached, rosterSections, sharedNames, traitOrder } from './roster';
+import { groupFor, reached, rosterSections, sharedNames, traitOrder } from './roster';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import { tallyTraits } from './tally';
 import type { RosterGroup } from './types';
@@ -20,6 +20,12 @@ const sections = (group: RosterGroup, units = index.units, byTrait = none) =>
   rosterSections(index, units, group, byTrait, traitOrder(index, byTrait));
 const names = (units: readonly { name: string }[]) => units.map((u) => u.name);
 const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b));
+
+test('a grouping the catalog can’t show gives way to the nearest one it can', () => {
+  const all: RosterGroup[] = ['cost', 'origin', 'class', 'trait', 'name'];
+  expect(all.map((g) => groupFor(g, true))).toEqual(['cost', 'origin', 'class', 'origin', 'name']);
+  expect(all.map((g) => groupFor(g, false))).toEqual(['cost', 'trait', 'trait', 'trait', 'name']);
+});
 
 describe('rosterSections', () => {
   test('A–Z is one unnamed section', () => {
