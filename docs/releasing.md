@@ -19,6 +19,10 @@ Each update installs by the rules of the version it replaces, so a change to the
 
 The Windows installer has no code signature, so SmartScreen warns on the first download.
 
+## Uninstalling
+
+The uninstaller keeps settings and boards unless its box is ticked. Ticked, it deletes only the files the app writes, listed by name in `src-tauri/nsis/hooks.nsh`: add any new one there. Tauri's own version deletes the app's data folders whole, a dev build's recordings with them, so it stays off. `src-tauri/nsis/English.nsh` is Tauri's text file with that box reworded: compare it with Tauri's when updating the CLI.
+
 ## Site
 
 `site` deploys on Vercel: `main` to https://tftbuddy.zee.md and `develop` to https://tftbuddy-develop.zee.md. `python -m http.server -d site/public` serves it locally.

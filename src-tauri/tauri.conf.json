@@ -45,7 +45,12 @@
     "shortDescription": "The team planner over TFT",
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "customLanguageFiles": {
+          "English": "nsis/English.nsh"
+        },
+        "installerHooks": "nsis/hooks.nsh"
       }
     }
   },
