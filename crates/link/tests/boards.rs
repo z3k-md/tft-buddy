@@ -37,7 +37,7 @@ fn reply(name: &str) -> Reply {
 }
 
 fn fixture_boards() -> Boards {
-    BoardStore::new(fixture_path("contract/boards"))
+    BoardStore::new(fixture_path("contract/boards"), rules())
         .load(&expected().explorer)
         .unwrap()
 }
@@ -57,9 +57,9 @@ fn holding(terms: &[&str]) -> Holding {
     held
 }
 
-fn recipes() -> Vec<Recipe> {
+fn rules() -> ItemRules {
     let parts = ["Iron", "Wood", "Silk"];
-    ["Sword", "Bow", "Rod"]
+    let recipes = ["Sword", "Bow", "Rod"]
         .iter()
         .enumerate()
         .map(|(at, item)| Recipe {
@@ -67,7 +67,11 @@ fn recipes() -> Vec<Recipe> {
             components: [parts[at].into(), parts[(at + 1) % 3].into()],
             completed: true,
         })
-        .collect()
+        .collect();
+    ItemRules {
+        recipes,
+        emblems: vec!["Jazz_Emblem".into()],
+    }
 }
 
 #[test]
@@ -76,7 +80,7 @@ fn the_boards_hold_what_the_server_says() {
     assert!(boards.len() > 1000);
     for Selection { terms, answer } in expected().selections {
         let terms: Vec<&str> = terms.iter().map(String::as_str).collect();
-        let ours = boards.explore(&holding(&terms), &recipes()).unwrap();
+        let ours = boards.explore(&holding(&terms)).unwrap();
         assert_eq!(ours.boards, answer["overall"]["games"], "{terms:?}");
         for comp in &ours.comps {
             let theirs = answer["comps"].as_array().unwrap();
@@ -89,7 +93,7 @@ fn the_boards_hold_what_the_server_says() {
 #[test]
 fn a_selection_holds_at_most_twelve_things_and_eight_components() {
     let boards = fixture_boards();
-    let ask = |terms: Vec<&str>| boards.explore(&holding(&terms), &recipes());
+    let ask = |terms: Vec<&str>| boards.explore(&holding(&terms));
     assert!(ask(vec!["unit:A1"; 12]).is_ok());
     assert_eq!(ask(vec!["unit:A1"; 13]), Err(TooMany));
     assert!(ask(vec!["part:Iron"; 8]).is_ok());
@@ -114,7 +118,7 @@ fn the_explorer_fixture_is_what_explorer_answers() {
     ];
     let now: Vec<_> = cases
         .iter()
-        .map(|terms| boards.explore(&holding(terms), &recipes()).unwrap())
+        .map(|terms| boards.explore(&holding(terms)).unwrap())
         .collect();
     assert!(!now[1].comps[0].crafted.is_empty() && !now[3].drops.is_empty());
     kept("explorer.json", &now);
@@ -125,8 +129,7 @@ fn the_explorer_fixture_is_what_explorer_answers() {
 #[test]
 fn the_comp_fixtures_are_what_the_boards_answer() {
     let boards = fixture_boards();
-    let emblems = ["Jazz_Emblem".to_owned()];
-    let comp = &boards.explore(&holding(&[]), &recipes()).unwrap().comps[0];
+    let comp = &boards.explore(&holding(&[])).unwrap().comps[0];
     let open = |emblem: Option<&str>, adds: Vec<String>| {
         let ask = CompAsk {
             key: comp.key.clone(),
@@ -135,7 +138,7 @@ fn the_comp_fixtures_are_what_the_boards_answer() {
             adds,
             ..CompAsk::default()
         };
-        boards.open_comp(&ask, &recipes(), &emblems).unwrap()
+        boards.open_comp(&ask).unwrap()
     };
     let plain = open(None, vec![]);
     assert!(!plain.emblems.is_empty() && !plain.components.is_empty());
@@ -148,14 +151,14 @@ fn the_comp_fixtures_are_what_the_boards_answer() {
         "comp_views.json",
         &vec![open(Some("Jazz_Emblem"), next), plain],
     );
-    kept("emblem_split.json", &boards.emblem_split(&emblems));
+    kept("emblem_split.json", &boards.emblem_split());
 }
 
 #[test]
 fn a_sync_fetches_only_new_files_and_drops_old_ones() {
     let files = expected().explorer;
     let dir = temp_dir("boards-sync");
-    let store = BoardStore::new(&dir);
+    let store = BoardStore::new(&dir, rules());
     assert!(store.load(&files).is_none());
     // Two files are here already, one of them no longer listed.
     std::fs::write(dir.join(&files.boards[0]), bytes(&files.boards[0])).unwrap();
@@ -179,7 +182,7 @@ fn a_dropped_connection_is_tried_once_more() {
     let names: Vec<_> = files.boards.iter().chain([&files.comps]).collect();
     let mut replies = vec![Reply::Hang(Duration::ZERO)];
     replies.extend(names.iter().map(|name| reply(name)));
-    let store = BoardStore::new(temp_dir("boards-dropped"));
+    let store = BoardStore::new(temp_dir("boards-dropped"), rules());
     let boards = store.sync(&Fake::start(replies).client(), &files).unwrap();
     assert_eq!(boards.len(), fixture_boards().len());
 
@@ -187,7 +190,7 @@ fn a_dropped_connection_is_tried_once_more() {
         Reply::Hang(Duration::ZERO),
         Reply::Hang(Duration::ZERO),
     ]);
-    let store = BoardStore::new(temp_dir("boards-dropped-twice"));
+    let store = BoardStore::new(temp_dir("boards-dropped-twice"), rules());
     assert!(matches!(
         store.sync(&dropped.client(), &files),
         Err(LinkError::Unreachable { .. })
@@ -198,7 +201,7 @@ fn a_dropped_connection_is_tried_once_more() {
 fn a_failed_or_damaged_download_keeps_what_was_there() {
     let files = expected().explorer;
     let dir = temp_dir("boards-damaged");
-    let store = BoardStore::new(&dir);
+    let store = BoardStore::new(&dir, rules());
     std::fs::write(dir.join("boards-0-old.bin"), b"old").unwrap();
     let cut = bytes(&files.boards[1]);
     let fake = Fake::start(vec![
@@ -227,7 +230,7 @@ fn a_name_that_would_leave_the_folder_is_refused() {
         comps: "comps-1.bin".into(),
     };
     let client = Client::new(&closed_port_url()).unwrap();
-    let store = BoardStore::new(temp_dir("boards-names"));
+    let store = BoardStore::new(temp_dir("boards-names"), rules());
     assert!(matches!(
         store.sync(&client, &files),
         Err(LinkError::Decode(_))

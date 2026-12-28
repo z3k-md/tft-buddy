@@ -15,15 +15,14 @@ use std::time::Duration;
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, Client, CompAsk, CompView, EmblemSplit, Exploration,
-    ExplorerFiles, Holding, LinkError, Recipe, StatsPack,
+    ExplorerFiles, Holding, ItemRules, LinkError, Recipe, StatsPack,
 };
 use buddy_planner::Catalog;
-use buddy_planner::catalog::ItemKind;
+use buddy_planner::catalog::{CatalogItem, ItemKind};
 use serde::Serialize;
 use tauri::State;
 
 use crate::locks::lock;
-use crate::planner::Planner;
 use crate::settings::ServerSettings;
 use crate::threads;
 
@@ -113,15 +112,15 @@ impl Stats {
     pub fn start(
         on_change: impl Fn() + Send + Sync + 'static,
         cache_dir: &Path,
-        catalog_set: u32,
+        catalog: &Catalog,
         settings: &ServerSettings,
     ) -> Arc<Self> {
         let (wake, woken) = mpsc::channel();
         let stats = Arc::new(Self {
             on_change: Box::new(on_change),
             cache: Cache::new(cache_dir),
-            store: BoardStore::new(cache_dir.join(BoardStore::DIR)),
-            catalog_set,
+            store: BoardStore::new(cache_dir.join(BoardStore::DIR), item_rules(catalog)),
+            catalog_set: catalog.set,
             inner: Mutex::new(Inner {
                 status: StatsStatus::Off,
                 client: None,
@@ -365,21 +364,20 @@ pub fn stats_builds(
     stats.builds(&unit_id, &holding)
 }
 
-/// What the catalog's items are made from, for Explorer.
-fn recipes(catalog: &Catalog) -> Vec<Recipe> {
-    let recipe = |i: &buddy_planner::catalog::CatalogItem| {
+/// What the ranked boards' items are.
+fn item_rules(catalog: &Catalog) -> ItemRules {
+    let recipe = |i: &CatalogItem| {
         Some(Recipe {
             item: i.id.clone(),
             components: i.components.clone()?,
             completed: i.kind == ItemKind::Completed,
         })
     };
-    catalog.items.iter().filter_map(recipe).collect()
-}
-
-fn emblems(catalog: &Catalog) -> Vec<String> {
     let emblems = catalog.items.iter().filter(|i| i.kind == ItemKind::Emblem);
-    emblems.map(|i| i.id.clone()).collect()
+    ItemRules {
+        recipes: catalog.items.iter().filter_map(recipe).collect(),
+        emblems: emblems.map(|i| i.id.clone()).collect(),
+    }
 }
 
 /// `ask` of the ranked boards. Tens of milliseconds over every board: off the threads that keep
@@ -403,12 +401,10 @@ async fn on_boards<R: Send + 'static>(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn stats_explore(
     stats: State<'_, Arc<Stats>>,
-    planner: State<'_, Arc<Planner>>,
     holding: Holding,
 ) -> Result<Exploration, String> {
-    let recipes = recipes(planner.catalog());
     on_boards(&stats, "stats.explore", move |boards| {
-        boards.explore(&holding, &recipes)
+        boards.explore(&holding)
     })
     .await?
     .map_err(|e| e.to_string())
@@ -419,12 +415,10 @@ pub async fn stats_explore(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn stats_open_comp(
     stats: State<'_, Arc<Stats>>,
-    planner: State<'_, Arc<Planner>>,
     ask: CompAsk,
 ) -> Result<CompView, String> {
-    let (recipes, emblems) = (recipes(planner.catalog()), emblems(planner.catalog()));
     on_boards(&stats, "stats.open_comp", move |boards| {
-        boards.open_comp(&ask, &recipes, &emblems)
+        boards.open_comp(&ask)
     })
     .await?
     .ok_or_else(|| "The ranked boards don't have this comp yet.".into())
@@ -432,15 +426,8 @@ pub async fn stats_open_comp(
 
 /// Every comp's numbers with an emblem on the board, and without.
 #[tauri::command(rename_all = "snake_case")]
-pub async fn stats_emblem_split(
-    stats: State<'_, Arc<Stats>>,
-    planner: State<'_, Arc<Planner>>,
-) -> Result<Vec<EmblemSplit>, String> {
-    let emblems = emblems(planner.catalog());
-    on_boards(&stats, "stats.emblem_split", move |boards| {
-        boards.emblem_split(&emblems)
-    })
-    .await
+pub async fn stats_emblem_split(stats: State<'_, Arc<Stats>>) -> Result<Vec<EmblemSplit>, String> {
+    on_boards(&stats, "stats.emblem_split", Boards::emblem_split).await
 }
 
 #[cfg(test)]
@@ -546,7 +533,9 @@ mod tests {
         let on_change = move || {
             let _ = tx.send(());
         };
-        let stats = Stats::start(on_change, dir, SET, settings);
+        let mut catalog = Catalog::bundled();
+        catalog.set = SET;
+        let stats = Stats::start(on_change, dir, &catalog, settings);
         next(&changes);
         (stats, changes)
     }

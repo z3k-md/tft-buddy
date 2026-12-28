@@ -22,7 +22,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let ids: Vec<String> = args.collect();
     let (_, boards, items) = common::load(&folder)?;
-    let recipes = common::recipes(&items);
     let answer = |ids: &[String]| -> Result<(), Box<dyn std::error::Error>> {
         let mut held = Holding::default();
         for id in ids {
@@ -34,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         let started = Instant::now();
-        let answer = boards.explore(&held, &recipes)?;
+        let answer = boards.explore(&held)?;
         eprintln!("{} boards in {:?}", answer.boards, started.elapsed());
         println!("{}", serde_json::to_string(&answer)?);
         Ok(())

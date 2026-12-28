@@ -11,7 +11,8 @@ pub mod setpack;
 pub mod stats;
 
 pub use boards::{
-    BoardStore, Boards, CompAsk, CompView, EmblemSplit, Exploration, Holding, Recipe, Swap, TooMany,
+    BoardStore, Boards, CompAsk, CompView, EmblemSplit, Exploration, Holding, ItemRules, Recipe,
+    Swap, TooMany,
 };
 pub use builds::Builds;
 pub use cache::{Cache, Cached};

@@ -4,7 +4,7 @@
 //! picks among those come back as the board they make ([`Boards::open_comp`]).
 //!
 //! Every delta compares the comp's own boards, at the same final level and number of items
-//! ([`cell`]), and is shrunk by its noise. An emblem is compared with boards without any, a swap
+//! ([`super::tally::Cell`]), and is shrunk by its noise. An emblem is compared with boards without any, a swap
 //! with the board it changes, and a champion who joins with the others who do.
 
 use std::cmp::Reverse;
@@ -12,10 +12,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::Boards;
-use super::explorer::{Recipe, SLOTS};
-use super::lineup::MAX_FIELDED;
-use super::tally::{Tally, cell};
+use super::items::SLOTS;
+use super::numbers::{BoardNo, ItemNo, UnitNo};
+use super::tally::{Finish, Tally};
+use super::units::Units;
+use super::{Boards, Comp};
 use crate::stats::StatsLineup;
 
 /// How far a build, or an emblem or a champion, usually moves a comp's placement (a standard
@@ -46,8 +47,6 @@ const MIN_HELD: f64 = 1.0;
 const LARGEST_TEAM: usize = 10;
 /// A component is listed when a board uses this many.
 const MIN_COMPONENTS: f64 = 0.5;
-/// It fills its holder's other slots with items nobody built.
-const THIEFS_GLOVES: &str = "DA_ThiefsGloves";
 
 /// A comp and what the player picked to change its board.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -161,63 +160,16 @@ pub struct CompSlice {
     pub lineup: Option<StatsLineup>,
 }
 
-/// A set of champions.
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-struct Units([u64; 4]);
-
-impl Units {
-    fn of(units: &[u8]) -> Self {
-        let mut set = Self::default();
-        for &u in units {
-            set.0[usize::from(u >> 6)] |= 1 << (u & 63);
-        }
-        set
-    }
-
-    fn without(self, other: Self) -> Self {
-        Self(std::array::from_fn(|i| self.0[i] & !other.0[i]))
-    }
-
-    fn holds(self, all: Self) -> bool {
-        all.without(self) == Self::default()
-    }
-
-    /// The only one in it.
-    fn single(self) -> Option<u8> {
-        let mut units = self.iter();
-        units.next().filter(|_| units.next().is_none())
-    }
-
-    fn iter(self) -> impl Iterator<Item = u8> {
-        (0..=u8::MAX).filter(move |u| self.0[usize::from(u >> 6)] >> (u & 63) & 1 == 1)
-    }
-}
-
 /// One of the comp's boards.
 struct Game {
-    board: usize,
-    cell: u8,
-    place: u8,
+    board: BoardNo,
+    finish: Finish,
     /// Champions on it, copies too.
     size: usize,
     units: Units,
     /// No champion twice.
     distinct: bool,
     emblem: bool,
-}
-
-fn tally<'a>(games: impl IntoIterator<Item = &'a Game>) -> Tally {
-    let mut all = Tally::default();
-    for g in games {
-        all.add(g.cell, g.place);
-    }
-    all
-}
-
-/// `with` against `rest`, which holds none of its boards.
-fn against(with: &Tally, rest: &Tally) -> Option<f64> {
-    with.against_rest(&with.plus(rest))
-        .map(|d| d.shrunk(VARIANT_SPREAD))
 }
 
 /// Best first, what can't be compared last.
@@ -251,16 +203,16 @@ fn listed<K: Copy + PartialEq + Ord>(
 #[derive(Default)]
 struct Builds {
     all: Tally,
-    each: BTreeMap<Vec<u8>, Tally>,
+    each: BTreeMap<Vec<ItemNo>, Tally>,
 }
 
 impl Builds {
-    fn add(&mut self, items: Vec<u8>, cell: u8, place: u8) {
-        self.all.add(cell, place);
-        self.each.entry(items).or_default().add(cell, place);
+    fn add(&mut self, items: Vec<ItemNo>, finish: Finish) {
+        self.all.add(finish);
+        self.each.entry(items).or_default().add(finish);
     }
 
-    fn best(&self) -> Option<Vec<u8>> {
+    fn best(&self) -> Option<Vec<ItemNo>> {
         let mut played: Vec<_> = self
             .each
             .iter()
@@ -276,7 +228,7 @@ impl Builds {
     }
 
     /// How the builds with an item did against those without it.
-    fn worth(&self, item: u8) -> f64 {
+    fn worth(&self, item: ItemNo) -> f64 {
         let with = self.each.iter().filter(|(items, _)| items.contains(&item));
         with.fold(Tally::default(), |sum, (_, t)| sum.plus(t))
             .against_rest(&self.all)
@@ -296,7 +248,7 @@ struct Held {
 }
 
 impl Held {
-    fn build(&self) -> Vec<u8> {
+    fn build(&self) -> Vec<ItemNo> {
         if f64::from(self.items) < MIN_HELD * f64::from(self.copies) {
             return Vec::new();
         }
@@ -309,7 +261,7 @@ impl Held {
 
     /// The build with the picked emblem in one slot: the best two beside it, else the best two of
     /// the build without it.
-    fn build_beside(&self) -> Vec<u8> {
+    fn build_beside(&self) -> Vec<ItemNo> {
         self.beside.best().unwrap_or_else(|| {
             let mut items = self.build();
             // Thief's Gloves leaves no slot.
@@ -325,21 +277,20 @@ impl Held {
 
 impl Boards {
     /// The comp's numbers with an emblem on the board and without, for every comp.
-    pub fn emblem_split(&self, emblems: &[String]) -> Vec<EmblemSplit> {
-        let emblem = self.among(emblems);
-        let mut sides = vec![[Vec::new(), Vec::new()]; self.comps().len()];
-        for b in 0..self.len() {
-            if let Some(comp) = self.comp(b) {
-                sides[usize::from(comp)][usize::from(self.holds_any(b, &emblem))].push(b);
-            }
-        }
-        let slice = |boards: &[usize]| {
+    pub fn emblem_split(&self) -> Vec<EmblemSplit> {
+        let slice = |boards: &[BoardNo]| {
             let count = boards.len() as u32;
             let share = |most: u8| {
-                let placed = boards.iter().filter(|&&b| self.place(b) <= most).count();
+                let placed = boards
+                    .iter()
+                    .filter(|&&b| self.finish(b).place <= most)
+                    .count();
                 placed as f64 / f64::from(count)
             };
-            let places: u32 = boards.iter().map(|&b| u32::from(self.place(b))).sum();
+            let places: u32 = boards
+                .iter()
+                .map(|&b| u32::from(self.finish(b).place))
+                .sum();
             (count >= MIN_BOARDS).then(|| CompSlice {
                 count,
                 avg_place: f64::from(places) / f64::from(count),
@@ -348,36 +299,28 @@ impl Boards {
                 lineup: self.top_lineup(boards),
             })
         };
-        self.comps()
-            .iter()
-            .zip(&sides)
-            .map(|(comp, [without, with])| EmblemSplit {
-                key: comp.key.clone(),
-                with: slice(with),
-                without: slice(without),
-            })
-            .collect()
+        let split = |comp: &Comp| {
+            let (with, without): (Vec<_>, Vec<_>) =
+                comp.boards.iter().partition(|&&b| self.has_emblem(b));
+            EmblemSplit {
+                key: comp.name.key.clone(),
+                with: slice(&with),
+                without: slice(&without),
+            }
+        };
+        self.comps.iter().map(split).collect()
     }
 
     /// The comp with the player's picks. `None` when these boards don't know the comp, or the board
     /// it starts from. A pick they don't know changes nothing.
-    pub fn open_comp(
-        &self,
-        ask: &CompAsk,
-        recipes: &[Recipe],
-        emblems: &[String],
-    ) -> Option<CompView> {
-        let comp = self.comps().iter().position(|c| c.key == ask.key)? as u8;
-        let unit = |id: &String| self.unit_at(id);
-        let base: Vec<u8> = ask.lineup.iter().map(unit).collect::<Option<_>>()?;
-        if base.is_empty() || base.len() > MAX_FIELDED {
+    pub fn open_comp(&self, ask: &CompAsk) -> Option<CompView> {
+        let comp = self.comps.iter().find(|c| c.name.key == ask.key)?;
+        let unit = |id: &String| self.unit(id);
+        let base: Vec<UnitNo> = ask.lineup.iter().map(unit).collect::<Option<_>>()?;
+        if base.is_empty() {
             return None;
         }
-        let is_emblem = self.among(emblems);
-        let games: Vec<Game> = (0..self.len())
-            .filter(|&b| self.comp(b) == Some(comp))
-            .map(|b| self.game(b, &is_emblem))
-            .collect();
+        let games: Vec<Game> = comp.boards.iter().map(|&b| self.game(b)).collect();
         let pool: Vec<&Game> = games
             .iter()
             .filter(|g| ask.with_emblem.is_none_or(|with| g.emblem == with))
@@ -385,8 +328,8 @@ impl Boards {
         let emblem = ask
             .emblem
             .as_ref()
-            .and_then(|id| self.item_at(id))
-            .filter(|&i| is_emblem[usize::from(i)]);
+            .and_then(|id| self.item(id))
+            .filter(|&i| self.kind(i).emblem);
         let swap = ask
             .swap
             .as_ref()
@@ -402,7 +345,7 @@ impl Boards {
         } else if let Some(e) = emblem {
             board = self.rearranged(&pool, e, &base);
         }
-        let mut wanted: Vec<u8> = ask.adds.iter().filter_map(unit).collect();
+        let mut wanted: Vec<UnitNo> = ask.adds.iter().filter_map(unit).collect();
         let mut seen = board.clone();
         wanted.retain(|u| {
             let new = !seen.contains(u);
@@ -412,58 +355,48 @@ impl Boards {
         let adds = self.adds(&pool, &mut board, &wanted, emblem);
 
         let fielded = Units::of(&board);
-        let exact = tally(pool.iter().copied().filter(|g| {
+        let exact = pool.iter().filter(|g| {
             g.size == board.len()
                 && g.units == fielded
                 && emblem.is_none_or(|e| self.holds_item(g.board, e))
-        }));
-        let (played, places) = exact.total();
+        });
+        let exact = exact.map(|g| g.finish).collect::<Tally>().total();
         let holder = emblem.and_then(|e| self.holder(&games, e, &board));
         Some(CompView {
-            board: self.items_on(&pool, &board, &base, emblem.zip(holder), recipes),
-            games: played,
-            avg_place: (played > 0).then(|| f64::from(places) / f64::from(played)),
+            board: self.items_on(&pool, &board, &base, emblem.zip(holder)),
+            games: exact.boards,
+            avg_place: exact.average(),
             emblems: if ask.with_emblem == Some(false) {
                 Vec::new()
             } else {
-                self.emblem_picks(&games, &is_emblem, emblem)
+                self.emblem_picks(&games, emblem)
             },
             swaps: self.swaps(&pool, &base, swap),
             adds,
-            components: self.components(&pool, recipes),
+            components: self.components(&pool),
         })
     }
 
-    /// Which of the boards' items are among `ids`.
-    fn among(&self, ids: &[String]) -> Vec<bool> {
-        self.which_items(|item| ids.iter().any(|id| id == item))
-    }
-
-    fn holds_any(&self, b: usize, which: &[bool]) -> bool {
-        self.items_of(b).iter().any(|&i| which[usize::from(i)])
-    }
-
-    fn holds_item(&self, b: usize, item: u8) -> bool {
+    fn holds_item(&self, b: BoardNo, item: ItemNo) -> bool {
         self.items_of(b).contains(&item)
     }
 
-    fn game(&self, b: usize, is_emblem: &[bool]) -> Game {
+    fn game(&self, b: BoardNo) -> Game {
         let on = self.units_of(b);
         let units = Units::of(on);
         Game {
             board: b,
-            cell: cell(self.level(b), self.items_of(b).len()),
-            place: self.place(b),
+            finish: self.finish(b),
             size: on.len(),
             units,
-            distinct: units.iter().count() == on.len(),
-            emblem: self.holds_any(b, is_emblem),
+            distinct: units.len() == on.len(),
+            emblem: self.has_emblem(b),
         }
     }
 
     /// The board of `base`'s size played most with an emblem: `base` itself unless enough boards
     /// moved to another.
-    fn rearranged(&self, pool: &[&Game], emblem: u8, base: &[u8]) -> Vec<u8> {
+    fn rearranged(&self, pool: &[&Game], emblem: ItemNo, base: &[UnitNo]) -> Vec<UnitNo> {
         let mut played: BTreeMap<Units, u32> = BTreeMap::new();
         for g in pool
             .iter()
@@ -492,9 +425,9 @@ impl Boards {
     fn adds(
         &self,
         pool: &[&Game],
-        board: &mut Vec<u8>,
-        wanted: &[u8],
-        emblem: Option<u8>,
+        board: &mut Vec<UnitNo>,
+        wanted: &[UnitNo],
+        emblem: Option<ItemNo>,
     ) -> Vec<AddList> {
         let mut lists = Vec::new();
         for at in 0..=wanted.len() {
@@ -515,16 +448,16 @@ impl Boards {
                     on.retain(|g| self.holds_item(g.board, e));
                 }
             }
-            let mut joined: BTreeMap<u8, Tally> = BTreeMap::new();
+            let mut joined: BTreeMap<UnitNo, Tally> = BTreeMap::new();
             for g in &on {
                 if let Some(u) = g.units.without(fielded).single() {
-                    joined.entry(u).or_default().add(g.cell, g.place);
+                    joined.entry(u).or_default().add(g.finish);
                 }
             }
             if let Some(u) = picked {
                 joined.entry(u).or_default();
             }
-            let whole = tally(on.iter().copied());
+            let whole: Tally = on.iter().map(|g| g.finish).collect();
             let all = f64::from(whole.boards().max(1));
             let mut units: Vec<AddPick> = listed(joined, all * MIN_ADD, ADDS, picked)
                 .into_iter()
@@ -549,60 +482,61 @@ impl Boards {
         lists
     }
 
-    fn swaps(&self, pool: &[&Game], base: &[u8], picked: Option<(u8, u8)>) -> Vec<SwapPick> {
+    fn swaps(
+        &self,
+        pool: &[&Game],
+        base: &[UnitNo],
+        picked: Option<(UnitNo, UnitNo)>,
+    ) -> Vec<SwapPick> {
         let own = Units::of(base);
         let mut kept = Tally::default();
-        let mut swapped: BTreeMap<(u8, u8), Tally> = BTreeMap::new();
+        let mut swapped: BTreeMap<(UnitNo, UnitNo), Tally> = BTreeMap::new();
         let mut boards = 0u32;
         for g in pool.iter().filter(|g| g.distinct && g.size == base.len()) {
             boards += 1;
             if g.units == own {
-                kept.add(g.cell, g.place);
+                kept.add(g.finish);
             } else if let (Some(out), Some(into)) =
                 (own.without(g.units).single(), g.units.without(own).single())
             {
                 let t = swapped.entry((out, into)).or_default();
-                t.add(g.cell, g.place);
+                t.add(g.finish);
             }
         }
         if let Some(pair) = picked {
             swapped.entry(pair).or_default();
         }
-        let name = |u: u8| self.unit_id(u).to_owned();
+        let name = |u: UnitNo| self.unit_id(u).to_owned();
         let mut rows: Vec<SwapPick> = listed(swapped, f64::from(boards) * MIN_SWAP, SWAPS, picked)
             .into_iter()
             .map(|((out, into), t)| SwapPick {
                 out: name(out),
                 into: name(into),
                 games: t.boards(),
-                delta: against(&t, &kept),
+                delta: t.against(&kept).map(|d| d.shrunk(VARIANT_SPREAD)),
             })
             .collect();
         best_first(&mut rows, |s| s.delta);
         rows
     }
 
-    fn emblem_picks(
-        &self,
-        games: &[Game],
-        is_emblem: &[bool],
-        picked: Option<u8>,
-    ) -> Vec<EmblemPick> {
-        let none = tally(games.iter().filter(|g| !g.emblem));
-        let mut with: BTreeMap<u8, Tally> = BTreeMap::new();
-        let mut on: BTreeMap<u8, BTreeMap<u8, u32>> = BTreeMap::new();
+    fn emblem_picks(&self, games: &[Game], picked: Option<ItemNo>) -> Vec<EmblemPick> {
+        let without = games.iter().filter(|g| !g.emblem);
+        let none: Tally = without.map(|g| g.finish).collect();
+        let mut with: BTreeMap<ItemNo, Tally> = BTreeMap::new();
+        let mut on: BTreeMap<ItemNo, BTreeMap<UnitNo, u32>> = BTreeMap::new();
         for g in games.iter().filter(|g| g.emblem) {
             for (unit, items) in self.copies_of(g.board) {
-                for &i in items.iter().filter(|&&i| is_emblem[usize::from(i)]) {
+                for &i in items.iter().filter(|&&i| self.kind(i).emblem) {
                     *on.entry(i).or_default().entry(unit).or_default() += 1;
                 }
             }
             let mut held = self.items_of(g.board).to_vec();
-            held.retain(|&i| is_emblem[usize::from(i)]);
+            held.retain(|&i| self.kind(i).emblem);
             held.sort_unstable();
             held.dedup();
             for i in held {
-                with.entry(i).or_default().add(g.cell, g.place);
+                with.entry(i).or_default().add(g.finish);
             }
         }
         if let Some(e) = picked {
@@ -612,7 +546,7 @@ impl Boards {
             listed(with, games.len() as f64 * MIN_EMBLEM, EMBLEMS, picked)
                 .into_iter()
                 .map(|(i, t)| {
-                    let mut holders: Vec<(u8, u32)> =
+                    let mut holders: Vec<(UnitNo, u32)> =
                         on.remove(&i).unwrap_or_default().into_iter().collect();
                     let held: u32 = holders.iter().map(|(_, n)| n).sum();
                     holders.sort_by_key(|&(_, n)| Reverse(n));
@@ -620,7 +554,7 @@ impl Boards {
                     EmblemPick {
                         item_id: self.item_id(i).to_owned(),
                         games: t.boards(),
-                        delta: against(&t, &none),
+                        delta: t.against(&none).map(|d| d.shrunk(VARIANT_SPREAD)),
                         holders: holders
                             .into_iter()
                             .map(|(u, n)| EmblemHolderShare {
@@ -637,10 +571,10 @@ impl Boards {
 
     /// Who on `board` holds an emblem most, by the boards that field all of it when there are
     /// enough, else by all of the comp's.
-    fn holder(&self, games: &[Game], emblem: u8, board: &[u8]) -> Option<u8> {
+    fn holder(&self, games: &[Game], emblem: ItemNo, board: &[UnitNo]) -> Option<UnitNo> {
         let fielded = Units::of(board);
         let count = |all_of_it: bool| {
-            let mut on: BTreeMap<u8, u32> = BTreeMap::new();
+            let mut on: BTreeMap<UnitNo, u32> = BTreeMap::new();
             for g in games
                 .iter()
                 .filter(|g| !all_of_it || g.units.holds(fielded))
@@ -666,14 +600,12 @@ impl Boards {
     fn items_on(
         &self,
         pool: &[&Game],
-        board: &[u8],
-        base: &[u8],
-        emblem: Option<(u8, u8)>,
-        recipes: &[Recipe],
+        board: &[UnitNo],
+        base: &[UnitNo],
+        emblem: Option<(ItemNo, UnitNo)>,
     ) -> Vec<BoardUnit> {
-        let completed = self.completed(recipes);
-        let gloves = self.item_at(THIEFS_GLOVES);
-        let mut held: BTreeMap<u8, Held> = board.iter().map(|&u| (u, Held::default())).collect();
+        let mut held: BTreeMap<UnitNo, Held> =
+            board.iter().map(|&u| (u, Held::default())).collect();
         for g in pool {
             for (unit, items) in self.copies_of(g.board) {
                 let Some(h) = held.get_mut(&unit) else {
@@ -681,13 +613,11 @@ impl Boards {
                 };
                 h.copies += 1;
                 h.items += items.len() as u32;
-                let mut build = items.to_vec();
-                build.sort_unstable();
-                if gloves.is_some_and(|i| build.contains(&i)) {
-                    build = gloves.into_iter().collect();
-                } else if build.len() != SLOTS {
+                let Some(build) = self.finished(items) else {
                     continue;
-                }
+                };
+                let mut build = build.to_vec();
+                build.sort_unstable();
                 let mut builds = &mut h.whole;
                 if let Some((e, holder)) = emblem
                     && holder == unit
@@ -696,8 +626,8 @@ impl Boards {
                     build.remove(at);
                     builds = &mut h.beside;
                 }
-                if build.iter().all(|&i| completed[usize::from(i)]) {
-                    builds.add(build, g.cell, g.place);
+                if build.iter().all(|&i| self.kind(i).completed) {
+                    builds.add(build, g.finish);
                 }
             }
         }
@@ -722,22 +652,20 @@ impl Boards {
             .collect()
     }
 
-    fn components(&self, pool: &[&Game], recipes: &[Recipe]) -> Vec<ComponentUse> {
-        let gloves = self.item_at(THIEFS_GLOVES);
+    fn components(&self, pool: &[&Game]) -> Vec<ComponentUse> {
         let mut made = [0u32; 256];
         for g in pool {
             for (_, items) in self.copies_of(g.board) {
-                match gloves.filter(|i| items.contains(i)) {
-                    Some(i) => made[usize::from(i)] += 1,
-                    None => items.iter().for_each(|&i| made[usize::from(i)] += 1),
+                for i in self.built(items) {
+                    made[usize::from(i.0)] += 1;
                 }
             }
         }
         let mut used: BTreeMap<&str, u32> = BTreeMap::new();
-        for r in recipes {
-            if let Some(at) = self.item_at(&r.item) {
+        for r in &self.rules.recipes {
+            if let Some(at) = self.item(&r.item) {
                 for part in &r.components {
-                    *used.entry(part).or_default() += made[usize::from(at)];
+                    *used.entry(part).or_default() += made[usize::from(at.0)];
                 }
             }
         }
@@ -756,41 +684,22 @@ impl Boards {
 
 #[cfg(test)]
 mod tests {
+    use super::super::items::THIEFS_GLOVES;
+    use super::super::testing::{Fielded, Sample, strings};
     use super::*;
 
-    type Fielded<'a> = &'a [(&'a str, &'a [&'a str])];
-
     /// `n` boards of the comp "c" placed `places` in turn, at the level of their team's size.
-    fn add(boards: &mut Boards, n: usize, places: &[u8], units: Fielded) {
+    fn add(boards: &mut Sample, n: usize, places: &[u8], units: Fielded) {
         boards.add(n, "c", units.len() as u8, places, units);
     }
 
-    fn strings(ids: &[&str]) -> Vec<String> {
-        ids.iter().map(|&id| id.to_owned()).collect()
-    }
-
-    fn open(boards: &Boards, lineup: &[&str], ask: CompAsk) -> CompView {
-        let recipe = |item: &str, [a, b]: [&str; 2], completed| Recipe {
-            item: item.into(),
-            components: [a.into(), b.into()],
-            completed,
-        };
-        let recipes = [
-            recipe("blade", ["bow", "rod"], true),
-            recipe("edge", ["glove", "sword"], true),
-            recipe("slayer", ["bow", "sword"], true),
-            recipe("whisper", ["bow", "glove"], true),
-            recipe(THIEFS_GLOVES, ["glove", "glove"], true),
-            recipe("jazz", ["spatula", "sword"], false),
-        ];
+    fn open(sample: &Sample, lineup: &[&str], ask: CompAsk) -> CompView {
         let ask = CompAsk {
             key: "c".into(),
             lineup: strings(lineup),
             ..ask
         };
-        boards
-            .open_comp(&ask, &recipes, &strings(&["jazz", "rock"]))
-            .unwrap()
+        sample.boards().open_comp(&ask).unwrap()
     }
 
     /// "carry: blade edge; tank:", a new champion starred.
@@ -806,7 +715,7 @@ mod tests {
 
     #[test]
     fn it_opens_on_the_board_asked_for_with_each_champions_best_build() {
-        let mut b = Boards::default();
+        let mut b = Sample::default();
         add(&mut b, 300, &[3, 4], &[("carry", FULL), ("tank", &[])]);
         let other = &["blade", "edge", "whisper"];
         add(&mut b, 400, &[5, 6], &[("carry", other), ("tank", &[])]);
@@ -823,12 +732,12 @@ mod tests {
             key: "gone".into(),
             ..CompAsk::default()
         };
-        assert_eq!(b.open_comp(&unknown, &[], &[]), None);
+        assert_eq!(b.boards().open_comp(&unknown), None);
     }
 
     #[test]
     fn components_count_what_was_built_not_what_thiefs_gloves_made_up() {
-        let mut b = Boards::default();
+        let mut b = Sample::default();
         add(&mut b, 50, &[4], &[("carry", FULL)]);
         let gloves = &[THIEFS_GLOVES, "blade", "slayer"];
         add(&mut b, 50, &[4], &[("carry", gloves)]);
@@ -847,13 +756,13 @@ mod tests {
             key: "c".into(),
             ..CompAsk::default()
         };
-        assert_eq!(b.open_comp(&alone, &[], &[]), None);
+        assert_eq!(b.boards().open_comp(&alone), None);
     }
 
     #[test]
     fn an_emblem_goes_on_its_usual_holder_and_moves_the_board_when_players_did() {
-        let mut b = Boards::default();
-        let pair = |b: &mut Boards, n, places: &[u8], on: &[&str], tank: &[&str]| {
+        let mut b = Sample::default();
+        let pair = |b: &mut Sample, n, places: &[u8], on: &[&str], tank: &[&str]| {
             add(b, n, places, &[("carry", on), ("tank", tank)]);
         };
         pair(&mut b, 300, &[4, 5], FULL, &[]);
@@ -888,7 +797,7 @@ mod tests {
 
     #[test]
     fn a_seldom_held_emblem_takes_the_weakest_slot_of_the_usual_build() {
-        let mut b = Boards::default();
+        let mut b = Sample::default();
         add(&mut b, 300, &[3, 4], &[("carry", FULL)]);
         add(
             &mut b,
@@ -915,7 +824,7 @@ mod tests {
 
     #[test]
     fn swaps_compare_with_the_board_and_adds_with_each_other() {
-        let mut b = Boards::default();
+        let mut b = Sample::default();
         add(&mut b, 300, &[4, 5], &[("a", &[]), ("b", &[])]);
         add(&mut b, 100, &[6], &[("a", &[]), ("c", &[])]);
         // Two away from the board: no swap.
@@ -967,7 +876,7 @@ mod tests {
             let units = ids.iter().take(n).map(|&id| (id, &[][..]));
             units.collect::<Vec<(&str, &[&str])>>()
         };
-        let mut b = Boards::default();
+        let mut b = Sample::default();
         add(&mut b, 100, &[4], &team(10));
         add(&mut b, 100, &[4], &team(11));
         let ask = CompAsk {
@@ -982,10 +891,10 @@ mod tests {
 
     #[test]
     fn a_comps_numbers_split_by_whether_an_emblem_was_held() {
-        let mut b = Boards::default();
+        let mut b = Sample::default();
         add(&mut b, 60, &[1, 4], &[("a", &["jazz"])]);
         add(&mut b, 24, &[8], &[("a", &["blade"])]);
-        let [split] = &b.emblem_split(&strings(&["jazz"]))[..] else {
+        let [split] = &b.boards().emblem_split()[..] else {
             panic!()
         };
         let with = split.with.as_ref().unwrap();

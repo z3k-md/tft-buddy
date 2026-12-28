@@ -10,21 +10,13 @@ mod common;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use buddy_link::*;
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let usage = "usage: open_comp <app data folder> <comp name> [ask]";
     let folder = PathBuf::from(args.next().ok_or(usage)?);
     let name = args.next().ok_or(usage)?;
     let picks: serde_json::Value = serde_json::from_str(&args.next().unwrap_or("{}".into()))?;
-    let (stats, boards, items) = common::load(&folder)?;
-    let recipes = common::recipes(&items);
-    let emblems: Vec<String> = items
-        .iter()
-        .filter(|i| i.category == ItemCategory::Emblem)
-        .map(|i| i.id.clone())
-        .collect();
+    let (stats, boards, _) = common::load(&folder)?;
     let comp = stats
         .comps
         .iter()
@@ -44,11 +36,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ask[pick] = value.clone();
     }
     let started = Instant::now();
-    let view = boards.open_comp(&serde_json::from_value(ask)?, &recipes, &emblems);
+    let view = boards.open_comp(&serde_json::from_value(ask)?);
     eprintln!("opened in {:?}", started.elapsed());
     println!("{}", serde_json::to_string_pretty(&view)?);
     let started = Instant::now();
-    let split = boards.emblem_split(&emblems);
+    let split = boards.emblem_split();
     eprintln!("{} comps split in {:?}", split.len(), started.elapsed());
     Ok(())
 }

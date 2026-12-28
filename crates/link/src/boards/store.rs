@@ -1,9 +1,11 @@
-//! The board files on disk.
+//! The board files on disk: the ones the stats pack names (`GET /api/boards/<name>`). A file never
+//! changes under its name, so [`BoardStore::sync`] fetches only the ones that are new.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use super::Boards;
+use super::file::Columns;
+use super::{Boards, ItemRules};
 use crate::client::{Client, LinkError};
 use crate::files::write_atomic;
 use crate::stats::ExplorerFiles;
@@ -11,14 +13,16 @@ use crate::stats::ExplorerFiles;
 /// The board files on disk, in a folder of their own.
 pub struct BoardStore {
     dir: PathBuf,
+    rules: ItemRules,
 }
 
 impl BoardStore {
     /// The folder's name inside the app's cache directory.
     pub const DIR: &str = "boards";
 
-    pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+    pub fn new(dir: impl Into<PathBuf>, rules: ItemRules) -> Self {
+        let dir = dir.into();
+        Self { dir, rules }
     }
 
     /// The listed files from disk alone; `None` when one is missing or can't be read.
@@ -48,7 +52,7 @@ impl BoardStore {
         files: &ExplorerFiles,
         get: impl Fn(&str, &Path) -> Result<Vec<u8>, LinkError>,
     ) -> Result<Boards, LinkError> {
-        let mut boards = Boards::default();
+        let mut columns = Columns::default();
         for name in files.boards.iter().chain([&files.comps]) {
             // The name comes from the server and becomes a path here.
             if !is_file_name(name) {
@@ -59,9 +63,9 @@ impl BoardStore {
             let path = self.dir.join(name);
             let bytes = get(name, &path)?;
             let read = if *name == files.comps {
-                boards.set_comps(&bytes)
+                columns.set_comps(&bytes)
             } else {
-                boards.push_file(&bytes)
+                columns.push_file(&bytes)
             };
             if let Err(problem) = read {
                 // A damaged copy would fail every time: the next sync fetches it again.
@@ -74,7 +78,7 @@ impl BoardStore {
                 log::warn!("ranked boards {}: couldn't write: {e}", path.display());
             }
         }
-        Ok(boards)
+        Ok(Boards::new(columns, self.rules.clone()))
     }
 
     fn keep_only(&self, files: &ExplorerFiles) {

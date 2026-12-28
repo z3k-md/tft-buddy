@@ -12,26 +12,29 @@ pub fn load(
         .load()
         .ok_or("no stats pack")?
         .pack;
-    let boards = BoardStore::new(folder.join(BoardStore::DIR))
-        .load(stats.explorer.as_ref().ok_or("no board files")?)
-        .ok_or("the boards aren't all there")?;
-    let pack = Cache::<SetPack>::new(folder)
+    let items = Cache::<SetPack>::new(folder)
         .load()
         .ok_or("no catalog")?
-        .pack;
-    Ok((stats, boards, pack.items))
+        .pack
+        .items;
+    let boards = BoardStore::new(folder.join(BoardStore::DIR), rules(&items))
+        .load(stats.explorer.as_ref().ok_or("no board files")?)
+        .ok_or("the boards aren't all there")?;
+    Ok((stats, boards, items))
 }
 
-pub fn recipes(items: &[SetPackItem]) -> Vec<Recipe> {
-    items
-        .iter()
-        .filter_map(|i| {
-            let (a, b) = i.components.clone()?;
-            Some(Recipe {
-                item: i.id.clone(),
-                components: [a, b],
-                completed: i.category == ItemCategory::Completed,
-            })
+fn rules(items: &[SetPackItem]) -> ItemRules {
+    let recipe = |i: &SetPackItem| {
+        let (a, b) = i.components.clone()?;
+        Some(Recipe {
+            item: i.id.clone(),
+            components: [a, b],
+            completed: i.category == ItemCategory::Completed,
         })
-        .collect()
+    };
+    let emblems = items.iter().filter(|i| i.category == ItemCategory::Emblem);
+    ItemRules {
+        recipes: items.iter().filter_map(recipe).collect(),
+        emblems: emblems.map(|i| i.id.clone()).collect(),
+    }
 }

@@ -1,157 +1,164 @@
-//! The ranked boards Explorer runs on, kept on this machine: the files the stats pack names
-//! (`GET /api/boards/<name>`), read into memory and queried here ([`Boards::explore`]), so what the
-//! player selects never leaves the app and Explorer works offline.
-//!
-//! The server's `src/analysis/boardFiles.ts` writes the files and describes their layout. A file never
-//! changes under its name, so [`BoardStore::sync`] fetches only the ones that are new.
+//! The ranked boards on this machine, and every question asked of them: what the player selects
+//! never leaves the app, and the answers work offline.
 
 mod comp;
 mod explorer;
 mod file;
+mod items;
 mod lineup;
+mod numbers;
 mod store;
 mod tally;
+#[cfg(test)]
+mod testing;
+mod units;
 
 use std::ops::Range;
 
-use serde::Deserialize;
-
 pub use comp::{CompAsk, CompView, EmblemSplit, Swap};
-pub use explorer::{Exploration, Holding, Recipe, TooMany};
+pub use explorer::{Exploration, Holding, TooMany};
+use file::{Columns, CompName};
+use items::ItemKind;
+pub use items::{ItemRules, Recipe};
+use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;
+use tally::{Cell, Finish, Tally};
 
-/// In the comps column: a board on no known comp.
-const NO_COMP: u8 = 255;
-
-/// Every listed board, in flat columns. A board's unit copies, and all their items, are runs that
-/// follow the last board's. Champions and items go by number, the same across every file.
-#[derive(Debug, Default)]
+/// Every listed board. The queries are methods of it, each in a file of its own.
+#[derive(Debug)]
 pub struct Boards {
-    units: Vec<String>,
-    items: Vec<String>,
-    comps: Vec<CompName>,
-    // Per board.
-    place: Vec<u8>,
-    level: Vec<u8>,
-    comp: Vec<u8>,
-    /// Where its copies end in `unit`.
-    unit_end: Vec<u32>,
-    /// Where its items end in `item`.
-    item_end: Vec<u32>,
-    // Per unit copy.
-    unit: Vec<u8>,
-    held: Vec<u8>,
-    // Per held item.
-    item: Vec<u8>,
+    columns: Columns,
+    rules: ItemRules,
+    /// By item number.
+    kinds: Vec<ItemKind>,
+    /// By comp number.
+    comps: Vec<Comp>,
+    // By board number.
+    cells: Vec<Cell>,
+    has_emblem: Vec<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct CompName {
-    pub key: String,
-    pub name: String,
+/// A comp, its boards and how they placed.
+#[derive(Debug)]
+struct Comp {
+    name: CompName,
+    boards: Vec<BoardNo>,
+    tally: Tally,
 }
 
 impl Boards {
+    /// Works out here, once, what every query would otherwise go over all the boards for.
+    fn new(mut columns: Columns, rules: ItemRules) -> Self {
+        let comp = |name| Comp {
+            name,
+            boards: Vec::new(),
+            tally: Tally::default(),
+        };
+        let mut boards = Self {
+            kinds: columns.items.iter().map(|id| rules.kind(id)).collect(),
+            comps: columns.comps.drain(..).map(comp).collect(),
+            cells: Vec::with_capacity(columns.len()),
+            has_emblem: Vec::with_capacity(columns.len()),
+            columns,
+            rules,
+        };
+        for b in boards.all() {
+            let items = boards.items_of(b);
+            let cell = Cell::of(boards.level(b), items.len());
+            let emblem = items.iter().any(|&i| boards.kind(i).emblem);
+            boards.cells.push(cell);
+            boards.has_emblem.push(emblem);
+            if let Some(comp) = boards.comp_of(b) {
+                let finish = boards.finish(b);
+                let comp = &mut boards.comps[usize::from(comp.0)];
+                comp.boards.push(b);
+                comp.tally.add(finish);
+            }
+        }
+        boards
+    }
+
     pub fn len(&self) -> usize {
-        self.place.len()
+        self.columns.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.place.is_empty()
+        self.len() == 0
     }
 
-    fn comps(&self) -> &[CompName] {
-        &self.comps
+    fn all(&self) -> impl Iterator<Item = BoardNo> + use<> {
+        (0..self.len() as u32).map(BoardNo)
     }
 
-    fn unit_id(&self, unit: u8) -> &str {
-        &self.units[usize::from(unit)]
+    fn unit_id(&self, unit: UnitNo) -> &str {
+        &self.columns.units[usize::from(unit.0)]
     }
 
-    fn item_id(&self, item: u8) -> &str {
-        &self.items[usize::from(item)]
+    fn item_id(&self, item: ItemNo) -> &str {
+        &self.columns.items[usize::from(item.0)]
     }
 
-    /// A champion's number; `None` when no board has it.
-    fn unit_at(&self, id: &str) -> Option<u8> {
-        self.units.iter().position(|u| u == id).map(|at| at as u8)
+    /// `None` when no board has it.
+    fn unit(&self, id: &str) -> Option<UnitNo> {
+        let at = self.columns.units.iter().position(|u| u == id)?;
+        Some(UnitNo(at as u8))
     }
 
-    /// An item's number; `None` when no board has it.
-    fn item_at(&self, id: &str) -> Option<u8> {
-        self.items.iter().position(|i| i == id).map(|at| at as u8)
+    /// `None` when no board has it.
+    fn item(&self, id: &str) -> Option<ItemNo> {
+        let at = self.columns.items.iter().position(|i| i == id)?;
+        Some(ItemNo(at as u8))
     }
 
-    /// By item number, whether `which` says so of its id.
-    fn which_items(&self, which: impl Fn(&str) -> bool) -> Vec<bool> {
-        self.items.iter().map(|id| which(id)).collect()
+    fn kind(&self, item: ItemNo) -> ItemKind {
+        self.kinds[usize::from(item.0)]
     }
 
-    fn place(&self, b: usize) -> u8 {
-        self.place[b]
+    fn level(&self, b: BoardNo) -> u8 {
+        self.columns.level[b.0 as usize]
     }
 
-    fn level(&self, b: usize) -> u8 {
-        self.level[b]
+    fn finish(&self, b: BoardNo) -> Finish {
+        Finish {
+            cell: self.cells[b.0 as usize],
+            place: self.columns.place[b.0 as usize],
+        }
     }
 
-    /// Where the board's comp is in [`Boards::comps`]; `None` on no known comp.
-    fn comp(&self, b: usize) -> Option<u8> {
-        Some(self.comp[b]).filter(|&c| c != NO_COMP)
+    fn has_emblem(&self, b: BoardNo) -> bool {
+        self.has_emblem[b.0 as usize]
+    }
+
+    /// `None` on no known comp.
+    fn comp_of(&self, b: BoardNo) -> Option<CompNo> {
+        self.columns.comp[b.0 as usize]
     }
 
     /// The board's champions, copies too.
-    fn units_of(&self, b: usize) -> &[u8] {
-        &self.unit[run(&self.unit_end, b)]
+    fn units_of(&self, b: BoardNo) -> &[UnitNo] {
+        &self.columns.unit[run(&self.columns.unit_end, b)]
     }
 
     /// The items on all of them.
-    fn items_of(&self, b: usize) -> &[u8] {
-        &self.item[run(&self.item_end, b)]
+    fn items_of(&self, b: BoardNo) -> &[ItemNo] {
+        &self.columns.item[run(&self.columns.item_end, b)]
     }
 
     /// The board's champions, each with its items.
-    fn copies_of(&self, b: usize) -> impl Iterator<Item = (u8, &[u8])> {
-        let mut at = run(&self.item_end, b).start;
-        run(&self.unit_end, b).map(move |u| {
+    fn copies_of(&self, b: BoardNo) -> impl Iterator<Item = (UnitNo, &[ItemNo])> {
+        let columns = &self.columns;
+        let mut at = run(&columns.item_end, b).start;
+        run(&columns.unit_end, b).map(move |copy| {
             let start = at;
-            at += usize::from(self.held[u]);
-            (self.unit[u], &self.item[start..at])
+            at += usize::from(columns.held[copy]);
+            (columns.unit[copy], &columns.item[start..at])
         })
     }
 }
 
-/// Board `b`'s run in a column whose runs end at `ends`.
-fn run(ends: &[u32], b: usize) -> Range<usize> {
+/// The board's run in a column whose runs end at `ends`.
+fn run(ends: &[u32], b: BoardNo) -> Range<usize> {
+    let b = b.0 as usize;
     let start = if b == 0 { 0 } else { ends[b - 1] };
     start as usize..ends[b] as usize
-}
-
-#[cfg(test)]
-impl Boards {
-    /// Adds `n` boards of a comp, placed `places` in turn, fielding units with their items.
-    fn add(&mut self, n: usize, comp: &str, level: u8, places: &[u8], units: &[(&str, &[&str])]) {
-        let at = self.comps.iter().position(|c| c.key == comp);
-        let comp = at.unwrap_or_else(|| {
-            let (key, name) = (comp.to_owned(), comp.to_owned());
-            self.comps.push(CompName { key, name });
-            self.comps.len() - 1
-        });
-        for &place in places.iter().cycle().take(n) {
-            for &(unit, items) in units {
-                self.unit
-                    .push(file::number(&mut self.units, unit.to_owned()) as u8);
-                self.held.push(items.len() as u8);
-                for &item in items {
-                    self.item
-                        .push(file::number(&mut self.items, item.to_owned()) as u8);
-                }
-            }
-            self.unit_end.push(self.unit.len() as u32);
-            self.item_end.push(self.item.len() as u32);
-            self.comp.push(comp as u8);
-            self.level.push(level);
-            self.place.push(place);
-        }
-    }
 }

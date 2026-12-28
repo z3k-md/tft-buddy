@@ -203,7 +203,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             let _ = stats_app.emit(stats::STATS_EVENT, ());
         },
         &cache_dir,
-        catalog.set,
+        &catalog,
         &shared.settings().server,
     ));
 
