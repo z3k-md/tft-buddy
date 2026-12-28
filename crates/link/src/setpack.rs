@@ -100,4 +100,8 @@ impl Payload for SetPack {
     fn schema(&self) -> u32 {
         self.schema
     }
+
+    fn problem(&self) -> Option<String> {
+        self.units.is_empty().then(|| "it has no champions".into())
+    }
 }

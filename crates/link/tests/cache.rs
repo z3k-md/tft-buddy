@@ -88,6 +88,24 @@ fn an_unusable_payload_is_refused_from_the_server_and_from_disk() {
 }
 
 #[test]
+fn a_set_pack_without_champions_doesnt_displace_the_one_kept() {
+    let cache = Cache::<SetPack>::new(&temp_dir("no-champions"));
+    let mut empty = setpack();
+    empty.units.clear();
+    let fake = Fake::start(vec![
+        json_reply("200 OK", &fixture("setpack.json")),
+        json_reply("200 OK", &serde_json::to_string(&empty).unwrap()),
+    ]);
+    let (kept, _) = cache.refresh(&fake.client(), None).unwrap();
+    let e = cache.refresh(&fake.client(), cache.load()).unwrap_err();
+    assert!(
+        matches!(&e, LinkError::Decode(m) if m.contains("no champions")),
+        "{e:?}"
+    );
+    assert_eq!(cache.load(), Some(kept));
+}
+
+#[test]
 fn a_304_with_nothing_cached_is_an_error() {
     let cache = Cache::<SetPack>::new(&temp_dir("304"));
     let fake = Fake::start(vec![http("304 Not Modified", "", "", &[])]);
@@ -120,7 +138,9 @@ fn the_set_packs_file_keeps_its_shape() {
     let (cache, path) = (Cache::<SetPack>::new(&dir), dir.join("setpack.json"));
     let text = concat!(
         r#"{"etag":"\"3pg3uonzz5731\"","fetched_ms":1797000000000,"pack":{"schema":1,"set":19,"#,
-        r#""version":"16.23.1","generated_ms":5,"units":[],"traits":[],"items":[]}}"#
+        r#""version":"16.23.1","generated_ms":5,"units":[{"id":"DA_Vi19","name":"Vi","base_name":"Vi","#,
+        r#""cost":1,"traits":[],"icon":null,"range":1,"footprint":1,"role":null,"planner_id":null}],"#,
+        r#""traits":[],"items":[]}}"#
     );
     std::fs::write(&path, text).unwrap();
     let cached = cache.load().unwrap();
