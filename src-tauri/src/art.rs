@@ -274,7 +274,7 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
     }
 }
 
-/// An icon at `url`; without TLS (off Windows) every one fails, and the icons stay on their URLs.
+/// An icon at `url`; without TLS (on Linux) every one fails, and the icons stay on their URLs.
 fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
     let response = agent.get(url).call().map_err(|e| e.to_string())?;
     let bytes = crate::http::read_capped(response, MAX_ICON_BYTES, "an icon")?;

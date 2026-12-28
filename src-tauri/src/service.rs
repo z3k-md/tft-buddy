@@ -2,8 +2,8 @@
 //!
 //! Two threads:
 //! - the **supervisor** polls for the game window, starts and stops capture, and passes frames
-//!   on; it is the only code that looks for the window or captures it, and it does so only
-//!   through `buddy_capture` (docs/compliance.md);
+//!   on, all through `buddy_capture` (docs/compliance.md), as the game-state reader does for
+//!   itself (`crate::gamestate`);
 //! - the **shop worker** owns the [`ShopReader`]: it reads the shop on every frame and hands
 //!   each read to the [`ShopSink`] (the planner, which turns it into shop marks).
 //!

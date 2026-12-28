@@ -34,7 +34,7 @@ const SHOP_CLEAR: f64 = 926.0 + 2.0 * MARGIN;
 /// The least room it's given, on a narrow window.
 const MIN_WIDTH: f64 = 200.0;
 
-/// The window's native handle, once it exists; 0 before (and off Windows). Kept, because asking
+/// The window's native handle, once it exists; 0 before (and on Linux). Kept, because asking
 /// Tauri for it waits on the main thread.
 static HWND: AtomicIsize = AtomicIsize::new(0);
 /// How many champions are on the strip; none hides it.

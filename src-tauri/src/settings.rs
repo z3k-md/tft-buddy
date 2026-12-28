@@ -53,8 +53,8 @@ pub struct Settings {
     pub welcomed: bool,
 }
 
-/// A window's centre as fractions of the game's client area, so it keeps its place over the game
-/// at any window size.
+/// A window's place as fractions of the game's client area, so it keeps it at any window size: its
+/// centre, unless the setting says otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Spot {
     pub x: f32,

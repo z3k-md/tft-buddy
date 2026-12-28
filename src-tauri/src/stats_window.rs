@@ -35,7 +35,7 @@ const MARGIN: f64 = 10.0;
 /// How often the app's own CPU and memory use is sampled; CPU is the average between samples.
 const USAGE_EVERY: Duration = Duration::from_secs(2);
 
-/// The stats window's native handle, once it exists; 0 before (and off Windows). Kept, because
+/// The stats window's native handle, once it exists; 0 before (and on Linux). Kept, because
 /// asking Tauri for it waits on the main thread.
 static HWND: AtomicIsize = AtomicIsize::new(0);
 
