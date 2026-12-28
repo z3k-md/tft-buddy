@@ -48,7 +48,11 @@ export class CatalogIndex {
   /** Trait id → the units that list it, by cost then name. */
   private members = new Map<string, CatalogUnit[]>();
 
-  constructor(catalog: Catalog) {
+  constructor(
+    catalog: Catalog,
+    /** The champions the game keeps locked until a condition is met, by id: each wears a padlock. */
+    readonly unlockable: ReadonlySet<string> = new Set()
+  ) {
     this.catalog = catalog;
     this.units = catalog.units;
     this.traits = catalog.traits;

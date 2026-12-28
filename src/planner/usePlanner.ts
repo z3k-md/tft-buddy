@@ -73,7 +73,8 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
   function reindex() {
     if (!catalog) return;
     const t = text.value;
-    const idx = new CatalogIndex(withCollab(withLiveBreakpoints(catalog, t), collab.value));
+    const live = withCollab(withLiveBreakpoints(catalog, t), collab.value);
+    const idx = new CatalogIndex(live, t?.unlockable);
     index.value = idx;
     searcher.value = new Searcher(idx);
   }

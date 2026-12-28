@@ -61,7 +61,7 @@
         unit: u,
         src: icons.unit(u.id, u.icon),
         held: (props.inPlan.get(u.id) ?? 0) > 0,
-        locked: !!props.text?.unit(u.id)?.unlock,
+        locked: props.index.unlockable.has(u.id),
       })),
     };
   });

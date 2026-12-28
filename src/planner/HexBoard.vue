@@ -41,9 +41,6 @@
     summons: PlanSummon[];
     /** Plan indices to light up (a trait's contributors); null lights everyone. */
     highlight: number[] | null;
-    /** Every unlockable champion's unit id: each wears a padlock, and its tooltip says what
-     * unlocks it. */
-    unlockable: ReadonlySet<string>;
     /** The plan's trait tallies: a summon wears its trait's tier. */
     tallies: TraitTally[];
     /** The selected unit's plan index (the item strip's); undefined when nothing selects. */
@@ -439,7 +436,7 @@
             <span class="nameplate" :class="{ long: k.name.length > 10 }">{{ k.name }}</span>
           </div>
         </div>
-        <span v-if="unlockable.has(k.u.unit_id)" class="lock-badge"><Lock /></span>
+        <span v-if="index.unlockable.has(k.u.unit_id)" class="lock-badge"><Lock /></span>
         <button
           v-if="done?.has(k.u.unit_id)"
           class="done-badge"

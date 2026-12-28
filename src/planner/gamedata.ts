@@ -305,10 +305,13 @@ export class GameText {
   private traits = new Map<string, TraitText>();
   private units = new Map<string, UnitText>();
   private traitTips = new Map<string, TraitTip>();
+  /** The champions the game keeps locked until a condition is met, by id. */
+  readonly unlockable: ReadonlySet<string>;
 
   constructor(readonly data: GameData) {
     for (const t of data.traits) this.traits.set(t.id, t);
     for (const u of data.units) this.units.set(u.id, u);
+    this.unlockable = new Set(data.units.filter((u) => u.unlock).map((u) => u.id));
   }
 
   trait(id: string): TraitTip | null {

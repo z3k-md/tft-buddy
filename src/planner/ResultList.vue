@@ -39,8 +39,6 @@
     cursor: number;
     /** How many copies of each unit the plan has. */
     inPlan: Map<string, number>;
-    /** Every unlockable champion's unit id: each wears a padlock. */
-    unlockable: ReadonlySet<string>;
     /** The active plan: a new one re-sorts the trait groups. */
     planId: string;
     /** A one-line note over the results (the trait filter, a cost filter, Akali). */
@@ -327,7 +325,7 @@
                     draggable="false"
                   />
                 </span>
-                <span v-if="unlockable.has(u.id)" class="locked"><Lock /></span>
+                <span v-if="index.unlockable.has(u.id)" class="locked"><Lock /></span>
                 <span v-if="inPlan.get(u.id)" class="have">
                   <svg viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M3.5 8.5l3 3 6-7" />
@@ -362,7 +360,7 @@
           <span class="portrait"><Art :src="icons.unit(u.id, u.icon)" :label="u.name" /></span>
           <span class="text">
             <span class="name"
-              >{{ u.name }}<Lock v-if="unlockable.has(u.id)" class="name-lock"
+              >{{ u.name }}<Lock v-if="index.unlockable.has(u.id)" class="name-lock"
             /></span>
             <span class="sub">{{ traitNames(u) }}</span>
           </span>

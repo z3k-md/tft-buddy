@@ -110,15 +110,6 @@
     return s.saved.find((p) => p.id === s.followed_id)?.name ?? null;
   });
 
-  /** Every champion the game text says the game unlocks only once its condition is met: each
-   * wears a padlock, and its tooltip gives the condition. */
-  const unlockable = computed(() => {
-    const s = new Set<string>();
-    if (!index.value || !text.value) return s;
-    for (const u of index.value.units) if (text.value.unit(u.id)?.unlock) s.add(u.id);
-    return s;
-  });
-
   const inPlan = computed(() => {
     const m = new Map<string, number>();
     for (const u of units.value) m.set(u.unit_id, (m.get(u.unit_id) ?? 0) + 1);
@@ -792,7 +783,6 @@
           :comps="foundComps"
           :cursor="cursor"
           :in-plan="inPlan"
-          :unlockable="unlockable"
           :plan-id="state.active.id"
           :note="results.note"
           :group="group"
@@ -882,7 +872,6 @@
               @place-summon="(i, hex) => edit({ kind: 'place_summon', index: i, hex })"
               @remove="(i) => edit({ kind: 'remove', index: i })"
               @select="select"
-              :unlockable="unlockable"
               :tallies="tallies"
               :selected="statsPack ? (selected?.i ?? null) : undefined"
               :done="done"
