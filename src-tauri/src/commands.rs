@@ -1,4 +1,4 @@
-//! The app's own commands: status and settings. The planner's are in `planner.rs`.
+//! The app's own commands: status and settings. The planner's are in `planner/mod.rs`.
 
 use std::sync::Arc;
 
