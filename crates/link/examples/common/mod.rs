@@ -8,14 +8,14 @@ use buddy_link::*;
 pub fn load(
     folder: &Path,
 ) -> Result<(StatsPack, Boards, Vec<SetPackItem>), Box<dyn std::error::Error>> {
-    let stats = StatsCache::new(folder.join(StatsCache::FILE))
+    let stats = Cache::<StatsPack>::new(folder)
         .load()
         .ok_or("no stats pack")?
         .pack;
     let boards = BoardStore::new(folder.join(BoardStore::DIR))
         .load(stats.explorer.as_ref().ok_or("no board files")?)
         .ok_or("the boards aren't all there")?;
-    let pack = SetPackCache::new(folder.join(SetPackCache::FILE))
+    let pack = Cache::<SetPack>::new(folder)
         .load()
         .ok_or("no catalog")?
         .pack;

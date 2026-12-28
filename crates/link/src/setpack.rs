@@ -5,14 +5,9 @@
 //! Ids are Riot's (`DA_Jinx19`, `DA_InfinityEdge`, `DA_Bodyguard19`) and irregular: map a name to an
 //! id through the [`SetPack`], never by building the id from the name.
 
-use std::io;
-use std::path::PathBuf;
-
 use serde::{Deserialize, Serialize};
 
-use crate::cache::{self, Cached};
-use crate::client::{Client, LinkError};
-use crate::files::write_json;
+use crate::cache::Payload;
 
 /// The contract version both sides speak (`SCHEMA` in contract.ts).
 pub const SCHEMA: u32 = 1;
@@ -99,6 +94,17 @@ pub struct SetPack {
     pub items: Vec<SetPackItem>,
 }
 
+impl Payload for SetPack {
+    const ROUTE: &str = "/api/setpack";
+    const SCHEMA: u32 = SCHEMA;
+    const FILE: &str = "setpack.json";
+    const NOTES_SERVER: bool = false;
+
+    fn schema(&self) -> u32 {
+        self.schema
+    }
+}
+
 /// A name folded for matching: lowercase letters and digits only, so "Tear Of The Goddess",
 /// "tear of the goddess" and "Tear-of-the-Goddess" agree, as do "K/DA Akali" and "KDA Akali",
 /// and "Kai'Sa" and "Kaisa". Two names that fold the same are the same name.
@@ -107,74 +113,4 @@ pub fn name_key(name: &str) -> String {
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()
-}
-
-/// What the cache file holds.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CachedPack {
-    /// The ETag the server sent with it, quotes included.
-    pub etag: Option<String>,
-    /// When it was last confirmed current (fetched, or answered 304), Unix ms.
-    pub fetched_ms: u64,
-    pub pack: SetPack,
-}
-
-impl Cached for CachedPack {
-    const WHAT: &str = "set pack cache";
-    const ROUTE: &str = "GET /api/setpack";
-    const SCHEMA: u32 = SCHEMA;
-
-    fn schema(&self) -> u32 {
-        self.pack.schema
-    }
-
-    fn etag(&self) -> Option<&str> {
-        self.etag.as_deref()
-    }
-
-    fn confirm(&mut self, now_ms: u64) {
-        self.fetched_ms = now_ms;
-    }
-}
-
-pub struct SetPackCache {
-    path: PathBuf,
-}
-
-impl SetPackCache {
-    /// The cache file's name inside the app's cache directory.
-    pub const FILE: &str = "setpack.json";
-
-    pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
-    }
-
-    /// The cached pack; `None` when there is none, it can't be read, or it was written under
-    /// another contract version.
-    pub fn load(&self) -> Option<CachedPack> {
-        cache::load(&self.path)
-    }
-
-    /// Writes whole or not at all.
-    pub fn store(&self, cached: &CachedPack) -> io::Result<()> {
-        write_json(&self.path, cached)
-    }
-
-    /// Asks the server for a newer pack than the cached one and stores what comes back. Returns
-    /// the pack now current and whether it is new; a pack that couldn't be written is still
-    /// returned.
-    pub fn refresh(&self, client: &Client) -> Result<(CachedPack, bool), LinkError> {
-        cache::refresh(
-            &self.path,
-            self.load(),
-            |etag| client.setpack(etag),
-            |pack, etag, fetched_ms| {
-                Ok(CachedPack {
-                    etag,
-                    fetched_ms,
-                    pack,
-                })
-            },
-        )
-    }
 }

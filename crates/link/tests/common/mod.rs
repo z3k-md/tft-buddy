@@ -3,7 +3,7 @@
 
 #![allow(dead_code)]
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -49,11 +49,17 @@ pub fn kept(name: &str, now: &impl Serialize) {
 
 // ---- comparing JSON ----
 
-/// Paths where `reference` has something `other` lacks or disagrees on. Keys only `other` has
+/// What a payload loses when read as `T` and written back, as JSON paths. Keys only ours has
 /// (defaults filled in) are fine. Numbers compare as f64, so `3` and `3.0` agree.
-pub fn missing_in(reference: &Value, other: &Value) -> Vec<String> {
+pub fn lost_in<T: DeserializeOwned + Serialize>(text: &str) -> Vec<String> {
+    let ours: T = serde_json::from_str(text).unwrap();
     let mut out = Vec::new();
-    walk(reference, other, "$", &mut out);
+    walk(
+        &serde_json::from_str(text).unwrap(),
+        &serde_json::to_value(&ours).unwrap(),
+        "$",
+        &mut out,
+    );
     out
 }
 
@@ -72,22 +78,10 @@ fn walk(a: &Value, b: &Value, path: &str, out: &mut Vec<String>) {
                 walk(x, y, &format!("{path}[{i}]"), out);
             }
         }
-        (Value::Number(x), Value::Number(y)) => {
-            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
-            // f32 confidences come back through f32.
-            if (x - y).abs() > 1e-6 * x.abs().max(1.0) {
-                out.push(format!("{path} ({x} vs {y})"));
-            }
-        }
+        (Value::Number(x), Value::Number(y)) if x.as_f64() == y.as_f64() => {}
         _ if a == b => {}
         _ => out.push(format!("{path} ({a} vs {b})")),
     }
-}
-
-/// JSON text read as `T` and written back, as a `Value`: what the Rust side makes of a payload.
-pub fn through<T: DeserializeOwned + Serialize>(text: &str) -> Result<Value, String> {
-    let value: T = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    serde_json::to_value(&value).map_err(|e| e.to_string())
 }
 
 // ---- a fake server ----
@@ -107,7 +101,6 @@ pub struct Seen {
     /// Path and query.
     pub target: String,
     pub headers: Vec<(String, String)>,
-    pub body: String,
 }
 
 impl Seen {
@@ -177,18 +170,10 @@ fn answer(stream: TcpStream, reply: Reply, tx: mpsc::Sender<Seen>) {
             headers.push((name.trim().to_owned(), value.trim().to_owned()));
         }
     }
-    let length: usize = headers
-        .iter()
-        .find(|(n, _)| n.eq_ignore_ascii_case("content-length"))
-        .map(|(_, v)| v.parse().unwrap())
-        .unwrap_or(0);
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body).unwrap();
     let _ = tx.send(Seen {
         method,
         target,
         headers,
-        body: String::from_utf8(body).unwrap(),
     });
     let mut stream = stream;
     match reply {

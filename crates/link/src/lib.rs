@@ -27,11 +27,12 @@ pub mod setpack;
 pub mod stats;
 
 pub use boards::{BoardStore, Boards};
-pub use client::{Client, ClientConfig, DEFAULT_SERVER_URL, Fetched, LinkError};
+pub use cache::{Cache, Cached};
+pub use client::{Client, ClientConfig, DEFAULT_SERVER_URL, LinkError};
 pub use comp::{CompAsk, CompView, EmblemSplit, Swap};
 pub use explorer::{Exploration, Holding, Recipe};
 pub use files::{read_json, write_atomic, write_json};
 /// The name `buddy-planner` has for it.
 pub use setpack as contract;
 pub use setpack::*;
-pub use stats::{CachedStats, ExplorerFiles, StatsCache, StatsPack};
+pub use stats::{ExplorerFiles, StatsPack};

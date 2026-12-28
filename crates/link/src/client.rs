@@ -17,8 +17,6 @@ use ureq::http::{self, Method, StatusCode};
 use ureq::typestate::AgentScope;
 
 use crate::explorer::{MAX_COMPONENTS, MAX_HELD};
-use crate::setpack::{SCHEMA, SetPack};
-use crate::stats::{STATS_SCHEMA, StatsPack};
 
 /// TFT Buddy's own server: static files, published every six hours to a public bucket.
 /// `site/vercel.json` passes this address on to it, so the files can move without
@@ -86,7 +84,7 @@ impl ClientConfig {
 
 /// The result of a conditional GET.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Fetched<T> {
+pub(crate) enum Fetched<T> {
     /// 304: the copy we have is current.
     NotModified,
     New {
@@ -132,16 +130,6 @@ impl Client {
         &self.config.base_url
     }
 
-    /// `GET /api/setpack`, conditional on `etag` (as the server sent it, quotes included).
-    pub fn setpack(&self, etag: Option<&str>) -> Result<Fetched<SetPack>, LinkError> {
-        self.fetch("/api/setpack", etag, SCHEMA)
-    }
-
-    /// `GET /api/pack`: the stats pack, conditional on `etag`.
-    pub fn stats_pack(&self, etag: Option<&str>) -> Result<Fetched<StatsPack>, LinkError> {
-        self.fetch("/api/pack", etag, STATS_SCHEMA)
-    }
-
     /// `GET /api/boards/<name>`: a board file the stats pack names.
     pub(crate) fn board_file(&self, name: &str) -> Result<Vec<u8>, LinkError> {
         let timeout = self.config.timeout.max(BOARD_FILE_TIMEOUT);
@@ -155,7 +143,7 @@ impl Client {
     }
 
     /// A conditional GET of a payload that declares contract version `schema`.
-    fn fetch<T: DeserializeOwned>(
+    pub(crate) fn fetch<T: DeserializeOwned>(
         &self,
         path: &str,
         etag: Option<&str>,

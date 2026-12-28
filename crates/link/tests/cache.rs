@@ -1,0 +1,154 @@
+//! The cache of a server payload: on disk, and refreshed with If-None-Match.
+
+mod common;
+
+use buddy_link::*;
+use common::*;
+
+const ETAG: &str = "\"3pg3uonzz5731\"";
+
+#[test]
+fn refreshes_with_the_cached_etag_and_keeps_its_copy_when_the_server_is_down() {
+    let dir = temp_dir("refresh");
+    let cache = Cache::<SetPack>::new(&dir);
+    assert_eq!(cache.load(), None);
+    let fake = Fake::start(vec![
+        http(
+            "200 OK",
+            "application/json",
+            &fixture("setpack.json"),
+            &[("etag", ETAG)],
+        ),
+        http("304 Not Modified", "", "", &[("etag", ETAG)]),
+    ]);
+    let client = fake.client();
+
+    let (first, new) = cache.refresh(&client, None).unwrap();
+    assert!(new);
+    assert_eq!(first.etag.as_deref(), Some(ETAG));
+    assert_eq!(first.pack, setpack());
+    assert_eq!(cache.load().as_ref(), Some(&first));
+    let seen = fake.next();
+    assert_eq!(
+        (seen.method.as_str(), seen.target.as_str()),
+        ("GET", "/api/setpack")
+    );
+    assert_eq!(seen.header("accept"), Some("application/json"));
+    assert_eq!(seen.header("if-none-match"), None);
+
+    let (second, new) = cache.refresh(&client, cache.load()).unwrap();
+    assert!(!new);
+    assert_eq!(fake.next().header("if-none-match"), Some(ETAG));
+    assert_eq!(second.pack, first.pack);
+    assert!(second.fetched_ms >= first.fetched_ms);
+    assert_eq!(cache.load().as_ref(), Some(&second));
+
+    let down = Client::new(ClientConfig::new(closed_port_url())).unwrap();
+    let e = cache.refresh(&down, cache.load()).unwrap_err();
+    assert!(e.is_unreachable(), "{e:?}");
+    assert_eq!(cache.load(), Some(second));
+}
+
+#[test]
+fn a_stats_pack_is_kept_with_its_server() {
+    let cache = Cache::<StatsPack>::new(&temp_dir("server"));
+    let fake = Fake::start(vec![json_reply("200 OK", &fixture("stats.json"))]);
+    let (got, _) = cache.refresh(&fake.client(), None).unwrap();
+    assert_eq!(fake.next().target, "/api/pack");
+    assert_eq!(got.server, Some(fake.url));
+    assert_eq!(cache.load(), Some(got));
+}
+
+#[test]
+fn an_unusable_payload_is_refused_and_not_kept() {
+    let cache = Cache::<StatsPack>::new(&temp_dir("unusable"));
+    let mut bad: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
+    bad.items.clear();
+    let fake = Fake::start(vec![json_reply(
+        "200 OK",
+        &serde_json::to_string(&bad).unwrap(),
+    )]);
+    let e = cache.refresh(&fake.client(), None).unwrap_err();
+    assert!(
+        matches!(&e, LinkError::Decode(m) if m.starts_with("GET /api/pack: ") && m.contains("past the item list")),
+        "{e:?}"
+    );
+    assert_eq!(cache.load(), None);
+}
+
+#[test]
+fn a_304_with_nothing_cached_is_an_error() {
+    let cache = Cache::<SetPack>::new(&temp_dir("304"));
+    let fake = Fake::start(vec![http("304 Not Modified", "", "", &[])]);
+    let e = cache.refresh(&fake.client(), None).unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "the server sent something unexpected: GET /api/setpack answered 304 to a request without an ETag"
+    );
+    assert_eq!(cache.load(), None);
+}
+
+#[test]
+fn a_payload_that_cant_be_written_is_still_returned() {
+    // The cache folder's place is taken by a file.
+    let folder = temp_dir("unwritable").join("cache");
+    std::fs::write(&folder, b"in the way").unwrap();
+    let cache = Cache::<SetPack>::new(&folder);
+    let fake = Fake::start(vec![json_reply("200 OK", &fixture("setpack.json"))]);
+    let (got, new) = cache.refresh(&fake.client(), None).unwrap();
+    assert!(new);
+    assert_eq!(got.pack, setpack());
+    assert_eq!(cache.load(), None);
+}
+
+// Installed copies hold files like the next two: they must read back, and be written the same.
+
+#[test]
+fn the_set_packs_file_keeps_its_shape() {
+    let dir = temp_dir("setpack-shape");
+    let (cache, path) = (Cache::<SetPack>::new(&dir), dir.join("setpack.json"));
+    let text = concat!(
+        r#"{"etag":"\"3pg3uonzz5731\"","fetched_ms":1797000000000,"pack":{"schema":1,"set":19,"#,
+        r#""version":"16.23.1","generated_ms":5,"units":[],"traits":[],"items":[]}}"#
+    );
+    std::fs::write(&path, text).unwrap();
+    let cached = cache.load().unwrap();
+    assert_eq!(cached.etag.as_deref(), Some(ETAG));
+    assert_eq!(cached.fetched_ms, 1_797_000_000_000);
+    assert_eq!((cached.pack.set, cached.pack.generated_ms), (19, 5));
+    std::fs::remove_file(&path).unwrap();
+    cache.store(&cached).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+}
+
+#[test]
+fn the_stats_packs_file_keeps_its_shape() {
+    let dir = temp_dir("stats-shape");
+    let (cache, path) = (Cache::<StatsPack>::new(&dir), dir.join("stats.json"));
+    let rest = concat!(
+        r#""etag":"\"abc\"","fetched_ms":1797000000000,"pack":{"schema":1,"set":19,"patch":"19.2","#,
+        r#""platform":"na1","lobby_floor_score":0,"patch_start_ms":1,"newest_game_ms":2,"#,
+        r#""generated_ms":3,"sampled_boards":4,"comps":[],"items":["DA_InfinityEdge"],"#,
+        r#""builds":{"DA_Jinx19":[[0,0,0,5,20]]},"emblems":[],"explorer":null}}"#
+    );
+    let text = format!(r#"{{"server":"https://stats.example.com",{rest}"#);
+    std::fs::write(&path, &text).unwrap();
+    let cached = cache.load().unwrap();
+    assert_eq!(cached.server.as_deref(), Some("https://stats.example.com"));
+    assert_eq!(cached.etag.as_deref(), Some("\"abc\""));
+    assert_eq!(cached.fetched_ms, 1_797_000_000_000);
+    std::fs::remove_file(&path).unwrap();
+    cache.store(&cached).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+
+    // One from before packs were kept with their server reads as no server's.
+    std::fs::write(&path, format!("{{{rest}")).unwrap();
+    assert_eq!(cache.load().unwrap().server, None);
+    // One whose server left out the times nothing reads is read all the same.
+    let times = r#""patch_start_ms":1,"newest_game_ms":2,"generated_ms":3,"#;
+    std::fs::write(&path, text.replace(times, "")).unwrap();
+    assert_eq!(cache.load().unwrap().pack.builds, cached.pack.builds);
+    // One for another contract version isn't read.
+    std::fs::write(&path, text.replace(r#""schema":1"#, r#""schema":2"#)).unwrap();
+    assert_eq!(cache.load(), None);
+}

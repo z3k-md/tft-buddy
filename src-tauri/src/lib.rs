@@ -177,11 +177,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let art = Arc::new(ArtCache::new(cache_dir.join("art"), move || {
         let _ = art_app.emit(ART_EVENT, ());
     }));
-    let setpacks = SetPacks::load(
-        cache_dir.join(buddy_link::SetPackCache::FILE),
-        buddy_planner::Catalog::bundled_pack(),
-        art,
-    );
+    let setpacks = SetPacks::load(&cache_dir, buddy_planner::Catalog::bundled_pack(), art);
     app.manage(setpacks.clone());
     setpack::refresh_from(&setpacks, &shared.settings().server);
 

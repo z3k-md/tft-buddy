@@ -14,8 +14,8 @@ use std::time::Duration;
 
 use buddy_link::stats::{Builds, StatsComp, StatsEmblem};
 use buddy_link::{
-    BoardStore, Boards, CachedStats, Client, ClientConfig, CompAsk, CompView, EmblemSplit,
-    Exploration, ExplorerFiles, Holding, LinkError, Recipe, StatsCache,
+    BoardStore, Boards, Cache, Cached, Client, ClientConfig, CompAsk, CompView, EmblemSplit,
+    Exploration, ExplorerFiles, Holding, LinkError, Recipe, StatsPack,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::ItemKind;
@@ -87,9 +87,9 @@ struct Inner {
     /// Bumped on each change of server, so an answer from the last one is dropped.
     generation: u64,
     /// The last pack this server sent, whatever its set: its ETag makes the next ask a 304.
-    last: Option<Arc<CachedStats>>,
+    last: Option<Arc<Cached<StatsPack>>>,
     /// The pack shown: `last` when it is for the catalog's set.
-    current: Option<Arc<CachedStats>>,
+    current: Option<Arc<Cached<StatsPack>>>,
     /// The boards for `current`, or for the pack before it while the new ones download.
     boards: Option<Arc<Loaded>>,
     /// Why the last ones couldn't be fetched, until some are.
@@ -99,7 +99,7 @@ struct Inner {
 pub struct Stats {
     /// Runs whenever [`StatsOverview`] changes.
     on_change: Box<dyn Fn() + Send + Sync>,
-    cache: StatsCache,
+    cache: Cache<StatsPack>,
     store: BoardStore,
     catalog_set: u32,
     inner: Mutex<Inner>,
@@ -119,7 +119,7 @@ impl Stats {
         let (wake, woken) = mpsc::channel();
         let stats = Arc::new(Self {
             on_change: Box::new(on_change),
-            cache: StatsCache::new(cache_dir.join(StatsCache::FILE)),
+            cache: Cache::new(cache_dir),
             store: BoardStore::new(cache_dir.join(BoardStore::DIR)),
             catalog_set,
             inner: Mutex::new(Inner {
@@ -165,7 +165,7 @@ impl Stats {
         let last = client.as_ref().and_then(|c| {
             self.cache
                 .load()
-                .filter(|cached| cached.server == c.base_url())
+                .filter(|cached| cached.server.as_deref() == Some(c.base_url()))
                 .map(Arc::new)
         });
         {
@@ -191,7 +191,7 @@ impl Stats {
     }
 
     /// Whether a pack is for the catalog's set.
-    fn fits(&self, cached: &CachedStats) -> bool {
+    fn fits(&self, cached: &Cached<StatsPack>) -> bool {
         cached.pack.set == self.catalog_set
     }
 
@@ -453,15 +453,13 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::Receiver;
 
-    use buddy_link::StatsPack;
-
     use super::*;
 
     const SET: u32 = 19;
 
     fn pack(set: u32, patch: &str) -> StatsPack {
         StatsPack {
-            schema: buddy_link::stats::STATS_SCHEMA,
+            schema: 1,
             set,
             patch: patch.into(),
             platform: "na1".into(),
@@ -530,9 +528,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         if let Some((from, pack)) = cached {
-            StatsCache::new(dir.join(StatsCache::FILE))
-                .store(&CachedStats {
-                    server: from.server_url.clone(),
+            Cache::new(&dir)
+                .store(&Cached {
+                    server: Some(from.server_url.clone()),
                     etag: None,
                     fetched_ms: 5,
                     pack,

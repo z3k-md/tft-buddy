@@ -11,17 +11,10 @@
 //! placed against boards with other finished builds on the same unit, never what an item will do.
 
 use std::collections::BTreeMap;
-use std::io;
-use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::cache::{self, Cached};
-use crate::client::{Client, LinkError};
-use crate::files::write_json;
-
-/// The stats pack's contract version (`schema` in packContract.ts).
-pub const STATS_SCHEMA: u32 = 1;
+use crate::cache::Payload;
 
 /// Rows on fewer copies than this say next to nothing: they come last, most played first.
 pub const MIN_COPIES: u32 = 25;
@@ -132,9 +125,19 @@ pub struct ExplorerFiles {
     pub comps: String,
 }
 
-impl StatsPack {
-    /// A problem that makes the pack unusable, for a log line: rows pointing past `items`.
-    pub fn problem(&self) -> Option<String> {
+impl Payload for StatsPack {
+    const ROUTE: &str = "/api/pack";
+    const SCHEMA: u32 = 1;
+    const FILE: &str = "stats.json";
+    /// A pack is only ever shown for its own server.
+    const NOTES_SERVER: bool = true;
+
+    fn schema(&self) -> u32 {
+        self.schema
+    }
+
+    /// Rows pointing past `items`.
+    fn problem(&self) -> Option<String> {
         let n = self.items.len() as u32;
         self.builds
             .iter()
@@ -317,91 +320,6 @@ pub fn builds(pack: &StatsPack, unit_id: &str, holding: &[String]) -> Builds {
         .collect();
     out.items = rank(pack, by_item, among.avg());
     out
-}
-
-// ---------------------------------------------------------------------------------------------
-// On disk
-
-/// What the cache file holds.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CachedStats {
-    /// The server it came from (`Client::base_url`): a pack is only ever shown for its own server.
-    #[serde(default)]
-    pub server: String,
-    /// The ETag the server sent with it, quotes included.
-    pub etag: Option<String>,
-    /// When it was last confirmed current (fetched, or answered 304), Unix ms.
-    pub fetched_ms: u64,
-    pub pack: StatsPack,
-}
-
-impl Cached for CachedStats {
-    const WHAT: &str = "stats cache";
-    const ROUTE: &str = "GET /api/pack";
-    const SCHEMA: u32 = STATS_SCHEMA;
-
-    fn schema(&self) -> u32 {
-        self.pack.schema
-    }
-
-    fn etag(&self) -> Option<&str> {
-        self.etag.as_deref()
-    }
-
-    fn confirm(&mut self, now_ms: u64) {
-        self.fetched_ms = now_ms;
-    }
-}
-
-/// The stats pack kept on disk, refreshed with `If-None-Match`, so it is there from the first
-/// frame and an unchanged pack costs a 304.
-pub struct StatsCache {
-    path: PathBuf,
-}
-
-impl StatsCache {
-    /// The cache file's name inside the app's cache directory.
-    pub const FILE: &str = "stats.json";
-
-    pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
-    }
-
-    /// The cached pack; `None` when there is none, it can't be read, or it is for another
-    /// contract version.
-    pub fn load(&self) -> Option<CachedStats> {
-        cache::load(&self.path)
-    }
-
-    /// Writes whole or not at all.
-    pub fn store(&self, cached: &CachedStats) -> io::Result<()> {
-        write_json(&self.path, cached)
-    }
-
-    /// Asks the server for a newer pack than `cached` and stores what comes back. Returns the
-    /// pack now current and whether it is new; a pack that couldn't be written is still returned.
-    pub fn refresh(
-        &self,
-        client: &Client,
-        cached: Option<CachedStats>,
-    ) -> Result<(CachedStats, bool), LinkError> {
-        cache::refresh(
-            &self.path,
-            cached,
-            |etag| client.stats_pack(etag),
-            |pack, etag, fetched_ms| {
-                if let Some(problem) = pack.problem() {
-                    return Err(LinkError::Decode(format!("GET /api/pack: {problem}")));
-                }
-                Ok(CachedStats {
-                    server: client.base_url().to_owned(),
-                    etag,
-                    fetched_ms,
-                    pack,
-                })
-            },
-        )
-    }
 }
 
 #[cfg(test)]

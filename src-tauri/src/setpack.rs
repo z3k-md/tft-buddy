@@ -5,17 +5,17 @@
 //! server is then asked for a newer one, and when it can't be reached the app
 //! keeps what it has. Each pack put to use has its icons fetched into the [`ArtCache`].
 
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use buddy_link::{CachedPack, Client, LinkError, SetPack, SetPackCache};
+use buddy_link::{Cache, Cached, Client, LinkError, SetPack};
 
 use crate::art::{ArtCache, ArtManifest};
 use crate::latest::Latest;
 use crate::locks::lock;
 
 pub struct SetPacks {
-    cache: SetPackCache,
+    cache: Cache<SetPack>,
     art: Arc<ArtCache>,
     current: Mutex<Arc<SetPack>>,
     /// The background refresh, by the server it asks.
@@ -23,10 +23,10 @@ pub struct SetPacks {
 }
 
 impl SetPacks {
-    /// Puts the best pack to use: the cache at `cache_path` or the `bundled` one, whichever is
+    /// Puts the best pack to use: the cached one in `cache_dir` or the `bundled` one, whichever is
     /// [`newer`].
-    pub fn load(cache_path: PathBuf, bundled: SetPack, art: Arc<ArtCache>) -> Arc<Self> {
-        let cache = SetPackCache::new(cache_path);
+    pub fn load(cache_dir: &Path, bundled: SetPack, art: Arc<ArtCache>) -> Arc<Self> {
+        let cache = Cache::new(cache_dir);
         let best = pick(cache.load(), bundled);
         log::info!(
             "set pack {} ({}), {} units, from {}",
@@ -58,7 +58,7 @@ impl SetPacks {
     /// Asks the server for a newer pack than the cached one and puts it to use when it is
     /// [`newer`] than the pack in use. Blocks on the network.
     pub fn refresh(&self, client: &Client) -> Result<(), LinkError> {
-        let (cached, updated) = self.cache.refresh(client)?;
+        let (cached, updated) = self.cache.refresh(client, self.cache.load())?;
         let current = self.pack();
         if newer(&cached.pack, &current) {
             log::info!(
@@ -135,7 +135,7 @@ fn newer(pack: &SetPack, than: &SetPack) -> bool {
 }
 
 /// The cached pack only when it is [`newer`] than the bundled one.
-fn pick(cached: Option<CachedPack>, bundled: SetPack) -> Picked {
+fn pick(cached: Option<Cached<SetPack>>, bundled: SetPack) -> Picked {
     match cached {
         Some(c) if newer(&c.pack, &bundled) => Picked {
             pack: c.pack,
@@ -163,8 +163,9 @@ mod tests {
         pack
     }
 
-    fn cached(generated_ms: u64) -> CachedPack {
-        CachedPack {
+    fn cached(generated_ms: u64) -> Cached<SetPack> {
+        Cached {
+            server: None,
             etag: None,
             fetched_ms: 5,
             pack: fixture(generated_ms),
@@ -190,7 +191,7 @@ mod tests {
         };
         // A cache from the last set, rebuilt after this build's pack for the next set.
         let best = pick(
-            Some(CachedPack {
+            Some(Cached {
                 pack: set(19, 20),
                 ..cached(0)
             }),
@@ -214,7 +215,7 @@ mod tests {
         pack.traits.iter_mut().for_each(|t| t.icon = None);
         pack.items.iter_mut().for_each(|i| i.icon = None);
         let art = Arc::new(ArtCache::new(dir.join("art"), || ()));
-        let packs = SetPacks::load(dir.join("cache.json"), pack, art);
+        let packs = SetPacks::load(&dir, pack, art);
         assert_eq!(packs.pack().generated_ms, 7);
         let _ = std::fs::remove_dir_all(&dir);
     }
