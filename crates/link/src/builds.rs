@@ -220,7 +220,7 @@ mod tests {
                 rows.into_iter().map(StatsBuild::from).collect(),
             )]),
             emblems: vec![],
-            collab: vec![],
+            collab: None,
             explorer: None,
         }
     }

@@ -77,7 +77,7 @@
     step.value = 0;
     feed();
   }
-  /** The Collab badge at its first spot (src-tauri/src/settings.rs), its card open under the pointer. */
+  /** The Collab badge at its first spot (src-tauri/src/collab_badge.rs), its card open under the pointer. */
   const collab: CollabBadge = {
     trait_id: 'DA_Collab19',
     units: ['Gnar', 'Gragas', 'Renekton', 'KSante', 'Mel', 'Sona'].map((name) => {
@@ -91,7 +91,13 @@
   };
   const w = 112 / 3440;
   const h = 46 / 1440;
-  const collabCard: CollabCard = { badge: collab, x: 0.035 - w / 2, y: 0.8 - h / 2, w, h };
+  const collabCard: CollabCard = {
+    badge: collab,
+    x: 0.5 + 657 / 3440 - w / 2,
+    y: 1144 / 1440 - h / 2,
+    w,
+    h,
+  };
   const collabOpen = ref(params.has('collab'));
   function cardUnit(i: number) {
     const slot = frame.value.slots[i];

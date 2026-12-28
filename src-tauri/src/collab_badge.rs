@@ -21,7 +21,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::locks::lock;
 use crate::native_window::{self, Placed, Rect};
-use crate::settings::Settings;
+use crate::settings::{Settings, Spot};
 use crate::stats::Stats;
 use crate::status::{ClientRect, Shared};
 use crate::windows::{centred_at, spot_of};
@@ -37,6 +37,10 @@ pub const CARD_EVENT: &str = "collab://card";
 const HEIGHT: f64 = 46.0;
 const WIDTH: f64 = 112.0;
 const WIDTH_BARE: f64 = 54.0;
+/// Its centre until it's dragged: over the shop's lock, this far right of the game's middle, where the
+/// shop stays whatever the window's shape, and this far down.
+const RIGHT_OF_MIDDLE: f64 = 657.0;
+const DOWN: f64 = 1144.0;
 
 /// What the badge and its card show.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -206,12 +210,17 @@ pub fn moved(app: &AppHandle, x: i32, y: i32) {
     crate::windows::remember_spot(&shared, |s| s.collab_pos = Some(spot));
 }
 
-/// Where the badge goes: its centre at the remembered spot, inside the client area.
+/// Where the badge goes: its centre at the spot it was left at, or the first one, inside the client
+/// area.
 fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
     let unit = f64::from(client.height) / 1440.0;
     let w = (if bare { WIDTH_BARE } else { WIDTH } * unit).round() as u32;
     let h = (HEIGHT * unit).round() as u32;
-    let (x, y) = centred_at(client, settings.collab(), w, h);
+    let first = Spot {
+        x: (0.5 + RIGHT_OF_MIDDLE * unit / f64::from(client.width)) as f32,
+        y: (DOWN / 1440.0) as f32,
+    };
+    let (x, y) = centred_at(client, settings.collab_pos.unwrap_or(first), w, h);
     (x, y, w, h)
 }
 
@@ -289,6 +298,18 @@ mod tests {
         assert_eq!(badge.units.len(), 6);
         assert!(badge.units.iter().any(|u| u.name == "Sona"));
         assert!(badge.units.is_sorted_by_key(|u| u.cost));
+    }
+
+    #[test]
+    fn it_starts_over_the_shops_lock_at_any_shape() {
+        for width in [1920, 2560, 3440] {
+            let client = ClientRect { width, ..CLIENT };
+            let (x, y, w, h) = rect(client, false, &Settings::default());
+            let middle = 100 + width as i32 / 2;
+            // The lock is 608 to 711 right of the middle, and its top 1173 down.
+            assert!(x + w as i32 / 2 > middle + 608 && x + (w as i32) / 2 < middle + 711);
+            assert!(y + h as i32 <= 50 + 1173);
+        }
     }
 
     #[test]

@@ -22,6 +22,12 @@ pub trait Payload: Serialize + DeserializeOwned {
 
     fn schema(&self) -> u32;
 
+    /// Whether it has everything this app reads. A copy an older build kept is without what that build
+    /// didn't know, so it's fetched again, though the server's is unchanged.
+    fn complete(&self) -> bool {
+        true
+    }
+
     /// What makes a payload unusable though it parsed: such a one is neither loaded nor kept.
     fn problem(&self) -> Option<String> {
         None
@@ -84,7 +90,8 @@ impl<P: Payload> Cache<P> {
         cached: Option<Cached<P>>,
     ) -> Result<(Cached<P>, bool), LinkError> {
         let route = P::ROUTE;
-        let etag = cached.as_ref().and_then(|c| c.etag.as_deref());
+        let known = cached.as_ref().filter(|c| c.pack.complete());
+        let etag = known.and_then(|c| c.etag.as_deref());
         let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA)?, cached) {
             (Fetched::New { value: pack, etag }, _) => {
                 if let Some(problem) = pack.problem() {

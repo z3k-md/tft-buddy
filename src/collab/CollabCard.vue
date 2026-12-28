@@ -6,6 +6,7 @@
   import { useIcons } from '../art';
   import Art from '../planner/Art.vue';
   import Average from '../planner/Average.vue';
+  import TraitIcon from '../planner/TraitIcon.vue';
   import { costVar } from '../planner/catalog';
   import { fmtCount } from '../planner/stats';
   import type { CollabCard } from './types';
@@ -39,7 +40,10 @@
       </div>
       <div v-if="card.badge.steps.length" class="steps">
         <div v-for="s in card.badge.steps" :key="s.at" class="step">
-          <span class="at">{{ s.at }}</span>
+          <span class="at"
+            ><TraitIcon :id="card.badge.trait_id" class="icon" :icon="null" />{{ s.at }}</span
+          >
+          <span class="label">Avg place</span>
           <Average :of="s.average" />
           <span class="boards"
             >{{ fmtCount(s.boards) }} {{ s.boards === 1 ? 'game' : 'games' }}</span
@@ -92,28 +96,39 @@
   }
 
   .steps {
-    display: flex;
-    gap: calc(var(--u) * 30);
-    margin-top: calc(var(--u) * 13);
-  }
-
-  .step {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, max-content) 1fr;
     align-items: center;
-    gap: calc(var(--u) * 9);
+    gap: calc(var(--u) * 9) calc(var(--u) * 12);
+    margin-top: calc(var(--u) * 14);
     font-size: calc(var(--u) * 24);
     line-height: 1;
   }
 
+  .step {
+    display: contents;
+  }
+
   .at {
-    padding: calc(var(--u) * 4) calc(var(--u) * 8);
-    background: var(--border);
-    font-size: calc(var(--u) * 19);
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 7);
     font-weight: 700;
   }
 
+  .icon {
+    width: calc(var(--u) * 26);
+    height: calc(var(--u) * 26);
+    object-fit: contain;
+  }
+
+  .label,
   .boards {
     color: var(--muted);
-    font-size: calc(var(--u) * 18);
+    font-size: calc(var(--u) * 19);
+  }
+
+  .boards {
+    text-align: right;
   }
 </style>

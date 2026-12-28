@@ -353,9 +353,10 @@ impl Stats {
     /// `unit_ids` are sorted, as the pack's are.
     pub fn collab(&self, unit_ids: &[String]) -> Vec<CollabStep> {
         let inner = lock(&self.inner);
-        let groups = inner.current.iter().flat_map(|c| &c.pack.collab);
+        let groups = inner.current.as_ref().and_then(|c| c.pack.collab.as_ref());
         groups
             .into_iter()
+            .flatten()
             .find(|group| group.unit_ids == unit_ids)
             .map(|group| group.steps.clone())
             .unwrap_or_default()
@@ -507,7 +508,7 @@ mod tests {
             items: vec![],
             builds: BTreeMap::new(),
             emblems: vec![],
-            collab: vec![],
+            collab: Some(vec![]),
             explorer: None,
         }
     }
@@ -700,7 +701,7 @@ mod tests {
         };
         let ours = server(move || {
             Some(StatsPack {
-                collab: vec![group.clone()],
+                collab: Some(vec![group.clone()]),
                 ..pack(SET, "new")
             })
         });

@@ -48,8 +48,8 @@ pub struct Settings {
     pub strip_pos: Option<Spot>,
     /// The plan strip's size, set by its grip: 1 is 106 pixels tall on a 1440-tall game.
     pub strip_scale: f64,
-    /// Where the Collab badge sits, as fractions of the game's client area (its centre). `None` puts it
-    /// at the default spot.
+    /// Where the Collab badge sits, as fractions of the game's client area (its centre), once the
+    /// player has dragged it. `None` puts it over the shop's lock.
     pub collab_pos: Option<Spot>,
     /// The chord that toggles the planner panel over the game; empty turns it off.
     pub hotkey: String,
@@ -75,9 +75,6 @@ impl Spot {
     /// Right of the shop's reroll column, above the trait list's bottom: out of the way of
     /// everything you click during a round.
     pub const BUTTON: Spot = Spot { x: 0.035, y: 0.62 };
-
-    /// Under the item bench, above the plan strip's corner.
-    pub const COLLAB: Spot = Spot { x: 0.035, y: 0.8 };
 
     fn sanitized(self) -> Option<Self> {
         (self.x.is_finite() && self.y.is_finite()).then(|| Spot {
@@ -265,11 +262,6 @@ impl Settings {
     /// The button's spot, or the default one.
     pub fn button(&self) -> Spot {
         self.button_pos.unwrap_or(Spot::BUTTON)
-    }
-
-    /// The Collab badge's spot, or the default one.
-    pub fn collab(&self) -> Spot {
-        self.collab_pos.unwrap_or(Spot::COLLAB)
     }
 }
 

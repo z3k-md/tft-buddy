@@ -149,9 +149,10 @@ pub struct StatsPack {
     /// By unit id.
     pub builds: BTreeMap<String, Vec<StatsBuild>>,
     pub emblems: Vec<StatsEmblem>,
-    /// By Collab group; empty from a server that has none.
+    /// By Collab group; `None` from a server that has none, or in a copy kept by a build that didn't
+    /// know of them.
     #[serde(default)]
-    pub collab: Vec<StatsCollab>,
+    pub collab: Option<Vec<StatsCollab>>,
     /// The board files Explorer runs on; `None` from a server that has none.
     #[serde(default)]
     pub explorer: Option<ExplorerFiles>,
@@ -175,6 +176,10 @@ impl Payload for StatsPack {
 
     fn schema(&self) -> u32 {
         self.schema
+    }
+
+    fn complete(&self) -> bool {
+        self.collab.is_some()
     }
 
     /// Rows pointing past `items`.

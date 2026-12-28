@@ -64,6 +64,32 @@ fn a_stats_pack_is_kept_with_its_server() {
 }
 
 #[test]
+fn a_pack_an_older_build_kept_is_fetched_again_though_the_servers_is_unchanged() {
+    let cache = Cache::<StatsPack>::new(&temp_dir("older-build"));
+    let kept = |collab| Cached {
+        server: None,
+        etag: Some(ETAG.into()),
+        fetched_ms: 1,
+        pack: StatsPack {
+            collab,
+            ..serde_json::from_str(&fixture("stats.json")).unwrap()
+        },
+    };
+    let fake = Fake::start(vec![
+        json_reply("200 OK", &fixture("stats.json")),
+        http("304 Not Modified", "", "", &[("etag", ETAG)]),
+    ]);
+    // That build didn't know of Collab, so its copy is without it.
+    cache.refresh(&fake.client(), Some(kept(None))).unwrap();
+    assert_eq!(fake.next().header("if-none-match"), None);
+    let (_, new) = cache
+        .refresh(&fake.client(), Some(kept(Some(vec![]))))
+        .unwrap();
+    assert_eq!(fake.next().header("if-none-match"), Some(ETAG));
+    assert!(!new);
+}
+
+#[test]
 fn an_unusable_payload_is_refused_from_the_server_and_from_disk() {
     let cache = Cache::<StatsPack>::new(&temp_dir("unusable"));
     let mut bad: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
@@ -186,7 +212,7 @@ fn the_stats_packs_file_keeps_its_shape() {
         r#""collab":[{"unit_ids":["DA_Gnar19"],"steps":[{"at":3,"count":10,"avg_place":4.5}]}],"#;
     std::fs::write(&path, text.replace(collab, "")).unwrap();
     let before = cache.load().unwrap().pack;
-    assert_eq!((before.collab, before.items), (vec![], cached.pack.items));
+    assert_eq!((before.collab, before.items), (None, cached.pack.items));
     // One for another contract version isn't read.
     std::fs::write(&path, text.replace(r#""schema":1"#, r#""schema":2"#)).unwrap();
     assert_eq!(cache.load(), None);
