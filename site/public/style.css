@@ -1,0 +1,675 @@
+@font-face {
+  font-family: Cinzel;
+  font-weight: 700;
+  font-display: swap;
+  src: url(cinzel.woff2);
+}
+
+:root {
+  --bg: #0c1118;
+  --raised: #131a24;
+  --line: #2c3340;
+  --text: #f0e6d2;
+  --muted: #b3ad9d;
+  --gold: #c8aa6e;
+  --bright: #f0d590;
+  --dark: #785a28;
+  --ink: #1a1408;
+  --display: 'Cinzel', 'Palatino Linotype', Georgia, serif;
+  --gutter: clamp(16px, 4vw, 48px);
+  --gap: clamp(16px, 1.6vw, 32px);
+  /* The one column everything lines up on. It widens until the hero picture (16:9) and the title
+     over it just fill the window's height, so a wide screen gets a bigger page, not more margin. */
+  --page: max(1200px, min(1920px, (100svh - 250px) * 16 / 9));
+  color-scheme: dark;
+  /* 16px on a laptop, 20px on a 3440-wide screen. */
+  font-size: clamp(16px, 13.2px + 0.2vw, 20px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    1rem/1.55 'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.wrap {
+  width: min(100% - 2 * var(--gutter), var(--page));
+  margin-inline: auto;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(36px, 5vw, 70px);
+  line-height: 1.08;
+}
+
+h2 {
+  margin-bottom: 1.25rem;
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+  line-height: 1.2;
+}
+
+main > .wrap {
+  padding-top: clamp(56px, 6vw, 112px);
+}
+
+/* Buttons: the app's cut corners. An outline can't follow a clip, so .line is a gold shape with a
+   dark one a pixel inside it. */
+
+.btn {
+  --cut: 8px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 0.5rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.btn,
+.line::before {
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+}
+
+.btn svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+
+.big {
+  --cut: 10px;
+  padding: 0.85rem 1.5rem;
+  font-size: 1.0625rem;
+}
+
+.gold {
+  background: linear-gradient(180deg, var(--bright), var(--gold));
+  color: var(--ink);
+}
+
+.gold:hover {
+  filter: brightness(1.1);
+}
+
+.line {
+  isolation: isolate;
+  background: var(--gold);
+}
+
+.line::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  background: var(--raised);
+}
+
+.line:hover::before {
+  background: #202a38;
+}
+
+.soon {
+  background: #232c39;
+  color: var(--muted);
+}
+
+/* An outline would be clipped with the corners. */
+.btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--text);
+}
+
+.get {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Header */
+
+.top {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  background: rgb(12 17 24 / 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 4.5rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font: 700 1.5rem/1 var(--display);
+  white-space: nowrap;
+}
+
+.brand img {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.bar nav {
+  display: flex;
+  align-items: center;
+}
+
+.link {
+  margin-right: 1.5rem;
+  color: var(--muted);
+}
+
+.link:hover,
+footer a:hover {
+  color: var(--bright);
+}
+
+/* The header's download opens once the hero's own has scrolled away. */
+.late {
+  display: grid;
+  grid-template-columns: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transition: 0.25s ease-out;
+  transition-property: grid-template-columns, opacity, visibility;
+}
+
+.late > .btn {
+  min-width: 0;
+  padding-inline: 0;
+  overflow: hidden;
+}
+
+.scrolled .late {
+  grid-template-columns: 1fr;
+  visibility: visible;
+  opacity: 1;
+}
+
+.scrolled .late > .btn {
+  margin-left: 0.75rem;
+  padding-inline: 1rem;
+}
+
+/* Hero */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding-top: clamp(28px, 3vw, 44px);
+}
+
+/* The arena, blurred, carries on past the picture's sides. */
+.hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -8%;
+  background: url(backdrop.jpg) center / cover;
+  opacity: 0.5;
+  mask-image: linear-gradient(transparent, #000 35%, #000 60%, transparent);
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.25rem 2.5rem;
+  margin-bottom: clamp(20px, 2vw, 28px);
+}
+
+.lead h1 {
+  flex: 1 1 9em;
+}
+
+.compare {
+  --at: 40.3%;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--dark);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.side {
+  position: absolute;
+  inset: 0;
+}
+
+.game {
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+/* The picture, always 16:9 and centred; a phone's squarer frame cuts its sides. */
+.stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  transform: translateX(-50%);
+  container-type: size;
+  --u: calc(100cqw / 2560);
+}
+
+.stage img {
+  height: 100%;
+  pointer-events: none;
+}
+
+.tag {
+  position: absolute;
+  top: clamp(8px, 1.4vw, 24px);
+  left: clamp(8px, 1.4vw, 24px);
+  padding: 0.4em 0.9em;
+  border: 1px solid #5b6270;
+  background: rgb(12 17 24 / 0.9);
+  font-size: clamp(0.85rem, 1.7vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tag.buddy {
+  right: clamp(8px, 1.4vw, 24px);
+  left: auto;
+  border-color: var(--gold);
+  color: var(--bright);
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--at);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--bright);
+  pointer-events: none;
+}
+
+.handle svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(36px, 3.2vw, 56px);
+  padding: 0.5em;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--bright);
+  border-radius: 50%;
+  background: var(--bg);
+  fill: none;
+  stroke: var(--bright);
+  stroke-width: 2.4;
+}
+
+/* Only the keyboard uses the range itself; site.js follows the pointer across the picture. */
+.compare input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.compare:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* Side by side. --a and --b are the pictures' shapes, so both come out the same height. */
+
+.pair {
+  display: grid;
+  gap: var(--gap);
+}
+
+/* Two sections of their own, so stacked they stand as far apart as the others. */
+.apart {
+  row-gap: clamp(56px, 6vw, 112px);
+}
+
+@media (min-width: 800px) {
+  .pair {
+    grid-template-columns: minmax(0, var(--a, 1fr)) minmax(0, var(--b, 1fr));
+  }
+}
+
+.panel {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.panel.buddy {
+  border-color: var(--dark);
+}
+
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.buddy > figcaption {
+  border-color: var(--dark);
+  color: var(--bright);
+}
+
+figcaption span {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* The app's shop marks (src/overlay/ShopMarks.vue) and 2★ boxes (src/ticks/TicksView.vue). One --u
+   is a pixel of a 1440-tall game. */
+
+.mark {
+  position: absolute;
+  top: calc(var(--u) * 1236);
+  left: calc(var(--u) * var(--x));
+  width: calc(var(--u) * 258);
+  height: calc(var(--u) * 204);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+}
+
+.mark::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -7) calc(var(--u) * -7) 0;
+  border: max(2px, calc(var(--u) * 5)) solid;
+  border-image: linear-gradient(
+      160deg,
+      var(--bright),
+      var(--gold) 40%,
+      var(--dark) 70%,
+      var(--gold)
+    )
+    1;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.8);
+}
+
+.mark b {
+  position: absolute;
+  top: calc(var(--u) * -7);
+  right: calc(var(--u) * 8);
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 40);
+  background: linear-gradient(180deg, var(--bright), var(--gold) 55%, var(--dark));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+
+.mark b svg {
+  position: absolute;
+  top: 10%;
+  left: 15%;
+  width: 70%;
+  height: 60%;
+}
+
+.shop {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.shop > * {
+  --u: calc(100cqw / 822);
+}
+
+.shop .mark {
+  top: calc(var(--u) * 12);
+  cursor: pointer;
+}
+
+.shop .mark:focus-visible {
+  outline-offset: -6px;
+}
+
+.tick {
+  position: absolute;
+  top: calc(var(--u) * -7);
+  right: calc(var(--u) * -7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 6);
+  width: calc(var(--u) * 82);
+  height: calc(var(--u) * 42);
+  border: calc(var(--u) * 2) solid rgb(0 0 0 / 0.85);
+  border-radius: 0 0 0 calc(var(--u) * 10);
+  background: linear-gradient(180deg, var(--bright), var(--gold) 60%, var(--dark));
+  font-size: calc(var(--u) * 20);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tick i {
+  width: calc(var(--u) * 18);
+  height: calc(var(--u) * 18);
+  border: calc(var(--u) * 2.5) solid var(--ink);
+  border-radius: calc(var(--u) * 4);
+  background: rgb(255 255 255 / 0.35);
+}
+
+.mark:hover .tick,
+.pressed .tick {
+  background: var(--bright);
+}
+
+.mark:active .tick i,
+.pressed .tick i {
+  background: var(--ink);
+}
+
+.mark[aria-pressed='true']::before,
+.mark[aria-pressed='true'] .tick {
+  visibility: hidden;
+}
+
+/* The demo's pointer: it comes in from the card's middle to the box. */
+.cursor {
+  position: absolute;
+  top: calc(var(--u) * 26);
+  left: calc(var(--u) * 212);
+  width: calc(var(--u) * 44);
+  transform: translate(calc(var(--u) * 90), calc(var(--u) * 90));
+  opacity: 0;
+  transition:
+    transform 0.7s ease-in-out,
+    opacity 0.3s;
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.cursor.in {
+  transform: none;
+  opacity: 1;
+}
+
+/* Close */
+
+.end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem clamp(2rem, 5vw, 6rem);
+  padding: clamp(24px, 3.5vw, 56px);
+  border: 1px solid var(--dark);
+  background: linear-gradient(180deg, #18202c, var(--raised));
+}
+
+@media (min-width: 1000px) {
+  .end {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    align-items: center;
+  }
+}
+
+.end ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.6rem 1.5rem;
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.0625rem;
+}
+
+.end li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.end li svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--bright);
+}
+
+.warn {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.warn svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--gold);
+}
+
+.warn b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+footer {
+  margin-top: clamp(56px, 6vw, 112px);
+  border-top: 1px solid var(--line);
+  color: #979283;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding-block: 2rem 2.5rem;
+}
+
+footer p {
+  flex: 1 1 20rem;
+  max-width: 80ch;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+footer nav {
+  display: flex;
+  gap: 1.5rem;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .link,
+  .late {
+    display: none;
+  }
+
+  .compare {
+    aspect-ratio: 4 / 3;
+  }
+
+  .get,
+  .get .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
