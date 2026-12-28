@@ -170,6 +170,12 @@ impl Facts {
         }
     }
 
+    /// Whether the champion has the trait that counts stars.
+    fn counts_stars(&self, champion: Champion) -> bool {
+        self.stars
+            .is_some_and(|k| self.champions[champion].traits.contains(&k))
+    }
+
     /// Whether a started trait at `count` stands after the row in the list.
     fn after(&self, of: Trait, count: u8, row: &TraitRow) -> bool {
         let t = &self.traits[of];
@@ -219,10 +225,7 @@ pub fn solve(list: &TraitsRead, units: &[Member]) -> Option<Lineup> {
             continue;
         }
         known.push(champion);
-        if facts
-            .stars
-            .is_some_and(|k| facts.champions[champion].traits.contains(&k))
-        {
+        if facts.counts_stars(champion) {
             known_stars = known_stars.zip(unit.star).map(|(a, b)| a + b);
         }
     }
@@ -260,31 +263,7 @@ pub fn solve(list: &TraitsRead, units: &[Member]) -> Option<Lineup> {
         }
     }
     let emblems = fewest?;
-    let mut guesses = vec![None; units.len()];
-    let mut left = vec![Vec::new(); units.len()];
-    for (i, &u) in unknown.iter().enumerate() {
-        let listed = tally.weights[i]
-            .iter()
-            .zip(&looks.likely[i])
-            .map(|(w, l)| w / l);
-        let listed: Vec<f64> = listed.collect();
-        let most = listed.iter().copied().fold(0.0, f64::max);
-        let may_be = listed
-            .iter()
-            .enumerate()
-            .filter(|(_, w)| **w > most * RULED_OUT);
-        left[u] = may_be
-            .map(|(c, _)| facts.champions[c].id.as_str())
-            .collect();
-        let best = tally.weights[i]
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1.total_cmp(b.1));
-        guesses[u] = best.filter(|(_, w)| **w > 0.0).map(|(c, w)| Guess {
-            unit_id: &facts.champions[c].id,
-            sure: w / tally.total,
-        });
-    }
+    let (guesses, left) = tally.answer(facts, &looks, &unknown, units.len());
     Some(Lineup {
         guesses,
         left,
@@ -358,6 +337,11 @@ impl<'a> Search<'a> {
         Some(t) == self.facts.collab || Some(t) == self.facts.stars && self.stars_shown.is_some()
     }
 
+    /// How many traits the list doesn't show the champions so far have.
+    fn hidden_used(&self) -> u8 {
+        self.hidden.iter().filter(|n| **n > 0).count() as u8
+    }
+
     /// Whether the list has room for one more champion like this.
     fn fits(&self, champion: Champion) -> bool {
         let mut new_hidden = 0;
@@ -369,8 +353,7 @@ impl<'a> Search<'a> {
                 Some(n) => n > 0,
                 None => {
                     new_hidden += u8::from(self.hidden[t] == 0);
-                    let used = self.hidden.iter().filter(|n| **n > 0).count() as u8;
-                    used + new_hidden <= self.besides
+                    self.hidden_used() + new_hidden <= self.besides
                         && self
                             .last
                             .is_some_and(|row| self.facts.after(t, self.hidden[t] + 1, row))
@@ -493,7 +476,7 @@ impl<'a> Search<'a> {
     /// Hands on the set taken, if the rest of the list fits it too.
     fn settle(&mut self, found: &mut impl FnMut(&Set) -> bool) -> bool {
         let facts = self.facts;
-        let hidden = self.hidden.iter().filter(|n| **n > 0).count() as u8;
+        let hidden = self.hidden_used();
         // Collab: some group has as many of them as the list says, shown, left out or none.
         let fewest = match facts.collab {
             None => Some(self.besides - hidden),
@@ -584,20 +567,15 @@ impl Tally {
         stars_left: Option<i16>,
     ) {
         let units = looks.likely.len();
-        let counts_stars = |c: &Champion| {
-            facts
-                .stars
-                .is_some_and(|k| facts.champions[*c].traits.contains(&k))
-        };
         // Those whose stars count first: once they have their units, the stars must be the list's.
         let mut order: Vec<Champion> = set
             .new
             .iter()
             .copied()
-            .filter(|c| counts_stars(c))
+            .filter(|&c| facts.counts_stars(c))
             .collect();
         let starred = order.len();
-        order.extend(set.new.iter().copied().filter(|c| !counts_stars(c)));
+        order.extend(set.new.iter().copied().filter(|&c| !facts.counts_stars(c)));
 
         let spare: Vec<f64> = (0..units)
             .map(|u| {
@@ -674,6 +652,43 @@ impl Tally {
             }
             back = before;
         }
+    }
+
+    /// Each unit's likeliest champion, and those the list alone leaves it: the weights with its
+    /// looks taken out again.
+    fn answer(
+        &self,
+        facts: &'static Facts,
+        looks: &Looks,
+        unknown: &[usize],
+        units: usize,
+    ) -> (Vec<Option<Guess>>, Vec<Vec<&'static str>>) {
+        let mut guesses = vec![None; units];
+        let mut left = vec![Vec::new(); units];
+        for (i, &u) in unknown.iter().enumerate() {
+            let listed = self.weights[i]
+                .iter()
+                .zip(&looks.likely[i])
+                .map(|(w, l)| w / l);
+            let listed: Vec<f64> = listed.collect();
+            let most = listed.iter().copied().fold(0.0, f64::max);
+            let may_be = listed
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| **w > most * RULED_OUT);
+            left[u] = may_be
+                .map(|(c, _)| facts.champions[c].id.as_str())
+                .collect();
+            let best = self.weights[i]
+                .iter()
+                .enumerate()
+                .max_by(|a, b| a.1.total_cmp(b.1));
+            guesses[u] = best.filter(|(_, w)| **w > 0.0).map(|(c, w)| Guess {
+                unit_id: &facts.champions[c].id,
+                sure: w / self.total,
+            });
+        }
+        (guesses, left)
     }
 }
 

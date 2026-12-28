@@ -501,45 +501,48 @@ impl Roster {
         if self.expected.is_empty() {
             return;
         }
-        let taken = |entries: &[Entry], text: &str| {
-            entries.iter().any(|e| {
-                e.names
-                    .known
-                    .as_ref()
-                    .is_some_and(|k| k.as_deref() == Some(text))
-            })
-        };
-        loop {
-            let mut best: Option<(f32, usize, String)> = None;
-            for (at, e) in self.entries.iter().enumerate() {
-                if e.names.known.is_some() {
-                    continue;
-                }
-                let Some((read, _)) = e.names.lead() else {
-                    continue;
-                };
-                let mut near: Vec<(f32, &String)> = self
-                    .expected
-                    .iter()
-                    .flatten()
-                    .filter(|n| !taken(&self.entries, n))
-                    .map(|n| (alike(read, n), n))
-                    .collect();
-                near.sort_by(|a, b| b.0.total_cmp(&a.0));
-                let Some(&(fit, name)) = near.first() else {
-                    continue;
-                };
-                let next = near.get(1).map_or(0.0, |n| n.0);
-                if fit >= ALIKE
-                    && fit - next >= ALIKE_LEAD
-                    && best.as_ref().is_none_or(|b| fit > b.0)
-                {
-                    best = Some((fit, at, name.clone()));
-                }
-            }
-            let Some((_, at, name)) = best else { break };
+        while let Some((at, name)) = self.clearest() {
             self.entries[at].names.know(Some(name));
         }
+        self.pair_last();
+    }
+
+    /// The player whose reads come closest to a name still open, of those it's clear for, by
+    /// their place among the entries, and that name.
+    fn clearest(&self) -> Option<(usize, String)> {
+        let taken = |name: &String| {
+            let mut known = self.entries.iter().filter_map(|e| e.names.known.as_ref());
+            known.any(|k| k.as_ref() == Some(name))
+        };
+        let mut best: Option<(f32, usize, &String)> = None;
+        for (at, e) in self.entries.iter().enumerate() {
+            if e.names.known.is_some() {
+                continue;
+            }
+            let Some((read, _)) = e.names.lead() else {
+                continue;
+            };
+            let mut near: Vec<(f32, &String)> = self
+                .expected
+                .iter()
+                .flatten()
+                .filter(|n| !taken(n))
+                .map(|n| (alike(read, n), n))
+                .collect();
+            near.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let Some(&(fit, name)) = near.first() else {
+                continue;
+            };
+            let next = near.get(1).map_or(0.0, |n| n.0);
+            if fit >= ALIKE && fit - next >= ALIKE_LEAD && best.is_none_or(|b| fit > b.0) {
+                best = Some((fit, at, name));
+            }
+        }
+        best.map(|(_, at, name)| (at, name.clone()))
+    }
+
+    /// Gives the one player left the one name left, readable or not, once everyone has been met.
+    fn pair_last(&mut self) {
         let mut open: Vec<Option<String>> = self.expected.clone();
         for e in &self.entries {
             if let Some(known) = &e.names.known
