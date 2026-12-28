@@ -36,11 +36,15 @@ fn refreshes_with_the_cached_etag_and_keeps_its_copy_when_the_server_is_down() {
     assert_eq!(seen.header("accept"), Some("application/json"));
     assert_eq!(seen.header("if-none-match"), None);
 
-    let (second, new) = cache.refresh(&client, cache.load()).unwrap();
+    let old = Cached {
+        fetched_ms: 1,
+        ..first.clone()
+    };
+    let (second, new) = cache.refresh(&client, Some(old)).unwrap();
     assert!(!new);
     assert_eq!(fake.next().header("if-none-match"), Some(ETAG));
     assert_eq!(second.pack, first.pack);
-    assert!(second.fetched_ms >= first.fetched_ms);
+    assert!(second.fetched_ms > 1, "confirmed current just now");
     assert_eq!(cache.load().as_ref(), Some(&second));
 
     let down = Client::new(&closed_port_url()).unwrap();

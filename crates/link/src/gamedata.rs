@@ -291,7 +291,7 @@ mod tests {
       "units": [
         { "apiName": "DA_Vladimir19", "role": "DA_Role_MagicFighter",
           "unlock": { "levelRequired": 8, "manual_conditions": "Only 1 champion.",
-                      "conditions": [{ "text": "Only 1 champion." }] } },
+                      "conditions": [{ "text": "Board size 1" }] } },
         { "apiName": "DA_Rakan19", "role": null,
           "unlock": { "conditions": [{ "text": "Win 4" }, { "text": "Lose 3" }] } },
         { "apiName": "DA_Jhin19", "role": "DA_Role_AttackMarksman", "stats": { "hp": 1 } }

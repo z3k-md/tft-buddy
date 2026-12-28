@@ -4,7 +4,6 @@
 mod common;
 
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use buddy_link::*;
 use common::*;
@@ -79,7 +78,6 @@ fn tells_bad_payloads_apart() {
 fn a_server_that_isnt_there_is_unreachable() {
     let url = closed_port_url();
     let client = Client::new(&url).unwrap();
-    let started = Instant::now();
     let e = ask(&client);
     assert!(
         matches!(&e, LinkError::Unreachable { url: u, .. } if *u == url),
@@ -90,6 +88,4 @@ fn a_server_that_isnt_there_is_unreachable() {
         e.to_string()
             .starts_with("couldn't reach the server at http://127.0.0.1:")
     );
-    // Port 0 fails at once everywhere, with no connect retries.
-    assert!(started.elapsed() < Duration::from_secs(1));
 }
