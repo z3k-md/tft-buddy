@@ -34,7 +34,7 @@ export function renamed(
 }
 
 /** One plan per board, the one `planWith` picks, among the saved ones and among the others. */
-export function distinctPlans(plans: readonly PlanSummary[], activeId: string): PlanSummary[] {
+function distinctPlans(plans: readonly PlanSummary[], activeId: string): PlanSummary[] {
   return plans.filter((p) => {
     const group = plans.filter((q) => q.saved === p.saved);
     return (planWith(group, p.unit_ids, p.bonus_traits, activeId) ?? p).id === p.id;
