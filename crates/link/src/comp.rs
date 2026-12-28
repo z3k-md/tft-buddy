@@ -763,38 +763,12 @@ impl Boards {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::boards::CompName;
 
     type Fielded<'a> = &'a [(&'a str, &'a [&'a str])];
 
-    fn number(names: &mut Vec<String>, id: &str) -> u8 {
-        let at = names.iter().position(|n| n == id).unwrap_or_else(|| {
-            names.push(id.to_owned());
-            names.len() - 1
-        });
-        at as u8
-    }
-
     /// `n` boards of the comp "c" placed `places` in turn, at the level of their team's size.
     fn add(boards: &mut Boards, n: usize, places: &[u8], units: Fielded) {
-        if boards.comps.is_empty() {
-            let (key, name) = ("c".into(), "C".into());
-            boards.comps.push(CompName { key, name });
-        }
-        for &place in places.iter().cycle().take(n) {
-            for (unit, items) in units {
-                boards.unit.push(number(&mut boards.units, unit));
-                boards.held.push(items.len() as u8);
-                for item in *items {
-                    boards.item.push(number(&mut boards.items, item));
-                }
-            }
-            boards.unit_end.push(boards.unit.len() as u32);
-            boards.item_end.push(boards.item.len() as u32);
-            boards.comp.push(0);
-            boards.level.push(units.len() as u8);
-            boards.place.push(place);
-        }
+        boards.add(n, "c", units.len() as u8, places, units);
     }
 
     fn strings(ids: &[&str]) -> Vec<String> {

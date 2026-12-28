@@ -121,20 +121,6 @@ fn the_explorer_fixture_is_what_explorer_answers() {
     kept("explorer.json", &now);
 }
 
-/// Holds a fixture to `now`, or writes it with `BLESS=1`.
-fn kept(name: &str, now: &impl serde::Serialize) {
-    let now = serde_json::to_string_pretty(now).unwrap() + "\n";
-    let path = fixture_path(name);
-    if std::env::var_os("BLESS").is_some() {
-        std::fs::write(&path, &now).unwrap();
-    }
-    let kept = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(
-        kept.replace("\r\n", "\n") == now,
-        "{name} is out of date: rerun with BLESS=1"
-    );
-}
-
 /// A comp opened up and picked from, and the emblem split, kept in `comp_views.json` and
 /// `emblem_split.json` as `explorer.json` is.
 #[test]

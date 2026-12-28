@@ -868,7 +868,6 @@ fn run(ends: &[u32], b: usize) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::boards::CompName;
 
     const COMPLETED: [(&str, [&str; 2]); 6] = [
         ("blade", ["bow", "rod"]),
@@ -906,33 +905,7 @@ mod tests {
 
     /// `n` boards of a comp at level 8, placed `places` in turn, fielding units with their items.
     fn add(boards: &mut Boards, n: usize, comp: &str, places: &[u8], units: &[(&str, &[&str])]) {
-        fn number(names: &mut Vec<String>, id: &str) -> u8 {
-            let at = names.iter().position(|n| n == id).unwrap_or_else(|| {
-                names.push(id.to_owned());
-                names.len() - 1
-            });
-            at as u8
-        }
-        let at = boards.comps.iter().position(|c| c.key == comp);
-        let comp = at.unwrap_or_else(|| {
-            let (key, name) = (comp.to_owned(), comp.to_owned());
-            boards.comps.push(CompName { key, name });
-            boards.comps.len() - 1
-        });
-        for &place in places.iter().cycle().take(n) {
-            for (unit, items) in units {
-                boards.unit.push(number(&mut boards.units, unit));
-                boards.held.push(items.len() as u8);
-                for item in *items {
-                    boards.item.push(number(&mut boards.items, item));
-                }
-            }
-            boards.unit_end.push(boards.unit.len() as u32);
-            boards.item_end.push(boards.item.len() as u32);
-            boards.comp.push(comp as u8);
-            boards.level.push(8);
-            boards.place.push(place);
-        }
+        boards.add(n, comp, 8, places, units);
     }
 
     fn keys(e: &Exploration) -> Vec<&str> {

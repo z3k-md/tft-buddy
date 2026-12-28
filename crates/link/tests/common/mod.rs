@@ -32,6 +32,21 @@ pub fn setpack() -> SetPack {
     serde_json::from_str(&fixture("setpack.json")).unwrap()
 }
 
+/// Holds a fixture to `now`, or writes it with `BLESS=1`. As text: serde_json doesn't read every
+/// float back bit for bit.
+pub fn kept(name: &str, now: &impl Serialize) {
+    let now = serde_json::to_string_pretty(now).unwrap() + "\n";
+    let path = fixture_path(name);
+    if std::env::var_os("BLESS").is_some() {
+        std::fs::write(&path, &now).unwrap();
+    }
+    let kept = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        kept.replace("\r\n", "\n") == now,
+        "{name} is out of date: rerun with BLESS=1"
+    );
+}
+
 // ---- comparing JSON ----
 
 /// Paths where `reference` has something `other` lacks or disagrees on. Keys only `other` has

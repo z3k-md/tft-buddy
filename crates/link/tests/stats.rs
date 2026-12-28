@@ -172,20 +172,5 @@ fn the_builds_fixture_is_what_builds_answers() {
             serde_json::to_value(builds(&p, unit, &held)).unwrap()
         })
         .collect();
-    // As text: serde_json doesn't read every float back bit for bit.
-    let now = serde_json::to_string_pretty(&now).unwrap() + "\n";
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("stats_builds.json");
-    if std::env::var_os("BLESS").is_some() {
-        std::fs::write(&path, &now).unwrap();
-    }
-    let kept = std::fs::read_to_string(&path)
-        .unwrap()
-        .replace("\r\n", "\n");
-    assert!(
-        kept == now,
-        "stats_builds.json is out of date: rerun with BLESS=1"
-    );
+    kept("stats_builds.json", &now);
 }

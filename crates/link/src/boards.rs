@@ -143,18 +143,21 @@ fn split<H: DeserializeOwned>(bytes: &[u8]) -> Result<(H, &[u8]), String> {
     Ok((header, rest))
 }
 
+/// Where `id` is in `all`, which learns it when it's new.
+fn number(all: &mut Vec<String>, id: String) -> usize {
+    all.iter()
+        .position(|known| *known == id)
+        .unwrap_or_else(|| {
+            all.push(id);
+            all.len() - 1
+        })
+}
+
 /// A file's column in the numbering of `all`, which learns the file's new ids.
 fn renumber(all: &mut Vec<String>, ids: Vec<String>, column: &[u8]) -> Result<Vec<u8>, String> {
     let mut to = Vec::with_capacity(ids.len());
     for id in ids {
-        let at = all
-            .iter()
-            .position(|known| *known == id)
-            .unwrap_or_else(|| {
-                all.push(id);
-                all.len() - 1
-            });
-        to.push(u8::try_from(at).map_err(|_| "over 256 different ids")?);
+        to.push(u8::try_from(number(all, id)).map_err(|_| "over 256 different ids")?);
     }
     column
         .iter()
@@ -263,6 +266,42 @@ fn is_file_name(name: &str) -> bool {
         && name.strip_suffix(".bin").is_some_and(|stem| {
             !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         })
+}
+
+#[cfg(test)]
+impl Boards {
+    /// Adds `n` boards of a comp, placed `places` in turn, fielding units with their items.
+    pub(crate) fn add(
+        &mut self,
+        n: usize,
+        comp: &str,
+        level: u8,
+        places: &[u8],
+        units: &[(&str, &[&str])],
+    ) {
+        let at = self.comps.iter().position(|c| c.key == comp);
+        let comp = at.unwrap_or_else(|| {
+            let (key, name) = (comp.to_owned(), comp.to_owned());
+            self.comps.push(CompName { key, name });
+            self.comps.len() - 1
+        });
+        for &place in places.iter().cycle().take(n) {
+            for &(unit, items) in units {
+                self.unit
+                    .push(number(&mut self.units, unit.to_owned()) as u8);
+                self.held.push(items.len() as u8);
+                for &item in items {
+                    self.item
+                        .push(number(&mut self.items, item.to_owned()) as u8);
+                }
+            }
+            self.unit_end.push(self.unit.len() as u32);
+            self.item_end.push(self.item.len() as u32);
+            self.comp.push(comp as u8);
+            self.level.push(level);
+            self.place.push(place);
+        }
+    }
 }
 
 #[cfg(test)]
