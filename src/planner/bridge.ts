@@ -35,9 +35,6 @@ import type { GameData } from './gamedata';
 const GAMEDATA_COMMAND = 'planner_gamedata';
 const GAMEDATA_EVENT = 'gamedata';
 
-/** Sent by the shell when it has just shown the panel: focus and select the search box. */
-const OPENED_EVENT = 'planner://opened';
-
 export interface PlannerBridge {
   catalog(): Promise<Catalog>;
   state(): Promise<PlanState>;
@@ -97,7 +94,7 @@ export function tauriBridge(): PlannerBridge {
     },
     close: () => invoke<void>(COMMANDS.close),
     onState: (cb) => listen<PlanState>(EVENTS.state, (e) => cb(e.payload)),
-    onOpened: (cb) => listen(OPENED_EVENT, () => cb()),
+    onOpened: (cb) => listen(EVENTS.opened, () => cb()),
     gamedata: () => invoke<GameData | null>(GAMEDATA_COMMAND),
     onGamedata: (cb) => listen(GAMEDATA_EVENT, () => cb()),
     collab: () => invoke<CollabStatus | null>(COMMANDS.collab),

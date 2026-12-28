@@ -302,7 +302,6 @@ mod tests {
             (ART_EVENT, include_str!("../../src/art/index.ts")),
             (STATUS_EVENT, include_str!("../../src/api.ts")),
             (gamedata::GAMEDATA_EVENT, bridge),
-            (windows::OPENED_EVENT, bridge),
             (
                 stats::STATS_EVENT,
                 include_str!("../../src/planner/statsTypes.ts"),

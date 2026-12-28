@@ -293,7 +293,9 @@ fn the_ui_listens_on_the_events_rust_sends() {
         ("marks", events::MARKS),
         ("collab", events::COLLAB),
         ("done", events::DONE),
+        ("board", events::BOARD),
         ("strip", events::STRIP),
+        ("opened", events::OPENED),
     ] {
         let line = format!("{key}: '{event}'");
         assert!(types.contains(&line), "types.ts has no {line}");

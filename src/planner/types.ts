@@ -54,6 +54,8 @@ export const EVENTS = {
   board: 'planner://board',
   /** PlanStrip, when it changes or hides, and now and then while it shows. */
   strip: 'planner://strip',
+  /** Nothing, to the panel each time it opens: focus and select the search box. */
+  opened: 'planner://opened',
 } as const;
 
 // ---------------------------------------------------------------------------------------------

@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use buddy_planner::api::events;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::hotkey::Hotkey;
@@ -38,8 +39,6 @@ use crate::status::{ClientRect, Shared, now_ms};
 
 pub const BUTTON: &str = "button";
 pub const PANEL: &str = "panel";
-/// Sent to the panel each time it opens, so it focuses and selects its search box.
-pub const OPENED_EVENT: &str = "planner://opened";
 
 /// The button's size as a share of the game's height. The game's UI scales with its height, so
 /// this keeps the hex level with the game's own buttons beside it (the Team Planner's, the
@@ -151,7 +150,7 @@ pub fn open_panel(app: &AppHandle) {
     PANEL_OPEN.store(true, Ordering::SeqCst);
     let raw = PANEL_HWND.load(Ordering::SeqCst);
     native_window::show_with_keyboard(app, &window, raw, on_desk);
-    let _ = app.emit_to(PANEL, OPENED_EVENT, ());
+    let _ = app.emit_to(PANEL, events::OPENED, ());
 }
 
 /// Where the panel opens, and whether that's on the desk: over the game at its spot, or with no

@@ -19,7 +19,7 @@
 //! | `planner_collab_pick` | [`crate::CollabPickArgs`] | [`crate::CollabStatus`] after the change, or null |
 //! | `planner_done_list` | none | `Vec<String>`: the unit ids ticked off this match, sorted |
 //! | `planner_done` | [`crate::DoneArgs`] | the same list after the change |
-//! | `planner_board` | none | [`crate::BoardSeen`], or null in a build that doesn't read the board |
+//! | `planner_board` | none | [`crate::BoardSeen`] |
 //! | `planner_snapshot` | none | [`crate::SnapshotOutcome`], or rejects with [`crate::EditError`] |
 //!
 //! | Event | Payload | When |
@@ -30,6 +30,7 @@
 //! | `planner://done` | `Vec<String>` | when the champions ticked off change, a new match's empty list included |
 //! | `planner://board` | [`crate::BoardSeen`] | when the board Snapshot would copy gains or loses a unit, and when it's forgotten as its match is over |
 //! | `planner://strip` | [`crate::PlanStrip`] | when the plan strip changes or hides, and now and then while it shows |
+//! | `planner://opened` | nothing | to the panel each time it opens, so it focuses and selects its search box |
 
 pub mod events {
     pub const STATE: &str = "planner://state";
@@ -38,4 +39,5 @@ pub mod events {
     pub const DONE: &str = "planner://done";
     pub const BOARD: &str = "planner://board";
     pub const STRIP: &str = "planner://strip";
+    pub const OPENED: &str = "planner://opened";
 }
