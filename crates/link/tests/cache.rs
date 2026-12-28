@@ -64,10 +64,18 @@ fn a_stats_pack_is_kept_with_its_server() {
 }
 
 #[test]
-fn an_unusable_payload_is_refused_and_not_kept() {
+fn an_unusable_payload_is_refused_from_the_server_and_from_disk() {
     let cache = Cache::<StatsPack>::new(&temp_dir("unusable"));
     let mut bad: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
     bad.items.clear();
+    let damaged = Cached {
+        server: None,
+        etag: None,
+        fetched_ms: 1,
+        pack: bad.clone(),
+    };
+    cache.store(&damaged).unwrap();
+    assert_eq!(cache.load(), None);
     let fake = Fake::start(vec![json_reply(
         "200 OK",
         &serde_json::to_string(&bad).unwrap(),
@@ -77,7 +85,6 @@ fn an_unusable_payload_is_refused_and_not_kept() {
         matches!(&e, LinkError::Decode(m) if m.starts_with("GET /api/pack: ") && m.contains("past the item list")),
         "{e:?}"
     );
-    assert_eq!(cache.load(), None);
 }
 
 #[test]

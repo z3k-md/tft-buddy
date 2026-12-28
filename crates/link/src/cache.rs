@@ -22,7 +22,7 @@ pub trait Payload: Serialize + DeserializeOwned {
 
     fn schema(&self) -> u32;
 
-    /// What makes a payload unusable though it parsed.
+    /// What makes a payload unusable though it parsed: such a one is neither loaded nor kept.
     fn problem(&self) -> Option<String> {
         None
     }
@@ -55,13 +55,17 @@ impl<P: Payload> Cache<P> {
         }
     }
 
-    /// `None` when there is no copy, it can't be read, or it is for another contract version.
+    /// `None` when there is no copy, or none this app can use.
     pub fn load(&self) -> Option<Cached<P>> {
         let cached: Cached<P> = read_json(&self.path, "cache")?;
         let (found, ours) = (cached.pack.schema(), P::SCHEMA);
         if found != ours {
             let path = self.path.display();
             log::warn!("cache {path}: contract version {found}, not {ours}; ignoring it");
+            return None;
+        }
+        if let Some(problem) = cached.pack.problem() {
+            log::warn!("cache {}: {problem}; ignoring it", self.path.display());
             return None;
         }
         Some(cached)
