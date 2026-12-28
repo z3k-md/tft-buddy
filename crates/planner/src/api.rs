@@ -1,8 +1,8 @@
 //! The Tauri commands and events the planner speaks, with their arguments. The names are
 //! mirrored in `src/planner/types.ts`.
 //!
-//! The planner's commands are in `src-tauri/src/planner.rs`; the app's others (status, settings,
-//! art, the game text, the chord, quit) sit beside it in `src-tauri/src`, and
+//! The planner's commands are in `src-tauri/src/planner/mod.rs`; the app's others (status,
+//! settings, art, the game text, the chord, quit) are in `src-tauri/src`, and
 //! `src-tauri/src/lib.rs` registers them all. They're declared with
 //! `#[tauri::command(rename_all = "snake_case")]`, so the UI passes arguments in snake_case, as
 //! these types spell them.
