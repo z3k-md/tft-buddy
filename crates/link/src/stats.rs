@@ -103,9 +103,13 @@ pub struct StatsPack {
     pub patch: String,
     pub platform: String,
     pub lobby_floor_score: u32,
+    // Nothing reads these three, so a pack without them is as good.
+    #[serde(default)]
     pub patch_start_ms: u64,
+    #[serde(default)]
     pub newest_game_ms: u64,
     /// When the server last grouped comps; the pack only changes then.
+    #[serde(default)]
     pub generated_ms: u64,
     pub sampled_boards: u32,
     /// Best first.

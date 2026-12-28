@@ -86,6 +86,14 @@ fn the_file_on_disk_keeps_its_shape() {
     // One from before packs were kept with their server reads as no server's.
     std::fs::write(&path, format!("{{{rest}")).unwrap();
     assert_eq!(cache.load().unwrap().server, "");
+    // One whose server left out the times nothing reads is read all the same.
+    let times = r#""patch_start_ms":1,"newest_game_ms":2,"generated_ms":3,"#;
+    std::fs::write(&path, text.replace(times, "")).unwrap();
+    let without = cache.load().unwrap().pack;
+    assert_eq!(
+        (without.generated_ms, without.builds),
+        (0, cached.pack.builds)
+    );
     // One for another contract version isn't read.
     std::fs::write(&path, text.replace(r#""schema":1"#, r#""schema":2"#)).unwrap();
     assert_eq!(cache.load(), None);
