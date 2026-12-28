@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use buddy_link::write_json;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -101,7 +102,7 @@ fn run(app: &AppHandle, shared: &Shared, attempts: &Path) {
             t_ms: now_ms(),
         };
         // Without the note a failing installer could loop, so no note, no install.
-        if let Err(e) = write(attempts, &attempt) {
+        if let Err(e) = write_json(attempts, &attempt) {
             log::warn!("update {version} dropped until the next check: couldn't note the try: {e}");
             ready = None;
             continue;
@@ -141,10 +142,6 @@ async fn fetch(
     };
     let installer = update.download(|_, _| {}, || {}).await?;
     Ok(Some(Downloaded { update, installer }))
-}
-
-fn write(path: &Path, attempt: &Attempt) -> std::io::Result<()> {
-    buddy_link::write_atomic(path, &serde_json::to_vec(attempt)?)
 }
 
 #[cfg(test)]

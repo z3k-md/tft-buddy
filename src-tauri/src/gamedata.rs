@@ -8,13 +8,12 @@
 //! put in use, and [`GAMEDATA_EVENT`] tells the windows to ask again. Nothing waits on it: a failed
 //! download keeps what is in use.
 
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use buddy_link::gamedata::{GameData, metatft_url};
-use buddy_link::read_json;
+use buddy_link::{read_json, write_json};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
@@ -143,7 +142,7 @@ impl GameDataStore {
             etag: new_etag,
             data,
         };
-        if let Err(e) = store(&self.cache_path, &cached) {
+        if let Err(e) = write_json(&self.cache_path, &cached) {
             log::warn!("game text: couldn't cache: {e}");
         }
         if changed {
@@ -165,11 +164,6 @@ fn same_text(a: &GameData, b: &GameData) -> bool {
 #[tauri::command]
 pub fn planner_gamedata(store: tauri::State<'_, Arc<GameDataStore>>) -> Option<Arc<GameData>> {
     store.current()
-}
-
-/// Writes the file whole or not at all.
-fn store(path: &Path, cached: &Cached) -> io::Result<()> {
-    buddy_link::write_atomic(path, &serde_json::to_vec(cached).map_err(io::Error::other)?)
 }
 
 #[cfg(test)]
@@ -210,7 +204,7 @@ mod tests {
             etag: Some("x".into()),
             data: data(19, "cached"),
         };
-        store(&dir.join("gamedata-set19.json"), &cached).unwrap();
+        write_json(&dir.join("gamedata-set19.json"), &cached).unwrap();
         let s = GameDataStore::load(19, &dir, Some(&bundled));
         assert_eq!(s.current().unwrap().release.as_deref(), Some("cached"));
 
@@ -219,7 +213,7 @@ mod tests {
             format: CACHE_FORMAT - 1,
             ..cached
         };
-        store(&dir.join("gamedata-set19.json"), &old).unwrap();
+        write_json(&dir.join("gamedata-set19.json"), &old).unwrap();
         let s = GameDataStore::load(19, &dir, Some(&bundled));
         assert_eq!(s.current().unwrap().release.as_deref(), Some("bundled"));
         assert!(s.etag.read().unwrap().is_none());
