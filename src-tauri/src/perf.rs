@@ -196,13 +196,10 @@ struct Sampler {
 
 impl Sampler {
     fn new(app: &AppHandle) -> Self {
-        let pids = usage::memory().unwrap_or_default();
+        let memory = usage::memory().unwrap_or_default();
         Self {
             at: Instant::now(),
-            processes: pids
-                .keys()
-                .filter_map(|&pid| Some((pid, buddy_perf::process_cycles(pid)?)))
-                .collect(),
+            processes: process_cycles(&memory),
             threads: buddy_perf::threads()
                 .into_iter()
                 .map(|t| (t.id, t.cycles))
@@ -229,10 +226,7 @@ impl Sampler {
         }
 
         let threads = buddy_perf::threads();
-        let processes: HashMap<u32, u64> = memory
-            .keys()
-            .filter_map(|&pid| Some((pid, buddy_perf::process_cycles(pid)?)))
-            .collect();
+        let processes = process_cycles(&memory);
         let s = self.at.elapsed().as_secs_f64();
         self.at = Instant::now();
         // Percent of one core.
@@ -287,6 +281,12 @@ impl Sampler {
         self.processes = processes;
         self.threads = threads.into_iter().map(|t| (t.id, t.cycles)).collect();
     }
+}
+
+/// The cycles each of these processes has spent.
+fn process_cycles(memory: &HashMap<u32, u64>) -> HashMap<u32, u64> {
+    let cycles = |&pid| Some((pid, buddy_perf::process_cycles(pid)?));
+    memory.keys().filter_map(cycles).collect()
 }
 
 /// What `id` spent since the last sample: everything, when it's new.

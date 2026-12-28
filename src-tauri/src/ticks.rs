@@ -117,10 +117,7 @@ fn sync(app: &AppHandle, ticks: &mut Ticks) {
     };
     let redraw = boxes != ticks.boxes;
     let reshape = region != ticks.region;
-    let place = match target {
-        Some(rect) => ticks.placed.show(rect, Instant::now()),
-        None => None,
-    };
+    let place = target.and_then(|rect| ticks.placed.show(rect, Instant::now()));
     let hide = target.is_none() && ticks.placed.hide();
     ticks.boxes = boxes;
     ticks.region = region;

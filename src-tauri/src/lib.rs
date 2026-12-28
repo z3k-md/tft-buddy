@@ -216,21 +216,16 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let planner = Planner::start(app.clone(), catalog, plans, star_log);
     app.manage(planner.clone());
 
-    if let Err(e) = overlay::create(app) {
-        log::error!("couldn't create the overlay: {e}");
-    }
-    if let Err(e) = ticks::create(app) {
-        log::error!("couldn't create the tick boxes: {e}");
-    }
-    if let Err(e) = strip::create(app) {
-        log::error!("couldn't create the plan strip: {e}");
-    }
-    if let Err(e) = windows::create(app) {
-        log::error!("couldn't create the planner windows: {e}");
-    }
-    if let Err(e) = stats_window::create(app) {
-        log::error!("couldn't create the stats window: {e}");
-    }
+    let made = |what: &str, created: tauri::Result<()>| {
+        if let Err(e) = created {
+            log::error!("couldn't create {what}: {e}");
+        }
+    };
+    made("the overlay", overlay::create(app));
+    made("the tick boxes", ticks::create(app));
+    made("the plan strip", strip::create(app));
+    made("the planner windows", windows::create(app));
+    made("the stats window", stats_window::create(app));
     tray::create(app)?;
 
     match Service::start(shared.clone(), MarksFeed::new(planner, shared.clone())) {

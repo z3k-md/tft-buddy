@@ -57,15 +57,15 @@ fn safe_part(part: &str) -> bool {
 /// Every unit, trait, emblem, component and completed item icon URL in the pack, each once. Other
 /// items' icons (radiants, artifacts) load on demand in Explorer.
 fn icon_urls(pack: &SetPack) -> Vec<&str> {
-    let mut urls: Vec<&str> = pack
-        .units
-        .iter()
-        .filter_map(|u| u.icon.as_deref())
-        .chain(pack.traits.iter().filter_map(|t| t.icon.as_deref()))
-        .chain(items(pack, ItemCategory::Emblem).filter_map(|i| i.icon.as_deref()))
-        .chain(items(pack, ItemCategory::Component).filter_map(|i| i.icon.as_deref()))
-        .chain(items(pack, ItemCategory::Completed).filter_map(|i| i.icon.as_deref()))
-        .collect();
+    use ItemCategory::{Completed, Component, Emblem};
+    let units = pack.units.iter().map(|u| &u.icon);
+    let traits = pack.traits.iter().map(|t| &t.icon);
+    let items = [Emblem, Component, Completed]
+        .into_iter()
+        .flat_map(|category| items(pack, category))
+        .map(|i| &i.icon);
+    let icons = units.chain(traits).chain(items);
+    let mut urls: Vec<&str> = icons.filter_map(|icon| icon.as_deref()).collect();
     urls.sort_unstable();
     urls.dedup();
     urls

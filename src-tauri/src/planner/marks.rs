@@ -13,7 +13,7 @@ use buddy_planner::{MarkHold, ShopFrame, ShopMarks, ShopMatcher, ShopNames, Want
 use buddy_vision::shop::ShopRead;
 use tauri::Emitter;
 
-use super::{Notify, Planner};
+use super::{Notify, Planner, wanted};
 use crate::locks::lock;
 use crate::service::{FrameInfo, ShopSink};
 use crate::status::{Shared, now_ms};
@@ -84,8 +84,7 @@ impl Planner {
             {
                 self.sync_collab(&mut this_match, Notify::IfChanged);
             }
-            let wanted =
-                Wanted::all(store.active(), store.revision()).without(this_match.known.done());
+            let wanted = wanted(&store, &this_match.known);
             drop(this_match);
             if let Some(log) = &self.star_log {
                 let _span = buddy_perf::span("star_log.shop");

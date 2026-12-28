@@ -67,6 +67,11 @@ struct ThisMatch {
     on_disk: Option<LastGame>,
 }
 
+/// The champions to mark: the active plan's, less those ticked off this match.
+fn wanted(store: &PlanStore, this_match: &Match) -> Wanted {
+    Wanted::all(store.active(), store.revision()).without(this_match.done())
+}
+
 /// When [`Planner::sync_collab`] sends.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Notify {
@@ -270,7 +275,7 @@ impl Planner {
         let wanted = {
             let store = lock(&self.store);
             let this_match = lock(&self.this_match);
-            Wanted::all(store.active(), store.revision()).without(this_match.known.done())
+            wanted(&store, &this_match.known)
         };
         lock(log).state(state, &wanted, now_ms());
     }
