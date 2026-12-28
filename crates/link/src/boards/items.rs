@@ -1,4 +1,4 @@
-//! What each item is, which the boards don't say.
+//! What the catalog knows and the boards don't say: what each item is, and each champion's traits.
 
 use super::Boards;
 use super::numbers::ItemNo;
@@ -8,12 +8,38 @@ pub(super) const SLOTS: usize = 3;
 /// Each takes all of its holder's slots, and fills the other two with items nobody built.
 pub(crate) const THIEFS_GLOVES: [&str; 2] = ["DA_ThiefsGloves", "DA_ThiefsGlovesRadiant"];
 
-/// The catalog's say on items: fixed while the app runs.
+/// The catalog's say on what is on the boards: fixed while the app runs.
 #[derive(Debug, Clone, Default)]
-pub struct ItemRules {
+pub struct CatalogRules {
     pub recipes: Vec<Recipe>,
-    /// The emblems' ids.
-    pub emblems: Vec<String>,
+    pub emblems: Vec<Emblem>,
+    pub champions: Vec<Champion>,
+    pub traits: Vec<Trait>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Emblem {
+    pub item: String,
+    /// The trait it gives.
+    pub trait_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Champion {
+    pub id: String,
+    pub cost: u8,
+    pub tank: bool,
+    pub trait_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trait {
+    pub id: String,
+    pub name: String,
+    /// Ascending.
+    pub breakpoints: Vec<u32>,
+    /// One champion's own.
+    pub unique: bool,
 }
 
 /// A craftable item and the two components it is made from.
@@ -33,10 +59,10 @@ pub(super) struct ItemKind {
     pub thiefs_gloves: bool,
 }
 
-impl ItemRules {
+impl CatalogRules {
     pub(super) fn kind(&self, id: &str) -> ItemKind {
         ItemKind {
-            emblem: self.emblems.iter().any(|e| e == id),
+            emblem: self.emblems.iter().any(|e| e.item == id),
             completed: self.recipes.iter().any(|r| r.completed && r.item == id),
             thiefs_gloves: THIEFS_GLOVES.contains(&id),
         }

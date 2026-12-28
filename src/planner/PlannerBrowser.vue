@@ -22,6 +22,8 @@
     collab: CollabStatus | null;
     stats: Stats;
     search: Search;
+    /** There are ranked boards for Enter to look things up in. */
+    canExplore: boolean;
     browser: Browser;
     actions: PlanActions;
   }>();
@@ -30,7 +32,7 @@
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
-  const { results, comps: foundComps, cursor, hover } = props.search;
+  const { results, comps: foundComps, cursor, hover, lookup } = props.search;
   const { shown, pinned, hovered, emblem, pin, openStats, closeStats } = props.browser;
   const { addUnit, removeCopy, adjustEmblem, pickCollab } = props.actions;
   const { comps, emblems } = props.stats;
@@ -86,6 +88,9 @@
       :in-plan="plan.copies"
       :plan-id="plan.id"
       :note="results.note"
+      :can-explore="canExplore"
+      :lookup="lookup"
+      @look-up="search.commit()"
       :by-trait="plan.byTrait"
       @pick="pick"
       @add-unit="addUnit"

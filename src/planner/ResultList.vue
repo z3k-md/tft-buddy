@@ -1,6 +1,6 @@
 <script setup lang="ts">
-  // What the search box finds. With a query: a list, the cursor row lit (↑/↓, Enter adds it),
-  // then the comps that match (CompHits.vue).
+  // What the search box finds. With a query: a list, the cursor row lit (↑/↓, a click adds it),
+  // then the comps that match (CompHits.vue). The line over it says what Enter does.
   // Without one: the roster as a portrait grid: left-click adds, right-click takes one off,
   // grouped by cost, by origin or by class (a unit shows under each of its origins or classes;
   // by trait, every shared trait, when the catalog doesn't tell them apart) or A–Z. With "@":
@@ -11,6 +11,7 @@
   import { computed, nextTick, ref, watch } from 'vue';
   import Art from './Art.vue';
   import CompHits from './CompHits.vue';
+  import Face from './Face.vue';
   import Lock from './Lock.vue';
   import type { TraitTally } from './tally';
   import TraitIcon from './TraitIcon.vue';
@@ -23,9 +24,11 @@
   import { reached, rosterSections, sharedNames, traitOrder, useRosterGroup } from './roster';
   import { rosterDrag } from './rosterDrag';
   import { tips, type TipTarget } from './tips';
+  import type { Term } from './statsTypes';
   import { useMoreBelow } from './useMoreBelow';
   import type { FoundComps } from './useSearch';
   import { cssZoom } from './zoom';
+  import { CTRL } from '../platform';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -44,6 +47,10 @@
     /** A one-line note over the results (the trait filter, a cost filter, Akali). */
     note: string | null;
     byTrait: ReadonlyMap<string, TraitTally>;
+    /** Enter looks things up in Explorer, and Ctrl+Enter adds them. */
+    canExplore: boolean;
+    /** What Enter looks up. */
+    lookup: { terms: Term[]; name: string } | null;
   }>();
   const emit = defineEmits<{
     pick: [i: number];
@@ -53,6 +60,7 @@
     removeUnit: [id: string];
     removeEmblem: [traitId: string];
     hover: [i: number];
+    lookUp: [];
   }>();
 
   const group = useRosterGroup(() => props.index);
@@ -167,6 +175,20 @@
 
   const compCount = computed(() => props.comps.saved.length + props.comps.meta.length);
 
+  /** What Enter and Ctrl+Enter do, with Explorer there; null leaves it to the other lines. */
+  const hint = computed((): { enter: string; ctrl?: string } | null => {
+    if (!props.canExplore || props.mode === 'roster') return null;
+    const unit = props.units.at(props.cursor);
+    const onComp = !unit && compCount.value > 0;
+    if (!props.lookup) return onComp ? { enter: 'open' } : null;
+    const { name } = props.lookup;
+    let ctrl: string | undefined;
+    if (unit) ctrl = unit.name === name ? 'add' : `add ${unit.name}`;
+    else if (onComp) ctrl = 'open comp';
+    else if (props.traits.length) ctrl = 'add';
+    return { enter: `search ${name}`, ctrl };
+  });
+
   const { more, measure } = useMoreBelow(list);
   watch(
     () => [props.units, props.traits, props.comps, props.mode, group.value],
@@ -211,7 +233,13 @@
 <template>
   <div class="results">
     <div class="head">
-      <template v-if="mode === 'bonus'">
+      <template v-if="hint">
+        <span class="muted looks"><kbd>↵</kbd> {{ hint.enter }}</span>
+        <span v-if="hint.ctrl" class="muted adds"
+          ><kbd>{{ CTRL }}+↵</kbd> {{ hint.ctrl }}</span
+        >
+      </template>
+      <template v-else-if="mode === 'bonus'">
         <span class="muted">Click or <kbd>↵</kbd> adds one · Right-click removes one</span>
       </template>
       <template v-else-if="note">
@@ -367,7 +395,18 @@
           >
           <span class="cost">{{ u.cost }}</span>
         </button>
-        <div v-if="!units.length && !compCount" class="none">Nothing matches</div>
+        <template v-if="!units.length && !compCount">
+          <button v-if="canExplore && lookup" class="row on" @click="emit('lookUp')">
+            <template v-for="t in lookup.terms" :key="t.id">
+              <TraitIcon v-if="t.kind === 'trait'" :id="t.id" :icon="index.trait(t.id)!.icon" />
+              <Face v-else :id="t.id" :index="index" />
+            </template>
+            <span class="text">
+              <span class="name">{{ lookup.name }}</span>
+            </span>
+          </button>
+          <div v-else class="none">Nothing matches</div>
+        </template>
         <CompHits
           v-if="compCount"
           :index="index"
@@ -429,6 +468,16 @@
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
+  }
+
+  .looks {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .adds {
+    margin-left: auto;
+    padding-left: 12px;
   }
 
   .note {

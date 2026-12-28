@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-planner-arrange"
+description = "Enables the planner_arrange command without any pre-configured scope."
+commands.allow = ["planner_arrange"]
+
+[[permission]]
+identifier = "deny-planner-arrange"
+description = "Denies the planner_arrange command without any pre-configured scope."
+commands.deny = ["planner_arrange"]

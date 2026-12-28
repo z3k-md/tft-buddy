@@ -18,11 +18,12 @@ use std::ops::Range;
 
 pub use comp::{CompAsk, CompView, Swap};
 pub use emblem_split::EmblemSplit;
-pub use explorer::{Exploration, Holding, TooMany};
+use explorer::Index;
+pub use explorer::{Explored, Gain, Term, TooMany};
 use file::{Columns, CompName};
 use items::ItemKind;
 pub(crate) use items::THIEFS_GLOVES;
-pub use items::{ItemRules, Recipe};
+pub use items::{CatalogRules, Champion, Emblem, Recipe, Trait};
 use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;
 use tally::{Cell, Finish, Tally};
@@ -31,7 +32,7 @@ use tally::{Cell, Finish, Tally};
 #[derive(Debug)]
 pub struct Boards {
     columns: Columns,
-    rules: ItemRules,
+    rules: CatalogRules,
     /// By item number.
     kinds: Vec<ItemKind>,
     /// By comp number.
@@ -39,6 +40,15 @@ pub struct Boards {
     // By board number.
     cells: Vec<Cell>,
     has_emblem: Vec<bool>,
+    explorer: Index,
+}
+
+/// One champion on a board.
+#[derive(Debug, Clone, Copy)]
+struct UnitCopy<'a> {
+    unit: UnitNo,
+    star: u8,
+    items: &'a [ItemNo],
 }
 
 /// A comp, its boards and how they placed.
@@ -51,7 +61,7 @@ struct Comp {
 
 impl Boards {
     /// Works out here, once, what every query would otherwise go over all the boards for.
-    fn new(mut columns: Columns, rules: ItemRules) -> Self {
+    fn new(mut columns: Columns, rules: CatalogRules) -> Self {
         let comp = |name| Comp {
             name,
             boards: Vec::new(),
@@ -62,6 +72,7 @@ impl Boards {
             comps: columns.comps.drain(..).map(comp).collect(),
             cells: Vec::with_capacity(columns.len()),
             has_emblem: Vec::with_capacity(columns.len()),
+            explorer: Index::default(),
             columns,
             rules,
         };
@@ -78,6 +89,7 @@ impl Boards {
                 comp.tally.add(finish);
             }
         }
+        boards.explorer = Index::of(&boards);
         boards
     }
 
@@ -152,13 +164,17 @@ impl Boards {
     }
 
     /// The board's champions, each with its items.
-    fn copies_of(&self, b: BoardNo) -> impl Iterator<Item = (UnitNo, &[ItemNo])> {
+    fn copies_of(&self, b: BoardNo) -> impl Iterator<Item = UnitCopy<'_>> {
         let columns = &self.columns;
         let mut at = run(&columns.item_end, b).start;
         run(&columns.unit_end, b).map(move |copy| {
             let start = at;
             at += usize::from(columns.held[copy]);
-            (columns.unit[copy], &columns.item[start..at])
+            UnitCopy {
+                unit: columns.unit[copy],
+                star: columns.star[copy],
+                items: &columns.item[start..at],
+            }
         })
     }
 }

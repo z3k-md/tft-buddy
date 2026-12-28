@@ -27,6 +27,7 @@
 //! Portable: no Tauri, no Windows. Builds and tests on Linux.
 
 pub mod api;
+mod arrange;
 mod board;
 pub mod catalog;
 pub mod collab;
@@ -42,6 +43,7 @@ pub mod strip;
 pub mod team_code;
 pub mod this_match;
 
+pub use arrange::arrange;
 pub use catalog::{
     CLASSES, Catalog, CatalogItem, CatalogSummon, CatalogTrait, CatalogUnit, DUMMIES, ItemKind,
     LOBBY_DEPENDENT, ORIGINS, Role, SUMMONS, TOWER, TraitKind, is_dummy,

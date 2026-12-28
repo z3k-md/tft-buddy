@@ -29,6 +29,7 @@ pub(super) struct Columns {
     pub item_end: Vec<u32>,
     // Per unit copy.
     pub unit: Vec<UnitNo>,
+    pub star: Vec<u8>,
     pub held: Vec<u8>,
     // Per held item.
     pub item: Vec<ItemNo>,
@@ -103,6 +104,7 @@ impl Columns {
                     on = &on[at..=at];
                 }
                 self.unit.push(UnitNo(unit));
+                self.star.push(copy & 15);
                 self.held.push(on.len() as u8);
                 self.item.extend(on.iter().map(|&i| ItemNo(i)));
             }
@@ -172,7 +174,7 @@ fn offset(n: usize) -> Result<u32, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Boards, ItemRules};
+    use super::super::{Boards, CatalogRules, UnitCopy};
     use super::*;
 
     fn file(header: &str, columns: &[u8]) -> Vec<u8> {
@@ -197,12 +199,12 @@ mod tests {
         let comps = r#"{"comps":[{"key":"k","name":"n"}],"boards":2}"#;
         columns.set_comps(&file(comps, &[NO_COMP, 0])).unwrap();
 
-        let boards = Boards::new(columns, ItemRules::default());
+        let boards = Boards::new(columns, CatalogRules::default());
         let read = boards.all().map(|b| {
-            let copies = boards.copies_of(b).map(|(unit, items)| {
+            let copies = boards.copies_of(b).map(|UnitCopy { unit, star, items }| {
                 let items = items.iter().map(|&i| boards.item_id(i));
                 let copy: Vec<&str> = [boards.unit_id(unit)].into_iter().chain(items).collect();
-                copy.join(" ")
+                format!("{star} {}", copy.join(" "))
             });
             let copies = copies.collect::<Vec<_>>().join(", ");
             let comp = boards.comp_of(b).is_some();
@@ -211,8 +213,8 @@ mod tests {
         assert_eq!(
             read.collect::<Vec<_>>(),
             [
-                (3, 9, false, "Vi Bow, Jinx".into()),
-                (3, 9, true, "Jinx Bow, Zed".into())
+                (3, 9, false, "1 Vi Bow, 2 Jinx".into()),
+                (3, 9, true, "1 Jinx Bow, 2 Zed".into())
             ]
         );
     }

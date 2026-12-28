@@ -38,6 +38,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
+use crate::arrange::arrange;
 use crate::board::{
     Occupancy, Repair, auto_place, edit_name, place_unplaced, repair_plan, sync_summons, tidy_bonus,
 };
@@ -628,7 +629,7 @@ impl PlanStore {
                         report.skipped.push(unit_id);
                         continue;
                     }
-                    add_unit(&self.catalog, &mut plan, &unit_id);
+                    plan.units.push(PlanUnit::new(&unit_id, None));
                     report.added.push(unit_id);
                 }
                 if report.added.is_empty() {
@@ -637,6 +638,17 @@ impl PlanStore {
                         "None of the comp's champions are in this set",
                     ));
                 }
+                let hexes = arrange(&self.catalog, &report.added);
+                for (unit, hex) in plan.units.iter_mut().zip(hexes) {
+                    unit.hex = hex;
+                }
+                let Plan {
+                    units,
+                    bonus_traits,
+                    summons,
+                    ..
+                } = &mut plan;
+                sync_summons(&self.catalog, units, bonus_traits, summons);
                 self.push_active(plan);
                 Ok(Some(EditReport::AddComp(report)))
             }

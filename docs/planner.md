@@ -19,8 +19,20 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 - Exact names first, then prefixes, parts of names, nicknames (`tf`) and traits.
 - `1` to `7` filter by cost. `@` finds emblems.
-- `Enter` adds the top result and clears the box. `Shift+Enter` keeps the search.
+- `Enter` looks the top result up in Explorer: a champion, an item, or a trait at a count (`5 pentakill`). `Shift+Enter` lists everything that matches there.
+- `Ctrl+Enter` adds the top result to the board and clears the box. `Ctrl+Shift+Enter` keeps the search. A click adds too.
+- With no stats loaded, `Enter` adds to the board instead.
 - Comps that match show under the champions. `Tab` jumps to them.
+
+## Explorer
+
+- `Ctrl+E` opens it. It shows what the ranked boards with everything in its bar have in common: up to six champions, items, components and traits.
+- One line can hold several (`kayle ie`), a star (`kayle 3`) and a trait at a count (`6 slayer`). The page answers while you type.
+- Click a champion's stars or a trait's count in the bar to change it, or `←` and `→` for the last trait's. A bare number does the same.
+- Everything on the page can be clicked to search for it too.
+- A comp opens on its board, items and traits. **Copy to planner** makes it a plan.
+- `Ctrl+Enter` adds the champion or emblem that's lit to the board, or copies the comp.
+- `Backspace` takes off the last term. `Esc` clears the text, then the open comp, then the terms.
 
 ## Board
 

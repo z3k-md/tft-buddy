@@ -46,22 +46,27 @@ static BOARDS: LazyLock<Boards> = LazyLock::new(|| {
     BoardStore::new(dir, rules()).load(&files).unwrap()
 });
 
-/// Champions, and items to hold, as `unit:<id>` and `item:<id>`; `part:<id>` is a component.
-fn holding(terms: &[&str]) -> Holding {
-    let mut held = Holding::default();
-    for term in terms {
+/// `unit:<id>`, `item:<id>` and `part:<id>`, a component.
+fn typed(terms: &[&str]) -> Vec<Term> {
+    let term = |term: &&str| {
         let (kind, id) = term.split_once(':').unwrap();
+        let id = id.to_owned();
         match kind {
-            "unit" => &mut held.units,
-            "item" => &mut held.items,
-            _ => &mut held.components,
+            "unit" => Term::Unit { id, star: 1 },
+            "item" => Term::Item { id },
+            _ => Term::Component { id },
         }
-        .push(id.to_owned());
-    }
-    held
+    };
+    terms.iter().map(term).collect()
 }
 
-fn rules() -> ItemRules {
+fn rules() -> CatalogRules {
+    let champion = |id: &str| Champion {
+        id: id.into(),
+        cost: 4,
+        tank: false,
+        trait_ids: vec!["Jazz".into()],
+    };
     let parts = ["Iron", "Wood", "Silk"];
     let recipes = ["Sword", "Bow", "Rod"]
         .iter()
@@ -72,9 +77,19 @@ fn rules() -> ItemRules {
             completed: true,
         })
         .collect();
-    ItemRules {
+    CatalogRules {
         recipes,
-        emblems: vec!["Jazz_Emblem".into()],
+        emblems: vec![Emblem {
+            item: "Jazz_Emblem".into(),
+            trait_id: "Jazz".into(),
+        }],
+        champions: ["A1", "B1", "C1"].map(champion).into(),
+        traits: vec![Trait {
+            id: "Jazz".into(),
+            name: "Jazz".into(),
+            breakpoints: vec![1, 2],
+            unique: false,
+        }],
     }
 }
 
@@ -84,32 +99,20 @@ fn the_boards_hold_what_the_server_says() {
     assert!(boards.len() > 1000);
     for Selection { terms, answer } in expected().selections {
         let terms: Vec<&str> = terms.iter().map(String::as_str).collect();
-        let ours = boards.explore(&holding(&terms)).unwrap();
+        let ours = boards.explore(&typed(&terms)).unwrap();
         assert_eq!(ours.boards, answer["overall"]["games"], "{terms:?}");
-        // Explorer lists comps with a hundred such boards, which here all hold it often enough.
-        let listed = ours.comps.iter().map(|c| (c.key.as_str(), c.games.into()));
         let theirs = answer["comps"].as_array().unwrap().iter();
-        let theirs = theirs.map(|c| (c["key"].as_str().unwrap(), c["games"].as_u64().unwrap()));
-        assert_eq!(
-            listed.collect::<BTreeMap<&str, u64>>(),
-            theirs.filter(|(_, games)| *games >= 100).collect(),
-            "{terms:?}"
-        );
+        let theirs: BTreeMap<&str, u64> = theirs
+            .map(|c| (c["key"].as_str().unwrap(), c["games"].as_u64().unwrap()))
+            .collect();
+        for comp in ours.comps.iter().filter(|g| g.without.is_empty()) {
+            assert!(!comp.rows.is_empty(), "{terms:?}");
+            for row in &comp.rows {
+                let all = theirs[row.key.as_str()];
+                assert!(u64::from(row.boards) <= all, "{terms:?}: {}", row.key);
+            }
+        }
     }
-}
-
-#[test]
-fn a_selection_holds_at_most_twelve_things_and_eight_components() {
-    let boards = &*BOARDS;
-    let ask = |terms: Vec<&str>| boards.explore(&holding(&terms));
-    assert!(ask(vec!["unit:A1"; 12]).is_ok());
-    assert_eq!(ask(vec!["unit:A1"; 13]), Err(TooMany));
-    assert!(ask(vec!["part:Iron"; 8]).is_ok());
-    assert_eq!(ask(vec!["part:Iron"; 9]), Err(TooMany));
-    assert_eq!(
-        TooMany.to_string(),
-        "Explorer takes at most 12 picks, 8 of them components."
-    );
 }
 
 /// What Explorer answers for a few selections, kept in `explorer.json` so types.check.ts holds the
@@ -120,16 +123,22 @@ fn the_explorer_fixture_is_what_explorer_answers() {
     let boards = &*BOARDS;
     let cases: [&[&str]; 4] = [
         &[],
-        &["item:Sword", "part:Wood", "part:Silk", "part:Iron"],
+        &["part:Wood", "part:Silk", "part:Iron"],
         &["unit:A1", "item:Jazz_Emblem"],
         &["unit:A1", "unit:B1", "item:Sword"],
     ];
-    let now: Vec<_> = cases
-        .iter()
-        .map(|terms| boards.explore(&holding(terms)).unwrap())
-        .collect();
-    assert!(!now[1].comps[0].crafted.is_empty() && !now[3].drops.is_empty());
+    let mut cases = cases.map(typed).to_vec();
+    let (id, count) = ("Jazz".into(), 1);
+    cases.push(vec![Term::Trait { id, count }]);
+    let now: Vec<_> = cases.iter().map(|c| boards.explore(c).unwrap()).collect();
+    assert!(!now[1].slams.is_empty() && !now[3].comps[0].without.is_empty());
+    assert!(!now[4].depths.is_empty() && !now[4].carries.is_empty());
     kept("explorer.json", &now);
+    let gains = boards.gains(
+        &cases[4],
+        &[cases[2][0].clone(), typed(&["unit:gone"])[0].clone()],
+    );
+    kept("explorer_gains.json", &gains.unwrap());
 }
 
 /// A comp opened up and picked from, and the emblem split, kept in `comp_views.json` and
@@ -137,11 +146,13 @@ fn the_explorer_fixture_is_what_explorer_answers() {
 #[test]
 fn the_comp_fixtures_are_what_the_boards_answer() {
     let boards = &*BOARDS;
-    let comp = &boards.explore(&holding(&[])).unwrap().comps[0];
+    let comp = &boards.explore(&[]).unwrap().comps[0].rows[0];
+    let carriers = comp.carriers.iter().map(|c| &c.unit_id);
+    let lineup: Vec<String> = carriers.chain(&comp.unit_ids).cloned().collect();
     let open = |emblem: Option<&str>, adds: Vec<String>| {
         let ask = CompAsk {
             key: comp.key.clone(),
-            lineup: comp.lineup.as_ref().unwrap().unit_ids.clone(),
+            lineup: lineup.clone(),
             emblem: emblem.map(String::from),
             adds,
             ..CompAsk::default()

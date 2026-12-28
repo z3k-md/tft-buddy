@@ -83,7 +83,7 @@ pub enum PlanEdit {
     Import { code: String, name: Option<String> },
     /// Makes a new plan from a list of champions (a comp from the stats pack), at the end of the
     /// list, and makes it active: the known units in order, each at most [`crate::MAX_COPIES`]
-    /// times, auto-placed as [`PlanEdit::Add`] places them. Ids the catalog lacks are skipped and
+    /// times, standing where [`crate::arrange`] puts them. Ids the catalog lacks are skipped and
     /// listed in [`EditReport::AddComp`]; refused when none is known. Without a name, it's
     /// "Comp". It isn't saved until the player names it. `bonus_traits` are the traits of its emblems, as
     /// [`crate::Plan::bonus_traits`]; one with no emblem is dropped.

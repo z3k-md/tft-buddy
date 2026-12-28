@@ -3,11 +3,11 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use super::super::Boards;
 use super::super::items::distinct;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::{Delta, Tally};
 use super::super::units::Units;
+use super::super::{Boards, UnitCopy};
 use super::{
     AddList, AddPick, EmblemHolderShare, EmblemPick, Game, LARGEST_TEAM, MIN_BOARDS, SwapPick,
 };
@@ -104,7 +104,7 @@ impl Boards {
                 continue;
             }
             let mut held = Vec::new();
-            for (unit, items) in self.copies_of(g.board) {
+            for UnitCopy { unit, items, .. } in self.copies_of(g.board) {
                 for &emblem in items.iter().filter(|&&i| self.kind(i).emblem) {
                     *on.entry(emblem).or_default().entry(unit).or_default() += 1;
                     held.push(emblem);

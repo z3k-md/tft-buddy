@@ -1,10 +1,10 @@
-//! Answers Explorer's question from the ranked boards the app has on disk, with the time it took:
+//! Answers Explorer from the ranked boards the app has on disk, with the time each took:
 //!
-//!   cargo run --release -p buddy-link --example explore -- <app data folder> <id>...
+//!   cargo run --release -p buddy-link --example explore -- <app data folder> < questions
 //!
-//! The folder holds `stats.json`, `boards/` and the catalog, `setpack.json`. An id is a finished
-//! item's, a component's or a champion's. The answer goes to stdout as JSON. With no ids, each line
-//! of stdin is a selection, answered on a line of its own.
+//! The folder holds `stats.json`, `boards/` and the catalog, `setpack.json`. Each line of stdin is
+//! a question, a JSON list of terms: `[{"kind":"unit","id":"DA_Kayle19","star":2}]`. Each answer is
+//! a line of stdout.
 
 mod common;
 
@@ -12,42 +12,20 @@ use std::io::BufRead;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use buddy_link::*;
+use buddy_link::Term;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
-    let folder = PathBuf::from(
-        args.next()
-            .ok_or("usage: explore <app data folder> <id>...")?,
-    );
-    let ids: Vec<String> = args.collect();
-    let (_, boards, items) = common::load(&folder)?;
-    let answer = |ids: &[String]| -> Result<(), Box<dyn std::error::Error>> {
-        let mut held = Holding::default();
-        for id in ids {
-            let item = items.iter().find(|i| i.id == *id);
-            match item.map(|i| i.category) {
-                None => held.units.push(id.clone()),
-                Some(ItemCategory::Component) => held.components.push(id.clone()),
-                Some(_) => held.items.push(id.clone()),
-            }
-        }
+    let folder = std::env::args().nth(1);
+    let folder = PathBuf::from(folder.ok_or("usage: explore <app data folder> < questions")?);
+    let started = Instant::now();
+    let (_, boards, _) = common::load(&folder)?;
+    eprintln!("{} boards loaded in {:?}", boards.len(), started.elapsed());
+    for line in std::io::stdin().lock().lines() {
+        let terms: Vec<Term> = serde_json::from_str(&line?)?;
         let started = Instant::now();
-        let answer = boards.explore(&held)?;
+        let answer = boards.explore(&terms)?;
         eprintln!("{} boards in {:?}", answer.boards, started.elapsed());
         println!("{}", serde_json::to_string(&answer)?);
-        Ok(())
-    };
-    if !ids.is_empty() {
-        return answer(&ids);
-    }
-    for line in std::io::stdin().lock().lines() {
-        answer(
-            &line?
-                .split_whitespace()
-                .map(String::from)
-                .collect::<Vec<_>>(),
-        )?;
     }
     Ok(())
 }

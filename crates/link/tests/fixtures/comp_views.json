@@ -20,6 +20,16 @@
         "new": false
       },
       {
+        "unit_id": "Flex3",
+        "item_ids": [],
+        "new": false
+      },
+      {
+        "unit_id": "Flex1",
+        "item_ids": [],
+        "new": false
+      },
+      {
         "unit_id": "B3",
         "item_ids": [],
         "new": false
@@ -36,16 +46,6 @@
       },
       {
         "unit_id": "B6",
-        "item_ids": [],
-        "new": false
-      },
-      {
-        "unit_id": "Flex1",
-        "item_ids": [],
-        "new": false
-      },
-      {
-        "unit_id": "Flex3",
         "item_ids": [],
         "new": false
       },
@@ -138,6 +138,16 @@
         "new": false
       },
       {
+        "unit_id": "Flex3",
+        "item_ids": [],
+        "new": false
+      },
+      {
+        "unit_id": "Flex1",
+        "item_ids": [],
+        "new": false
+      },
+      {
         "unit_id": "B3",
         "item_ids": [],
         "new": false
@@ -154,16 +164,6 @@
       },
       {
         "unit_id": "B6",
-        "item_ids": [],
-        "new": false
-      },
-      {
-        "unit_id": "Flex1",
-        "item_ids": [],
-        "new": false
-      },
-      {
-        "unit_id": "Flex3",
         "item_ids": [],
         "new": false
       }

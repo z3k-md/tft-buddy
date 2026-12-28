@@ -12,10 +12,10 @@ import statsBuilds from '../../crates/link/tests/fixtures/stats_builds.json';
 import { fits, hexKey, occupancy, onBoard } from './board';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
-import { autoHex, placeUnplaced, syncSummons } from './mockBoard';
+import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Builds, ExploreComp, StatsOverview } from './statsTypes';
+import type { Builds, Explored, StatsOverview, Term } from './statsTypes';
 import type {
   Catalog,
   CatalogUnit,
@@ -403,11 +403,14 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
             skipped.push(id);
             continue;
           }
-          place(p, unit);
+          p.units.push({ unit_id: id, hex: null });
           added.push(id);
         }
         if (!added.length)
           throw new Refused('no_known_units', "None of the comp's champions are in this set");
+        const hexes = arrange(index, added);
+        p.units.forEach((u, i) => (u.hex = hexes[i]));
+        p.summons = syncSummons(index, p.units, [], p.bonus_traits);
         plans.push(p);
         makeActive(p);
         return { kind: 'add_comp', added, skipped };
@@ -544,50 +547,21 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         ? { status: { kind: 'off' }, fetched_ms: null, pack: null }
         : statsOverview();
     },
-    async explore(holding) {
-      // The browser mock has no ranked boards: the fixture's comps, with made-up numbers that move
-      // with what is held. Fishbones stands for something no comp holds.
+    async arrange(teams) {
       await wait();
-      const catalog = index.catalog;
-      const made = catalog.items.filter((i) => i.kind === 'completed' && i.components);
-      const crafted: string[] = [];
-      const left = [...holding.components].sort();
-      for (const { id, components } of made) {
-        const at = components!.map((c, i) => left.indexOf(c, i));
-        if (at.some((i) => i < 0) || at[0] === at[1]) continue;
-        at.sort((a, b) => b - a).forEach((i) => left.splice(i, 1));
-        crafted.push(id);
-      }
-      const items = [...holding.items, ...crafted];
-      const artifact = items.find((id) => id === 'DA_Fishbones');
-      if (artifact) return { boards: 0, comps: [], drops: [{ id: artifact, boards: 1840 }] };
-      const spread = (n: number) => ((n * 7) % 10) / 10;
-      const comps: ExploreComp[] = statsPack.comps
-        .filter((c) => holding.units.every((id) => c.lineups.some((l) => l.unit_ids.includes(id))))
-        .map((c, i) => {
-          const holders = c.carries.length ? c.carries : c.core.slice(0, 1);
-          return {
-            key: c.key,
-            name: c.name,
-            expected: c.avg_place - (items.length ? spread(i + items.length) / 4 : 0),
-            games: items.length ? 4200 - i * 37 : c.count,
-            fit: items.length ? 0.7 - spread(i) / 2 : 1,
-            crafted,
-            left,
-            lineup: null,
-            carries: holders.slice(0, Math.max(1, items.length)).map((unit_id, u) => ({
-              unit_id,
-              item_ids: items.filter((_, n) => n % holders.length === u).slice(0, 3),
-              next: made.slice(i, i + 6).map((m, n) => ({
-                item_id: m.id,
-                delta: -0.12 + n * 0.035,
-                used: 0.4 - n * 0.05,
-              })),
-            })),
-          };
-        })
-        .sort((a, b) => a.expected - b.expected);
-      return { boards: 4200, comps, drops: [] };
+      return teams.map((team) => arrange(index, team));
+    },
+    async explore(terms) {
+      await wait();
+      return madeUp(index, terms);
+    },
+    async gains(terms, candidates) {
+      await wait();
+      const without = average(terms);
+      return candidates.map((term) => {
+        const others = terms.filter((t) => t.kind !== 'trait' || t.id !== term.id);
+        return { average: average([...others, term]), boards: 5200, without };
+      });
     },
     async openComp(ask) {
       // Made-up numbers too, that change with the picks.
@@ -674,6 +648,135 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     async onStats() {
       return () => undefined;
     },
+  };
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** A made-up average for some terms: always the same one for the same terms. */
+function average(terms: readonly Term[]): number {
+  const moves = terms.map((t) => {
+    let n = 0;
+    for (const c of JSON.stringify(t)) n = (n * 31 + c.charCodeAt(0)) % 997;
+    return n / 997 - 0.55;
+  });
+  return round(terms.length ? 4.4 + moves.reduce((a, b) => a + b, 0) / 2 : 4.5);
+}
+
+/** The browser mock has no ranked boards: the fixture pack's comps with the champions typed, and
+ * numbers that move with the terms. */
+function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
+  const typed = <K extends Term['kind']>(kind: K) =>
+    terms.filter((t): t is Extract<Term, { kind: K }> => t.kind === kind);
+  const made = index.catalog.items.filter((i) => i.kind === 'completed' && i.components);
+  const at = (more: Term) => average([...terms, more]);
+  const item = (id: string): Term => ({ kind: 'item', id });
+  const build = (i: number) => [0, 1, 2].map((n) => made[(i * 3 + n * 5) % made.length].id);
+  const boards = Math.round(464_120 / 6 ** Math.min(terms.length, 4));
+  const base = terms.length ? average(terms) : 4.5;
+
+  const comps = statsPack.comps
+    .filter((c) => typed('unit').every((u) => c.lineups.some((l) => l.unit_ids.includes(u.id))))
+    .map((c, i) => {
+      const lineup = c.lineups.at(-1);
+      const units = lineup?.unit_ids ?? c.core;
+      const carriers = [...new Set([...c.carries, ...c.core])].filter((id) => units.includes(id));
+      const own = index.traits.find((t) => c.name.startsWith(t.name) && !t.unique);
+      return {
+        key: c.key,
+        name: c.name,
+        average: round(c.avg_place + (base - 4.5) / 2),
+        boards: Math.round(boards / (i + 5)),
+        depth: own ? { trait_id: own.id, count: own.breakpoints[1] ?? own.breakpoints[0] } : null,
+        carriers: carriers.slice(0, 4).map((unit_id, u) => ({ unit_id, item_ids: build(i + u) })),
+        unit_ids: units.filter((id) => !carriers.slice(0, 4).includes(id)),
+        level: lineup?.level ?? 8,
+        reroll: i % 3 === 1 ? carriers[0] : null,
+      };
+    })
+    .sort((a, b) => a.average - b.average);
+  const depths = [
+    ...typed('trait').map((t) => ({ id: t.id, picked: t.count })),
+    ...(typed('trait').length ? [] : typed('unit'))
+      .flatMap((u) => index.unit(u.id)?.traits ?? [])
+      .filter((id) => !index.trait(id)?.unique)
+      .slice(0, 2)
+      .map((id) => ({ id, picked: null })),
+  ].map(({ id, picked }) => {
+    const others = terms.filter((t) => t.kind !== 'trait' || t.id !== id);
+    return {
+      trait_id: id,
+      picked,
+      without: others.length ? average(others) : 4.5,
+      steps: (index.trait(id)?.breakpoints ?? []).map((count, i) => ({
+        count,
+        average: average([...others, { kind: 'trait', id, count }]),
+        boards: boards >> i,
+      })),
+    };
+  });
+  const holders = (items: string[]) =>
+    index.units.slice(20, 24).map((u, i) => ({
+      unit_id: u.id,
+      average: at({ kind: 'unit', id: u.id, star: 2 }),
+      boards: boards >> i,
+      item_ids: typed('unit').length ? [] : [...items, ...build(i)].slice(0, 3),
+    }));
+  const parts = typed('component').map((c) => c.id);
+  const makes = made.filter((i) =>
+    parts.length === 1
+      ? i.components!.includes(parts[0])
+      : i.components!.every((c, n) => parts.includes(c, parts.indexOf(i.components![0]) + n))
+  );
+  const byAverage = <T extends { average: number | null }>(rows: T[]) =>
+    rows.sort((a, b) => (a.average ?? 9) - (b.average ?? 9));
+  const slam = (id: string, i: number) => ({
+    item_id: id,
+    average: at(item(id)),
+    boards: boards >> 2,
+    holder: index.units[20 + i].id,
+  });
+  return {
+    boards,
+    average: base,
+    without: terms.map((_, i) =>
+      terms.length > 1 ? average(terms.filter((_, n) => n !== i)) : 4.5
+    ),
+    depths,
+    slams: byAverage(makes.slice(0, 8).map((i, n) => slam(i.id, n))),
+    held: typed('item').map((i) => ({ item_id: i.id, holders: holders([i.id]) })),
+    carries: typed('trait').length && !typed('unit').length ? holders([]) : [],
+    builds: typed('unit').map((u, n) => ({
+      unit_id: u.id,
+      average: base,
+      builds: [0, 1, 2].map((i) => ({
+        item_ids: build(n + i),
+        average: round(base - 0.24 + i * 0.07),
+        boards: 2300 >> i,
+      })),
+      items: made.slice(n * 4, n * 4 + 5).map((i, k) => ({
+        item_id: i.id,
+        average: round(base - 0.15 + k * 0.03),
+        boards: 5100 >> k,
+      })),
+    })),
+    comps: comps.length ? [{ without: [], average: base, rows: comps.slice(0, 5) }] : [],
+    units: byAverage(
+      index.units.slice(30, 35).map((u) => ({
+        unit_id: u.id,
+        average: at({ kind: 'unit', id: u.id, star: 2 }),
+        boards: boards >> 2,
+      }))
+    ),
+    items: byAverage(made.slice(8, 13).map((i, n) => slam(i.id, n))),
+    traits: byAverage(
+      index.emblemTraits.slice(0, 5).map((t) => ({
+        trait_id: t.id,
+        count: t.breakpoints[0],
+        average: at({ kind: 'trait', id: t.id, count: t.breakpoints[0] }),
+        boards: boards >> 3,
+      }))
+    ),
   };
 }
 

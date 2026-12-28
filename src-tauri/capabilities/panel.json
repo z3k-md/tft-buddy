@@ -18,6 +18,7 @@
     "allow-planner-state",
     "allow-planner-edit",
     "allow-planner-catalog",
+    "allow-planner-arrange",
     "allow-planner-close",
     "allow-planner-reset-spot",
     "core:window:allow-start-dragging",
@@ -30,6 +31,7 @@
     "allow-stats-overview",
     "allow-stats-builds",
     "allow-stats-explore",
+    "allow-stats-gains",
     "allow-stats-open-comp",
     "allow-stats-emblem-split"
   ]

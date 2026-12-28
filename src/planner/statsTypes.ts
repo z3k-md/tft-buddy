@@ -6,58 +6,117 @@ export const STATS_COMMANDS = {
   overview: 'stats_overview',
   /** ({ unit_id, holding }) => Builds | null (null with no pack). */
   builds: 'stats_builds',
-  /** ({ holding }) => Exploration; refused with text while the boards aren't here. */
+  /** ({ terms }) => Explored; refused with text while the boards aren't here. */
   explore: 'stats_explore',
+  /** ({ terms, candidates }) => (Gain | null)[]; refused as `explore` is. */
+  gains: 'stats_gains',
   /** ({ ask }) => CompView; refused as `explore` is. */
   openComp: 'stats_open_comp',
   /** () => EmblemSplit[]; refused as `explore` is. */
   emblemSplit: 'stats_emblem_split',
 } as const;
 
-/** What the player says they have (crates/link/src/boards/explorer). Ids may repeat. */
-export interface Holding {
-  /** Finished items and emblems. */
-  items: string[];
-  /** Loose components. */
-  components: string[];
-  /** Champions the comp must field. */
-  units: string[];
+/** One thing typed into Explorer (crates/link/src/boards/explorer). */
+export type Term =
+  /** At this star or better. */
+  | { kind: 'unit'; id: string; star: number }
+  /** A finished item or an emblem, whoever holds it. */
+  | { kind: 'item'; id: string }
+  /** At this breakpoint, and no further. */
+  | { kind: 'trait'; id: string; count: number }
+  /** All of these together: something they make. */
+  | { kind: 'component'; id: string };
+/** The ranked boards with every term. Averages are placements, null on too few boards; lists are
+ * best first unless they say otherwise. A delta is one of these less another, as they are. */
+export interface Explored {
+  boards: number;
+  average: number | null;
+  /** By term, the average without it. Components go together. */
+  without: (number | null)[];
+  depths: TraitDepths[];
+  /** What the components make. */
+  slams: Slam[];
+  /** Who holds the items typed. */
+  held: { item_id: string; holders: ItemHolder[] }[];
+  /** Who carries with the traits typed, most often first. */
+  carries: ItemHolder[];
+  /** By champion typed. */
+  builds: UnitBuilds[];
+  comps: CompGroup[];
+  units: WithUnit[];
+  items: Slam[];
+  traits: WithTrait[];
 }
-export interface NextItem {
+/** A trait's breakpoints side by side. */
+export interface TraitDepths {
+  trait_id: string;
+  /** The one typed. */
+  picked: number | null;
+  /** The average without the trait among the terms. */
+  without: number | null;
+  steps: { count: number; average: number | null; boards: number }[];
+}
+/** An item, and who holds it most. */
+export interface Slam {
   item_id: string;
-  /** Finished builds with it against those with something else. */
-  delta: number;
-  /** The share of finished builds with it. */
-  used: number;
+  average: number | null;
+  boards: number;
+  holder: string | null;
 }
-/** A champion usually holding some of the items, and what finishes its build, best first. */
-export interface ExploreCarry {
+export interface ItemHolder {
   unit_id: string;
+  average: number | null;
+  boards: number;
+  /** Its usual build; empty when a champion was typed too. */
   item_ids: string[];
-  next: NextItem[];
 }
-export interface ExploreComp {
+export interface UnitBuilds {
+  unit_id: string;
+  /** All its finished builds here: what the ones below compare with. */
+  average: number | null;
+  /** Thief's Gloves are alone in one. */
+  builds: { item_ids: string[]; average: number; boards: number }[];
+  /** The items whose builds beat it. */
+  items: { item_id: string; average: number; boards: number }[];
+}
+export interface CompGroup {
+  /** The terms left out, by their place. */
+  without: number[];
+  average: number | null;
+  rows: CompRow[];
+}
+export interface CompRow {
   key: string;
   name: string;
-  /** The comp's average placement, moved by what the player's items add to it. */
-  expected: number;
-  /** Its boards holding everything, and the share of its boards they are. */
-  games: number;
-  fit: number;
-  /** What to make of the components, and the ones left over. */
-  crafted: string[];
-  left: string[];
-  /** The board most played with the items on their usual carries; null when none repeats. */
-  lineup: StatsLineup | null;
-  carries: ExploreCarry[];
-}
-export interface Exploration {
-  /** The ranked boards holding everything. */
+  average: number;
   boards: number;
-  /** Best first. */
-  comps: ExploreComp[];
-  /** Only with no comps: what to let go of, and the boards holding the rest. */
-  drops: { id: string; boards: number }[];
+  /** Where the trait it's named after stands on these boards. */
+  depth: { trait_id: string; count: number } | null;
+  /** Who holds items on its usual board, the main carry first; then who else is on it. */
+  carriers: { unit_id: string; item_ids: string[] }[];
+  unit_ids: string[];
+  /** The level it's played for, and the champion it rerolls. */
+  level: number;
+  reroll: string | null;
+}
+export interface WithUnit {
+  unit_id: string;
+  average: number | null;
+  boards: number;
+}
+export interface WithTrait {
+  trait_id: string;
+  count: number;
+  average: number | null;
+  boards: number;
+}
+/** What a term would do to the others. */
+export interface Gain {
+  /** With it. */
+  average: number | null;
+  boards: number;
+  /** Without it, nor another breakpoint of its trait. */
+  without: number | null;
 }
 
 /** A comp opened up, and the player's picks (crates/link/src/boards/comp). */

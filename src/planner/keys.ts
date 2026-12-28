@@ -12,9 +12,17 @@ export type KeyAction =
   | 'down'
   | 'nextList'
   | 'previousList'
+  /** Looks up what's found, or opens the row that's lit. */
   | 'choose'
-  /** As `choose`, but the search stays. */
-  | 'chooseMore'
+  /** Everything the text matches, in Explorer. */
+  | 'chooseAll'
+  /** Puts what's found on the board. */
+  | 'add'
+  /** As `add`, but the search stays. */
+  | 'addMore'
+  /** Another breakpoint of the trait in Explorer's bar. */
+  | 'shallower'
+  | 'deeper'
   /** Takes off what was added last. */
   | 'erase'
   | 'back';
@@ -40,19 +48,26 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | null {
     if (key === 'e' && at.canExplore) return once('explorer');
     if (key === 's') return e.shiftKey ? 'saveAs' : 'nothing';
     if (key === 'z' && at.view === 'board') return 'undo';
+    if (e.key === 'Enter') return once(e.shiftKey ? 'addMore' : 'add');
   }
   switch (e.key) {
     case 'ArrowUp':
       return 'up';
     case 'ArrowDown':
       return 'down';
+    case 'ArrowLeft':
+      return at.view === 'explorer' && !at.typed ? 'shallower' : null;
+    case 'ArrowRight':
+      return at.view === 'explorer' && !at.typed ? 'deeper' : null;
     case 'Tab':
       if (!at.lists) return null;
       return e.shiftKey ? 'previousList' : 'nextList';
     case 'Enter':
-      return once(e.shiftKey ? 'chooseMore' : 'choose');
+      // Without stats there's nothing to look up.
+      if (at.view === 'board' && !at.canExplore) return once(e.shiftKey ? 'addMore' : 'add');
+      return once(e.shiftKey ? 'chooseAll' : 'choose');
     case 'Backspace':
-      // Holding it to clear the search mustn't go on into the board, or what Explorer holds.
+      // Holding it to clear the search mustn't go on into the board, or Explorer's terms.
       return at.typed || e.repeat || at.view === 'comps' ? null : 'erase';
     case 'Escape':
       return 'back';

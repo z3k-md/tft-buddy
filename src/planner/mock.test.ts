@@ -121,3 +121,24 @@ test('a board is saved once it is named, as in Rust', async () => {
     ['Olaf copy', true],
   ]);
 });
+
+test('a team stands where Rust puts it (crates/planner arrange.rs)', async () => {
+  const bridge = createMockBridge();
+  const { units } = await bridge.catalog();
+  const team = 'Kayle Jinx Graves Yasuo Lux Garen Leona Viego Galio Jax'.split(' ');
+  const [hexes] = await bridge.arrange([
+    team.map((name) => units.find((u) => u.name === name)!.id),
+  ]);
+  const rows = Array.from({ length: BOARD_ROWS }, (_, row) =>
+    Array.from(
+      { length: BOARD_COLS },
+      (_, col) => team[hexes.findIndex((h) => h?.row === row && h.col === col)] ?? '.'
+    ).join(' ')
+  );
+  expect(rows).toEqual([
+    '. Yasuo Leona Garen Galio Viego .',
+    '. . Graves Jax . . .',
+    '. . . . . . .',
+    'Kayle Lux . . . . Jinx',
+  ]);
+});

@@ -31,13 +31,33 @@ describe('keyAction', () => {
   });
 
   test('a held key opens and adds once', () => {
-    for (const chord of ['ctrl+k', 'ctrl+e', 'Enter', 'shift+Enter'])
+    for (const chord of ['ctrl+k', 'ctrl+e', 'Enter', 'shift+Enter', 'ctrl+Enter'])
       expect(press(chord, searching, true)).toBe('nothing');
     expect(press('ArrowDown', searching, true)).toBe('down');
   });
 
-  test('without ranked boards there is no Explorer to open', () => {
-    expect(press('ctrl+e', { ...board, canExplore: false })).toBeNull();
+  test('Enter looks things up and Ctrl+Enter adds them, on every screen', () => {
+    for (const at of [board, searching, comps, explorer]) {
+      expect(press('Enter', at)).toBe('choose');
+      expect(press('shift+Enter', at)).toBe('chooseAll');
+      expect(press('ctrl+Enter', at)).toBe('add');
+      expect(press('cmd+Enter', at)).toBe('add');
+      expect(press('ctrl+shift+Enter', at)).toBe('addMore');
+    }
+  });
+
+  test('without ranked boards there is no Explorer to open, and Enter adds', () => {
+    const offline = { ...searching, canExplore: false };
+    expect(press('ctrl+e', offline)).toBeNull();
+    expect(press('Enter', offline)).toBe('add');
+    expect(press('shift+Enter', offline)).toBe('addMore');
+  });
+
+  test('←/→ go through the breakpoints in Explorer, and through the text while there is some', () => {
+    expect(press('ArrowLeft', explorer)).toBe('shallower');
+    expect(press('ArrowRight', explorer)).toBe('deeper');
+    expect(press('ArrowRight', { ...explorer, typed: true })).toBeNull();
+    expect(press('ArrowRight', board)).toBeNull();
   });
 
   test('undo is the board’s: elsewhere Ctrl+Z is the search box’s own', () => {

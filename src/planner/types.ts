@@ -16,6 +16,8 @@ export const COMMANDS = {
   edit: 'planner_edit',
   /** () => Catalog */
   catalog: 'planner_catalog',
+  /** ({ teams: string[][] }) => (Hex | null)[][]: where each would stand as a new board. */
+  arrange: 'planner_arrange',
   /** () => void: hides the panel and gives TFT the focus back. */
   close: 'planner_close',
   /** () => void: opens the panel, or closes it when it's open (the floating button's click). */

@@ -7,10 +7,16 @@ pub(super) struct Units([u64; 4]);
 impl Units {
     pub fn of(units: &[UnitNo]) -> Self {
         let mut set = Self::default();
-        for UnitNo(u) in units {
-            set.0[usize::from(u >> 6)] |= 1 << (u & 63);
-        }
+        units.iter().for_each(|&u| set.insert(u));
         set
+    }
+
+    pub fn insert(&mut self, UnitNo(u): UnitNo) {
+        self.0[usize::from(u >> 6)] |= 1 << (u & 63);
+    }
+
+    pub fn has(self, UnitNo(u): UnitNo) -> bool {
+        self.0[usize::from(u >> 6)] >> (u & 63) & 1 == 1
     }
 
     pub fn len(self) -> usize {
@@ -19,6 +25,10 @@ impl Units {
 
     pub fn without(self, other: Self) -> Self {
         Self(std::array::from_fn(|i| self.0[i] & !other.0[i]))
+    }
+
+    pub fn shared(self, other: Self) -> Self {
+        Self(std::array::from_fn(|i| self.0[i] & other.0[i]))
     }
 
     pub fn holds(self, all: Self) -> bool {
@@ -32,7 +42,15 @@ impl Units {
 
     /// Lowest first.
     pub fn iter(self) -> impl Iterator<Item = UnitNo> {
-        let has = move |u: &u8| self.0[usize::from(u >> 6)] >> (u & 63) & 1 == 1;
-        (0..=u8::MAX).filter(has).map(UnitNo)
+        [0u8, 64, 128, 192]
+            .into_iter()
+            .zip(self.0)
+            .flat_map(|(first, mut bits)| {
+                std::iter::from_fn(move || {
+                    let at = bits.trailing_zeros();
+                    bits &= bits.wrapping_sub(1);
+                    (at < 64).then(|| UnitNo(first + at as u8))
+                })
+            })
     }
 }

@@ -4,26 +4,23 @@ use std::path::Path;
 
 use buddy_link::*;
 
-/// The folder's stats pack, boards and items.
-pub fn load(
-    folder: &Path,
-) -> Result<(StatsPack, Boards, Vec<SetPackItem>), Box<dyn std::error::Error>> {
+/// The folder's stats pack, boards and catalog.
+pub fn load(folder: &Path) -> Result<(StatsPack, Boards, SetPack), Box<dyn std::error::Error>> {
     let stats = Cache::<StatsPack>::new(folder)
         .load()
         .ok_or("no stats pack")?
         .pack;
-    let items = Cache::<SetPack>::new(folder)
+    let catalog = Cache::<SetPack>::new(folder)
         .load()
         .ok_or("no catalog")?
-        .pack
-        .items;
-    let boards = BoardStore::new(folder.join(BoardStore::DIR), rules(&items))
+        .pack;
+    let boards = BoardStore::new(folder.join(BoardStore::DIR), rules(&catalog))
         .load(stats.explorer.as_ref().ok_or("no board files")?)
         .ok_or("the boards aren't all there")?;
-    Ok((stats, boards, items))
+    Ok((stats, boards, catalog))
 }
 
-fn rules(items: &[SetPackItem]) -> ItemRules {
+fn rules(pack: &SetPack) -> CatalogRules {
     let recipe = |i: &SetPackItem| {
         let (a, b) = i.components.clone()?;
         Some(Recipe {
@@ -32,9 +29,28 @@ fn rules(items: &[SetPackItem]) -> ItemRules {
             completed: i.category == ItemCategory::Completed,
         })
     };
-    let emblems = items.iter().filter(|i| i.category == ItemCategory::Emblem);
-    ItemRules {
-        recipes: items.iter().filter_map(recipe).collect(),
-        emblems: emblems.map(|i| i.id.clone()).collect(),
+    let emblem = |i: &SetPackItem| {
+        let trait_id = i.r#trait.clone()?;
+        let item = i.id.clone();
+        (i.category == ItemCategory::Emblem).then_some(Emblem { item, trait_id })
+    };
+    let champion = |u: &SetPackUnit| Champion {
+        id: u.id.clone(),
+        cost: u.cost,
+        tank: u.role.as_deref().is_some_and(|r| r.contains("Tank")),
+        trait_ids: u.traits.clone(),
+    };
+    let carriers = |id: &String| pack.units.iter().filter(|u| u.traits.contains(id)).count();
+    let trait_ = |t: &SetPackTrait| Trait {
+        id: t.id.clone(),
+        name: t.name.clone(),
+        breakpoints: t.breakpoints.clone(),
+        unique: t.breakpoints == [1] && carriers(&t.id) <= 1,
+    };
+    CatalogRules {
+        recipes: pack.items.iter().filter_map(recipe).collect(),
+        emblems: pack.items.iter().filter_map(emblem).collect(),
+        champions: pack.units.iter().map(champion).collect(),
+        traits: pack.traits.iter().map(trait_).collect(),
     }
 }

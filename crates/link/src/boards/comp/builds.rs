@@ -3,10 +3,10 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use super::super::Boards;
 use super::super::items::SLOTS;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::{Finish, Tally};
+use super::super::{Boards, UnitCopy};
 use super::{ComponentUse, Game, MIN_BOARDS};
 
 /// How far a build usually moves a comp's placement (a standard deviation).
@@ -122,7 +122,7 @@ impl Boards {
     fn held(&self, pool: &[&Game], board: &[UnitNo], worn: Option<Worn>) -> BTreeMap<UnitNo, Held> {
         let mut held: BTreeMap<_, _> = board.iter().map(|&u| (u, Held::default())).collect();
         for g in pool {
-            for (unit, items) in self.copies_of(g.board) {
+            for UnitCopy { unit, items, .. } in self.copies_of(g.board) {
                 let Some(own) = held.get_mut(&unit) else {
                     continue;
                 };

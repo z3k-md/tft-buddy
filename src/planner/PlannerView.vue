@@ -9,14 +9,17 @@
   import { boardToAdd, type CompBoard } from './comp';
   import CompsLibrary from './CompsLibrary.vue';
   import DragGhost from './DragGhost.vue';
+  import { useExplorer } from './explorer';
+  import ExplorerBar from './ExplorerBar.vue';
   import { keyAction, type KeyAction, type View } from './keys';
   import { useToast } from './notices';
   import { viewPlan } from './planView';
   import PlannerBrowser from './PlannerBrowser.vue';
   import PlannerHeader from './PlannerHeader.vue';
   import SearchBox from './SearchBox.vue';
-  import type { Stats } from './stats';
-  import type { StatsComp } from './statsTypes';
+  import { statsLine, type Stats } from './stats';
+  import type { CompRow, StatsComp, Term } from './statsTypes';
+  import { boardOf } from './terms';
   import TipLayer from './TipLayer.vue';
   import { tips } from './tips';
   import Toast from './Toast.vue';
@@ -50,46 +53,68 @@
   const plan = computed(() =>
     index.value && state.value ? viewPlan(index.value, state.value, text.value) : null
   );
-  const { overview, pack, comps } = props.stats;
+  const { overview, pack } = props.stats;
+  const packComps = computed(() => pack.value?.comps ?? []);
+
+  /** The game's colour for a trait at a count. */
+  const styleAt = (id: string, count: number) => text.value?.styleAt(id, count) ?? null;
 
   const icons = useIcons();
   watch(index, (idx) => {
     if (idx) preloadImages(idx.units.map((u) => icons.unit(u.id, u.icon)));
   });
 
+  // The library and Explorer cover the planner and search on their own. Going back finds the
+  // planner as it was, unless it was to see another plan.
+  const view = ref<View>('board');
+  const browsing = computed(() => view.value !== 'board');
+  /** Kept while it's away, with its terms. */
+  const explorer = useExplorer({
+    index,
+    bridge: props.bridge,
+    comps: packComps,
+    boards: () => pack.value?.explorer_boards ?? null,
+    active: computed(() => view.value === 'explorer' && !!pack.value),
+  });
+
   const search = useSearch({
     searcher: planner.searcher,
     plans: computed(() => state.value?.saved ?? []),
     activeId: computed(() => state.value?.active.id ?? ''),
-    comps: computed(() => pack.value?.comps ?? []),
+    comps: packComps,
     add: actions.addUnit,
     addBonus: (id) => actions.adjustEmblem(id, true),
     openPlan,
     addComp: addMetaComp,
+    read: explorer.read,
+    explore,
     notify: (words) => toast(words, 'info'),
   });
   const { query, bonusMode, pinned, pinnedTrait } = search;
   const browser = useBrowser(index, props.stats, search);
 
-  // The library and Explorer cover the planner and search on their own. Going back finds the
-  // planner as it was, unless it was to see another plan.
-  const view = ref<View>('board');
-  const browsing = computed(() => view.value !== 'board');
+  /** The library's own search. */
   const filter = ref('');
+  /** Each screen's text. */
+  const texts = { board: query, comps: filter, explorer: explorer.text };
   const searchText = computed({
-    get: () => (browsing.value ? filter.value : query.value),
-    set: (typed) => ((browsing.value ? filter : query).value = typed),
+    get: () => texts[view.value].value,
+    set: (typed) => (texts[view.value].value = typed),
   });
-  const PLACEHOLDERS: Record<View, string> = {
-    board: 'Search units, comps, traits, cost, or @ emblem',
-    comps: 'Search comps, champions, or traits',
-    explorer: 'Hold a component, item, emblem or champion',
-  };
+  const placeholder = computed(() =>
+    view.value === 'comps'
+      ? 'Search comps, champions, or traits'
+      : 'Search units, items, comps, traits, cost, or @ emblem'
+  );
   function show(next: View) {
     tips.close();
     view.value = next;
-    filter.value = '';
+    filter.value = explorer.text.value = '';
     focusSearch();
+  }
+  function explore(what: Term[] | string) {
+    show('explorer');
+    explorer.start(what);
   }
   /** Shows the plan a change opened, once it has. The board keeps its focus: a field may be open. */
   async function land(change: Promise<boolean>) {
@@ -108,6 +133,23 @@
   }
   function addMetaComp(comp: StatsComp) {
     void addComp(comp, index.value && boardToAdd(index.value, comp, null));
+  }
+  function copyToPlanner(row: CompRow) {
+    void addComp(row, index.value && boardOf(index.value, row));
+  }
+  /** Ctrl+Enter in Explorer: what's lit goes on the board behind it, a comp as a plan. */
+  function addFound() {
+    const at = explorer.target.value;
+    const idx = index.value;
+    if (!at || !idx) return;
+    if ('comp' in at) return copyToPlanner(at.comp);
+    const { id } = at.term;
+    const emblemOf = idx.item(id)?.kind === 'emblem' ? idx.item(id)?.grants_trait : null;
+    if (at.term.kind === 'unit') actions.addUnit(id);
+    else if (emblemOf) actions.adjustEmblem(emblemOf, true);
+    else return toast('Only champions and emblems go on the board', 'info');
+    toast(`Added ${idx.nameOf(id)}`, 'ok');
+    explorer.text.value = '';
   }
   // Explorer's answers go with the pack they came from: it's gone, or another server's is loading.
   watch(pack, (p) => {
@@ -137,10 +179,9 @@
     focusSearch();
   }
 
-  const searchBox = ref<InstanceType<typeof SearchBox> | null>(null);
+  const searchBox = ref<InstanceType<typeof SearchBox | typeof ExplorerBar> | null>(null);
   const area = ref<InstanceType<typeof BoardArea> | null>(null);
   const library = ref<InstanceType<typeof CompsLibrary> | null>(null);
-  const explorer = ref<InstanceType<typeof BoardExplorer> | null>(null);
 
   function focusSearch(selectAll = false) {
     void nextTick(() => {
@@ -162,19 +203,27 @@
 
   /** What the arrows, Tab and Enter move through. */
   const list = computed(() => {
-    if (view.value === 'explorer') return explorer.value;
+    if (view.value === 'explorer') return explorer;
     return view.value === 'comps' ? library.value : search;
   });
   function toggle(to: View) {
     if (state.value) show(view.value === to ? 'board' : to);
   }
   function back() {
-    if (browsing.value) {
+    if (view.value === 'explorer') {
+      if (!explorer.back()) show('board');
+    } else if (view.value === 'comps') {
       if (filter.value) filter.value = '';
       else show('board');
     } else if (!search.back() && !area.value?.deselect() && !browser.closeStats()) {
       void props.bridge.close();
     }
+  }
+  function put(more: boolean) {
+    if (view.value === 'explorer') addFound();
+    else if (view.value === 'comps') library.value?.commit();
+    else if (more) search.addMore();
+    else search.add();
   }
   const keys: Record<KeyAction, () => void> = {
     nothing: () => undefined,
@@ -187,8 +236,16 @@
     nextList: () => list.value?.jump(1),
     previousList: () => list.value?.jump(-1),
     choose: () => list.value?.commit(),
-    chooseMore: () => (browsing.value ? list.value?.commit() : search.commitMore()),
-    erase: () => (view.value === 'explorer' ? explorer.value?.erase() : actions.removeLast()),
+    chooseAll: () => {
+      if (view.value === 'board') search.commitAll();
+      else if (view.value === 'explorer') explorer.list();
+      else library.value?.commit();
+    },
+    add: () => put(false),
+    addMore: () => put(true),
+    shallower: () => explorer.flip(-1),
+    deeper: () => explorer.flip(1),
+    erase: () => (view.value === 'explorer' ? explorer.erase() : actions.removeLast()),
     back,
   };
   function onKey(e: KeyboardEvent) {
@@ -239,10 +296,19 @@
       @drag="emit('drag')"
       @reset-spot="emit('resetSpot')"
     >
+      <ExplorerBar
+        v-if="view === 'explorer' && index && naming === null"
+        ref="searchBox"
+        :index="index"
+        :explorer="explorer"
+        :style-at="styleAt"
+        @code="(code) => land(actions.importCode(code))"
+      />
       <SearchBox
+        v-else
         ref="searchBox"
         v-model="searchText"
-        :placeholder="PLACEHOLDERS[view]"
+        :placeholder="placeholder"
         :emblems="!browsing && bonusMode"
         :trait="browsing ? null : (pinnedTrait?.name ?? null)"
         :naming="naming"
@@ -256,19 +322,14 @@
     <div v-if="loadError" class="load-error">Couldn't load the planner: {{ loadError }}</div>
 
     <template v-else-if="index && state && plan">
-      <!-- Kept while it's away, with what is held. -->
       <KeepAlive>
         <BoardExplorer
           v-if="view === 'explorer'"
-          ref="explorer"
           :index="index"
-          :plan="plan"
-          :bridge="bridge"
-          :comps="comps"
-          :boards="pack?.explorer_boards ?? null"
-          :query="filter"
-          @add="(comp, { unit_ids }) => addComp(comp, { unit_ids, bonus_traits: [] })"
-          @clear-search="filter = ''"
+          :explorer="explorer"
+          :source="pack && statsLine(pack, null, 0)"
+          :style-at="styleAt"
+          @copy="copyToPlanner"
         />
       </KeepAlive>
       <!-- Kept while it's away: building its hundreds of icons took most of the time it took to
@@ -297,6 +358,7 @@
         :collab="collab"
         :stats="stats"
         :search="search"
+        :can-explore="!!pack"
         :browser="browser"
         :actions="actions"
         @add-comp="addMetaComp"

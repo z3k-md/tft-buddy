@@ -1,547 +1,636 @@
-//! Explorer: the strongest comps to play from the items and components a player has, and what each
-//! comp's carry builds next.
+//! Explorer: what the ranked boards with everything the player typed have in common.
 //!
-//! Loose components are paired every way they can be, and each comp takes the pairing that does best
-//! in it. A comp's boards holding everything are compared with its other boards, and only comps
-//! that commonly hold it are listed ([`listed`]): a handful of lucky boards say little.
+//! The player stacks terms: champions at a star, items, components, a trait at one of its
+//! breakpoints. Every number is about the boards that have all of them ([`sets`]), and a delta is
+//! always one of these averages less another, both as they are shown.
 
-mod carries;
-mod crafting;
-mod matching;
-mod next;
-
-use std::cmp::Reverse;
-use std::collections::BTreeSet;
+mod builds;
+mod comps;
+mod holders;
+mod index;
+mod sets;
+#[cfg(test)]
+mod tests;
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use super::Boards;
-use super::file::CompName;
-use super::numbers::{BoardNo, CompNo};
-use super::tally::Tally;
-use crate::stats::StatsLineup;
-use carries::{Holder, Usual};
-use crafting::Craft;
-use matching::Matches;
-use next::NextItems;
+use super::numbers::{ItemNo, UnitNo};
+use comps::Asked;
+pub(super) use index::Index;
+use index::{Step, Thing, TraitNo};
+use sets::{Atom, Set};
 
-/// The most one selection may hold, and the most of it that may be components: eight pair up in
-/// 105 ways.
-const MAX_HELD: usize = 12;
-const MAX_COMPONENTS: usize = 8;
-/// How far a whole selection usually moves a comp's placement (a standard deviation).
-const HELD_SPREAD: f64 = 0.25;
-/// Fewest boards of a comp holding everything for it to be listed.
-const MIN_BOARDS: u32 = 100;
-/// The share of a comp's boards holding everything for it to be listed. What few boards hold at
-/// all (an artifact, an emblem, four finished items) is asked of a comp only this fraction as
-/// often as of the comp that holds it most.
-const MIN_FIT: f64 = 0.1;
-const MIN_FIT_OF_BEST: f64 = 1.0 / 3.0;
-/// The threads one answer may use: the game is running beside it.
-const THREADS: usize = 4;
+/// The most terms at once.
+const MAX_TERMS: usize = 6;
+/// Fewest boards for an average to say anything, and for what goes with the terms.
+const MIN_BOARDS: u32 = 8;
+const MIN_WITH: usize = 30;
+/// Fewer boards than this with everything, and hardly a comp among them, also show what the comps
+/// are with a term less.
+const FEW_BOARDS: usize = 300;
+const COMPS: usize = 5;
+const COMPS_WITHOUT: usize = 2;
+/// Things that go with the terms, of each kind.
+const WITH: usize = 5;
 
-/// The player holds more than Explorer takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("Explorer takes at most {MAX_HELD} picks, {MAX_COMPONENTS} of them components.")]
-pub struct TooMany;
-
-/// What the player has. Ids may repeat.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-pub struct Holding {
-    /// Finished items and emblems.
-    pub items: Vec<String>,
-    /// Loose components.
-    pub components: Vec<String>,
-    /// Champions the comp must field.
-    pub units: Vec<String>,
+/// One thing the player typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Term {
+    /// At this star or better.
+    Unit { id: String, star: u8 },
+    /// A finished item or an emblem, whoever holds it. Twice for two of it.
+    Item { id: String },
+    /// At this breakpoint, and no further.
+    Trait { id: String, count: u32 },
+    /// All of these together: boards with something they make.
+    Component { id: String },
 }
 
-impl Holding {
-    fn ids(&self) -> impl Iterator<Item = &String> {
-        self.items.iter().chain(&self.components).chain(&self.units)
-    }
-
-    /// With one `id` fewer.
-    fn without(&self, id: &str) -> Self {
-        let mut fewer = self.clone();
-        for ids in [&mut fewer.items, &mut fewer.components, &mut fewer.units] {
-            if let Some(at) = ids.iter().position(|i| i == id) {
-                ids.remove(at);
-                break;
-            }
-        }
-        fewer
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Exploration {
-    /// The ranked boards holding everything, with the components paired in any way.
+/// Averages are placements, so lower is better. Lists are best first unless they say otherwise.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Explored {
+    /// The ranked boards with every term.
     pub boards: u32,
-    /// Best first.
-    pub comps: Vec<CompFit>,
-    /// Only when no comp is listed: what to let go of, the most comps then boards without it first.
-    pub drops: Vec<Drop>,
+    /// `None` on too few boards, here and below.
+    pub average: Option<f64>,
+    /// By term, the average without it. Components go together.
+    pub without: Vec<Option<f64>>,
+    pub depths: Vec<Depths>,
+    /// What the components make.
+    pub slams: Vec<Slam>,
+    /// Who holds the items typed.
+    pub held: Vec<HeldItem>,
+    /// Who carries with the traits typed, most often first.
+    pub carries: Vec<Holder>,
+    /// By champion typed.
+    pub builds: Vec<UnitBuilds>,
+    pub comps: Vec<CompGroup>,
+    pub units: Vec<WithUnit>,
+    pub items: Vec<Slam>,
+    pub traits: Vec<WithTrait>,
 }
 
-/// A comp, and how it does with what the player has.
+/// A trait's breakpoints side by side.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct CompFit {
+pub struct Depths {
+    pub trait_id: String,
+    /// The one typed.
+    pub picked: Option<u32>,
+    /// The average without the trait among the terms.
+    pub without: Option<f64>,
+    pub steps: Vec<Depth>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Depth {
+    pub count: u32,
+    pub average: Option<f64>,
+    pub boards: u32,
+}
+
+/// An item, and who holds it most.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Slam {
+    pub item_id: String,
+    pub average: Option<f64>,
+    pub boards: u32,
+    pub holder: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HeldItem {
+    pub item_id: String,
+    /// Most often first.
+    pub holders: Vec<Holder>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Holder {
+    pub unit_id: String,
+    pub average: Option<f64>,
+    pub boards: u32,
+    /// Its usual build; empty when a champion was typed too.
+    pub item_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UnitBuilds {
+    pub unit_id: String,
+    /// All its finished builds here: what the ones below compare with.
+    pub average: Option<f64>,
+    pub builds: Vec<Build>,
+    /// The items whose builds beat it.
+    pub items: Vec<ItemOn>,
+}
+
+/// Thief's Gloves are alone in one.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Build {
+    pub item_ids: Vec<String>,
+    pub average: f64,
+    pub boards: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ItemOn {
+    pub item_id: String,
+    pub average: f64,
+    pub boards: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CompGroup {
+    /// The terms left out, by their place.
+    pub without: Vec<usize>,
+    pub average: Option<f64>,
+    pub rows: Vec<CompRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CompRow {
     pub key: String,
     pub name: String,
-    /// Its average placement, moved by what the player's items add to it.
-    pub expected: f64,
-    /// Its boards holding everything, and the share of its boards they are.
-    pub games: u32,
-    pub fit: f64,
-    /// What to make of the components, and the ones left over.
-    pub crafted: Vec<String>,
-    pub left: Vec<String>,
-    /// The board most played with the items on their usual carries; `None` when none repeats.
-    pub lineup: Option<StatsLineup>,
-    /// The champions usually holding the items, the one with the most first; one twice when two
-    /// copies of it do. With no items, the comp's main carry.
-    pub carries: Vec<Carry>,
+    pub average: f64,
+    pub boards: u32,
+    /// Where the trait it's named after stands on these boards.
+    pub depth: Option<TraitStep>,
+    /// Who holds items on its usual board, then who else is on it.
+    pub carriers: Vec<CompCarrier>,
+    pub unit_ids: Vec<String>,
+    /// The level it's played for, and the champion it rerolls.
+    pub level: u8,
+    pub reroll: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Carry {
+pub struct TraitStep {
+    pub trait_id: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CompCarrier {
     pub unit_id: String,
     pub item_ids: Vec<String>,
-    /// What finishes its build, best first; none once it's finished.
-    pub next: Vec<NextItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct NextItem {
-    pub item_id: String,
-    /// Finished builds with it against those with something else.
-    pub delta: f64,
-    /// The share of finished builds with it.
-    pub used: f64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Drop {
-    pub id: String,
-    /// The boards holding everything else.
+pub struct WithUnit {
+    pub unit_id: String,
+    pub average: Option<f64>,
     pub boards: u32,
 }
 
-/// A comp with the set that does best in it.
-struct Pick {
-    comp: CompNo,
-    /// Where it is in [`Matches::sets`].
-    set: usize,
-    games: u32,
-    fit: f64,
-    expected: f64,
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WithTrait {
+    pub trait_id: String,
+    pub count: u32,
+    pub average: Option<f64>,
+    pub boards: u32,
 }
 
-impl Pick {
-    /// `with` are the comp's boards holding the set, among its `whole`.
-    fn new(comp: CompNo, set: usize, with: &Tally, whole: &Tally) -> Self {
-        let games = with.boards();
-        let fit = f64::from(games) / f64::from(whole.boards().max(1));
-        // The comp's average already holds the items' effect for the share of its boards that had
-        // them.
-        let moved = with
-            .against_rest(whole)
-            .map_or(0.0, |d| d.shrunk(HELD_SPREAD) * (1.0 - fit));
-        Self {
-            comp,
-            set,
-            games,
-            fit,
-            expected: whole.total().average().unwrap_or_default() + moved,
-        }
+/// What a term would do to the others.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Gain {
+    /// With it.
+    pub average: Option<f64>,
+    pub boards: u32,
+    /// Without it, nor another breakpoint of its trait.
+    pub without: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("Explorer takes at most {MAX_TERMS} terms.")]
+pub struct TooMany;
+
+/// As shown: a delta is the difference of two of these.
+fn rounded(average: Option<f64>) -> Option<f64> {
+    average.map(|x| (x * 100.0).round() / 100.0)
+}
+
+/// The terms as sets of boards. Items named twice, and all the components, are one.
+struct Atoms {
+    all: Vec<Atom>,
+    /// By term, its place in `all`.
+    of: Vec<usize>,
+}
+
+impl Atoms {
+    fn without(&self, gone: &[usize]) -> Vec<Atom> {
+        let kept = self
+            .all
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| !gone.contains(at));
+        kept.map(|(_, atom)| atom.clone()).collect()
     }
-}
-
-/// The comps to list, best first: enough boards, and holding the items often enough.
-fn listed(mut picks: Vec<Pick>) -> Vec<Pick> {
-    picks.retain(|p| p.games >= MIN_BOARDS);
-    let best = picks.iter().map(|p| p.fit).fold(0.0, f64::max);
-    let least = MIN_FIT.min(best * MIN_FIT_OF_BEST);
-    picks.retain(|p| p.fit >= least);
-    // One row a comp, with the set that does best in it.
-    picks.sort_by(|a, b| a.expected.total_cmp(&b.expected));
-    let mut seen = BTreeSet::new();
-    picks.retain(|p| seen.insert(p.comp));
-    picks
-}
-
-/// What a selection finds.
-struct Found {
-    matches: Matches,
-    /// The boards holding any of the sets.
-    boards: u32,
-    picks: Vec<Pick>,
 }
 
 impl Boards {
-    /// The strongest comps for what the player has, and what their carries build next.
-    pub fn explore(&self, held: &Holding) -> Result<Exploration, TooMany> {
-        if held.ids().count() > MAX_HELD || held.components.len() > MAX_COMPONENTS {
+    /// Everything about the boards with all of `terms`; with none, about every board.
+    pub fn explore(&self, terms: &[Term]) -> Result<Explored, TooMany> {
+        let atoms = self.atoms(terms)?;
+        let set = self.set(&atoms.all);
+        let units: Vec<(UnitNo, u8)> = atoms.all.iter().filter_map(as_unit).collect();
+        let items: Vec<ItemNo> = atoms.all.iter().filter_map(as_item).collect();
+        let made: &[ItemNo] = atoms.all.iter().find_map(as_made).unwrap_or_default();
+        let steps: Vec<Step> = atoms.all.iter().filter_map(as_step).collect();
+        let asked = Asked {
+            // Components that can only make one item are as good as that item.
+            items: match made {
+                [only] if items.is_empty() => vec![*only],
+                _ => items.clone(),
+            },
+            units: units.iter().map(|u| u.0).collect(),
+            steps: steps.clone(),
+        };
+
+        let without = |at: usize| rounded(self.set(&atoms.without(&[at])).average);
+        let mut explored = Explored {
+            boards: set.len() as u32,
+            average: self.average(&set),
+            without: atoms.of.iter().map(|&at| without(at)).collect(),
+            depths: self.depths(&atoms.all, &set, &units),
+            comps: self.comp_groups(&atoms, &set, &asked),
+            ..Explored::default()
+        };
+        if set.len() < MIN_BOARDS as usize {
+            return Ok(explored);
+        }
+        let top = if units.len() > 1 { 2 } else { 3 };
+        let builds = units
+            .iter()
+            .filter_map(|&(u, star)| self.builds_of(&set, u, star, &items, top));
+        explored.builds = builds.collect();
+        if !items.is_empty() {
+            let top = if units.is_empty() && items.len() == 1 {
+                6
+            } else {
+                3
+            };
+            explored.held = self.held_by(&set, &items, top, units.is_empty());
+        } else if !steps.is_empty() && units.is_empty() {
+            explored.carries = self.carriers(&set, 4);
+        }
+        if !made.is_empty() {
+            let with = |&item: &ItemNo| (item, self.added(&set, Thing::Item(item)));
+            let slams = made.iter().map(with).filter(|(_, (_, n))| *n >= MIN_BOARDS);
+            explored.slams = self.slams(&set, slams.collect(), 8);
+        }
+        if set.len() >= MIN_WITH {
+            self.goes_with(&atoms.all, &set, &mut explored);
+        }
+        Ok(explored)
+    }
+
+    /// What each of `candidates` would do to `terms`; `None` for one the boards don't have.
+    pub fn gains(&self, terms: &[Term], candidates: &[Term]) -> Result<Vec<Option<Gain>>, TooMany> {
+        let atoms = self.atoms(terms)?;
+        let gain = |term: &Term| {
+            let [atom] = &self.atoms(std::slice::from_ref(term)).ok()?.all[..] else {
+                return None;
+            };
+            let thing = match *atom {
+                Atom::Unit(unit, star) => {
+                    let usual = self.explorer.unit_info(unit).usual_star();
+                    (star == usual).then_some(Thing::Unit(unit))?
+                }
+                Atom::Item(item, _) => Thing::Item(item),
+                Atom::Step(step) => Thing::Step(step),
+                _ => return None,
+            };
+            let others = atoms
+                .all
+                .iter()
+                .filter(|a| match (as_step(a), as_step(atom)) {
+                    (Some(a), Some(b)) => a.of != b.of,
+                    _ => *a != atom,
+                });
+            let set = self.set(&others.cloned().collect::<Vec<_>>());
+            let (average, boards) = self.added(&set, thing);
+            Some(Gain {
+                average: rounded(average).filter(|_| boards >= MIN_BOARDS),
+                boards,
+                without: self.average(&set),
+            })
+        };
+        Ok(candidates.iter().map(gain).collect())
+    }
+
+    fn average(&self, set: &Set) -> Option<f64> {
+        rounded(set.average).filter(|_| set.len() >= MIN_BOARDS as usize)
+    }
+
+    fn atoms(&self, terms: &[Term]) -> Result<Atoms, TooMany> {
+        if terms.len() > MAX_TERMS {
             return Err(TooMany);
         }
-        let found = self.find(held);
-        let drops = if found.picks.is_empty() {
-            self.drops(held)
-        } else {
-            Vec::new()
+        let components: Vec<&str> = terms
+            .iter()
+            .filter_map(|t| match t {
+                Term::Component { id } => Some(id.as_str()),
+                _ => None,
+            })
+            .collect();
+        let atom = |term: &Term| {
+            Some(match term {
+                Term::Unit { id, star } => Atom::Unit(self.unit(id)?, *star),
+                Term::Item { id } => {
+                    let same = terms.iter().filter(|t| *t == term).count();
+                    Atom::Item(self.item(id)?, same as u8)
+                }
+                Term::Trait { id, count } => {
+                    let at = self.rules.traits.iter().position(|t| t.id == *id)?;
+                    let of = TraitNo(at as u8);
+                    let count = u8::try_from(*count).ok()?;
+                    let step = Step { of, count };
+                    self.explorer
+                        .steps
+                        .contains(&step)
+                        .then_some(Atom::Step(step))?
+                }
+                Term::Component { .. } => Atom::Made(self.makes(&components)),
+            })
         };
-        Ok(Exploration {
-            boards: found.boards,
-            comps: self.fits(&found),
-            drops,
-        })
+        let mut atoms = Atoms {
+            all: Vec::new(),
+            of: Vec::new(),
+        };
+        for term in terms {
+            let atom = atom(term).unwrap_or(Atom::Unknown);
+            let at = atoms.all.iter().position(|a| *a == atom);
+            atoms.of.push(at.unwrap_or_else(|| {
+                atoms.all.push(atom);
+                atoms.all.len() - 1
+            }));
+        }
+        Ok(atoms)
     }
 
-    fn find(&self, held: &Holding) -> Found {
-        let matches = Matches::new(self, held);
-        let mut with = vec![vec![Tally::default(); self.comps.len()]; matches.sets.len()];
-        let mut boards = 0;
-        for b in self.all() {
-            let mut holds = false;
-            for set in matches.held_by(b) {
-                holds = true;
-                if let Some(comp) = self.comp_of(b) {
-                    with[set][usize::from(comp.0)].add(self.finish(b));
+    /// What the components make: with one, everything it is part of.
+    fn makes(&self, components: &[&str]) -> Vec<ItemNo> {
+        let have = |id: &str| components.iter().filter(|c| **c == id).count();
+        let recipes = &self.rules.recipes;
+        // A spatula makes emblems, which others only do with one.
+        let finishes = |id: &str| {
+            let mut with = recipes
+                .iter()
+                .filter(|r| r.components.iter().any(|c| c == id));
+            with.any(|r| r.completed)
+        };
+        let made = recipes.iter().filter(|r| {
+            let [a, b] = &r.components;
+            match components {
+                [only] => (a == only || b == only) && (r.completed || !finishes(only)),
+                _ if a == b => have(a) > 1,
+                _ => have(a) > 0 && have(b) > 0,
+            }
+        });
+        made.filter_map(|r| self.item(&r.item)).collect()
+    }
+
+    /// The depths of every trait typed, or else of the two these champions go furthest in.
+    fn depths(&self, atoms: &[Atom], set: &Set, units: &[(UnitNo, u8)]) -> Vec<Depths> {
+        let typed: Vec<Step> = atoms.iter().filter_map(as_step).collect();
+        let index = &self.explorer;
+        let each: Vec<Depths> = if typed.is_empty() {
+            let mut far: Vec<(TraitNo, f64)> = Vec::new();
+            for &(unit, _) in units {
+                for &t in &index.unit_info(unit).traits {
+                    let info = index.trait_info(t);
+                    if info.unique || far.iter().any(|f| f.0 == t) {
+                        continue;
+                    }
+                    let steps = (1u32..).zip(&info.breakpoints).map(|(nth, &count)| {
+                        let on = index.code(Thing::Step(Step { of: t, count }));
+                        let n = on.map_or(0, |code| set.with[usize::from(code)].n);
+                        f64::from(n) * f64::from(nth) / info.breakpoints.len() as f64
+                    });
+                    let shared = units.iter().filter(|u| info.members.has(u.0)).count() > 1;
+                    far.push((t, steps.sum::<f64>() * if shared { 2.0 } else { 1.0 }));
                 }
             }
-            boards += u32::from(holds);
-        }
-        let mut picks = Vec::new();
-        for (set, with) in with.iter().enumerate() {
-            for (comp, (with, whole)) in with.iter().zip(&self.comps).enumerate() {
-                picks.push(Pick::new(CompNo(comp as u8), set, with, &whole.tally));
-            }
-        }
-        Found {
-            matches,
-            boards,
-            picks: listed(picks),
+            far.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let far = far.iter().take(2);
+            far.map(|&(t, _)| self.depths_of(atoms, t, None)).collect()
+        } else {
+            let each = typed.iter().map(|step| {
+                let others: Vec<Atom> = atoms
+                    .iter()
+                    .filter(|a| as_step(a) != Some(*step))
+                    .cloned()
+                    .collect();
+                self.depths_of(&others, step.of, Some(step.count))
+            });
+            each.collect()
+        };
+        let known = |d: &Depths| d.steps.iter().any(|s| s.average.is_some());
+        each.into_iter().filter(known).collect()
+    }
+
+    fn depths_of(&self, others: &[Atom], of: TraitNo, picked: Option<u8>) -> Depths {
+        /// Boards a step has overall to be listed with next to none here.
+        const PLAYED: u32 = 200;
+        let set = self.set(others);
+        let every = self.every();
+        let steps = self
+            .explorer
+            .trait_info(of)
+            .breakpoints
+            .iter()
+            .filter_map(|&count| {
+                let thing = Thing::Step(Step { of, count });
+                let (average, boards) = self.added(&set, thing);
+                let overall = every.with[usize::from(self.explorer.code(thing)?)].n;
+                let enough = boards >= MIN_BOARDS;
+                let listed = enough || picked == Some(count) || (boards > 0 && overall >= PLAYED);
+                listed.then(|| Depth {
+                    count: count.into(),
+                    average: rounded(average).filter(|_| enough),
+                    boards,
+                })
+            });
+        Depths {
+            trait_id: self.trait_id(of).to_owned(),
+            picked: picked.map(u32::from),
+            without: rounded(set.average),
+            steps: steps.collect(),
         }
     }
 
-    /// The comps listed without each thing held.
-    fn drops(&self, held: &Holding) -> Vec<Drop> {
-        let mut drops: Vec<(usize, Drop)> = Vec::new();
-        let mut tried = BTreeSet::new();
-        for id in held.ids() {
-            if !tried.insert(id) {
+    fn comp_groups(&self, atoms: &Atoms, set: &Set, asked: &Asked) -> Vec<CompGroup> {
+        let rows = self.comp_rows(set, asked, COMPS);
+        let hardly_any = rows.len() < 2 && set.len() < FEW_BOARDS && atoms.all.len() > 1;
+        let mut groups = Vec::new();
+        if !rows.is_empty() {
+            groups.push(CompGroup {
+                without: vec![],
+                average: rounded(set.average),
+                rows,
+            });
+        }
+        if hardly_any {
+            let most = if groups.is_empty() {
+                atoms.all.len() - 1
+            } else {
+                1
+            };
+            let less = (1..=most).map(|n| self.groups_without(atoms, n, asked));
+            groups.extend(less.into_iter().find(|g| !g.is_empty()).unwrap_or_default());
+        }
+        groups
+    }
+
+    /// The comps with `n` terms left out: the two ways to that keep the most boards.
+    fn groups_without(&self, atoms: &Atoms, n: usize, asked: &Asked) -> Vec<CompGroup> {
+        let all = atoms.all.len();
+        let mut ways: Vec<(Vec<usize>, std::sync::Arc<Set>)> = (1u32..1 << all)
+            .filter(|bits| bits.count_ones() as usize == n)
+            .map(|bits| {
+                let gone: Vec<usize> = (0..all).filter(|at| bits >> at & 1 == 1).collect();
+                let set = self.set(&atoms.without(&gone));
+                (gone, set)
+            })
+            .filter(|(_, set)| set.len() >= MIN_WITH)
+            .collect();
+        ways.sort_by_key(|(_, set)| std::cmp::Reverse(set.len()));
+        ways.truncate(2);
+        let groups = ways.iter().map(|(gone, set)| {
+            let asked = Asked {
+                steps: set.atoms.iter().filter_map(as_step).collect(),
+                items: set.atoms.iter().filter_map(as_item).collect(),
+                units: asked.units.clone(),
+            };
+            let of = |at: &usize| atoms.of.iter().position(|a| a == at);
+            CompGroup {
+                without: gone.iter().filter_map(of).collect(),
+                average: rounded(set.average),
+                rows: self.rows(set, &asked, COMPS_WITHOUT, false),
+            }
+        });
+        groups.filter(|g| !g.rows.is_empty()).collect()
+    }
+
+    fn slams(
+        &self,
+        set: &Set,
+        mut with: Vec<(ItemNo, (Option<f64>, u32))>,
+        top: usize,
+    ) -> Vec<Slam> {
+        with.sort_by(|(_, (a, _)), (_, (b, _))| best_first(*a, *b));
+        with.truncate(top);
+        let items: Vec<ItemNo> = with.iter().map(|w| w.0).collect();
+        let holders = self.usual_holders(set, &items);
+        let each = with
+            .iter()
+            .zip(holders)
+            .map(|(&(item, (average, boards)), holder)| Slam {
+                item_id: self.item_id(item).to_owned(),
+                average: rounded(average),
+                boards,
+                holder: holder.map(|u| self.unit_id(u).to_owned()),
+            });
+        each.collect()
+    }
+
+    /// The champions, items and traits that place best with the terms, among those on a twentieth
+    /// of the boards, or with few boards a seventh.
+    fn goes_with(&self, atoms: &[Atom], set: &Set, explored: &mut Explored) {
+        let n = set.len() as f64;
+        let floor = (0.05 * n).max((0.15 * n).min(40.0)).max(5.0);
+        let (mut units, mut items, mut steps) = (Vec::new(), Vec::new(), Vec::new());
+        for (code, on) in set.with.iter().enumerate() {
+            let on = f64::from(on.n);
+            // Nearly every board has it already.
+            if on < floor || on > 0.985 * n {
                 continue;
             }
-            let Found { boards, picks, .. } = self.find(&held.without(id));
-            if boards > 0 {
-                let id = id.clone();
-                drops.push((picks.len(), Drop { id, boards }));
+            let thing = self.explorer.thing(code);
+            let typed = atoms.iter().any(|a| match (a, thing) {
+                (Atom::Unit(a, _), Thing::Unit(b)) => *a == b,
+                (Atom::Item(a, _), Thing::Item(b)) => *a == b,
+                (Atom::Step(a), Thing::Step(b)) => a.of == b.of,
+                _ => false,
+            });
+            if typed {
+                continue;
+            }
+            let added = || self.added(set, thing);
+            match thing {
+                // A 7-cost is no plan: it comes to who is winning anyway.
+                Thing::Unit(u) if (1..=5).contains(&self.explorer.unit_info(u).cost) => {
+                    units.push((u, added()));
+                }
+                Thing::Item(i) if self.kind(i).completed || self.kind(i).emblem => {
+                    items.push((i, added()));
+                }
+                Thing::Step(step) => steps.push((step, added())),
+                _ => {}
             }
         }
-        drops.sort_by_key(|(comps, d)| Reverse((*comps, d.boards)));
-        drops.into_iter().map(|(_, d)| d).collect()
-    }
-
-    fn fits(&self, found: &Found) -> Vec<CompFit> {
-        let Found { matches, picks, .. } = found;
-        let usual = each(picks, |pick| {
-            let boards = self.comp(pick.comp).boards.iter().copied();
-            let holding: Vec<BoardNo> = boards.filter(|&b| matches.holds(b, pick.set)).collect();
-            self.usual(&holding, &matches.sets[pick.set].items)
-        });
-        let holders = picks.iter().zip(&usual);
-        let holders = holders.flat_map(|(p, usual)| usual.holders.iter().map(|h| (p.comp, h)));
-        let next = NextItems::new(self, holders);
-
-        let fit = |(pick, usual): (&Pick, Usual)| {
-            let Craft { items, left } = matches.sets[pick.set].craft.clone();
-            let CompName { key, name } = self.comp(pick.comp).name.clone();
-            CompFit {
-                key,
-                name,
-                expected: pick.expected,
-                games: pick.games,
-                fit: pick.fit,
-                crafted: items,
-                left,
-                lineup: usual.lineup,
-                carries: self.carries(pick.comp, usual.holders, &next),
-            }
-        };
-        picks.iter().zip(usual).map(fit).collect()
-    }
-
-    /// The one with the most items first, then the one the comp most often gives a finished build.
-    fn carries(&self, comp: CompNo, mut holders: Vec<Holder>, next: &NextItems) -> Vec<Carry> {
-        holders.sort_by_key(|h| Reverse((h.items.len(), next.builds(comp, h))));
-        let carry = |h: &Holder| Carry {
-            unit_id: self.unit_id(h.unit).to_owned(),
-            item_ids: h
-                .items
-                .iter()
-                .map(|&i| self.item_id(i).to_owned())
-                .collect(),
-            next: next.best(self, comp, h),
-        };
-        holders.iter().map(carry).collect()
-    }
-}
-
-/// `f` of each, worked out on a few threads.
-fn each<T: Sync, R: Send>(of: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let share = of.len().div_ceil(THREADS).max(1);
-    std::thread::scope(|scope| {
-        let threads: Vec<_> = of
-            .chunks(share)
-            .map(|some| scope.spawn(|| some.iter().map(&f).collect::<Vec<R>>()))
-            .collect();
-        let done = threads
-            .into_iter()
-            .map(|t| t.join().expect("an Explorer thread panicked"));
-        done.flatten().collect()
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::items::THIEFS_GLOVES;
-    use super::super::testing::{Sample, strings};
-    use super::*;
-
-    fn holding(items: &[&str], components: &[&str]) -> Holding {
-        Holding {
-            items: strings(items),
-            components: strings(components),
-            units: Vec::new(),
-        }
-    }
-
-    /// `n` boards of a comp at level 8, placed `places` in turn, fielding units with their items.
-    fn add(boards: &mut Sample, n: usize, comp: &str, places: &[u8], units: &[(&str, &[&str])]) {
-        boards.add(n, comp, 8, places, units);
-    }
-
-    fn keys(e: &Exploration) -> Vec<&str> {
-        e.comps.iter().map(|c| c.key.as_str()).collect()
-    }
-
-    #[test]
-    fn a_comp_makes_what_does_best_in_it_and_shows_who_holds_it() {
-        let mut b = Sample::default();
-        add(
-            &mut b,
-            200,
-            "ap",
-            &[2, 3],
-            &[("mage", &["gauntlet"]), ("tank", &["slayer"])],
-        );
-        add(&mut b, 200, "ap", &[4, 5], &[("mage", &["blade", "edge"])]);
-        add(&mut b, 200, "ap", &[4, 5], &[("mage", &["x", "y"])]);
-        add(
-            &mut b,
-            300,
-            "ad",
-            &[4, 5],
-            &[("archer", &["blade", "edge"])],
-        );
-        add(&mut b, 300, "ad", &[4, 5], &[("archer", &["x", "y"])]);
-        let e = b
-            .boards()
-            .explore(&holding(&[], &["sword", "bow", "glove", "rod"]))
-            .unwrap();
-        assert_eq!(e.boards, 700);
-        assert_eq!(keys(&e), ["ap", "ad"]);
-        let [ap, ad] = &e.comps[..] else { panic!() };
-        assert_eq!(ap.crafted, ["gauntlet", "slayer"]);
-        assert_eq!(ad.crafted, ["blade", "edge"]);
-        assert_eq!((ap.games, ad.games), (200, 300));
-        assert!((ad.fit - 0.5).abs() < 1e-9);
-        let on = |c: &CompFit| {
-            c.carries
-                .iter()
-                .map(|c| (c.unit_id.clone(), c.item_ids.join(" ")))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(on(ad), [("archer".into(), "blade edge".into())]);
-        assert_eq!(ap.carries.len(), 2);
-        assert!(ap.expected < 4.0 && (ad.expected - 4.5).abs() < 0.01);
-        assert_eq!(ad.lineup.as_ref().unwrap().unit_ids, ["archer"]);
-    }
-
-    #[test]
-    fn two_of_an_item_take_two_copies() {
-        let mut b = Sample::default();
-        add(&mut b, 150, "one", &[4], &[("a", &["blade"])]);
-        add(&mut b, 150, "stacked", &[4], &[("a", &["blade", "blade"])]);
-        add(
-            &mut b,
-            150,
-            "split",
-            &[4],
-            &[("b", &["blade"]), ("a", &["blade"])],
-        );
-        let e = b
-            .boards()
-            .explore(&holding(&["blade", "blade"], &[]))
-            .unwrap();
-        let mut on: Vec<_> = e
-            .comps
+        units.sort_by(|(_, (a, _)), (_, (b, _))| best_first(*a, *b));
+        let each = units
             .iter()
-            .map(|c| (c.key.as_str(), c.carries.len()))
-            .collect();
-        on.sort_unstable();
-        assert_eq!(on, [("split", 2), ("stacked", 1)]);
-        assert_eq!(e.boards, 300);
+            .take(WITH)
+            .map(|&(u, (average, boards))| WithUnit {
+                unit_id: self.unit_id(u).to_owned(),
+                average: rounded(average),
+                boards,
+            });
+        explored.units = each.collect();
+        explored.items = self.slams(set, items, WITH);
+        // A trait once, at its best depth, unless all its depths are shown.
+        steps.sort_by(|(_, (a, _)), (_, (b, _))| best_first(*a, *b));
+        for (step, (average, boards)) in steps {
+            let id = self.trait_id(step.of);
+            let shown = explored.depths.iter().any(|d| d.trait_id == id);
+            if explored.traits.len() < WITH
+                && !shown
+                && explored.traits.iter().all(|t| t.trait_id != id)
+            {
+                explored.traits.push(WithTrait {
+                    trait_id: id.to_owned(),
+                    count: step.count.into(),
+                    average: rounded(average),
+                    boards,
+                });
+            }
+        }
     }
+}
 
-    #[test]
-    fn two_copies_of_a_champion_are_two_holders() {
-        let [gloves, _] = THIEFS_GLOVES;
-        let on = |copies: &[(&str, &[&str])], held: &[&str]| {
-            let mut b = Sample::default();
-            add(&mut b, 150, "comp", &[4], copies);
-            let e = b.boards().explore(&holding(held, &[])).unwrap();
-            let carries = e.comps[0].carries.iter();
-            let mut on: Vec<_> = carries.map(|c| c.item_ids.join(" ")).collect();
-            on.sort_unstable();
-            on
-        };
-        let twins: &[(&str, &[&str])] = &[("a", &["blade"]), ("a", &["blade"])];
-        assert_eq!(on(twins, &["blade", "blade"]), ["blade", "blade"]);
-        // Nobody wears anything beside Thief's Gloves.
-        let twins: &[(&str, &[&str])] = &[("a", &[gloves]), ("a", &["blade"])];
-        assert_eq!(on(twins, &[gloves, "blade"]), [gloves, "blade"]);
-        // All of it on one copy is one holder, the other copy or not.
-        let twins: &[(&str, &[&str])] = &[("a", &["blade", "edge"]), ("a", &["slayer"])];
-        assert_eq!(on(twins, &["blade", "edge"]), ["blade edge"]);
+fn best_first(a: Option<f64>, b: Option<f64>) -> std::cmp::Ordering {
+    let or_last = |x: Option<f64>| x.unwrap_or(f64::MAX);
+    or_last(a).total_cmp(&or_last(b))
+}
+
+fn as_unit(atom: &Atom) -> Option<(UnitNo, u8)> {
+    match atom {
+        Atom::Unit(unit, star) => Some((*unit, *star)),
+        _ => None,
     }
+}
 
-    #[test]
-    fn a_comp_that_seldom_holds_it_is_left_out_unless_every_comp_seldom_does() {
-        let mut b = Sample::default();
-        add(&mut b, 900, "usual", &[5], &[("a", &["blade"])]);
-        add(&mut b, 100, "usual", &[1], &[("a", &["artifact"])]);
-        add(&mut b, 100, "odd", &[1], &[("b", &["blade"])]);
-        add(&mut b, 1900, "odd", &[5], &[("b", &["edge"])]);
-        // Too few boards to say, however well they did.
-        add(&mut b, 99, "rare", &[1], &[("c", &["blade"])]);
-        let of = |item| keys(&b.boards().explore(&holding(&[item], &[])).unwrap()).join(" ");
-        assert_eq!(of("blade"), "usual");
-        assert_eq!(of("artifact"), "usual");
-        add(&mut b, 1900, "scarce", &[5], &[("d", &["edge"])]);
-        add(&mut b, 100, "scarce", &[5], &[("d", &["relic"])]);
-        let e = b.boards().explore(&holding(&["relic"], &[])).unwrap();
-        assert_eq!(keys(&e), ["scarce"]);
-        assert!(e.drops.is_empty());
+fn as_item(atom: &Atom) -> Option<ItemNo> {
+    match atom {
+        Atom::Item(item, _) => Some(*item),
+        _ => None,
     }
+}
 
-    #[test]
-    fn the_next_item_is_the_one_finished_builds_did_best_with() {
-        let mut b = Sample::default();
-        let build = |b: &mut Sample, n, place: &[u8], third| {
-            add(b, n, "comp", place, &[("a", &["blade", "edge", third])]);
-        };
-        build(&mut b, 200, &[3, 4], "slayer");
-        build(&mut b, 400, &[4, 5], "whisper");
-        // A radiant or an emblem can't be made on purpose, and one odd build says nothing.
-        build(&mut b, 200, &[1], "radiant");
-        build(&mut b, 200, &[1], "jazz");
-        build(&mut b, 5, &[1], "gunblade");
-        // Unfinished.
-        add(&mut b, 200, "comp", &[8], &[("a", &["blade", "edge"])]);
-        let e = b
-            .boards()
-            .explore(&holding(&["edge"], &["bow", "rod"]))
-            .unwrap();
-        let carry = &e.comps[0].carries[0];
-        assert_eq!(carry.item_ids.len(), 2);
-        let next: Vec<_> = carry.next.iter().map(|n| n.item_id.as_str()).collect();
-        assert_eq!(next, ["slayer", "whisper"]);
-        let [slayer, whisper] = &carry.next[..] else {
-            panic!()
-        };
-        assert!(slayer.delta < -0.5 && whisper.delta > 0.5, "{carry:?}");
-        assert!((slayer.used - 200.0 / 605.0).abs() < 1e-9);
-        // Three items are a finished build.
-        let e = b
-            .boards()
-            .explore(&holding(&["blade", "edge", "whisper"], &[]))
-            .unwrap();
-        assert!(e.comps[0].carries[0].next.is_empty());
+fn as_step(atom: &Atom) -> Option<Step> {
+    match atom {
+        Atom::Step(step) => Some(*step),
+        _ => None,
     }
+}
 
-    #[test]
-    fn thiefs_gloves_finish_a_build_alone() {
-        let mut b = Sample::default();
-        let [gloves, _] = THIEFS_GLOVES;
-        add(&mut b, 300, "comp", &[4], &[("a", &[gloves])]);
-        let e = b.boards().explore(&holding(&[gloves], &[])).unwrap();
-        assert!(e.comps[0].carries[0].next.is_empty());
-        // They are what to build with nothing held, and never a second item.
-        let e = b.boards().explore(&Holding::default()).unwrap();
-        assert_eq!(e.comps[0].carries[0].next[0].item_id, gloves);
-        add(&mut b, 300, "comp", &[4], &[("a", &["blade"])]);
-        let e = b.boards().explore(&holding(&["blade"], &[])).unwrap();
-        assert!(e.comps[0].carries[0].next.is_empty());
-        // Of two champions with one item each, the one whose build it more often is comes first.
-        add(
-            &mut b,
-            200,
-            "two",
-            &[4],
-            &[("z", &["edge"]), ("y", &[gloves])],
-        );
-        let e = b.boards().explore(&holding(&["edge", gloves], &[]));
-        let carries = &e.unwrap().comps[0].carries;
-        assert_eq!([&carries[0].unit_id, &carries[1].unit_id], ["y", "z"]);
-    }
-
-    #[test]
-    fn with_nothing_held_every_comp_shows_its_main_carry() {
-        let mut b = Sample::default();
-        let full: &[&str] = &["blade", "edge", "slayer"];
-        add(
-            &mut b,
-            120,
-            "late",
-            &[5],
-            &[("tank", &["edge"]), ("a", full)],
-        );
-        add(&mut b, 120, "strong", &[3], &[("b", full), ("tank", &[])]);
-        let e = b.boards().explore(&Holding::default()).unwrap();
-        assert_eq!(keys(&e), ["strong", "late"]);
-        assert_eq!(e.comps[1].carries[0].unit_id, "a");
-        assert_eq!(e.comps[1].carries[0].next.len(), 3);
-        let units = strings(&["b"]);
-        let e = b
-            .boards()
-            .explore(&Holding {
-                units,
-                ..Holding::default()
-            })
-            .unwrap();
-        assert_eq!(keys(&e), ["strong"]);
-    }
-
-    #[test]
-    fn with_no_comp_left_it_says_what_to_let_go_of() {
-        let mut b = Sample::default();
-        add(&mut b, 200, "comp", &[4], &[("a", &["blade", "edge"])]);
-        add(&mut b, 10, "comp", &[4], &[("a", &["blade", "artifact"])]);
-        let e = b
-            .boards()
-            .explore(&holding(&["blade", "artifact"], &["glove", "sword"]))
-            .unwrap();
-        assert!(e.comps.is_empty() && e.boards == 0);
-        let drops: Vec<_> = e.drops.iter().map(|d| (d.id.as_str(), d.boards)).collect();
-        assert_eq!(drops, [("artifact", 200), ("glove", 10), ("sword", 10)]);
-        // An id on none of the boards.
-        let e = b
-            .boards()
-            .explore(&holding(&["blade", "gone"], &[]))
-            .unwrap();
-        assert_eq!(e.drops.len(), 1);
+fn as_made(atom: &Atom) -> Option<&[ItemNo]> {
+    match atom {
+        Atom::Made(items) => Some(items),
+        _ => None,
     }
 }

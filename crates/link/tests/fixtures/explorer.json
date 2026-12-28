@@ -1,337 +1,934 @@
 [
   {
     "boards": 1440,
+    "average": 4.5,
+    "without": [],
+    "depths": [],
+    "slams": [],
+    "held": [],
+    "carries": [],
+    "builds": [],
     "comps": [
       {
-        "key": "1jncwghr",
-        "name": "Comp B1",
-        "expected": 4.397177419354839,
-        "games": 496,
-        "fit": 1.0,
-        "crafted": [],
-        "left": [],
-        "lineup": {
-          "level": 8,
-          "unit_ids": [
-            "B1",
-            "B2",
-            "B3",
-            "B4",
-            "B5",
-            "B6",
-            "Flex1",
-            "Flex3"
-          ],
-          "count": 44
-        },
-        "carries": [
+        "without": [],
+        "average": 4.5,
+        "rows": [
           {
-            "unit_id": "B1",
-            "item_ids": [],
-            "next": [
+            "key": "1jncwghr",
+            "name": "Comp B1",
+            "average": 4.4,
+            "boards": 496,
+            "depth": null,
+            "carriers": [
               {
-                "item_id": "Bow",
-                "delta": 0.0,
-                "used": 0.7017543859649122
+                "unit_id": "B1",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Sword",
+                  "Tear"
+                ]
               },
               {
-                "item_id": "Sword",
-                "delta": 0.0,
-                "used": 0.7894736842105263
-              },
-              {
-                "item_id": "Rod",
-                "delta": 0.0,
-                "used": 0.6140350877192983
+                "unit_id": "B2",
+                "item_ids": [
+                  "Tear",
+                  "Bow",
+                  "Sword"
+                ]
               }
-            ]
-          }
-        ]
-      },
-      {
-        "key": "2eyefolu",
-        "name": "Comp A1",
-        "expected": 4.493589743589744,
-        "games": 468,
-        "fit": 1.0,
-        "crafted": [],
-        "left": [],
-        "lineup": {
-          "level": 9,
-          "unit_ids": [
-            "A1",
-            "A2",
-            "A3",
-            "A4",
-            "A5",
-            "A6",
-            "Flex1",
-            "Flex2",
-            "Flex3"
-          ],
-          "count": 49
-        },
-        "carries": [
+            ],
+            "unit_ids": [
+              "Flex3",
+              "Flex1",
+              "B3",
+              "B4",
+              "B5",
+              "B6"
+            ],
+            "level": 10,
+            "reroll": null
+          },
           {
-            "unit_id": "A1",
-            "item_ids": [],
-            "next": [
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.49,
+            "boards": 468,
+            "depth": null,
+            "carriers": [
               {
-                "item_id": "Bow",
-                "delta": 0.0,
-                "used": 0.625
+                "unit_id": "A1",
+                "item_ids": [
+                  "Tear",
+                  "Rod",
+                  "Bow"
+                ]
               },
               {
-                "item_id": "Sword",
-                "delta": 0.0,
-                "used": 0.6785714285714286
-              },
-              {
-                "item_id": "Rod",
-                "delta": 0.0,
-                "used": 0.7678571428571429
+                "unit_id": "A2",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Jazz_Emblem"
+                ]
               }
-            ]
-          }
-        ]
-      },
-      {
-        "key": "27nd2goq",
-        "name": "Comp C1",
-        "expected": 4.61344537815126,
-        "games": 476,
-        "fit": 1.0,
-        "crafted": [],
-        "left": [],
-        "lineup": {
-          "level": 9,
-          "unit_ids": [
-            "C1",
-            "C2",
-            "C3",
-            "C4",
-            "C5",
-            "C6",
-            "Flex1",
-            "Flex2",
-            "Flex3"
-          ],
-          "count": 53
-        },
-        "carries": [
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          },
           {
-            "unit_id": "C1",
-            "item_ids": [],
-            "next": [
+            "key": "27nd2goq",
+            "name": "Comp C1",
+            "average": 4.61,
+            "boards": 476,
+            "depth": null,
+            "carriers": [
               {
-                "item_id": "Bow",
-                "delta": 0.0,
-                "used": 0.7352941176470589
+                "unit_id": "C1",
+                "item_ids": [
+                  "Bow",
+                  "Tear",
+                  "Rod"
+                ]
               },
               {
-                "item_id": "Sword",
-                "delta": 0.0,
-                "used": 0.7205882352941176
-              },
-              {
-                "item_id": "Rod",
-                "delta": 0.0,
-                "used": 0.6470588235294118
+                "unit_id": "C2",
+                "item_ids": [
+                  "Bow",
+                  "Sword",
+                  "Rod"
+                ]
               }
-            ]
+            ],
+            "unit_ids": [
+              "Flex2",
+              "Flex3",
+              "Flex1",
+              "C3",
+              "C4",
+              "C5",
+              "C6"
+            ],
+            "level": 9,
+            "reroll": null
           }
         ]
       }
     ],
-    "drops": []
+    "units": [
+      {
+        "unit_id": "B1",
+        "average": 4.38,
+        "boards": 326
+      },
+      {
+        "unit_id": "A1",
+        "average": 4.53,
+        "boards": 333
+      },
+      {
+        "unit_id": "C1",
+        "average": 4.61,
+        "boards": 337
+      }
+    ],
+    "items": [
+      {
+        "item_id": "Rod",
+        "average": 4.47,
+        "boards": 777,
+        "holder": "B1"
+      },
+      {
+        "item_id": "Bow",
+        "average": 4.47,
+        "boards": 807,
+        "holder": "C1"
+      },
+      {
+        "item_id": "Sword",
+        "average": 4.5,
+        "boards": 810,
+        "holder": "B1"
+      },
+      {
+        "item_id": "Jazz_Emblem",
+        "average": 4.54,
+        "boards": 793,
+        "holder": "B1"
+      }
+    ],
+    "traits": [
+      {
+        "trait_id": "Jazz",
+        "count": 1,
+        "average": 4.45,
+        "boards": 647
+      }
+    ]
   },
   {
-    "boards": 696,
+    "boards": 1358,
+    "average": 4.51,
+    "without": [
+      4.5,
+      4.5,
+      4.5
+    ],
+    "depths": [],
+    "slams": [
+      {
+        "item_id": "Rod",
+        "average": 4.47,
+        "boards": 777,
+        "holder": "B1"
+      },
+      {
+        "item_id": "Bow",
+        "average": 4.48,
+        "boards": 807,
+        "holder": "C1"
+      },
+      {
+        "item_id": "Sword",
+        "average": 4.5,
+        "boards": 810,
+        "holder": "B1"
+      }
+    ],
+    "held": [],
+    "carries": [],
+    "builds": [],
     "comps": [
       {
-        "key": "1jncwghr",
-        "name": "Comp B1",
-        "expected": 4.383431225392908,
-        "games": 137,
-        "fit": 0.2762096774193548,
-        "crafted": [
-          "Bow"
-        ],
-        "left": [
-          "Iron"
-        ],
-        "lineup": {
-          "level": 9,
-          "unit_ids": [
-            "B1",
-            "B2",
-            "B3",
-            "B4",
-            "B5",
-            "B6",
-            "Flex1",
-            "Flex2",
-            "Flex3"
-          ],
-          "count": 4
-        },
-        "carries": [
+        "without": [],
+        "average": 4.51,
+        "rows": [
           {
-            "unit_id": "B1",
-            "item_ids": [
-              "Bow",
-              "Sword"
+            "key": "1jncwghr",
+            "name": "Comp B1",
+            "average": 4.41,
+            "boards": 469,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "B1",
+                "item_ids": [
+                  "Sword",
+                  "Jazz_Emblem",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "B2",
+                "item_ids": [
+                  "Tear",
+                  "Bow",
+                  "Sword"
+                ]
+              }
             ],
-            "next": []
-          }
-        ]
-      },
-      {
-        "key": "2eyefolu",
-        "name": "Comp A1",
-        "expected": 4.444664272903442,
-        "games": 134,
-        "fit": 0.2863247863247863,
-        "crafted": [
-          "Rod"
-        ],
-        "left": [
-          "Wood"
-        ],
-        "lineup": {
-          "level": 9,
-          "unit_ids": [
-            "A1",
-            "A2",
-            "A3",
-            "A4",
-            "A5",
-            "A6",
-            "Flex1",
-            "Flex2",
-            "Flex3"
-          ],
-          "count": 8
-        },
-        "carries": [
+            "unit_ids": [
+              "Flex3",
+              "Flex1",
+              "B3",
+              "B4",
+              "B5",
+              "B6"
+            ],
+            "level": 10,
+            "reroll": null
+          },
           {
-            "unit_id": "A1",
-            "item_ids": [
-              "Sword",
-              "Rod"
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.51,
+            "boards": 443,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Tear",
+                  "Rod",
+                  "Bow"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Jazz_Emblem"
+                ]
+              }
             ],
-            "next": []
-          }
-        ]
-      },
-      {
-        "key": "27nd2goq",
-        "name": "Comp C1",
-        "expected": 4.5298525761255775,
-        "games": 142,
-        "fit": 0.29831932773109243,
-        "crafted": [
-          "Rod"
-        ],
-        "left": [
-          "Wood"
-        ],
-        "lineup": {
-          "level": 9,
-          "unit_ids": [
-            "C1",
-            "C2",
-            "C3",
-            "C4",
-            "C5",
-            "C6",
-            "Flex1",
-            "Flex2",
-            "Flex3"
-          ],
-          "count": 9
-        },
-        "carries": [
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          },
           {
-            "unit_id": "C1",
-            "item_ids": [
-              "Sword",
-              "Rod"
+            "key": "27nd2goq",
+            "name": "Comp C1",
+            "average": 4.61,
+            "boards": 446,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "C1",
+                "item_ids": [
+                  "Bow",
+                  "Sword",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "C2",
+                "item_ids": [
+                  "Bow",
+                  "Sword",
+                  "Rod"
+                ]
+              }
             ],
-            "next": []
+            "unit_ids": [
+              "Flex2",
+              "Flex3",
+              "Flex1",
+              "C3",
+              "C4",
+              "C5",
+              "C6"
+            ],
+            "level": 9,
+            "reroll": null
           }
         ]
       }
     ],
-    "drops": []
+    "units": [
+      {
+        "unit_id": "B1",
+        "average": 4.39,
+        "boards": 314
+      },
+      {
+        "unit_id": "A1",
+        "average": 4.54,
+        "boards": 316
+      },
+      {
+        "unit_id": "C1",
+        "average": 4.61,
+        "boards": 317
+      }
+    ],
+    "items": [
+      {
+        "item_id": "Rod",
+        "average": 4.47,
+        "boards": 777,
+        "holder": "B1"
+      },
+      {
+        "item_id": "Bow",
+        "average": 4.48,
+        "boards": 807,
+        "holder": "C1"
+      },
+      {
+        "item_id": "Sword",
+        "average": 4.5,
+        "boards": 810,
+        "holder": "B1"
+      },
+      {
+        "item_id": "Jazz_Emblem",
+        "average": 4.55,
+        "boards": 728,
+        "holder": "B1"
+      }
+    ],
+    "traits": [
+      {
+        "trait_id": "Jazz",
+        "count": 1,
+        "average": 4.46,
+        "boards": 630
+      }
+    ]
   },
   {
     "boards": 256,
-    "comps": [
+    "average": 4.58,
+    "without": [
+      4.54,
+      4.49
+    ],
+    "depths": [
       {
-        "key": "2eyefolu",
-        "name": "Comp A1",
-        "expected": 4.556942906297739,
-        "games": 256,
-        "fit": 0.5470085470085471,
-        "crafted": [],
-        "left": [],
-        "lineup": {
-          "level": 9,
-          "unit_ids": [
-            "A1",
-            "A2",
-            "A3",
-            "A4",
-            "A5",
-            "A6",
-            "Flex1",
-            "Flex2",
-            "Flex3"
-          ],
-          "count": 19
-        },
-        "carries": [
+        "trait_id": "Jazz",
+        "picked": null,
+        "without": 4.58,
+        "steps": [
           {
-            "unit_id": "A1",
-            "item_ids": [
-              "Jazz_Emblem"
-            ],
-            "next": [
-              {
-                "item_id": "Bow",
-                "delta": 0.0,
-                "used": 0.52
-              },
-              {
-                "item_id": "Sword",
-                "delta": 0.0,
-                "used": 0.5
-              },
-              {
-                "item_id": "Rod",
-                "delta": 0.0,
-                "used": 0.66
-              }
-            ]
+            "count": 2,
+            "average": 4.61,
+            "boards": 256
           }
         ]
       }
     ],
-    "drops": []
+    "slams": [],
+    "held": [
+      {
+        "item_id": "Jazz_Emblem",
+        "holders": [
+          {
+            "unit_id": "A1",
+            "average": 4.54,
+            "boards": 187,
+            "item_ids": []
+          },
+          {
+            "unit_id": "A2",
+            "average": 4.62,
+            "boards": 113,
+            "item_ids": []
+          }
+        ]
+      }
+    ],
+    "carries": [],
+    "builds": [],
+    "comps": [
+      {
+        "without": [],
+        "average": 4.58,
+        "rows": [
+          {
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.58,
+            "boards": 256,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Tear",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Sword",
+                  "Rod"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          }
+        ]
+      },
+      {
+        "without": [
+          0
+        ],
+        "average": 4.54,
+        "rows": [
+          {
+            "key": "1jncwghr",
+            "name": "Comp B1",
+            "average": 4.4,
+            "boards": 285,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "B1",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Sword",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "B2",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Bow",
+                  "Rod"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "Flex3",
+              "Flex1",
+              "B3",
+              "B4",
+              "B5",
+              "B6"
+            ],
+            "level": 10,
+            "reroll": null
+          },
+          {
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.58,
+            "boards": 256,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Tear",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Jazz_Emblem",
+                  "Sword",
+                  "Rod"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          }
+        ]
+      },
+      {
+        "without": [
+          1
+        ],
+        "average": 4.49,
+        "rows": [
+          {
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.49,
+            "boards": 468,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Tear",
+                  "Rod",
+                  "Bow"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Jazz_Emblem"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          }
+        ]
+      }
+    ],
+    "units": [],
+    "items": [
+      {
+        "item_id": "Rod",
+        "average": 4.54,
+        "boards": 128,
+        "holder": "A1"
+      },
+      {
+        "item_id": "Sword",
+        "average": 4.57,
+        "boards": 150,
+        "holder": "A1"
+      },
+      {
+        "item_id": "Bow",
+        "average": 4.57,
+        "boards": 127,
+        "holder": "A1"
+      }
+    ],
+    "traits": []
   },
   {
     "boards": 0,
-    "comps": [],
-    "drops": [
+    "average": null,
+    "without": [
+      4.4,
+      4.49,
+      null
+    ],
+    "depths": [],
+    "slams": [],
+    "held": [],
+    "carries": [],
+    "builds": [],
+    "comps": [
       {
-        "id": "A1",
-        "boards": 274
+        "without": [
+          0
+        ],
+        "average": 4.4,
+        "rows": [
+          {
+            "key": "1jncwghr",
+            "name": "Comp B1",
+            "average": 4.4,
+            "boards": 274,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "B1",
+                "item_ids": [
+                  "Sword",
+                  "Jazz_Emblem",
+                  "Bow"
+                ]
+              },
+              {
+                "unit_id": "B2",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Rod"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "Flex3",
+              "Flex1",
+              "B3",
+              "B4",
+              "B5",
+              "B6"
+            ],
+            "level": 10,
+            "reroll": null
+          }
+        ]
       },
       {
-        "id": "B1",
-        "boards": 265
+        "without": [
+          1
+        ],
+        "average": 4.49,
+        "rows": [
+          {
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.49,
+            "boards": 265,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Sword",
+                  "Jazz_Emblem",
+                  "Tear"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          }
+        ]
       }
-    ]
+    ],
+    "units": [],
+    "items": [],
+    "traits": []
+  },
+  {
+    "boards": 647,
+    "average": 4.45,
+    "without": [
+      4.5
+    ],
+    "depths": [
+      {
+        "trait_id": "Jazz",
+        "picked": 1,
+        "without": 4.5,
+        "steps": [
+          {
+            "count": 1,
+            "average": 4.45,
+            "boards": 647
+          },
+          {
+            "count": 2,
+            "average": 4.54,
+            "boards": 793
+          }
+        ]
+      }
+    ],
+    "slams": [],
+    "held": [],
+    "carries": [
+      {
+        "unit_id": "C1",
+        "average": 4.57,
+        "boards": 224,
+        "item_ids": [
+          "Sword",
+          "Bow",
+          "Rod"
+        ]
+      },
+      {
+        "unit_id": "A1",
+        "average": 4.39,
+        "boards": 212,
+        "item_ids": [
+          "Tear",
+          "Rod",
+          "Bow"
+        ]
+      },
+      {
+        "unit_id": "B1",
+        "average": 4.39,
+        "boards": 211,
+        "item_ids": [
+          "Sword",
+          "Tear",
+          "Rod"
+        ]
+      },
+      {
+        "unit_id": "A2",
+        "average": 4.38,
+        "boards": 48,
+        "item_ids": [
+          "Tear",
+          "Rod",
+          "Sword"
+        ]
+      }
+    ],
+    "builds": [],
+    "comps": [
+      {
+        "without": [],
+        "average": 4.45,
+        "rows": [
+          {
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.39,
+            "boards": 212,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Tear",
+                  "Rod",
+                  "Bow"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Tear",
+                  "Rod",
+                  "Sword"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex3",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          },
+          {
+            "key": "1jncwghr",
+            "name": "Comp B1",
+            "average": 4.39,
+            "boards": 211,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "B1",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "B2",
+                "item_ids": [
+                  "Tear",
+                  "Sword",
+                  "Belt"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "Flex3",
+              "Flex1",
+              "B3",
+              "B4",
+              "B5",
+              "B6"
+            ],
+            "level": 10,
+            "reroll": null
+          },
+          {
+            "key": "27nd2goq",
+            "name": "Comp C1",
+            "average": 4.57,
+            "boards": 224,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "C1",
+                "item_ids": [
+                  "Sword",
+                  "Bow",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "C2",
+                "item_ids": [
+                  "Bow",
+                  "Rod",
+                  "Tear"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "Flex2",
+              "Flex3",
+              "Flex1",
+              "C3",
+              "C4",
+              "C5",
+              "C6"
+            ],
+            "level": 9,
+            "reroll": null
+          }
+        ]
+      }
+    ],
+    "units": [
+      {
+        "unit_id": "B1",
+        "average": 4.39,
+        "boards": 144
+      },
+      {
+        "unit_id": "A1",
+        "average": 4.45,
+        "boards": 152
+      },
+      {
+        "unit_id": "C1",
+        "average": 4.53,
+        "boards": 151
+      }
+    ],
+    "items": [
+      {
+        "item_id": "Bow",
+        "average": 4.42,
+        "boards": 391,
+        "holder": "C1"
+      },
+      {
+        "item_id": "Rod",
+        "average": 4.44,
+        "boards": 389,
+        "holder": "C1"
+      },
+      {
+        "item_id": "Sword",
+        "average": 4.45,
+        "boards": 392,
+        "holder": "C1"
+      }
+    ],
+    "traits": []
   }
 ]

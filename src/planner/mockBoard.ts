@@ -46,6 +46,39 @@ export function autoHex(
   return order.find((h) => !held.has(hexKey(h))) ?? order[0] ?? null;
 }
 
+/** How many the front row takes before melee units who are no tank stand behind it. */
+const FRONT_LINE = 5;
+
+/** Which line of a team a unit stands in: tanks, melee, those with some reach, ranged. */
+function lineOf(unit: CatalogUnit): number {
+  if (unit.role === 'tank') return 0;
+  if (unit.range === null) return unit.role === 'fighter' || unit.role === 'assassin' ? 1 : 3;
+  return unit.range >= 4 ? 3 : unit.range > 1 ? 2 : 1;
+}
+
+/** Where a whole team stands (crates/planner `arrange`): tanks in the middle of the front row,
+ * melee on their flanks, those with some reach behind them, and the ranged along the back row from
+ * the corners in. */
+export function arrange(index: CatalogIndex, unitIds: readonly string[]): (Hex | null)[] {
+  const team = unitIds
+    .flatMap((id, at) => {
+      const unit = index.unit(id);
+      return unit ? [{ at, line: lineOf(unit) }] : [];
+    })
+    .sort((a, b) => a.line - b.line);
+  const taken = new Set<number>();
+  const hexes: (Hex | null)[] = unitIds.map(() => null);
+  team.forEach(({ at, line }, nth) => {
+    const row = line === 3 ? 3 : line === 0 || (line === 1 && nth < FRONT_LINE) ? 0 : 1;
+    const own = (row === 3 ? BACK_FILL : FRONT_FILL).map((col) => ({ row, col }));
+    const hex = [...own, ...fillOrder(row < 2)].find((h) => !taken.has(hexKey(h)));
+    if (!hex) return;
+    hexes[at] = hex;
+    taken.add(hexKey(hex));
+  });
+  return hexes;
+}
+
 /**
  * Places every unit without a hex where auto-placement puts it, in plan order
  * (crates/planner `place_unplaced`): one stays off the board only while the board is full.

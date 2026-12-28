@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
-    BoardStore, Boards, Builds, Cache, Cached, Client, CompAsk, CompView, EmblemSplit, Exploration,
-    ExplorerFiles, Holding, ItemRules, LinkError, Recipe, StatsPack,
+    BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
+    Emblem, EmblemSplit, Explored, ExplorerFiles, Gain, LinkError, Recipe, StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
-use buddy_planner::catalog::{CatalogItem, ItemKind};
+use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
 use serde::Serialize;
 use tauri::State;
 
@@ -119,7 +119,7 @@ impl Stats {
         let stats = Arc::new(Self {
             on_change: Box::new(on_change),
             cache: Cache::new(cache_dir),
-            store: BoardStore::new(cache_dir.join(BoardStore::DIR), item_rules(catalog)),
+            store: BoardStore::new(cache_dir.join(BoardStore::DIR), catalog_rules(catalog)),
             catalog_set: catalog.set,
             inner: Mutex::new(Inner {
                 status: StatsStatus::Off,
@@ -367,8 +367,8 @@ pub fn stats_builds(
     stats.builds(&unit_id, &holding)
 }
 
-/// What the ranked boards' items are.
-fn item_rules(catalog: &Catalog) -> ItemRules {
+/// What the catalog knows of the items, champions and traits on the ranked boards.
+fn catalog_rules(catalog: &Catalog) -> CatalogRules {
     let recipe = |i: &CatalogItem| {
         Some(Recipe {
             item: i.id.clone(),
@@ -376,10 +376,28 @@ fn item_rules(catalog: &Catalog) -> ItemRules {
             completed: i.kind == ItemKind::Completed,
         })
     };
-    let emblems = catalog.items.iter().filter(|i| i.kind == ItemKind::Emblem);
-    ItemRules {
+    let emblem = |i: &CatalogItem| {
+        let trait_id = i.grants_trait.clone()?;
+        let item = i.id.clone();
+        (i.kind == ItemKind::Emblem).then_some(Emblem { item, trait_id })
+    };
+    let champion = |u: &CatalogUnit| Champion {
+        id: u.id.clone(),
+        cost: u.cost,
+        tank: u.role == Role::Tank,
+        trait_ids: u.traits.clone(),
+    };
+    let trait_ = |t: &CatalogTrait| Trait {
+        id: t.id.clone(),
+        name: t.name.clone(),
+        breakpoints: t.breakpoints.clone(),
+        unique: t.unique,
+    };
+    CatalogRules {
         recipes: catalog.items.iter().filter_map(recipe).collect(),
-        emblems: emblems.map(|i| i.id.clone()).collect(),
+        emblems: catalog.items.iter().filter_map(emblem).collect(),
+        champions: catalog.units.iter().map(champion).collect(),
+        traits: catalog.traits.iter().map(trait_).collect(),
     }
 }
 
@@ -399,15 +417,29 @@ async fn on_boards<R: Send + 'static>(
     .map_err(|e| e.to_string())
 }
 
-/// The strongest comps for what the player says they have, by past ranked boards, and what their
-/// carries build next. Runs on the boards in memory; nothing is sent.
+/// Everything about the past ranked boards with all the player typed. Runs on the boards in memory;
+/// nothing is sent.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn stats_explore(
     stats: State<'_, Arc<Stats>>,
-    holding: Holding,
-) -> Result<Exploration, String> {
+    terms: Vec<Term>,
+) -> Result<Explored, String> {
     on_boards(&stats, "stats.explore", move |boards| {
-        boards.explore(&holding)
+        boards.explore(&terms)
+    })
+    .await?
+    .map_err(|e| e.to_string())
+}
+
+/// What each of `candidates` would do to `terms`, for the suggestions under the search box.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stats_gains(
+    stats: State<'_, Arc<Stats>>,
+    terms: Vec<Term>,
+    candidates: Vec<Term>,
+) -> Result<Vec<Option<Gain>>, String> {
+    on_boards(&stats, "stats.gains", move |boards| {
+        boards.gains(&terms, &candidates)
     })
     .await?
     .map_err(|e| e.to_string())

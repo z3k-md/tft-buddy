@@ -14,10 +14,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::Boards;
 use super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::tally::{Finish, Placed, Tally};
 use super::units::Units;
+use super::{Boards, UnitCopy};
 use builds::Worn;
 use variants::Swapped;
 
@@ -279,7 +279,7 @@ impl Boards {
         board: &[UnitNo],
     ) -> BTreeMap<UnitNo, u32> {
         let mut on = BTreeMap::new();
-        for (unit, items) in games.flat_map(|g| self.copies_of(g.board)) {
+        for UnitCopy { unit, items, .. } in games.flat_map(|g| self.copies_of(g.board)) {
             if items.contains(&emblem) && board.contains(&unit) {
                 *on.entry(unit).or_default() += 1;
             }

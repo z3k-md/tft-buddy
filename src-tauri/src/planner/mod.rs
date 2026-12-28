@@ -25,8 +25,8 @@ use buddy_match::{CollabSign, Latest, MatchState};
 use buddy_planner::api::events;
 use buddy_planner::{
     BoardSeen, Catalog, CollabGroups, CollabPickArgs, CollabStatus, DoneArgs, EditError,
-    EditErrorCode, EditOutcome, LastGame, Match, PLANS_FILE, PendingWrite, PlanState, PlanStore,
-    PlannerEditArgs, Said, SnapshotOutcome, Wanted,
+    EditErrorCode, EditOutcome, Hex, LastGame, Match, PLANS_FILE, PendingWrite, PlanState,
+    PlanStore, PlannerEditArgs, Said, SnapshotOutcome, Wanted,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -436,6 +436,18 @@ pub async fn planner_snapshot(
 #[tauri::command(rename_all = "snake_case")]
 pub fn planner_catalog(planner: State<'_, Arc<Planner>>) -> Catalog {
     (**planner.catalog()).clone()
+}
+
+/// Where each of these teams would stand as a new board, by its place in the list
+/// ([`buddy_planner::arrange`]).
+#[tauri::command(rename_all = "snake_case")]
+pub fn planner_arrange(
+    planner: State<'_, Arc<Planner>>,
+    teams: Vec<Vec<String>>,
+) -> Vec<Vec<Option<Hex>>> {
+    let _span = buddy_perf::span("planner.arrange");
+    let stand = |team: &Vec<String>| buddy_planner::arrange(planner.catalog(), team);
+    teams.iter().map(stand).collect()
 }
 
 #[tauri::command(rename_all = "snake_case")]

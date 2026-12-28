@@ -1,0 +1,364 @@
+//! Sets of boards and what they average.
+//!
+//! A set's average is its comps' part as it is ([`super::index`]), and an estimate of the rest: what
+//! its terms do on their own, then what each two of them do together, then what these very boards
+//! did. Each is moved towards the one before by as many boards as it takes for a thin set not to
+//! look good by luck, measured on halves of the ranked boards held against each other.
+
+use std::sync::Arc;
+
+use super::super::numbers::{BoardNo, ItemNo, UnitNo};
+use super::super::{Boards, UnitCopy};
+use super::index::{Step, Thing};
+
+/// How many boards of the estimate before each is weighed against. Champions and traits change each
+/// other a lot, items hardly.
+const ALONE: f64 = 100.0;
+const PAIR: f64 = 110.0;
+const ITEM_PAIR: f64 = 1300.0;
+const MORE: f64 = 550.0;
+const MORE_ITEM: f64 = 1600.0;
+/// Some of a set's boards against all of them.
+pub(super) const PART: f64 = 60.0;
+/// How much of the pairs still counts with so many champions and traits: they overlap.
+const SHARE: [f64; 7] = [1.0, 1.0, 1.0, 0.69, 0.37, 0.3, 0.3];
+/// Sets kept to answer the next question faster.
+const KEPT: usize = 200;
+
+/// A term as a set of boards.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(super) enum Atom {
+    /// At this star or better.
+    Unit(UnitNo, u8),
+    /// So many of it.
+    Item(ItemNo, u8),
+    Step(Step),
+    /// Any of what the components make.
+    Made(Vec<ItemNo>),
+    /// Nothing the ranked boards have.
+    Unknown,
+}
+
+/// How many boards, and their two parts added up.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Sum {
+    pub n: u32,
+    pub comp: f64,
+    pub own: f64,
+}
+
+impl Sum {
+    pub fn add(&mut self, comp: f64, own: f64) {
+        self.n += 1;
+        self.comp += comp;
+        self.own += own;
+    }
+}
+
+/// The boards with all of some terms, counted.
+#[derive(Debug)]
+pub(super) struct Set {
+    pub atoms: Vec<Atom>,
+    pub boards: Vec<BoardNo>,
+    pub sum: Sum,
+    /// By code, the boards here that have it too.
+    pub with: Vec<Sum>,
+    /// What the terms do alone, in pairs, and in pairs with an item, added up.
+    alone: f64,
+    pairs: f64,
+    item_pairs: f64,
+    /// How many of them are no item.
+    champions: usize,
+    has_item: bool,
+    /// The part of `average` that isn't the comps'.
+    pub rest: f64,
+    /// `None` without boards.
+    pub average: Option<f64>,
+}
+
+impl Set {
+    pub fn len(&self) -> usize {
+        self.boards.len()
+    }
+}
+
+/// `value`, seen on `n` boards, moved towards `prior` as if that were seen on `by`.
+pub(super) fn pulled(value: f64, prior: f64, n: f64, by: f64) -> f64 {
+    prior + (value - prior) * n / (n + by)
+}
+
+/// What two terms do together beyond what each does alone.
+fn together(both: Sum, a: f64, b: f64, item: bool) -> f64 {
+    if both.n == 0 {
+        return 0.0;
+    }
+    let n = f64::from(both.n);
+    let by = if item { ITEM_PAIR } else { PAIR };
+    (both.own / n - a - b) * n / (n + by)
+}
+
+/// The estimate of a set's own part, from what `terms` things do.
+struct Parts {
+    terms: usize,
+    alone: f64,
+    pairs: f64,
+    item_pairs: f64,
+    champions: usize,
+    has_item: bool,
+}
+
+impl Parts {
+    fn estimate(&self, on: Sum) -> f64 {
+        let share = SHARE[self.champions.min(SHARE.len() - 1)];
+        let guess = self.alone + share * self.pairs + self.item_pairs;
+        if self.terms < 3 || on.n == 0 {
+            return guess;
+        }
+        let n = f64::from(on.n);
+        let by = if self.has_item { MORE_ITEM } else { MORE };
+        pulled(on.own / n, guess, n, by)
+    }
+}
+
+impl Boards {
+    pub(super) fn parts(&self, b: BoardNo) -> (f64, f64) {
+        let at = b.0 as usize;
+        let index = &self.explorer;
+        (index.comp_part[at].into(), index.own_part[at].into())
+    }
+
+    /// Every board.
+    pub(super) fn every(&self) -> Arc<Set> {
+        self.set(&[])
+    }
+
+    /// The boards with all of `atoms`.
+    pub(super) fn set(&self, atoms: &[Atom]) -> Arc<Set> {
+        let mut atoms = atoms.to_vec();
+        atoms.sort_unstable();
+        atoms.dedup();
+        let kept = |set: &Set| Self::keeps(set);
+        if let Some(set) = self.lock_kept().get(&atoms) {
+            return set.clone();
+        }
+        let set = Arc::new(self.count(atoms));
+        let mut all = self.lock_kept();
+        if all.len() >= KEPT {
+            all.retain(|_, set| kept(set));
+        }
+        all.insert(set.atoms.clone(), set.clone());
+        set
+    }
+
+    /// Whether a set outlasts the rest: every other is worked out from those of a single term.
+    fn keeps(set: &Set) -> bool {
+        set.atoms.len() < 2
+    }
+
+    fn lock_kept(
+        &self,
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<Vec<Atom>, Arc<Set>>> {
+        let kept = self.explorer.kept.lock();
+        // It only ever holds whole sets.
+        kept.unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn count(&self, atoms: Vec<Atom>) -> Set {
+        let index = &self.explorer;
+        let boards = self.with_all(&atoms);
+        let mut set = Set {
+            boards,
+            sum: Sum::default(),
+            with: vec![Sum::default(); index.codes()],
+            alone: 0.0,
+            pairs: 0.0,
+            item_pairs: 0.0,
+            champions: atoms.iter().filter(|a| !self.is_item(a)).count(),
+            has_item: atoms.iter().any(|a| self.is_item(a)),
+            rest: 0.0,
+            average: None,
+            atoms,
+        };
+        for &b in &set.boards {
+            let (comp, own) = self.parts(b);
+            set.sum.add(comp, own);
+            for &code in index.things_on(b) {
+                set.with[usize::from(code)].add(comp, own);
+            }
+        }
+        let n = set.len() as f64;
+        match &set.atoms[..] {
+            [] => {
+                set.average = Some(4.5);
+                return set;
+            }
+            [_] => set.alone = set.sum.own / (n + ALONE),
+            atoms => {
+                for (at, a) in atoms.iter().enumerate() {
+                    set.alone += self.alone(a);
+                    for b in &atoms[..at] {
+                        let pair = self.pair(a, b);
+                        if self.is_item(a) || self.is_item(b) {
+                            set.item_pairs += pair;
+                        } else {
+                            set.pairs += pair;
+                        }
+                    }
+                }
+            }
+        }
+        set.rest = Parts {
+            terms: set.atoms.len(),
+            alone: set.alone,
+            pairs: set.pairs,
+            item_pairs: set.item_pairs,
+            champions: set.champions,
+            has_item: set.has_item,
+        }
+        .estimate(set.sum);
+        set.average = (n > 0.0).then_some(set.sum.comp / n + set.rest);
+        set
+    }
+
+    /// The boards with all of `atoms`, lowest first.
+    fn with_all(&self, atoms: &[Atom]) -> Vec<BoardNo> {
+        match atoms {
+            [] => self.all().collect(),
+            [atom] => self.all().filter(|&b| self.has(b, atom)).collect(),
+            _ => {
+                let mut sets: Vec<_> = atoms
+                    .iter()
+                    .map(|a| self.set(std::slice::from_ref(a)))
+                    .collect();
+                sets.sort_by_key(|s| s.len());
+                let mut on = sets[0].boards.clone();
+                for set in &sets[1..] {
+                    let mut others = set.boards.iter().peekable();
+                    on.retain(|b| {
+                        while others.next_if(|o| o.0 < b.0).is_some() {}
+                        others.peek() == Some(&b)
+                    });
+                }
+                on
+            }
+        }
+    }
+
+    fn has(&self, b: BoardNo, atom: &Atom) -> bool {
+        if let Some(code) = self.code_of(atom) {
+            return self.explorer.things_on(b).contains(&code);
+        }
+        match atom {
+            Atom::Unit(unit, star) => {
+                let mut copies = self.copies_of(b);
+                copies.any(|c: UnitCopy| c.unit == *unit && c.star >= *star)
+            }
+            Atom::Item(item, times) => {
+                let on = self.items_of(b).iter().filter(|i| *i == item);
+                on.count() >= usize::from(*times)
+            }
+            Atom::Made(items) => self.items_of(b).iter().any(|i| items.contains(i)),
+            Atom::Step(_) | Atom::Unknown => false,
+        }
+    }
+
+    /// The code of what every set counts anyway.
+    fn code_of(&self, atom: &Atom) -> Option<u16> {
+        let index = &self.explorer;
+        index.code(match *atom {
+            Atom::Unit(unit, star) if star == index.unit_info(unit).usual_star() => {
+                Thing::Unit(unit)
+            }
+            Atom::Item(item, 1) => Thing::Item(item),
+            Atom::Step(step) => Thing::Step(step),
+            _ => return None,
+        })
+    }
+
+    /// An emblem counts with the traits: it moves placement as they do.
+    fn is_item(&self, atom: &Atom) -> bool {
+        match atom {
+            Atom::Item(item, _) => self.kind(*item).completed,
+            Atom::Made(_) => true,
+            _ => false,
+        }
+    }
+
+    fn code_is_item(&self, code: usize) -> bool {
+        matches!(self.explorer.thing(code), Thing::Item(i) if self.kind(i).completed)
+    }
+
+    fn alone(&self, atom: &Atom) -> f64 {
+        match self.code_of(atom) {
+            Some(code) => self.code_alone(usize::from(code)),
+            None => self.set(std::slice::from_ref(atom)).alone,
+        }
+    }
+
+    fn code_alone(&self, code: usize) -> f64 {
+        let on = self.every().with[code];
+        on.own / (f64::from(on.n) + ALONE)
+    }
+
+    fn pair(&self, a: &Atom, b: &Atom) -> f64 {
+        let item = self.is_item(a) || self.is_item(b);
+        let both = match (self.code_of(a), self.code_of(b)) {
+            (_, Some(code)) => self.set(std::slice::from_ref(a)).with[usize::from(code)],
+            (Some(code), None) => self.set(std::slice::from_ref(b)).with[usize::from(code)],
+            (None, None) => {
+                let mut sum = Sum::default();
+                for on in self.with_all(&[a.clone(), b.clone()]) {
+                    let (comp, own) = self.parts(on);
+                    sum.add(comp, own);
+                }
+                sum
+            }
+        };
+        together(both, self.alone(a), self.alone(b), item)
+    }
+
+    /// The average once this is added to the set's terms too, and over how many boards.
+    pub(super) fn added(&self, set: &Set, thing: Thing) -> (Option<f64>, u32) {
+        let Some(code) = self.explorer.code(thing) else {
+            return (None, 0);
+        };
+        let code = usize::from(code);
+        let on = set.with[code];
+        if on.n == 0 {
+            return (None, 0);
+        }
+        let item = self.code_is_item(code);
+        let alone = self.code_alone(code);
+        let (mut pairs, mut item_pairs) = (set.pairs, set.item_pairs);
+        for atom in &set.atoms {
+            let both = self.set(std::slice::from_ref(atom)).with[code];
+            let with_item = item || self.is_item(atom);
+            let pair = together(both, self.alone(atom), alone, with_item);
+            if with_item {
+                item_pairs += pair;
+            } else {
+                pairs += pair;
+            }
+        }
+        let parts = Parts {
+            terms: set.atoms.len() + 1,
+            alone: set.alone + alone,
+            pairs,
+            item_pairs,
+            champions: set.champions + usize::from(!item),
+            has_item: set.has_item || item,
+        };
+        let average = on.comp / f64::from(on.n) + parts.estimate(on);
+        (Some(average), on.n)
+    }
+
+    /// The average of some of a set's boards, measured against the whole set as it was counted, so
+    /// that its parts add up to it.
+    pub(super) fn some_of(&self, set: &Set, on: Sum) -> Option<f64> {
+        let n = f64::from(on.n);
+        (on.n > 0).then(|| {
+            let against = on.own / n - set.sum.own / set.len() as f64;
+            on.comp / n + set.rest + against * n / (n + PART)
+        })
+    }
+}

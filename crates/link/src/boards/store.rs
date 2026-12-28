@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::file::Columns;
-use super::{Boards, ItemRules};
+use super::{Boards, CatalogRules};
 use crate::client::{Client, LinkError};
 use crate::files::write_atomic;
 use crate::stats::ExplorerFiles;
@@ -13,14 +13,14 @@ use crate::stats::ExplorerFiles;
 /// The board files on disk, in a folder of their own.
 pub struct BoardStore {
     dir: PathBuf,
-    rules: ItemRules,
+    rules: CatalogRules,
 }
 
 impl BoardStore {
     /// The folder's name inside the app's cache directory.
     pub const DIR: &str = "boards";
 
-    pub fn new(dir: impl Into<PathBuf>, rules: ItemRules) -> Self {
+    pub fn new(dir: impl Into<PathBuf>, rules: CatalogRules) -> Self {
         let dir = dir.into();
         Self { dir, rules }
     }

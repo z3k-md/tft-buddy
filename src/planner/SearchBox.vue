@@ -1,6 +1,7 @@
 <script setup lang="ts">
   // The header's search box, with chips for what narrows it. Ctrl+Shift+S turns it into the field
-  // for a copy's name.
+  // for a copy's name. Explorer puts more in it (ExplorerBar.vue): before and after the text, and
+  // under the box.
   import { ref } from 'vue';
   import NameField from './NameField.vue';
   import { looksLikeTeamCode } from './search';
@@ -14,6 +15,8 @@
     trait: string | null;
     /** The name suggested for a copy while its name is asked for. */
     naming: string | null;
+    /** What completes the text, shown after it. */
+    ghost?: string;
   }>();
   const emit = defineEmits<{
     unpin: [];
@@ -51,15 +54,22 @@
         <path d="m13 13 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
       <span v-if="emblems" class="mode-chip">Emblems</span>
-      <input
-        ref="input"
-        v-model="text"
-        class="search-input"
-        :placeholder="placeholder"
-        spellcheck="false"
-        autocomplete="off"
-        @paste="onPaste"
-      />
+      <slot name="before" />
+      <span class="field">
+        <span v-if="ghost" class="ghost" aria-hidden="true"
+          ><i>{{ text }}</i
+          >{{ ghost }}</span
+        >
+        <input
+          ref="input"
+          v-model="text"
+          class="search-input"
+          :placeholder="placeholder"
+          spellcheck="false"
+          autocomplete="off"
+          @paste="onPaste"
+        />
+      </span>
       <button
         v-if="text"
         class="dismiss"
@@ -80,6 +90,8 @@
           ×
         </button>
       </span>
+      <slot name="after" />
+      <slot name="below" />
     </template>
   </div>
 </template>
@@ -90,6 +102,7 @@
   .search {
     --edge: color-mix(in srgb, var(--gold-dark) 75%, transparent);
     position: relative;
+    isolation: isolate;
     flex: 0 1 560px;
     display: flex;
     align-items: center;
@@ -97,8 +110,14 @@
     height: 40px;
     min-width: 0;
     padding: 0 13px;
-    border: 0;
-    border-radius: 0;
+  }
+
+  /* Behind, so that what hangs under the box isn't cut off with it. */
+  .search::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background: rgba(4, 7, 11, 0.55);
     clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
   }
@@ -153,6 +172,31 @@
     font-size: var(--fs-body);
     font-weight: 500;
     user-select: text;
+  }
+
+  .field {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    height: 100%;
+    min-width: 70px;
+  }
+
+  .ghost {
+    position: absolute;
+    left: 0;
+    right: 0;
+    overflow: hidden;
+    color: var(--faint);
+    font-weight: 500;
+    white-space: pre;
+    pointer-events: none;
+  }
+
+  .ghost i {
+    font-style: normal;
+    visibility: hidden;
   }
 
   .search-input::placeholder {

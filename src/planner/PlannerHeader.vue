@@ -48,13 +48,13 @@
     <button
       v-if="!browsing && canExplore && state"
       class="tool screen"
-      :title="`The strongest comps for the items you have (${CTRL}+E)`"
+      :title="`Explorer (${CTRL}+E)`"
       @click="emit('show', 'explorer')"
     >
       <Glyph name="explorer" />
       <span>Explorer</span>
     </button>
-    <div v-if="browsing && state" class="active-comp">
+    <div v-if="view === 'comps' && state" class="active-comp">
       Active <b :title="state.active.name">{{ state.active.name }}</b>
     </div>
     <slot />

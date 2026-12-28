@@ -8,12 +8,14 @@ import { mountSetup } from '../testing';
 import { CatalogIndex } from './catalog';
 import { Searcher } from './search';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { StatsComp } from './statsTypes';
+import type { StatsComp, Term } from './statsTypes';
+import { TermSearch } from './termSearch';
 import type { PlanSummary } from './types';
 import { useSearch } from './useSearch';
 
 const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
 const searcher = new Searcher(index);
+const termSearch = new TermSearch(index);
 
 const plan = (id: string, name: string, ...unit_ids: string[]): PlanSummary => ({
   id,
@@ -36,6 +38,7 @@ function setup() {
   const bonus: string[] = [];
   const notes: string[] = [];
   const opened: string[] = [];
+  const explored: (Term[] | string)[] = [];
   const s = mountSetup(() =>
     useSearch({
       searcher: shallowRef(searcher),
@@ -46,6 +49,11 @@ function setup() {
       addComp: (c) => opened.push(c.name),
       add: (id) => added.push(id),
       addBonus: (id) => bonus.push(id),
+      read: (line) => {
+        const { done, hits } = termSearch.read(line, []);
+        return hits.length ? [...done, hits[0].term] : null;
+      },
+      explore: (what) => explored.push(what),
       notify: (text) => notes.push(text),
     })
   ).result;
@@ -54,7 +62,7 @@ function setup() {
     s.query.value = q;
     await nextTick();
   };
-  return { s, activeId, added, bonus, notes, opened, type };
+  return { s, activeId, added, bonus, notes, opened, explored, type };
 }
 
 const ids = (units: readonly { id: string }[]) => units.map((u) => u.id).sort();
@@ -87,43 +95,93 @@ describe('useSearch', () => {
     expect(s.cursorMoved.value).toBe(false);
   });
 
-  test('with a trait pinned that one Akali has, she is the one Enter adds', async () => {
+  test('with a trait pinned that one Akali has, she is the one Ctrl+Enter adds', async () => {
     const { s, added, notes, type } = setup();
     s.pinned.value = index.traits.find((t) => t.name === 'K/DA')!.id;
     await type('akali');
     expect(s.results.value.units.map((u) => u.name)).toEqual(['K/DA Akali']);
     expect(s.results.value.note).toBe('K/DA · 1 unit · Esc clears');
-    s.commit();
+    s.add();
     expect(added).toEqual(['DA_AkaliKDA19']);
     expect(notes).toEqual([]);
   });
 
-  test('Enter on "akali" picks neither Akali; after ↓ it adds the one picked', async () => {
-    const { s, added, notes, type } = setup();
+  test('"akali" is neither Akali for Enter or Ctrl+Enter, until ↓ picks one', async () => {
+    const { s, added, notes, explored, type } = setup();
     await type('akali');
     expect(s.results.value.note).toBe('2 Akalis · ↑/↓ to pick one');
+    expect(s.lookup.value).toBeNull();
+    s.add();
     s.commit();
     expect(added).toEqual([]);
-    expect(notes).toEqual(['Two Akalis: ↓ to pick one']);
+    expect(explored).toEqual([]);
+    expect(notes).toEqual(Array(2).fill('Two Akalis: ↓ to pick one'));
     expect(s.query.value).toBe('akali');
 
     s.move(1);
     const picked = s.results.value.units[1];
     expect(picked.base_name).toBe('Akali');
-    s.commit();
+    expect(s.lookup.value?.name).toBe(picked.name);
+    s.add();
     expect(added).toEqual([picked.id]);
   });
 
-  test('Enter adds and clears the query; Shift+Enter keeps it', async () => {
+  test('Ctrl+Enter adds and clears the query; with Shift it keeps it', async () => {
     const { s, added, type } = setup();
     await type('jinx');
     const jinx = s.results.value.units[0];
     expect(jinx.name).toBe('Jinx');
-    s.commitMore();
+    s.addMore();
     expect(added).toEqual([jinx.id]);
     expect(s.query.value).toBe('jinx');
-    s.commit();
+    s.add();
     expect(added).toEqual([jinx.id, jinx.id]);
+    expect(s.query.value).toBe('');
+  });
+
+  test('Enter looks a champion up at the star it is played at, and clears the query', async () => {
+    const { s, added, explored, type } = setup();
+    await type('jinx');
+    expect(s.lookup.value?.name).toBe('Jinx');
+    s.commit();
+    expect(explored).toEqual([[{ kind: 'unit', id: 'DA_Jinx19', star: 2 }]]);
+    expect(added).toEqual([]);
+    expect(s.query.value).toBe('');
+  });
+
+  test('Enter looks up what else a query names, and a row the cursor was moved to', async () => {
+    const { s, type } = setup();
+    const name = async (q: string) => {
+      await type(q);
+      return s.lookup.value?.name;
+    };
+    // Items, nicknames and traits: no champion is called that.
+    expect(await name('infinity edge')).toBe('Infinity Edge');
+    expect(await name('ie')).toBe('Infinity Edge');
+    expect(await name('5 pentakill')).toBe('5 Pentakill');
+    expect(await name('jinx ie')).toBe('Jinx + Infinity Edge');
+    // Both also find comps; one is opened once the cursor is moved to it.
+    expect(await name('kayle mordekaiser')).toBe('Kayle + Mordekaiser');
+    expect(s.results.value.units).toEqual([]);
+    s.move(1);
+    expect(s.lookup.value).toBeNull();
+    expect(await name('zzzz')).toBeUndefined();
+    await type('pentakill');
+    const second = s.results.value.units[1];
+    s.move(1);
+    expect(s.lookup.value?.name).toBe(second.name);
+    expect(await name('@prodigy')).toBe('Prodigy Emblem');
+    expect(await name('')).toBeUndefined();
+  });
+
+  test('Shift+Enter looks up everything the text matches', async () => {
+    const { s, explored, type } = setup();
+    s.commitAll();
+    await type(' ja ');
+    s.commitAll();
+    await type('@slay');
+    s.commitAll();
+    expect(explored).toEqual(['ja', 'slay']);
     expect(s.query.value).toBe('');
   });
 
@@ -137,7 +195,7 @@ describe('useSearch', () => {
     expect(s.query.value).toBe('ja');
   });
 
-  test('"@" searches emblem traits, and click and Enter each add one copy', async () => {
+  test('"@" searches emblem traits, and click and Ctrl+Enter each add one copy', async () => {
     const { s, added, bonus, type } = setup();
     await type('@prodigy');
     expect(s.bonusMode.value).toBe(true);
@@ -146,7 +204,7 @@ describe('useSearch', () => {
     expect(prodigy.name).toBe('Prodigy');
     s.pick(0);
     expect(s.query.value).toBe('@prodigy');
-    s.commit();
+    s.add();
     expect(bonus).toEqual([prodigy.id, prodigy.id]);
     expect(added).toEqual([]);
     expect(s.query.value).toBe('');
@@ -190,12 +248,13 @@ describe('useSearch', () => {
     expect(s.comps.value.saved.map((p) => p.id)).toEqual(['active', 'kayle']);
     expect(s.comps.value.meta[0].name).toBe('Swiftstriker Kayle');
 
-    // Enter still adds the champion; past it, the cursor opens comps, which ends the search.
-    s.commitMore();
+    // The champion is still what's added; past it, the cursor opens comps, which ends the search.
+    s.addMore();
     expect(added).toEqual(['DA_Kayle19']);
     s.move(1);
     s.move(1);
-    s.commitMore();
+    expect(s.lookup.value).toBeNull();
+    s.commit();
     expect(opened).toEqual(['kayle']);
     expect(s.query.value).toBe('');
     await type('kayle');

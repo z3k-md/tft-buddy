@@ -261,25 +261,57 @@ export const statsOverview = object({
   pack: nullable(overviewPack),
 });
 
-const holding = object({ items: array(str), components: array(str), units: array(str) });
-const nextItem = object({ item_id: str, delta: num, used: num });
-const exploreCarry = object({ unit_id: str, item_ids: array(str), next: array(nextItem) });
-const exploreComp = object({
+const traitDepths = object({
+  trait_id: str,
+  picked: nullable(uint),
+  without: nullable(num),
+  steps: array(object({ count: uint, average: nullable(num), boards: uint })),
+});
+const slam = object({
+  item_id: str,
+  average: nullable(num),
+  boards: uint,
+  holder: nullable(str),
+});
+const itemHolder = object({
+  unit_id: str,
+  average: nullable(num),
+  boards: uint,
+  item_ids: array(str),
+});
+const compRow = object({
   key: str,
   name: str,
-  expected: num,
-  games: uint,
-  fit: num,
-  crafted: array(str),
-  left: array(str),
-  lineup: nullable(statsLineup),
-  carries: array(exploreCarry),
-});
-export const exploration = object({
+  average: num,
   boards: uint,
-  comps: array(exploreComp),
-  drops: array(object({ id: str, boards: uint })),
+  depth: nullable(object({ trait_id: str, count: uint })),
+  carriers: array(object({ unit_id: str, item_ids: array(str) })),
+  unit_ids: array(str),
+  level: uint,
+  reroll: nullable(str),
 });
+export const explored = object({
+  boards: uint,
+  average: nullable(num),
+  without: array(nullable(num)),
+  depths: array(traitDepths),
+  slams: array(slam),
+  held: array(object({ item_id: str, holders: array(itemHolder) })),
+  carries: array(itemHolder),
+  builds: array(
+    object({
+      unit_id: str,
+      average: nullable(num),
+      builds: array(object({ item_ids: array(str), average: num, boards: uint })),
+      items: array(object({ item_id: str, average: num, boards: uint })),
+    })
+  ),
+  comps: array(object({ without: array(uint), average: nullable(num), rows: array(compRow) })),
+  units: array(object({ unit_id: str, average: nullable(num), boards: uint })),
+  items: array(slam),
+  traits: array(object({ trait_id: str, count: uint, average: nullable(num), boards: uint })),
+});
+export const gain = object({ average: nullable(num), boards: uint, without: nullable(num) });
 
 export const compView = object({
   board: array(object({ unit_id: str, item_ids: array(str), new: bool })),
@@ -373,11 +405,8 @@ export const typesMatch = [
   same<Out<typeof statsStatus>, S.StatsStatus>(true),
   same<Out<typeof overviewPack>, S.OverviewPack>(true),
   same<Out<typeof statsOverview>, S.StatsOverview>(true),
-  same<Out<typeof holding>, S.Holding>(true),
-  same<Out<typeof nextItem>, S.NextItem>(true),
-  same<Out<typeof exploreCarry>, S.ExploreCarry>(true),
-  same<Out<typeof exploreComp>, S.ExploreComp>(true),
-  same<Out<typeof exploration>, S.Exploration>(true),
+  same<Out<typeof explored>, S.Explored>(true),
+  same<Out<typeof gain>, S.Gain>(true),
   same<Out<typeof compView>, S.CompView>(true),
   same<Out<typeof emblemSplit>, S.EmblemSplit>(true),
   same<Out<typeof outcome>, S.Outcome>(true),

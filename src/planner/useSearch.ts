@@ -1,13 +1,16 @@
 // The planner's search: the query and the pinned trait that narrows it, what they find (search.ts,
 // then the saved plans and meta comps that match, as the Comps library finds them), and the cursor
-// ↑/↓ move through all of it. Enter adds the cursor's unit (or one emblem after "@"); a query
-// naming two variants ("akali") adds neither until the cursor picks one. On a comp, Enter opens it.
+// ↑/↓ move through all of it. Enter looks the cursor's unit up in Explorer (or the emblem after
+// "@", or whatever else the query is there: an item, a trait at a breakpoint), and Ctrl+Enter adds
+// it to the board; a query naming two variants ("akali") does neither until the cursor picks one.
+// On a comp, both open it, but Enter first looks up what the query is in Explorer ("kayle ie").
 import { computed, ref, watch, type Ref } from 'vue';
 import { plural } from './messages';
 import { Rank, type Searcher } from './search';
 import { findPlans } from './plans';
 import { findComps } from './stats';
-import type { StatsComp } from './statsTypes';
+import type { StatsComp, Term } from './statsTypes';
+import { itemTerm, termName, unitTerm } from './terms';
 import type { CatalogTrait, CatalogUnit, PlanSummary } from './types';
 
 export interface SearchOptions {
@@ -21,6 +24,10 @@ export interface SearchOptions {
   addBonus(traitId: string): void;
   openPlan(planId: string): void;
   addComp(comp: StatsComp): void;
+  /** What a line of text is in Explorer; null when it's nothing there. */
+  read(line: string): Term[] | null;
+  /** Shows Explorer for these terms, or for every match of some text. */
+  explore(what: Term[] | string): void;
   /** Says something to the player (a toast). */
   notify(text: string): void;
 }
@@ -30,6 +37,8 @@ interface Results {
   /** The whole roster, the units found, or (after "@") the emblem traits found. */
   mode: 'roster' | 'units' | 'bonus';
   units: CatalogUnit[];
+  /** The top unit goes by what was typed, not by a part of its name, a nickname or a trait. */
+  named: boolean;
   traits: CatalogTrait[];
   /** A line over the results: the trait or cost they share, or how to pick between variants. */
   note: string | null;
@@ -68,13 +77,20 @@ export function useSearch(opts: SearchOptions) {
   const results = computed<Results>(() => {
     const s = searcher.value;
     const idx = index.value;
-    const empty: Results = { mode: 'roster', units: [], traits: [], note: null, variants: null };
+    const empty: Results = {
+      mode: 'roster',
+      units: [],
+      named: false,
+      traits: [],
+      note: null,
+      variants: null,
+    };
     if (!s || !idx) return empty;
     const r = s.search(query.value);
     if (r.mode === 'bonus') return { ...empty, mode: 'bonus', traits: r.traits };
     const pin = pinnedTrait.value;
-    let found = r.hits.map((h) => h.unit);
-    if (pin) found = found.filter((u) => u.traits.includes(pin.id));
+    const hits = pin ? r.hits.filter((h) => h.unit.traits.includes(pin.id)) : r.hits;
+    const found = hits.map((h) => h.unit);
     const blank = !query.value.trim();
     // A pinned trait can leave one of them, and then there is nothing to pick between.
     const alike = found.filter((u) => u.base_name === r.variants).length;
@@ -94,6 +110,7 @@ export function useSearch(opts: SearchOptions) {
       ...empty,
       mode: blank && !pin ? 'roster' : 'units',
       units: found,
+      named: hits.length > 0 && hits[0].rank <= Rank.Prefix,
       note,
       variants,
     };
@@ -152,6 +169,34 @@ export function useSearch(opts: SearchOptions) {
     query.value = '';
   }
 
+  /** The variants found, while none is picked. */
+  const undecided = computed(() => {
+    const { units, variants } = results.value;
+    return !cursorMoved.value && units[0]?.base_name === variants ? variants : null;
+  });
+
+  /** What Enter looks up in Explorer, with its name; null when it does something else. */
+  const lookup = computed<{ terms: Term[]; name: string } | null>(() => {
+    const idx = index.value;
+    const { mode, units, named, traits } = results.value;
+    if (!idx || mode === 'roster' || undecided.value) return null;
+    const called = (terms: Term[]) => ({
+      terms,
+      name: terms.map((t) => termName(idx, t)).join(' + '),
+    });
+    if (mode === 'bonus') {
+      const emblem = idx.emblems.find((e) => e.trait.id === traits[cursor.value]?.id);
+      return emblem ? called([itemTerm(idx, emblem.item.id)]) : null;
+    }
+    // A comp's row opens it, once the cursor was moved there.
+    const unit = units[cursor.value];
+    if (!cursorMoved.value && !named) {
+      const terms = opts.read(query.value);
+      if (terms) return called(terms);
+    }
+    return unit ? called([unitTerm(idx, unit.id)]) : null;
+  });
+
   /** Adds the cursor's result; false when it added none. A comp opens instead. */
   function addAtCursor(): boolean {
     const r = results.value;
@@ -166,28 +211,44 @@ export function useSearch(opts: SearchOptions) {
         openComp(i - r.units.length);
         return false;
       }
-      if (r.variants && !cursorMoved.value && u.base_name === r.variants) {
-        opts.notify(`Two ${r.variants}s: ↓ to pick one`);
-        return false;
-      }
+      if (asksWhich()) return false;
       opts.add(u.id);
     } else return false;
     return true;
   }
-  /** Enter: what it adds ends the search. */
-  function commit() {
+  function asksWhich(): boolean {
+    if (undecided.value) opts.notify(`Two ${undecided.value}s: ↓ to pick one`);
+    return !!undecided.value;
+  }
+  /** Ctrl+Enter: what it adds ends the search. */
+  function add() {
     if (addAtCursor()) query.value = '';
   }
-  /** Shift+Enter: the search stays, so more of what it found can follow. */
-  function commitMore() {
+  /** Ctrl+Shift+Enter: the search stays, so more of what it found can follow. */
+  function addMore() {
     addAtCursor();
+  }
+  /** Enter. */
+  function commit() {
+    const found = lookup.value;
+    if (found) {
+      query.value = '';
+      opts.explore(found.terms);
+    } else if (!asksWhich()) openComp(cursor.value - results.value.units.length);
+  }
+  /** Shift+Enter: everything the text matches. */
+  function commitAll() {
+    const text = query.value.trim().replace(/^@/, '');
+    if (!text) return;
+    query.value = '';
+    opts.explore(text);
   }
 
   /** A result clicked. */
   function pick(i: number) {
     cursor.value = i;
     cursorMoved.value = true;
-    commitMore();
+    addMore();
   }
 
   /** ↑/↓: the cursor moves, wrapping; the roster has none. */
@@ -231,8 +292,11 @@ export function useSearch(opts: SearchOptions) {
     results,
     comps,
     bonusMode,
+    lookup,
+    add,
+    addMore,
     commit,
-    commitMore,
+    commitAll,
     pick,
     move,
     jump,

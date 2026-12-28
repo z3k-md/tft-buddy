@@ -13,10 +13,15 @@ const MIN_CONTROL: u32 = 10;
 pub(super) struct Cell(u8);
 
 impl Cell {
-    const COUNT: usize = 13 * 7;
+    pub const COUNT: usize = 13 * 7;
 
     pub fn of(level: u8, items: usize) -> Self {
         Self(level.min(12) * 7 + items.min(12) as u8 / 2)
+    }
+
+    /// Below [`Cell::COUNT`].
+    pub fn index(self) -> usize {
+        self.0.into()
     }
 }
 
@@ -124,12 +129,6 @@ impl Delta {
     pub fn shrunk(self, spread: f64) -> f64 {
         let spread = spread * spread;
         self.mean * spread / (spread + self.noise * self.noise)
-    }
-
-    /// Moved towards `prior` instead.
-    pub fn shrunk_towards(self, prior: f64, spread: f64) -> f64 {
-        let mean = self.mean - prior;
-        prior + Self { mean, ..self }.shrunk(spread)
     }
 }
 

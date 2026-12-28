@@ -1,0 +1,95 @@
+// `bun test`. What Explorer's bar makes of what is typed, over the frozen Set 19 set pack.
+import { describe, expect, test } from 'bun:test';
+import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import { CatalogIndex } from './catalog';
+import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { Term } from './statsTypes';
+import { mergeTerms, termName } from './terms';
+import { TermSearch } from './termSearch';
+
+const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const search = new TermSearch(index);
+
+const hits = (text: string, on: Term[] = []) => search.read(text, on).hits.map((h) => h.name);
+/** The terms Enter leaves after each of `lines`. */
+const terms = (...lines: string[]) =>
+  lines.reduce<Term[]>((on, line) => {
+    const { done, hits } = search.read(line, on);
+    return mergeTerms(on, [...done, ...hits.slice(0, 1).map((h) => h.term)]);
+  }, []);
+const line = (...lines: string[]) =>
+  terms(...lines)
+    .map((t) => termName(index, t))
+    .join(' + ');
+
+describe('TermSearch', () => {
+  test('names, starts of names, nicknames and initials', () => {
+    for (const [typed, name] of [
+      ['kayle', 'Kayle'],
+      ['infini', 'Infinity Edge'],
+      ['ie', 'Infinity Edge'],
+      ['bt', 'Bloodthirster'],
+      ['gs', 'Giant Slayer'],
+      ['shojin', 'Spear of Shojin'],
+      ['sword', 'B.F. Sword'],
+      ['morde', 'Mordekaiser'],
+      ['slayer spat', 'Slayer Emblem'],
+    ])
+      expect(hits(typed)[0]).toBe(name);
+  });
+
+  test('a typo or two is forgiven only when nothing fits as typed', () => {
+    expect(hits('kalye')[0]).toBe('Kayle');
+    expect(hits('mordecaiser')[0]).toBe('Mordekaiser');
+    expect(hits('infinty edge')[0]).toBe('Infinity Edge');
+    expect(line('kalye infinty edge')).toBe('Kayle + Infinity Edge');
+    expect(hits('zzzz')).toEqual([]);
+  });
+
+  test('a trait offers each breakpoint, then its emblem and its champions', () => {
+    const found = hits('penta');
+    expect(found.slice(0, 4)).toEqual([
+      '3 Pentakill',
+      '5 Pentakill',
+      '7 Pentakill',
+      'Pentakill Emblem',
+    ]);
+    const members = index.membersOf(index.traits.find((t) => t.name === 'Pentakill')!.id);
+    expect(found.slice(4).every((name) => members.some((u) => u.name === name))).toBe(true);
+  });
+
+  test('a number is a trait’s breakpoint or a champion’s star', () => {
+    expect(hits('5 pentakill')[0]).toBe('5 Pentakill');
+    expect(hits('pentakill 5')[0]).toBe('5 Pentakill');
+    // Six reaches five.
+    expect(hits('6 pentakill')[0]).toBe('5 Pentakill');
+    expect(terms('kayle 3')).toEqual([{ kind: 'unit', id: 'DA_Kayle19', star: 3 }]);
+  });
+
+  test('a bare number is for the trait typed last, or one of the champions’', () => {
+    expect(line('kayle', '5')).toBe('Kayle + 5 Pentakill');
+    expect(line('kayle', '3 pentakill', '7')).toBe('Kayle + 7 Pentakill');
+    expect(line('5 pentakill', '6 slayer', 'kayle', '2')).toBe('5 Pentakill + 2 Slayer + Kayle');
+    expect(hits('5')).toEqual([]);
+  });
+
+  test('one line can hold several things', () => {
+    expect(line('kayle ie')).toBe('Kayle + Infinity Edge');
+    expect(line('kayle infinity edge')).toBe('Kayle + Infinity Edge');
+    expect(line('kayle 5 pentakill')).toBe('Kayle + 5 Pentakill');
+    expect(line('kayle pentakill 7')).toBe('Kayle + 7 Pentakill');
+    expect(line('kayle infinity edge gunb')).toBe('Kayle + Infinity Edge + Hextech Gunblade');
+  });
+
+  test('a champion already there is found, and not added twice', () => {
+    expect(hits('kayle', terms('kayle'))[0]).toBe('Kayle');
+    expect(line('kayle', 'kayle')).toBe('Kayle');
+  });
+
+  test('of two that fit as well, the more played champion is first', () => {
+    const named = index.units.filter((u) => u.name.startsWith('S')).map((u) => u.id);
+    const last = named.at(-1)!;
+    const found = new TermSearch(index, new Map([[last, 9]])).read('s', []).hits;
+    expect(found[0].term.id).toBe(last);
+  });
+});

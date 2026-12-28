@@ -11,11 +11,11 @@ Terms as TFT Buddy's code uses them.
 - **Stats pack**: what the catalog server knows from this patch's ranked games, in one file the app keeps on disk (`GET /api/pack`): comps with their boards by level, every champion's finished item builds, and how each emblem placed. Shown only for what the player picks, and not at all with the server off.
 - **Comps**: the full-panel library. **My Comps** holds this game's plans and the saved ones. **Meta** lists the stats pack's comps when available. **Add** makes a comp's most played board a new plan.
 - **Opened comp**: a Meta comp unfolded to its board, with the best items on each champion and its **picks**: emblems (against its boards with none), swaps (against the board as it was) and who joins at the next team size (against the others who do). Every delta stays inside the comp, at the same final level and number of items (`crates/link/src/boards/comp`).
-- **Explorer**: the strongest comps for what the player says they have. It compares each comp's ranked boards holding all of it with the comp's other boards, at the same final level and number of items. It searches the ranked boards the app downloads with the stats pack, on this PC.
-- **Holding**: in Explorer, what the player has: finished items, loose components, emblems (the active plan's to begin with) and champions the comp must field. Always picked by hand.
-- **Expected**: in Explorer, a comp's average placement moved by what the held items add to it, less the noisier that is. Comps rank on it.
-- **Fit**: in Explorer, the share of a comp's ranked boards that hold everything held. A comp is listed from 10%, or from a third of the best comp's fit when few boards hold it at all.
-- **Next item**: in Explorer, an item that finishes the build of the champion usually holding the held ones. Its delta compares finished builds with it against those with something else, and its percentage is how many have it.
+- **Explorer**: what the ranked boards with all of the player's **terms** have in common: their average placement, the comps they are, the champions, items and traits that go with them, and the best builds. It searches the ranked boards the app downloads with the stats pack, on this PC (`crates/link/src/boards/explorer`).
+- **Term**: one thing in Explorer's bar: a champion at a star or better, an item, a component, or a trait at a breakpoint. Always typed or clicked by the player.
+- **Depth**: one of a trait's breakpoints, set beside the others in Explorer. A board counts for the one it reached, not for those under it.
+- **Slam**: in Explorer, an item the components typed can make.
+- **Carrier**: in Explorer, a champion that usually holds items on a comp's boards, with the ones it holds most.
 - **Item strip**: the item builds under the board for the champion clicked on it. It ranks whole builds and single items; with items held (up to three, clicked by hand, never saved) both rank around them. With three held, it ranks the choices for the third.
 - **Delta**: how much better (below 0) or worse a row's boards placed than comparable boards, in placements. Rows rank on the delta plus its noise, so few games never top many.
 - **Thin**: a row that rests on under 100 copies. It comes after the ranked rows, dimmed.
