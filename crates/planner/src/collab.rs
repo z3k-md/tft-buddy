@@ -52,7 +52,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use buddy_link::name_key;
+use crate::names::name_key;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::Catalog;

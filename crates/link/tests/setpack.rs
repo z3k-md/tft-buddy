@@ -26,14 +26,3 @@ fn the_servers_sample_loses_nothing() {
     let text = fixture("contract/setpack.sample.json");
     assert_eq!(lost_in::<SetPack>(&text), Vec::<String>::new());
 }
-
-#[test]
-fn name_keys_ignore_case_spaces_and_punctuation() {
-    assert_eq!(name_key("Kai'Sa"), name_key("kaisa"));
-    assert_eq!(name_key("K/DA Akali"), name_key("kda akali"));
-    assert_eq!(
-        name_key("Tear Of The Goddess"),
-        name_key("Tear-of-the-Goddess")
-    );
-    assert_eq!(name_key(" - "), "");
-}

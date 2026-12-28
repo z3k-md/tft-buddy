@@ -101,13 +101,3 @@ impl Payload for SetPack {
         self.schema
     }
 }
-
-/// A name folded for matching: lowercase letters and digits only, so "Tear Of The Goddess",
-/// "tear of the goddess" and "Tear-of-the-Goddess" agree, as do "K/DA Akali" and "KDA Akali",
-/// and "Kai'Sa" and "Kaisa". Two names that fold the same are the same name.
-pub fn name_key(name: &str) -> String {
-    name.chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}

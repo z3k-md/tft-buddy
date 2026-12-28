@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use buddy_link::name_key;
+use crate::names::name_key;
 
 use crate::catalog::Catalog;
 use crate::shop::SlotKind;

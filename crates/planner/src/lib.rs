@@ -31,6 +31,7 @@ mod board;
 pub mod catalog;
 pub mod collab;
 pub mod edit;
+mod names;
 pub mod plan;
 pub mod shop;
 pub mod shop_names;
