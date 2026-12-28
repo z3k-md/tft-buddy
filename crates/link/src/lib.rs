@@ -17,6 +17,7 @@
 //! Portable: builds and tests on Linux. Nothing here reads the game or knows about Tauri.
 
 pub mod boards;
+mod builds;
 mod cache;
 pub mod client;
 pub mod comp;
@@ -27,6 +28,7 @@ pub mod setpack;
 pub mod stats;
 
 pub use boards::{BoardStore, Boards};
+pub use builds::Builds;
 pub use cache::{Cache, Cached};
 pub use client::{Client, DEFAULT_SERVER_URL, LinkError};
 pub use comp::{CompAsk, CompView, EmblemSplit, Swap};

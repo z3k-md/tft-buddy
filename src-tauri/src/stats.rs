@@ -12,9 +12,9 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use buddy_link::stats::{Builds, StatsComp, StatsEmblem};
+use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
-    BoardStore, Boards, Cache, Cached, Client, CompAsk, CompView, EmblemSplit, Exploration,
+    BoardStore, Boards, Builds, Cache, Cached, Client, CompAsk, CompView, EmblemSplit, Exploration,
     ExplorerFiles, Holding, LinkError, Recipe, StatsPack,
 };
 use buddy_planner::Catalog;
@@ -344,7 +344,7 @@ impl Stats {
 
     pub fn builds(&self, unit_id: &str, holding: &[String]) -> Option<Builds> {
         let current = lock(&self.inner).current.clone()?;
-        Some(buddy_link::stats::builds(&current.pack, unit_id, holding))
+        Some(Builds::of(&current.pack, unit_id, holding))
     }
 }
 

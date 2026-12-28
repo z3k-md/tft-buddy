@@ -2,7 +2,6 @@
 
 mod common;
 
-use buddy_link::stats::builds;
 use buddy_link::*;
 use common::*;
 
@@ -46,7 +45,7 @@ fn the_builds_fixture_is_what_builds_answers() {
         .iter()
         .map(|(unit, held)| {
             let held: Vec<String> = held.iter().map(|s| s.to_string()).collect();
-            serde_json::to_value(builds(&p, unit, &held)).unwrap()
+            serde_json::to_value(Builds::of(&p, unit, &held)).unwrap()
         })
         .collect();
     kept("stats_builds.json", &now);
