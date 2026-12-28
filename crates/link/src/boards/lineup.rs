@@ -11,8 +11,8 @@ const MIN_LINEUP: u32 = 3;
 const LEVELS: Range<u8> = 8..11;
 
 impl Boards {
-    /// The whole board played most among `boards`, the higher level on a tie. Boards with two of a
-    /// unit are left out: the planner can't field them.
+    /// The whole board played most among `boards`, the higher level on a tie. A lineup lists each unit
+    /// once, so boards with two of one are left out.
     pub(super) fn top_lineup(&self, boards: &[BoardNo]) -> Option<StatsLineup> {
         let mut counts: HashMap<(u8, Units), u32> = HashMap::new();
         for &b in boards {
@@ -47,7 +47,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_lineup_is_the_late_board_played_most_that_the_planner_can_field() {
+    fn the_lineup_is_the_late_board_played_most_with_each_unit_once() {
         let mut sample = Sample::default();
         let mut add = |n, level, units: &[&str]| {
             let units: Vec<(&str, &[&str])> = units.iter().map(|&u| (u, &[][..])).collect();
