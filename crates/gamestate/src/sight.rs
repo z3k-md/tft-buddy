@@ -34,6 +34,9 @@ const ABOVE: usize = 17;
 /// The sides of a [`portrait`].
 pub const PORTRAIT: u32 = (SIDE + 2 * EDGE) as u32;
 
+/// How far apart black and white are to the network.
+const CONTRAST: f32 = 4.0;
+
 /// How sure sight must be for a name, from one look and from [`ENOUGH`] or more: how near the
 /// champion's direction the picture points, as a cosine, and how much nearer than to the next one's,
 /// added up.
@@ -306,19 +309,7 @@ impl Sight {
 
     /// The same from the unit's saved [`portrait`].
     pub fn look_at(&self, portrait: &RgbImage) -> Look {
-        let inside = image::imageops::crop_imm(
-            portrait,
-            EDGE as u32,
-            ABOVE as u32,
-            SIDE as u32,
-            SIDE as u32,
-        );
-        let bytes = inside.to_image().into_raw();
-        let picture: Vec<f32> = bytes
-            .iter()
-            .map(|v| scaled(f32::from(*v) / 255.0))
-            .collect();
-        self.judge(&run(self, &picture))
+        self.judge(&run(self, &inside(portrait)))
     }
 
     fn judge(&self, v: &[f32]) -> Look {
@@ -395,6 +386,94 @@ impl Sight {
         }
         out
     }
+}
+
+/// The last look at each unit that named it by itself. One that still looks the same where it stood
+/// needs no other for a while: the network is most of what a board costs to read.
+#[derive(Default)]
+pub struct Glances(Vec<Glance>);
+
+struct Glance {
+    bar: Px,
+    coarse: Vec<f32>,
+    look: Look,
+    t_ms: u64,
+    /// Whether the board being read has its unit.
+    there: bool,
+}
+
+/// How long a look does for a unit that hasn't changed, ms.
+const LASTS_MS: u64 = 3_000;
+/// How far a picture may be from the one looked at, each a mean over [`COARSE`] cells a side, of
+/// 255. A second apart, six in ten pictures of a unit left standing are nearer, and of 126 put where
+/// another had stood none came nearer than 5.
+const SAME: f32 = 4.0;
+const COARSE: usize = 10;
+
+impl Glances {
+    /// Looks at the unit whose bar is at `bar` in a cut captured at `t_ms`, through a picture
+    /// `times` its usual size ([`Sight::look_wider`]).
+    pub fn look(&mut self, cut: &Cut, bar: Px, times: f32) -> Look {
+        let look = self.look_in(&picture(cut, bar, times), bar, cut.meta.t_ms);
+        Look {
+            giant: times > 1.0,
+            ..look
+        }
+    }
+
+    /// The same from the unit's saved [`portrait`].
+    pub fn look_at(&mut self, portrait: &RgbImage, bar: Px, t_ms: u64) -> Look {
+        self.look_in(&inside(portrait), bar, t_ms)
+    }
+
+    /// Forgets the units the board just read hadn't got. Call it after each.
+    pub fn end_board(&mut self) {
+        self.0.retain_mut(|g| std::mem::take(&mut g.there));
+    }
+
+    fn look_in(&mut self, picture: &[f32], bar: Px, t_ms: u64) -> Look {
+        let coarse = coarse(picture);
+        let last = self.0.iter_mut().find(|g| g.bar == bar);
+        if let Some(g) = last
+            && t_ms.saturating_sub(g.t_ms) < LASTS_MS
+            && apart(&g.coarse, &coarse) < SAME
+        {
+            g.there = true;
+            buddy_perf::count("sight.same", "");
+            return g.look.clone();
+        }
+        let sight = Sight::shared();
+        let look = sight.judge(&run(sight, picture));
+        self.0.retain(|g| g.bar != bar);
+        if look.champion().is_some() {
+            self.0.push(Glance {
+                bar,
+                coarse,
+                look: look.clone(),
+                t_ms,
+                there: true,
+            });
+        }
+        look
+    }
+}
+
+/// The means of a picture's colours over [`COARSE`] cells a side.
+fn coarse(picture: &[f32]) -> Vec<f32> {
+    let across = SIDE / COARSE;
+    let mut sums = vec![0.0; across * across * 3];
+    for (i, colour) in picture.as_chunks::<3>().0.iter().enumerate() {
+        let at = i / SIDE / COARSE * across + i % SIDE / COARSE;
+        add(&mut sums[at * 3..at * 3 + 3], colour);
+    }
+    let cells = (COARSE * COARSE) as f32;
+    sums.iter().map(|sum| sum / cells).collect()
+}
+
+/// How far apart two coarse pictures are on average, of 255.
+fn apart(a: &[f32], b: &[f32]) -> f32 {
+    let sum: f32 = a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum();
+    sum / a.len() as f32 / CONTRAST * 255.0
 }
 
 wide! {
@@ -626,7 +705,18 @@ fn picture(cut: &Cut, bar: Px, times: f32) -> Vec<f32> {
 
 /// A cell's colour as the network takes it, from one between 0 and 1.
 fn scaled(v: f32) -> f32 {
-    (v - 0.5) * 4.0
+    (v - 0.5) * CONTRAST
+}
+
+/// The picture the network takes, out of a saved [`portrait`].
+fn inside(portrait: &RgbImage) -> Vec<f32> {
+    let side = SIDE as u32;
+    let inside = image::imageops::crop_imm(portrait, EDGE as u32, ABOVE as u32, side, side);
+    let bytes = inside.to_image().into_raw();
+    bytes
+        .iter()
+        .map(|v| scaled(f32::from(*v) / 255.0))
+        .collect()
 }
 
 /// The same picture with [`EDGE`] more cells on every side, to train on: more above, fewer below.
@@ -802,6 +892,39 @@ mod tests {
             assert_eq!(sight.settle(&near, 60.0), None);
             assert!(!sight.unsettled(&near, 1.0));
         }
+    }
+
+    #[test]
+    fn a_unit_left_standing_keeps_its_last_look_for_a_while() {
+        let grey = |v: f32| vec![scaled(v); SIDE * SIDE * 3];
+        let (bar, elsewhere) = (
+            Px::default(),
+            Px {
+                x: 9,
+                ..Px::default()
+            },
+        );
+        let named = Look {
+            sign: Sign::along(0),
+            near: Vec::new(),
+            says: Says::Champion("DA_Jinx19".into()),
+            giant: false,
+        };
+        // Whether a look at `t_ms` is still the one from 1,000 ms.
+        let kept = |v: f32, bar: Px, t_ms: u64| {
+            let mut glances = Glances(vec![Glance {
+                bar: Px::default(),
+                coarse: coarse(&grey(0.5)),
+                look: named.clone(),
+                t_ms: 1_000,
+                there: false,
+            }]);
+            glances.look_in(&grey(v), bar, t_ms) == named
+        };
+        assert!(kept(0.51, bar, 1_300));
+        assert!(!kept(0.55, bar, 1_300), "it changed");
+        assert!(!kept(0.5, elsewhere, 1_300), "it moved");
+        assert!(!kept(0.5, bar, 1_000 + LASTS_MS), "it was long ago");
     }
 
     #[test]

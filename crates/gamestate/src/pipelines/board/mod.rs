@@ -63,7 +63,7 @@ use crate::layout::Px;
 use crate::pipeline::Pipeline;
 use crate::pixel::luma;
 use crate::rules::LAST_ROUND;
-use crate::sight::Sight;
+use crate::sight::{Glances, Sight};
 use crate::state::{BoardRead, BoardUnit, GameState, Place, Reading, RoundSeen, Spot, Stage};
 use bars::{BarColor, BarFill, FillFinder};
 
@@ -358,6 +358,7 @@ pub struct BoardPipeline {
     /// When the player's units were first seen this match, Unix ms.
     units_since: Option<u64>,
     finder: FillFinder,
+    glances: Glances,
 }
 
 impl BoardPipeline {
@@ -409,7 +410,7 @@ impl BoardPipeline {
         self.last.clone_from(&observed.units);
         self.last.extend_from_slice(&hidden);
         self.last_size = (cut.meta.frame_width, cut.meta.frame_height);
-        let mut board = observed.board(cut);
+        let mut board = observed.board(cut, &mut self.glances);
         board.units.extend(hidden);
         in_order(&mut board.units);
         (Some(board), phase)
@@ -505,14 +506,15 @@ struct Observed {
 
 impl Observed {
     /// The board read, once the cut is known to show one: only now is each unit looked at.
-    fn board(mut self, cut: &Cut) -> BoardRead {
+    fn board(mut self, cut: &Cut, glances: &mut Glances) -> BoardRead {
         let _span = buddy_perf::span("board.sight");
         for unit in &mut self.units {
             let tall = self.tall.filter(|(bar, _)| *bar == unit.bar);
-            let look = Sight::shared().look_wider(cut, unit.bar, tall.map_or(1.0, |(_, t)| t));
+            let look = glances.look(cut, unit.bar, tall.map_or(1.0, |(_, t)| t));
             unit.unit_id = look.champion().map(str::to_owned);
             unit.look = Some(look);
         }
+        glances.end_board();
         BoardRead {
             t_ms: cut.meta.t_ms,
             enemies: self.evidence.enemies,
@@ -613,7 +615,7 @@ fn in_order(units: &mut [BoardUnit]) {
 pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
     let observed = observe(cut, &mut FillFinder::default());
     match classify(&observed.evidence, round) {
-        Phase::Planning => Ok(observed.board(cut)),
+        Phase::Planning => Ok(observed.board(cut, &mut Glances::default())),
         phase => Err(phase),
     }
 }
@@ -621,7 +623,8 @@ pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
 /// The player's units in a cut, whatever else it shows: for taking pictures of units, where the reader
 /// itself would leave the board alone.
 pub fn units_in(cut: &Cut) -> Vec<BoardUnit> {
-    observe(cut, &mut FillFinder::default()).board(cut).units
+    let observed = observe(cut, &mut FillFinder::default());
+    observed.board(cut, &mut Glances::default()).units
 }
 
 /// Whether a fill can be a unit's bar: another player's always (the bar finder checks them

@@ -20,7 +20,7 @@ use crate::ingress::Ingress;
 use crate::matches::{MatchWatch, NewMatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
-use crate::sight::{self, PORTRAIT, Sight};
+use crate::sight::{self, Glances, PORTRAIT};
 use crate::state::{BoardRead, GameState, Reading};
 
 /// The regions read, in the order they are: the board comes last, as it's named by what the others
@@ -99,11 +99,12 @@ impl Moment {
         lines: L,
         mut pictures: P,
     ) -> impl Iterator<Item = Result<Moment, String>> {
+        let mut glances = Glances::default();
         lines.lines().map(move |line| {
             let line = line.map_err(|e| e.to_string())?;
             let mut moment: Moment = serde_json::from_str(&line).map_err(|e| e.to_string())?;
             for read in &mut moment.reads {
-                read.restore(&mut pictures)?;
+                read.restore(&mut pictures, moment.t_ms, &mut glances)?;
             }
             Ok(moment)
         })
@@ -137,7 +138,12 @@ impl Read {
     }
 
     /// Puts back what a saved reading leaves out.
-    fn restore(&mut self, pictures: &mut impl std::io::Read) -> Result<(), String> {
+    fn restore(
+        &mut self,
+        pictures: &mut impl std::io::Read,
+        t_ms: u64,
+        glances: &mut Glances,
+    ) -> Result<(), String> {
         match &mut self.reading {
             Reading::Board { board: Some(b), .. } => {
                 for (unit, looked) in b.units.iter_mut().zip(&self.looked) {
@@ -149,7 +155,8 @@ impl Read {
                     } else {
                         None
                     };
-                    unit.look = portrait.as_ref().map(|p| Sight::shared().look_at(p));
+                    let look = |p| glances.look_at(p, unit.bar, t_ms);
+                    unit.look = portrait.as_ref().map(look);
                     unit.unit_id = unit
                         .look
                         .as_ref()
@@ -157,6 +164,7 @@ impl Read {
                         .map(str::to_owned);
                     self.portraits.push(portrait);
                 }
+                glances.end_board();
             }
             Reading::Shop { shop: Some(slots) } => {
                 for (slot, (unread, changed)) in slots.iter_mut().zip(&self.cards) {
@@ -320,6 +328,7 @@ mod tests {
     use super::*;
     use crate::layout::Px;
     use crate::pipelines::board::{Phase, RoundKind};
+    use crate::sight::Sight;
     use crate::state::{BoardUnit, ShopSlot, Spot};
 
     #[test]
