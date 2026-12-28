@@ -62,7 +62,7 @@ export function useSearch(opts: SearchOptions) {
     pinned.value ? (index.value?.trait(pinned.value) ?? null) : null
   );
   const cursor = ref(0);
-  /** The cursor was moved (arrows, hover, a click) since the query last changed. */
+  /** The cursor was moved (arrows, hover, a click) since the query or the pin last changed. */
   const cursorMoved = ref(false);
 
   const results = computed<Results>(() => {
@@ -76,9 +76,11 @@ export function useSearch(opts: SearchOptions) {
     let found = r.hits.map((h) => h.unit);
     if (pin) found = found.filter((u) => u.traits.includes(pin.id));
     const blank = !query.value.trim();
+    // A pinned trait can leave one of them, and then there is nothing to pick between.
+    const alike = found.filter((u) => u.base_name === r.variants).length;
+    const variants = alike > 1 ? r.variants : null;
     let note: string | null = null;
-    if (r.variants && !cursorMoved.value)
-      note = `${r.hits.filter((h) => h.unit.base_name === r.variants).length} ${r.variants}s · ↑/↓ to pick one`;
+    if (variants && !cursorMoved.value) note = `${alike} ${variants}s · ↑/↓ to pick one`;
     else if (pin)
       note = `${pin.name} · ${found.length} ${plural(found.length, 'unit')} · Esc clears`;
     else if (r.traits.length === 1) {
@@ -93,7 +95,7 @@ export function useSearch(opts: SearchOptions) {
       mode: blank && !pin ? 'roster' : 'units',
       units: found,
       note,
-      variants: r.variants,
+      variants,
     };
   });
 
@@ -108,11 +110,10 @@ export function useSearch(opts: SearchOptions) {
     };
   });
 
-  watch(query, () => {
+  watch([query, pinned], () => {
     cursor.value = 0;
     cursorMoved.value = false;
   });
-  watch(pinned, () => (cursor.value = 0));
   // Another plan starts with nothing pinned.
   watch(opts.activeId, () => (pinned.value = null));
 

@@ -87,6 +87,17 @@ describe('useSearch', () => {
     expect(s.cursorMoved.value).toBe(false);
   });
 
+  test('with a trait pinned that one Akali has, she is the one Enter adds', async () => {
+    const { s, added, notes, type } = setup();
+    s.pinned.value = index.traits.find((t) => t.name === 'K/DA')!.id;
+    await type('akali');
+    expect(s.results.value.units.map((u) => u.name)).toEqual(['K/DA Akali']);
+    expect(s.results.value.note).toBe('K/DA · 1 unit · Esc clears');
+    s.commit();
+    expect(added).toEqual(['DA_AkaliKDA19']);
+    expect(notes).toEqual([]);
+  });
+
   test('Enter on "akali" picks neither Akali; after ↓ it adds the one picked', async () => {
     const { s, added, notes, type } = setup();
     await type('akali');
