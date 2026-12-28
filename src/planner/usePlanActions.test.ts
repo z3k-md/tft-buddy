@@ -92,13 +92,13 @@ describe('usePlanActions', () => {
     expect(planner.state.value!.saved).toHaveLength(before + 1);
   });
 
-  test('Clear pressed while a snapshot is read empties My board, not the plan before it', async () => {
+  test('Clear pressed while a snapshot is read empties the board it brings, not the saved plan', async () => {
     const { planner, actions, ids } = await setup();
     const { active } = planner.state.value!;
     void actions.takeSnapshot();
     void actions.edit({ kind: 'clear' });
     await settled();
-    expect(planner.state.value!.active.name).toBe('My board');
+    expect(planner.state.value!.active.id).not.toBe(active.id);
     expect(ids()).toEqual([]);
     await actions.loadPlan(active.id);
     expect(ids()).toEqual(active.units.map((u) => u.unit_id));

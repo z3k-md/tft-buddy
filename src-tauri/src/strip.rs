@@ -1,4 +1,4 @@
-//! The plan strip's window: the followed plan as a checklist over the
+//! The plan strip's window: the active plan as a checklist over the
 //! game (`buddy_planner::strip`, src/strip/).
 //!
 //! It's a window of its own, since the overlay lets every click through to the game: a press

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // The plan strip: the followed plan as a checklist over the game. A champion on the board or bench is in colour with its best copy's stars;
+  // The plan strip: the active plan as a checklist over the game. A champion on the board or bench is in colour with its best copy's stars;
   // one the player lacks is dark. Rust works out who is held (crates/planner/src/strip.rs), and
   // sends an empty strip while the planner is open or no match is on.
   //

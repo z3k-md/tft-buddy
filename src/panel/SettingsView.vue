@@ -114,7 +114,7 @@
           />
           <SettingChord
             class="item"
-            label="My board shortcut"
+            label="Snapshot shortcut"
             :chord="settings.board_hotkey"
             :problem="status?.board_hotkey_problem ?? null"
             :save="(chord) => change((s) => (s.board_hotkey = chord))"

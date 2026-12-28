@@ -26,13 +26,12 @@ describe('keyAction', () => {
       expect(press('ctrl+k', at)).toBe('comps');
       expect(press('cmd+K', at)).toBe('comps');
       expect(press('ctrl+e', at)).toBe('explorer');
-      expect(press('ctrl+s', at)).toBe('snapshot');
       expect(press('ctrl+shift+S', at)).toBe('saveAs');
     }
   });
 
-  test('a held key opens, snapshots and adds once', () => {
-    for (const chord of ['ctrl+k', 'ctrl+e', 'ctrl+s', 'Enter', 'shift+Enter'])
+  test('a held key opens and adds once', () => {
+    for (const chord of ['ctrl+k', 'ctrl+e', 'Enter', 'shift+Enter'])
       expect(press(chord, searching, true)).toBe('nothing');
     expect(press('ArrowDown', searching, true)).toBe('down');
   });

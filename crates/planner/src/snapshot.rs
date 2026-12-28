@@ -1,15 +1,10 @@
-//! Snapshot: the board the player has in the game, copied into the plan [`BOARD_PLAN`]
+//! Snapshot: the board the player has in the game, taking over the active plan
 //! ([`crate::PlanStore::snapshot`]). It works from the last board seen this match, so in a fight
 //! it copies the board the last planning phase ended on.
 
 use serde::{Deserialize, Serialize};
 
 use crate::plan::{Hex, PlanState};
-
-/// The plan a snapshot goes into: made the first time, replaced after. It's only looked at: the shop
-/// marks stay on the plan followed until [`crate::PlanEdit::Follow`]. One the player saved or
-/// follows is theirs, and the next snapshot makes a new one.
-pub const BOARD_PLAN: &str = "My board";
 
 /// A unit on the player's board, bench left out.
 #[derive(Debug, Clone, PartialEq, Eq)]

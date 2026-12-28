@@ -11,9 +11,9 @@
 //!   shown when it is. So is the **strip** (`strip.rs`), the plan as a checklist,
 //!   which can be dragged as the button can.
 //! - **panel**: the planner over the game. Created hidden at start so opening it is only a
-//!   show and a focus. It opens on the plan, or by its own chord on the player's board in the game;
-//!   the plan is back once it closes. It takes the keyboard while open; `Esc`, the plan's chord, or
-//!   a click on the game closes it, and closing gives TFT the keyboard back (`SetForegroundWindow`:
+//!   show and a focus. A chord opens it on the plan as it is, another with the player's board in
+//!   the game copied in. It takes the keyboard while open; `Esc`, either chord, or a click on the
+//!   game closes it, and closing gives TFT the keyboard back (`SetForegroundWindow`:
 //!   window management, never input). Dragged by its header, its spot is remembered as the
 //!   button's is; a double-click on the header puts it back over the board.
 //!
@@ -35,7 +35,6 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use crate::hotkey::{Hotkey, Opens};
 use crate::locks::lock;
 use crate::native_window::{self, Placed, Rect};
-use crate::planner::Planner;
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
 
@@ -129,34 +128,21 @@ pub fn game_rect(shared: &Shared) -> Option<ClientRect> {
         .map(|g| g.client)
 }
 
-/// Opens the panel on the plan, or closes it when the plan is up.
 pub fn toggle_panel(app: &AppHandle) {
-    let on_board = planner(app).is_some_and(|p| p.on_board());
-    if panel_open() && !on_board {
-        return close_panel(app, true);
-    }
-    open_panel(app);
-    show_plan(app);
-}
-
-/// Opens the panel on the player's own board, or takes it anew when that's up. The planner page
-/// takes the snapshot, and says how it went.
-pub fn show_board(app: &AppHandle) {
-    if !panel_open() {
+    if panel_open() {
+        close_panel(app, true);
+    } else {
         open_panel(app);
     }
-    let _ = app.emit_to(PANEL, events::SNAPSHOT, ());
 }
 
-/// Has the panel show the plan again, on a thread of its own as that's written to disk.
-fn show_plan(app: &AppHandle) {
-    if let Some(planner) = planner(app) {
-        tauri::async_runtime::spawn_blocking(move || planner.show_followed());
+/// As [`toggle_panel`], opening with the player's board in the game. The planner page takes the
+/// snapshot, and says how it went.
+pub fn toggle_board(app: &AppHandle) {
+    toggle_panel(app);
+    if panel_open() {
+        let _ = app.emit_to(PANEL, events::SNAPSHOT, ());
     }
-}
-
-fn planner(app: &AppHandle) -> Option<Arc<Planner>> {
-    app.try_state::<Arc<Planner>>().map(|p| p.inner().clone())
 }
 
 /// Shows the panel with the keyboard, over the game or, without one, on the desk.
@@ -295,7 +281,6 @@ pub fn close_panel(app: &AppHandle, refocus: bool) {
     if let Some(window) = app.get_webview_window(PANEL) {
         let _ = window.hide();
     }
-    show_plan(app);
     if refocus && let Some(game) = shared(app).and_then(|s| s.window()) {
         native_window::focus(&game);
     }
@@ -447,7 +432,7 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 save_spots(&shared);
 
                 // A new game process is a new match, read or no read.
-                if let Some(planner) = planner(&app) {
+                if let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
                     planner.note_game(shared.game().map(|g| g.pid));
                 }
 

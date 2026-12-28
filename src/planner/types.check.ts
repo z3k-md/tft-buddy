@@ -127,7 +127,6 @@ const teamCodeExport = tagged({
 const planState = object({
   revision: uint,
   active: plan,
-  followed_id: str,
   saved: array(planSummary),
   dirty: bool,
   error: nullable(str),
@@ -147,7 +146,6 @@ const planEdit = tagged({
   new: { name: nullable(str) },
   save_as: { name: str },
   load: { plan_id: str },
-  follow: {},
   rename: { plan_id: str, name: str },
   delete: { plan_id: str },
   import: { code: str, name: nullable(str) },

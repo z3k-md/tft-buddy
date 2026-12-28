@@ -11,7 +11,7 @@ How the planner and the highlights behave. The code is `src/planner` and `crates
 
 ## Opening it
 
-The gold hex or `Ctrl+H` opens it on your plan, and `Ctrl+S` on your board in the game. `Esc`, `Ctrl+H` or a click on the game closes it and gives TFT the keyboard back. With TFT closed, it opens from the tray. Both shortcuts can be changed in Settings.
+The gold hex or `Ctrl+H` opens it, and `Ctrl+S` opens it with your board in the game copied in. `Esc`, either shortcut or a click on the game closes it and gives TFT the keyboard back. With TFT closed, it opens from the tray. Both shortcuts can be changed in Settings.
 
 The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take the keyboard from TFT.
 
@@ -33,15 +33,10 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 - Summons appear by themselves when their trait reaches its count, and never count as units.
 - Baron takes two team slots.
 
-## Your board
-
-- `Ctrl+S` copies your board in the game into **My board**. Press it again for a new copy; undo brings back the one before.
-- The highlights stay on your plan. **Make it the plan** moves them to the board.
-- `Ctrl+H` goes back to the plan, and so does closing the planner.
-
 ## Plans
 
-- One plan decides the highlights: the last one you opened or made.
+- One plan is active, and it decides the highlights.
+- **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. A saved plan is left as it is, and the board goes into a new one.
 - `Ctrl+Shift+S` saves a copy.
 - Naming a plan saves it. The others last until the match is over.
 - Each match starts on an empty board. A comp built in the queue is kept for it.

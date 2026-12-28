@@ -180,7 +180,6 @@
     nothing: () => undefined,
     comps: () => toggle('comps'),
     explorer: () => toggle('explorer'),
-    snapshot: () => void takeSnapshot(),
     saveAs: askName,
     undo: actions.undo,
     up: () => list.value?.move(-1),

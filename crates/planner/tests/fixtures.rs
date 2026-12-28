@@ -221,14 +221,13 @@ fn every_edit_appears() {
             PlanEdit::New { .. } => "new",
             PlanEdit::SaveAs { .. } => "save_as",
             PlanEdit::Load { .. } => "load",
-            PlanEdit::Follow => "follow",
             PlanEdit::Rename { .. } => "rename",
             PlanEdit::Delete { .. } => "delete",
             PlanEdit::Import { .. } => "import",
             PlanEdit::AddComp { .. } => "add_comp",
         })
         .collect();
-    assert_eq!(kinds.len(), 16);
+    assert_eq!(kinds.len(), 15);
 }
 
 #[test]

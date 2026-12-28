@@ -166,13 +166,13 @@ describe('usePlanner and Collab', () => {
 });
 
 describe('snapshot', () => {
-  test('lands in turn with the edits, as the plan "My board", and undoes in one step', async () => {
+  test('takes the plan over in turn with the edits, and undoes in one step', async () => {
     const { p, errors, first } = await setup();
     const played = p.send({ kind: 'add', unit_id: first.active.units[0].unit_id, hex: null });
     const out = await p.snapshot();
     expect(await played).not.toBeNull();
     expect(errors).toEqual([]);
-    expect(out!.state.active.name).toBe('My board');
+    expect(out!.state.active.name).toBe('New board');
     expect(out!.added).toBe(p.state.value!.active.units.length);
     await p.send({ kind: 'undo' });
     expect(p.state.value!.active.units).toEqual([]);

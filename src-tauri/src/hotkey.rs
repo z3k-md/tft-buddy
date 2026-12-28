@@ -1,4 +1,4 @@
-//! The planner's chords, one for the plan and one for the player's own board: registered only while
+//! The planner's chords, one to open it and one to open it with a snapshot: registered only while
 //! TFT or the panel is in front (a registered chord takes its keys from every app), released while
 //! Settings records a new one, and retried when another app held it. A failure that persists shows
 //! in Settings (`Status::hotkey_problem` and `Status::board_hotkey_problem`).
@@ -22,10 +22,12 @@ pub fn planner_chord_recording(on: bool) {
     RECORDING.store(on, Ordering::SeqCst);
 }
 
-/// What a chord opens the panel on.
+/// What a chord opens the panel on. Either closes it when it's open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opens {
+    /// The plan as it is.
     Plan,
+    /// The player's board in the game, taking the plan over.
     Board,
 }
 
@@ -102,7 +104,7 @@ impl Hotkey {
         let handle = app.clone();
         let pressed = match self.opens {
             Opens::Plan => crate::windows::toggle_panel,
-            Opens::Board => crate::windows::show_board,
+            Opens::Board => crate::windows::toggle_board,
         };
         match app
             .global_shortcut()

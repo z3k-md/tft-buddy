@@ -29,7 +29,6 @@
     ...mock,
     close: async () => {
       panelOpen.value = false;
-      await mock.close();
     },
     onOpened: async (cb) => {
       opened.add(cb);

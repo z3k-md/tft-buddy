@@ -44,7 +44,7 @@ export interface PlannerBridge {
   close(): Promise<void>;
   onState(cb: (s: PlanState) => void): Promise<() => void>;
   onOpened(cb: () => void): Promise<() => void>;
-  /** Called when the board chord is pressed. */
+  /** Called when the board chord opens the panel. */
   onSnapshot(cb: () => void): Promise<() => void>;
   /** The game's tooltip text for the catalog's set; null when there is none. */
   gamedata(): Promise<GameData | null>;
@@ -62,7 +62,8 @@ export interface PlannerBridge {
   /** The board Snapshot would copy. */
   board(): Promise<BoardSeen>;
   onBoard(cb: (b: BoardSeen) => void): Promise<() => void>;
-  /** Copies it into the plan "My board" and makes that active. Rejects with an EditError. */
+  /** Copies it over the active plan, or into a new one when that's saved. Rejects with an
+   * EditError. */
   snapshot(): Promise<SnapshotOutcome>;
   /** The stats pack's status, comps and emblems (src-tauri/src/stats.rs). */
   stats(): Promise<StatsOverview>;

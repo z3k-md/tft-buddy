@@ -14,8 +14,6 @@ export interface PlanView extends Plan {
   teamSize: number;
   /** Its active traits, unique ones left out. */
   activeTraits: number;
-  /** The plan the highlights are on, by name, when it isn't this one. */
-  followed: string | null;
   canUndo: boolean;
   hasCode: boolean;
 }
@@ -30,7 +28,6 @@ export function viewPlan(index: CatalogIndex, state: PlanState, text: GameText |
   );
   const copies = new Map<string, number>();
   for (const { unit_id } of active.units) copies.set(unit_id, (copies.get(unit_id) ?? 0) + 1);
-  const followed = state.saved.find((p) => p.id === state.followed_id);
   return {
     ...active,
     tallies,
@@ -38,7 +35,6 @@ export function viewPlan(index: CatalogIndex, state: PlanState, text: GameText |
     copies,
     teamSize: active.units.reduce((n, u) => n + index.slots(u.unit_id), 0),
     activeTraits: activeTraits(tallies),
-    followed: followed && followed.id !== active.id ? followed.name : null,
     canUndo: state.can_undo,
     hasCode: state.team_code.kind === 'ok',
   };

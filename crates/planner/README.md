@@ -46,7 +46,7 @@ if let Some(fresh) = matcher.accept(&wanted, &frame, now_ms) {
 - **Marks:** `ShopMatcher::accept` returns `None` for a frame that isn't newer than the last
   accepted `(epoch, seq)`; otherwise the marks that frame's read supports. `MarkHold` keeps a
   mark through shaky reads for up to `HOLD_MS` (600 ms), and drops it on a reroll, a closed
-  shop, a confident read of another unit, or a new `Wanted`. `Wanted` is the followed plan's
+  shop, a confident read of another unit, or a new `Wanted`. `Wanted` is the active plan's
   champions (`shop`).
 - **Team codes:** `PlanEdit::Import` takes pasted text; `PlanState::team_code` is the active
   plan's code, always current. `team_code::{decode, encode, import, export}` are the pure

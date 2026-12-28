@@ -56,7 +56,7 @@ export const EVENTS = {
   strip: 'planner://strip',
   /** Nothing, to the panel each time it opens: focus and select the search box. */
   opened: 'planner://opened',
-  /** Nothing, to the panel when the board chord is pressed: take a snapshot. */
+  /** Nothing, to the panel when the board chord opens it: take a snapshot. */
   snapshot: 'planner://snapshot',
 } as const;
 
@@ -262,9 +262,6 @@ export interface PlanState {
   /** +1 per applied edit only; planner_edit refuses a stale expected_revision. */
   revision: number;
   active: Plan;
-  /** The plan the highlights and the strip follow: the active one, but while the player looks at a
-   * snapshot of their own board. */
-  followed_id: string;
   /** Every stored plan, the active one and the unsaved ones included, in list order. Never empty. */
   saved: PlanSummary[];
   /** Some change isn't on disk yet. */
@@ -302,8 +299,6 @@ export type PlanEdit =
   /** Copies the active plan to a new plan, which becomes active. */
   | { kind: 'save_as'; name: string }
   | { kind: 'load'; plan_id: string }
-  /** The active plan becomes the followed one. */
-  | { kind: 'follow' }
   | { kind: 'rename'; plan_id: string; name: string }
   | { kind: 'delete'; plan_id: string }
   /** `code`: the pasted text; the team code may sit anywhere in it. */
@@ -430,7 +425,7 @@ export interface BoardSeen {
   units: number;
 }
 
-/** What a snapshot did: the plan "My board" holds the player's board, and is active. */
+/** What a snapshot did: the active plan holds the player's board. */
 export interface SnapshotOutcome {
   state: PlanState;
   /** Champions put in the plan: at least one. */

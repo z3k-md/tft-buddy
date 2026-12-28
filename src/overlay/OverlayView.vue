@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // The overlay over the game: frames around the shop cards of the followed plan. The window takes
+  // The overlay over the game: frames around the shop cards of the active plan. The window takes
   // no clicks and never takes focus; Rust shows it over the game while TFT is in front and sends
   // `planner://marks` on each change and to refresh marks before they expire.
   import { onMounted, shallowRef } from 'vue';

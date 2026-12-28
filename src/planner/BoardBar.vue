@@ -1,6 +1,5 @@
 <script setup lang="ts">
-  // The board's own bar: the plan's name and what acts on the whole plan. On a snapshot it also says
-  // which plan the highlights are on, and moves them here.
+  // The board's own bar: the plan's name and what acts on the whole plan.
   import { computed, ref } from 'vue';
   import type { BoardSeen } from './types';
   import Glyph from './Glyph.vue';
@@ -43,7 +42,7 @@
       :name="plan.name"
       @end="rename"
     />
-    <div v-else class="board-name">
+    <template v-else>
       <span
         class="board-title"
         :title="`${plan.name} (double-click to ${plan.saved ? 'rename' : 'save'})`"
@@ -67,21 +66,13 @@
           <Glyph name="copy" />
         </button>
       </div>
-      <span v-if="plan.followed" class="highlights" :title="plan.followed"
-        >Highlights on <b>{{ plan.followed }}</b></span
-      >
-    </div>
+    </template>
     <div class="board-tools">
-      <button v-if="plan.followed" class="tool" @click="edit({ kind: 'follow' })">
-        <span>Make it the plan</span>
-      </button>
       <button
         v-if="board"
         class="tool"
         :disabled="!board.units || reading"
-        :title="
-          board.units ? `Show your board in the game (${CTRL}+S)` : 'No board seen yet this match'
-        "
+        :title="board.units ? 'Copy your board in the game' : 'No board seen yet this match'"
         @click="emit('snapshot')"
       >
         <Glyph name="snapshot" /><span>{{ reading ? 'Reading board…' : 'Snapshot' }}</span>
@@ -110,16 +101,6 @@
     min-width: 0;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--line);
-  }
-
-  .board-name {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 10px;
-    align-content: center;
-    align-items: center;
-    height: var(--ctl-lg);
-    min-width: 0;
   }
 
   /* The plan's name as the player wrote it, as Comps shows it too. */
@@ -185,21 +166,6 @@
   .board-title-input::selection {
     background: color-mix(in srgb, var(--accent) 45%, transparent);
     color: #fff;
-  }
-
-  /* Under the name, within the bar's height. */
-  .highlights {
-    grid-column: 1 / -1;
-    margin: -5px 0 -3px;
-    overflow: hidden;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .highlights b {
-    color: var(--text);
   }
 
   .board-tools {

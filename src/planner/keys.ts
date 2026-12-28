@@ -6,7 +6,6 @@ export type KeyAction =
   | 'nothing'
   | 'comps'
   | 'explorer'
-  | 'snapshot'
   | 'saveAs'
   | 'undo'
   | 'up'
@@ -39,7 +38,7 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | null {
     const key = e.key.toLowerCase();
     if (key === 'k') return once('comps');
     if (key === 'e' && at.canExplore) return once('explorer');
-    if (key === 's') return e.shiftKey ? 'saveAs' : once('snapshot');
+    if (key === 's') return e.shiftKey ? 'saveAs' : 'nothing';
     if (key === 'z' && at.view === 'board') return 'undo';
   }
   switch (e.key) {

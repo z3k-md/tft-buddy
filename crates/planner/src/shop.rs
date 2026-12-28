@@ -19,7 +19,7 @@
 //! 2. the frame is fresh: `now_ms <= t_ms + FRESH_MS`;
 //! 3. the slot isn't `changed`;
 //! 4. the slot is `resolved` or `ambiguous`, with `confidence >= MIN_CONFIDENCE`;
-//! 5. at least one of its `candidate_ids` is a champion the followed plan still wants
+//! 5. at least one of its `candidate_ids` is a champion the active plan still wants
 //!    ([`Wanted`]: every champion in it, less those the player ticked off this match).
 //!
 //! The mark is `ambiguous` when the slot is `ambiguous` and not every candidate is in the plan
@@ -186,7 +186,7 @@ impl ShopMarks {
     }
 }
 
-/// The champions whose shop cards are marked, for one plan revision: every champion in the followed
+/// The champions whose shop cards are marked, for one plan revision: every champion in the active
 /// plan, as the game's own planner highlights its picks, less those the player ticked off this
 /// match ([`Wanted::without`]). A plan has no star levels, so a champion stays marked until then
 /// however many copies the player holds. Built per shop frame; [`ShopMatcher`] and [`MarkHold`]
@@ -220,7 +220,7 @@ impl Wanted {
     }
 }
 
-/// The marks for one frame against the followed plan, by the rules in the [module docs](self).
+/// The marks for one frame against the active plan, by the rules in the [module docs](self).
 /// Pure: it doesn't check frame order; [`ShopMatcher`] does.
 pub fn match_shop(wanted: &Wanted, frame: &ShopFrame, now_ms: u64) -> ShopMarks {
     let marks = if live(frame, now_ms) {

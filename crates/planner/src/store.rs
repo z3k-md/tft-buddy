@@ -3,8 +3,7 @@
 //! # `plans.json`
 //!
 //! A [`PlansFile`]: the format version, the revision, the id counter, the active plan's id and
-//! every plan in list order. The one written as active is the followed one: that a snapshot was up
-//! isn't kept. An applied edit leaves the store dirty; the caller takes its
+//! every plan in list order. An applied edit leaves the store dirty; the caller takes its
 //! [`PendingWrite`], runs it off its lock and reports back with [`PlanStore::written`]. Writes
 //! land one at a time, never an older one over a newer. Each:
 //!
@@ -47,7 +46,7 @@ use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditRepo
 use crate::plan::{
     MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
-use crate::snapshot::{BOARD_PLAN, Copied, FieldedUnit};
+use crate::snapshot::{Copied, FieldedUnit};
 use crate::team_code;
 
 /// The plans file's name, in the app's data folder.
@@ -77,9 +76,7 @@ pub struct PlansFile {
     pub plans: Vec<Plan>,
 }
 
-/// The plans and everything that changes them. The highlights and the strip follow one of them, the
-/// *followed* plan; the *active* one is on screen, and is the same but while the player looks at
-/// their own board ([`PlanStore::snapshot`]). The Tauri shell holds one behind a mutex, calls
+/// The plans and everything that changes them. The Tauri shell holds one behind a mutex, calls
 /// [`PlanStore::edit`] for `planner_edit`, and sends [`PlanStore::state`] to the UI.
 #[derive(Debug)]
 pub struct PlanStore {
@@ -88,14 +85,10 @@ pub struct PlanStore {
     plans: Vec<Plan>,
     /// Index of the active plan in `plans`.
     active: usize,
-    /// Index of the followed plan: never the one the next snapshot goes into.
-    followed: usize,
     revision: u64,
     next_id: u64,
     /// The active plan's board before each undoable edit, newest last.
     undo: VecDeque<Board>,
-    /// The followed plan's, while another is active.
-    followed_undo: VecDeque<Board>,
     dirty: bool,
     /// The newest revision a write reported on ([`PlanStore::written`]).
     reported: u64,
@@ -247,11 +240,9 @@ impl PlanStore {
             path: plans_path,
             plans: Vec::new(),
             active: 0,
-            followed: 0,
             revision,
             next_id,
             undo: VecDeque::new(),
-            followed_undo: VecDeque::new(),
             dirty: false,
             reported: revision,
             on_disk: Arc::default(),
@@ -281,8 +272,9 @@ impl PlanStore {
             let plan = store.empty_plan(NEW_PLAN.to_owned(), now_ms);
             store.plans.push(plan);
         }
-        let active = active_id.and_then(|id| store.plans.iter().position(|p| p.id == id));
-        store.follow(active.unwrap_or(0));
+        store.active = active_id
+            .and_then(|id| store.plans.iter().position(|p| p.id == id))
+            .unwrap_or(0);
         store.drop_empty();
         let notes = [
             store.load_error.take(),
@@ -308,7 +300,6 @@ impl PlanStore {
         PlanState {
             revision: self.revision,
             active: active.clone(),
-            followed_id: self.followed().id.clone(),
             saved: self.plans.iter().map(summary).collect(),
             dirty: self.dirty,
             error: self.write_error.clone().or_else(|| self.load_error.clone()),
@@ -320,11 +311,6 @@ impl PlanStore {
     /// The active plan.
     pub fn active(&self) -> &Plan {
         &self.plans[self.active]
-    }
-
-    /// The plan the highlights and the strip follow.
-    pub fn followed(&self) -> &Plan {
-        &self.plans[self.followed]
     }
 
     /// Every plan, in list order.
@@ -364,40 +350,28 @@ impl PlanStore {
         })
     }
 
-    /// Makes the followed plan active again. Counts as an edit; returns whether another one was.
-    pub fn show_followed(&mut self) -> bool {
-        if self.active == self.followed {
-            return false;
-        }
-        self.show(self.followed);
-        self.drop_empty();
-        self.changed();
-        true
-    }
-
-    /// Makes a blank "New board" the plan, for a new match or game, and drops every plan the player
+    /// Makes a blank "New board" active, for a new match or game, and drops every plan the player
     /// didn't save ([`Plan::saved`]). Counts as an edit; returns whether anything changed (not when
     /// a blank board is already active and every other plan is saved).
     pub fn start_empty(&mut self, now_ms: u64) -> bool {
         let active = self.active();
         let blank = is_empty(active) && !active.saved && active.name == NEW_PLAN;
         // A board that was cleared can still come back with undo.
-        let fresh = blank && self.active == self.followed && self.undo.is_empty();
+        let fresh = blank && self.undo.is_empty();
         if fresh && self.plans.iter().filter(|p| !p.saved).count() == 1 {
             return false;
         }
         if !fresh {
             let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
-            self.follow_new(plan);
+            self.push_active(plan);
         }
         self.keep(|p| p.saved && !p.units.is_empty());
         self.changed();
         true
     }
 
-    /// Copies the player's board into the plan [`BOARD_PLAN`], in place of what it held, and makes
-    /// it active, leaving the followed plan as it is: each champion on its own hex, a summon its
-    /// traits bring on the one it stands on.
+    /// Copies the player's board over the active plan, or into a new one when the player saved
+    /// that: each champion on its own hex, a summon its traits bring on the one it stands on.
     /// One undoable step; counts as an edit. Refused, changing nothing, when it knows no
     /// champion there.
     pub fn snapshot(&mut self, board: &[FieldedUnit], now_ms: u64) -> Result<Copied, EditError> {
@@ -438,12 +412,12 @@ impl PlanStore {
             return Err(EditError::new(EditErrorCode::NoKnownUnits, why));
         }
         copied.added = units.len();
-        match self.plans.iter().position(is_board) {
-            Some(i) => self.show(i),
-            None => {
-                let plan = self.empty_plan(BOARD_PLAN.to_owned(), now_ms);
-                self.show_new(plan);
-            }
+        if self.active().saved {
+            let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
+            self.push_active(plan);
+        } else {
+            // It may have been a comp's.
+            self.plans[self.active].name = NEW_PLAN.to_owned();
         }
         self.board(now_ms, |_, plan| {
             *plan = Board {
@@ -577,7 +551,7 @@ impl PlanStore {
                     saved,
                     ..self.empty_plan(name, now_ms)
                 };
-                self.follow_new(plan);
+                self.push_active(plan);
                 Ok(None)
             }
             PlanEdit::SaveAs { name } => {
@@ -585,11 +559,7 @@ impl PlanStore {
                 if self.active().saved {
                     let mut copy = self.active().clone();
                     copy.id = self.new_id(now_ms);
-                    if self.active == self.followed {
-                        self.follow_new(copy);
-                    } else {
-                        self.show_new(copy);
-                    }
+                    self.push_active(copy);
                 }
                 let plan = &mut self.plans[self.active];
                 plan.name = name;
@@ -599,15 +569,9 @@ impl PlanStore {
             }
             PlanEdit::Load { plan_id } => {
                 let i = self.find(&plan_id)?;
-                if is_board(&self.plans[i]) {
-                    self.show(i);
-                } else {
-                    self.follow(i);
+                if i != self.active {
+                    self.activate(i);
                 }
-                Ok(None)
-            }
-            PlanEdit::Follow => {
-                self.follow(self.active);
                 Ok(None)
             }
             PlanEdit::Rename { plan_id, name } => {
@@ -623,24 +587,15 @@ impl PlanStore {
             }
             PlanEdit::Delete { plan_id } => {
                 let i = self.find(&plan_id)?;
-                if self.active != self.followed {
-                    // Of the board on screen and the plan, the other is left.
-                    if i == self.active {
-                        self.show(self.followed);
-                    } else if i == self.followed {
-                        self.follow(self.active);
-                    }
+                self.plans.remove(i);
+                if self.plans.is_empty() {
+                    let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
+                    self.push_active(plan);
                 } else if i == self.active {
-                    if i + 1 < self.plans.len() {
-                        self.follow(i + 1);
-                    } else if i > 0 {
-                        self.follow(i - 1);
-                    } else {
-                        let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
-                        self.follow_new(plan);
-                    }
+                    self.activate(i.min(self.plans.len() - 1));
+                } else if i < self.active {
+                    self.active -= 1;
                 }
-                self.keep(|p| p.id != plan_id);
                 Ok(None)
             }
             PlanEdit::Import { code, name } => {
@@ -650,7 +605,7 @@ impl PlanStore {
                 for unit_id in &report.added {
                     add_unit(&self.catalog, &mut plan, unit_id);
                 }
-                self.follow_new(plan);
+                self.push_active(plan);
                 Ok(Some(EditReport::Import(report)))
             }
             PlanEdit::AddComp {
@@ -682,7 +637,7 @@ impl PlanStore {
                         "None of the comp's champions are in this set",
                     ));
                 }
-                self.follow_new(plan);
+                self.push_active(plan);
                 Ok(Some(EditReport::AddComp(report)))
             }
         }
@@ -726,42 +681,16 @@ impl PlanStore {
             .ok_or_else(|| EditError::new(EditErrorCode::UnknownPlan, format!("No plan {plan_id}")))
     }
 
-    /// Makes the plan at `index` active. The undo history of the one left goes, unless that's the
-    /// followed one's, which waits for its return.
-    fn show(&mut self, index: usize) {
-        if index == self.active {
-            return;
-        }
-        let left = std::mem::take(&mut self.undo);
-        if self.active == self.followed {
-            self.followed_undo = left;
-        } else if index == self.followed {
-            self.undo = std::mem::take(&mut self.followed_undo);
-        }
+    /// Adds a plan at the end of the list and makes it active; the undo history goes.
+    fn push_active(&mut self, plan: Plan) {
+        self.plans.push(plan);
+        self.activate(self.plans.len() - 1);
+    }
+
+    /// Makes the plan at `index` active; the undo history goes.
+    fn activate(&mut self, index: usize) {
         self.active = index;
-    }
-
-    /// Makes the plan at `index` active and the followed one. A snapshot that becomes the plan
-    /// loses its name, so the next one can't take its place.
-    fn follow(&mut self, index: usize) {
-        self.show(index);
-        self.followed = index;
-        self.followed_undo.clear();
-        if is_board(&self.plans[index]) {
-            self.plans[index].name = NEW_PLAN.to_owned();
-        }
-    }
-
-    /// Adds a plan at the end of the list and [shows](Self::show) it.
-    fn show_new(&mut self, plan: Plan) {
-        self.plans.push(plan);
-        self.show(self.plans.len() - 1);
-    }
-
-    /// Adds a plan at the end of the list and [follows](Self::follow) it.
-    fn follow_new(&mut self, plan: Plan) {
-        self.plans.push(plan);
-        self.follow(self.plans.len() - 1);
+        self.undo.clear();
     }
 
     /// An edit was applied: a new revision, not on disk yet.
@@ -770,20 +699,17 @@ impl PlanStore {
         self.dirty = true;
     }
 
-    /// Drops every plan with no champions but the active and the followed one: only those may be
+    /// Drops every plan with no champions but the active one: only the plan being worked on may be
     /// empty, so the list never fills with blank ones.
     fn drop_empty(&mut self) {
         self.keep(|p| !p.units.is_empty());
     }
 
-    /// Drops every plan `f` is false for but the active and the followed one.
+    /// Drops every plan `f` is false for but the active one.
     fn keep(&mut self, f: impl Fn(&Plan) -> bool) {
         let active = self.active().id.clone();
-        let followed = self.followed().id.clone();
-        self.plans
-            .retain(|p| f(p) || p.id == active || p.id == followed);
-        let at = |id| self.plans.iter().position(|p| p.id == id).unwrap_or(0);
-        (self.active, self.followed) = (at(active), at(followed));
+        self.plans.retain(|p| f(p) || p.id == active);
+        self.active = self.plans.iter().position(|p| p.id == active).unwrap_or(0);
     }
 
     fn new_id(&mut self, now_ms: u64) -> String {
@@ -816,7 +742,7 @@ impl PlanStore {
             format: PLANS_FORMAT,
             revision: self.revision,
             next_id: self.next_id,
-            active_id: self.followed().id.clone(),
+            active_id: self.active().id.clone(),
             plans: self.plans.clone(),
         }
     }
@@ -928,11 +854,6 @@ fn name_or(name: Option<String>, base: &str) -> Result<String, EditError> {
 }
 
 /// The plan has no units and no +1 traits.
-/// The plan snapshots go into.
-fn is_board(p: &Plan) -> bool {
-    !p.saved && p.name == BOARD_PLAN
-}
-
 fn is_empty(p: &Plan) -> bool {
     p.units.is_empty() && p.bonus_traits.is_empty()
 }

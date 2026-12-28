@@ -31,7 +31,7 @@
 //! | `planner://board` | [`crate::BoardSeen`] | when the board Snapshot would copy gains or loses a unit, and when it's forgotten as its match is over |
 //! | `planner://strip` | [`crate::PlanStrip`] | when the plan strip changes or hides, and now and then while it shows |
 //! | `planner://opened` | nothing | to the panel each time it opens, so it focuses and selects its search box |
-//! | `planner://snapshot` | nothing | to the panel when the board chord is pressed, so it takes a snapshot |
+//! | `planner://snapshot` | nothing | to the panel when the board chord opens it, so it takes a snapshot |
 
 pub mod events {
     pub const STATE: &str = "planner://state";

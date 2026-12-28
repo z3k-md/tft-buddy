@@ -34,7 +34,6 @@ const WHEN_STALE: Record<PlanEdit['kind'], 'retry' | 'refuse' | 'pinned'> = {
   new: 'retry',
   save_as: 'retry',
   load: 'retry',
-  follow: 'retry',
   rename: 'retry',
   import: 'retry',
   add_comp: 'retry',
@@ -188,8 +187,8 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
     return p;
   }
 
-  /** Copies the player's board into the plan "My board", in turn with the edits; null when Rust
-   * refused (onError has been told why). */
+  /** Copies the player's board in the game into the planner, in turn with the edits; null when
+   * Rust refused (onError has been told why). */
   function snapshot(): Promise<SnapshotOutcome | null> {
     return inTurn(async () => {
       try {

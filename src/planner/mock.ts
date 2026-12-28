@@ -1,6 +1,6 @@
 // An in-memory planner that stands in for Rust in a plain browser: the bundled set pack as the
 // catalog, the fixture plans as the saved list, and every PlanEdit applied the way
-// crates/planner documents it (revisions, undo per plan, auto-placement, +1 traits,
+// crates/planner documents it (revisions, undo per active plan, auto-placement, +1 traits,
 // team codes). Good enough to use every screen fully; Rust's reducer is the real one. Stats come
 // from a real pack, and the builds from the rows Rust ranked for it (stats_builds.json).
 import collabGroups from '../../data/collab.json';
@@ -110,13 +110,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
   const seed = (opts.plans ?? defaultPlans()).map(clone).map(repair);
   let plans: Plan[] = seed.length ? seed : [emptyPlan(newId(), 'New board')];
   let activeId = opts.activeId ?? plans[0].id;
-  let followedId = activeId;
   dropEmpty();
   let revision = 1;
-  type Board = { units: PlanUnit[]; summons: PlanSummon[]; bonus_traits: string[] };
-  let undo: Board[] = [];
-  /** The followed plan's, while another is active. */
-  let followedUndo: Board[] = [];
+  let undo: { units: PlanUnit[]; summons: PlanSummon[]; bonus_traits: string[] }[] = [];
   const listeners = new Set<(s: PlanState) => void>();
   const openedListeners = new Set<() => void>();
 
@@ -149,7 +145,6 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     return clone({
       revision,
       active: a,
-      followed_id: followedId,
       saved: plans.map((p) => ({
         id: p.id,
         name: p.name,
@@ -228,28 +223,14 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     p.summons = syncSummons(index, p.units, p.summons);
   }
 
-  /** As Rust: only the active and the followed plan may be empty. */
+  /** As Rust: only the active plan may be empty. */
   function dropEmpty() {
-    plans = plans.filter((p) => p.units.length || p.id === activeId || p.id === followedId);
+    plans = plans.filter((p) => p.units.length || p.id === activeId);
   }
 
-  const isBoard = (p: Plan) => !p.saved && p.name === 'My board';
-
-  /** As Rust's `show`: the followed plan's undo history waits for its return. */
-  function show(plan: Plan) {
-    if (plan.id === activeId) return;
-    if (activeId === followedId) [followedUndo, undo] = [undo, []];
-    else if (plan.id === followedId) [undo, followedUndo] = [followedUndo, []];
-    else undo = [];
+  function makeActive(plan: Plan) {
     activeId = plan.id;
-  }
-
-  /** As Rust's `follow`. */
-  function follow(plan: Plan) {
-    show(plan);
-    followedId = plan.id;
-    followedUndo = [];
-    if (isBoard(plan)) plan.name = 'New board';
+    undo = [];
   }
 
   /** Applies one edit to the store; throws Refused and leaves it untouched when it can't. */
@@ -366,7 +347,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         const p = emptyPlan(newId(), edit.name === null ? 'New board' : checkName(edit.name));
         p.saved = edit.name !== null;
         plans.push(p);
-        follow(p);
+        makeActive(p);
         return null;
       }
       case 'save_as': {
@@ -376,19 +357,16 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         Object.assign(p, { name, saved: true, updated_ms: Date.now() });
         if (p !== plan) {
           plans.push(p);
-          (activeId === followedId ? follow : show)(p);
+          makeActive(p);
         }
         return null;
       }
       case 'load': {
         const p = plans.find((x) => x.id === edit.plan_id);
         if (!p) throw new Refused('unknown_plan', 'No such plan.');
-        (isBoard(p) ? show : follow)(p);
+        if (p.id !== activeId) makeActive(p);
         return null;
       }
-      case 'follow':
-        follow(plan);
-        return null;
       case 'rename': {
         const p = plans.find((x) => x.id === edit.plan_id);
         if (!p) throw new Refused('unknown_plan', 'No such plan.');
@@ -400,15 +378,10 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       case 'delete': {
         const at = plans.findIndex((x) => x.id === edit.plan_id);
         if (at < 0) throw new Refused('unknown_plan', 'No such plan.');
-        const gone = plans[at].id;
-        if (activeId !== followedId) {
-          if (gone === activeId) show(plans.find((x) => x.id === followedId)!);
-          else if (gone === followedId) follow(plan);
-        } else if (gone === activeId) {
-          if (plans.length === 1) plans.push(emptyPlan(newId(), 'New board'));
-          follow(plans[at + 1] ?? plans[at - 1]);
-        }
-        plans = plans.filter((x) => x.id !== gone);
+        const wasActive = plans[at].id === activeId;
+        plans.splice(at, 1);
+        if (!plans.length) plans.push(emptyPlan(newId(), 'New board'));
+        if (wasActive) makeActive(plans[Math.min(at, plans.length - 1)]);
         return null;
       }
       case 'import': {
@@ -416,7 +389,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         const p = emptyPlan(newId(), edit.name === null ? 'Imported' : checkName(edit.name));
         for (const id of units) place(p, index.unit(id)!);
         plans.push(p);
-        follow(p);
+        makeActive(p);
         return { kind: 'import', ...report };
       }
       case 'add_comp': {
@@ -436,7 +409,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         if (!added.length)
           throw new Refused('no_known_units', "None of the comp's champions are in this set");
         plans.push(p);
-        follow(p);
+        makeActive(p);
         return { kind: 'add_comp', added, skipped };
       }
     }
@@ -466,13 +439,13 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         };
         throw err;
       }
-      const before = clone({ plans, activeId, followedId, undo, followedUndo });
+      const snapshot = { plans: clone(plans), activeId, undo: clone(undo) };
       let report: EditReport | null;
       try {
         report = apply(edit);
         dropEmpty();
       } catch (e) {
-        ({ plans, activeId, followedId, undo, followedUndo } = before);
+        ({ plans, activeId, undo } = snapshot);
         if (e instanceof Refused) {
           const err: EditError = { code: e.code, message: e.message };
           throw err;
@@ -485,12 +458,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       return { state: s, report };
     },
     async close() {
-      // As Rust, the plan is back; the harness wraps this to hide its panel.
-      if (activeId === followedId) return;
-      show(plans.find((p) => p.id === followedId)!);
-      revision++;
-      const s = state();
-      listeners.forEach((cb) => cb(clone(s)));
+      // Nothing to hide in a browser; the harness wraps this to hide its panel.
     },
     async onState(cb) {
       listeners.add(cb);
@@ -544,11 +512,14 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       return () => undefined;
     },
     async snapshot() {
-      // As Rust: into "My board", made the first time, in one undoable step.
+      // As Rust: over the active plan, or into a new one when that's saved, in one undoable step.
       await wait();
-      let p = plans.find(isBoard);
-      if (!p) plans.push((p = emptyPlan(newId(), 'My board')));
-      show(p);
+      if (active().saved) {
+        plans.push(emptyPlan(newId(), 'New board'));
+        makeActive(plans.at(-1)!);
+      }
+      const p = active();
+      p.name = 'New board';
       undo.push(clone({ units: p.units, summons: p.summons, bonus_traits: p.bonus_traits }));
       p.units = standIn();
       p.bonus_traits = [];

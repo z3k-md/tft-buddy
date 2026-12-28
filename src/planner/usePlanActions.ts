@@ -120,8 +120,8 @@ export function usePlanActions(planner: Planner, toast: Toast) {
   let taking = false;
   /** A snapshot is waiting for the board to stand still. */
   const reading = ref(false);
-  /** The player's own board in the game, copied into "My board", comes up; the highlights stay on
-   * the plan. Null while one is already being taken. */
+  /** The player's board in the game takes over the planner's. Null while one is already being
+   * taken. */
   function takeSnapshot(): Promise<void> | null {
     if (taking) return null;
     taking = true;

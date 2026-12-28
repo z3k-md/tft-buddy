@@ -34,7 +34,6 @@ const KINDS: Record<PlanEdit['kind'], true> = {
   new: true,
   save_as: true,
   load: true,
-  follow: true,
   rename: true,
   delete: true,
   import: true,
@@ -58,7 +57,6 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   () => ({ kind: 'save_as', name: 'Copy' }),
   () => ({ kind: 'new', name: 'Fresh' }),
   (s) => ({ kind: 'load', plan_id: s.saved[0].id }),
-  () => ({ kind: 'follow' }),
   (s) => ({ kind: 'rename', plan_id: s.saved[1].id, name: 'Renamed' }),
   (s) => ({ kind: 'delete', plan_id: s.saved[1].id }),
   () => ({
@@ -101,18 +99,6 @@ test('only the active plan can be empty, as in Rust', async () => {
   expect(await names({ kind: 'load', plan_id: (await b.state()).saved[0].id })).toEqual([
     'New board',
   ]);
-});
-
-test('the plan stays followed while a snapshot is looked at, as in Rust', async () => {
-  const b = createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) });
-  const plan = (await b.state()).active;
-  const { state: looked } = await b.snapshot();
-  expect([looked.active.name, looked.followed_id]).toEqual(['My board', plan.id]);
-  await b.close();
-  expect((await b.state()).active).toEqual(plan);
-  const { state: again } = await b.snapshot();
-  const { state: made } = await b.edit(again.revision, { kind: 'follow' });
-  expect([made.active.name, made.followed_id]).toEqual(['New board', looked.active.id]);
 });
 
 test('a board is saved once it is named, as in Rust', async () => {
