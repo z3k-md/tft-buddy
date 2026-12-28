@@ -10,6 +10,7 @@
       | 'rename'
       | 'comps'
       | 'explorer'
+      | 'board'
       | 'back'
       | 'settings'
       | 'close';
@@ -57,6 +58,12 @@
     <path
       v-else-if="name === 'explorer'"
       d="M3 11h4.4v6.6H3zM9.8 4h4.4v13.6H9.8zM16.6 8H21v9.6h-4.4zM2.6 19.2h18.8V21H2.6z"
+    />
+    <!-- A hex of the board, with a plus cut out of it. -->
+    <path
+      v-else-if="name === 'board'"
+      fill-rule="evenodd"
+      d="M12 1.8l8.8 5.1v10.2L12 22.2l-8.8-5.1V6.9zM10.7 7.4v3.3H7.4v2.6h3.3v3.3h2.6v-3.3h3.3v-2.6h-3.3V7.4z"
     />
     <template v-else-if="name === 'back'">
       <path d="M11 4.5v15L2.6 12z" />

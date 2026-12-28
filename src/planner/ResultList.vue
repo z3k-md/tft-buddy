@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // What the search box finds. With a query: a list, the cursor row lit (↑/↓, a click adds it),
-  // then the comps that match (CompHits.vue). The line over it says what Enter does.
+  // then the comps that match (CompHits.vue). The buttons over it do what Enter and Ctrl+Enter do.
   // Without one: the roster as a portrait grid: left-click adds, right-click takes one off,
   // grouped by cost, by origin or by class (a unit shows under each of its origins or classes;
   // by trait, every shared trait, when the catalog doesn't tell them apart) or A–Z. With "@":
@@ -11,6 +11,7 @@
   import { computed, nextTick, ref, watch } from 'vue';
   import Art from './Art.vue';
   import CompHits from './CompHits.vue';
+  import EnterButtons, { type EnterAction } from './EnterButtons.vue';
   import Face from './Face.vue';
   import Lock from './Lock.vue';
   import type { TraitTally } from './tally';
@@ -28,7 +29,6 @@
   import { useMoreBelow } from './useMoreBelow';
   import type { FoundComps } from './useSearch';
   import { cssZoom } from './zoom';
-  import { CTRL } from '../platform';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -60,7 +60,12 @@
     removeUnit: [id: string];
     removeEmblem: [traitId: string];
     hover: [i: number];
-    lookUp: [];
+    /** Enter's button. */
+    enter: [];
+    /** Ctrl+Enter's button. */
+    across: [];
+    /** Ctrl and a click on a result, row `i`. */
+    lookUp: [i: number];
   }>();
 
   const group = useRosterGroup(() => props.index);
@@ -175,17 +180,32 @@
 
   const compCount = computed(() => props.comps.saved.length + props.comps.meta.length);
 
-  /** What Enter and Ctrl+Enter do, with Explorer there; null leaves it to the other lines. */
-  const hint = computed((): { enter: string; ctrl?: string } | null => {
+  /** What Enter and Ctrl+Enter do, with Explorer there; null leaves the line to other words. */
+  const actions = computed((): { enter: EnterAction; across?: EnterAction } | null => {
     if (!props.canExplore || props.mode === 'roster') return null;
     const unit = props.units.at(props.cursor);
     const onComp = !unit && compCount.value > 0;
-    if (!props.lookup) return onComp ? { enter: 'open comp' } : null;
-    const search = `search ${props.lookup.name}`;
-    if (unit) return { enter: `add ${unit.name}`, ctrl: search };
-    if (onComp) return { enter: 'open comp', ctrl: search };
-    return props.traits.length ? { enter: 'add', ctrl: search } : { enter: search };
+    const open: EnterAction = { label: 'Open comp', to: 'board' };
+    if (!props.lookup) return onComp ? { enter: open } : null;
+    const { name } = props.lookup;
+    const named: EnterAction = { label: `Explore ${name}`, to: 'explorer' };
+    if (unit) {
+      // The two can differ: "ie" is part of a champion's name, and Infinity Edge.
+      const across = unit.name === name ? { ...named, label: 'Explore' } : named;
+      return { enter: { label: `Add ${unit.name}`, to: 'board' }, across };
+    }
+    if (onComp) return { enter: open, across: named };
+    if (!props.traits.length) return { enter: named };
+    return {
+      enter: { label: `Add ${name}`, to: 'board' },
+      across: { ...named, label: 'Explore' },
+    };
   });
+
+  function onRow(i: number, e: MouseEvent) {
+    if ((e.ctrlKey || e.metaKey) && props.canExplore) emit('lookUp', i);
+    else emit('pick', i);
+  }
 
   const { more, measure } = useMoreBelow(list);
   watch(
@@ -231,12 +251,12 @@
 <template>
   <div class="results">
     <div class="head">
-      <template v-if="hint">
-        <span class="muted looks"><kbd>↵</kbd> {{ hint.enter }}</span>
-        <span v-if="hint.ctrl" class="muted adds"
-          ><kbd>{{ CTRL }}+↵</kbd> {{ hint.ctrl }}</span
-        >
-      </template>
+      <EnterButtons
+        v-if="actions"
+        v-bind="actions"
+        @enter="emit('enter')"
+        @across="emit('across')"
+      />
       <template v-else-if="mode === 'bonus'">
         <span class="muted">Click or <kbd>↵</kbd> adds one · Right-click removes one</span>
       </template>
@@ -372,7 +392,7 @@
           :class="{ on: i === cursor }"
           :aria-current="i === cursor"
           :style="{ '--c': costVar(u.cost) }"
-          @click="emit('pick', i)"
+          @click="onRow(i, $event)"
           @contextmenu.prevent="emit('removeUnit', u.id)"
           @pointerenter="unitTip(u, $event)"
           @pointerleave="tips.leave()"
@@ -394,7 +414,7 @@
           <span class="cost">{{ u.cost }}</span>
         </button>
         <template v-if="!units.length && !compCount">
-          <button v-if="canExplore && lookup" class="row on" @click="emit('lookUp')">
+          <button v-if="canExplore && lookup" class="row on" @click="emit('enter')">
             <template v-for="t in lookup.terms" :key="t.id">
               <TraitIcon v-if="t.kind === 'trait'" :id="t.id" :icon="index.trait(t.id)!.icon" />
               <Face v-else :id="t.id" :index="index" />
@@ -427,7 +447,7 @@
           @contextmenu.prevent="emit('removeEmblem', t.id)"
           @pointerenter="(onHover(i), tip({ kind: 'trait', id: t.id }, $event))"
           @pointerleave="tips.leave()"
-          @click="emit('pick', i)"
+          @click="onRow(i, $event)"
         >
           <span class="icon">
             <TraitIcon :id="t.id" :icon="t.icon" />
@@ -466,16 +486,6 @@
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
-  }
-
-  .looks {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .adds {
-    margin-left: auto;
-    padding-left: 12px;
   }
 
   .note {

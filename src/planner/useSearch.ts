@@ -237,6 +237,11 @@ export function useSearch(opts: SearchOptions) {
       opts.explore(found.terms);
     } else if (!asksWhich()) openComp(cursor.value - results.value.units.length);
   }
+  /** A result clicked with Ctrl: that one, whatever else the query is. */
+  function lookUpAt(i: number) {
+    hover(i);
+    commit();
+  }
   /** Ctrl+Shift+Enter: everything the text matches. */
   function commitAll() {
     const text = query.value.trim().replace(/^@/, '');
@@ -297,6 +302,7 @@ export function useSearch(opts: SearchOptions) {
     add,
     addMore,
     commit,
+    lookUpAt,
     commitAll,
     pick,
     move,

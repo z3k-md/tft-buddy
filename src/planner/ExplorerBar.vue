@@ -5,6 +5,7 @@
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
   import Delta from './Delta.vue';
+  import EnterButtons from './EnterButtons.vue';
   import type { Explorer } from './explorer';
   import SearchBox from './SearchBox.vue';
   import { fmtCount } from './stats';
@@ -12,17 +13,32 @@
   import TermIcon from './TermIcon.vue';
   import { termKey, termName } from './terms';
   import { plural } from './messages';
-  import { CTRL } from '../platform';
 
   const props = defineProps<{
     index: CatalogIndex;
     explorer: Explorer;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
-  const emit = defineEmits<{ code: [code: string] }>();
+  const emit = defineEmits<{
+    code: [code: string];
+    /** The lit suggestion goes on the board. */
+    add: [];
+  }>();
 
-  const { terms, text, reading, suggesting, lit, matches, answer, take, drop, turn, gainOf } =
-    props.explorer;
+  const {
+    terms,
+    text,
+    reading,
+    suggesting,
+    lit,
+    matches,
+    answer,
+    take,
+    commit,
+    drop,
+    turn,
+    gainOf,
+  } = props.explorer;
 
   /** The average without the term, in the answer on screen; components go together. */
   function without(term: Term, at: number): number | null | undefined {
@@ -60,6 +76,12 @@
     const term = reading.value.hits[lit.value]?.term;
     return term?.kind === 'unit' || (!!term && props.index.item(term.id)?.kind === 'emblem');
   });
+  /** A suggestion clicked: with Ctrl, it's for the board, as with Enter. */
+  function onHit(i: number, e: MouseEvent) {
+    if (!e.ctrlKey && !e.metaKey) return take(reading.value.hits[i]);
+    lit.value = i;
+    emit('add');
+  }
   /** What the lit suggestion adds to the text. */
   const ghost = computed(() => {
     const hit = suggesting.value ? reading.value.hits[lit.value] : undefined;
@@ -143,7 +165,7 @@
           :key="termKey(h.term)"
           class="hit"
           :aria-current="i === lit"
-          @click="take(h)"
+          @click="onHit(i, $event)"
         >
           <TermIcon :index="index" :term="h.term" :style-at="styleAt" />
           <span class="name"
@@ -153,13 +175,14 @@
           <Delta v-if="h.gain" :of="h.gain.average" :than="h.gain.without" />
           <span class="kind">{{ h.kind }}</span>
         </button>
-        <div v-if="hits.length" class="keys">
-          <span><kbd>↵</kbd> search</span>
-          <span v-if="adds"
-            ><kbd>{{ CTRL }}+↵</kbd> add to board</span
-          >
-          <span><kbd>⇧↵</kbd> all matches</span>
-        </div>
+        <EnterButtons
+          v-if="hits.length"
+          class="keys"
+          :enter="{ label: 'Search', to: 'explorer' }"
+          :across="{ label: 'Add to board', to: 'board', disabled: !adds }"
+          @enter="commit"
+          @across="emit('add')"
+        />
         <div v-else class="none">Nothing called that</div>
       </div>
     </template>
@@ -256,19 +279,10 @@
   }
   .muted,
   .kind,
-  .keys,
   .none {
     color: var(--muted);
     font-size: var(--fs-caption);
     white-space: nowrap;
-  }
-  kbd {
-    padding: 0 4px;
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.07);
-    font-family: inherit;
-    font-size: var(--fs-caption);
-    font-weight: 600;
   }
   .menu {
     position: absolute;
@@ -317,11 +331,7 @@
     box-shadow: inset 2px 0 0 var(--accent);
   }
   .keys {
-    display: flex;
-    gap: 14px;
-    margin-top: 4px;
-    padding: 7px 9px 4px;
-    border-top: 1px solid var(--line);
+    padding: 6px 5px 5px;
   }
   .none {
     padding: 9px;

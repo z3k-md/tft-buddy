@@ -302,6 +302,7 @@
         :index="index"
         :explorer="explorer"
         :style-at="styleAt"
+        @add="addFound"
         @code="(code) => land(actions.importCode(code))"
       />
       <SearchBox

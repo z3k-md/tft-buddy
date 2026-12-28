@@ -187,6 +187,20 @@ describe('useSearch', () => {
     expect(s.query.value).toBe('zzzz');
   });
 
+  test('a row can be looked up without moving to it first', async () => {
+    const { s, added, explored, type } = setup();
+    await type('ja');
+    const second = s.results.value.units[1];
+    s.lookUpAt(1);
+    expect(explored).toEqual([[expect.objectContaining({ kind: 'unit', id: second.id })]]);
+    expect(added).toEqual([]);
+    // The top one too, where the query is also an item.
+    await type('ie');
+    expect(s.lookup.value?.name).toBe('Infinity Edge');
+    s.lookUpAt(0);
+    expect(explored[1]).toEqual([expect.objectContaining({ kind: 'unit' })]);
+  });
+
   test('Ctrl+Shift+Enter looks up everything the text matches', async () => {
     const { s, explored, type } = setup();
     s.commitAll();

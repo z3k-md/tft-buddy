@@ -21,6 +21,7 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 - `1` to `7` filter by cost. `@` finds emblems.
 - `Enter` adds the top result to the board and clears the box. `Shift+Enter` keeps the search. A click adds too.
 - `Ctrl+Enter` looks it up in Explorer instead: a champion, an item, or a trait at a count (`5 pentakill`). `Ctrl+Shift+Enter` lists everything that matches there. `Enter` does it too when nothing found can go on the board.
+- Both are buttons over the results, and `Ctrl` with a click looks up any result.
 - Comps that match show under the champions. `Tab` jumps to them.
 
 ## Explorer
@@ -30,7 +31,7 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 - Click a champion's stars or a trait's count in the bar to change it, or `←` and `→` for the last trait's. A bare number does the same.
 - Everything on the page can be clicked to search for it too.
 - A comp opens on its board, items and traits. **Copy to planner** makes it a plan.
-- `Enter` adds what's lit to the bar. `Ctrl+Enter` adds that champion or emblem to the board instead, or copies the comp.
+- `Enter` adds what's lit to the bar. `Ctrl+Enter` adds that champion or emblem to the board instead, or copies the comp. Both are buttons under the suggestions, and `Ctrl` with a click adds any champion or emblem there.
 - `Backspace` takes off the last term. `Esc` clears the text, then the open comp, then the terms.
 
 ## Board
