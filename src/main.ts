@@ -5,7 +5,7 @@ import { HAS_BACKEND } from './api';
 import { watchPerformance } from './perf';
 
 // Each window loads this page with its own view: the overlay (shop marks), their tick boxes, the
-// floating button, the planner panel over the game, the plan strip, the card that counts down to an
+// floating button, the planner panel over the game, the plan strip, the Collab badge, the card that counts down to an
 // update, and in dev builds the stats window. The app has no window of its own.
 const view = new URLSearchParams(location.search).get('view');
 
@@ -26,6 +26,7 @@ const VIEWS: Record<string, () => Promise<{ default: Component }>> = {
   button: () => import('./button/ButtonView.vue'),
   ticks: () => import('./ticks/TicksView.vue'),
   strip: () => import('./strip/StripView.vue'),
+  collab: () => import('./collab/BadgeView.vue'),
   stats: () => import('./stats/StatsView.vue'),
   update: () => import('./update/UpdateView.vue'),
   panel: () => import('./panel/PanelView.vue'),

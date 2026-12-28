@@ -9,7 +9,7 @@
 //!   the panel is closed.
 //! - **ticks** (`ticks.rs`): the tick boxes on marked shop cards. Clickable like the button, and
 //!   shown when it is. So is the **strip** (`strip.rs`), the plan as a checklist,
-//!   which can be dragged as the button can.
+//!   which can be dragged as the button can, and the **Collab badge** (`collab_badge.rs`).
 //! - **panel**: the planner over the game. Created hidden at start so opening it is only a
 //!   show and a focus. A chord opens it on the plan as it is, another with the player's board in
 //!   the game copied in. It takes the keyboard while open; `Esc`, either chord, or a click on the
@@ -227,7 +227,7 @@ fn panel_rect(rect: ClientRect, spot: Option<Spot>) -> Rect {
 }
 
 /// The top-left that puts a `w`×`h` window's centre at `spot`, kept inside the client area.
-fn centred_at(rect: ClientRect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
+pub fn centred_at(rect: ClientRect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
     let cx = rect.x as f64 + spot.x as f64 * rect.width as f64;
     let cy = rect.y as f64 + spot.y as f64 * rect.height as f64;
     let max_x = (rect.x + rect.width as i32 - w as i32).max(rect.x);
@@ -238,7 +238,7 @@ fn centred_at(rect: ClientRect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
 }
 
 /// The spot of a window at `(x, y, w, h)`: its centre as fractions of the client area.
-fn spot_of(rect: ClientRect, (x, y, w, h): Rect) -> Spot {
+pub fn spot_of(rect: ClientRect, (x, y, w, h): Rect) -> Spot {
     let cx = x as f64 + w as f64 / 2.0 - rect.x as f64;
     let cy = y as f64 + h as f64 / 2.0 - rect.y as f64;
     Spot {
@@ -458,6 +458,7 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 place_button(&app, &settings, shown.button);
                 crate::ticks::follow(&app, shown.ticks);
                 crate::strip::follow(&app, &shared, shown.ticks);
+                crate::collab_badge::follow(&app, &settings, shown.ticks);
                 crate::stats_window::follow_pointer(&app);
                 save_spots(&shared);
 

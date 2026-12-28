@@ -27,6 +27,8 @@ pub struct Settings {
     pub show_stats_window: bool,
     /// Show the plan strip over the game.
     pub plan_strip: bool,
+    /// Show the Collab badge over the game.
+    pub collab_badge: bool,
     /// Log how long everything takes while the game is open, in dev builds (`perf.rs`).
     pub log_performance: bool,
     /// Where the button sits, as fractions of the game's client area (its centre). `None`
@@ -46,6 +48,9 @@ pub struct Settings {
     pub strip_pos: Option<Spot>,
     /// The plan strip's size, set by its grip: 1 is 106 pixels tall on a 1440-tall game.
     pub strip_scale: f64,
+    /// Where the Collab badge sits, as fractions of the game's client area (its centre). `None` puts it
+    /// at the default spot.
+    pub collab_pos: Option<Spot>,
     /// The chord that toggles the planner panel over the game; empty turns it off.
     pub hotkey: String,
     /// The chord that opens it on a snapshot of the player's own board; empty turns it off.
@@ -70,6 +75,9 @@ impl Spot {
     /// Right of the shop's reroll column, above the trait list's bottom: out of the way of
     /// everything you click during a round.
     pub const BUTTON: Spot = Spot { x: 0.035, y: 0.62 };
+
+    /// Under the item bench, above the plan strip's corner.
+    pub const COLLAB: Spot = Spot { x: 0.035, y: 0.8 };
 
     fn sanitized(self) -> Option<Self> {
         (self.x.is_finite() && self.y.is_finite()).then(|| Spot {
@@ -122,6 +130,7 @@ impl Default for Settings {
             shop_fps: Self::MAX_FPS,
             show_stats_window: true,
             plan_strip: true,
+            collab_badge: true,
             log_performance: false,
             button_pos: None,
             panel_pos: None,
@@ -129,6 +138,7 @@ impl Default for Settings {
             stats_collapsed: false,
             strip_pos: None,
             strip_scale: Self::STRIP_SCALE,
+            collab_pos: None,
             hotkey: DEFAULT_HOTKEY.to_owned(),
             board_hotkey: DEFAULT_BOARD_HOTKEY.to_owned(),
             server: ServerSettings::default(),
@@ -187,6 +197,7 @@ impl Settings {
             stats_collapsed: current.stats_collapsed,
             strip_pos: current.strip_pos,
             strip_scale: current.strip_scale,
+            collab_pos: current.collab_pos,
             shop_marks: current.shop_marks,
             welcomed: self.welcomed || current.welcomed,
             ..self
@@ -206,6 +217,7 @@ impl Settings {
         self.stats_pos = self.stats_pos.and_then(Spot::sanitized);
         self.strip_pos = self.strip_pos.and_then(Spot::sanitized);
         self.strip_scale = Self::strip_scale_in_range(self.strip_scale);
+        self.collab_pos = self.collab_pos.and_then(Spot::sanitized);
         let mend = |keys: &str, default: &str| {
             let keys = keys.trim();
             let good = keys.is_empty() || chord(keys).is_some();
@@ -253,6 +265,11 @@ impl Settings {
     /// The button's spot, or the default one.
     pub fn button(&self) -> Spot {
         self.button_pos.unwrap_or(Spot::BUTTON)
+    }
+
+    /// The Collab badge's spot, or the default one.
+    pub fn collab(&self) -> Spot {
+        self.collab_pos.unwrap_or(Spot::COLLAB)
     }
 }
 

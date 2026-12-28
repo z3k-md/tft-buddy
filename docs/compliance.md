@@ -29,15 +29,16 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 - **Shop highlights.** A frame around each shop card whose champion is in the player's plan. They follow the shop as it changes. The player picks the champions, before or during the match. The app ranks nothing, suggests nothing and never buys.
 - **2★ boxes.** Clicking one stops the highlights for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
 - **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards, and from the Collab tooltip and unit panels the player opens.
+- **Collab badge.** Once the group is known, a badge over the game shows how boards that ran it placed in finished ranked games, and pointing at it shows the group's champions. The group is the same for the whole lobby, and the numbers are the same for everyone in it: nothing of the player's own board, shop or gold goes into them. It can be turned off in Settings.
 - **The planner.** It takes the keyboard while it's open, and gives it back when it closes.
-- **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. They show for what the player opens. Nothing read off the screen picks them.
+- **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. They show for what the player opens. Nothing read off the screen picks them, except on the Collab badge.
 - **Plan strip.** A checklist of the champions the player planned, lit once they're on the player's own board or bench, with their stars. It can be turned off in Settings.
 - **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does.
 - **Explorer.** Averages finished ranked games with the champions, items and traits the player types or clicks. Nothing read off the screen fills it in.
 
 In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments.
 
-The windows over the game are ordinary windows, not drawn inside it. The highlights, and the card that counts down to an update, let every click through. The hex, the boxes and the strip take clicks but never the keyboard.
+The windows over the game are ordinary windows, not drawn inside it. The highlights, the Collab badge's card, and the card that counts down to an update, let every click through. The hex, the boxes, the strip and the Collab badge take clicks but never the keyboard.
 
 The planner's shortcuts are registered with the operating system, and only while the game or the planner is in front.
 

@@ -4,6 +4,7 @@
 //! keeps.
 
 mod art;
+mod collab_badge;
 mod commands;
 mod gamedata;
 mod gamestate;
@@ -82,6 +83,7 @@ pub fn run() {
                     windows::PANEL => windows::panel_moved,
                     stats_window::LABEL => stats_window::moved,
                     strip::LABEL => strip::moved,
+                    collab_badge::LABEL => collab_badge::moved,
                     _ => return,
                 };
                 let (x, y) = native_window::moved_to(window, *pos);
@@ -99,6 +101,7 @@ pub fn run() {
                 windows::BUTTON
                 | stats_window::LABEL
                 | strip::LABEL
+                | collab_badge::LABEL
                 | ticks::LABEL
                 | update_toast::LABEL,
                 WindowEvent::CloseRequested { api, .. },
@@ -135,6 +138,8 @@ pub fn run() {
             stats::stats_emblem_split,
             stats_window::stats_collapse,
             strip::strip_resize,
+            collab_badge::collab_badge,
+            collab_badge::collab_card,
             perf::perf_ui,
             updates::update_check,
             updates::update_install,
@@ -211,6 +216,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(stats::Stats::start(
         move || {
             let _ = stats_app.emit(stats::STATS_EVENT, ());
+            collab_badge::stats_changed(&stats_app);
         },
         &cache_dir,
         &catalog,
@@ -230,6 +236,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     made("the overlay", overlay::create(app));
     made("the tick boxes", ticks::create(app));
     made("the plan strip", strip::create(app));
+    made("the Collab badge", collab_badge::create(app));
     made("the planner windows", windows::create(app));
     made("the stats window", stats_window::create(app));
     tray::create(app)?;
@@ -308,6 +315,14 @@ mod tests {
             ),
             (ticks::EVENT, include_str!("../../src/ticks/ticks.ts")),
             (
+                collab_badge::BADGE_EVENT,
+                include_str!("../../src/collab/types.ts"),
+            ),
+            (
+                collab_badge::CARD_EVENT,
+                include_str!("../../src/collab/types.ts"),
+            ),
+            (
                 stats_window::EVENT,
                 include_str!("../../src/stats/types.ts"),
             ),
@@ -341,11 +356,16 @@ mod tests {
     /// calling a command it isn't listed for still passes, as does one that stopped calling one.
     #[test]
     fn each_window_is_granted_the_commands_it_calls_and_no_others() {
-        let windows: [(&str, &str, &[&str]); 7] = [
+        let windows: [(&str, &str, &[&str]); 8] = [
             (
                 overlay::LABEL,
                 include_str!("../capabilities/overlay.json"),
-                &[],
+                &["art_manifest"],
+            ),
+            (
+                collab_badge::LABEL,
+                include_str!("../capabilities/collab.json"),
+                &["art_manifest", "collab_badge", "collab_card"],
             ),
             (
                 strip::LABEL,

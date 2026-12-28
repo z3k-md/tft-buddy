@@ -1,6 +1,5 @@
 //! The stats pack: what the catalog server knows from ranked games, in one file the app reads
-//! offline. All of it is the same for every player and keyed to nothing in a match
-//! (docs/compliance.md).
+//! offline. All of it is the same for every player (docs/compliance.md).
 
 use std::collections::BTreeMap;
 
@@ -68,6 +67,35 @@ pub struct StatsEmblem {
     pub holders: Vec<EmblemHolder>,
 }
 
+/// How boards that ran one of the set's Collab groups placed, in the games that rolled it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StatsCollab {
+    /// The group's champions, sorted, without the ones that have Collab every game.
+    pub unit_ids: Vec<String>,
+    /// By breakpoint, ascending; one no board reached is left out.
+    pub steps: Vec<CollabStep>,
+}
+
+/// The boards at a breakpoint and short of the next.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CollabStep {
+    pub at: u32,
+    pub count: u32,
+    pub avg_place: f64,
+}
+
+impl CollabStep {
+    /// Boards as an average player places them, mixed in with the step's own: the last breakpoint is
+    /// seldom reached, and a dozen boards alone say more about luck than about the group.
+    const PRIOR: f64 = 20.0;
+
+    /// The average placement to show.
+    pub fn average(&self) -> f64 {
+        let boards = f64::from(self.count);
+        (self.avg_place * boards + 4.5 * Self::PRIOR) / (boards + Self::PRIOR)
+    }
+}
+
 /// The copies of a unit that finished with the same three items: in the JSON, five numbers in a row.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(from = "[u32; 5]", into = "[u32; 5]")]
@@ -121,6 +149,9 @@ pub struct StatsPack {
     /// By unit id.
     pub builds: BTreeMap<String, Vec<StatsBuild>>,
     pub emblems: Vec<StatsEmblem>,
+    /// By Collab group; empty from a server that has none.
+    #[serde(default)]
+    pub collab: Vec<StatsCollab>,
     /// The board files Explorer runs on; `None` from a server that has none.
     #[serde(default)]
     pub explorer: Option<ExplorerFiles>,
@@ -153,5 +184,26 @@ impl Payload for StatsPack {
             .iter()
             .find(|(_, builds)| builds.iter().any(|b| b.items.iter().any(|&i| i >= n)))
             .map(|(unit, _)| format!("{unit}'s builds point past the item list"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_collab_average_leans_on_its_boards_only_once_there_are_enough() {
+        let average = |count, avg_place| {
+            let at = 5;
+            let step = CollabStep {
+                at,
+                count,
+                avg_place,
+            };
+            (step.average() * 100.0).round() / 100.0
+        };
+        assert_eq!(average(3, 7.33), 4.87);
+        assert_eq!(average(19, 5.05), 4.77);
+        assert_eq!(average(1005, 4.14), 4.15);
     }
 }

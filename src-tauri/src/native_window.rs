@@ -117,6 +117,11 @@ impl Placed {
         self.rect
     }
 
+    /// Where it is, while it's shown.
+    pub fn shown(&self) -> Option<Rect> {
+        self.rect.filter(|_| self.shown)
+    }
+
     /// The window was moved to `rect` by someone else (the player dragging it).
     pub fn moved_to(&mut self, rect: Rect) {
         self.rect = Some(rect);

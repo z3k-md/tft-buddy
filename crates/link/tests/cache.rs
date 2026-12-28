@@ -160,7 +160,9 @@ fn the_stats_packs_file_keeps_its_shape() {
         r#""etag":"\"abc\"","fetched_ms":1797000000000,"pack":{"schema":1,"set":19,"patch":"19.2","#,
         r#""platform":"na1","lobby_floor_score":0,"patch_start_ms":1,"newest_game_ms":2,"#,
         r#""generated_ms":3,"sampled_boards":4,"comps":[],"items":["DA_InfinityEdge"],"#,
-        r#""builds":{"DA_Jinx19":[[0,0,0,5,20]]},"emblems":[],"explorer":null}}"#
+        r#""builds":{"DA_Jinx19":[[0,0,0,5,20]]},"emblems":[],"#,
+        r#""collab":[{"unit_ids":["DA_Gnar19"],"steps":[{"at":3,"count":10,"avg_place":4.5}]}],"#,
+        r#""explorer":null}}"#
     );
     let text = format!(r#"{{"server":"https://stats.example.com",{rest}"#);
     std::fs::write(&path, &text).unwrap();
@@ -179,6 +181,12 @@ fn the_stats_packs_file_keeps_its_shape() {
     let times = r#""patch_start_ms":1,"newest_game_ms":2,"generated_ms":3,"#;
     std::fs::write(&path, text.replace(times, "")).unwrap();
     assert_eq!(cache.load().unwrap().pack.builds, cached.pack.builds);
+    // So is one from before packs had Collab.
+    let collab =
+        r#""collab":[{"unit_ids":["DA_Gnar19"],"steps":[{"at":3,"count":10,"avg_place":4.5}]}],"#;
+    std::fs::write(&path, text.replace(collab, "")).unwrap();
+    let before = cache.load().unwrap().pack;
+    assert_eq!((before.collab, before.items), (vec![], cached.pack.items));
     // One for another contract version isn't read.
     std::fs::write(&path, text.replace(r#""schema":1"#, r#""schema":2"#)).unwrap();
     assert_eq!(cache.load(), None);

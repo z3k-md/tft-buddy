@@ -1,6 +1,6 @@
 //! The stats pack: comps, item builds and emblem deltas from the catalog server, and the ranked
-//! boards opened comps and Explorer run on, shown only for what the player picks by hand
-//! (docs/compliance.md).
+//! boards opened comps and Explorer run on, shown only for what the player picks by hand,
+//! but for the match's Collab group (`collab_badge.rs`, docs/compliance.md).
 //!
 //! Unless the server is off in Settings, the cached pack is used at once
 //! and a background thread asks the server for a newer one at start, every hour and whenever the
@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use buddy_link::stats::{StatsComp, StatsEmblem};
+use buddy_link::stats::{CollabStep, StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
     Emblem, EmblemSplit, Explored, ExplorerFiles, Gain, LinkError, Recipe, StatsPack, Term, Trait,
@@ -348,6 +348,18 @@ impl Stats {
         let current = lock(&self.inner).current.clone()?;
         Some(Builds::of(&current.pack, unit_id, holding))
     }
+
+    /// How boards that ran this Collab group placed, by breakpoint; empty when the pack doesn't say.
+    /// `unit_ids` are sorted, as the pack's are.
+    pub fn collab(&self, unit_ids: &[String]) -> Vec<CollabStep> {
+        let inner = lock(&self.inner);
+        let groups = inner.current.iter().flat_map(|c| &c.pack.collab);
+        groups
+            .into_iter()
+            .find(|group| group.unit_ids == unit_ids)
+            .map(|group| group.steps.clone())
+            .unwrap_or_default()
+    }
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -476,6 +488,7 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     use super::*;
+    use buddy_link::stats::StatsCollab;
 
     const SET: u32 = 19;
 
@@ -494,6 +507,7 @@ mod tests {
             items: vec![],
             builds: BTreeMap::new(),
             emblems: vec![],
+            collab: vec![],
             explorer: None,
         }
     }
@@ -670,6 +684,34 @@ mod tests {
         let (stats, _changes) = start(&dir, &other);
         assert_eq!(shown(&stats), (StatsStatus::Loading, None));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_collab_group_is_found_by_its_champions() {
+        let ids = |names: [&str; 2]| names.map(String::from).to_vec();
+        let step = CollabStep {
+            at: 3,
+            count: 100,
+            avg_place: 4.2,
+        };
+        let group = StatsCollab {
+            unit_ids: ids(["Gnar", "Mel"]),
+            steps: vec![step],
+        };
+        let ours = server(move || {
+            Some(StatsPack {
+                collab: vec![group.clone()],
+                ..pack(SET, "new")
+            })
+        });
+        let dir = cache_dir("collab", None);
+        let (stats, changes) = start(&dir, &ours);
+        assert_eq!(stats.collab(&ids(["Gnar", "Mel"])), []);
+        while stats.overview().status != StatsStatus::Ready {
+            next(&changes);
+        }
+        assert_eq!(stats.collab(&ids(["Gnar", "Mel"])), [step]);
+        assert_eq!(stats.collab(&ids(["Gnar", "Sona"])), []);
     }
 
     #[test]

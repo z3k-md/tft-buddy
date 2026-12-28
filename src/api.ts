@@ -35,6 +35,7 @@ export interface Settings {
   shop_fps: number;
   show_stats_window: boolean;
   plan_strip: boolean;
+  collab_badge: boolean;
   log_performance: boolean;
   button_pos: { x: number; y: number } | null;
   panel_pos: { x: number; y: number } | null;
@@ -45,6 +46,8 @@ export interface Settings {
   strip_pos: { x: number; y: number } | null;
   /** The plan strip's size, set by its grip. */
   strip_scale: number;
+  /** The Collab badge, once dragged. */
+  collab_pos: { x: number; y: number } | null;
   hotkey: string;
   board_hotkey: string;
   server: { server_url: string };

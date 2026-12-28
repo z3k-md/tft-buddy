@@ -1,0 +1,314 @@
+//! The Collab badge: once this match's Collab group is known, a small badge over the game with how
+//! boards that ran it placed. Hovering it opens a card with the group's champions and every
+//! breakpoint (src/collab/).
+//!
+//! The badge is a window of its own, dragged anywhere and never activated, as the plan strip is. The
+//! overlay draws the card: it already covers the game and lets every click through, so the badge's
+//! window never has to grow and the card is never in the way of a click.
+//!
+//! The planner says which group it is ([`group`]) and the stats pack how it does; the badge is
+//! worked out again when either changes. It's the one place where something read off the screen
+//! picks the stats shown (docs/compliance.md).
+
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use buddy_link::stats::CollabStep;
+use buddy_planner::{Catalog, CollabStatus};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::locks::lock;
+use crate::native_window::{self, Placed, Rect};
+use crate::settings::Settings;
+use crate::stats::Stats;
+use crate::status::{ClientRect, Shared};
+use crate::windows::{centred_at, spot_of};
+
+pub const LABEL: &str = "collab";
+/// The [`Badge`], or null, to its window.
+pub const BADGE_EVENT: &str = "collab://badge";
+/// The [`Card`] to draw, or null, to the overlay.
+pub const CARD_EVENT: &str = "collab://card";
+
+/// The window's size in pixels of a 1440-tall game, with a placement on it and without
+/// (src/collab/CollabBadge.vue).
+const HEIGHT: f64 = 46.0;
+const WIDTH: f64 = 112.0;
+const WIDTH_BARE: f64 = 54.0;
+
+/// What the badge and its card show.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Badge {
+    trait_id: String,
+    /// Everyone with Collab this match, the cheapest first.
+    units: Vec<BadgeUnit>,
+    /// By breakpoint, ascending; empty without stats for the group.
+    steps: Vec<BadgeStep>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct BadgeUnit {
+    unit_id: String,
+    name: String,
+    cost: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct BadgeStep {
+    at: u32,
+    average: f64,
+    boards: u32,
+}
+
+/// The card, and the badge it belongs to as shares of the game's client area.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct Card<'a> {
+    badge: &'a Badge,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+struct Known {
+    /// The group's champions as the stats pack lists them, and the badge without its stats.
+    group: Option<(Vec<String>, Badge)>,
+    badge: Option<Badge>,
+}
+
+/// Taken after the planner's locks and before the stats'; never while [`PLACED`] is held.
+static KNOWN: Mutex<Known> = Mutex::new(Known {
+    group: None,
+    badge: None,
+});
+/// The window's native handle, once it exists; 0 before (and on Linux).
+static HWND: AtomicIsize = AtomicIsize::new(0);
+/// Where it was last put, so its own moves aren't read as drags.
+static PLACED: Mutex<Placed> = Mutex::new(Placed::new());
+
+/// Builds the window hidden.
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let window = native_window::floating(app, LABEL, "collab", "TFT Buddy Collab badge")
+        .focusable(false)
+        .inner_size(WIDTH, HEIGHT)
+        .build()?;
+    if let Some(raw) = native_window::handle(&window) {
+        native_window::popup(raw, false);
+        native_window::keep_drags_inside(raw);
+        HWND.store(raw, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+/// Where the match's Collab group stands now.
+pub fn group(app: &AppHandle, status: &CollabStatus, catalog: &Catalog) {
+    let mut known = lock(&KNOWN);
+    known.group = of_group(status, catalog);
+    sync(app, &mut known);
+}
+
+/// The stats pack changed.
+pub fn stats_changed(app: &AppHandle) {
+    sync(app, &mut lock(&KNOWN));
+}
+
+fn sync(app: &AppHandle, known: &mut Known) {
+    let badge = known.group.as_ref().map(|(ids, badge)| {
+        let stats = app.try_state::<Arc<Stats>>();
+        let steps = stats.map(|s| s.collab(ids)).unwrap_or_default();
+        Badge {
+            steps: steps.iter().map(step).collect(),
+            ..badge.clone()
+        }
+    });
+    if known.badge != badge {
+        let _ = app.emit_to(LABEL, BADGE_EVENT, &badge);
+        known.badge = badge;
+    }
+}
+
+/// The settled group's champions, sorted by id, and its badge; `None` while it isn't known.
+fn of_group(status: &CollabStatus, catalog: &Catalog) -> Option<(Vec<String>, Badge)> {
+    let mut ids = status.groups.get(status.group?)?.clone();
+    let mut units: Vec<BadgeUnit> = ids
+        .iter()
+        .chain(&status.always)
+        .filter_map(|id| catalog.unit(id))
+        .map(|u| BadgeUnit {
+            unit_id: u.id.clone(),
+            name: u.name.clone(),
+            cost: u.cost,
+        })
+        .collect();
+    units.sort_by(|a, b| (a.cost, &a.name).cmp(&(b.cost, &b.name)));
+    ids.sort();
+    let badge = Badge {
+        trait_id: status.trait_id.clone(),
+        units,
+        steps: Vec::new(),
+    };
+    Some((ids, badge))
+}
+
+fn step(step: &CollabStep) -> BadgeStep {
+    BadgeStep {
+        at: step.at,
+        average: step.average(),
+        boards: step.count,
+    }
+}
+
+/// Shows the badge over this client area while there is one, or hides it (`None`). Called on every
+/// follow tick; it only touches the window when something changed, and raises it now and then
+/// ([`Placed`]), but never while the player drags it.
+pub fn follow(app: &AppHandle, settings: &Settings, client: Option<ClientRect>) {
+    let hwnd = HWND.load(Ordering::SeqCst);
+    if hwnd == 0 || native_window::dragging(hwnd) {
+        return;
+    }
+    let bare = match &lock(&KNOWN).badge {
+        Some(badge) if settings.collab_badge => Some(badge.steps.is_empty()),
+        _ => None,
+    };
+    let target = client.zip(bare).map(|(c, bare)| rect(c, bare, settings));
+    let mut placed = lock(&PLACED);
+    let place = target.and_then(|rect| placed.show(rect, Instant::now()));
+    let hide = target.is_none() && placed.hide();
+    drop(placed);
+    if let Some((rect, moved)) = place {
+        let _ = app.run_on_main_thread(move || native_window::place(hwnd, rect, moved));
+    } else if hide {
+        // Its window won't hear the pointer leave.
+        send_card(app, None);
+        let _ = app.run_on_main_thread(move || native_window::hide(hwnd));
+    }
+}
+
+/// The badge moved. A move to anywhere but where we last put it is the player's drag: the new spot
+/// is remembered (and saved once the drag settles).
+pub fn moved(app: &AppHandle, x: i32, y: i32) {
+    let shared = app.state::<Arc<Shared>>();
+    let Some(client) = crate::windows::game_rect(&shared) else {
+        return;
+    };
+    let mut placed = lock(&PLACED);
+    let Some((px, py, w, h)) = placed.rect() else {
+        return;
+    };
+    if !native_window::dragged(HWND.load(Ordering::SeqCst), (px, py), (x, y)) {
+        return;
+    }
+    let dragged = (x, y, w, h);
+    placed.moved_to(dragged);
+    let spot = spot_of(client, dragged);
+    crate::windows::remember_spot(&shared, |s| s.collab_pos = Some(spot));
+}
+
+/// Where the badge goes: its centre at the remembered spot, inside the client area.
+fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
+    let unit = f64::from(client.height) / 1440.0;
+    let w = (if bare { WIDTH_BARE } else { WIDTH } * unit).round() as u32;
+    let h = (HEIGHT * unit).round() as u32;
+    let (x, y) = centred_at(client, settings.collab(), w, h);
+    (x, y, w, h)
+}
+
+fn send_card(app: &AppHandle, card: Option<Card>) {
+    let _ = app.emit_to(crate::overlay::LABEL, CARD_EVENT, card);
+}
+
+/// The badge as it is now, for a window that just loaded.
+#[tauri::command(rename_all = "snake_case")]
+pub fn collab_badge() -> Option<Badge> {
+    lock(&KNOWN).badge.clone()
+}
+
+/// The pointer is over the badge, or has left it.
+#[tauri::command(rename_all = "snake_case")]
+pub fn collab_card(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, on: bool) {
+    let client = crate::windows::game_rect(&shared).filter(|_| on);
+    let known = lock(&KNOWN);
+    let at = lock(&PLACED).shown();
+    let card = match (&known.badge, client, at) {
+        (Some(badge), Some(client), Some(at)) => Some(card(badge, client, at)),
+        _ => None,
+    };
+    send_card(&app, card);
+}
+
+fn card(badge: &Badge, client: ClientRect, (x, y, w, h): Rect) -> Card<'_> {
+    let (cw, ch) = (f64::from(client.width), f64::from(client.height));
+    Card {
+        badge,
+        x: f64::from(x - client.x) / cw,
+        y: f64::from(y - client.y) / ch,
+        w: f64::from(w) / cw,
+        h: f64::from(h) / ch,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use buddy_planner::CollabGroups;
+
+    const CLIENT: ClientRect = ClientRect {
+        x: 100,
+        y: 50,
+        width: 3440,
+        height: 1440,
+    };
+
+    fn status(group: Option<usize>) -> CollabStatus {
+        let groups = CollabGroups::bundled();
+        CollabStatus {
+            trait_id: groups.trait_id,
+            always: groups.always,
+            left: (0..groups.groups.len()).collect(),
+            groups: groups.groups,
+            group,
+            picked: None,
+            told: None,
+            seen: Vec::new(),
+            ruled_out: Vec::new(),
+            against: 0,
+        }
+    }
+
+    #[test]
+    fn there_is_a_badge_only_once_the_group_is_known() {
+        let catalog = Catalog::bundled();
+        assert_eq!(of_group(&status(None), &catalog), None);
+        let (ids, badge) = of_group(&status(Some(1)), &catalog).unwrap();
+        // As the stats pack lists it: sorted, and without Sona, who has Collab every match.
+        assert!(ids.is_sorted());
+        assert_eq!(ids.len(), 5);
+        assert!(!ids.contains(&"DA_Sona19".to_owned()));
+        assert_eq!(badge.units.len(), 6);
+        assert!(badge.units.iter().any(|u| u.name == "Sona"));
+        assert!(badge.units.is_sorted_by_key(|u| u.cost));
+    }
+
+    #[test]
+    fn it_stays_where_it_was_left_with_a_placement_or_without() {
+        let (x, y, w, h) = rect(CLIENT, false, &Settings::default());
+        assert_eq!((w, h), (112, 46));
+        let dragged = (x + 700, y - 300, w, h);
+        let settings = Settings {
+            collab_pos: Some(spot_of(CLIENT, dragged)),
+            ..Settings::default()
+        };
+        assert_eq!(rect(CLIENT, false, &settings), dragged);
+        let (bx, by, bw, _) = rect(CLIENT, true, &settings);
+        assert_eq!((bx + bw as i32 / 2, by), (x + 700 + w as i32 / 2, y - 300));
+    }
+
+    #[test]
+    fn the_card_knows_where_the_badge_is_in_the_game() {
+        let (_, badge) = of_group(&status(Some(0)), &Catalog::bundled()).unwrap();
+        let card = card(&badge, CLIENT, (100 + 1720, 50 + 360, 344, 144));
+        assert_eq!((card.x, card.y, card.w, card.h), (0.5, 0.25, 0.1, 0.1));
+    }
+}

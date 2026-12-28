@@ -1,13 +1,16 @@
 <script setup lang="ts">
   // The planner in a plain browser (`bun run vite`, then http://localhost:1430/): PlannerView over
-  // the mock bridge, as the panel drawn over a stand-in game, and the shop marks and plan strip
-  // over a stand-in shop row, fed from the shared fixtures. Dev builds only.
+  // the mock bridge, as the panel drawn over a stand-in game, and the shop marks, plan strip and
+  // Collab badge over a stand-in shop row, fed from the shared fixtures. Dev builds only.
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
   import pack from '../../data/setpack.json';
   import scenarios from '../../crates/planner/tests/fixtures/shop_scenarios.json';
   import PlannerView from './PlannerView.vue';
   import { DESIGN_H } from '../panel/design';
   import strips from '../../crates/planner/tests/fixtures/plan_strips.json';
+  import CollabBadgeView from '../collab/CollabBadge.vue';
+  import CollabCardView from '../collab/CollabCard.vue';
+  import type { CollabBadge, CollabCard } from '../collab/types';
   import PlanStripView from '../strip/PlanStrip.vue';
   import ShopMarksView from '../overlay/ShopMarks.vue';
   import type { PlannerBridge } from './bridge';
@@ -74,6 +77,22 @@
     step.value = 0;
     feed();
   }
+  /** The Collab badge at its first spot (src-tauri/src/settings.rs), its card open under the pointer. */
+  const collab: CollabBadge = {
+    trait_id: 'DA_Collab19',
+    units: ['Gnar', 'Gragas', 'Renekton', 'KSante', 'Mel', 'Sona'].map((name) => {
+      const unit = index.unit(`DA_${name}19`)!;
+      return { unit_id: unit.id, name: unit.name, cost: unit.cost };
+    }),
+    steps: [
+      { at: 3, average: 4.19, boards: 368 },
+      { at: 5, average: 4.77, boards: 19 },
+    ],
+  };
+  const w = 112 / 3440;
+  const h = 46 / 1440;
+  const collabCard: CollabCard = { badge: collab, x: 0.035 - w / 2, y: 0.8 - h / 2, w, h };
+  const collabOpen = ref(params.has('collab'));
   function cardUnit(i: number) {
     const slot = frame.value.slots[i];
     return slot.candidate_ids.length ? index.unit(slot.candidate_ids[0]) : undefined;
@@ -160,6 +179,20 @@
         >
           <PlanStripView :strip="strips[1].value" />
         </div>
+        <div
+          class="collab-badge"
+          :style="{
+            left: `${collabCard.x * 100}%`,
+            top: `${collabCard.y * 100}%`,
+            width: `${w * 100}%`,
+            height: `${h * 100}%`,
+          }"
+          @pointerenter="collabOpen = true"
+          @pointerleave="collabOpen = false"
+        >
+          <CollabBadgeView :badge="collab" />
+        </div>
+        <CollabCardView :card="collabOpen ? collabCard : null" />
       </div>
     </div>
   </div>
@@ -245,6 +278,10 @@
     left: 0.5%;
     bottom: 0.8%;
     height: calc(0.7 * 106 / 1440 * 100%);
+  }
+
+  .collab-badge {
+    position: absolute;
   }
 
   .game-hud {

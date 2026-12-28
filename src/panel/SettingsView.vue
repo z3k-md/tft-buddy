@@ -136,6 +136,14 @@
               @set="(on) => save((s) => (s.plan_strip = on))"
             />
           </div>
+          <div class="item">
+            <SettingSwitch
+              class="row"
+              label="Show Collab badge"
+              :on="settings.collab_badge"
+              @set="(on) => save((s) => (s.collab_badge = on))"
+            />
+          </div>
           <SettingUpdate class="item" :ready="status?.update ?? null" />
         </section>
 

@@ -348,6 +348,7 @@ impl Planner {
         );
         this_match.collab_sent = Some(status.clone());
         let _ = self.app.emit(events::COLLAB, &status);
+        crate::collab_badge::group(&self.app, &status, &self.catalog);
         Some(status)
     }
 

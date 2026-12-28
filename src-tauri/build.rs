@@ -31,6 +31,8 @@ fn main() {
         "stats_emblem_split",
         "stats_collapse",
         "strip_resize",
+        "collab_badge",
+        "collab_card",
         "perf_ui",
         "update_check",
         "update_install",

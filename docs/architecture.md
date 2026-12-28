@@ -28,10 +28,11 @@ catalog server ─▶ link (set data, stats) ─▶ planner ◀─▶ the panel
 | --- | --- |
 | `src/panel` | The panel window and Settings |
 | `src/planner` | The planner |
-| `src/overlay` | The frames over the shop |
+| `src/overlay` | The frames over the shop, and the Collab badge's card |
 | `src/ticks` | The 2★ boxes on them |
 | `src/button` | The floating hex |
 | `src/strip` | The plan strip |
+| `src/collab` | The Collab badge and its card |
 | `src/update` | The card that counts down to an update |
 | `src/stats` | Dev builds' debug panel |
 
