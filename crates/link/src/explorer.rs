@@ -880,6 +880,72 @@ mod tests {
         e.comps.iter().map(|c| c.key.as_str()).collect()
     }
 
+    /// `n` boards at a level with six items, all placed the same.
+    fn placed(n: usize, level: u8, place: u8) -> Tally {
+        let mut tally = Tally::default();
+        for _ in 0..n {
+            tally.add(cell(level, 6), place);
+        }
+        tally
+    }
+
+    /// The difference before it's shrunk.
+    fn mean(some: &Tally, others: &Tally) -> Option<f64> {
+        some.against_rest(&some.plus(others)).map(|d| d.mean)
+    }
+
+    #[test]
+    fn boards_compare_only_with_others_at_their_level_and_number_of_items() {
+        // Better boards, but only for being a level higher more often.
+        let some = placed(300, 9, 3).plus(&placed(100, 8, 5));
+        let others = placed(100, 9, 3).plus(&placed(300, 8, 5));
+        assert_eq!(mean(&some, &others), Some(0.0));
+        // One place better on three of four boards.
+        let others = placed(100, 9, 4).plus(&placed(300, 8, 5));
+        assert_eq!(mean(&some, &others), Some(-0.75));
+        // Nine boards are too few to compare with: only level 8 counts.
+        let others = placed(9, 9, 8).plus(&placed(10, 8, 4));
+        assert_eq!(mean(&some, &others), Some(1.0));
+        assert_eq!(mean(&some, &placed(300, 10, 8)), None);
+        // Items count two by two.
+        assert!(cell(9, 6) == cell(9, 7) && cell(9, 7) != cell(9, 8));
+    }
+
+    #[test]
+    fn a_difference_shrinks_by_its_noise_against_the_usual_spread() {
+        let shrunk = |n| {
+            let (some, others) = (placed(n, 9, 3), placed(n, 9, 4));
+            let delta = some.against_rest(&some.plus(&others)).unwrap();
+            delta.shrunk(0.5_f64.sqrt())
+        };
+        // Placements vary by 5.25, so 21 boards against 21 have a noise of the square root of 0.5.
+        assert!((shrunk(21) + 0.5).abs() < 1e-12);
+        // Four times the boards halve it.
+        assert!((shrunk(84) + 0.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_lineup_is_the_late_board_played_most_that_the_planner_can_field() {
+        let mut b = Boards::default();
+        let mut add = |n, level, units: &[&str]| {
+            let units: Vec<(&str, &[&str])> = units.iter().map(|&u| (u, &[][..])).collect();
+            b.add(n, "comp", level, &[4], &units);
+        };
+        add(9, 7, &["early"]);
+        add(9, 8, &["twin", "twin"]);
+        add(3, 8, &["z", "a"]);
+        add(3, 9, &["c", "b"]);
+        let all: Vec<usize> = (0..b.len()).collect();
+        let lineup = |boards: &[usize]| {
+            let lineup = b.top_lineup(boards)?;
+            Some((lineup.level, lineup.unit_ids.join(" "), lineup.count))
+        };
+        // The higher level on a tie.
+        assert_eq!(lineup(&all), Some((9, "b c".into(), 3)));
+        assert_eq!(lineup(&all[..21]), Some((8, "a z".into(), 3)));
+        assert_eq!(lineup(&all[..20]), None);
+    }
+
     #[test]
     fn components_pair_up_every_way_that_makes_the_most_items() {
         let made = |ids: &[&str]| {

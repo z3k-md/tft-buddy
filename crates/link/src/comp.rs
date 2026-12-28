@@ -958,6 +958,26 @@ mod tests {
     }
 
     #[test]
+    fn nobody_joins_a_full_team() {
+        let ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"];
+        let team = |n| {
+            let units = ids.iter().take(n).map(|&id| (id, &[][..]));
+            units.collect::<Vec<(&str, &[&str])>>()
+        };
+        let mut b = Boards::default();
+        add(&mut b, 100, &[4], &team(10));
+        add(&mut b, 100, &[4], &team(11));
+        let ask = CompAsk {
+            adds: strings(&["j", "k"]),
+            ..CompAsk::default()
+        };
+        let v = open(&b, &ids[..9], ask);
+        assert_eq!((v.board.len(), v.games), (10, 100));
+        let sizes: Vec<_> = v.adds.iter().map(|a| a.size).collect();
+        assert_eq!(sizes, [10]);
+    }
+
+    #[test]
     fn a_comps_numbers_split_by_whether_an_emblem_was_held() {
         let mut b = Boards::default();
         add(&mut b, 60, &[1, 4], &[("a", &["jazz"])]);
