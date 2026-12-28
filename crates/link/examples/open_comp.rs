@@ -5,6 +5,8 @@
 //! `ask` is JSON with any of [`CompAsk`]'s picks. The board it starts from is the comp's most
 //! played at level 8 or above, as in the Meta list. The answer goes to stdout as JSON.
 
+mod common;
+
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -16,33 +18,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let folder = PathBuf::from(args.next().ok_or(usage)?);
     let name = args.next().ok_or(usage)?;
     let picks: serde_json::Value = serde_json::from_str(&args.next().unwrap_or("{}".into()))?;
-    let stats = StatsCache::new(folder.join(StatsCache::FILE))
-        .load()
-        .ok_or("no stats pack")?
-        .pack;
-    let boards = BoardStore::new(folder.join(BoardStore::DIR))
-        .load(&stats.explorer.ok_or("no board files")?)
-        .ok_or("the boards aren't all there")?;
-    let items = SetPackCache::new(folder.join("setpack.json"))
-        .load()
-        .ok_or("no catalog")?
-        .pack
-        .items;
+    let (stats, boards, items) = common::load(&folder)?;
+    let recipes = common::recipes(&items);
     let emblems: Vec<String> = items
         .iter()
         .filter(|i| i.category == ItemCategory::Emblem)
         .map(|i| i.id.clone())
-        .collect();
-    let recipes: Vec<Recipe> = items
-        .into_iter()
-        .filter_map(|i| {
-            let (a, b) = i.components?;
-            Some(Recipe {
-                item: i.id,
-                components: [a, b],
-                completed: i.category == ItemCategory::Completed,
-            })
-        })
         .collect();
     let comp = stats
         .comps
