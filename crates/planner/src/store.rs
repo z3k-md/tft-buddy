@@ -400,7 +400,7 @@ impl PlanStore {
             }
             // Two units share a hex while one is dragged over the other: the second is
             // auto-placed.
-            let free = Occupancy::of(&units, &[]).check(u.hex).is_ok();
+            let free = Occupancy::of(&units).check(u.hex).is_ok();
             units.push(PlanUnit::new(id, free.then_some(u.hex)));
         }
         if units.is_empty() {
@@ -460,13 +460,10 @@ impl PlanStore {
                     let hex = match hex {
                         Some(h) => {
                             // A unit standing where it lands steps aside: `board` auto-places it.
-                            let there = units.iter().position(|u| u.hex == Some(h));
-                            Occupancy::of(units, there.as_slice())
-                                .check(h)
-                                .map_err(hex_error)?;
-                            if let Some(i) = there {
-                                units[i].hex = None;
+                            if let Some(there) = units.iter_mut().find(|u| u.hex == Some(h)) {
+                                there.hex = None;
                             }
+                            Occupancy::of(units).check(h).map_err(hex_error)?;
                             Some(h)
                         }
                         None => auto_place(c, units, summons, &unit_id),
@@ -482,9 +479,8 @@ impl PlanStore {
             }),
             PlanEdit::Place { index, hex } => self.board(now_ms, |_, Board { units, .. }| {
                 check_index(units, index)?;
-                Occupancy::of(units, &[index])
-                    .check(hex)
-                    .map_err(hex_error)?;
+                units[index].hex = None;
+                Occupancy::of(units).check(hex).map_err(hex_error)?;
                 units[index].hex = Some(hex);
                 Ok(())
             }),
@@ -497,14 +493,7 @@ impl PlanStore {
                         "Can't swap a unit with itself",
                     ));
                 }
-                let (ha, hb) = (units[a].hex, units[b].hex);
-                let mut occ = Occupancy::of(units, &[a, b]);
-                for h in [hb, ha].into_iter().flatten() {
-                    occ.check(h).map_err(hex_error)?;
-                    occ.take(h);
-                }
-                units[a].hex = hb;
-                units[b].hex = ha;
+                (units[a].hex, units[b].hex) = (units[b].hex, units[a].hex);
                 Ok(())
             }),
             PlanEdit::PlaceSummon { index, hex } => {
@@ -515,14 +504,9 @@ impl PlanStore {
                             format!("No summon at index {index}"),
                         ));
                     }
-                    let others: Vec<PlanSummon> = summons
-                        .iter()
-                        .enumerate()
-                        .filter(|&(i, _)| i != index)
-                        .map(|(_, s)| s.clone())
-                        .collect();
-                    Occupancy::of(units, &[])
-                        .with_summons(&others)
+                    summons[index].hex = None;
+                    Occupancy::of(units)
+                        .with_summons(summons)
                         .check(hex)
                         .map_err(hex_error)?;
                     summons[index].hex = Some(hex);

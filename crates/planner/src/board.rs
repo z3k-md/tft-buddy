@@ -16,15 +16,11 @@ use crate::plan::{
 pub(crate) struct Occupancy([[bool; BOARD_COLS as usize]; BOARD_ROWS as usize]);
 
 impl Occupancy {
-    /// The hexes the units stand on, leaving out the units at the `skip` indexes.
-    pub(crate) fn of(units: &[PlanUnit], skip: &[usize]) -> Occupancy {
+    /// The hexes the units stand on.
+    pub(crate) fn of(units: &[PlanUnit]) -> Occupancy {
         let mut occ = Occupancy::default();
-        for (i, u) in units.iter().enumerate() {
-            if let Some(hex) = u.hex
-                && !skip.contains(&i)
-            {
-                occ.take(hex);
-            }
+        for hex in units.iter().filter_map(|u| u.hex) {
+            occ.take(hex);
         }
         occ
     }
@@ -99,14 +95,14 @@ pub(crate) fn auto_place(
     unit_id: &str,
 ) -> Option<Hex> {
     let unit = catalog.unit(unit_id)?;
-    Occupancy::of(units, &[]).auto_hex_around(summons, unit)
+    Occupancy::of(units).auto_hex_around(summons, unit)
 }
 
 /// Puts every unit that has no hex where auto-placement puts it, in plan order, stepping around
 /// summons as [`auto_place`] does. A unit stays off the board only while the board is full, and
 /// lands the first time a hex frees up (after a removal, say).
 pub(crate) fn place_unplaced(catalog: &Catalog, units: &mut [PlanUnit], summons: &[PlanSummon]) {
-    let mut occ = Occupancy::of(units, &[]);
+    let mut occ = Occupancy::of(units);
     for u in units.iter_mut().filter(|u| u.hex.is_none()) {
         let Some(cu) = catalog.unit(&u.unit_id) else {
             continue;
@@ -220,7 +216,7 @@ pub(crate) fn sync_summons(
                 .and_then(|p| p.hex),
         })
         .collect();
-    let mut occ = Occupancy::of(units, &[]);
+    let mut occ = Occupancy::of(units);
     for s in &mut next {
         s.hex = s.hex.filter(|&h| occ.check(h).is_ok());
         if let Some(h) = s.hex {
