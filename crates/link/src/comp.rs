@@ -244,32 +244,52 @@ fn listed<K: Copy + PartialEq + Ord>(
     rows
 }
 
+/// Builds by their items, sorted, and all of them added up.
+#[derive(Default)]
+struct Builds {
+    all: Tally,
+    each: BTreeMap<Vec<u8>, Tally>,
+}
+
+impl Builds {
+    fn add(&mut self, items: Vec<u8>, cell: u8, place: u8) {
+        self.all.add(cell, place);
+        self.each.entry(items).or_default().add(cell, place);
+    }
+
+    fn best(&self) -> Option<Vec<u8>> {
+        let mut played: Vec<_> = self
+            .each
+            .iter()
+            .filter(|(_, t)| t.boards() >= MIN_BOARDS)
+            .collect();
+        played.sort_by_key(|(_, t)| Reverse(t.boards()));
+        played
+            .into_iter()
+            .take(BUILDS)
+            .filter_map(|(items, t)| Some((items, t.against_rest(&self.all)?.shrunk(BUILD_SPREAD))))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(items, _)| items.clone())
+    }
+
+    /// How the builds with an item did against those without it.
+    fn worth(&self, item: u8) -> f64 {
+        let with = self.each.iter().filter(|(items, _)| items.contains(&item));
+        with.fold(Tally::default(), |sum, (_, t)| sum.plus(t))
+            .against_rest(&self.all)
+            .map_or(0.0, |d| d.shrunk(BUILD_SPREAD))
+    }
+}
+
 /// What a champion's finished builds in the comp say.
 #[derive(Default)]
 struct Held {
     copies: u32,
     items: u32,
-    all: Tally,
-    /// Sorted; Thief's Gloves alone is a build.
-    builds: BTreeMap<Vec<u8>, Tally>,
-    single: BTreeMap<u8, Tally>,
+    /// Thief's Gloves alone is a build.
+    whole: Builds,
     /// The other two items beside the picked emblem.
-    beside: Tally,
-    pairs: BTreeMap<Vec<u8>, Tally>,
-}
-
-fn best_build(builds: &BTreeMap<Vec<u8>, Tally>, all: &Tally) -> Option<Vec<u8>> {
-    let mut played: Vec<_> = builds
-        .iter()
-        .filter(|(_, t)| t.boards() >= MIN_BOARDS)
-        .collect();
-    played.sort_by_key(|(_, t)| Reverse(t.boards()));
-    played
-        .into_iter()
-        .take(BUILDS)
-        .filter_map(|(items, t)| Some((items, t.against_rest(all)?.shrunk(BUILD_SPREAD))))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(items, _)| items.clone())
+    beside: Builds,
 }
 
 impl Held {
@@ -278,29 +298,22 @@ impl Held {
             return Vec::new();
         }
         let most = || {
-            let most = self.builds.iter().max_by_key(|(_, t)| t.boards());
+            let most = self.whole.each.iter().max_by_key(|(_, t)| t.boards());
             most.map(|(items, _)| items.clone())
         };
-        best_build(&self.builds, &self.all)
-            .or_else(most)
-            .unwrap_or_default()
+        self.whole.best().or_else(most).unwrap_or_default()
     }
 
     /// The build with the picked emblem in one slot: the best two beside it, else the best two of
     /// the build without it.
     fn build_beside(&self) -> Vec<u8> {
-        best_build(&self.pairs, &self.beside).unwrap_or_else(|| {
+        self.beside.best().unwrap_or_else(|| {
             let mut items = self.build();
             // Thief's Gloves leaves no slot.
             if items.len() < SLOTS {
                 return Vec::new();
             }
-            let worth = |i: &u8| {
-                self.single[i]
-                    .against_rest(&self.all)
-                    .map_or(0.0, |d| d.shrunk(BUILD_SPREAD))
-            };
-            items.sort_by(|a, b| worth(a).total_cmp(&worth(b)));
+            items.sort_by(|&a, &b| self.whole.worth(a).total_cmp(&self.whole.worth(b)));
             items.truncate(SLOTS - 1);
             items
         })
@@ -387,10 +400,10 @@ impl Boards {
             board = self.rearranged(&pool, e, &base);
         }
         let mut wanted: Vec<u8> = ask.adds.iter().filter_map(unit).collect();
-        let mut seen = Units::of(&board);
-        wanted.retain(|&u| {
-            let new = !seen.holds(Units::of(&[u]));
-            seen = Units::of(&seen.iter().chain([u]).collect::<Vec<_>>());
+        let mut seen = board.clone();
+        wanted.retain(|u| {
+            let new = !seen.contains(u);
+            seen.push(*u);
             new
         });
         let adds = self.adds(&pool, &mut board, &wanted, emblem);
@@ -672,27 +685,17 @@ impl Boards {
                 } else if build.len() != SLOTS {
                     continue;
                 }
+                let mut builds = &mut h.whole;
                 if let Some((e, holder)) = emblem
                     && holder == unit
                     && let Some(at) = build.iter().position(|&i| i == e)
                 {
                     build.remove(at);
-                    if build.iter().all(|&i| completed[usize::from(i)]) {
-                        h.beside.add(g.cell, g.place);
-                        h.pairs.entry(build).or_default().add(g.cell, g.place);
-                    }
-                    continue;
+                    builds = &mut h.beside;
                 }
-                if !build.iter().all(|&i| completed[usize::from(i)]) {
-                    continue;
+                if build.iter().all(|&i| completed[usize::from(i)]) {
+                    builds.add(build, g.cell, g.place);
                 }
-                h.all.add(g.cell, g.place);
-                let mut each = build.clone();
-                each.dedup();
-                for i in each {
-                    h.single.entry(i).or_default().add(g.cell, g.place);
-                }
-                h.builds.entry(build).or_default().add(g.cell, g.place);
             }
         }
         board
