@@ -3,6 +3,17 @@
 What players see in each release: a few short lines, newest first. The app's Settings and the
 release page both show the top section.
 
+## 0.2.2
+
+- Updates install themselves between games; there's no need to close TFT
+- Settings can check for an update, and install it right away
+- Explorer takes any mix of champions, items and traits
+- Open a comp in Explorer to see its board, items and traits, and copy it to the planner
+- Ctrl+Enter in the planner's search looks it up in Explorer
+- Comps you add are placed on the board the way players place them
+- Reading your board takes less of the processor
+- Uninstalling deletes only TFT Buddy's own files
+
 ## 0.2.1
 
 - Ctrl+S opens the planner with your board from the game; change it in Settings
