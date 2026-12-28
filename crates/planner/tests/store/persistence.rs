@@ -167,6 +167,32 @@ fn loading_repairs_the_plans() {
 }
 
 #[test]
+fn one_line_says_what_was_damaged_and_what_was_dropped() {
+    let dir = TempDir::new("notes");
+    let mut s = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    drop(s);
+    let mut file: PlansFile =
+        serde_json::from_str(&fs::read_to_string(dir.join("plans.json")).unwrap()).unwrap();
+    let units = &mut file.plans[0].units;
+    for id in ["DA_Gone17", "DA_Gone17", "DA_Jinx19", "DA_Jinx19"] {
+        units.push(PlanUnit::new(id, None));
+    }
+    fs::write(
+        dir.join("plans.json.bak"),
+        serde_json::to_string(&file).unwrap(),
+    )
+    .unwrap();
+    fs::write(dir.join("plans.json"), b"").unwrap();
+
+    let error = open(&dir).state().error.unwrap();
+    assert!(error.starts_with("plans.json was damaged ("), "{error}");
+    let rest = "); restored the last good copy. Dropped 2 units not in Set 19 from your plans. \
+                Dropped 1 extra copy: a plan holds at most 2 of a champion";
+    assert!(error.ends_with(rest), "{error}");
+}
+
+#[test]
 fn plans_with_the_old_default_name_get_the_new_one() {
     let dir = TempDir::new("old-default-name");
     let mut s = open(&dir);
