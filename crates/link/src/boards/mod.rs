@@ -2,6 +2,7 @@
 //! never leaves the app, and the answers work offline.
 
 mod comp;
+mod emblem_split;
 mod explorer;
 mod file;
 mod items;
@@ -15,7 +16,8 @@ mod units;
 
 use std::ops::Range;
 
-pub use comp::{CompAsk, CompView, EmblemSplit, Swap};
+pub use comp::{CompAsk, CompView, Swap};
+pub use emblem_split::EmblemSplit;
 pub use explorer::{Exploration, Holding, TooMany};
 use file::{Columns, CompName};
 use items::ItemKind;

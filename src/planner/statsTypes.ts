@@ -60,7 +60,7 @@ export interface Exploration {
   drops: { id: string; boards: number }[];
 }
 
-/** A comp opened up, and the player's picks (crates/link/src/boards/comp.rs). */
+/** A comp opened up, and the player's picks (crates/link/src/boards/comp). */
 export interface CompAsk {
   key: string;
   /** The board it starts from. */

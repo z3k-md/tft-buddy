@@ -1,5 +1,5 @@
 // A comp opened up in the Meta list: what the player picked to change its board, and the question
-// that asks Rust (crates/link/src/boards/comp.rs). Only what they click here: nothing from a live match.
+// that asks Rust (crates/link/src/boards/comp). Only what they click here: nothing from a live match.
 import { shallowRef, watch, type Ref } from 'vue';
 import type { PlannerBridge } from './bridge';
 import type { CatalogIndex } from './catalog';

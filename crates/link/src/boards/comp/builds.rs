@@ -1,0 +1,180 @@
+//! What a comp's champions hold.
+
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
+
+use super::super::Boards;
+use super::super::items::SLOTS;
+use super::super::numbers::{ItemNo, UnitNo};
+use super::super::tally::{Finish, Tally};
+use super::{ComponentUse, Game, MIN_BOARDS};
+
+/// How far a build usually moves a comp's placement (a standard deviation).
+const SPREAD: f64 = 0.2;
+/// The best build is one of this many most played: among hundreds, the best by its numbers is a
+/// lucky one.
+const BUILDS: usize = 10;
+/// Items a champion holds on average for the board to show a build on it.
+const MIN_HELD: f64 = 1.0;
+/// A component is listed when a board uses this many.
+const MIN_COMPONENTS: f64 = 0.5;
+
+/// The picked emblem and the champion it goes on.
+#[derive(Clone, Copy)]
+pub(super) struct Worn {
+    pub emblem: ItemNo,
+    pub by: UnitNo,
+}
+
+/// Builds by their items, sorted, and all of them added up.
+#[derive(Default)]
+struct Builds {
+    all: Tally,
+    each: BTreeMap<Vec<ItemNo>, Tally>,
+}
+
+impl Builds {
+    fn add(&mut self, items: Vec<ItemNo>, finish: Finish) {
+        self.all.add(finish);
+        self.each.entry(items).or_default().add(finish);
+    }
+
+    fn best(&self) -> Option<Vec<ItemNo>> {
+        let mut played: Vec<_> = self
+            .each
+            .iter()
+            .filter(|(_, t)| t.boards() >= MIN_BOARDS)
+            .collect();
+        played.sort_by_key(|(_, t)| Reverse(t.boards()));
+        played
+            .into_iter()
+            .take(BUILDS)
+            .filter_map(|(items, t)| Some((items, t.against_rest(&self.all)?.shrunk(SPREAD))))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(items, _)| items.clone())
+    }
+
+    /// How the builds with an item did against those without it.
+    fn worth(&self, item: ItemNo) -> f64 {
+        let with = self.each.iter().filter(|(items, _)| items.contains(&item));
+        with.fold(Tally::default(), |sum, (_, t)| sum.plus(t))
+            .against_rest(&self.all)
+            .map_or(0.0, |d| d.shrunk(SPREAD))
+    }
+}
+
+/// What a champion's finished builds in the comp say.
+#[derive(Default)]
+struct Held {
+    copies: u32,
+    items: u32,
+    whole: Builds,
+    /// The other two items beside the picked emblem.
+    beside: Builds,
+}
+
+impl Held {
+    fn build(&self) -> Vec<ItemNo> {
+        if f64::from(self.items) < MIN_HELD * f64::from(self.copies) {
+            return Vec::new();
+        }
+        let most = || {
+            let most = self.whole.each.iter().max_by_key(|(_, t)| t.boards());
+            most.map(|(items, _)| items.clone())
+        };
+        self.whole.best().or_else(most).unwrap_or_default()
+    }
+
+    /// The build with the picked emblem in one slot: the best two beside it, else the best two of
+    /// the build without it.
+    fn build_beside(&self) -> Vec<ItemNo> {
+        self.beside.best().unwrap_or_else(|| {
+            let mut items = self.build();
+            // Thief's Gloves leaves no slot.
+            if items.len() < SLOTS {
+                return Vec::new();
+            }
+            items.sort_by(|&a, &b| self.whole.worth(a).total_cmp(&self.whole.worth(b)));
+            items.truncate(SLOTS - 1);
+            items
+        })
+    }
+}
+
+impl Boards {
+    /// The best build in the comp on each champion of the board, the picked emblem last on its
+    /// holder; empty for a champion that seldom holds items.
+    pub(super) fn best_builds(
+        &self,
+        pool: &[&Game],
+        board: &[UnitNo],
+        worn: Option<Worn>,
+    ) -> Vec<Vec<ItemNo>> {
+        let held = self.held(pool, board, worn);
+        let build = |unit: &UnitNo| match worn.filter(|w| w.by == *unit) {
+            Some(worn) => [held[unit].build_beside(), vec![worn.emblem]].concat(),
+            None => held[unit].build(),
+        };
+        board.iter().map(build).collect()
+    }
+
+    fn held(&self, pool: &[&Game], board: &[UnitNo], worn: Option<Worn>) -> BTreeMap<UnitNo, Held> {
+        let mut held: BTreeMap<_, _> = board.iter().map(|&u| (u, Held::default())).collect();
+        for g in pool {
+            for (unit, items) in self.copies_of(g.board) {
+                let Some(held) = held.get_mut(&unit) else {
+                    continue;
+                };
+                held.copies += 1;
+                held.items += items.len() as u32;
+                let Some(build) = self.finished(items) else {
+                    continue;
+                };
+                let mut build = build.to_vec();
+                build.sort_unstable();
+                let worn = worn.filter(|w| w.by == unit);
+                let builds = match worn.and_then(|w| build.iter().position(|&i| i == w.emblem)) {
+                    Some(at) => {
+                        build.remove(at);
+                        &mut held.beside
+                    }
+                    None => &mut held.whole,
+                };
+                if build.iter().all(|&i| self.kind(i).completed) {
+                    builds.add(build, g.finish);
+                }
+            }
+        }
+        held
+    }
+
+    /// The components a board uses, the most first.
+    pub(super) fn components(&self, pool: &[&Game]) -> Vec<ComponentUse> {
+        let mut made = [0u32; 256];
+        for g in pool {
+            for (_, items) in self.copies_of(g.board) {
+                for i in self.built(items) {
+                    made[usize::from(i.0)] += 1;
+                }
+            }
+        }
+        let mut used: BTreeMap<&str, u32> = BTreeMap::new();
+        for r in &self.rules.recipes {
+            if let Some(at) = self.item(&r.item) {
+                for part in &r.components {
+                    *used.entry(part).or_default() += made[usize::from(at.0)];
+                }
+            }
+        }
+        let mut used: Vec<ComponentUse> = used
+            .into_iter()
+            .map(|(id, n)| ComponentUse {
+                item_id: id.to_owned(),
+                per_board: f64::from(n) / pool.len().max(1) as f64,
+            })
+            .filter(|c| c.per_board >= MIN_COMPONENTS)
+            .collect();
+        used.sort_by(|a, b| b.per_board.total_cmp(&a.per_board));
+        used
+    }
+}
