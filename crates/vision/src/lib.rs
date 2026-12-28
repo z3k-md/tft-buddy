@@ -1,7 +1,9 @@
 //! Reads the shop out of captured frames: the five cards' names and trait lines, from pixels and
 //! the OS's text recognition alone (docs/compliance.md).
 
+mod band;
 mod enlarge;
+mod hud;
 pub mod layout;
 pub mod ocr;
 pub mod shop;

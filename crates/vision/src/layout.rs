@@ -8,7 +8,7 @@
 //! The bottom HUD (the shop) is centred, but the game doesn't always draw it at the same spot: it
 //! has been seen ~90 px left of centre on the same window size. Every region is moved by the
 //! offset it was found at ([`Screen::hud_dx`]). The shop reader locks that offset
-//! (`shop::HudLock`) and then only checks that the shop is still there; the game-state reader
+//! (`hud::HudLock`) and then only checks that the shop is still there; the game-state reader
 //! looks for it in each frame (`shop::hud_offset`).
 //!
 //! A rectangle in reference units becomes a [`Bbox`] in frame pixels, then a whole-pixel [`Px`]
