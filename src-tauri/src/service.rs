@@ -422,9 +422,9 @@ fn worker_main(
     slot: Arc<FrameSlot>,
     gate: Arc<Gate>,
     shared: Arc<Shared>,
-    mut sink: impl ShopSink,
+    sink: impl ShopSink,
 ) {
-    let Some(mut reader) = build_reader(&shared) else {
+    let Some(reader) = build_reader(&shared) else {
         // Without OCR there is nothing to read; drop frames so capture never blocks.
         for msg in rx {
             match msg {
@@ -435,80 +435,119 @@ fn worker_main(
         }
         return;
     };
-    let mut warned_panic = false;
-    let mut warned_sink = false;
-    // The sink is the planner's code: a panic there mustn't stop the reads either.
-    let mut guarded = |what: &str, f: &mut dyn FnMut()| {
-        if catch_unwind(AssertUnwindSafe(f)).is_err() && !warned_sink {
-            shared.error(format!("the shop marks panicked ({what})"));
-            warned_sink = true;
-        }
+    let sink = Guarded {
+        sink,
+        shared: shared.clone(),
+        warned: false,
+    };
+    let mut worker = Worker {
+        slot,
+        gate,
+        shared,
+        reader,
+        sink,
+        warned_panic: false,
     };
     for msg in rx {
         // A read that failed, or capture ending, starts the next run afresh.
         let restart = match msg {
-            WorkerMsg::Frame => {
-                let Some(Tagged { frame, run }) = slot.lock().take() else {
-                    continue;
-                };
-                if run.generation != gate.current() {
-                    // A frame of a run that has ended.
-                    continue;
-                }
-                let t_ms = frame.t_ms();
-                let _span = buddy_perf::span("shop");
-                if let Ok(waited) = frame.captured_at.elapsed() {
-                    buddy_perf::took("shop.wait", "", waited);
-                }
-                let read = catch_unwind(AssertUnwindSafe(|| {
-                    let _span = buddy_perf::span("shop.read").size(frame.image.dimensions());
-                    reader.read_band_at(
-                        &frame.image,
-                        frame.top,
-                        frame.full_height,
-                        Instant::now(),
-                        |changed| {
-                            gate.if_current(run.generation, || {
-                                guarded("change", &mut || sink.changed(changed, t_ms));
-                            });
-                        },
-                    )
-                }));
-                match read {
-                    Ok(Ok(read)) => {
-                        shared.frame_read(read.ms);
-                        // Only while the run is current: a read that outlived it is dropped.
-                        gate.if_current(run.generation, || {
-                            let info = FrameInfo {
-                                run,
-                                t_ms,
-                                size: (frame.image.width(), frame.full_height),
-                                superseded: slot.lock().is_some(),
-                            };
-                            guarded("read", &mut || sink.read(&read, info));
-                        });
-                        false
-                    }
-                    Ok(Err(e)) => {
-                        shared.error(format!("couldn't read the shop: {e}"));
-                        true
-                    }
-                    Err(_) => {
-                        if !warned_panic {
-                            shared
-                                .error(format!("the shop reader panicked on frame {}", frame.seq));
-                            warned_panic = true;
-                        }
-                        true
-                    }
-                }
-            }
+            WorkerMsg::Frame => !worker.read_frame(),
             WorkerMsg::CaptureEnded => true,
             WorkerMsg::Shutdown => break,
         };
         if restart {
-            reader.reset();
-            guarded("restart", &mut || sink.restart());
+            worker.reader.reset();
+            worker.sink.call("restart", |sink| sink.restart());
+        }
+    }
+}
+
+/// The sink is the planner's code: a panic there mustn't stop the reads either.
+struct Guarded<S> {
+    sink: S,
+    shared: Arc<Shared>,
+    /// A panic there was reported: once is enough.
+    warned: bool,
+}
+
+impl<S: ShopSink> Guarded<S> {
+    fn call(&mut self, what: &str, f: impl FnOnce(&mut S)) {
+        let called = catch_unwind(AssertUnwindSafe(|| f(&mut self.sink)));
+        if called.is_err() && !self.warned {
+            self.shared
+                .error(format!("the shop marks panicked ({what})"));
+            self.warned = true;
+        }
+    }
+}
+
+struct Worker<S> {
+    slot: Arc<FrameSlot>,
+    gate: Arc<Gate>,
+    shared: Arc<Shared>,
+    reader: ShopReader,
+    sink: Guarded<S>,
+    /// A panic of the reader's was reported: once is enough.
+    warned_panic: bool,
+}
+
+impl<S: ShopSink> Worker<S> {
+    /// Reads the frame waiting in the slot, if it's still wanted, and hands the read to the sink.
+    /// False when the read failed.
+    fn read_frame(&mut self) -> bool {
+        let Some(Tagged { frame, run }) = self.slot.lock().take() else {
+            return true;
+        };
+        if run.generation != self.gate.current() {
+            // A frame of a run that has ended.
+            return true;
+        }
+        let t_ms = frame.t_ms();
+        let _span = buddy_perf::span("shop");
+        if let Ok(waited) = frame.captured_at.elapsed() {
+            buddy_perf::took("shop.wait", "", waited);
+        }
+        let read = catch_unwind(AssertUnwindSafe(|| {
+            let _span = buddy_perf::span("shop.read").size(frame.image.dimensions());
+            self.reader.read_band_at(
+                &frame.image,
+                frame.top,
+                frame.full_height,
+                Instant::now(),
+                |changed| {
+                    self.gate.if_current(run.generation, || {
+                        self.sink.call("change", |sink| sink.changed(changed, t_ms));
+                    });
+                },
+            )
+        }));
+        match read {
+            Ok(Ok(read)) => {
+                self.shared.frame_read(read.ms);
+                // Only while the run is current: a read that outlived it is dropped.
+                self.gate.if_current(run.generation, || {
+                    let info = FrameInfo {
+                        run,
+                        t_ms,
+                        size: (frame.image.width(), frame.full_height),
+                        superseded: self.slot.lock().is_some(),
+                    };
+                    self.sink.call("read", |sink| sink.read(&read, info));
+                });
+                true
+            }
+            Ok(Err(e)) => {
+                self.shared.error(format!("couldn't read the shop: {e}"));
+                false
+            }
+            Err(_) => {
+                if !self.warned_panic {
+                    self.shared
+                        .error(format!("the shop reader panicked on frame {}", frame.seq));
+                    self.warned_panic = true;
+                }
+                false
+            }
         }
     }
 }
