@@ -20,4 +20,5 @@ ureq = { workspace = true, features = ["gzip"] }
 
 # HTTPS is the OS's own (client::os_tls). Other builds, for tests, have none.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-ureq = { workspace = true, features = ["native-tls"] }
+# Without the bundled root certificates: the OS store has its own.
+ureq = { workspace = true, features = ["native-tls-no-default"] }
