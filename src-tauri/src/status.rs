@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use crate::hotkey::Opens;
 use crate::locks::{lock, read, write};
+use crate::playing::Playing;
 use crate::settings::Settings;
 
 /// Sent to every window with the [`Status`]: once a second, and at once when a setting changes.
@@ -44,7 +45,7 @@ pub struct Status {
     pub board_hotkey_problem: Option<String>,
     /// The version running.
     pub version: &'static str,
-    /// The newer version that installs once TFT and the planner are closed.
+    /// The newer version that installs once the player isn't in a game.
     pub update: Option<String>,
 }
 
@@ -103,6 +104,7 @@ struct Live {
     hotkey_problem: Option<String>,
     board_hotkey_problem: Option<String>,
     update: Option<String>,
+    playing: Playing,
     recent: VecDeque<Instant>,
 }
 
@@ -238,6 +240,23 @@ impl Shared {
     /// A newer version is downloaded and waiting to install.
     pub fn set_update(&self, version: Option<String>) {
         self.live().update = version;
+    }
+
+    /// The screen reader looked at TFT's window: whether a game is on it, or loading.
+    pub fn saw_game(&self, pid: u32, game: bool) {
+        self.live().playing.saw(pid, game, Instant::now());
+    }
+
+    /// The screen reader starts over on TFT's window.
+    pub fn lost_sight_of_game(&self) {
+        self.live().playing.lost_sight();
+    }
+
+    /// Whether the player may be in a game; `match_on`: the planner knows of a match under way.
+    pub fn may_be_in_game(&self, match_on: bool) -> bool {
+        let live = self.live();
+        let tft = live.window.as_ref().map(|w| w.pid);
+        live.playing.may_be_on(tft, match_on, Instant::now())
     }
 
     pub fn error(&self, message: impl Into<String>) {

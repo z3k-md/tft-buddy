@@ -26,7 +26,7 @@ export interface Status {
   board_hotkey_problem: string | null;
   /** The version running. */
   version: string;
-  /** The newer version that installs once TFT and the planner are closed. */
+  /** The newer version that installs once the player isn't in a game. */
   update: string | null;
 }
 
@@ -82,5 +82,7 @@ export const shopMarks = createMarksSwitch(setShopMarks);
 export const toggleMarks = () => void shopMarks.set(!shopMarks.on.value).catch(() => undefined);
 export const setSettings = (settings: Settings) => invoke<Settings>('set_settings', { settings });
 export const quit = () => invoke<void>('quit');
+/** Dev builds: goes through an update without installing anything. */
+export const rehearseUpdate = () => invoke<void>('rehearse_update');
 /** Settings is recording a chord: Rust releases the planner chord meanwhile. */
 export const setChordRecording = (on: boolean) => invoke<void>('planner_chord_recording', { on });

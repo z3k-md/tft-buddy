@@ -30,6 +30,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use buddy_planner::api::events;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::hotkey::{Hotkey, Opens};
@@ -161,6 +162,35 @@ pub fn open_panel(app: &AppHandle) {
     let raw = PANEL_HWND.load(Ordering::SeqCst);
     native_window::show_with_keyboard(app, &window, raw, on_desk);
     let _ = app.emit_to(PANEL, events::OPENED, ());
+}
+
+/// Where an open panel is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PanelOn {
+    Desk,
+    Game,
+}
+
+/// The open panel is about to close with the app: where it is, for [`panel_ready`] to open it
+/// there again. The next copy of the app may take the keyboard from this one.
+pub fn hand_over_panel() -> Option<PanelOn> {
+    if !panel_open() {
+        return None;
+    }
+    if panel_has_focus() {
+        native_window::hand_over_keyboard();
+    }
+    Some(if panel_over_game() {
+        PanelOn::Game
+    } else {
+        PanelOn::Desk
+    })
+}
+
+/// Whether the panel can open there yet: at the app's start its window comes first, and the game
+/// takes a moment to be found.
+pub fn panel_ready(shared: &Shared, on: PanelOn) -> bool {
+    PANEL_HWND.load(Ordering::SeqCst) != 0 && (on == PanelOn::Desk || game_rect(shared).is_some())
 }
 
 /// Where the panel opens, and whether that's on the desk: over the game at its spot, or with no

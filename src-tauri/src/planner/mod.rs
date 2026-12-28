@@ -176,6 +176,12 @@ impl Planner {
         self.follow_match();
     }
 
+    /// Whether a match is under way: from its first shop until that has been gone a while.
+    pub fn match_on(&self) -> bool {
+        let last = lock(&self.this_match).known.last_game();
+        last.is_some_and(|game| game.in_play)
+    }
+
     /// Brings [`MATCH_FILE`] in step with the match, and makes an empty plan active once the
     /// active one's match is over or a new game process opened. Called with no lock held, after anything that may end a match.
     fn follow_match(&self) {

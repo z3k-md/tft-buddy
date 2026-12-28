@@ -37,7 +37,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 
 In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments.
 
-The windows over the game are ordinary windows, not drawn inside it. The highlights let every click through. The hex, the boxes and the strip take clicks but never the keyboard.
+The windows over the game are ordinary windows, not drawn inside it. The highlights, and the card that counts down to an update, let every click through. The hex, the boxes and the strip take clicks but never the keyboard.
 
 The planner's shortcuts are registered with the operating system, and only while the game or the planner is in front.
 
@@ -50,6 +50,6 @@ Plain downloads, with nothing about the player in them:
 | `ddragon.leagueoflegends.com` | Champion, trait and item icons | Once each |
 | `data.metatft.com` | The game's tooltip text | At start and every six hours |
 | `tftbuddy-catalog.zee.md` | Set data, stats and ranked boards | At start; stats hourly |
-| `tftbuddy.zee.md` and GitHub | Updates | At start and hourly |
+| `tftbuddy.zee.md` and GitHub | Updates | At start and every 15 minutes |
 
 The stats server can be changed or turned off in Settings. Plans never leave the computer.

@@ -11,6 +11,7 @@
     "allow-set-settings",
     "allow-set-shop-marks",
     "allow-quit",
+    "allow-rehearse-update",
     "allow-planner-chord-recording",
     "allow-planner-gamedata",
     "allow-art-manifest",

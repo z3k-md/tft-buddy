@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rehearse-update"
+description = "Enables the rehearse_update command without any pre-configured scope."
+commands.allow = ["rehearse_update"]
+
+[[permission]]
+identifier = "deny-rehearse-update"
+description = "Denies the rehearse_update command without any pre-configured scope."
+commands.deny = ["rehearse_update"]

@@ -32,6 +32,7 @@ use crossbeam_channel::RecvTimeoutError;
 use tauri::AppHandle;
 
 use crate::stats_window::StatsWindow;
+use crate::status::Shared;
 
 /// Every build reads the game state. Only dev builds also save cuts of it, log it, and show it in
 /// the stats window.
@@ -65,17 +66,23 @@ impl Presence {
         self.last_frame = Some(now);
     }
 
+    /// Whether frames are coming.
+    fn live(&self, now: Instant) -> bool {
+        self.last_frame
+            .is_some_and(|t| now.duration_since(t) < STALL)
+    }
+
     /// Whether a match is on; `shown` says whether the reader sees one now. Without frames what it
     /// sees is old, and counts for nothing.
     fn in_match(&mut self, shown: bool, now: Instant) -> bool {
-        let within = |at: Option<Instant>, long| at.is_some_and(|t| now.duration_since(t) < long);
-        if !within(self.last_frame, STALL) {
+        if !self.live(now) {
             return false;
         }
         if shown {
             self.seen_match = Some(now);
         }
-        within(self.seen_match, MATCH_HOLD)
+        self.seen_match
+            .is_some_and(|t| now.duration_since(t) < MATCH_HOLD)
     }
 }
 
@@ -84,17 +91,25 @@ pub struct ScreenSource {
     /// Where the collector keeps cuts, in dev builds.
     dataset: Option<PathBuf>,
     stats: Option<StatsWindow>,
+    /// Hears whether a game is on the screen.
+    shared: Arc<Shared>,
 }
 
 impl ScreenSource {
     /// Names what it reads by `catalog`.
-    pub fn new(app: AppHandle, catalog: Arc<Catalog>, cache_dir: &Path) -> Self {
+    pub fn new(
+        app: AppHandle,
+        shared: Arc<Shared>,
+        catalog: Arc<Catalog>,
+        cache_dir: &Path,
+    ) -> Self {
         if !buddy_gamestate::set::use_catalog(catalog) {
             log::warn!("game-state reader: names things by the bundled catalog");
         }
         Self {
             dataset: DEV.then(|| cache_dir.join("dataset")),
             stats: DEV.then(|| StatsWindow::new(app)),
+            shared,
         }
     }
 }
@@ -158,6 +173,7 @@ impl MatchSource for ScreenSource {
                 pid: game.pid,
                 t_ms: crate::status::now_ms(),
             }));
+            self.shared.lost_sight_of_game();
             let mut presence = Presence::default();
             let mut game = game;
             let mut checked = Instant::now();
@@ -189,8 +205,13 @@ impl MatchSource for ScreenSource {
                     let _span = buddy_perf::span("reader.publish");
                     let state = hub.state();
                     crate::perf::saw(&state);
-                    let shown = state.in_match(crate::status::now_ms(), FRESH_MS);
-                    let in_match = presence.in_match(shown, Instant::now());
+                    let (now, now_ms) = (Instant::now(), crate::status::now_ms());
+                    let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
+                    // A still lobby sends no frames: what was last seen stands.
+                    if presence.live(now) {
+                        let loading = state.loading_shown(now_ms, FRESH_MS);
+                        self.shared.saw_game(game.pid, in_match || loading);
+                    }
                     update(in_match.then(|| state.match_state()).as_ref());
                     if let Some(stats) = &mut self.stats {
                         stats.update(&state, in_match.then_some(&game));

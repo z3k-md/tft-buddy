@@ -50,6 +50,7 @@ Dev builds don't update themselves or start with Windows. They also have:
 - a debug panel over the game, with what the [screen reader](reader.md) knows
 - crops of the screen, saved to test the reader with
 - a performance log: turn it on in Settings, then run `bun scripts/perf.ts`
+- a rehearsal of an update, in Settings: it waits out a game and counts down, and installs nothing
 
 What they save is in `%LOCALAPPDATA%\md.zee.tftbuddy` (`~/Library/Caches/md.zee.tftbuddy` on a Mac).
 

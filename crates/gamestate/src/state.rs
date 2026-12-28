@@ -549,6 +549,12 @@ impl GameState {
                 .any(|p| p.fresh(now_ms, within_ms).is_some())
     }
 
+    /// Whether a loading screen was up less than `within_ms` ago.
+    pub fn loading_shown(&self, now_ms: u64, within_ms: u64) -> bool {
+        let lane = self.lanes.get(Region::Loading.name());
+        lane.is_some_and(|l| now_ms.saturating_sub(l.seen_ms) < within_ms)
+    }
+
     /// The round as the stage lane last saw it, once it has taken a cut. It's what the lane sees
     /// now, not a round held from before: none while the bar is covered, and nothing at all while
     /// the round is in doubt.
@@ -765,6 +771,16 @@ impl GameState {
 mod tests {
     use super::*;
     use crate::pipelines::board::NotPlanning;
+
+    #[test]
+    fn a_loading_screen_counts_for_a_moment_after_it_was_seen() {
+        let mut s = GameState::default();
+        assert!(!s.loading_shown(5_000, 2_000));
+        let loading = Region::Loading.name();
+        s.lanes.entry(loading).or_default().seen_ms = 5_000;
+        assert!(s.loading_shown(6_999, 2_000));
+        assert!(!s.loading_shown(7_000, 2_000));
+    }
 
     #[test]
     fn values_leave_out_the_raw_text() {

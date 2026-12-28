@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "update",
+  "description": "The card that counts down to an update: it shows that, and does nothing else.",
+  "windows": ["update"],
+  "permissions": ["core:event:default", "allow-perf-ui"]
+}

@@ -18,6 +18,7 @@ mod overlay;
 mod panel_shots;
 mod perf;
 mod planner;
+mod playing;
 mod service;
 mod setpack;
 mod settings;
@@ -31,6 +32,7 @@ mod strip;
 mod threads;
 mod ticks;
 mod tray;
+mod update_toast;
 mod updates;
 mod usage;
 mod windows;
@@ -94,7 +96,11 @@ pub fn run() {
                 windows::close_panel(window.app_handle(), true);
             }
             (
-                windows::BUTTON | stats_window::LABEL | strip::LABEL | ticks::LABEL,
+                windows::BUTTON
+                | stats_window::LABEL
+                | strip::LABEL
+                | ticks::LABEL
+                | update_toast::LABEL,
                 WindowEvent::CloseRequested { api, .. },
             ) => api.prevent_close(),
             _ => {}
@@ -128,6 +134,7 @@ pub fn run() {
             stats_window::stats_collapse,
             strip::strip_resize,
             perf::perf_ui,
+            updates::rehearse_update,
         ]);
     let app = match builder.build(tauri::generate_context!()) {
         Ok(app) => app,
@@ -301,6 +308,10 @@ mod tests {
                 stats_window::EVENT,
                 include_str!("../../src/stats/types.ts"),
             ),
+            (
+                update_toast::EVENT,
+                include_str!("../../src/update/UpdateView.vue"),
+            ),
             (perf::EVENT, include_str!("../../src/perf.ts")),
         ] {
             assert!(
@@ -327,7 +338,7 @@ mod tests {
     /// calling a command it isn't listed for still passes, as does one that stopped calling one.
     #[test]
     fn each_window_is_granted_the_commands_it_calls_and_no_others() {
-        let windows: [(&str, &str, &[&str]); 6] = [
+        let windows: [(&str, &str, &[&str]); 7] = [
             (
                 overlay::LABEL,
                 include_str!("../capabilities/overlay.json"),
@@ -349,6 +360,11 @@ mod tests {
                 &["planner_collab", "stats_collapse"],
             ),
             (
+                update_toast::LABEL,
+                include_str!("../capabilities/update.json"),
+                &[],
+            ),
+            (
                 windows::BUTTON,
                 include_str!("../capabilities/button.json"),
                 &["get_status", "planner_toggle", "set_shop_marks"],
@@ -362,6 +378,7 @@ mod tests {
                     "set_settings",
                     "set_shop_marks",
                     "quit",
+                    "rehearse_update",
                     "planner_chord_recording",
                     "art_manifest",
                     "planner_gamedata",

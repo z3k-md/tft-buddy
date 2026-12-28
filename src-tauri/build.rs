@@ -30,6 +30,7 @@ fn main() {
         "stats_collapse",
         "strip_resize",
         "perf_ui",
+        "rehearse_update",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(manifest);
     println!("cargo:rerun-if-changed=capabilities");

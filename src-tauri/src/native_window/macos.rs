@@ -220,6 +220,9 @@ pub fn focus(game: &GameWindow) {
     }
 }
 
+/// An app here takes the front when it opens a window for the player.
+pub fn hand_over_keyboard() {}
+
 pub fn pass_clicks(raw: isize, through: bool) {
     if let Some(window) = window(raw) {
         window.setIgnoresMouseEvents(through);

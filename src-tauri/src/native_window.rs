@@ -149,9 +149,9 @@ impl Placed {
 #[cfg(target_os = "macos")]
 pub use native::never_activate;
 pub use native::{
-    dragged, focus, handle, has_keyboard, hide, in_front, keep_drags_inside, keyboard_moved,
-    keyboard_panel, move_to, moved_to, pass_clicks, place, pointer, popup, set_region, set_scale,
-    show_with_keyboard,
+    dragged, focus, hand_over_keyboard, handle, has_keyboard, hide, in_front, keep_drags_inside,
+    keyboard_moved, keyboard_panel, move_to, moved_to, pass_clicks, place, pointer, popup,
+    set_region, set_scale, show_with_keyboard,
 };
 
 #[cfg(target_os = "macos")]
@@ -169,13 +169,13 @@ mod native {
     };
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GWL_STYLE, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW,
-        GetWindowRect, HWND_TOPMOST, LWA_ALPHA, SW_HIDE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
-        SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_ENTERSIZEMOVE,
-        WM_EXITSIZEMOVE, WM_MOVING, WM_NCDESTROY, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
-        WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+        ASFW_ANY, AllowSetForegroundWindow, GWL_EXSTYLE, GWL_STYLE, GetCursorPos,
+        GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, LWA_ALPHA, SW_HIDE,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+        SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+        ShowWindow, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_MOVING, WM_NCDESTROY, WS_CAPTION,
+        WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
     };
 
     use buddy_capture::GameWindow;
@@ -384,6 +384,15 @@ mod native {
         }
     }
 
+    /// Lets another process take the keyboard from this one, which has it, until the player next
+    /// presses something.
+    pub fn hand_over_keyboard() {
+        // SAFETY: takes no memory; without the keyboard it only fails.
+        unsafe {
+            let _ = AllowSetForegroundWindow(ASFW_ANY);
+        }
+    }
+
     /// Asked of Windows whenever it matters ([`has_keyboard`]).
     pub fn keyboard_moved(_: &Window, _: bool) {}
 
@@ -460,6 +469,8 @@ mod native {
     }
 
     pub fn focus(_: &GameWindow) {}
+
+    pub fn hand_over_keyboard() {}
 
     pub fn keyboard_moved(_: &Window, _: bool) {}
 

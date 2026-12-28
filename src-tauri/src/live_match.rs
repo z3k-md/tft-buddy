@@ -20,7 +20,12 @@ use crate::threads;
 pub fn start(app: &AppHandle, cache_dir: &Path) {
     let planner = app.state::<Arc<Planner>>().inner().clone();
     let shared = app.state::<Arc<Shared>>().inner().clone();
-    let source = ScreenSource::new(app.clone(), planner.catalog().clone(), cache_dir);
+    let source = ScreenSource::new(
+        app.clone(),
+        shared.clone(),
+        planner.catalog().clone(),
+        cache_dir,
+    );
     threads::spawn("buddy-gamestate", "the game-state reader", move || {
         feed(source, &planner, &shared);
     });

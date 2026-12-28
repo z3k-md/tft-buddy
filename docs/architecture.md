@@ -32,6 +32,7 @@ catalog server ─▶ link (set data, stats) ─▶ planner ◀─▶ the panel
 | `src/ticks` | The 2★ boxes on them |
 | `src/button` | The floating hex |
 | `src/strip` | The plan strip |
+| `src/update` | The card that counts down to an update |
 | `src/stats` | Dev builds' debug panel |
 
 ## Also here
