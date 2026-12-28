@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "buddy-capture"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "block2",
  "buddy-perf",
@@ -344,11 +344,11 @@ dependencies = [
 
 [[package]]
 name = "buddy-cases"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "buddy-gamestate"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "buddy-cases",
  "buddy-match",
@@ -362,7 +362,7 @@ dependencies = [
 
 [[package]]
 name = "buddy-link"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "log",
  "serde",
@@ -373,14 +373,14 @@ dependencies = [
 
 [[package]]
 name = "buddy-match"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "buddy-perf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "buddy-planner"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "buddy-link",
  "serde",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "buddy-vision"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "buddy-cases",
  "buddy-perf",
@@ -4110,7 +4110,7 @@ dependencies = [
 
 [[package]]
 name = "tft-buddy"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "block2",
  "buddy-capture",
