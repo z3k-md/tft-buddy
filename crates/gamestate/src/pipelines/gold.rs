@@ -68,19 +68,9 @@ fn agree(words: &[text::Word]) -> Option<u32> {
         }
     }
     // Run together: the copies split evenly.
-    let chars: Vec<char> = words
-        .iter()
-        .flat_map(|w| w.text.chars())
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    let n = chars.len();
-    if n == 0 || !n.is_multiple_of(COPIES as usize) {
-        return None;
-    }
-    let reads: Vec<u32> = chars
-        .chunks(n / COPIES as usize)
-        .filter_map(|c| text::number(&c.iter().collect::<String>()))
-        .collect();
+    let chars = words.iter().flat_map(|w| w.text.chars());
+    let copies = text::copies(chars, COPIES as usize)?;
+    let reads: Vec<u32> = copies.iter().filter_map(|c| text::number(c)).collect();
     majority(&reads)
 }
 

@@ -113,16 +113,12 @@ fn whole(raw: &str) -> Option<u32> {
 /// The number in a read of the digits set `n` times: the read cut in `n` equal parts, all the
 /// same number. A part may hold a letter the engine mistakes for a digit ("ooo" is three 0s).
 fn parts(raw: &str, n: usize) -> Option<u32> {
-    let t: Vec<char> = raw.chars().filter(|c| !c.is_whitespace()).collect();
-    if t.is_empty() || !t.len().is_multiple_of(n) {
+    let copies = text::copies(raw.chars(), n)?;
+    let (first, rest) = copies.split_first()?;
+    if rest.iter().any(|c| c != first) {
         return None;
     }
-    let mut chunks = t.chunks(t.len() / n);
-    let first = chunks.next()?;
-    if !chunks.all(|c| c == first) {
-        return None;
-    }
-    text::number(&first.iter().collect::<String>()).filter(|v| *v <= MAX_SECONDS)
+    text::number(first).filter(|v| *v <= MAX_SECONDS)
 }
 
 /// The number found in a cut.

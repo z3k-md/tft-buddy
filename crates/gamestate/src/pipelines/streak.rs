@@ -137,18 +137,11 @@ fn repeat(digits: &RgbaImage, n: usize) -> RgbaImage {
 /// The number a read of `n` copies agrees on: `n` words that read the same, or one run that is
 /// the same digits `n` times over (the gaps read as nothing).
 fn agreed(raw: &str, n: usize) -> Option<u32> {
-    let words: Vec<&str> = raw.split_whitespace().collect();
-    let parts: Vec<String> = if words.len() == n {
-        words.iter().map(|w| w.to_string()).collect()
+    let words: Vec<String> = raw.split_whitespace().map(String::from).collect();
+    let parts = if words.len() == n {
+        words
     } else {
-        let chars: Vec<char> = words.concat().chars().collect();
-        if chars.is_empty() || !chars.len().is_multiple_of(n) {
-            return None;
-        }
-        chars
-            .chunks(chars.len() / n)
-            .map(|c| c.iter().collect())
-            .collect()
+        text::copies(raw.chars(), n)?
     };
     let first = text::number(&parts[0])?;
     parts[1..]

@@ -89,6 +89,17 @@ pub fn tile(image: &RgbaImage, n: u32, gap: u32) -> RgbaImage {
     out
 }
 
+/// A read of [`tile`]d copies cut back into its `n` parts, whitespace dropped: the engine runs
+/// copies together ("17 1717") as it likes. `None` when it doesn't split evenly or is empty.
+pub fn copies(read: impl Iterator<Item = char>, n: usize) -> Option<Vec<String>> {
+    let chars: Vec<char> = read.filter(|c| !c.is_whitespace()).collect();
+    if chars.is_empty() || !chars.len().is_multiple_of(n) {
+        return None;
+    }
+    let parts = chars.chunks(chars.len() / n);
+    Some(parts.map(|c| c.iter().collect()).collect())
+}
+
 /// A `w`×`h` image of white ink on black, inked where `ink(x, y)`: glyphs redrawn clean of the
 /// art around them.
 pub fn draw_ink(w: u32, h: u32, ink: impl Fn(u32, u32) -> bool) -> RgbaImage {
@@ -276,6 +287,15 @@ mod tests {
             (ink.get_pixel(0, 0).0, ink.get_pixel(1, 0).0),
             ([0, 0, 0, 255], [255; 4])
         );
+    }
+
+    #[test]
+    fn a_read_of_copies_splits_evenly_or_not_at_all() {
+        let copies = |read: &str, n| copies(read.chars(), n);
+        assert_eq!(copies("17 1717", 3).unwrap(), ["17", "17", "17"]);
+        assert_eq!(copies("5 6", 2).unwrap(), ["5", "6"]);
+        assert_eq!(copies("1717", 3), None);
+        assert_eq!(copies(" ", 3), None);
     }
 
     #[test]
