@@ -7,14 +7,13 @@
 //!
 //! # Undo
 //!
-//! The edits that change the active plan's board (`add`, `remove`,
-//! `place`, `swap`, `place_summon`, `adjust_bonus`, `clear`) can be undone, newest first,
-//! and a snapshot of the player's board ([`crate::PlanStore::snapshot`]),
-//! [`crate::UNDO_DEPTH`] (100) deep; undo restores the units, summons and +1 traits, not the
-//! name. The history belongs to the active plan and is dropped when another plan becomes
-//! active (`new`, `save_as` of a saved plan, `load`, `import`, `add_comp`, `delete` of the active plan, or a match
-//! ending, [`crate::PlanStore::start_empty`]). `rename` and
-//! `delete` of another plan can't be undone and leave the history alone. Undo is itself an edit
+//! The edits that change the active plan's board (`add`, `remove`, `place`, `swap`,
+//! `place_summon`, `adjust_bonus`, `clear`) and a snapshot of the player's board
+//! ([`crate::PlanStore::snapshot`]) can be undone, newest first, [`crate::UNDO_DEPTH`] deep; undo
+//! restores the units, summons and +1 traits, not the name. The history belongs to the active plan
+//! and is dropped when another plan becomes active (`new`, `save_as` of a saved plan, `load`,
+//! `import`, `add_comp`, `delete` of the active plan, a snapshot copied into another plan, or a
+//! match ending, [`crate::PlanStore::start_empty`]). `rename` and `delete` of another plan can't be undone and leave the history alone. Undo is itself an edit
 //! and bumps the revision. An undoable edit that changes nothing (`clear` on an empty plan, a
 //! unit placed on its own hex) is applied and bumps the revision but leaves no undo step. The
 //! history isn't saved: it starts empty when the app starts.

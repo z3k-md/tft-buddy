@@ -50,7 +50,7 @@ pub struct ImportReport {
     /// The units the new plan got, in slot order: at least one.
     pub added: Vec<String>,
     /// Planner ids in the code that no catalog unit has, in slot order: skipped, and the UI
-    /// says so ("1 champion in the code isn't in Set 19").
+    /// says so ("1 unknown skipped").
     pub unknown_ids: Vec<u16>,
     /// The set name the code carried: the catalog's (`"TFTSet19"`) or `"None"` (a PBE client).
     pub set: String,

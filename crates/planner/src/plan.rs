@@ -96,8 +96,8 @@ pub struct PlanSummon {
     pub hex: Option<Hex>,
 }
 
-/// Who made a plan. Only [`PlanSource::Mine`] in v1; candidate comps from the data (`meta`)
-/// join the same list later.
+/// Who made a plan: always the player. It stays because older versions of the app refuse a
+/// `plans.json` without it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlanSource {
