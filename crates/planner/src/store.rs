@@ -156,6 +156,44 @@ fn read_file(path: &Path) -> Result<Option<PlansFile>, String> {
     Ok(Some(file))
 }
 
+/// The plans to open: `plans.json`, else its backup. Also whether `plans.json` itself was good, and
+/// what to tell the player when it was damaged.
+fn read_best(path: &Path) -> (Option<PlansFile>, bool, Option<String>) {
+    let backup = || read_file(&sibling(path, ".bak")).ok().flatten();
+    let e = match read_file(path) {
+        Ok(Some(file)) => return (Some(file), true, None),
+        // A crash between the two renames leaves only the .bak.
+        Ok(None) => return (backup(), false, None),
+        Err(e) => e,
+    };
+    let _ = fs::copy(path, sibling(path, ".damaged"));
+    let file = backup();
+    let note = if file.is_some() {
+        format!("plans.json was damaged ({e}); restored the last good copy")
+    } else {
+        format!(
+            "plans.json was damaged ({e}) and no good copy was found; started over (the damaged file is kept as plans.json.damaged)"
+        )
+    };
+    (file, false, Some(note))
+}
+
+/// What to tell the player about what repairing the plans dropped, if anything.
+fn dropped_note(dropped: &Repair, set: u32) -> Option<String> {
+    let unknown = (!dropped.unknown.is_empty()).then(|| {
+        let n = dropped.unknown.len();
+        let units = if n == 1 { "unit" } else { "units" };
+        format!("Dropped {n} {units} not in Set {set} from your plans")
+    });
+    let extra = (dropped.extra > 0).then(|| {
+        let n = dropped.extra;
+        let copies = if n == 1 { "copy" } else { "copies" };
+        format!("Dropped {n} extra {copies}: a plan holds at most {MAX_COPIES} of a champion")
+    });
+    let notes: Vec<String> = [unknown, extra].into_iter().flatten().collect();
+    (!notes.is_empty()).then(|| notes.join(". "))
+}
+
 /// Adds an auto-placed unit to a new plan and brings its summons in step.
 fn add_unit(catalog: &Catalog, plan: &mut Plan, unit_id: &str) {
     let hex = auto_place(catalog, &plan.units, &plan.summons, unit_id);
@@ -191,34 +229,7 @@ impl PlanStore {
     /// describe. Never fails; problems show in
     /// [`PlanState::error`].
     pub fn open(catalog: Arc<Catalog>, plans_path: PathBuf, now_ms: u64) -> PlanStore {
-        let bak = sibling(&plans_path, ".bak");
-        let mut dropped = Repair::default();
-
-        let (file, disk_good, load_error) = match read_file(&plans_path) {
-            Ok(Some(f)) => (Some(f), true, None),
-            // A crash between the two renames leaves only the .bak.
-            Ok(None) => (read_file(&bak).ok().flatten(), false, None),
-            Err(e) => {
-                let _ = fs::copy(&plans_path, sibling(&plans_path, ".damaged"));
-                match read_file(&bak) {
-                    Ok(Some(f)) => (
-                        Some(f),
-                        false,
-                        Some(format!(
-                            "plans.json was damaged ({e}); restored the last good copy"
-                        )),
-                    ),
-                    _ => (
-                        None,
-                        false,
-                        Some(format!(
-                            "plans.json was damaged ({e}) and no good copy was found; started over (the damaged file is kept as plans.json.damaged)"
-                        )),
-                    ),
-                }
-            }
-        };
-
+        let (file, disk_good, load_error) = read_best(&plans_path);
         let (plans, active_id, revision, next_id) = match file {
             Some(f) => (f.plans, Some(f.active_id), f.revision, f.next_id),
             None => (Vec::new(), None, 0, 0),
@@ -239,6 +250,7 @@ impl PlanStore {
             load_error,
             write_error: None,
         };
+        let mut dropped = Repair::default();
         for mut plan in plans {
             let r = repair_plan(&store.catalog, &mut plan);
             dropped.unknown.extend(r.unknown);
@@ -264,29 +276,14 @@ impl PlanStore {
             .and_then(|id| store.plans.iter().position(|p| p.id == id))
             .unwrap_or(0);
         store.drop_empty();
-        let mut notes = Vec::new();
-        if !dropped.unknown.is_empty() {
-            let n = dropped.unknown.len();
-            let units = if n == 1 { "unit" } else { "units" };
-            notes.push(format!(
-                "Dropped {n} {units} not in Set {} from your plans",
-                store.catalog.set
-            ));
-        }
-        if dropped.extra > 0 {
-            let n = dropped.extra;
-            let copies = if n == 1 { "copy" } else { "copies" };
-            notes.push(format!(
-                "Dropped {n} extra {copies}: a plan holds at most {MAX_COPIES} of a champion"
-            ));
-        }
-        if !notes.is_empty() {
-            let note = notes.join(". ");
-            store.load_error = Some(match store.load_error.take() {
-                Some(e) => format!("{e}. {note}"),
-                None => note,
-            });
-        }
+        let notes = [
+            store.load_error.take(),
+            dropped_note(&dropped, store.catalog.set),
+        ];
+        store.load_error = notes
+            .into_iter()
+            .flatten()
+            .reduce(|a, b| format!("{a}. {b}"));
         if !store.disk_good {
             store.dirty = true;
             if let Some(pending) = store.pending_write() {
