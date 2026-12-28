@@ -274,8 +274,7 @@ impl Planner {
         }
     }
 
-    /// Applies an edit, writes plans.json, then sends the state to every window. The write runs
-    /// off the store's lock, so shop reads never wait on the disk.
+    /// Applies an edit, writes plans.json, then sends the state to every window.
     pub fn edit(&self, args: PlannerEditArgs) -> Result<EditOutcome, EditError> {
         let _span = buddy_perf::span("planner.edit");
         let (mut outcome, pending) = {
@@ -283,12 +282,7 @@ impl Planner {
             let outcome = store.edit(args.expected_revision, args.edit, now_ms())?;
             (outcome, store.pending_write())
         };
-        if let Some(state) = self.write(pending)
-            && state.revision == outcome.state.revision
-        {
-            outcome.state = state;
-        }
-        let _ = self.app.emit(events::STATE, &outcome.state);
+        outcome.state = self.publish(outcome.state, pending);
         Ok(outcome)
     }
 
@@ -326,7 +320,7 @@ impl Planner {
             return;
         }
         self.forget_board(now_ms());
-        let (mut state, pending) = {
+        let (state, pending) = {
             let mut store = lock(&self.store);
             if !store.start_empty(now_ms()) {
                 return;
@@ -337,12 +331,7 @@ impl Planner {
             "planner: a match is over or a new game opened; \"{}\" is active",
             state.active.name
         );
-        if let Some(written) = self.write(pending)
-            && written.revision == state.revision
-        {
-            state = written;
-        }
-        let _ = self.app.emit(events::STATE, &state);
+        self.publish(state, pending);
     }
 
     fn write_match(&self, game: LastGame) {
@@ -473,7 +462,7 @@ impl Planner {
                 "No board seen yet this match",
             ));
         }
-        let (copied, mut state, pending) = {
+        let (copied, state, pending) = {
             let mut store = lock(&self.store);
             let copied = store.snapshot(&units, now_ms())?;
             (copied, store.state(), store.pending_write())
@@ -483,14 +472,8 @@ impl Planner {
             round.as_deref().unwrap_or("?"),
             if changing { ", still changing" } else { "" }
         );
-        if let Some(written) = self.write(pending)
-            && written.revision == state.revision
-        {
-            state = written;
-        }
-        let _ = self.app.emit(events::STATE, &state);
         Ok(SnapshotOutcome {
-            state,
+            state: self.publish(state, pending),
             added: copied.added,
             unread: copied.unread,
             extra: copied.extra,
@@ -547,6 +530,18 @@ impl Planner {
         this_match.collab_sent = Some(status.clone());
         let _ = self.app.emit(events::COLLAB, &status);
         Some(status)
+    }
+
+    /// Writes a change to plans.json, then sends the state it made to every window and returns it:
+    /// with the write's outcome, unless another change came meanwhile. Called with no lock held, so
+    /// shop reads never wait on the disk.
+    fn publish(&self, state: PlanState, pending: Option<PendingWrite>) -> PlanState {
+        let state = match self.write(pending) {
+            Some(written) if written.revision == state.revision => written,
+            _ => state,
+        };
+        let _ = self.app.emit(events::STATE, &state);
+        state
     }
 
     /// Runs a write taken from the store, off its lock, and hands back the state with its
