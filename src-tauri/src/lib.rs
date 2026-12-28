@@ -74,21 +74,16 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match (window.label(), event) {
-            (windows::BUTTON, WindowEvent::Moved(pos)) => {
+            (label, WindowEvent::Moved(pos)) => {
+                let moved = match label {
+                    windows::BUTTON => windows::button_moved,
+                    windows::PANEL => windows::panel_moved,
+                    stats_window::LABEL => stats_window::moved,
+                    strip::LABEL => strip::moved,
+                    _ => return,
+                };
                 let (x, y) = native_window::moved_to(window, *pos);
-                windows::button_moved(window.app_handle(), x, y);
-            }
-            (windows::PANEL, WindowEvent::Moved(pos)) => {
-                let (x, y) = native_window::moved_to(window, *pos);
-                windows::panel_moved(window.app_handle(), x, y);
-            }
-            (stats_window::LABEL, WindowEvent::Moved(pos)) => {
-                let (x, y) = native_window::moved_to(window, *pos);
-                stats_window::moved(window.app_handle(), x, y);
-            }
-            (strip::LABEL, WindowEvent::Moved(pos)) => {
-                let (x, y) = native_window::moved_to(window, *pos);
-                strip::moved(window.app_handle(), x, y);
+                moved(window.app_handle(), x, y);
             }
             (windows::PANEL, WindowEvent::Focused(on)) => {
                 native_window::keyboard_moved(window, *on);
