@@ -163,6 +163,11 @@ fn add_unit(catalog: &Catalog, plan: &mut Plan, unit_id: &str) {
     sync_summons(catalog, &plan.units, &plan.bonus_traits, &mut plan.summons);
 }
 
+/// How many of a champion there are among `units`.
+fn copies(units: &[PlanUnit], unit_id: &str) -> usize {
+    units.iter().filter(|u| u.unit_id == unit_id).count()
+}
+
 fn check_index(units: &[PlanUnit], index: usize) -> Result<(), EditError> {
     if index < units.len() {
         Ok(())
@@ -341,8 +346,7 @@ impl PlanStore {
         }
         let report = self.apply(edit, now_ms)?;
         self.drop_empty();
-        self.revision += 1;
-        self.dirty = true;
+        self.changed();
         Ok(EditOutcome {
             state: self.state(),
             report,
@@ -365,8 +369,7 @@ impl PlanStore {
             self.push_active(plan);
         }
         self.keep(|p| p.saved && !p.units.is_empty());
-        self.revision += 1;
-        self.dirty = true;
+        self.changed();
         true
     }
 
@@ -394,7 +397,7 @@ impl PlanStore {
                 copied.unread += 1;
                 continue;
             }
-            if units.iter().filter(|p| p.unit_id == id).count() >= MAX_COPIES {
+            if copies(&units, id) >= MAX_COPIES {
                 copied.extra += 1;
                 continue;
             }
@@ -418,10 +421,7 @@ impl PlanStore {
             .position(|p| !p.saved && p.name == BOARD_PLAN)
         {
             Some(i) if i == self.active => {}
-            Some(i) => {
-                self.active = i;
-                self.undo.clear();
-            }
+            Some(i) => self.activate(i),
             None => {
                 let plan = self.empty_plan(BOARD_PLAN.to_owned(), now_ms);
                 self.push_active(plan);
@@ -436,8 +436,7 @@ impl PlanStore {
             Ok(())
         })?;
         self.drop_empty();
-        self.revision += 1;
-        self.dirty = true;
+        self.changed();
         Ok(copied)
     }
 
@@ -451,7 +450,7 @@ impl PlanStore {
                             format!("No unit {unit_id} in Set {}", c.set),
                         ));
                     };
-                    if units.iter().filter(|u| u.unit_id == unit_id).count() >= MAX_COPIES {
+                    if copies(units, &unit_id) >= MAX_COPIES {
                         return Err(EditError::new(
                             EditErrorCode::TooManyCopies,
                             format!("Cannot add a third {}", cu.name),
@@ -579,8 +578,7 @@ impl PlanStore {
             PlanEdit::Load { plan_id } => {
                 let i = self.find(&plan_id)?;
                 if i != self.active {
-                    self.active = i;
-                    self.undo.clear();
+                    self.activate(i);
                 }
                 Ok(None)
             }
@@ -600,12 +598,9 @@ impl PlanStore {
                 self.plans.remove(i);
                 if self.plans.is_empty() {
                     let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
-                    self.plans.push(plan);
-                    self.active = 0;
-                    self.undo.clear();
+                    self.push_active(plan);
                 } else if i == self.active {
-                    self.active = i.min(self.plans.len() - 1);
-                    self.undo.clear();
+                    self.activate(i.min(self.plans.len() - 1));
                 } else if i < self.active {
                     self.active -= 1;
                 }
@@ -635,8 +630,9 @@ impl PlanStore {
                     skipped: Vec::new(),
                 };
                 for unit_id in unit_ids {
-                    let copies = plan.units.iter().filter(|u| u.unit_id == unit_id).count();
-                    if self.catalog.unit(&unit_id).is_none() || copies >= MAX_COPIES {
+                    if self.catalog.unit(&unit_id).is_none()
+                        || copies(&plan.units, &unit_id) >= MAX_COPIES
+                    {
                         report.skipped.push(unit_id);
                         continue;
                     }
@@ -696,8 +692,19 @@ impl PlanStore {
     /// Adds a plan at the end of the list and makes it active; the undo history goes.
     fn push_active(&mut self, plan: Plan) {
         self.plans.push(plan);
-        self.active = self.plans.len() - 1;
+        self.activate(self.plans.len() - 1);
+    }
+
+    /// Makes the plan at `index` active; the undo history goes.
+    fn activate(&mut self, index: usize) {
+        self.active = index;
         self.undo.clear();
+    }
+
+    /// An edit was applied: a new revision, not on disk yet.
+    fn changed(&mut self) {
+        self.revision += 1;
+        self.dirty = true;
     }
 
     /// Drops every plan with no champions but the active one: only the plan being worked on may be
