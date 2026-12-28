@@ -16,7 +16,7 @@ use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region, crop};
 use crate::layout::Px;
-use crate::mask::{Component, Connect, components};
+use crate::mask::{Component, Connect, bounds, components};
 use crate::pipeline::Pipeline;
 use crate::pixel::{Levels, Stretch, brightest};
 use crate::state::{Reading, Xp};
@@ -181,8 +181,9 @@ impl Glyphs {
             return None;
         }
         let slack = (slash.h() / 4).max(1);
-        let line: Vec<&&Component> = glyphs
+        let line: Vec<&Component> = glyphs
             .iter()
+            .copied()
             .filter(|b| b.y1.abs_diff(slash.y1) <= slack)
             .collect();
         // Twice where a glyph's middle is.
@@ -191,10 +192,9 @@ impl Glyphs {
         let before = line.iter().filter(|b| middle(b) < at).count();
         let after = line.iter().filter(|b| middle(b) > at).count();
         let pad = slash.h() / 4;
-        let x0 = line.iter().map(|b| b.x0).min()?.saturating_sub(pad);
-        let y0 = line.iter().map(|b| b.y0).min()?.saturating_sub(pad);
-        let x1 = (line.iter().map(|b| b.x1).max()? + pad).min(w - 1);
-        let y1 = (line.iter().map(|b| b.y1).max()? + pad).min(h - 1);
+        let (x0, y0, x1, y1) = bounds(line)?;
+        let (x0, y0) = (x0.saturating_sub(pad), y0.saturating_sub(pad));
+        let (x1, y1) = ((x1 + pad).min(w - 1), (y1 + pad).min(h - 1));
         let line = Px {
             x: x0,
             y: y0,

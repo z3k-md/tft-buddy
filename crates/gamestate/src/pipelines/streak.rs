@@ -6,7 +6,7 @@ use buddy_vision::ocr::TextReader;
 use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
-use crate::mask::{Connect, components, labels};
+use crate::mask::{Connect, bounds, components, labels};
 use crate::pipeline::Pipeline;
 use crate::pixel::{brightest, darkest};
 use crate::state::Reading;
@@ -101,10 +101,7 @@ fn digits(image: &RgbaImage) -> Option<RgbaImage> {
         }
     }
     let number = clusters.pop()?;
-    let x0 = number.iter().map(|&i| blobs[i].x0).min()?;
-    let x1 = number.iter().map(|&i| blobs[i].x1).max()?;
-    let y0 = number.iter().map(|&i| blobs[i].y0).min()?;
-    let y1 = number.iter().map(|&i| blobs[i].y1).max()?;
+    let (x0, y0, x1, y1) = bounds(number.iter().map(|&i| &blobs[i]))?;
 
     // The number is crisp ink on a dark plate: between its strokes there's next to none. A
     // wash of light (a lens flare, a spell) leaves ink everywhere, and is no number.

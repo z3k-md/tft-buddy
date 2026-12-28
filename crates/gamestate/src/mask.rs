@@ -101,6 +101,16 @@ pub fn components(w: u32, h: u32, connect: Connect, ink: impl Fn(usize) -> bool)
     out
 }
 
+/// The box around some components, inclusive: `(x0, y0, x1, y1)`. `None` around none.
+pub fn bounds<'a>(
+    components: impl IntoIterator<Item = &'a Component>,
+) -> Option<(u32, u32, u32, u32)> {
+    components
+        .into_iter()
+        .map(|c| (c.x0, c.y0, c.x1, c.y1))
+        .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+}
+
 /// Which of `components` each pixel of their `len`-pixel grid belongs to, by index, if any.
 pub fn labels(components: &[Component], len: usize) -> Vec<Option<usize>> {
     let mut label = vec![None; len];
@@ -128,6 +138,15 @@ mod tests {
         let c = &eight[0];
         assert_eq!((c.x0, c.y0, c.x1, c.y1, c.w(), c.h()), (1, 1, 2, 2, 2, 2));
         assert!(!c.edge);
+    }
+
+    #[test]
+    fn bounds_hold_every_component() {
+        let (ink, w, h) = grid(&["...#", ".#..", ".#..", "...."]);
+        let cs = components(w, h, Connect::Four, |i| ink[i]);
+        assert_eq!(bounds(&cs), Some((1, 0, 3, 2)));
+        assert_eq!(bounds(&cs[1..]), Some((1, 1, 1, 2)));
+        assert_eq!(bounds(&[]), None);
     }
 
     #[test]

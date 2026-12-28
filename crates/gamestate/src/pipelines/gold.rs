@@ -13,7 +13,7 @@ use buddy_vision::ocr::TextReader;
 use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
-use crate::mask::{Component, Connect, components};
+use crate::mask::{Component, Connect, bounds, components};
 use crate::pipeline::Pipeline;
 use crate::pixel::{brightest, chroma};
 use crate::state::Reading;
@@ -163,10 +163,7 @@ fn digits(image: &RgbaImage) -> Option<RgbaImage> {
         number.push(b.clone());
     }
 
-    let x0 = number.iter().map(|b| b.x0).min()?;
-    let x1 = number.iter().map(|b| b.x1).max()?;
-    let y0 = number.iter().map(|b| b.y0).min()?;
-    let y1 = number.iter().map(|b| b.y1).max()?;
+    let (x0, y0, x1, y1) = bounds(&number)?;
     if rest.iter().any(|b| is_stump(b, (x0, x1), &lead)) {
         return None;
     }
