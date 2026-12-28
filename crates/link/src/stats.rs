@@ -129,10 +129,6 @@ pub struct ExplorerFiles {
 }
 
 impl StatsPack {
-    pub fn emblem(&self, item_id: &str) -> Option<&StatsEmblem> {
-        self.emblems.iter().find(|e| e.item_id == item_id)
-    }
-
     /// A problem that makes the pack unusable, for a log line: rows pointing past `items`.
     pub fn problem(&self) -> Option<String> {
         let n = self.items.len() as u32;

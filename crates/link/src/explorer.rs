@@ -19,8 +19,8 @@ use crate::client::LinkError;
 
 /// The most one selection may hold, and the most of it that may be components: eight pair up in
 /// 105 ways.
-const MAX_HELD: usize = 12;
-const MAX_COMPONENTS: usize = 8;
+pub(crate) const MAX_HELD: usize = 12;
+pub(crate) const MAX_COMPONENTS: usize = 8;
 /// Fewest boards without it in a cell for the cell to be compared.
 const MIN_CONTROL: u32 = 10;
 /// The variance of placements in a lobby (1 to 8, one each).

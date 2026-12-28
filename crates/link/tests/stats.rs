@@ -20,7 +20,6 @@ fn a_real_pack_parses_and_keeps_every_field() {
     let p = pack();
     assert_eq!(p.problem(), None);
     assert!(p.comps.iter().all(|c| !c.lineups.is_empty()));
-    assert!(p.emblem("DA_Mosher19_Emblem").is_some());
 }
 
 #[test]

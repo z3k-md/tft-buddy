@@ -1,7 +1,6 @@
 //! The link to a catalog server, and the payload types the app shares with one:
 //!
-//! - [`contract`]: every payload type of the server contract, mirrored with
-//!   serde so the JSON matches field for field;
+//! - [`contract`]: the set pack's types, mirrored with serde so the JSON matches field for field;
 //! - [`Client`]: a blocking client for the set pack, the stats pack and the board files, with timeouts;
 //! - [`gamedata`]: the game's tooltip text (trait effects, roles, unlocks), trimmed from an
 //!   export of the client files;

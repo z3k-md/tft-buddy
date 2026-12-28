@@ -17,6 +17,7 @@ use ureq::http::{self, Method, StatusCode};
 use ureq::typestate::AgentScope;
 
 use crate::contract::{SCHEMA, SetPack};
+use crate::explorer::{MAX_COMPONENTS, MAX_HELD};
 use crate::stats::{STATS_SCHEMA, StatsPack};
 
 /// TFT Buddy's own server: static files, published every six hours to a public bucket.
@@ -32,7 +33,11 @@ const BOARD_FILE_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
-    #[error("Explorer takes at most 12 picks, 8 of them components.")]
+    #[error(
+        "Explorer takes at most {} picks, {} of them components.",
+        MAX_HELD,
+        MAX_COMPONENTS
+    )]
     InvalidSelection,
     #[error(
         "{0:?} isn't a server URL; expected one like https://example.com or http://localhost:3000"

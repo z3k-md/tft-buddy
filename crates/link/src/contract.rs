@@ -3,9 +3,6 @@
 //!
 //! How zod's modifiers map here:
 //! - `.nullable()` (always present, may be null) is an `Option` that serializes as `null`;
-//! - `.optional()` (may be absent) is an `Option` skipped when `None`. The server's request
-//!   schemas also take `null` for these (its `omissible`), but leaving the key out is the
-//!   contract's own spelling and what older servers accept;
 //! - `.default(x)` is `#[serde(default)]`: the server always sends it, but a missing one still
 //!   parses.
 //!
@@ -84,7 +81,7 @@ pub struct SetPackItem {
     pub id: String,
     pub name: String,
     pub category: ItemCategory,
-    /// The two components a completed item is made from; `None` when it isn't crafted.
+    /// The two components it is made from; `None` when it isn't crafted.
     pub components: Option<(String, String)>,
     /// Emblems: the trait they grant.
     pub r#trait: Option<String>,

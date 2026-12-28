@@ -95,6 +95,10 @@ fn a_selection_holds_at_most_twelve_things_and_eight_components() {
     assert!(refused(ask(vec!["unit:A1"; 13])));
     assert!(ask(vec!["part:Iron"; 8]).is_ok());
     assert!(refused(ask(vec!["part:Iron"; 9])));
+    assert_eq!(
+        LinkError::InvalidSelection.to_string(),
+        "Explorer takes at most 12 picks, 8 of them components."
+    );
 }
 
 /// What Explorer answers for a few selections, kept in `explorer.json` so types.check.ts holds the
