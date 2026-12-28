@@ -94,17 +94,20 @@ impl StatsWindow {
         }
     }
 
-    /// Sends the window the reader's state, and shows it over `game` while a match is on there
-    /// (`None` when none is).
+    /// Sends the window the reader's state, and shows it over `game` while a match is on there;
+    /// with none (`None`) it only hides.
     pub fn update(&mut self, state: &GameState, game: Option<&GameWindow>) {
+        let Some(game) = game else {
+            return self.hide();
+        };
         if self.sampled.elapsed() >= USAGE_EVERY {
             self.sampled = Instant::now();
             let _span = buddy_perf::span("usage.sample");
             self.usage = self.meter.sample();
         }
         let settings = self.app.state::<Arc<Shared>>().settings();
-        let over = game.filter(|g| settings.show_stats_window && in_front(g));
-        place(&self.app, over.map(|g| (g.client.into(), &settings)));
+        let shown = settings.show_stats_window && in_front(game);
+        place(&self.app, shown.then(|| (game.client.into(), &settings)));
         let _span = buddy_perf::span("reader.emit");
         let _ = self.app.emit_to(
             LABEL,
