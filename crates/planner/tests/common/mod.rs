@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use buddy_link::contract::SetPack;
+use buddy_link::SetPack;
 use buddy_planner::{Catalog, PlanStore, ShopFrame, ShopMarks};
 use serde::{Deserialize, Serialize};
 

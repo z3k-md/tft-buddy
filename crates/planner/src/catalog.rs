@@ -4,7 +4,7 @@
 //!
 //! # How it's built
 //!
-//! The source is a [`SetPack`] (`buddy_link::contract`). The app picks the pack, the cached
+//! The source is a [`SetPack`] (`buddy_link::setpack`). The app picks the pack, the cached
 //! server pack or the bundled `data/setpack.json`, in `src-tauri/src/setpack.rs`, and builds the
 //! catalog with [`Catalog::from_setpack`]. [`Catalog::bundled_pack`] is the bundled pack,
 //! compiled in with `include_str!`, so the planner works with no server at all.
@@ -35,7 +35,7 @@
 
 use std::collections::HashMap;
 
-use buddy_link::contract::{ItemCategory, SetPack};
+use buddy_link::{ItemCategory, SetPack};
 use serde::{Deserialize, Serialize};
 
 /// The bundled pack's text, compiled in.
