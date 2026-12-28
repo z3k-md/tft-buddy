@@ -110,10 +110,11 @@ impl Pipeline for TipPipeline {
 fn portraits(image: &RgbaImage, edge: &Edge) -> Vec<Option<String>> {
     let mut found = Vec::new();
     for top in rows(image, edge) {
+        let bottom = (top + FRAME).min(image.height());
         for column in 0..COLUMNS {
             let x = edge.x + FRAME_X + PITCH * column;
             let framed = |&y: &u32| (x..x + RIM).any(|x| is_lit(image, x, y));
-            let side = (top..top + FRAME).filter(framed).count();
+            let side = (top..bottom).filter(framed).count();
             if (side as f32) < FRAMED * FRAME as f32 {
                 break;
             }
@@ -247,6 +248,14 @@ mod tests {
         let shown = read(&frame, Region::TraitTip).expect("a tooltip");
         assert_eq!(shown[0], None);
         assert_eq!(shown[1..], known(&GROUP).unwrap()[1..]);
+    }
+
+    #[test]
+    fn a_band_at_the_very_bottom_is_looked_at_only_as_far_as_the_image_goes() {
+        let mut image = RgbaImage::from_pixel(456, 1060, Rgba([8, 18, 22, 255]));
+        fill(&mut image, FRAME_X, 1000, FRAME, 58, [20, 150, 80]);
+        let edge = Edge { x: 0, y: 0..1060 };
+        assert_eq!(portraits(&image, &edge), [None]);
     }
 
     #[test]
