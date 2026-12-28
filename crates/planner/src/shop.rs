@@ -285,11 +285,6 @@ impl ShopMatcher {
         self.last = Some(key);
         Some(match_shop(wanted, frame, now_ms))
     }
-
-    /// The newest `(epoch, seq)` accepted, if any.
-    pub fn last(&self) -> Option<(u64, u64)> {
-        self.last
-    }
 }
 
 /// Keeps marks steady across shaky reads: see [Holding marks steady](self#holding-marks-steady).

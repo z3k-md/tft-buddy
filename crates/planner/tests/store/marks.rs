@@ -192,7 +192,11 @@ fn stale_and_out_of_order_frames() {
         m.accept(&Wanted::all(&plan, 0), &frame(1, 99, 1100), 1100)
             .is_none()
     );
-    assert_eq!(m.last(), Some((2, 5)));
+    // A dropped frame doesn't become the one to beat.
+    assert!(
+        m.accept(&Wanted::all(&plan, 0), &frame(2, 5, 1100), 1100)
+            .is_none()
+    );
     // Newer seq: accepted.
     assert!(
         m.accept(&Wanted::all(&plan, 0), &frame(2, 6, 1200), 1200)
@@ -203,7 +207,6 @@ fn stale_and_out_of_order_frames() {
         m.accept(&Wanted::all(&plan, 0), &frame(3, 0, 1300), 1300)
             .is_some()
     );
-    assert_eq!(m.last(), Some((3, 0)));
     assert!(
         m.accept(&Wanted::all(&plan, 0), &frame(2, 7, 1300), 1300)
             .is_none()

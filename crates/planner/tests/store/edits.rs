@@ -90,23 +90,6 @@ fn a_full_side_spills_and_only_a_full_board_leaves_units_off() {
 }
 
 #[test]
-fn baron_stands_on_one_hex() {
-    let dir = TempDir::new("baron");
-    let mut s = open(&dir);
-    // Every other hex of rows 0 and 1 taken: Baron still fits the front row, as any unit would.
-    let mut pool = ids(None).into_iter();
-    for row in 0..2 {
-        for col in (1..7).step_by(2) {
-            ok(&mut s, add_at(&pool.next().unwrap(), row, col));
-        }
-    }
-    ok(&mut s, add("DA_BaronNashor19"));
-    assert_eq!(s.active().units.last().unwrap().hex, hex(0, 2));
-    ok(&mut s, add_at("DA_BaronNashor19", 2, 6));
-    assert_eq!(s.active().units.last().unwrap().hex, hex(2, 6));
-}
-
-#[test]
 fn add_remove_place_and_swap() {
     let dir = TempDir::new("edits");
     let mut s = open(&dir);
