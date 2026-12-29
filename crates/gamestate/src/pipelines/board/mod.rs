@@ -648,9 +648,10 @@ fn crossed(all: &[Seen], tall: Option<usize>) -> bool {
         })
 }
 
-/// How many bench slots hold a champion by their pixels: a model is busy with edges where an empty
-/// slot's floor is plain ([`geometry::BUSY_EDGES`]), and sight knows a champion's from a little
-/// legend's or an item anvil's, which have no bar at any time. Slots under a panel say nothing.
+/// How many bench slots hold a champion by their pixels, counted no further than
+/// [`geometry::BENCH_HIDDEN_SLOTS`]: a model is busy with edges where an empty slot's floor is plain
+/// ([`geometry::BUSY_EDGES`]), and sight knows a champion's from a little legend's or an item
+/// anvil's, which have no bar at any time. Slots under a panel say nothing.
 fn busy_bench_slots(cut: &Cut, s: f32) -> usize {
     use geometry::*;
     let sight = Sight::shared();
@@ -667,6 +668,7 @@ fn busy_bench_slots(cut: &Cut, s: f32) -> usize {
                 && panel::share(&cut.image, x0, y0, x1, y1) < SLOT_COVERED
                 && sight.shows_a_champion(&sight.look(cut, bench_bar(k, cut, s)))
         })
+        .take(BENCH_HIDDEN_SLOTS)
         .count()
 }
 
