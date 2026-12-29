@@ -1,19 +1,26 @@
 <script setup lang="ts">
   // The right side of the planner: the boards' bar, then the traits of the one that's up beside it
-  // and what it adds up to, or a ranked comp tried in its place.
-  import { computed } from 'vue';
+  // and what it adds up to, with the routes to Smeech under it when asked, or a ranked comp tried in
+  // its place.
+  import { computed, ref, shallowRef, toRef, watch } from 'vue';
+  import { withJoining } from './board';
   import BoardBar from './BoardBar.vue';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
+  import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
   import CompPreview from './CompPreview.vue';
   import HexBoard from './HexBoard.vue';
   import type { PlanView } from './planView';
   import type { Preview } from './preview';
+  import { SMEECH, type Route } from './routes';
   import type { Term } from './statsTypes';
+  import { tallyTraits } from './tally';
   import TraitColumn from './TraitColumn.vue';
-  import type { BoardSeen } from './types';
+  import type { BoardSeen, PlanUnit } from './types';
+  import UnlockRoutes from './UnlockRoutes.vue';
   import type { PlanActions } from './usePlanActions';
+  import { useRoutes } from './useRoutes';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -21,6 +28,8 @@
     boards: OpenBoard[];
     /** The board Snapshot would copy. */
     board: BoardSeen | null;
+    /** Everyone the player had at the last snapshot, bench too, with their best star. */
+    held: ReadonlyMap<string, number>;
     /** The champions ticked off this match. */
     done: ReadonlySet<string>;
     preview: Preview;
@@ -29,6 +38,7 @@
     /** The trait the pointer is on, in a list. */
     light: string | null;
     actions: PlanActions;
+    bridge: PlannerBridge;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
@@ -56,6 +66,48 @@
   const selected = computed(
     () => new Set(props.terms.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
   );
+
+  const routes = useRoutes({
+    index: toRef(props, 'index'),
+    plan: toRef(props, 'plan'),
+    held: toRef(props, 'held'),
+  });
+  const pointed = ref<Route | null>(null);
+  watch([routes.found, routes.open, comp], () => (pointed.value = null));
+
+  /** The route the pointer is on, as the board shows it. */
+  interface Shown {
+    units: PlanUnit[];
+    sits: ReadonlySet<string>;
+    joins: ReadonlyMap<string, 'buy' | 'bench'>;
+    tallies: ReturnType<typeof tallyTraits>;
+  }
+  const shown = shallowRef<Shown | null>(null);
+  watch(pointed, async (route, _, onCleanup) => {
+    let current = true;
+    onCleanup(() => (current = false));
+    if (!route) return void (shown.value = null);
+    const { units, summons, bonus_traits } = props.plan;
+    const joins = new Map([
+      ...route.bench.map((id) => [id, 'bench'] as const),
+      ...route.buys.map((b) => [b.id, 'buy'] as const),
+    ]);
+    const [hexes] = await props.bridge.arrange([[...joins.keys()]]);
+    if (!current) return;
+    const joining = [...joins.keys()].map((unit_id, i) => ({ unit_id, hex: hexes[i] }));
+    const team = route.team.map((unit_id) => ({ unit_id, hex: null }));
+    shown.value = {
+      units: withJoining(units, summons, joining),
+      sits: new Set([...route.sits, SMEECH]),
+      joins,
+      tallies: tallyTraits(props.index, team, bonus_traits, props.styleAt, props.held),
+    };
+  });
+
+  function hold({ team }: Route) {
+    const board = { unit_ids: team, bonus_traits: props.plan.bonus_traits };
+    void props.actions.holdRoute(`${props.index.nameOf(SMEECH)} route`, board);
+  }
 </script>
 
 <template>
@@ -82,7 +134,7 @@
     />
     <div v-else class="board-row">
       <TraitColumn
-        :tallies="plan.tallies"
+        :tallies="shown?.tallies ?? plan.tallies"
         :pinned="searched"
         @hover="(id) => emit('light', id)"
         @pin="(id) => emit('askTrait', id, plan.byTrait.get(id)?.count ?? 0)"
@@ -90,12 +142,15 @@
       <div class="board-col">
         <HexBoard
           :index="index"
-          :units="plan.units"
+          :units="shown?.units ?? plan.units"
           :summons="plan.summons"
           :tallies="plan.tallies"
           :highlight="highlight"
           :selected="selected"
           :done="done"
+          :sits="shown?.sits"
+          :joins="shown?.joins"
+          :fixed="!!shown"
           @place="(i, hex) => edit({ kind: 'place', index: i, hex })"
           @swap="(a, b) => edit({ kind: 'swap', a, b })"
           @place-summon="(i, hex) => edit({ kind: 'place_summon', index: i, hex })"
@@ -103,7 +158,15 @@
           @select="(i) => emit('ask', plan.units[i].unit_id)"
           @resume="resume"
         />
-        <BoardFooter :index="index" :plan="plan" @adjust="adjustEmblem" />
+        <BoardFooter :index="index" :plan="plan" :routes="routes" @adjust="adjustEmblem" />
+        <UnlockRoutes
+          v-if="routes.open.value && plan.teamSize"
+          :index="index"
+          :routes="routes"
+          :style-at="styleAt"
+          @show="(route) => (pointed = route)"
+          @hold="hold"
+        />
       </div>
     </div>
   </section>

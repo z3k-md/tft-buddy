@@ -187,6 +187,16 @@ pub struct SnapshotOutcome {
     pub round: Option<String>,
     /// The board was still changing when it was copied.
     pub changing: bool,
+    /// Every champion the player has, on the board or the bench, by id.
+    pub held: Vec<HeldChampion>,
+}
+
+/// A champion the player has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeldChampion {
+    pub unit_id: String,
+    /// The best copy's, 1 to 3.
+    pub star: u8,
 }
 
 #[cfg(test)]

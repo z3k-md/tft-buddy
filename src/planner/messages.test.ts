@@ -3,11 +3,13 @@ import { expect, test } from 'bun:test';
 import { importText, refusedText, snapshotText } from './messages';
 
 test('a snapshot says what it copied and what it left out', () => {
-  const plain = { added: 8, unread: 0, extra: 0, round: null, changing: false };
+  const plain = { added: 8, unread: 0, extra: 0, round: null, changing: false, held: [] };
   expect(snapshotText(plain)).toBe('Copied 8 units');
   expect(snapshotText({ ...plain, added: 1, round: '3-2' })).toBe('Copied 1 unit from 3-2');
   expect(snapshotText({ ...plain, extra: 1 })).toBe('Copied 8 units · 1 extra copy left out');
-  expect(snapshotText({ added: 7, unread: 1, extra: 2, round: '4-1', changing: true })).toBe(
+  expect(
+    snapshotText({ added: 7, unread: 1, extra: 2, round: '4-1', changing: true, held: [] })
+  ).toBe(
     'Copied 7 units from 4-1 · 1 couldn’t be read · 2 extra copies left out · board was still changing'
   );
 });

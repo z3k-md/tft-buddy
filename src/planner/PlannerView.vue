@@ -45,10 +45,10 @@
 
   const { note, toast } = useToast();
   const planner = usePlanner(props.bridge, (e) => toast(e.message, 'error'));
-  const { index, state, loadError, text, collab, done, board } = planner;
+  const { index, state, loadError, text, collab, done, board, held } = planner;
   const actions = usePlanActions(planner, toast);
   const plan = computed(() =>
-    index.value && state.value ? viewPlan(index.value, state.value, text.value) : null
+    index.value && state.value ? viewPlan(index.value, state.value, text.value, held.value) : null
   );
   const boards = computed(() => (state.value ? openBoards(state.value) : []));
   const { pack } = props.stats;
@@ -301,11 +301,13 @@
         :plan="plan"
         :boards="boards"
         :board="board"
+        :held="held"
         :done="done"
         :preview="preview"
         :terms="finder.terms.value"
         :light="light"
         :actions="actions"
+        :bridge="bridge"
         :style-at="styleAt"
         @snapshot="takeSnapshot"
         @light="(id) => (light = id)"

@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalog::Catalog;
 use crate::plan::Plan;
+use crate::snapshot::HeldChampion;
 
 /// How long boards with every unit named must lack a champion: a drag takes its unit off the board.
 pub const GONE_MS: u64 = 3_000;
@@ -105,6 +106,19 @@ impl Holding {
     /// The best star the player has this champion at; `None` when they don't have it.
     pub fn star(&self, unit_id: &str) -> Option<u8> {
         self.held.get(unit_id).map(|h| h.star)
+    }
+
+    /// Every champion of the catalog's the player has, by id.
+    pub fn champions(&self, catalog: &Catalog) -> Vec<HeldChampion> {
+        let held = |(id, held): (&String, &Held)| HeldChampion {
+            unit_id: id.clone(),
+            star: held.star,
+        };
+        let known = self
+            .held
+            .iter()
+            .filter(|(id, _)| catalog.unit(id).is_some());
+        known.map(held).collect()
     }
 
     /// A new match: the player has no one.
@@ -250,6 +264,20 @@ mod tests {
         assert_eq!(holding.star(JINX), Some(2));
         holding.clear();
         assert_eq!(holding, Holding::default());
+    }
+
+    #[test]
+    fn a_snapshot_tells_the_champions_of_the_set_the_player_has() {
+        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let mut holding = Holding::default();
+        holding.board(
+            [unit(LUX, 1), unit(JINX, 1), unit("Dummy", 1), unit(JINX, 2)],
+            0,
+        );
+        let mut held = holding.champions(&catalog);
+        held.sort_by(|a, b| a.unit_id.cmp(&b.unit_id));
+        let held: Vec<_> = held.iter().map(|h| (h.unit_id.as_str(), h.star)).collect();
+        assert_eq!(held, [(JINX, 2), (LUX, 1)]);
     }
 
     #[test]

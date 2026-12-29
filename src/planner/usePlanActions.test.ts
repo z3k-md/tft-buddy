@@ -148,7 +148,7 @@ describe('usePlanActions', () => {
     expect(taken).not.toBeNull();
     expect(actions.takeSnapshot()).toBeNull();
     const state = planner.state.value!;
-    board.resolve({ state, added: 1, unread: 0, extra: 0, round: null, changing: true });
+    board.resolve({ state, added: 1, unread: 0, extra: 0, round: null, changing: true, held: [] });
     await taken;
     expect(said).toEqual([['Copied 1 unit · board was still changing', 'info']]);
     expect(actions.takeSnapshot()).not.toBeNull();
@@ -162,5 +162,21 @@ describe('usePlanActions', () => {
     expect(said).toHaveLength(1);
     expect(actions.reading.value).toBe(false);
     expect(actions.takeSnapshot()).not.toBeNull();
+  });
+
+  test('a route held opens beside the board it is from, and the shop marks both', async () => {
+    const { planner, actions } = await setup();
+    const from = planner.state.value!.active.id;
+    expect(await actions.holdRoute('Smeech', { unit_ids: [JINX, LUX], bonus_traits: [] })).toBe(
+      true
+    );
+    const { active, tabs } = planner.state.value!;
+    expect(active.name).toBe('Smeech');
+    expect(
+      tabs
+        .filter((t) => t.lit)
+        .map((t) => t.plan_id)
+        .sort()
+    ).toEqual([from, active.id].sort());
   });
 });

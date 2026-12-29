@@ -12,6 +12,7 @@ import {
   judgeMove,
   occupancy,
   unitKeys,
+  withJoining,
 } from './board';
 import { CatalogIndex } from './catalog';
 import type { Catalog, Hex, PlanSummon, PlanUnit } from './types';
@@ -207,4 +208,13 @@ describe('following the selected unit', () => {
     expect(followSelected(units, jinx)).toEqual({ i: 0, id: 'jinx', hex: { row: 0, col: 0 } });
     expect(followSelected([at('lux', 2, 3)], jinx)).toBeNull();
   });
+});
+
+test('who joins a board takes the free hex nearest the one they want', () => {
+  const units = [at('jinx', 3, 0), at('lux', 3, 1)];
+  const summons = [{ summon_id: 'idol', hex: { row: 2, col: 0 } }];
+  const joining = [at('annie', 3, 0), at('ekko', 0, 3)];
+  const now = withJoining(units, summons, joining);
+  expect(now.slice(0, 2)).toEqual(units);
+  expect(now.slice(2)).toEqual([at('annie', 2, 1), at('ekko', 0, 3)]);
 });

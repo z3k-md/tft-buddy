@@ -189,7 +189,12 @@
       "unread": 1,
       "extra": 0,
       "round": "3-2",
-      "changing": false
+      "changing": false,
+      "held": [
+        { "unit_id": "DA_Annie19", "star": 1 },
+        { "unit_id": "DA_Jinx19", "star": 2 },
+        { "unit_id": "DA_Neeko19", "star": 1 }
+      ]
     }
   }
 ]

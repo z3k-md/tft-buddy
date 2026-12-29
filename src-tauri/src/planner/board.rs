@@ -163,6 +163,7 @@ impl Planner {
             let copied = store.snapshot(&units, now_ms())?;
             (copied, store.state(), store.pending_write())
         };
+        let held = lock(&self.strip).holding.champions(&self.catalog);
         log::info!(
             "planner: snapshot of {}{}: {copied:?}",
             round.as_deref().unwrap_or("?"),
@@ -175,6 +176,7 @@ impl Planner {
             extra: copied.extra,
             round,
             changing,
+            held,
         })
     }
 

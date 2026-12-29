@@ -52,7 +52,7 @@ One box searches for everything, and four tabs under it show what's known of it:
 - `Ctrl+Z` undoes, as far back as you like.
 - Plans hold no items and no star levels.
 - An emblem adds one to its trait. Copies add up.
-- Each champion counts once toward a trait, K/DA included, as in the game's planner.
+- Each champion counts once toward a trait, as in the game's planner. K/DA counts its champions' stars, once a Snapshot has read them.
 - Summons appear by themselves when their trait reaches its count, and never count as units.
 - Baron takes two team slots.
 
@@ -61,12 +61,24 @@ One box searches for everything, and four tabs under it show what's known of it:
 - The open plans are tabs over the board. `＋` or `Ctrl+T` opens an empty one, and the button beside it a copy of the one that's up. `Ctrl+Tab` goes to the next.
 - `×` closes a tab. A saved plan stays under Comps; one that isn't is gone, so its `×` asks for a second click.
 - Each tab keeps its own undo.
-- **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. A saved plan is left as it is, and the board goes into a new one.
+- **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
 - `Ctrl+Shift+S` saves a copy.
 - Naming a plan saves it: the star on its tab, or a double-click on its name. The others last until the match is over.
 - Each match starts on one empty board, the other tabs closed. A comp built in the queue is kept for it.
 - Plans are in `%APPDATA%\md.zee.tftbuddy\plans.json`, with a backup of the last good copy.
 - [Team codes](team-codes.md) can be pasted in and copied out.
+
+## Smeech
+
+Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button under the board counts the board's, and pressing it lists the shortest routes to 9: whom to buy, who comes off the bench, who sits out for the round, and the traits that brings.
+
+- They start from the board that's up, and the bench of the last Snapshot. The game isn't read again until the next one.
+- Fewest buys come first, then fewest champions sitting out, then the ones a level 8 shop offers soonest. Up to three share the fewest buys. Past four buys there's no short route.
+- Champions joined by "or" fill the same place: buy either.
+- Point at a route to see it on the board. Click a champion who'd sit out to keep them on.
+- **Team** adds the slots an augment or item gives you.
+- **Hold** opens the route in a tab of its own and highlights both it and the board you came from.
+- Champions who have to be unlocked themselves are never among the buys. Collab counts once its group is known.
 
 ## Highlights
 

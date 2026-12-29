@@ -65,6 +65,8 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
   const done = shallowRef<ReadonlySet<string>>(new Set());
   /** The board Snapshot would copy; null until Rust says. */
   const board = shallowRef<BoardSeen | null>(null);
+  /** Everyone the player had at the last snapshot, bench too, with their best star. */
+  const held = shallowRef<ReadonlyMap<string, number>>(new Map());
   const keep = useSubscriptions();
 
   // Each edit's state comes twice, returned and broadcast: the copy already shown is skipped,
@@ -133,7 +135,11 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
 
   const boardSeen = latest(
     () => bridge.board(),
-    (b) => (board.value = b)
+    (b) => {
+      board.value = b;
+      // The match is over, or none has been seen yet.
+      if (!b.units) held.value = new Map();
+    }
   );
 
   void load();
@@ -196,6 +202,7 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
       try {
         const out = await bridge.snapshot();
         accept(out.state);
+        held.value = new Map(out.held.map((h) => [h.unit_id, h.star]));
         return out;
       } catch (e) {
         onError(asEditError(e));
@@ -214,6 +221,7 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
     done,
     setDone,
     board,
+    held,
     snapshot,
     send,
   };

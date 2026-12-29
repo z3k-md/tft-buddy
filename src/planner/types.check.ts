@@ -190,6 +190,7 @@ const snapshotOutcome = object({
   extra: uint,
   round: nullable(str),
   changing: bool,
+  held: array(object({ unit_id: str, star: uint })),
 });
 
 const normRect = object({ x: num, y: num, w: num, h: num });

@@ -461,6 +461,14 @@ export interface SnapshotOutcome {
   round: string | null;
   /** The board was still changing when it was copied. */
   changing: boolean;
+  /** Every champion the player has, on the board or the bench, by id. */
+  held: HeldChampion[];
+}
+
+export interface HeldChampion {
+  unit_id: string;
+  /** The best copy's, 1 to 3. */
+  star: number;
 }
 
 // ---------------------------------------------------------------------------------------------

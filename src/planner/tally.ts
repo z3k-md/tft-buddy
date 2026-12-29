@@ -1,13 +1,24 @@
 // Trait counts for a plan, as the game shows them (docs/planner.md). Each distinct unit
-// counts once however many copies are planned, and each emblem the player holds adds one, K/DA
-// included: like the game's planner, it counts champions, not star levels. Lobby-dependent traits
+// counts once however many copies are planned, and each emblem the player holds adds one. K/DA counts
+// its champions' stars where Snapshot has read them, and one for any other. Lobby-dependent traits
 // (Collab) count only these fixed contributions and are marked.
 import type { CatalogIndex } from './catalog';
 import type { CatalogTrait, PlanUnit } from './types';
 
+/** Counts its champions' stars, not the champions. */
+const STAR_COUNTED = 'DA_KDA19';
+/** The player's champions with their best star. */
+export type Stars = ReadonlyMap<string, number>;
+const NO_STARS: Stars = new Map();
+
+/** What a champion adds to a trait of theirs. */
+export function adds(unitId: string, traitId: string, stars: Stars): number {
+  return traitId === STAR_COUNTED ? (stars.get(unitId) ?? 1) : 1;
+}
+
 export interface TraitTally {
   trait: CatalogTrait;
-  /** Distinct units with the trait, plus one per emblem. */
+  /** Distinct units with the trait (their stars for K/DA), plus one per emblem. */
   count: number;
   /** Breakpoints reached: 0 inactive. */
   tier: number;
@@ -67,7 +78,8 @@ export function tallyTraits(
   index: CatalogIndex,
   units: readonly PlanUnit[],
   bonus: readonly string[] = [],
-  styleOf?: (traitId: string, count: number) => number | null
+  styleOf?: (traitId: string, count: number) => number | null,
+  stars = NO_STARS
 ): TraitTally[] {
   const emblems = new Map<string, number>();
   for (const t of bonus) emblems.set(t, (emblems.get(t) ?? 0) + 1);
@@ -79,7 +91,7 @@ export function tallyTraits(
     const copy = seen.has(unit_id);
     seen.add(unit_id);
     for (const t of new Set(index.unit(unit_id)?.traits)) {
-      if (!copy) counts.set(t, (counts.get(t) ?? 0) + 1);
+      if (!copy) counts.set(t, (counts.get(t) ?? 0) + adds(unit_id, t, stars));
       contributors.set(t, [...(contributors.get(t) ?? []), i]);
     }
   });

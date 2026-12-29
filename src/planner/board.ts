@@ -111,6 +111,33 @@ export function sameHex(a: Hex, b: Hex) {
   return a.row === b.row && a.col === b.col;
 }
 
+/** The units with `joining` among them, each on the free hex nearest the one it wants. */
+export function withJoining(
+  units: readonly PlanUnit[],
+  summons: readonly PlanSummon[],
+  joining: readonly PlanUnit[]
+): PlanUnit[] {
+  const g = geometry(1, 0);
+  const taken = new Set([...units, ...summons].flatMap((u) => (u.hex ? [hexKey(u.hex)] : [])));
+  const out = [...units];
+  for (const { unit_id, hex: want } of joining) {
+    if (!want) continue;
+    const at = hexOrigin(g, want);
+    let best: Hex | null = null;
+    let nearest = Infinity;
+    for (let row = 0; row < BOARD_ROWS; row++)
+      for (let col = 0; col < BOARD_COLS; col++) {
+        const o = hexOrigin(g, { row, col });
+        const far = Math.hypot(o.x - at.x, o.y - at.y);
+        if (far < nearest && !taken.has(hexKey({ row, col })))
+          [best, nearest] = [{ row, col }, far];
+      }
+    if (best) taken.add(hexKey(best));
+    out.push({ unit_id, hex: best });
+  }
+  return out;
+}
+
 /** Each unit's key, stable across moves: its id and which copy of that unit it is. */
 export function unitKeys(units: readonly PlanUnit[]): string[] {
   const seen = new Map<string, number>();

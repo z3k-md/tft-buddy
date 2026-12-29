@@ -26,14 +26,15 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 
 ## What it shows
 
-- **Shop highlights.** A frame around each shop card whose champion is in the player's plan. The player can highlight two plans at once, told apart by coloured flags. They follow the shop as it changes. The player picks the champions, before or during the match. The app ranks nothing, suggests nothing and never buys.
+- **Shop highlights.** A frame around each shop card whose champion is in the player's plan. The player can highlight two plans at once, told apart by coloured flags. They follow the shop as it changes. The player picks the champions, before or during the match. The highlights rank nothing and suggest nothing, and the app never buys.
 - **2★ boxes.** Clicking one stops the highlights for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
 - **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards, and from the Collab tooltip and unit panels the player opens.
 - **Collab badge.** Once the group is known, a badge over the game shows how boards that ran it placed in finished ranked games, and pointing at it shows the group's champions. The group is the same for the whole lobby, and the numbers are the same for everyone in it: nothing of the player's own board, shop or gold goes into them. It can be turned off in Settings.
 - **The planner.** It takes the keyboard while it's open, and gives it back when it closes.
 - **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. The player can pick the ranks and regions they come from in Settings. They show for what the player opens. Nothing read off the screen picks them, except on the Collab badge.
 - **Plan strip.** A checklist of the champions the player planned, lit once they're on the player's own board or bench, with their stars. It can be turned off in Settings.
-- **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does.
+- **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does. It also notes who's on their bench, and everyone's stars, for the routes to Smeech.
+- **Routes to Smeech.** A button in the planner that works out which champions would bring the planner's board to the 9 traits that unlock Smeech, as team builders on the web do. It starts from the board in the planner, typed or copied with Snapshot, and the bench of that Snapshot. It answers a press of the button or a change the player makes in the planner, never the game: nothing is read for it, and nothing in it follows the board, the shop or gold as the match goes on. The one thing it takes from the match is the Collab group, once that's known. The player decides what to buy.
 - **Search.** Averages finished ranked games with the champions, items and traits the player types or clicks. Nothing read off the screen fills it in. Its lists mark the champions already on the planner's board, and the traits one more would complete there. That board can be one the player copied from the game with Snapshot; the marks change no number and no order.
 
 In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments when reading them is on.

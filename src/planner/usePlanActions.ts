@@ -89,6 +89,18 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     return true;
   }
 
+  /** A way to an unlock as a board of its own. The shop marks it and the board it's from. */
+  async function holdRoute(name: string, board: CompBoard): Promise<boolean> {
+    const from = state.value?.active.id;
+    if (!(await addComp({ name }, board))) return false;
+    const to = state.value?.active.id;
+    if (!from || !to || from === to) return true;
+    // The first one lit is the one that's up, so lighting the other can't put it out.
+    await edit({ kind: 'light', plan_id: to, on: true });
+    await edit({ kind: 'light', plan_id: from, on: true });
+    return true;
+  }
+
   async function importCode(code: string): Promise<boolean> {
     const out = await edit({ kind: 'import', code, name: null });
     if (out?.report?.kind !== 'import') return false;
@@ -148,6 +160,7 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     loadPlan,
     newPlan,
     addComp,
+    holdRoute,
     importCode,
     saveAs,
     copyCode,

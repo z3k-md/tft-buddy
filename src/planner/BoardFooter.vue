@@ -1,15 +1,18 @@
 <script setup lang="ts">
   // The strip under the board: the emblems the plan counts, each chip adjusting one copy at a
-  // time, then, once a unit is on the board, how many units and active traits the plan has. With
-  // neither it isn't there.
+  // time, then, once a unit is on the board, how many units and active traits the plan has. The
+  // traits open the routes to Smeech, whom enough of them unlock. With neither it isn't there.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';
+  import Face from './Face.vue';
   import { plural } from './messages';
   import type { PlanView } from './planView';
+  import { SMEECH, TRAITS_NEEDED } from './routes';
+  import type { RouteList } from './useRoutes';
   import { useIcons } from '../art';
 
-  const props = defineProps<{ index: CatalogIndex; plan: PlanView }>();
+  const props = defineProps<{ index: CatalogIndex; plan: PlanView; routes: RouteList }>();
   const emit = defineEmits<{
     adjust: [traitId: string, add: boolean];
   }>();
@@ -18,6 +21,7 @@
   const NAMED = 3;
 
   const icons = useIcons();
+  const { open, active } = props.routes;
   /** One for each emblem the plan counts, all its copies together. */
   const chips = computed(() =>
     props.index.emblems.flatMap((e) => {
@@ -50,7 +54,20 @@
       <span title="Team slots this plan fills">
         <b>{{ plan.teamSize }}</b> {{ plural(plan.teamSize, 'unit') }}
       </span>
-      <span title="Active traits, not counting unique ones">
+      <button
+        v-if="index.unit(SMEECH)"
+        class="unlock"
+        :aria-pressed="open"
+        title="Routes to Smeech"
+        @click="open = !open"
+      >
+        <Face :id="SMEECH" :index="index" />
+        <span
+          ><b>{{ active }}</b
+          >/{{ TRAITS_NEEDED }} traits</span
+        >
+      </button>
+      <span v-else title="Active traits, not counting unique ones">
         <b>{{ plan.activeTraits }}</b> {{ plural(plan.activeTraits, 'trait') }}
       </span>
     </div>
@@ -119,6 +136,7 @@
   .totals {
     flex: none;
     display: flex;
+    align-items: center;
     gap: 16px;
     color: var(--muted);
     font-size: var(--fs-small);
@@ -131,5 +149,30 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
+  }
+
+  .unlock {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    margin-right: -6px;
+    padding: 0 8px 0 4px;
+    border-color: var(--gold-line);
+    background: none;
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .unlock:hover,
+  .unlock[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .unlock .face {
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
   }
 </style>

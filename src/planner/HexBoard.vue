@@ -52,6 +52,10 @@
     items?: ReadonlyMap<string, readonly string[]>;
     /** The champions the player's own board has: each wears a tick. */
     owned?: ReadonlyMap<string, unknown>;
+    /** The champions who sit out, shown faint. */
+    sits?: ReadonlySet<string>;
+    /** Who isn't on the plan's board yet, and where each comes from. */
+    joins?: ReadonlyMap<string, 'buy' | 'bench'>;
     /** Nothing moves, comes or goes. */
     fixed?: boolean;
   }>();
@@ -410,7 +414,7 @@
         class="unit"
         :class="{
           prismatic: k.cost === 7,
-          dim: lit && !lit.has(k.i),
+          dim: (lit && !lit.has(k.i)) || sits?.has(k.u.unit_id),
           lit: lit && lit.has(k.i),
           empowered: !lifted(k.key) && empowered(k),
           lifted: lifted(k.key),
@@ -444,6 +448,9 @@
           </div>
         </div>
         <span v-if="index.unlockable.has(k.u.unit_id)" class="lock-badge"><Lock /></span>
+        <span v-if="joins?.has(k.u.unit_id)" class="join-badge" :class="joins.get(k.u.unit_id)">{{
+          joins.get(k.u.unit_id)
+        }}</span>
         <span v-if="owned?.has(k.u.unit_id)" class="owned-badge" title="On your board"
           ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg
         ></span>
@@ -736,6 +743,27 @@
     background: var(--picked);
     color: var(--picked-ink);
     transform: translateX(-50%);
+  }
+
+  .join-badge {
+    position: absolute;
+    left: 50%;
+    bottom: -5px;
+    z-index: 2;
+    padding: 0 6px;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 15px;
+    text-transform: uppercase;
+    transform: translateX(-50%);
+  }
+
+  .join-badge.buy {
+    background: var(--picked);
+    color: var(--picked-ink);
   }
 
   .owned-badge svg {
