@@ -10,16 +10,19 @@
 //! direction, so that its pictures don't pass for a lookalike's, but gives no name. A wrong name is
 //! much worse than none.
 //!
-//! The network is `sight.bin`, about 1 MB. It runs on the CPU in plain Rust, about 1.3 ms a unit.
+//! The network is `sight.bin`, about 1 MB. It runs on the CPU in plain Rust, about 0.6 ms a unit.
 
 use std::sync::OnceLock;
 
-use buddy_vision::wide;
 use image::{RgbImage, RgbaImage};
 use serde::Deserialize;
 
 use crate::cut::Cut;
 use crate::layout::Px;
+
+mod net;
+
+use net::{Dense, Depthwise, fused, windows};
 
 /// The picture's sides, in network pixels: each covers 2×2 pixels of a 1440-tall window.
 const SIDE: usize = 80;
@@ -152,30 +155,20 @@ struct Shape {
     skip: bool,
 }
 
-/// A depthwise and a pointwise convolution, each with its bias, a ReLU after both.
+/// A depthwise and a pointwise convolution, a ReLU after both.
 struct Block {
-    from: usize,
     to: usize,
     stride: usize,
-    window: usize,
     skip: bool,
-    /// `[window × window][from]`, by rows.
-    depth: Vec<f32>,
-    depth_bias: Vec<f32>,
-    /// `[from][to]`.
-    point: Vec<f32>,
-    point_bias: Vec<f32>,
+    depth: Depthwise,
+    point: Dense,
 }
 
 /// The network and the champions it knows.
 pub struct Sight {
-    /// `[9 × 3][widths[0]]`: the 3×3 window by rows, by colour.
-    first: Vec<f32>,
-    first_bias: Vec<f32>,
+    first: Dense,
     blocks: Vec<Block>,
-    /// `[4 × widths[3]][sign]`.
-    last: Vec<f32>,
-    last_bias: Vec<f32>,
+    last: Dense,
     /// `[names][sign]`, each unit-length.
     directions: Vec<f32>,
     names: Vec<String>,
@@ -238,8 +231,7 @@ impl Sight {
             (v.len() == n).then_some(v).ok_or("too few weights".into())
         };
         let [a, b, c, d] = h.widths;
-        let first = take(27 * a)?;
-        let first_bias = take(a)?;
+        let first = Dense::new(&take(27 * a)?, &take(a)?);
         let plain = |to, stride| Shape {
             to,
             stride,
@@ -264,15 +256,11 @@ impl Sight {
                 return Err("a block that can't be".into());
             }
             blocks.push(Block {
-                from,
                 to,
                 stride,
-                window,
                 skip,
-                depth: take(window * window * from)?,
-                depth_bias: take(from)?,
-                point: take(from * to)?,
-                point_bias: take(to)?,
+                depth: Depthwise::new(window, stride, take(window * window * from)?, take(from)?),
+                point: Dense::new(&take(from * to)?, &take(to)?),
             });
         }
         if blocks.last().map(|b| b.to) != Some(d) {
@@ -280,10 +268,8 @@ impl Sight {
         }
         let sight = Sight {
             first,
-            first_bias,
             blocks,
-            last: take(4 * d * h.sign)?,
-            last_bias: take(h.sign)?,
+            last: Dense::new(&take(4 * d * h.sign)?, &take(h.sign)?),
             directions: take(h.names.len() * h.sign)?,
             names: h.names,
         };
@@ -358,14 +344,13 @@ impl Sight {
 
     /// The network over a picture: the direction it points.
     #[inline(always)]
-    fn run(&self, picture: &[f32]) -> Vec<f32> {
-        let mut side = SIDE;
-        let mut x = first(picture, &self.first, &self.first_bias, side);
-        side = side.div_ceil(2);
+    fn run<const FUSED: bool>(&self, picture: &[f32]) -> Vec<f32> {
+        let mut x = self.first.run::<FUSED>(&windows(picture, SIDE), None, true);
+        let mut side = SIDE.div_ceil(2);
         for b in &self.blocks {
-            let y = b.depthwise(&x, side);
+            let y = b.depth.run::<FUSED>(&x, side);
             side = side.div_ceil(b.stride);
-            x = b.pointwise(&y, b.skip.then_some(&x));
+            x = b.point.run::<FUSED>(&y, b.skip.then_some(&x[..]), true);
         }
         // The mean over the whole picture, and over its upper, middle and lower three fifths...
         let d = self.blocks.last().map_or(0, |b| b.to);
@@ -380,11 +365,7 @@ impl Sight {
             let cells = (r.len() * side) as f32;
             pooled.extend(mean.iter().map(|m| m / cells));
         }
-        let mut out = self.last_bias.clone();
-        for (x, w) in pooled.iter().zip(self.last.chunks_exact(out.len())) {
-            add_scaled(&mut out, w, *x);
-        }
-        out
+        self.last.run::<FUSED>(&pooled, None, false)
     }
 }
 
@@ -476,11 +457,14 @@ fn apart(a: &[f32], b: &[f32]) -> f32 {
     sum / a.len() as f32 / CONTRAST * 255.0
 }
 
-wide! {
-    /// [`Sight::run`], as wide as the CPU allows.
-    fn run(sight: &Sight, picture: &[f32]) -> Vec<f32> {
-        sight.run(picture)
-    }
+#[inline(always)]
+fn run_as<const FUSED: bool>(sight: &Sight, picture: &[f32]) -> Vec<f32> {
+    sight.run::<FUSED>(picture)
+}
+
+fused! {
+    /// [`Sight::run`], as fast as the CPU allows.
+    fn run(sight: &Sight, picture: &[f32]) -> Vec<f32> = run_as
 }
 
 /// The champion a direction is of, whether or not it gives its name.
@@ -502,196 +486,9 @@ fn nearest(near: &[f32]) -> Option<(usize, f32, f32)> {
     Some((i, best, best - next))
 }
 
-impl Block {
-    /// The convolution of each channel by itself.
-    #[inline(always)]
-    fn depthwise(&self, x: &[f32], side: usize) -> Vec<f32> {
-        let n = self.from;
-        let edge = self.window / 2;
-        let out_side = side.div_ceil(self.stride);
-        let mut out = Vec::with_capacity(out_side * out_side * n);
-        for cell in 0..out_side * out_side {
-            let (row, column) = (cell / out_side, cell % out_side);
-            let start = out.len();
-            out.extend_from_slice(&self.depth_bias);
-            let sum = &mut out[start..];
-            let x0 = column * self.stride;
-            for (k, w) in self.depth.chunks_exact(self.window * n).enumerate() {
-                let y = row * self.stride + k;
-                if !(edge..side + edge).contains(&y) {
-                    continue;
-                }
-                let line = &x[(y - edge) * side * n..(y - edge + 1) * side * n];
-                if x0 >= edge && x0 + edge < side {
-                    // All of them are inside, as nearly everywhere: in one go.
-                    add_row(sum, w, &line[(x0 - edge) * n..(x0 + edge + 1) * n]);
-                    continue;
-                }
-                for (x, w) in (x0..).zip(w.chunks_exact(n)) {
-                    if (edge..side + edge).contains(&x) {
-                        add_product(sum, w, &line[(x - edge) * n..(x - edge + 1) * n]);
-                    }
-                }
-            }
-            floor_at_0(sum);
-        }
-        out
-    }
-
-    /// Each pixel's channels mixed into new ones, on top of what `skipped` the block.
-    #[inline(always)]
-    fn pointwise(&self, x: &[f32], skipped: Option<&Vec<f32>>) -> Vec<f32> {
-        let mut out = Vec::with_capacity(x.len() / self.from * self.to);
-        let mut on = Vec::with_capacity(self.from);
-        for cell in x.chunks_exact(self.from) {
-            let start = out.len();
-            out.extend_from_slice(&self.point_bias);
-            let sum = &mut out[start..];
-            if let Some(skipped) = skipped {
-                add(sum, &skipped[start..start + self.to]);
-            }
-            // A third of the channels or so are off in any one place.
-            on.clear();
-            let channels = cell.iter().zip(self.point.chunks_exact(self.to));
-            on.extend(channels.filter(|(x, _)| **x != 0.0).map(|(x, w)| (*x, w)));
-            mix(sum, &on);
-            floor_at_0(sum);
-        }
-        out
-    }
-}
-
-/// The first convolution, over the picture's colours, at every other pixel.
-#[inline(always)]
-fn first(picture: &[f32], weights: &[f32], bias: &[f32], side: usize) -> Vec<f32> {
-    let n = bias.len();
-    let out_side = side.div_ceil(2);
-    let mut out = Vec::with_capacity(out_side * out_side * n);
-    for cell in 0..out_side * out_side {
-        let (row, column) = (cell / out_side, cell % out_side);
-        let start = out.len();
-        out.extend_from_slice(bias);
-        let sum = &mut out[start..];
-        // Each line's colours under the window, and their weights.
-        let from = column * 2;
-        let (left, right) = (from.max(1), (from + 2).min(side));
-        for k in 0..3 {
-            let y = row * 2 + k;
-            if !(1..=side).contains(&y) {
-                continue;
-            }
-            let line = (y - 1) * side;
-            let values = &picture[(line + left - 1) * 3..(line + right) * 3];
-            let weights = &weights[(k * 3 + left - from) * 3 * n..];
-            add_all(sum, weights, values);
-        }
-        floor_at_0(sum);
-    }
-    out
-}
-
-#[inline(always)]
-fn add_scaled(sum: &mut [f32], w: &[f32], by: f32) {
-    for (s, w) in sum.iter_mut().zip(w) {
-        *s += w * by;
-    }
-}
-
-/// How many sums [`mix`] works on at a time: few enough to stay in the CPU's registers.
-const HELD: usize = 16;
-
-/// Adds each channel's weights by its value, four channels at a time. This dominates the
-/// network's cost, so the sums stay in registers through all the channels.
-#[inline(always)]
-fn mix(sum: &mut [f32], on: &[(f32, &[f32])]) {
-    let (fours, rest) = on.as_chunks::<4>();
-    let (blocks, last) = sum.as_chunks_mut::<HELD>();
-    let whole = blocks.len() * HELD;
-    for (k, block) in blocks.iter_mut().enumerate() {
-        let part = |w: &'_ [f32]| -> [f32; HELD] { w.as_chunks::<HELD>().0[k] };
-        let mut held = *block;
-        for [(a, u), (b, v), (c, w), (d, x)] in fours {
-            let (u, v, w, x) = (part(u), part(v), part(w), part(x));
-            for i in 0..HELD {
-                held[i] += a * u[i] + b * v[i] + c * w[i] + d * x[i];
-            }
-        }
-        for (a, u) in rest {
-            let u = part(u);
-            for i in 0..HELD {
-                held[i] += a * u[i];
-            }
-        }
-        *block = held;
-    }
-    for (i, sum) in (whole..).zip(last) {
-        for [(a, u), (b, v), (c, w), (d, x)] in fours {
-            *sum += a * u[i] + b * v[i] + c * w[i] + d * x[i];
-        }
-        for (a, u) in rest {
-            *sum += a * u[i];
-        }
-    }
-}
-
-/// Adds a row of a window to each sum: every pixel's weights by its values, three pixels at a time.
-#[inline(always)]
-fn add_row(sum: &mut [f32], weights: &[f32], values: &[f32]) {
-    let n = sum.len();
-    let (weights, more) = weights.split_at(3 * n);
-    let (values, others) = values.split_at(3 * n);
-    for (w, x) in more.chunks_exact(n).zip(others.chunks_exact(n)) {
-        add_product(sum, w, x);
-    }
-    let (u, rest) = weights.split_at(n);
-    let (v, w) = rest.split_at(n);
-    let (x, rest) = values.split_at(n);
-    let (y, z) = rest.split_at(n);
-    let (w, z) = (&w[..n], &z[..n]);
-    for i in 0..n {
-        sum[i] = sum[i] + u[i] * x[i] + v[i] * y[i] + w[i] * z[i];
-    }
-}
-
-#[inline(always)]
-fn add_product(sum: &mut [f32], w: &[f32], x: &[f32]) {
-    for ((s, w), x) in sum.iter_mut().zip(w).zip(x) {
-        *s += w * x;
-    }
-}
-
-/// Adds each value's weights by it, one after the other, holding the sums in registers.
-#[inline(always)]
-fn add_all(sum: &mut [f32], weights: &[f32], values: &[f32]) {
-    const HELD: usize = 24;
-    let n = sum.len();
-    let (blocks, last) = sum.as_chunks_mut::<HELD>();
-    let whole = blocks.len() * HELD;
-    for (k, block) in blocks.iter_mut().enumerate() {
-        let mut held = *block;
-        for (v, w) in values.iter().zip(weights.chunks_exact(n)) {
-            let w = &w.as_chunks::<HELD>().0[k];
-            for i in 0..HELD {
-                held[i] += w[i] * v;
-            }
-        }
-        *block = held;
-    }
-    for (v, w) in values.iter().zip(weights.chunks_exact(n)) {
-        add_scaled(last, &w[whole..], *v);
-    }
-}
-
 fn add(sum: &mut [f32], x: &[f32]) {
     for (s, x) in sum.iter_mut().zip(x) {
         *s += x;
-    }
-}
-
-#[inline(always)]
-fn floor_at_0(x: &mut [f32]) {
-    for x in x {
-        *x = x.max(0.0);
     }
 }
 
@@ -814,7 +611,7 @@ mod tests {
             .map(|v| (f32::from(v) / 255.0 - 0.5) * 4.0)
             .collect();
         let sight = Sight::shared();
-        sight.judge(&sight.run(&picture)).says
+        sight.judge(&run(sight, &picture)).says
     }
 
     /// `sight` (`buddy_cases`) holds pictures from matches the network wasn't trained on, each checked by
@@ -856,11 +653,9 @@ mod tests {
         }
         let names = ["DA_Jinx19", "DA_Lux19", "?DA_Smeech19", ""];
         Sight {
-            first: Vec::new(),
-            first_bias: Vec::new(),
+            first: Dense::new(&[], &[0.0]),
             blocks: Vec::new(),
-            last: Vec::new(),
-            last_bias: Vec::new(),
+            last: Dense::new(&[], &[0.0]),
             directions,
             names: names.map(String::from).to_vec(),
         }
