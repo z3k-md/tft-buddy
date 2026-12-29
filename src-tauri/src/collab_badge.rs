@@ -6,11 +6,15 @@
 //! overlay draws the card: it already covers the game and lets every click through, so the badge's
 //! window never has to grow and the card is never in the way of a click.
 //!
+//! It shows only while the player's dock does (the bar with their level and the shop), so not over
+//! another player's board, a carousel or a choice that takes the dock's place. The shop on screen says
+//! the dock is there, and so does the level: dragging a unit puts the sale bar where the shop was.
+//!
 //! The planner says which group it is ([`group`]) and the stats pack how it does; the badge is
 //! worked out again when either changes. It's the one place where something read off the screen
 //! picks the stats shown (docs/compliance.md).
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -23,7 +27,7 @@ use crate::locks::lock;
 use crate::native_window::{self, Placed, Rect};
 use crate::settings::{Settings, Spot};
 use crate::stats::Stats;
-use crate::status::{ClientRect, Shared};
+use crate::status::{ClientRect, Shared, now_ms};
 use crate::windows::{centred_at, spot_of};
 
 pub const LABEL: &str = "collab";
@@ -41,6 +45,10 @@ const WIDTH_BARE: f64 = 54.0;
 /// shop stays whatever the window's shape, and this far down.
 const RIGHT_OF_MIDDLE: f64 = 657.0;
 const DOWN: f64 = 1144.0;
+
+/// How long after the dock was last seen it still counts as there: longer than the reader takes to see
+/// it again, a few times a second in a fight.
+const DOCK_HOLD_MS: u64 = 700;
 
 /// What the badge and its card show.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -91,6 +99,8 @@ static KNOWN: Mutex<Known> = Mutex::new(Known {
 static HWND: AtomicIsize = AtomicIsize::new(0);
 /// The screen reader sees no match: the lobby, the queue or a loading screen. False without a reader.
 static NO_MATCH: AtomicBool = AtomicBool::new(false);
+/// When the player's dock was last on the screen, Unix ms.
+static DOCK_SEEN_MS: AtomicU64 = AtomicU64::new(0);
 /// Where it was last put, so its own moves aren't read as drags.
 static PLACED: Mutex<Placed> = Mutex::new(Placed::new());
 
@@ -118,6 +128,16 @@ pub fn group(app: &AppHandle, status: &CollabStatus, catalog: &Catalog) {
 /// Whether a match is on the screen: the badge shows over nothing else.
 pub fn match_on(on: bool) {
     NO_MATCH.store(!on, Ordering::Relaxed);
+}
+
+/// The player's dock was on the screen at `t_ms`.
+pub fn dock_seen(t_ms: u64) {
+    DOCK_SEEN_MS.fetch_max(t_ms, Ordering::Relaxed);
+}
+
+/// Whether the dock last seen at `seen_ms` counts as there at `now_ms`.
+fn dock_there(seen_ms: u64, now_ms: u64) -> bool {
+    now_ms.saturating_sub(seen_ms) < DOCK_HOLD_MS
 }
 
 /// The stats pack changed.
@@ -171,15 +191,17 @@ fn step(step: &CollabStep) -> BadgeStep {
     }
 }
 
-/// Shows the badge over this client area while there is one, or hides it (`None`). Called on every
-/// follow tick; it only touches the window when something changed, and raises it now and then
-/// ([`Placed`]), but never while the player drags it.
+/// Shows the badge over this client area while there is one and the dock is up, or hides it. Called
+/// on every follow tick; it only touches the window when something changed, and raises it now and
+/// then ([`Placed`]), but never while the player drags it.
 pub fn follow(app: &AppHandle, settings: &Settings, client: Option<ClientRect>) {
     let hwnd = HWND.load(Ordering::SeqCst);
     if hwnd == 0 || native_window::dragging(hwnd) {
         return;
     }
-    let show = settings.collab_badge && !NO_MATCH.load(Ordering::Relaxed);
+    let show = settings.collab_badge
+        && !NO_MATCH.load(Ordering::Relaxed)
+        && dock_there(DOCK_SEEN_MS.load(Ordering::Relaxed), now_ms());
     let bare = match &lock(&KNOWN).badge {
         Some(badge) if show => Some(badge.steps.is_empty()),
         _ => None,
@@ -339,5 +361,12 @@ mod tests {
         let (_, badge) = of_group(&status(Some(0)), &Catalog::bundled()).unwrap();
         let card = card(&badge, CLIENT, (100 + 1720, 50 + 360, 344, 144));
         assert_eq!((card.x, card.y, card.w, card.h), (0.5, 0.25, 0.1, 0.1));
+    }
+
+    #[test]
+    fn a_missed_look_at_the_dock_doesnt_hide_the_badge_but_a_gone_dock_does() {
+        assert!(!dock_there(0, 1_000_000), "never seen");
+        assert!(dock_there(1_000_000, 1_000_400));
+        assert!(!dock_there(1_000_000, 1_001_000));
     }
 }

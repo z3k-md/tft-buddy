@@ -287,6 +287,9 @@ impl Planner {
             }
             Sight::Nothing => return self.hide_strip(),
         };
+        if let Some(level) = &state.level {
+            crate::collab_badge::dock_seen(level.as_of_ms);
+        }
         self.sync_strip(state, show_strip);
         self.sync_board(state);
         self.note_collab(&state.collab);

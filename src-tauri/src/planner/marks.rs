@@ -217,6 +217,9 @@ impl ShopSink for MarksFeed {
             let _span = buddy_perf::span("marks.names");
             crate::shop::frame(&self.names, read, epoch, seq, info.t_ms)
         };
+        if frame.visible {
+            crate::collab_badge::dock_seen(frame.t_ms);
+        }
         let settings = self.shared.settings();
         // Marks while the game is in front or the planner panel is open over it; none while
         // alt-tabbed. The window as it is now; the game the frame came from, as it was then.
