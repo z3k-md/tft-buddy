@@ -217,6 +217,7 @@ mod tests {
             },
             ambiguous: false,
             unit_id: unit_id.map(Into::into),
+            flags: Vec::new(),
         }
     }
 

@@ -7,6 +7,9 @@ export type KeyAction =
   | 'nothing'
   | 'comps'
   | 'explorer'
+  | 'newBoard'
+  | 'nextBoard'
+  | 'previousBoard'
   | 'saveAs'
   | 'undo'
   | 'up'
@@ -47,6 +50,8 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | null {
     const key = e.key.toLowerCase();
     if (key === 'k') return once('comps');
     if (key === 'e' && at.canExplore) return once('explorer');
+    if (key === 't') return once('newBoard');
+    if (key === 'tab') return e.shiftKey ? 'previousBoard' : 'nextBoard';
     if (key === 's') return e.shiftKey ? 'saveAs' : 'nothing';
     if (key === 'z' && at.view === 'board') return 'undo';
   }

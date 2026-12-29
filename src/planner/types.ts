@@ -260,12 +260,25 @@ export interface PlanSummary {
   updated_ms: number;
 }
 
+export const FLAG_COLORS = ['green', 'blue', 'red', 'purple', 'orange'] as const;
+export type FlagColor = (typeof FLAG_COLORS)[number];
+
+/** An open board (crates/planner/src/tabs.rs). */
+export interface Tab {
+  plan_id: string;
+  color: FlagColor;
+  /** The shop marks its champions: the active plan alone, or two the player lit. */
+  lit: boolean;
+}
+
 export interface PlanState {
   /** +1 per applied edit only; planner_edit refuses a stale expected_revision. */
   revision: number;
   active: Plan;
   /** Every stored plan, the active one and the unsaved ones included, in list order. Never empty. */
   saved: PlanSummary[];
+  /** The open plans in tab order: the active one, every unsaved one, and saved ones until closed. */
+  tabs: Tab[];
   /** Some change isn't on disk yet. */
   dirty: boolean;
   /** A storage problem to show, e.g. a restored backup. */
@@ -300,9 +313,15 @@ export type PlanEdit =
   | { kind: 'new'; name: string | null }
   /** Copies the active plan to a new plan, which becomes active. */
   | { kind: 'save_as'; name: string }
+  /** Copies the active board into a new unsaved plan, which becomes active. */
+  | { kind: 'duplicate' }
   | { kind: 'load'; plan_id: string }
   | { kind: 'rename'; plan_id: string; name: string }
   | { kind: 'delete'; plan_id: string }
+  /** Closes a tab: a saved plan stays in the list, one that isn't is gone. */
+  | { kind: 'close'; plan_id: string }
+  | { kind: 'light'; plan_id: string; on: boolean }
+  | { kind: 'paint'; plan_id: string; color: FlagColor }
   /** `code`: the pasted text; the team code may sit anywhere in it. */
   | { kind: 'import'; code: string; name: string | null }
   /** A comp from the stats pack as a new plan, with its emblems' traits. Rust places the units;
@@ -402,6 +421,8 @@ export interface ShopMark {
   ambiguous: boolean;
   /** The champion its tick box ticks off; null (no box) when it could be either of two. */
   unit_id: string | null;
+  /** With two plans lit, the flag of each that wants the card; empty while one is. */
+  flags: FlagColor[];
 }
 
 /** `planner_done`'s arguments: the player ticks a champion off for the match, or takes it back. */

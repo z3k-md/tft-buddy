@@ -2,8 +2,8 @@
 //!
 //! # `plans.json`
 //!
-//! A [`PlansFile`]: the format version, the revision, the id counter, the active plan's id and
-//! every plan in list order. An applied edit leaves the store dirty; the caller takes its
+//! A [`PlansFile`]: the format version, the revision, the id counter, the active plan's id, the
+//! tabs and every plan in list order. An applied edit leaves the store dirty; the caller takes its
 //! [`PendingWrite`], runs it off its lock and reports back with [`PlanStore::written`]. Writes
 //! land one at a time, never an older one over a newer. Each:
 //!
@@ -30,7 +30,7 @@
 //!
 //! Whenever the store didn't come from a good `plans.json`, it writes one at once.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -48,6 +48,7 @@ use crate::plan::{
     MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 use crate::snapshot::{Copied, FieldedUnit};
+use crate::tabs::{FlagColor, Tab, Tabs};
 use crate::team_code;
 
 /// The plans file's name, in the app's data folder.
@@ -73,6 +74,9 @@ pub struct PlansFile {
     /// The counter new plan ids are made from, so an id is never reused.
     pub next_id: u64,
     pub active_id: String,
+    /// As [`PlanState::tabs`]; empty in files written before tabs.
+    #[serde(default)]
+    pub tabs: Vec<Tab>,
     /// In list order; each plan's own `schema` versions its JSON.
     pub plans: Vec<Plan>,
 }
@@ -86,10 +90,11 @@ pub struct PlanStore {
     plans: Vec<Plan>,
     /// Index of the active plan in `plans`.
     active: usize,
+    tabs: Tabs,
     revision: u64,
     next_id: u64,
-    /// The active plan's board before each undoable edit, newest last.
-    undo: VecDeque<Board>,
+    /// By plan id: its board before each undoable edit, newest last.
+    undo: BTreeMap<String, VecDeque<Board>>,
     dirty: bool,
     /// The newest revision a write reported on ([`PlanStore::written`]).
     reported: u64,
@@ -231,9 +236,9 @@ impl PlanStore {
     /// [`PlanState::error`].
     pub fn open(catalog: Arc<Catalog>, plans_path: PathBuf, now_ms: u64) -> PlanStore {
         let (file, disk_good, load_error) = read_best(&plans_path);
-        let (plans, active_id, revision, next_id) = match file {
-            Some(f) => (f.plans, Some(f.active_id), f.revision, f.next_id),
-            None => (Vec::new(), None, 0, 0),
+        let (plans, active_id, tabs, revision, next_id) = match file {
+            Some(f) => (f.plans, Some(f.active_id), f.tabs, f.revision, f.next_id),
+            None => (Vec::new(), None, Vec::new(), 0, 0),
         };
 
         let mut store = PlanStore {
@@ -241,9 +246,10 @@ impl PlanStore {
             path: plans_path,
             plans: Vec::new(),
             active: 0,
+            tabs: Tabs::new(tabs),
             revision,
             next_id,
-            undo: VecDeque::new(),
+            undo: BTreeMap::new(),
             dirty: false,
             reported: revision,
             on_disk: Arc::default(),
@@ -277,6 +283,7 @@ impl PlanStore {
             .and_then(|id| store.plans.iter().position(|p| p.id == id))
             .unwrap_or(0);
         store.drop_empty();
+        store.settle();
         let notes = [
             store.load_error.take(),
             dropped_note(&dropped, store.catalog.set),
@@ -302,9 +309,10 @@ impl PlanStore {
             revision: self.revision,
             active: active.clone(),
             saved: self.plans.iter().map(summary).collect(),
+            tabs: self.tabs.list().to_vec(),
             dirty: self.dirty,
             error: self.write_error.clone().or_else(|| self.load_error.clone()),
-            can_undo: !self.undo.is_empty(),
+            can_undo: self.can_undo(),
             team_code: team_code::export(&self.catalog, active),
         }
     }
@@ -312,6 +320,14 @@ impl PlanStore {
     /// The active plan.
     pub fn active(&self) -> &Plan {
         &self.plans[self.active]
+    }
+
+    /// The plans the shop marks, in tab order, each with its flag's colour: the active one, or the
+    /// two the player lit.
+    pub fn lit(&self) -> Vec<(&Plan, FlagColor)> {
+        let lit = self.tabs.list().iter().filter(|t| t.lit);
+        lit.filter_map(|t| Some((self.plans.iter().find(|p| p.id == t.plan_id)?, t.color)))
+            .collect()
     }
 
     /// Every plan, in list order.
@@ -343,7 +359,6 @@ impl PlanStore {
             ));
         }
         let report = self.apply(edit, now_ms)?;
-        self.drop_empty();
         self.changed();
         Ok(EditOutcome {
             state: self.state(),
@@ -352,14 +367,14 @@ impl PlanStore {
     }
 
     /// Makes a blank "New board" active, for a new match or game, and drops every plan the player
-    /// didn't save ([`Plan::saved`]). Counts as an edit; returns whether anything changed (not when
-    /// a blank board is already active and every other plan is saved).
+    /// didn't save ([`Plan::saved`]). Every other tab closes. Counts as an edit; returns whether anything changed (not when
+    /// a blank board is already active and the only one open).
     pub fn start_empty(&mut self, now_ms: u64) -> bool {
         let active = self.active();
         let blank = is_empty(active) && !active.saved && active.name == NEW_PLAN;
         // A board that was cleared can still come back with undo.
-        let fresh = blank && self.undo.is_empty();
-        if fresh && self.plans.iter().filter(|p| !p.saved).count() == 1 {
+        let fresh = blank && !self.can_undo();
+        if fresh && self.tabs.list().len() == 1 {
             return false;
         }
         if !fresh {
@@ -367,6 +382,8 @@ impl PlanStore {
             self.push_active(plan);
         }
         self.keep(|p| p.saved && !p.units.is_empty());
+        self.tabs = Tabs::default();
+        self.undo.clear();
         self.changed();
         true
     }
@@ -428,7 +445,6 @@ impl PlanStore {
             };
             Ok(())
         })?;
-        self.drop_empty();
         self.changed();
         Ok(copied)
     }
@@ -534,13 +550,13 @@ impl PlanStore {
                 Ok(())
             }),
             PlanEdit::Undo => {
-                let Some(board) = self.undo.pop_back() else {
+                let plan = &mut self.plans[self.active];
+                let Some(board) = self.undo.get_mut(&plan.id).and_then(VecDeque::pop_back) else {
                     return Err(EditError::new(
                         EditErrorCode::NothingToUndo,
                         "Nothing to undo",
                     ));
                 };
-                let plan = &mut self.plans[self.active];
                 board.put(plan);
                 plan.updated_ms = now_ms;
                 Ok(None)
@@ -553,6 +569,17 @@ impl PlanStore {
                     ..self.empty_plan(name, now_ms)
                 };
                 self.push_active(plan);
+                Ok(None)
+            }
+            PlanEdit::Duplicate => {
+                let copy = Plan {
+                    id: self.new_id(now_ms),
+                    name: copy_name(&self.active().name),
+                    saved: false,
+                    updated_ms: now_ms,
+                    ..self.active().clone()
+                };
+                self.push_active(copy);
                 Ok(None)
             }
             PlanEdit::SaveAs { name } => {
@@ -569,10 +596,7 @@ impl PlanStore {
                 Ok(None)
             }
             PlanEdit::Load { plan_id } => {
-                let i = self.find(&plan_id)?;
-                if i != self.active {
-                    self.activate(i);
-                }
+                self.active = self.find(&plan_id)?;
                 Ok(None)
             }
             PlanEdit::Rename { plan_id, name } => {
@@ -587,16 +611,26 @@ impl PlanStore {
                 Ok(None)
             }
             PlanEdit::Delete { plan_id } => {
-                let i = self.find(&plan_id)?;
-                self.plans.remove(i);
-                if self.plans.is_empty() {
-                    let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
-                    self.push_active(plan);
-                } else if i == self.active {
-                    self.activate(i.min(self.plans.len() - 1));
-                } else if i < self.active {
-                    self.active -= 1;
-                }
+                self.find(&plan_id)?;
+                self.leave(&plan_id, now_ms);
+                self.keep(|p| p.id != plan_id);
+                Ok(None)
+            }
+            PlanEdit::Close { plan_id } => {
+                self.find(&plan_id)?;
+                self.leave(&plan_id, now_ms);
+                self.keep(|p| p.saved || p.id != plan_id);
+                Ok(None)
+            }
+            PlanEdit::Light { plan_id, on } => {
+                self.find(&plan_id)?;
+                let active = &self.plans[self.active].id;
+                self.tabs.light(&plan_id, on, active);
+                Ok(None)
+            }
+            PlanEdit::Paint { plan_id, color } => {
+                self.find(&plan_id)?;
+                self.tabs.paint(&plan_id, color);
                 Ok(None)
             }
             PlanEdit::Import { code, name } => {
@@ -678,10 +712,11 @@ impl PlanStore {
             let plan = &mut self.plans[self.active];
             after.put(plan);
             plan.updated_ms = now_ms;
-            if self.undo.len() == UNDO_DEPTH {
-                self.undo.pop_front();
+            let undo = self.undo.entry(plan.id.clone()).or_default();
+            if undo.len() == UNDO_DEPTH {
+                undo.pop_front();
             }
-            self.undo.push_back(before);
+            undo.push_back(before);
         }
         Ok(None)
     }
@@ -693,20 +728,46 @@ impl PlanStore {
             .ok_or_else(|| EditError::new(EditErrorCode::UnknownPlan, format!("No plan {plan_id}")))
     }
 
-    /// Adds a plan at the end of the list and makes it active; the undo history goes.
-    fn push_active(&mut self, plan: Plan) {
-        self.plans.push(plan);
-        self.activate(self.plans.len() - 1);
+    /// The active plan has something to undo.
+    fn can_undo(&self) -> bool {
+        let undo = self.undo.get(&self.active().id);
+        undo.is_some_and(|boards| !boards.is_empty())
     }
 
-    /// Makes the plan at `index` active; the undo history goes.
-    fn activate(&mut self, index: usize) {
-        self.active = index;
-        self.undo.clear();
+    /// Adds a plan at the end of the list and makes it active.
+    fn push_active(&mut self, plan: Plan) {
+        self.plans.push(plan);
+        self.active = self.plans.len() - 1;
+    }
+
+    /// Closes a plan's tab. The one beside it becomes active if this plan was, or a new empty plan
+    /// when there is none.
+    fn leave(&mut self, plan_id: &str, now_ms: u64) {
+        if self.active().id == plan_id {
+            let next = self.tabs.next_to(plan_id);
+            match next.and_then(|id| self.plans.iter().position(|p| p.id == id)) {
+                Some(i) => self.active = i,
+                None => {
+                    let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
+                    self.push_active(plan);
+                }
+            }
+        }
+        self.tabs.close(plan_id);
+    }
+
+    /// Brings the tabs and the undo histories in step with the plans.
+    fn settle(&mut self) {
+        self.tabs.settle(&self.plans, &self.plans[self.active].id);
+        let open = self.tabs.list();
+        self.undo
+            .retain(|id, _| open.iter().any(|t| t.plan_id == *id));
     }
 
     /// An edit was applied: a new revision, not on disk yet.
     fn changed(&mut self) {
+        self.drop_empty();
+        self.settle();
         self.revision += 1;
         self.dirty = true;
     }
@@ -755,6 +816,7 @@ impl PlanStore {
             revision: self.revision,
             next_id: self.next_id,
             active_id: self.active().id.clone(),
+            tabs: self.tabs.list().to_vec(),
             plans: self.plans.clone(),
         }
     }
@@ -863,6 +925,13 @@ fn valid_name(name: &str) -> Result<String, EditError> {
 /// The name an edit gives a new plan, refused when it isn't valid; without one, `base`.
 fn name_or(name: Option<String>, base: &str) -> Result<String, EditError> {
     name.map_or_else(|| Ok(base.to_owned()), |n| valid_name(&n))
+}
+
+/// What a copy of a plan is called: "Jinx copy", and so is a copy of that.
+fn copy_name(name: &str) -> String {
+    let copy = format!("{name} copy");
+    let fits = !name.ends_with(" copy") && edit_name(&copy).is_some();
+    if fits { copy } else { name.to_owned() }
 }
 
 /// The plan has no units and no +1 traits.

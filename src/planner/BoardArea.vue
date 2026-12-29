@@ -4,6 +4,7 @@
   import { computed, ref, watch } from 'vue';
   import { followSelected, type Selected } from './board';
   import BoardBar from './BoardBar.vue';
+  import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
   import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
@@ -18,6 +19,7 @@
   const props = defineProps<{
     index: CatalogIndex;
     plan: PlanView;
+    boards: OpenBoard[];
     /** The board Snapshot would copy. */
     board: BoardSeen | null;
     /** The champions ticked off this match. */
@@ -76,6 +78,7 @@
   <section class="board-area">
     <BoardBar
       :plan="plan"
+      :boards="boards"
       :board="board"
       :actions="actions"
       @snapshot="emit('snapshot')"

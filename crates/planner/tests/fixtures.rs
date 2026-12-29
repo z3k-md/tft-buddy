@@ -225,9 +225,13 @@ fn every_edit_appears() {
             PlanEdit::Delete { .. } => "delete",
             PlanEdit::Import { .. } => "import",
             PlanEdit::AddComp { .. } => "add_comp",
+            PlanEdit::Duplicate => "duplicate",
+            PlanEdit::Close { .. } => "close",
+            PlanEdit::Light { .. } => "light",
+            PlanEdit::Paint { .. } => "paint",
         })
         .collect();
-    assert_eq!(kinds.len(), 15);
+    assert_eq!(kinds.len(), 19);
 }
 
 #[test]

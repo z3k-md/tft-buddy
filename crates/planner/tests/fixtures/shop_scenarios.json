@@ -99,7 +99,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 1,
@@ -110,7 +111,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 2,
@@ -121,7 +123,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Elise19"
+                "unit_id": "DA_Elise19",
+                "flags": []
               }
             ]
           }
@@ -227,7 +230,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": true,
-                "unit_id": "DA_AkaliKDA19"
+                "unit_id": "DA_AkaliKDA19",
+                "flags": []
               },
               {
                 "index": 3,
@@ -238,7 +242,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Lux19"
+                "unit_id": "DA_Lux19",
+                "flags": []
               },
               {
                 "index": 4,
@@ -249,7 +254,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               }
             ]
           }
@@ -357,7 +363,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": null
+                "unit_id": null,
+                "flags": []
               },
               {
                 "index": 2,
@@ -368,7 +375,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 3,
@@ -379,7 +387,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Lux19"
+                "unit_id": "DA_Lux19",
+                "flags": []
               }
             ]
           }
@@ -478,7 +487,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               }
             ]
           }
@@ -652,7 +662,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               }
             ]
           }
@@ -828,7 +839,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 1,
@@ -839,7 +851,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Lux19"
+                "unit_id": "DA_Lux19",
+                "flags": []
               }
             ]
           }
@@ -1017,7 +1030,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               }
             ]
           }
@@ -1182,7 +1196,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 1,
@@ -1193,7 +1208,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Lux19"
+                "unit_id": "DA_Lux19",
+                "flags": []
               }
             ]
           }
@@ -1366,7 +1382,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 2,
@@ -1377,7 +1394,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Elise19"
+                "unit_id": "DA_Elise19",
+                "flags": []
               }
             ]
           }
@@ -1468,7 +1486,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 2,
@@ -1479,7 +1498,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Elise19"
+                "unit_id": "DA_Elise19",
+                "flags": []
               }
             ]
           }
@@ -1660,7 +1680,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Jinx19"
+                "unit_id": "DA_Jinx19",
+                "flags": []
               },
               {
                 "index": 4,
@@ -1671,7 +1692,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Briar19"
+                "unit_id": "DA_Briar19",
+                "flags": []
               }
             ]
           }
@@ -1851,7 +1873,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Shyvana19"
+                "unit_id": "DA_Shyvana19",
+                "flags": []
               },
               {
                 "index": 1,
@@ -1862,7 +1885,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Annie19"
+                "unit_id": "DA_Annie19",
+                "flags": []
               },
               {
                 "index": 3,
@@ -1873,7 +1897,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Aurora19"
+                "unit_id": "DA_Aurora19",
+                "flags": []
               },
               {
                 "index": 4,
@@ -1884,7 +1909,8 @@
                   "h": 0.1417
                 },
                 "ambiguous": false,
-                "unit_id": "DA_Gwen19"
+                "unit_id": "DA_Gwen19",
+                "flags": []
               }
             ]
           }

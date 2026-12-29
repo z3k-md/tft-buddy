@@ -26,6 +26,13 @@
           "updated_ms": 1797650000000
         }
       ],
+      "tabs": [
+        {
+          "plan_id": "pl_0001",
+          "color": "green",
+          "lit": true
+        }
+      ],
       "dirty": false,
       "error": null,
       "can_undo": false,
@@ -199,6 +206,18 @@
           ],
           "bonus_traits": [],
           "updated_ms": 1797650180000
+        }
+      ],
+      "tabs": [
+        {
+          "plan_id": "pl_0001",
+          "color": "green",
+          "lit": false
+        },
+        {
+          "plan_id": "pl_0002",
+          "color": "blue",
+          "lit": true
         }
       ],
       "dirty": true,
@@ -383,6 +402,18 @@
           ],
           "bonus_traits": [],
           "updated_ms": 1797650180000
+        }
+      ],
+      "tabs": [
+        {
+          "plan_id": "pl_0001",
+          "color": "green",
+          "lit": false
+        },
+        {
+          "plan_id": "pl_0005",
+          "color": "blue",
+          "lit": true
         }
       ],
       "dirty": false,

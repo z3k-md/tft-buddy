@@ -1,8 +1,10 @@
 <script setup lang="ts">
   // Shop marks (docs/planner.md): a gold frame around each shop card whose champion is
-  // in the active plan, with a small flag on its top-right corner. The frame sits outside the
-  // card's edge and the flag covers only the corner of the portrait, never the name or cost; a
-  // "?" in place of the check says only one of the card's variants is planned (an Akali).
+  // in the active plan, with a small flag on its top-right corner. With two plans lit, the card
+  // has a flag in the colour of each that wants it instead, beside the corner, where its 2★ box
+  // sits (ticks/TicksView.vue). The frame sits outside the card's edge and the flags cover only the
+  // top of the portrait, never the name or cost; a "?" in place of the check says only one of the
+  // card's variants is planned (an Akali).
   // Rust holds marks through shaky reads (planner::shop, MarkHold), so a mark only appears and
   // disappears when the card does.
   // Each payload replaces the last whole, and marks are dropped once the clock passes
@@ -10,7 +12,7 @@
   //
   // Mount it in a container covering the game window's client area: rects are fractions of it.
   import { computed, onBeforeUnmount, ref, watch } from 'vue';
-  import type { ShopMarks } from '../planner/types';
+  import type { ShopMark, ShopMarks } from '../planner/types';
 
   const props = defineProps<{
     marks: ShopMarks | null;
@@ -34,6 +36,16 @@
 
   const shown = computed(() => (props.marks && !expired.value ? props.marks.marks : []));
 
+  /** The mark's flags, from the right: each its colours and how far it is from the corner. */
+  function flags(m: ShopMark) {
+    if (!m.flags.length) return [{ key: 'gold', style: {} }];
+    const corner = m.unit_id ? 84 : 8;
+    return [...m.flags].reverse().map((color, i) => ({
+      key: color,
+      style: { '--flag': `var(--flag-${color})`, '--from': corner + i * 34 },
+    }));
+  }
+
   function frame(r: { x: number; y: number; w: number; h: number }) {
     return {
       left: `${r.x * 100}%`,
@@ -51,7 +63,13 @@
   <div class="shop-marks" aria-hidden="true">
     <div v-for="m in shown" :key="m.index" class="mark" :style="frame(m.rect)">
       <span class="edge" />
-      <span class="flag">
+      <span
+        v-for="f in flags(m)"
+        :key="f.key"
+        class="flag"
+        :class="{ colored: m.flags.length }"
+        :style="f.style"
+      >
         <span v-if="m.ambiguous" class="q">?</span>
         <svg v-else viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
       </span>
@@ -107,7 +125,7 @@
   .flag {
     position: absolute;
     top: calc(var(--u) * -7);
-    right: calc(var(--u) * 8);
+    right: calc(var(--u) * var(--from, 8));
     width: calc(var(--u) * 30);
     height: calc(var(--u) * 40);
     display: flex;
@@ -117,6 +135,15 @@
     background: linear-gradient(180deg, var(--gold-bright), var(--accent) 55%, var(--gold-dark));
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
     filter: drop-shadow(0 calc(var(--u) * 2) calc(var(--u) * 3) rgba(0, 0, 0, 0.7));
+  }
+
+  .flag.colored {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--flag) 60%, #fff),
+      var(--flag) 45%,
+      color-mix(in srgb, var(--flag) 65%, #000)
+    );
   }
 
   .flag svg {

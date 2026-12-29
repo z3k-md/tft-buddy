@@ -33,9 +33,13 @@ const KINDS: Record<PlanEdit['kind'], true> = {
   undo: true,
   new: true,
   save_as: true,
+  duplicate: true,
   load: true,
   rename: true,
   delete: true,
+  close: true,
+  light: true,
+  paint: true,
   import: true,
   add_comp: true,
 };
@@ -57,6 +61,10 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   () => ({ kind: 'save_as', name: 'Copy' }),
   () => ({ kind: 'new', name: 'Fresh' }),
   (s) => ({ kind: 'load', plan_id: s.saved[0].id }),
+  () => ({ kind: 'duplicate' }),
+  (s) => ({ kind: 'light', plan_id: s.saved[0].id, on: true }),
+  (s) => ({ kind: 'paint', plan_id: s.active.id, color: 'red' }),
+  (s) => ({ kind: 'close', plan_id: s.active.id }),
   (s) => ({ kind: 'rename', plan_id: s.saved[1].id, name: 'Renamed' }),
   (s) => ({ kind: 'delete', plan_id: s.saved[1].id }),
   () => ({
@@ -141,4 +149,23 @@ test('a team stands where Rust puts it (crates/planner arrange.rs)', async () =>
     '. . . . . . .',
     'Kayle Lux . . . . Jinx',
   ]);
+});
+
+test('tabs are lit, painted and closed, as in Rust', async () => {
+  const b = createMockBridge({ plans: [], catalog: catalogFromSetpack(pack as SetPackJson) });
+  const edit = async (e: PlanEdit) => (await b.edit((await b.state()).revision, e)).state;
+  const comp = (name: string) =>
+    edit({ kind: 'add_comp', name, unit_ids: ['DA_Olaf19'], bonus_traits: [] });
+  const tabs = (s: PlanState) =>
+    s.tabs.map((t) => s.saved.find((p) => p.id === t.plan_id)!.name + (t.lit ? '*' : ''));
+  const a = (await comp('A')).active.id;
+  const b2 = (await comp('B')).active.id;
+  const c = (await comp('C')).active.id;
+  expect(tabs(await edit({ kind: 'load', plan_id: a }))).toEqual(['A*', 'B', 'C']);
+  expect(tabs(await edit({ kind: 'light', plan_id: b2, on: true }))).toEqual(['A*', 'B*', 'C']);
+  await edit({ kind: 'load', plan_id: c });
+  expect(tabs(await edit({ kind: 'light', plan_id: c, on: true }))).toEqual(['A', 'B*', 'C*']);
+  const s = await edit({ kind: 'paint', plan_id: c, color: 'blue' });
+  expect(s.tabs.map((t) => t.color)).toEqual(['green', 'red', 'blue']);
+  expect(tabs(await edit({ kind: 'close', plan_id: c }))).toEqual(['A', 'B*']);
 });

@@ -52,77 +52,38 @@ fn undo_is_at_least_100_deep() {
 }
 
 #[test]
-fn switching_plans_drops_the_history() {
+fn each_open_plan_keeps_its_own_history() {
     let dir = TempDir::new("undo-switch");
     let mut s = open(&dir);
-    let first = s.active().id.clone();
-    ok(&mut s, add("DA_Jinx19"));
+    let load = |id: &str| PlanEdit::Load { plan_id: id.into() };
+    let first = ok(&mut s, add("DA_Jinx19")).active.id;
     let st = ok(&mut s, PlanEdit::New { name: None });
     assert!(!st.can_undo);
-    let second = st.active.id.clone();
-    ok(&mut s, add("DA_Lux19"));
-    // Rename or delete of another plan leaves the history alone.
-    ok(&mut s, PlanEdit::New { name: None });
-    let third = ok(&mut s, add("DA_Ashe19")).active.id;
+    let second = ok(&mut s, add("DA_Lux19")).active.id;
+
+    // Undo is for the board that's up, however the player got there.
+    assert!(ok(&mut s, load(&first)).can_undo);
+    ok(&mut s, add("DA_Ashe19"));
+    ok(&mut s, load(&second));
+    ok(&mut s, add("DA_Ashe19"));
+    ok(&mut s, load(&first));
+    let units =
+        |st: PlanState| -> Vec<String> { st.active.units.into_iter().map(|u| u.unit_id).collect() };
+    assert_eq!(units(ok(&mut s, PlanEdit::Undo)), ["DA_Jinx19"]);
+    ok(&mut s, load(&second));
+    assert_eq!(units(ok(&mut s, PlanEdit::Undo)), ["DA_Lux19"]);
+
+    // Saving it stays on it. Saved again it's a copy, a new board.
+    let save = |name: &str| PlanEdit::SaveAs { name: name.into() };
+    assert!(ok(&mut s, save("Mine")).can_undo);
+    assert!(!ok(&mut s, save("Copy")).can_undo);
+
+    // A closed tab's history goes with it.
     ok(
         &mut s,
-        PlanEdit::Load {
+        PlanEdit::Close {
             plan_id: second.clone(),
         },
     );
-    assert!(!s.state().can_undo);
-    ok(&mut s, add("DA_Lux19"));
-    ok(
-        &mut s,
-        PlanEdit::Rename {
-            plan_id: first.clone(),
-            name: "Other".into(),
-        },
-    );
-    ok(&mut s, PlanEdit::Delete { plan_id: third });
-    assert!(s.state().can_undo);
-    // Loading the active plan again keeps it too.
-    let st = ok(
-        &mut s,
-        PlanEdit::Load {
-            plan_id: second.clone(),
-        },
-    );
-    assert!(st.can_undo);
-    // So does saving it, which stays on it; saved again, it's a copy.
-    let save = PlanEdit::SaveAs {
-        name: "Mine".into(),
-    };
-    assert!(ok(&mut s, save).can_undo);
-    for edit in [
-        PlanEdit::Load {
-            plan_id: first.clone(),
-        },
-        PlanEdit::SaveAs {
-            name: "Copy".into(),
-        },
-        PlanEdit::Import {
-            code: "023e9445000000000000000000000000TFTSet19".into(),
-            name: None,
-        },
-        PlanEdit::Delete {
-            plan_id: second.clone(),
-        },
-    ] {
-        ok(&mut s, PlanEdit::Clear);
-        ok(&mut s, add("DA_Jinx19"));
-        assert!(s.state().can_undo);
-        let st = ok(&mut s, edit.clone());
-        assert!(!st.can_undo, "{edit:?} drops the history");
-        if let PlanEdit::Delete { .. } = edit {
-            continue;
-        }
-        // Delete the active plan (not the one about to be deleted) on the next round.
-        ok(
-            &mut s,
-            PlanEdit::Load {
-                plan_id: second.clone(),
-            },
-        );
-    }
+    assert!(!ok(&mut s, load(&second)).can_undo);
 }

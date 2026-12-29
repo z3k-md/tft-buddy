@@ -10,11 +10,8 @@
 //! The edits that change the active plan's board (`add`, `remove`, `place`, `swap`,
 //! `place_summon`, `adjust_bonus`, `clear`) and a snapshot of the player's board
 //! ([`crate::PlanStore::snapshot`]) can be undone, newest first, [`crate::UNDO_DEPTH`] deep; undo
-//! restores the units, summons and +1 traits, not the name. The history belongs to the active plan
-//! and is dropped when another plan becomes active (`new`, `save_as` of a saved plan, `load`,
-//! `import`, `add_comp`, `delete` of the active plan, a snapshot while the active one is saved, or
-//! a match ending, [`crate::PlanStore::start_empty`]). `rename` and `delete` of another plan can't
-//! be undone and leave the history alone. Undo is itself an edit and bumps the revision. An
+//! restores the units, summons and +1 traits, not the name. Each open plan has a history of its own,
+//! which goes when its tab closes or the match ends ([`crate::PlanStore::start_empty`]). Undo is itself an edit and bumps the revision. An
 //! undoable edit that changes nothing (`clear` on an empty plan, a unit placed on its own hex) is
 //! applied and bumps the revision but leaves no undo step. The history isn't saved: it starts
 //! empty when the app starts.
@@ -22,6 +19,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::plan::{Hex, PlanState};
+use crate::tabs::FlagColor;
 use crate::team_code::ImportReport;
 
 /// The arguments of `planner_edit`.
@@ -64,17 +62,28 @@ pub enum PlanEdit {
     /// Makes a new empty plan, at the end of the list, and makes it active. Named, it's saved
     /// ([`crate::Plan::saved`]); without a name it's "New board", and isn't.
     New { name: Option<String> },
+    /// Copies the active plan's board and +1 traits into a new plan, at the end of the list, and
+    /// makes it active: another board to try things on, called "… copy". It
+    /// isn't saved.
+    Duplicate,
     /// Saves the active plan as `name`. One that is already saved stays as it is: a copy of it,
     /// board and +1 traits, goes at the end of the list and becomes active.
     SaveAs { name: String },
-    /// Makes this plan active. As with every edit that leaves a plan, the one left goes from the
+    /// Makes this plan active, in a tab. As with every edit that leaves a plan, the one left goes from the
     /// list if it has no champions.
     Load { plan_id: String },
     /// Renames any plan, which saves it, even under the name it had.
     Rename { plan_id: String, name: String },
-    /// Deletes any plan. When it was active, the plan now at its place in the list (or the one
-    /// before it, if it was last) becomes active; deleting the only plan leaves a new empty one.
+    /// Deletes any plan. When it was active, the next tab (or the one before it, if it was last)
+    /// becomes active; without another tab, a new empty plan does.
     Delete { plan_id: String },
+    /// Closes a plan's tab. A saved plan stays in the list; one that isn't is deleted. The next tab
+    /// takes over as with [`PlanEdit::Delete`].
+    Close { plan_id: String },
+    /// Has the shop mark an open plan, or stop ([`crate::tabs`]).
+    Light { plan_id: String, on: bool },
+    /// Gives an open plan's flag a colour. An open plan that has it takes this one's old colour.
+    Paint { plan_id: String, color: FlagColor },
     /// Makes a new plan from a team code (docs/team-codes.md), at the end of the list, and makes it
     /// active: the code's known units in slot order, each once, auto-placed. `code` is the pasted
     /// text, in which Rust finds the code ("Team code: 02…TFTSet19" works). Without a name, it's

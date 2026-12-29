@@ -47,11 +47,13 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 ## Plans
 
-- One plan is active, and it decides the highlights.
+- The open plans are tabs over the board. `＋` or `Ctrl+T` opens an empty one, and the button beside it a copy of the one that's up. `Ctrl+Tab` goes to the next.
+- `×` closes a tab. A saved plan stays in Comps; one that isn't is gone, so its `×` asks for a second click.
+- Each tab keeps its own undo.
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. A saved plan is left as it is, and the board goes into a new one.
 - `Ctrl+Shift+S` saves a copy.
-- Naming a plan saves it. The others last until the match is over.
-- Each match starts on an empty board. A comp built in the queue is kept for it.
+- Naming a plan saves it: the star on its tab, or a double-click on its name. The others last until the match is over.
+- Each match starts on one empty board, the other tabs closed. A comp built in the queue is kept for it.
 - Plans are in `%APPDATA%\md.zee.tftbuddy\plans.json`, with a backup of the last good copy.
 - [Team codes](team-codes.md) can be pasted in and copied out.
 
@@ -64,6 +66,8 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 ## Highlights
 
+- They follow the plan that's up. Light the flag on a second tab, and both plans are highlighted, whichever is up, until one flag is put out. A third takes the place of one that isn't up.
+- With two, the frame stays gold, and the card has a flag in the colour of each plan that wants it. Right-click a tab's flag for another colour.
 - A card is framed when its name reads exactly as a champion in the plan, duplicates included, on the first reading that says so.
 - A changed card loses its frame before its new name is read. An unchanged one keeps it through missed readings for up to 600 ms.
 - A hidden shop clears after 50 ms. If readings stop, everything clears after 250 ms.

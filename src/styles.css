@@ -18,6 +18,12 @@
   --picked-ink: #04191c;
   --gold-bright: #f0d590;
   --gold-dark: #785a28;
+  /* A board's flag, on its tab and in the shop. */
+  --flag-green: #2fdc78;
+  --flag-blue: #3d9bff;
+  --flag-red: #ff4d4d;
+  --flag-purple: #c46cf0;
+  --flag-orange: #ff9a3d;
   /* Hairline gold for frames and dividers. */
   --gold-line: rgba(200, 170, 110, 0.32);
   --display: 'Cinzel', 'Palatino Linotype', Georgia, serif;

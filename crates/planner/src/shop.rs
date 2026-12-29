@@ -19,8 +19,8 @@
 //! 2. the frame is fresh: `now_ms <= t_ms + FRESH_MS`;
 //! 3. the slot isn't `changed`;
 //! 4. the slot is `resolved` or `ambiguous`, with `confidence >= MIN_CONFIDENCE`;
-//! 5. at least one of its `candidate_ids` is a champion the active plan still wants
-//!    ([`Wanted`]: every champion in it, less those the player ticked off this match).
+//! 5. at least one of its `candidate_ids` is a champion a lit plan ([`crate::tabs`])
+//!    still wants ([`Wanted`]: every champion in them, less those the player ticked off this match).
 //!
 //! The mark is `ambiguous` when the slot is `ambiguous` and not every candidate is in the plan
 //! (an "Akali" card with only one Akali planned: the UI adds a "?"). Every card that passes is
@@ -43,11 +43,12 @@
 //! keep a mark through a missed name, but a change drops the old mark before OCR, even on
 //! a partial reroll. A short blip in the visibility check lasts at most [`HIDDEN_MS`].
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::plan::Plan;
+use crate::tabs::FlagColor;
 
 /// Cards in the shop.
 pub const SHOP_SLOTS: usize = 5;
@@ -155,6 +156,8 @@ pub struct ShopMark {
     /// The one champion this card is marked for, which its tick box ticks off; `None` when it
     /// could be either of two (an "Akali" card with both planned), so it gets no box.
     pub unit_id: Option<String>,
+    /// With two plans lit, the flag of each that wants the card, in tab order. Empty while one is.
+    pub flags: Vec<FlagColor>,
 }
 
 /// `planner_done`'s arguments: the player ticks a champion off (they have the stars they want, so
@@ -186,41 +189,58 @@ impl ShopMarks {
     }
 }
 
-/// The champions whose shop cards are marked, for one plan revision: every champion in the active
-/// plan, as the game's own planner highlights its picks, less those the player ticked off this
+/// The champions whose shop cards are marked, for one plan revision: every champion in the lit
+/// plans, as the game's own planner highlights its picks, less those the player ticked off this
 /// match ([`Wanted::without`]). A plan has no star levels, so a champion stays marked until then
 /// however many copies the player holds. Built per shop frame; [`ShopMatcher`] and [`MarkHold`]
 /// take it in place of the plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {
-    pub plan_id: String,
     pub plan_revision: u64,
-    ids: BTreeSet<String>,
+    /// By unit id, the flags its marks fly ([`ShopMark::flags`]).
+    ids: BTreeMap<String, Vec<FlagColor>>,
 }
 
 impl Wanted {
     /// Every champion in the plan.
     pub fn all(plan: &Plan, plan_revision: u64) -> Wanted {
+        let ids = plan.units.iter().map(|u| (u.unit_id.clone(), Vec::new()));
         Wanted {
-            plan_id: plan.id.clone(),
             plan_revision,
-            ids: plan.units.iter().map(|u| u.unit_id.clone()).collect(),
+            ids: ids.collect(),
         }
+    }
+
+    /// Every champion in the lit plans ([`crate::PlanStore::lit`]).
+    pub fn lit(plans: &[(&Plan, FlagColor)], plan_revision: u64) -> Wanted {
+        if let [(plan, _)] = plans {
+            return Wanted::all(plan, plan_revision);
+        }
+        let mut ids: BTreeMap<String, Vec<FlagColor>> = BTreeMap::new();
+        for (plan, color) in plans {
+            for unit in &plan.units {
+                let flags = ids.entry(unit.unit_id.clone()).or_default();
+                if !flags.contains(color) {
+                    flags.push(*color);
+                }
+            }
+        }
+        Wanted { plan_revision, ids }
     }
 
     /// Less the champions the player is done with this match.
     pub fn without(mut self, done: &BTreeSet<String>) -> Wanted {
-        self.ids.retain(|id| !done.contains(id));
+        self.ids.retain(|id, _| !done.contains(id));
         self
     }
 
     /// The shop marks this champion's cards.
     pub fn contains(&self, unit_id: &str) -> bool {
-        self.ids.contains(unit_id)
+        self.ids.contains_key(unit_id)
     }
 }
 
-/// The marks for one frame against the active plan, by the rules in the [module docs](self).
+/// The marks for one frame against the lit plans, by the rules in the [module docs](self).
 /// Pure: it doesn't check frame order; [`ShopMatcher`] does.
 pub fn match_shop(wanted: &Wanted, frame: &ShopFrame, now_ms: u64) -> ShopMarks {
     let marks = if live(frame, now_ms) {
@@ -251,14 +271,25 @@ fn slot_mark(wanted: &Wanted, i: usize, s: &ShopSlot) -> Option<ShopMark> {
     if !s.named() {
         return None;
     }
-    let mut planned = s.candidate_ids.iter().filter(|id| wanted.contains(id));
-    let first = planned.next()?;
-    let hits = 1 + planned.count();
+    let planned: Vec<_> = s
+        .candidate_ids
+        .iter()
+        .filter_map(|id| wanted.ids.get_key_value(id))
+        .collect();
+    let (first, _) = planned.first()?;
+    // Both Akalis of a card, one in each plan: it flies both flags.
+    let mut flags: Vec<FlagColor> = Vec::new();
+    for color in planned.iter().flat_map(|(_, flags)| *flags) {
+        if !flags.contains(color) {
+            flags.push(*color);
+        }
+    }
     Some(ShopMark {
         index: i as u8,
         rect: s.rect,
-        ambiguous: s.kind == SlotKind::Ambiguous && hits < s.candidate_ids.len(),
-        unit_id: (hits == 1).then(|| first.clone()),
+        ambiguous: s.kind == SlotKind::Ambiguous && planned.len() < s.candidate_ids.len(),
+        unit_id: (planned.len() == 1).then(|| (*first).clone()),
+        flags,
     })
 }
 

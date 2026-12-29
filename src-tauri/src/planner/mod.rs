@@ -68,9 +68,9 @@ struct ThisMatch {
     on_disk: Option<LastGame>,
 }
 
-/// The champions to mark: the active plan's, less those ticked off this match.
+/// The champions to mark: the lit plans', less those ticked off this match.
 fn wanted(store: &PlanStore, this_match: &Match) -> Wanted {
-    Wanted::all(store.active(), store.revision()).without(this_match.done())
+    Wanted::lit(&store.lit(), store.revision()).without(this_match.done())
 }
 
 /// When [`Planner::sync_collab`] sends.

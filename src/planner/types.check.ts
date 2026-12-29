@@ -124,10 +124,12 @@ const teamCodeExport = tagged({
   ok: { code: str },
   refused: { reason: exportRefusal, missing: array(str) },
 });
+const flagColor = oneOf('green', 'blue', 'red', 'purple', 'orange');
 const planState = object({
   revision: uint,
   active: plan,
   saved: array(planSummary),
+  tabs: array(object({ plan_id: str, color: flagColor, lit: bool })),
   dirty: bool,
   error: nullable(str),
   can_undo: bool,
@@ -145,9 +147,13 @@ const planEdit = tagged({
   undo: {},
   new: { name: nullable(str) },
   save_as: { name: str },
+  duplicate: {},
   load: { plan_id: str },
   rename: { plan_id: str, name: str },
   delete: { plan_id: str },
+  close: { plan_id: str },
+  light: { plan_id: str, on: bool },
+  paint: { plan_id: str, color: flagColor },
   import: { code: str, name: nullable(str) },
   add_comp: { name: nullable(str), unit_ids: array(str), bonus_traits: array(str) },
 });
@@ -200,7 +206,13 @@ const shopFrame = object({
   visible: bool,
   slots: five(shopSlot),
 });
-const shopMark = object({ index: uint, rect: normRect, ambiguous: bool, unit_id: nullable(str) });
+const shopMark = object({
+  index: uint,
+  rect: normRect,
+  ambiguous: bool,
+  unit_id: nullable(str),
+  flags: array(flagColor),
+});
 const shopMarks = object({
   expires_ms: uint,
   marks: array(shopMark),

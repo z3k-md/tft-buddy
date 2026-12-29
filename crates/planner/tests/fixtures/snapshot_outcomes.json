@@ -165,6 +165,18 @@
             "updated_ms": 1797650180000
           }
         ],
+        "tabs": [
+          {
+            "plan_id": "pl_0001",
+            "color": "green",
+            "lit": false
+          },
+          {
+            "plan_id": "pl_0002",
+            "color": "blue",
+            "lit": true
+          }
+        ],
         "dirty": true,
         "error": null,
         "can_undo": true,

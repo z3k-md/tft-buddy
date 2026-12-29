@@ -5,6 +5,7 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import BoardArea from './BoardArea.vue';
   import BoardExplorer from './BoardExplorer.vue';
+  import { openBoards, tabBeside } from './boardTabs';
   import type { PlannerBridge } from './bridge';
   import { boardToAdd, type CompBoard } from './comp';
   import CompsLibrary from './CompsLibrary.vue';
@@ -53,6 +54,7 @@
   const plan = computed(() =>
     index.value && state.value ? viewPlan(index.value, state.value, text.value) : null
   );
+  const boards = computed(() => (state.value ? openBoards(state.value) : []));
   const { overview, pack } = props.stats;
   const packComps = computed(() => pack.value?.comps ?? []);
 
@@ -225,10 +227,16 @@
     else if (more) search.addMore();
     else search.add();
   }
+  function switchBoard(step: 1 | -1) {
+    if (state.value) void actions.loadPlan(tabBeside(state.value, step));
+  }
   const keys: Record<KeyAction, () => void> = {
     nothing: () => undefined,
     comps: () => toggle('comps'),
     explorer: () => toggle('explorer'),
+    newBoard: () => void land(actions.newPlan()),
+    nextBoard: () => switchBoard(1),
+    previousBoard: () => switchBoard(-1),
     saveAs: askName,
     undo: actions.undo,
     up: () => list.value?.move(-1),
@@ -369,6 +377,7 @@
         ref="area"
         :index="index"
         :plan="plan"
+        :boards="boards"
         :board="board"
         :done="done"
         :items="pack?.items ?? null"

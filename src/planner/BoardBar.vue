@@ -1,16 +1,17 @@
 <script setup lang="ts">
-  // The board's own bar: the plan's name and what acts on the whole plan.
-  import { computed, ref } from 'vue';
+  // The board's own bar: the open boards, and what acts on the one that's up.
+  import { computed } from 'vue';
+  import BoardTabs from './BoardTabs.vue';
+  import type { OpenBoard } from './boardTabs';
   import type { BoardSeen } from './types';
   import Glyph from './Glyph.vue';
-  import NameField from './NameField.vue';
-  import { renamed } from './plans';
   import type { PlanView } from './planView';
   import type { PlanActions } from './usePlanActions';
   import { CTRL } from '../platform';
 
   const props = defineProps<{
     plan: PlanView;
+    boards: OpenBoard[];
     /** The board Snapshot would copy; null hides the button. */
     board: BoardSeen | null;
     actions: PlanActions;
@@ -22,71 +23,47 @@
   }>();
   const { edit, undo, copyCode, reading } = props.actions;
   const canClear = computed(() => !!props.plan.units.length || !!props.plan.bonus_traits.length);
-
-  const editing = ref(false);
-  function rename(typed: string | null, entered: boolean) {
-    editing.value = false;
-    const { plan } = props;
-    const name = typed !== null && renamed(plan, typed, entered);
-    if (name) void edit({ kind: 'rename', plan_id: plan.id, name });
-    emit('focusSearch');
-  }
 </script>
 
 <template>
   <div class="board-head">
-    <NameField
-      v-if="editing"
-      class="board-title-input"
-      aria-label="Plan name"
-      :name="plan.name"
-      @end="rename"
-    />
-    <template v-else>
-      <span
-        class="board-title"
-        :title="`${plan.name} (double-click to ${plan.saved ? 'rename' : 'save'})`"
-        @dblclick="editing = true"
-        >{{ plan.name }}</span
-      >
-      <div class="title-tools">
-        <button
-          :title="plan.saved ? 'Rename this plan' : 'Name this plan to save it'"
-          :aria-label="plan.saved ? 'Rename this plan' : 'Name this plan to save it'"
-          @click="editing = true"
-        >
-          <Glyph name="rename" />
-        </button>
-        <button
-          :class="{ off: !plan.hasCode }"
-          title="Copy the team code (paste it in the game's planner)"
-          aria-label="Copy the team code"
-          @click="copyCode"
-        >
-          <Glyph name="copy" />
-        </button>
-      </div>
-    </template>
+    <BoardTabs :boards="boards" :actions="actions" @focus-search="emit('focusSearch')" />
     <div class="board-tools">
       <button
         v-if="board"
-        class="tool"
+        class="tool snapshot"
         :disabled="!board.units || reading"
         :title="board.units ? 'Copy your board in the game' : 'No board seen yet this match'"
         @click="emit('snapshot')"
       >
-        <Glyph name="snapshot" /><span>{{ reading ? 'Reading board…' : 'Snapshot' }}</span>
+        <Glyph name="snapshot" /><span>{{ reading ? 'Reading…' : 'Snapshot' }}</span>
       </button>
-      <button class="tool" :disabled="!plan.canUndo" :title="`Undo (${CTRL}+Z)`" @click="undo">
-        <Glyph name="undo" /><span>Undo</span>
+      <button
+        class="tool"
+        :disabled="!plan.canUndo"
+        :title="`Undo (${CTRL}+Z)`"
+        aria-label="Undo"
+        @click="undo"
+      >
+        <Glyph name="undo" />
       </button>
       <button
         class="tool"
         :disabled="!canClear"
-        title="Remove every unit and +1 trait (undoable)"
+        title="Clear the board"
+        aria-label="Clear the board"
         @click="edit({ kind: 'clear' })"
       >
-        <Glyph name="clear" /><span>Clear</span>
+        <Glyph name="clear" />
+      </button>
+      <button
+        class="tool"
+        :class="{ off: !plan.hasCode }"
+        title="Copy the team code (paste it in the game's planner)"
+        aria-label="Copy the team code"
+        @click="copyCode"
+      >
+        <Glyph name="copy" />
       </button>
     </div>
   </div>
@@ -96,89 +73,32 @@
   .board-head {
     flex: none;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 10px;
     min-width: 0;
-    padding-bottom: 12px;
     border-bottom: 1px solid var(--line);
-  }
-
-  /* The plan's name as the player wrote it, as Comps shows it too. */
-  .board-title {
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--fs-title);
-    font-weight: 700;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--text);
-  }
-
-  /* What acts on the plan itself, quiet beside its name. */
-  .title-tools {
-    flex: none;
-    display: flex;
-    margin-left: -4px;
-  }
-
-  .title-tools button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 32px;
-    padding: 0;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--muted);
-  }
-
-  .title-tools button:hover {
-    border-color: var(--gold-line);
-    color: var(--gold-bright);
-  }
-
-  .title-tools svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* No team code to copy. */
-  .title-tools .off {
-    color: var(--faint);
-  }
-
-  /* The name being edited: its real case, in a field the size of the title. */
-  .board-title-input {
-    flex: 0 1 320px;
-    min-width: 0;
-    height: var(--ctl);
-    padding: 0 8px;
-    border: 1px solid var(--accent);
-    border-radius: 2px;
-    background: rgba(4, 7, 11, 0.55);
-    color: var(--text);
-    font-size: var(--fs-title);
-    font-weight: 700;
-    outline: none;
-  }
-
-  .board-title-input::selection {
-    background: color-mix(in srgb, var(--accent) 45%, transparent);
-    color: #fff;
   }
 
   .board-tools {
     flex: none;
     display: flex;
-    gap: 8px;
-    margin-left: auto;
+    gap: 6px;
+    padding-bottom: 8px;
   }
 
   .board-tools .tool {
-    width: auto;
+    width: var(--ctl-lg);
     height: var(--ctl-lg);
+  }
+
+  .board-tools .snapshot {
+    width: auto;
     gap: 8px;
-    padding: 0 13px 0 11px;
+    padding: 0 12px 0 10px;
+  }
+
+  /* No team code to copy. */
+  .board-tools .off svg {
+    opacity: 0.45;
   }
 </style>

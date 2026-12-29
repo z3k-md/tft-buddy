@@ -118,5 +118,6 @@ mod marks;
 mod persistence;
 mod snapshot;
 mod summons;
+mod tabs;
 mod team_codes;
 mod undo;

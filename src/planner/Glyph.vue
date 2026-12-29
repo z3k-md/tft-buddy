@@ -7,7 +7,8 @@
       | 'undo'
       | 'clear'
       | 'copy'
-      | 'rename'
+      | 'duplicate'
+      | 'star'
       | 'comps'
       | 'explorer'
       | 'board'
@@ -47,9 +48,14 @@
         d="M5.8 16H5a1.4 1.4 0 0 1-1.4-1.4V4.4A1.4 1.4 0 0 1 5 3h8.6A1.4 1.4 0 0 1 15 4.4v.8"
       />
     </template>
+    <!-- A hex behind another. -->
+    <template v-else-if="name === 'duplicate'">
+      <path d="M9 9l6.5 3.75v7.5L9 24l-6.5-3.75v-7.5z" />
+      <path class="line thin" d="M8.6 5.2 14.8 1.6l6.2 3.6v7.2l-1.8 1" />
+    </template>
     <path
-      v-else-if="name === 'rename'"
-      d="m14.2 5.2 4.6 4.6L8.4 20.2 3 21l.8-5.4zM15.6 3.8l1.3-1.3a1.8 1.8 0 0 1 2.5 0l2.1 2.1a1.8 1.8 0 0 1 0 2.5l-1.3 1.3z"
+      v-else-if="name === 'star'"
+      d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"
     />
     <path
       v-else-if="name === 'comps'"

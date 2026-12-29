@@ -26,7 +26,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 
 ## What it shows
 
-- **Shop highlights.** A frame around each shop card whose champion is in the player's plan. They follow the shop as it changes. The player picks the champions, before or during the match. The app ranks nothing, suggests nothing and never buys.
+- **Shop highlights.** A frame around each shop card whose champion is in the player's plan. The player can highlight two plans at once, told apart by coloured flags. They follow the shop as it changes. The player picks the champions, before or during the match. The app ranks nothing, suggests nothing and never buys.
 - **2★ boxes.** Clicking one stops the highlights for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
 - **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards, and from the Collab tooltip and unit panels the player opens.
 - **Collab badge.** Once the group is known, a badge over the game shows how boards that ran it placed in finished ranked games, and pointing at it shows the group's champions. The group is the same for the whole lobby, and the numbers are the same for everyone in it: nothing of the player's own board, shop or gold goes into them. It can be turned off in Settings.

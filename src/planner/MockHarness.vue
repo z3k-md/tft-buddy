@@ -18,7 +18,7 @@
   import { createMockBridge } from './mock';
   import { catalogFromSetpack, type SetPackJson } from './setpack';
   import { useStats } from './stats';
-  import type { Case, ShopFrame, ShopMarks, ShopScenario } from './types';
+  import type { Case, FlagColor, ShopFrame, ShopMarks, ShopScenario } from './types';
 
   type View = 'panel' | 'marks';
   const params = new URLSearchParams(location.search);
@@ -56,6 +56,9 @@
   const scenario = ref(cases[1].name);
   const step = ref(0);
   const live = ref(true);
+  /** Two boards lit: the cards in turn are in the first, in both and in the second. */
+  const two = ref(false);
+  const TURNS: FlagColor[][] = [['green'], ['green', 'blue'], ['blue']];
   const current = computed(() => cases.find((c) => c.name === scenario.value)!);
   const frame = computed<ShopFrame>(() => current.value.value.steps[step.value].frame);
   /** The fixture's expected marks, kept fresh while the feed is live (as the shop thread does). */
@@ -64,7 +67,8 @@
     const steps = current.value.value.steps;
     let expect: ShopMarks | null = null;
     for (let i = step.value; i >= 0 && !expect; i--) expect = steps[i].expect;
-    marks.value = expect ? { ...expect, expires_ms: Date.now() + 250 } : null;
+    const shown = expect?.marks.map((m, i) => (two.value ? { ...m, flags: TURNS[i % 3] } : m));
+    marks.value = shown ? { marks: shown, expires_ms: Date.now() + 250 } : null;
   }
   let feedTimer = 0;
   onMounted(() => {
@@ -155,6 +159,7 @@
           step {{ i + 1 }}
         </button>
         <label class="live"><input v-model="live" type="checkbox" /> live feed</label>
+        <label class="live"><input v-model="two" type="checkbox" /> two boards</label>
       </div>
       <p class="note">{{ current.note }}</p>
       <div class="screen">

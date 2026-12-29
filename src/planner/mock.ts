@@ -1,6 +1,6 @@
 // An in-memory planner that stands in for Rust in a plain browser: the bundled set pack as the
 // catalog, the fixture plans as the saved list, and every PlanEdit applied the way
-// crates/planner documents it (revisions, undo per active plan, auto-placement, +1 traits,
+// crates/planner documents it (revisions, tabs, undo per open plan, auto-placement, +1 traits,
 // team codes). Good enough to use every screen fully; Rust's reducer is the real one. Stats come
 // from a real pack, and the builds from the rows Rust ranked for it (stats_builds.json).
 import collabGroups from '../../data/collab.json';
@@ -12,6 +12,7 @@ import statsBuilds from '../../crates/link/tests/fixtures/stats_builds.json';
 import { fits, hexKey, occupancy, onBoard } from './board';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
+import { closeTab, lightTab, nextTo, paintTab, settleTabs } from './mockTabs';
 import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
@@ -31,6 +32,7 @@ import type {
   PlanState,
   PlanSummon,
   PlanUnit,
+  Tab,
   TeamCodeExport,
 } from './types';
 import { CODE_SLOTS, MAX_COPIES, MAX_NAME_CHARS, PLAN_SCHEMA } from './types';
@@ -111,8 +113,11 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
   let plans: Plan[] = seed.length ? seed : [emptyPlan(newId(), 'New board')];
   let activeId = opts.activeId ?? plans[0].id;
   dropEmpty();
+  let tabs: Tab[] = settleTabs([], plans, activeId);
   let revision = 1;
-  let undo: { units: PlanUnit[]; summons: PlanSummon[]; bonus_traits: string[] }[] = [];
+  /** By plan id. */
+  let undo: Record<string, { units: PlanUnit[]; summons: PlanSummon[]; bonus_traits: string[] }[]> =
+    {};
   const listeners = new Set<(s: PlanState) => void>();
   const openedListeners = new Set<() => void>();
 
@@ -154,9 +159,10 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         saved: p.saved,
         updated_ms: p.updated_ms,
       })),
+      tabs,
       dirty: false,
       error: null,
-      can_undo: undo.length > 0,
+      can_undo: !!undo[activeId]?.length,
       team_code: exportCode(a),
     });
   }
@@ -230,7 +236,23 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
 
   function makeActive(plan: Plan) {
     activeId = plan.id;
-    undo = [];
+  }
+
+  /** As Rust's `leave`: the tab beside this one takes over, or a new empty board. */
+  function leave(id: string) {
+    if (id === activeId) {
+      const next = nextTo(tabs, id);
+      const plan = plans.find((p) => p.id === next) ?? emptyPlan(newId(), 'New board');
+      if (!next) plans.push(plan);
+      makeActive(plan);
+    }
+    tabs = closeTab(tabs, id);
+  }
+
+  function find(id: string): Plan {
+    const plan = plans.find((p) => p.id === id);
+    if (!plan) throw new Refused('unknown_plan', 'No such plan.');
+    return plan;
   }
 
   /** Applies one edit to the store; throws Refused and leaves it untouched when it can't. */
@@ -255,8 +277,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         bonus_traits: bonus,
       };
       if (JSON.stringify(after) === JSON.stringify(before)) return;
-      undo.push(before);
-      if (undo.length > 100) undo.shift();
+      const steps = (undo[plan.id] ??= []);
+      steps.push(before);
+      if (steps.length > 100) steps.shift();
       plan.units = after.units;
       plan.summons = after.summons;
       plan.bonus_traits = after.bonus_traits;
@@ -335,7 +358,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         });
         return null;
       case 'undo': {
-        const prev = undo.pop();
+        const prev = undo[plan.id]?.pop();
         if (!prev) throw new Refused('nothing_to_undo', 'Nothing to undo.');
         plan.units = prev.units;
         plan.summons = prev.summons;
@@ -361,29 +384,36 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         }
         return null;
       }
-      case 'load': {
-        const p = plans.find((x) => x.id === edit.plan_id);
-        if (!p) throw new Refused('unknown_plan', 'No such plan.');
-        if (p.id !== activeId) makeActive(p);
+      case 'duplicate': {
+        const name = plan.name.endsWith(' copy') ? plan.name : `${plan.name} copy`;
+        const p = { ...clone(plan), id: newId(), name, saved: false, updated_ms: Date.now() };
+        plans.push(p);
+        makeActive(p);
         return null;
       }
+      case 'load':
+        makeActive(find(edit.plan_id));
+        return null;
       case 'rename': {
-        const p = plans.find((x) => x.id === edit.plan_id);
-        if (!p) throw new Refused('unknown_plan', 'No such plan.');
+        const p = find(edit.plan_id);
         p.name = checkName(edit.name);
         p.saved = true;
         p.updated_ms = Date.now();
         return null;
       }
-      case 'delete': {
-        const at = plans.findIndex((x) => x.id === edit.plan_id);
-        if (at < 0) throw new Refused('unknown_plan', 'No such plan.');
-        const wasActive = plans[at].id === activeId;
-        plans.splice(at, 1);
-        if (!plans.length) plans.push(emptyPlan(newId(), 'New board'));
-        if (wasActive) makeActive(plans[Math.min(at, plans.length - 1)]);
+      case 'delete':
+      case 'close': {
+        const gone = find(edit.plan_id);
+        leave(gone.id);
+        if (edit.kind === 'delete' || !gone.saved) plans = plans.filter((p) => p !== gone);
         return null;
       }
+      case 'light':
+        tabs = lightTab(tabs, find(edit.plan_id).id, edit.on, activeId);
+        return null;
+      case 'paint':
+        tabs = paintTab(tabs, find(edit.plan_id).id, edit.color);
+        return null;
       case 'import': {
         const { units, report } = importCode(edit.code);
         const p = emptyPlan(newId(), edit.name === null ? 'Imported' : checkName(edit.name));
@@ -442,13 +472,14 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         };
         throw err;
       }
-      const snapshot = { plans: clone(plans), activeId, undo: clone(undo) };
+      const snapshot = { plans: clone(plans), activeId, tabs, undo: clone(undo) };
       let report: EditReport | null;
       try {
         report = apply(edit);
         dropEmpty();
+        tabs = settleTabs(tabs, plans, activeId);
       } catch (e) {
-        ({ plans, activeId, undo } = snapshot);
+        ({ plans, activeId, tabs, undo } = snapshot);
         if (e instanceof Refused) {
           const err: EditError = { code: e.code, message: e.message };
           throw err;
@@ -523,12 +554,14 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       }
       const p = active();
       p.name = 'New board';
-      undo.push(clone({ units: p.units, summons: p.summons, bonus_traits: p.bonus_traits }));
+      const { units, summons, bonus_traits } = p;
+      (undo[p.id] ??= []).push(clone({ units, summons, bonus_traits }));
       p.units = standIn();
       p.bonus_traits = [];
       p.summons = syncSummons(index, p.units, []);
       p.updated_ms = Date.now();
       dropEmpty();
+      tabs = settleTabs(tabs, plans, activeId);
       revision++;
       const s = state();
       queueMicrotask(() => listeners.forEach((cb) => cb(clone(s))));
