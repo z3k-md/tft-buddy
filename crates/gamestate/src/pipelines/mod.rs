@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
+use buddy_vision::Frame;
 use buddy_vision::ocr::TextReader;
-use image::RgbaImage;
 
 use crate::cut::Region;
 use crate::layout::Screen;
@@ -31,7 +31,7 @@ pub mod xp;
 
 /// Whether `region` is on screen, for those that only now and then are ([`Region::PASSING`]): the
 /// others always say so.
-pub fn shown(region: Region, frame: &RgbaImage, screen: &Screen) -> bool {
+pub fn shown(region: Region, frame: Frame<'_>, screen: &Screen) -> bool {
     match region {
         Region::Loading => loading::shown(frame, screen),
         Region::TraitTip | Region::UnitTip | Region::UnitPanel => {

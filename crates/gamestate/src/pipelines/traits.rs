@@ -230,7 +230,7 @@ fn is_active(image: &RgbaImage, y: i32) -> bool {
 fn covered(image: &RgbaImage, y: i32) -> bool {
     let (x0, x1) = COVER_X;
     let (y0, y1) = ((y + COVER_Y.0).max(0) as u32, (y + COVER_Y.1).max(0) as u32);
-    panel::share(image, x0, y0, x1, y1) >= MIN_COVER
+    panel::share(image.into(), x0, y0, x1, y1) >= MIN_COVER
 }
 
 /// The count in an active row's box.
@@ -254,7 +254,7 @@ fn started(image: &RgbaImage, y: i32, first: u8) -> Option<u8> {
 /// How many more traits the badge says there are: none without it, `None` when it can't be read.
 fn more(image: &RgbaImage, y: i32) -> Option<u8> {
     let (y0, y1) = (y + MORE_Y.0, y + MORE_Y.1);
-    let shade = panel::share(image, BADGE_X.0, y0 as u32, BADGE_X.1, y1 as u32);
+    let shade = panel::share(image.into(), BADGE_X.0, y0 as u32, BADGE_X.1, y1 as u32);
     if shade < MIN_BADGE {
         return Some(0);
     }

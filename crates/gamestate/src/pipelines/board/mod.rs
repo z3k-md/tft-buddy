@@ -665,7 +665,7 @@ fn busy_bench_slots(cut: &Cut, s: f32) -> usize {
             let (y0, y1) = (py(BENCH_BODY_TOP), py(BENCH_BODY_BOTTOM));
             // Edges grow denser per pixel as the frame shrinks.
             edge_strength(&cut.image, x0, y0, x1, y1) * s >= BUSY_EDGES
-                && panel::share(&cut.image, x0, y0, x1, y1) < SLOT_COVERED
+                && panel::share((&cut.image).into(), x0, y0, x1, y1) < SLOT_COVERED
                 && sight.shows_a_champion(&sight.look(cut, bench_bar(k, cut, s)))
         })
         .take(BENCH_HIDDEN_SLOTS)

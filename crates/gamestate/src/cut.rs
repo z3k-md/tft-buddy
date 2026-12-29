@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use buddy_vision::wide;
+use buddy_vision::{Frame, wide};
 use image::{RgbaImage, imageops};
 use serde::{Deserialize, Serialize};
 
@@ -91,6 +91,19 @@ impl Region {
         Region::UnitTip,
         Region::UnitPanel,
     ];
+
+    /// The regions no feature uses what's read in: only dev builds show it. They're read when asked
+    /// for ([`crate::hub::Lanes::extras`]).
+    pub const EXTRAS: [Region; 5] = [
+        Region::Timer,
+        Region::Xp,
+        Region::Gold,
+        Region::Streak,
+        Region::Augments,
+    ];
+
+    /// The regions that move with the bottom HUD.
+    pub const ON_HUD: [Region; 4] = [Region::Level, Region::Xp, Region::Gold, Region::Streak];
 
     /// Regions no longer read, whose cuts may still lie in an older dataset: walks over it skip
     /// their folders. The shop odds follow from the level ([`crate::odds`]).
@@ -197,32 +210,7 @@ impl Cut {
     /// A coarse fingerprint of the crop: the mean luma of each cell of a grid. Every pixel counts
     /// toward its cell, so a changed digit anywhere in the crop moves at least one cell.
     pub fn fingerprint(&self) -> Vec<u8> {
-        const GRID: u32 = 24;
-        let (w, h) = self.image.dimensions();
-        if w == 0 || h == 0 {
-            return Vec::new();
-        }
-        let (gw, gh) = (GRID.min(w), GRID.min(h));
-        // A pixel at x is in column x * gw / w of the grid: where each column starts, and the end.
-        let starts = |cells: u32, side: u32| -> Vec<usize> {
-            let start = |c: u32| (c * side).div_ceil(cells) as usize;
-            (0..=cells).map(start).collect()
-        };
-        let (columns, rows) = (starts(gw, w), starts(gh, h));
-        let (raw, stride) = (self.image.as_raw(), w as usize * 4);
-        let mut print = Vec::with_capacity((gw * gh) as usize);
-        for row in rows.windows(2) {
-            let mut sums = vec![0u64; gw as usize];
-            for line in raw[row[0] * stride..row[1] * stride].chunks_exact(stride) {
-                add_lumas(&mut sums, &columns, line.as_chunks::<4>().0);
-            }
-            let cells = sums.iter().zip(columns.windows(2));
-            print.extend(cells.map(|(sum, column)| {
-                let pixels = (column[1] - column[0]) * (row[1] - row[0]);
-                (sum / pixels as u64) as u8
-            }));
-        }
-        print
+        fingerprint((&self.image).into())
     }
 
     /// Saves the crop as `<path>.png` and its meta beside it as `<path>.json`, with `extra`
@@ -273,6 +261,36 @@ impl Cut {
     }
 }
 
+/// How many cells of a [`Cut::fingerprint`] there are each way.
+const GRID: u32 = 24;
+
+fn fingerprint(image: Frame<'_>) -> Vec<u8> {
+    let (w, h) = image.dimensions();
+    if w == 0 || h == 0 {
+        return Vec::new();
+    }
+    let (gw, gh) = (GRID.min(w), GRID.min(h));
+    // A pixel at x is in column x * gw / w of the grid: where each column starts, and the end.
+    let starts = |cells: u32, side: u32| -> Vec<usize> {
+        let start = |c: u32| (c * side).div_ceil(cells) as usize;
+        (0..=cells).map(start).collect()
+    };
+    let (columns, rows) = (starts(gw, w), starts(gh, h));
+    let mut print = Vec::with_capacity((gw * gh) as usize);
+    for row in rows.windows(2) {
+        let mut sums = vec![0u64; gw as usize];
+        for y in row[0]..row[1] {
+            add_lumas(&mut sums, &columns, image.row(y as u32));
+        }
+        let cells = sums.iter().zip(columns.windows(2));
+        print.extend(cells.map(|(sum, column)| {
+            let pixels = (column[1] - column[0]) * (row[1] - row[0]);
+            (sum / pixels as u64) as u8
+        }));
+    }
+    print
+}
+
 wide! {
     /// Adds a line's lumas to the sum of the column each is in: `columns` has where each starts,
     /// and the end.
@@ -300,16 +318,32 @@ fn luma_sum(pixels: &[[u8; 4]]) -> u64 {
 
 /// A copy of part of an image, clipped to it.
 pub(crate) fn crop(image: &RgbaImage, r: Px) -> RgbaImage {
-    let (width, height) = image.dimensions();
-    let (x, y) = (r.x.min(width), r.y.min(height));
-    let (w, h) = (r.w.min(width - x), r.h.min(height - y));
-    let (from, len) = (x as usize * 4, w as usize * 4);
-    let mut raw = Vec::with_capacity(len * h as usize);
-    for row in y as usize..(y + h) as usize {
-        let at = row * width as usize * 4 + from;
-        raw.extend_from_slice(&image.as_raw()[at..at + len]);
+    Frame::from(image).part(r).to_image()
+}
+
+/// A region where it lies in a frame, before anything of it is copied.
+#[derive(Clone, Copy)]
+pub struct Seen<'a> {
+    pub meta: CutMeta,
+    pub pixels: Frame<'a>,
+}
+
+impl Seen<'_> {
+    pub fn region(&self) -> Region {
+        self.meta.region
     }
-    RgbaImage::from_raw(w, h, raw).expect("four bytes a pixel")
+
+    /// [`Cut::fingerprint`], of the cut this would be.
+    pub fn fingerprint(&self) -> Vec<u8> {
+        fingerprint(self.pixels)
+    }
+
+    pub fn cut(&self) -> Cut {
+        Cut {
+            image: self.pixels.to_image(),
+            meta: self.meta,
+        }
+    }
 }
 
 /// The largest frame side a cut's meta may claim, pixels: far past any real monitor.

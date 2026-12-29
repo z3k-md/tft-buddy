@@ -294,13 +294,16 @@ fn d3d_device() -> Result<(ID3D11Device, ID3D11DeviceContext)> {
     device.zip(context).ok_or_else(windows::core::Error::empty)
 }
 
-/// Copies frames to where the CPU can read them, into one texture used again and again.
+/// The textures kept to copy into: one for the rows the consumer wants, one for whole frames.
+const STAGED: usize = 2;
+
+/// Copies frames to where the CPU can read them, into textures used again and again.
 struct Copier {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     /// `None` where the driver has no fences: `Map` waits for the copy by itself there.
     fence: Option<Fence>,
-    staging: Option<(ID3D11Texture2D, (u32, u32))>,
+    staging: Vec<(ID3D11Texture2D, (u32, u32))>,
 }
 
 impl Copier {
@@ -312,7 +315,7 @@ impl Copier {
             device,
             context,
             fence,
-            staging: None,
+            staging: Vec::with_capacity(STAGED),
         }
     }
 
@@ -358,11 +361,10 @@ impl Copier {
         Ok(out)
     }
 
-    /// The texture copies go through, made again when their size changes.
+    /// The texture for copies of this size.
     fn staging(&mut self, width: u32, height: u32) -> Result<ID3D11Texture2D> {
-        if let Some((texture, size)) = &self.staging
-            && *size == (width, height)
-        {
+        let kept = self.staging.iter().find(|(_, s)| *s == (width, height));
+        if let Some((texture, _)) = kept {
             return Ok(texture.clone());
         }
         let desc = D3D11_TEXTURE2D_DESC {
@@ -386,7 +388,11 @@ impl Copier {
                 .CreateTexture2D(&desc, None, Some(&mut texture))?;
         }
         let texture = texture.ok_or_else(windows::core::Error::empty)?;
-        self.staging = Some((texture.clone(), (width, height)));
+        // Sizes change with the window's, and then both do.
+        if self.staging.len() >= STAGED {
+            self.staging.remove(0);
+        }
+        self.staging.push((texture.clone(), (width, height)));
         Ok(texture)
     }
 }

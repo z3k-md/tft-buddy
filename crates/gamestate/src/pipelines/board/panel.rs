@@ -6,7 +6,7 @@
 //! hold a few lines. The arenas are lit scenery: dark spots in them are small, or neither flat
 //! nor teal.
 
-use buddy_vision::wide;
+use buddy_vision::{Frame, wide};
 use image::RgbaImage;
 
 use crate::layout::Px;
@@ -30,7 +30,8 @@ pub fn covers(img: &RgbaImage, s: f32) -> bool {
 
 /// Whether a panel lies over a box of the image. A panel often touches dark scenery, so what
 /// counts is a box of the least size that is nearly all panel, wherever the dark goes on to.
-pub fn covers_in(img: &RgbaImage, area: Px, s: f32) -> bool {
+pub fn covers_in<'a>(img: impl Into<Frame<'a>>, area: Px, s: f32) -> bool {
+    let img = img.into();
     let cell = ((CELL * s).round() as u32).max(4);
     let (cols, rows) = ((area.w / cell) as usize, (area.h / cell) as usize);
     if cols < MIN_W || rows < MIN_H {
@@ -74,15 +75,14 @@ pub fn covers_in(img: &RgbaImage, area: Px, s: f32) -> bool {
 wide! {
     /// The share of a box's pixels in the panels' shade (the box is clipped to the image). Every
     /// other pixel each way is plenty.
-    pub fn share(img: &RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) -> f32 {
+    pub fn share(img: Frame<'_>, x0: u32, y0: u32, x1: u32, y1: u32) -> f32 {
         let (x1, y1) = (x1.min(img.width()), y1.min(img.height()));
         if x0 >= x1 || y0 >= y1 {
             return 0.0;
         }
         let (mut dark, mut n) = (0u32, 0u32);
-        let at = |x: u32, y: u32| (y as usize * img.width() as usize + x as usize) * 4;
         for y in (y0..y1).step_by(2) {
-            let row = &img.as_raw()[at(x0, y)..at(x1, y)];
+            let row = &img.row(y)[x0 as usize..x1 as usize];
             // Whole words, no branches and no overflow checks, so that the compiler does several
             // pixels at once.
             let shaded = |p: &[u8; 4]| {
@@ -91,7 +91,7 @@ wide! {
                 let most = u32::from(MAX_SHADE);
                 u32::from((r <= most) & (g <= most) & (b <= most) & (b >= r))
             };
-            let (pairs, last) = row.as_chunks::<4>().0.as_chunks::<2>();
+            let (pairs, last) = row.as_chunks::<2>();
             let of_pairs = pairs.iter().map(|[p, _]| shaded(p));
             dark += of_pairs.fold(0u32, u32::wrapping_add) + last.iter().map(shaded).sum::<u32>();
             n += (pairs.len() + last.len()) as u32;

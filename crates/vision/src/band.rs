@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use image::RgbaImage;
 
+use crate::frame::Frame;
 use crate::layout::Px;
 use crate::wide;
 
@@ -11,7 +12,7 @@ use crate::wide;
 /// whole frame's coordinates. Pixels outside the band read as black.
 #[derive(Clone, Copy)]
 pub struct Band<'a> {
-    pub img: &'a RgbaImage,
+    pub img: Frame<'a>,
     pub top: u32,
     pub height: u32,
 }
@@ -24,12 +25,11 @@ impl Band<'_> {
     /// The pixels of a run of a row that are in the band: those past it, right of them, read as
     /// black.
     fn row(&self, columns: &Range<u32>, y: u32) -> &[[u8; 4]] {
-        let width = self.img.width();
         match y.checked_sub(self.top) {
             Some(y) if y < self.img.height() => {
-                let at = |x: u32| (y as usize * width as usize + x.min(width) as usize) * 4;
-                let row = &self.img.as_raw()[at(columns.start)..at(columns.end)];
-                row.as_chunks::<4>().0
+                let row = self.img.row(y);
+                let at = |x: u32| (x as usize).min(row.len());
+                &row[at(columns.start)..at(columns.end)]
             }
             _ => &[],
         }
@@ -57,7 +57,7 @@ impl Band<'_> {
         let y = r.y.checked_sub(self.top)?;
         let w = r.w.min(self.img.width().saturating_sub(r.x));
         let h = r.h.min(self.img.height().saturating_sub(y));
-        (w >= 4 && h >= 4).then(|| image::imageops::crop_imm(self.img, r.x, y, w, h).to_image())
+        (w >= 4 && h >= 4).then(|| self.img.part(Px { x: r.x, y, w, h }).to_image())
     }
 }
 

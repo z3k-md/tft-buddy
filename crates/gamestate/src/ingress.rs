@@ -1,10 +1,11 @@
-//! The ingress: judges each frame ([`crate::gate`]) and cuts what's worth reading in it into one
-//! crop per region, for the pipelines. The frame itself is the caller's to drop: nothing here keeps
-//! it.
+//! The ingress: judges each frame ([`crate::gate`]) and finds what's worth reading in it, one part
+//! per region, for the pipelines. A part lies in the frame until it's cut out ([`Seen::cut`]): most
+//! look the same as the last one, and then nothing is copied. The frame itself is the caller's to
+//! drop: nothing here keeps it.
 
-use image::RgbaImage;
+use buddy_vision::Frame;
 
-use crate::cut::{Cut, CutMeta, Region, crop};
+use crate::cut::{Cut, CutMeta, Region, Seen};
 use crate::gate::{self, Gate, Verdict};
 use crate::layout::Screen;
 use crate::pipelines;
@@ -23,36 +24,42 @@ impl Ingress {
         Self::default()
     }
 
-    /// Judges a frame captured at `t_ms` and cuts the regions worth reading out of it
-    /// ([`crate::gate`]). `round` is the last one read off the bar.
-    pub fn admit(
+    /// Judges a frame captured at `t_ms` and finds the regions worth reading in it
+    /// ([`crate::gate`]), of those `read`. `round` is the last one read off the bar.
+    pub fn admit<'a>(
         &mut self,
-        frame: &RgbaImage,
+        frame: impl Into<Frame<'a>>,
         t_ms: u64,
         round: Option<Stage>,
-    ) -> (Verdict, Vec<Cut>) {
+        read: impl Fn(Region) -> bool,
+    ) -> (Verdict, Vec<Seen<'a>>) {
+        let frame = frame.into();
         let screen = Screen::new(frame.width(), frame.height());
         let verdict = {
             let _span = buddy_perf::span("gate");
             self.gate.judge(&gate::look(frame, &screen), round, t_ms)
         };
-        (verdict, self.cut_if(frame, t_ms, |r| verdict.opens(r)))
+        let seen = self.find(frame, t_ms, |r| read(r) && verdict.opens(r));
+        (verdict, seen)
     }
 
     /// Cuts every region out of a frame captured at `t_ms`, whatever it shows. Regions wholly off
     /// the frame, those that aren't showing ([`pipelines::shown`]), and cuts whose meta wouldn't
     /// load back ([`CutMeta::check`]) are left out.
-    pub fn cut(&mut self, frame: &RgbaImage, t_ms: u64) -> Vec<Cut> {
-        self.cut_if(frame, t_ms, |_| true)
+    pub fn cut<'a>(&mut self, frame: impl Into<Frame<'a>>, t_ms: u64) -> Vec<Cut> {
+        let seen = self.find(frame.into(), t_ms, |_| true);
+        seen.iter().map(Seen::cut).collect()
     }
 
-    fn cut_if(
+    pub(crate) fn find<'a>(
         &mut self,
-        frame: &RgbaImage,
+        frame: Frame<'a>,
         t_ms: u64,
         wanted: impl Fn(Region) -> bool,
-    ) -> Vec<Cut> {
-        if let Some(dx) = buddy_vision::shop::hud_offset(frame) {
+    ) -> Vec<Seen<'a>> {
+        if Region::ON_HUD.into_iter().any(&wanted)
+            && let Some(dx) = buddy_vision::shop::hud_offset(frame)
+        {
             self.hud_dx = dx;
         }
         let (frame_width, frame_height) = frame.dimensions();
@@ -68,8 +75,7 @@ impl Ingress {
                 if !pipelines::shown(region, frame, &screen) {
                     return None;
                 }
-                let _span = buddy_perf::span_of("frame.cut", region.name()).size((r.w, r.h));
-                let image = crop(frame, r);
+                let pixels = frame.part(r);
                 let meta = CutMeta {
                     region,
                     t_ms,
@@ -79,8 +85,8 @@ impl Ingress {
                     x: r.x,
                     y: r.y,
                 };
-                meta.check(image.dimensions()).ok()?;
-                Some(Cut { image, meta })
+                meta.check(pixels.dimensions()).ok()?;
+                Some(Seen { meta, pixels })
             })
             .collect()
     }
@@ -93,6 +99,8 @@ impl Ingress {
 
 #[cfg(test)]
 mod tests {
+    use image::RgbaImage;
+
     use super::*;
 
     #[test]
@@ -109,10 +117,11 @@ mod tests {
 
     #[test]
     fn a_frame_that_shows_no_match_gives_no_cuts() {
-        let (verdict, cuts) = Ingress::new().admit(&RgbaImage::new(3440, 1440), 7, None);
+        let (whole, empty) = (RgbaImage::new(3440, 1440), RgbaImage::new(0, 0));
+        let (verdict, cuts) = Ingress::new().admit(&whole, 7, None, |_| true);
         assert_eq!(verdict, Verdict::default());
         assert!(cuts.is_empty());
-        let (_, cuts) = Ingress::new().admit(&RgbaImage::new(0, 0), 7, None);
+        let (_, cuts) = Ingress::new().admit(&empty, 7, None, |_| true);
         assert!(cuts.is_empty());
     }
 

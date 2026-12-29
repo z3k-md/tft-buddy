@@ -1,6 +1,7 @@
 //! Frames through the ingress, from pixels to the regions let through. Each is put together from
 //! real cuts (`buddy_cases`), the game's own pixels, where they were cut, on plain scenery.
 
+use buddy_gamestate::cut::Seen;
 use buddy_gamestate::gate::Scene;
 use buddy_gamestate::layout::{BOARD, PLAYER_LIST, Screen, player_row};
 use buddy_gamestate::state::Stage;
@@ -44,8 +45,8 @@ fn seen(frame: &RgbaImage) -> [(Scene, Vec<Region>); 2] {
     let mut ingress = Ingress::new();
     [0, LATER].map(|t_ms| {
         let round = Some(Stage { stage: 3, round: 5 });
-        let (verdict, cuts) = ingress.admit(frame, t_ms, round);
-        (verdict.scene, cuts.iter().map(Cut::region).collect())
+        let (verdict, cuts) = ingress.admit(frame, t_ms, round, |_| true);
+        (verdict.scene, cuts.iter().map(Seen::region).collect())
     })
 }
 
@@ -120,8 +121,10 @@ fn the_regions_over_the_shop_are_cut_where_the_shop_is() {
     };
     let mut ingress = Ingress::new();
     let mut cut = |frame: &RgbaImage| {
-        let (_, cuts) = ingress.admit(frame, 0, None);
-        cuts.into_iter().find(|c| c.region() == Region::Gold)
+        let (_, cuts) = ingress.admit(frame, 0, None, |_| true);
+        cuts.iter()
+            .find(|c| c.region() == Region::Gold)
+            .map(Seen::cut)
     };
     let found = cut(&home).expect("a gold cut");
     assert_eq!((found.meta.x, found.meta.y), (gold.meta.x, gold.meta.y));

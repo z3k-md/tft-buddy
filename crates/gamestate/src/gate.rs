@@ -20,10 +20,11 @@
 //! In the seconds before a fight's banner the units travel to it, on a screen with none of these
 //! signs. The board pipeline knows that by the units themselves.
 
+use buddy_vision::Frame;
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
-use crate::cut::{Region, crop};
+use crate::cut::Region;
 use crate::layout::{Anchor, BOARD, PLAYER_LIST, PLAYER_ROW, STAGE, Screen, Spot};
 use crate::pipelines::board::panel;
 use crate::pipelines::players;
@@ -201,14 +202,15 @@ impl Gate {
 }
 
 /// Finds a frame's signs.
-pub fn look(frame: &RgbaImage, screen: &Screen) -> Cues {
+pub fn look<'a>(frame: impl Into<Frame<'a>>, screen: &Screen) -> Cues {
+    let frame = frame.into();
     let r = PLAYER_LIST.px(screen);
     if r.is_empty() {
         return Cues::default();
     }
     let u = screen.scale;
     let players = buddy_perf::span("gate.players");
-    let list = crop(frame, r);
+    let list = frame.part(r).to_image();
     let left = PLAYER_ROW.bbox(screen).x - r.x as f32;
     let rows = players::glance(&list, left, u);
     let badges = rows
@@ -281,7 +283,7 @@ fn is_lit(p: &Rgba<u8>) -> bool {
 }
 
 /// The middle of the gold sign in the round bar, from the window's centre in reference units.
-fn round_x(frame: &RgbaImage, screen: &Screen) -> Option<f32> {
+fn round_x(frame: Frame<'_>, screen: &Screen) -> Option<f32> {
     let r = Spot::new(Anchor::Center, -200.0, 6.0, 400.0, 36.0).px(screen);
     let (mut sum, mut n) = (0.0f32, 0u32);
     for y in r.y..r.y + r.h {
@@ -302,7 +304,7 @@ const RULE_Y: f32 = 168.0;
 const RULE_X: (i32, i32) = (90, 190);
 
 /// Whether the banner is up. The rule fades in and out with it, a little up or down.
-fn banner(frame: &RgbaImage, screen: &Screen) -> bool {
+fn banner(frame: Frame<'_>, screen: &Screen) -> bool {
     let lit = |x: f32, y: f32| {
         let (x, y) = (screen.centre_x() + x * screen.scale, y * screen.scale);
         let (x, y) = (x.round() as u32, y.round() as u32);
@@ -326,7 +328,7 @@ fn banner(frame: &RgbaImage, screen: &Screen) -> bool {
 
 /// Whether the round's label is there in its full brightness: cream letters, most of what's
 /// around them dark.
-fn label_lit(frame: &RgbaImage, screen: &Screen) -> bool {
+fn label_lit(frame: Frame<'_>, screen: &Screen) -> bool {
     let r = STAGE.px(screen);
     let (mut cream, mut dark) = (0, 0);
     for y in r.y..r.y + r.h {
@@ -495,23 +497,23 @@ mod tests {
         let screen = Screen::new(3440, 1440);
         let blue = [120, 200, 255];
         let mut frame = RgbaImage::from_pixel(3440, 400, Rgba([20, 20, 30, 255]));
-        assert!(!banner(&frame, &screen));
+        assert!(!banner((&frame).into(), &screen));
         fill(&mut frame, 1720 - 200, 167, 400, 3, blue);
-        assert!(banner(&frame, &screen));
+        assert!(banner((&frame).into(), &screen));
         // Bright art just above it.
         fill(&mut frame, 1720 - 200, 140, 400, 20, blue);
-        assert!(banner(&frame, &screen));
+        assert!(banner((&frame).into(), &screen));
         fill(&mut frame, 1720 - 200, 100, 400, 150, blue);
-        assert!(!banner(&frame, &screen));
+        assert!(!banner((&frame).into(), &screen));
     }
 
     #[test]
     fn the_round_bars_gold_sign_is_found_from_the_centre() {
         let screen = Screen::new(3440, 1440);
         let mut frame = RgbaImage::new(3440, 100);
-        assert_eq!(round_x(&frame, &screen), None);
+        assert_eq!(round_x((&frame).into(), &screen), None);
         fill(&mut frame, 1720 - 75 - 6, 16, 12, 12, [230, 170, 50]);
-        let x = round_x(&frame, &screen).expect("a sign");
+        let x = round_x((&frame).into(), &screen).expect("a sign");
         assert!((x + 75.0).abs() < 1.0, "{x}");
     }
 }

@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+use buddy_vision::Frame;
 use buddy_vision::ocr::TextReader;
 use image::{Rgba, RgbaImage};
 
@@ -50,7 +51,7 @@ const SAME_SCREEN_MS: u64 = 45_000;
 
 /// Whether a frame shows the loading screen, by the gold rims of its portraits. Cheap: a few
 /// hundred pixels.
-pub fn shown(frame: &RgbaImage, screen: &Screen) -> bool {
+pub fn shown(frame: Frame<'_>, screen: &Screen) -> bool {
     let gold_at = |x: f32, y: f32| {
         let p = Spot::new(LOADING_NAME.anchor, x, y, 1.0, 1.0).bbox(screen);
         pixel::at(frame, p.x, p.y).is_some_and(|p| pixel::is_gold(p, GOLD_RED))

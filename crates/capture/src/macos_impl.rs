@@ -44,7 +44,8 @@ use crate::pace::due;
 use crate::points::{
     Display, Points, client, client_top, display_of, frame_size, on_display, title_bar_height,
 };
-use crate::{CaptureConfig, CaptureError, CapturedFrame, GameWindow, MAC_GAME_NAMES};
+use crate::watch::Watching;
+use crate::{CaptureConfig, CaptureError, CapturedFrame, GameWindow, MAC_GAME_NAMES, RawFrame};
 
 /// How often a running capture looks at the window itself: its size, and its title bar.
 const LOOK_EVERY: Duration = Duration::from_millis(250);
@@ -245,6 +246,9 @@ struct Handler {
     buffers: Buffers,
     next: Option<Instant>,
     seq: u64,
+    watching: Option<Watching>,
+    /// The watcher's copies: ScreenCaptureKit's pixels are blue first, and it takes them red first.
+    whole: Buffers,
     /// The whole window's size in pixels, which the stream was started for.
     size: (u32, u32),
     /// The row of it the client area starts at.
@@ -277,24 +281,40 @@ impl Handler {
         self.look()?;
         if self.tx.is_full() {
             buddy_perf::count("capture.reader_busy", name);
+        }
+        if !complete(sample) {
             return Ok(());
         }
-        if !complete(sample) || !due(&mut self.next, Instant::now(), self.config.min_interval) {
+        let now = Instant::now();
+        let wanted = !self.tx.is_full() && due(&mut self.next, now, self.config.min_interval);
+        let watched = self.watching.as_mut().is_some_and(|w| w.due(now));
+        if !wanted && !watched {
             return Ok(());
         }
-        let _span = buddy_perf::span_of("capture.frame", name);
         let captured_at = SystemTime::now();
         // SAFETY: a sample buffer handed to us, whole.
         let Some(picture) = (unsafe { sample.image_buffer() }) else {
             return Ok(());
         };
+        if wanted {
+            self.hand_on(&picture, captured_at)?;
+        }
+        if watched {
+            self.show(&picture, captured_at);
+        }
+        Ok(())
+    }
+
+    /// Copies the rows wanted and hands them to the consumer.
+    fn hand_on(&mut self, picture: &CVPixelBuffer, captured_at: SystemTime) -> Result<(), Over> {
+        let _span = buddy_perf::span_of("capture.frame", self.config.name);
         let width = self.size.0;
         let full_height = self.size.1.saturating_sub(self.top);
         let rows = self.config.rows.rows(width, full_height);
         let height = rows.end - rows.start;
         let copy = buddy_perf::span("capture.copy").size((width, height));
         let image = with_rows(
-            &picture,
+            picture,
             self.size,
             self.top + rows.start,
             height,
@@ -315,6 +335,28 @@ impl Handler {
         match self.tx.try_send(captured) {
             Ok(()) | Err(TrySendError::Full(_)) => Ok(()),
             Err(TrySendError::Disconnected(_)) => Err(Over("nobody reads it")),
+        }
+    }
+
+    /// Shows the watcher the whole client area.
+    fn show(&mut self, picture: &CVPixelBuffer, captured_at: SystemTime) {
+        let Some(watching) = &mut self.watching else {
+            return;
+        };
+        let (width, height) = (self.size.0, self.size.1.saturating_sub(self.top));
+        let copy = buddy_perf::span_of("capture.copy", "whole").size((width, height));
+        let image = with_rows(picture, self.size, self.top, height, |raw, pitch| {
+            self.whole.unpadded_bgra(raw, width, height, pitch)
+        });
+        drop(copy);
+        if let Some(image) = image.flatten() {
+            watching.show(RawFrame {
+                pixels: image.as_raw(),
+                pitch: width as usize * 4,
+                width,
+                height,
+                captured_at,
+            });
         }
     }
 }
@@ -533,6 +575,7 @@ fn start(id: CGWindowID, config: CaptureConfig) -> Result<CaptureHandle, Capture
         s
     };
     let (tx, frames) = bounded(1);
+    let watching = config.watcher.clone().map(Watching::new);
     let slot: Slot = Arc::new(Mutex::new(Some(Handler {
         window: id,
         config,
@@ -540,6 +583,8 @@ fn start(id: CGWindowID, config: CaptureConfig) -> Result<CaptureHandle, Capture
         buffers: Buffers::new(),
         next: None,
         seq: 0,
+        watching,
+        whole: Buffers::new(),
         size,
         top: client_top(&listed.bounds, &display),
         looked: Instant::now(),

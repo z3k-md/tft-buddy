@@ -14,7 +14,7 @@ use image::{RgbImage, RgbaImage};
 use serde::{Deserialize, Serialize};
 
 use crate::bench;
-use crate::cut::{Cut, Region};
+use crate::cut::{Cut, Region, Seen};
 use crate::gate::Scene;
 use crate::ingress::Ingress;
 use crate::matches::{MatchWatch, NewMatch};
@@ -274,7 +274,8 @@ impl Replay {
             Loaded::Cut(cut) => vec![*cut],
             Loaded::Frame(image) => {
                 let round = self.state.stage.value;
-                let (verdict, mut cuts) = self.ingress.admit(&image, t_ms, round);
+                let (verdict, seen) = self.ingress.admit(&image, t_ms, round, |_| true);
+                let mut cuts: Vec<Cut> = seen.iter().map(Seen::cut).collect();
                 if self.video && verdict.scene == Scene::Unsure {
                     let board = |c: &Cut| c.region() == Region::Board;
                     cuts.extend(self.ingress.cut(&image, t_ms).into_iter().filter(board));

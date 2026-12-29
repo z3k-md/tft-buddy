@@ -4,16 +4,16 @@
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use image::RgbaImage;
-
 use crate::band::{Band, level_at};
 use crate::enlarge::level;
+use crate::frame::Frame;
 use crate::layout::{self, Px, Region, SHOP_SLOTS, Screen};
 use crate::{Bbox, wide};
 
 /// Where the bottom HUD sits in a whole frame: reference units right of the window's centre, or
 /// `None` when no shop is on screen. Cheap: one pass of edge sums along the shop row.
-pub fn hud_offset(frame: &RgbaImage) -> Option<f32> {
+pub fn hud_offset<'a>(frame: impl Into<Frame<'a>>) -> Option<f32> {
+    let frame = frame.into();
     let _span = buddy_perf::span("shop.hud_offset");
     hud_offset_in(Band {
         img: frame,
@@ -330,7 +330,7 @@ fn flatness(img: Band<'_>, b: Bbox, tol: u8) -> (u8, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::Rgba;
+    use image::{Rgba, RgbaImage};
 
     /// A locked shop's place is checked on its own columns alone: the score is the very one the
     /// whole row would give it, down to the bit, edges off the frame included.
@@ -351,7 +351,7 @@ mod tests {
                 Rgba([r, g, b, 255])
             });
             let band = Band {
-                img: &img,
+                img: (&img).into(),
                 top: 0,
                 height,
             };

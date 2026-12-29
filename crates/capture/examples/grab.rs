@@ -41,6 +41,7 @@ fn main() {
             name: "grab",
             min_interval: Duration::from_secs_f64(every),
             rows: buddy_capture::RowPicker::new(|_, h| 0..h),
+            watcher: None,
         };
         let handle = buddy_capture::start_capture(&window, config).expect("start capture");
         // The minutes count from the first capture, not from waiting for the game.

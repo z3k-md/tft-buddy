@@ -5,9 +5,10 @@ use std::time::{Instant, SystemTime};
 use crate::buffers::Buffers;
 use crate::pace::due;
 use crate::session::{GpuFrame, Next, Session};
+use crate::watch::{Watching, quick_to_read};
 use crate::{
     CaptureConfig, CaptureError, CapturedFrame, GAME_EXE, GAME_WINDOW_CLASS, GAME_WINDOW_TITLE,
-    GameWindow, Rect,
+    GameWindow, RawFrame, Rect,
 };
 use crossbeam_channel::{Receiver, Sender, TrySendError};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
@@ -175,6 +176,11 @@ struct Handler {
     buffers: Buffers,
     next: Option<Instant>,
     seq: u64,
+    watching: Option<Watching>,
+    /// Whether the watcher can look at frames where they are mapped; told by the first.
+    in_place: Option<bool>,
+    /// Its copies, where it can't.
+    whole: Buffers,
 }
 
 impl Handler {
@@ -183,18 +189,36 @@ impl Handler {
         buddy_perf::count("capture.callback", name);
         if self.tx.is_full() {
             buddy_perf::count("capture.reader_busy", name);
+        }
+        let now = Instant::now();
+        let wanted = !self.tx.is_full() && due(&mut self.next, now, self.config.min_interval);
+        let watched = self.watching.as_mut().is_some_and(|w| w.due(now));
+        if !wanted && !watched {
             return Ok(Next::Go);
         }
-        if !due(&mut self.next, Instant::now(), self.config.min_interval) {
-            return Ok(Next::Go);
-        }
-        let _span = buddy_perf::span_of("capture.frame", name);
         let captured_at = SystemTime::now();
-
         let hwnd = HWND(self.hwnd as *mut c_void);
-        let Some((left, top, right, bottom)) = client_crop(hwnd, frame.width, frame.height) else {
+        let Some(client) = client_crop(hwnd, frame.width, frame.height) else {
             return Ok(Next::Go);
         };
+        if wanted && let Next::Stop = self.hand_on(&mut frame, client, captured_at)? {
+            return Ok(Next::Stop);
+        }
+        if watched {
+            self.show(&mut frame, client, captured_at)?;
+        }
+        Ok(Next::Go)
+    }
+
+    /// Copies the rows wanted off the GPU and hands them to the consumer.
+    fn hand_on(
+        &mut self,
+        frame: &mut GpuFrame<'_>,
+        (left, top, right, bottom): (u32, u32, u32, u32),
+        captured_at: SystemTime,
+    ) -> Result<Next, CaptureError> {
+        let name = self.config.name;
+        let _span = buddy_perf::span_of("capture.frame", name);
         // Only the rows wanted leave the GPU.
         let full_height = bottom - top;
         let rows = self.config.rows.rows(right - left, full_height);
@@ -227,6 +251,49 @@ impl Handler {
             Err(TrySendError::Disconnected(_)) => Next::Stop,
         })
     }
+
+    /// Shows the watcher the whole client area, in place.
+    fn show(
+        &mut self,
+        frame: &mut GpuFrame<'_>,
+        area: (u32, u32, u32, u32),
+        captured_at: SystemTime,
+    ) -> Result<(), CaptureError> {
+        let Some(watching) = &mut self.watching else {
+            return Ok(());
+        };
+        let (width, height) = (area.2 - area.0, area.3 - area.1);
+        let copy = buddy_perf::span_of("capture.copy", "whole").size((width, height));
+        frame
+            .read(area, |mapped| {
+                drop(copy);
+                let raw = |pixels, pitch| RawFrame {
+                    pixels,
+                    pitch,
+                    width,
+                    height,
+                    captured_at,
+                };
+                let in_place = *self.in_place.get_or_insert_with(|| {
+                    let quick = quick_to_read(mapped.raw);
+                    if !quick {
+                        log::info!("frames are copied to be read: the graphics driver's are slow");
+                    }
+                    quick
+                });
+                if in_place {
+                    return watching.show(raw(mapped.raw, mapped.pitch));
+                }
+                let copied = {
+                    let _span = buddy_perf::span("capture.unpad");
+                    self.whole.unpadded(mapped.raw, width, height, mapped.pitch)
+                };
+                if let Some(copied) = copied {
+                    watching.show(raw(copied.as_raw(), width as usize * 4));
+                }
+            })
+            .map_err(|e| CaptureError::Capture(e.to_string()))
+    }
 }
 
 /// A running capture. Frames arrive on [`CaptureHandle::frames`]; dropping the handle or calling
@@ -258,6 +325,7 @@ pub fn start_capture(
     // Leave headroom for frames quantized to the display refresh. Only due ones are copied.
     let min_interval = config.min_interval / 2;
     let thread = format!("buddy-grab-{}", config.name);
+    let watching = config.watcher.clone().map(Watching::new);
     let mut handler = Handler {
         hwnd: window.hwnd,
         config,
@@ -265,6 +333,9 @@ pub fn start_capture(
         buffers: Buffers::new(),
         next: None,
         seq: 0,
+        watching,
+        in_place: None,
+        whole: Buffers::new(),
     };
     let session = Session::start(thread, window.hwnd, min_interval, move |frame| {
         handler.on_frame(frame)

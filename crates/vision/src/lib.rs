@@ -3,12 +3,14 @@
 
 mod band;
 mod enlarge;
+pub mod frame;
 mod hud;
 pub mod layout;
 pub mod ocr;
 pub mod shop;
 mod wide;
 
+pub use frame::Frame;
 pub use layout::Bbox;
 
 #[derive(Debug, thiserror::Error)]

@@ -391,7 +391,7 @@ impl ShopReader {
             return Ok(ShopRead::default());
         }
         let img = Band {
-            img: band,
+            img: band.into(),
             top,
             height: full_height,
         };

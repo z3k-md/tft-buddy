@@ -1,15 +1,18 @@
 //! The hub: the ingress and a thread per pipeline, for reading a live game.
 //!
-//! [`Hub::submit`] judges a frame ([`crate::gate`]), hands each cut worth reading to its region's
-//! lane, and drops the frame. A region that wasn't let through is out of sight in the state.
+//! [`Hub::submit`] judges a frame ([`crate::gate`]) and hands each cut worth reading to its region's
+//! lane. A region that wasn't let through is out of sight in the state.
 //! Each lane holds only the newest cut: a pipeline still busy with the last one finds the newest
-//! waiting when it's done, never a backlog, so a slow pipeline costs only its own freshness. A
-//! cut that looks the same as the lane's last read one ([`crate::cut::similar`]) isn't read
-//! again, except every [`REREAD_AFTER`] in case the difference was too small to see, and at once
+//! waiting when it's done, never a backlog, so a slow pipeline costs only its own freshness. What
+//! looks the same as the lane's last read cut ([`crate::cut::similar`]) isn't read
+//! again, nor even copied out of the frame unless the lane is busy, except every [`REREAD_AFTER`] in case the difference was too small to see, and at once
 //! while the last read left a field in doubt ([`GameState::apply`]): the second read that settles
 //! it must not wait on the picture changing. Before each
 //! read a pipeline sees the state as it stands ([`Pipeline::see`]): the board takes the round
 //! from it.
+//!
+//! **What's read.** [`Lanes`] leaves out what the app has no use for. The shop can come from outside
+//! ([`Hub::shop`]): the app reads it on every frame anyway, for its marks.
 //!
 //! **Epochs.** The readings start over at each capture restart ([`Hub::restart`]) and each new
 //! match, which the hub sees in the player list ([`MatchWatch`]): a new [`Epoch`] forgets the
@@ -28,16 +31,17 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use buddy_vision::Frame;
 use buddy_vision::ocr::TextReader;
-use image::RgbaImage;
 
 use crate::collector::Collector;
-use crate::cut::{Cut, Region, similar};
+use crate::cut::{Cut, Region, Seen, similar};
+use crate::gate::Scene;
 use crate::ingress::Ingress;
 use crate::matches::{Cause, Epoch, MatchWatch, NewMatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
-use crate::state::{GameState, Reading};
+use crate::state::{GameState, Reading, ShopSlot};
 
 /// How long a lane trusts a cut that hasn't changed before it reads it again.
 pub const REREAD_AFTER: Duration = Duration::from_secs(3);
@@ -59,6 +63,29 @@ pub struct GameProcess {
     pub t_ms: u64,
 }
 
+/// Which regions a hub reads by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lanes {
+    /// Those no feature uses ([`Region::EXTRAS`]).
+    pub extras: bool,
+    /// The shop. Off, its reads come from outside ([`Hub::shop`]).
+    pub shop: bool,
+}
+
+impl Lanes {
+    pub const ALL: Lanes = Lanes {
+        extras: true,
+        shop: true,
+    };
+
+    fn read(self, region: Region) -> bool {
+        match region {
+            Region::Shop => self.shop,
+            _ => self.extras || !Region::EXTRAS.contains(&region),
+        }
+    }
+}
+
 pub struct Hub {
     /// Taken by [`Hub::submit`] and [`Hub::restart`] alike, so a frame's cuts are all handed out
     /// in one epoch.
@@ -71,6 +98,7 @@ pub struct Hub {
 struct Shared {
     live: Mutex<Live>,
     collector: Option<Arc<Collector>>,
+    lanes: Mutex<Lanes>,
     /// Each lane's inbox, in [`Region::ALL`]'s order.
     slots: Vec<Slot>,
 }
@@ -89,6 +117,8 @@ struct Live {
     /// When the gate last closed each region in this run, Unix ms, in [`Region::ALL`]'s order: a
     /// cut from before is of something now out of sight.
     closed_ms: [Option<u64>; Region::ALL.len()],
+    /// The newest frame let the shop through: a read of it from outside counts.
+    shop_open: bool,
 }
 
 impl Live {
@@ -110,12 +140,52 @@ struct Slot {
 
 #[derive(Default)]
 struct Inbox {
-    /// The newest cut, the epoch it was captured in, and when it was put here.
-    cut: Option<(Cut, u64, Instant)>,
+    /// The newest cut.
+    cut: Option<Put>,
+    /// The lane is reading a cut.
+    busy: bool,
+    /// The lane's last read, while what looks like it needn't be read.
+    last: Option<Last>,
     /// The region was out of sight since the last cut taken: the next one must be read, changed
     /// or not, for the state to have it in sight again.
     reopened: bool,
     stop: bool,
+}
+
+/// A cut in an inbox.
+struct Put {
+    cut: Cut,
+    print: Vec<u8>,
+    /// The epoch it was captured in.
+    generation: u64,
+    at: Instant,
+}
+
+/// What a lane read last, and when.
+#[derive(Clone)]
+struct Last {
+    print: Vec<u8>,
+    generation: u64,
+    at: Instant,
+}
+
+impl Last {
+    /// Whether a cut with this print needn't be read.
+    fn stands_for(&self, region: Region, print: &[u8], generation: u64) -> bool {
+        self.generation == generation
+            && similar(region, &self.print, print)
+            && self.at.elapsed() < REREAD_AFTER
+    }
+}
+
+impl Inbox {
+    /// Whether a cut with this print shows nothing the lane hasn't read. Not while it's busy: by
+    /// the time it's done, its last read is another.
+    fn has_read(&self, region: Region, print: &[u8], generation: u64) -> bool {
+        let idle = !self.busy && self.cut.is_none() && !self.reopened;
+        let last = self.last.as_ref();
+        idle && last.is_some_and(|l| l.stands_for(region, print, generation))
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -141,6 +211,7 @@ impl Hub {
         let shared = Arc::new(Shared {
             live: Mutex::new(Live::default()),
             collector,
+            lanes: Mutex::new(Lanes::ALL),
             slots: Region::ALL.iter().map(|_| Slot::default()).collect(),
         });
         let mut hub = Self {
@@ -159,19 +230,28 @@ impl Hub {
         Ok(hub)
     }
 
-    /// Judges a frame captured at `t_ms` and hands what's worth reading of it to the lanes. Nothing
-    /// keeps the frame.
-    pub fn submit(&self, frame: &RgbaImage, t_ms: u64) {
+    /// Reads these regions from the next frame on: all of them until told otherwise.
+    pub fn read_only(&self, lanes: Lanes) {
+        *lock(&self.shared.lanes) = lanes;
+    }
+
+    /// Judges a frame captured at `t_ms`, hands what's worth reading of it to the lanes, and says
+    /// what it shows. Nothing keeps the frame.
+    pub fn submit<'a>(&self, frame: impl Into<Frame<'a>>, t_ms: u64) -> Scene {
+        let frame = frame.into();
         let _span = buddy_perf::span("frame").size(frame.dimensions());
         let mut ingress = lock(&self.ingress);
         let round = lock(&self.shared.live).state.stage.value;
-        let (verdict, cuts) = ingress.admit(frame, t_ms, round);
+        let lanes = *lock(&self.shared.lanes);
+        let (verdict, seen) = ingress.admit(frame, t_ms, round, |r| lanes.read(r));
         {
-            let state = &mut lock(&self.shared.live).state;
-            (state.scene, state.scene_ms) = (verdict.scene, t_ms);
+            let live = &mut *lock(&self.shared.live);
+            (live.state.scene, live.state.scene_ms) = (verdict.scene, t_ms);
+            live.shop_open = verdict.opens(Region::Shop);
         }
         for (index, (slot, region)) in self.shared.slots.iter().zip(Region::ALL).enumerate() {
-            if !verdict.opens(region) {
+            let read = lanes.read(region) || region == Region::Shop;
+            if !(read && verdict.opens(region)) {
                 let mut inbox = lock(&slot.inbox);
                 inbox.cut = None;
                 inbox.reopened = true;
@@ -181,23 +261,57 @@ impl Hub {
                 live.state.out_of_sight(region);
             }
         }
-        self.hand_out(cuts);
+        for seen in seen {
+            self.hand_out(&seen);
+        }
+        verdict.scene
     }
 
-    /// Hands each cut to its region's lane.
-    fn hand_out(&self, cuts: Vec<Cut>) {
+    /// Hands a region to its lane, unless it looks the same as when that last read it.
+    fn hand_out(&self, seen: &Seen<'_>) {
+        let (region, t_ms) = (seen.meta.region, seen.meta.t_ms);
+        let Some(index) = Region::ALL.iter().position(|&r| r == region) else {
+            return;
+        };
+        let slot = &self.shared.slots[index];
         let generation = lock(&self.shared.live).state.epoch.generation;
-        for cut in cuts {
-            if let Some(index) = Region::ALL.iter().position(|&r| r == cut.region()) {
-                let slot = &self.shared.slots[index];
-                let name = cut.region().name();
-                let put = (cut, generation, Instant::now());
-                if lock(&slot.inbox).cut.replace(put).is_some() {
-                    buddy_perf::count("lane.overtaken", name);
-                }
-                slot.ready.notify_one();
-            }
+        let print = {
+            let _span = buddy_perf::span_of("frame.compare", region.name());
+            seen.fingerprint()
+        };
+        if lock(&slot.inbox).has_read(region, &print, generation) {
+            buddy_perf::count("lane.unchanged", region.name());
+            self.shared.skipped(generation, region, t_ms);
+            return;
         }
+        let cut = {
+            let size = seen.pixels.dimensions();
+            let _span = buddy_perf::span_of("frame.cut", region.name()).size(size);
+            seen.cut()
+        };
+        let put = Put {
+            cut,
+            print,
+            generation,
+            at: Instant::now(),
+        };
+        if lock(&slot.inbox).cut.replace(put).is_some() {
+            buddy_perf::count("lane.overtaken", region.name());
+        }
+        slot.ready.notify_one();
+    }
+
+    /// Takes the shop as something else read it in a frame captured at `t_ms`, its cards left to
+    /// right; `None` when it wasn't there. It counts while the gate lets the shop through.
+    pub fn shop(&self, cards: Option<Vec<ShopSlot>>, t_ms: u64, ms: f32) {
+        let live = &mut *lock(&self.shared.live);
+        let generation = live.state.epoch.generation;
+        if !live.shop_open || !live.counts(generation, Region::Shop, t_ms) {
+            return;
+        }
+        let lane = live.state.lanes.entry(Region::Shop.name()).or_default();
+        lane.took(t_ms, ms);
+        live.state.apply(Reading::Shop { shop: cards }, t_ms);
     }
 
     /// The game state as it stands.
@@ -232,6 +346,7 @@ impl Hub {
         live.pid = game.map(|g| g.pid);
         live.restart_generation = generation;
         live.closed_ms = Default::default();
+        live.shop_open = false;
         live.state = GameState {
             epoch: Epoch {
                 generation,
@@ -246,9 +361,11 @@ impl Hub {
 #[cfg(test)]
 impl Hub {
     /// Hands out every region of a frame, whatever it shows: a test's frames aren't the game's.
-    fn submit_all(&self, frame: RgbaImage, t_ms: u64) {
+    fn submit_all(&self, frame: &image::RgbaImage, t_ms: u64) {
         let mut ingress = lock(&self.ingress);
-        self.hand_out(ingress.cut(&frame, t_ms));
+        for seen in ingress.find(frame.into(), t_ms, |_| true) {
+            self.hand_out(&seen);
+        }
     }
 }
 
@@ -302,14 +419,14 @@ impl Shared {
     }
 
     /// Notes a cut skipped as unchanged.
-    fn skipped(&self, generation: u64, cut: &Cut) {
+    fn skipped(&self, generation: u64, region: Region, t_ms: u64) {
         let mut live = lock(&self.live);
-        if !live.counts(generation, cut.region(), cut.meta.t_ms) {
+        if !live.counts(generation, region, t_ms) {
             return;
         }
-        live.state.still(cut.region(), cut.meta.t_ms);
-        let lane = live.state.lanes.entry(cut.region().name()).or_default();
-        lane.seen_ms = cut.meta.t_ms;
+        live.state.still(region, t_ms);
+        let lane = live.state.lanes.entry(region.name()).or_default();
+        lane.seen_ms = t_ms;
         lane.skipped += 1;
     }
 
@@ -349,14 +466,17 @@ fn run_lane(region: Region, index: usize, shared: &Shared, make: MakePipeline) {
     let slot = &shared.slots[index];
     let mut worker = Worker::new(region, make);
     loop {
-        let (cut, generation, put, reopened) = {
+        let (put, reopened) = {
             let mut inbox = lock(&slot.inbox);
+            inbox.busy = false;
+            inbox.last.clone_from(&worker.last);
             loop {
                 if inbox.stop {
                     return;
                 }
-                if let Some((cut, generation, put)) = inbox.cut.take() {
-                    break (cut, generation, put, std::mem::take(&mut inbox.reopened));
+                if let Some(put) = inbox.cut.take() {
+                    inbox.busy = true;
+                    break (put, std::mem::take(&mut inbox.reopened));
                 }
                 inbox = slot
                     .ready
@@ -364,16 +484,16 @@ fn run_lane(region: Region, index: usize, shared: &Shared, make: MakePipeline) {
                     .unwrap_or_else(PoisonError::into_inner);
             }
         };
-        buddy_perf::took("lane.wait", region.name(), put.elapsed());
+        buddy_perf::took("lane.wait", region.name(), put.at.elapsed());
         let _span = buddy_perf::span_of("lane", region.name());
         if reopened {
             worker.last = None;
         }
         let handled = catch_unwind(AssertUnwindSafe(|| {
-            worker.handle(shared, &cut, generation);
+            worker.handle(shared, &put);
         }));
         if let Err(panic) = handled {
-            worker.failed(shared, cut.meta.t_ms, panic_message(panic.as_ref()));
+            worker.failed(shared, put.cut.meta.t_ms, panic_message(panic.as_ref()));
         }
     }
 }
@@ -386,7 +506,7 @@ struct Worker {
     pipeline: Option<Box<dyn Pipeline>>,
     generation: u64,
     /// `None` when the next cut must be read, changed or not.
-    last: Option<(Vec<u8>, Instant)>,
+    last: Option<Last>,
     /// Reads in a row that panicked.
     failures: u32,
 }
@@ -403,7 +523,8 @@ impl Worker {
         }
     }
 
-    fn handle(&mut self, shared: &Shared, cut: &Cut, generation: u64) {
+    fn handle(&mut self, shared: &Shared, put: &Put) {
+        let (cut, print, generation) = (&put.cut, &put.print, put.generation);
         if generation < self.generation {
             // Handed out just before a newer epoch began.
             return;
@@ -423,16 +544,11 @@ impl Worker {
             return;
         }
 
-        let compare = buddy_perf::span("lane.compare");
-        let print = cut.fingerprint();
-        let unchanged = self
-            .last
-            .as_ref()
-            .is_some_and(|(p, at)| similar(self.region, p, &print) && at.elapsed() < REREAD_AFTER);
-        drop(compare);
-        if unchanged {
+        // It was busy when this came, with one that looks the same.
+        let last = self.last.as_ref();
+        if last.is_some_and(|l| l.stands_for(self.region, print, generation)) {
             buddy_perf::count("lane.unchanged", self.region.name());
-            shared.skipped(generation, cut);
+            shared.skipped(generation, self.region, cut.meta.t_ms);
             return;
         }
 
@@ -453,7 +569,7 @@ impl Worker {
         // The loading screen is nothing but players' names, and nothing labels it.
         if region != Region::Loading
             && let Some(collector) = &shared.collector
-            && let Err(e) = collector.offer(generation, cut, &print, &reading)
+            && let Err(e) = collector.offer(generation, cut, print, &reading)
         {
             eprintln!("couldn't keep a {} cut: {e}", region.name());
         }
@@ -463,7 +579,11 @@ impl Worker {
             shared.commit(generation, cut, reading, ms)
         };
         // In doubt, the next cut is read whatever it looks like.
-        self.last = (!doubt).then(|| (print, Instant::now()));
+        self.last = (!doubt).then(|| Last {
+            print: print.clone(),
+            generation,
+            at: Instant::now(),
+        });
     }
 
     /// A read panicked: drop the pipeline (it's made anew for the next cut) and say so; stop
@@ -498,6 +618,7 @@ mod tests {
     use crate::state::{BoardRead, Field, Player};
     use buddy_vision::VisionError;
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
+    use image::RgbaImage;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -526,11 +647,11 @@ mod tests {
         let make: MakeOcr = Arc::new(|| Arc::new(NoOcr) as Arc<dyn TextReader>);
         let hub = Hub::start(make, None).expect("start");
         let frame = RgbaImage::new(3440, 1440);
-        hub.submit_all(frame.clone(), 1);
+        hub.submit_all(&frame, 1);
         wait_for("every lane to read", || {
             hub.state().lanes.len() == in_match().count()
         });
-        hub.submit_all(frame, 2);
+        hub.submit_all(&frame, 2);
         wait_for("every lane to see the second frame", || {
             hub.state().lanes.values().all(|l| l.seen_ms == 2)
         });
@@ -542,6 +663,83 @@ mod tests {
         assert!(hub.state().lanes.is_empty());
         assert_eq!(hub.epoch().generation, 1);
         assert_eq!(hub.epoch().cause, Cause::Restart);
+    }
+
+    #[test]
+    fn a_region_left_out_is_never_cut_or_read() {
+        let make: MakeOcr = Arc::new(|| Arc::new(NoOcr) as Arc<dyn TextReader>);
+        let hub = Hub::start(make, None).expect("start");
+        hub.read_only(Lanes {
+            extras: false,
+            shop: false,
+        });
+        let lanes = *lock(&hub.shared.lanes);
+        let read: Vec<Region> = Region::ALL.into_iter().filter(|&r| lanes.read(r)).collect();
+        assert!(read.contains(&Region::Board) && read.contains(&Region::Level));
+        for region in Region::EXTRAS.into_iter().chain([Region::Shop]) {
+            assert!(!read.contains(&region));
+        }
+        assert!(Region::ALL.into_iter().all(|r| Lanes::ALL.read(r)));
+        // A frame of nothing still closes them all.
+        assert_eq!(hub.submit(&frame(60), 1), Scene::Off);
+        assert!(hub.state().lanes.is_empty());
+    }
+
+    #[test]
+    fn a_shop_read_elsewhere_counts_only_while_the_gate_shows_one() {
+        let make: MakeOcr = Arc::new(|| Arc::new(NoOcr) as Arc<dyn TextReader>);
+        let hub = Hub::start(make, None).expect("start");
+        let cards = || {
+            let slot = ShopSlot {
+                name: Some("Jinx".into()),
+                unread: false,
+                changed: false,
+            };
+            Some(vec![slot; 5])
+        };
+        hub.shop(cards(), 1, 0.5);
+        assert!(hub.state().shop.value.is_none(), "no frame has shown one");
+        lock(&hub.shared.live).shop_open = true;
+        hub.shop(cards(), 2, 0.5);
+        let state = hub.state();
+        assert_eq!(state.shop.now().map(Vec::len), Some(5));
+        assert_eq!(state.lanes["shop"].reads, 1);
+        // The gate closes it at 4: a read of an older frame that lands after is dropped.
+        hub.submit(&frame(60), 4);
+        hub.shop(cards(), 3, 0.5);
+        assert!(hub.state().shop.now().is_none());
+        hub.restart(None);
+        hub.shop(cards(), 5, 0.5);
+        assert!(
+            hub.state().shop.value.is_none(),
+            "a new run has shown none yet"
+        );
+    }
+
+    /// While a lane reads, what looks like its last read is still handed to it: the state will be
+    /// of the cut it's reading now.
+    #[test]
+    fn nothing_is_skipped_while_its_lane_is_busy() {
+        let print = vec![100; 576];
+        let mut inbox = Inbox {
+            last: Some(Last {
+                print: print.clone(),
+                generation: 3,
+                at: Instant::now(),
+            }),
+            ..Inbox::default()
+        };
+        let read = |inbox: &Inbox, print: &[u8], generation| {
+            inbox.has_read(Region::Gold, print, generation)
+        };
+        assert!(read(&inbox, &print, 3));
+        assert!(!read(&inbox, &print, 4), "another epoch");
+        assert!(!read(&inbox, &[140; 576], 3), "another picture");
+        inbox.busy = true;
+        assert!(!read(&inbox, &print, 3));
+        inbox.busy = false;
+        inbox.reopened = true;
+        assert!(!read(&inbox, &print, 3), "it was out of sight");
     }
 
     /// A frame with the shape of a round label ("2-1") where the expanded round bar shows it,
@@ -605,7 +803,7 @@ mod tests {
         hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
         let old_game = collector.game().expect("a game");
         let frame = with_stage_label(RgbaImage::new(3440, 1440));
-        hub.submit_all(frame.clone(), 1_000);
+        hub.submit_all(&frame, 1_000);
         // The stage lane is mid-read of the old run's cut when the capture restarts.
         wait_for("the stage lane to start reading", || {
             lock(&gate.waiting).iter().any(|n| n == "buddy-lane-stage")
@@ -614,7 +812,7 @@ mod tests {
         let new_game = collector.game().expect("a game");
         *lock(&gate.open) = true;
         gate.opened.notify_all();
-        hub.submit_all(frame, 2_000);
+        hub.submit_all(&frame, 2_000);
         wait_for("the stage lane to read the new run", || {
             hub.state()
                 .lanes
@@ -641,7 +839,7 @@ mod tests {
             Arc::new(move || Arc::new(GatedOcr(ocr_gate.clone())) as Arc<dyn TextReader>);
         let hub = Hub::start(make, None).expect("start");
         let label = with_stage_label(RgbaImage::new(3440, 1440));
-        hub.submit_all(label.clone(), 1_000);
+        hub.submit_all(&label, 1_000);
         wait_for("the stage lane to start reading", || {
             lock(&gate.waiting).iter().any(|n| n == "buddy-lane-stage")
         });
@@ -649,7 +847,7 @@ mod tests {
         hub.submit(&frame(60), 2_000);
         *lock(&gate.open) = true;
         gate.opened.notify_all();
-        hub.submit_all(label, 3_000);
+        hub.submit_all(&label, 3_000);
         wait_for("the stage lane to read it again", || {
             let s = hub.state();
             s.lanes.get("stage").is_some_and(|l| l.t_ms == 3_000)
@@ -765,7 +963,7 @@ mod tests {
     }
 
     fn submit_and_wait(hub: &Hub, shade: u8, t_ms: u64) {
-        hub.submit_all(frame(shade), t_ms);
+        hub.submit_all(&frame(shade), t_ms);
         wait_for("every lane to read", || {
             let s = hub.state();
             in_match().all(|r| s.lanes.get(r.name()).is_some_and(|l| l.seen_ms == t_ms))
@@ -804,7 +1002,7 @@ mod tests {
         // Two lists at full HP after a hurt one: the second settles a new match.
         submit_and_wait(&hub, 60, 3_000);
         assert_eq!(hub.epoch().generation, 1);
-        hub.submit_all(frame(110), 4_000);
+        hub.submit_all(&frame(110), 4_000);
         wait_for("the new match", || hub.epoch().generation == 2);
         let s = hub.state();
         assert_eq!(
@@ -897,7 +1095,7 @@ mod tests {
                 .as_deref()
                 .is_some_and(|e| e.starts_with("stopped"))
         );
-        hub.submit_all(frame(200), 6_000);
+        hub.submit_all(&frame(200), 6_000);
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(gold().reads, 2);
         // A capture restart gives it another chance.

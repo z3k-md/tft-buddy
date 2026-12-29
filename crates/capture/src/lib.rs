@@ -19,6 +19,8 @@ mod pace;
 mod points;
 #[cfg(windows)]
 mod session;
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+mod watch;
 #[cfg(windows)]
 mod windows_impl;
 
@@ -137,14 +139,26 @@ pub fn client_in_frame(
     Some((left, top, right, bottom))
 }
 
-impl std::fmt::Debug for RowPicker {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("RowPicker")
-    }
+/// A whole frame of the client area, still in the capture's own memory.
+pub struct RawFrame<'a> {
+    /// Rows of RGBA pixels, `pitch` bytes apart.
+    pub pixels: &'a [u8],
+    pub pitch: usize,
+    pub width: u32,
+    pub height: u32,
+    pub captured_at: SystemTime,
+}
+
+/// Looks at whole frames where the capture has them: most of a frame isn't worth a copy. The
+/// capture waits for it, so it's quick, and gets the frame after the consumer has its rows.
+pub trait Watcher: Send + Sync {
+    /// Target spacing of the frames it sees: asked again for each.
+    fn interval(&self) -> Duration;
+    fn see(&self, frame: RawFrame<'_>);
 }
 
 /// How to capture. One frame at a time waits for the consumer; newer ones are dropped while it does.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct CaptureConfig {
     /// What the performance log calls this capture.
     pub name: &'static str,
@@ -152,6 +166,8 @@ pub struct CaptureConfig {
     pub min_interval: Duration,
     /// The rows to copy from each frame.
     pub rows: RowPicker,
+    /// Sees whole frames too, at a pace of its own.
+    pub watcher: Option<Arc<dyn Watcher>>,
 }
 
 #[derive(Debug, thiserror::Error)]

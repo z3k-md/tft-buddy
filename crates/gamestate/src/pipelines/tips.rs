@@ -9,6 +9,7 @@
 
 use std::ops::{Range, RangeInclusive};
 
+use buddy_vision::Frame as Pixels;
 use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
@@ -56,7 +57,8 @@ pub struct Edge {
 
 /// The edge of the tooltip or panel that's open where `area` of the image is, if one is. `s` is
 /// the pixels in a reference unit. Cheap: a few thousand pixels.
-pub fn edge(image: &RgbaImage, area: Px, s: f32) -> Option<Edge> {
+pub fn edge<'a>(image: impl Into<Pixels<'a>>, area: Px, s: f32) -> Option<Edge> {
+    let image = image.into();
     let step = ((EDGE_STEP * s).round() as u32).max(1);
     let longest = |x: u32| {
         let (mut longest, mut from) = (0..0, area.y);

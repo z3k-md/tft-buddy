@@ -2,7 +2,8 @@
 //! background by. The three lumas differ in their arithmetic, and each pipeline was tuned with
 //! the one it uses, so they stay apart.
 
-use image::{Rgba, RgbaImage};
+use buddy_vision::Frame;
+use image::Rgba;
 
 /// `f32::round`, for the hot loops: that is a call on the CPUs we build for. Right for anything
 /// that fits an `i32`.
@@ -16,7 +17,8 @@ pub fn round(v: f32) -> f32 {
 }
 
 /// The pixel nearest a point, if it's inside the image.
-pub fn at(image: &RgbaImage, x: f32, y: f32) -> Option<&Rgba<u8>> {
+pub fn at<'a>(image: impl Into<Frame<'a>>, x: f32, y: f32) -> Option<&'a Rgba<u8>> {
+    let image = image.into();
     let (w, h) = image.dimensions();
     let (x, y) = (round(x), round(y));
     let inside = x >= 0.0 && y >= 0.0 && x < w as f32 && y < h as f32;
@@ -128,6 +130,8 @@ impl Stretch {
 
 #[cfg(test)]
 mod tests {
+    use image::RgbaImage;
+
     use super::*;
 
     #[test]
