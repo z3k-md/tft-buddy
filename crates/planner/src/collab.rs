@@ -64,6 +64,9 @@ const BUNDLED_JSON: &str = include_str!("../../../data/collab.json");
 /// What a sighting of a champion with Collab outside a group costs that group, against one per
 /// sighting of a group's champion without it.
 const COLLAB_WEIGHT: u32 = 3;
+/// How far ahead of the next group the best one is once it's settled for good: one more misread, at
+/// its worst, couldn't put another beside it.
+const SETTLED_BY: u32 = COLLAB_WEIGHT + 1;
 
 /// A set's Collab groups: one of `groups` gets the trait each game, `always` always has it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -293,6 +296,8 @@ pub(crate) struct Collab {
     panels: BTreeMap<String, bool>,
     /// The group the trait's tooltip showed.
     told: Option<usize>,
+    /// The shop and the panels leave no doubt of the group ([`SETTLED_BY`]).
+    clear: bool,
     /// The last frame's shop was on screen: a reroll is every card changing in an open shop.
     was_visible: bool,
     /// The player's pick for this game.
@@ -390,6 +395,9 @@ impl Collab {
             *counts.entry(id.clone()).or_default() += 1;
             changed = true;
         }
+        if changed {
+            self.clear = self.is_clear(groups);
+        }
         changed
     }
 
@@ -404,7 +412,22 @@ impl Collab {
             return false;
         }
         self.panels.insert(unit_id.to_owned(), has);
+        self.clear = self.is_clear(groups);
         true
+    }
+
+    /// The game's group is known past doubt: nothing more the shop could say would change it.
+    pub fn settled(&self) -> bool {
+        self.told.is_some() || self.clear
+    }
+
+    fn is_clear(&self, groups: &CollabGroups) -> bool {
+        let mut penalties = self.penalties(groups);
+        penalties.sort_unstable();
+        match penalties[..] {
+            [best, next, ..] => next - best >= SETTLED_BY,
+            _ => true,
+        }
     }
 
     /// Takes the group the trait's tooltip showed. Returns whether that's news.
@@ -781,6 +804,34 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// One card's say settles nothing for good, however few groups it leaves; the tooltip does.
+    #[test]
+    fn the_group_is_settled_once_no_misread_could_change_it() {
+        let c = set19();
+        let g = CollabGroups::for_catalog(&c).unwrap();
+        let mut collab = Collab::default();
+        assert!(!collab.settled());
+        let members = &g.groups[1];
+        let mut settled_after = None;
+        for (n, id) in members.iter().enumerate() {
+            assert!(collab.note_panel(&g, id, true));
+            let mut wrong = collab.clone();
+            if collab.settled() {
+                settled_after.get_or_insert(n + 1);
+                for other in g.everyone() {
+                    let mut wrong = collab.clone();
+                    let sure = members.contains(&other);
+                    wrong.panels.insert(other, !sure);
+                    assert_eq!(wrong.status(&g, &c).group, Some(1));
+                }
+            }
+            assert!(wrong.note_tooltip(1) && wrong.settled());
+        }
+        assert!(settled_after.is_some_and(|n| n > 1), "{settled_after:?}");
+        collab.clear();
+        assert!(!collab.settled());
     }
 
     #[test]

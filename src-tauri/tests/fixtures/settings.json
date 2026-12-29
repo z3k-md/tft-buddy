@@ -4,6 +4,7 @@
   "show_stats_window": false,
   "plan_strip": false,
   "collab_badge": false,
+  "read_extras": true,
   "log_performance": true,
   "button_pos": { "x": 0.5, "y": 0.25 },
   "panel_pos": { "x": 0.4, "y": 0.375 },

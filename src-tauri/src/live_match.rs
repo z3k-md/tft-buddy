@@ -5,27 +5,21 @@
 //! shop marks don't come this way: the shop service reads the shop on every frame, for marks
 //! that are never late, and hands the planner its own `ShopFrame` (`crate::service`).
 
-use std::path::Path;
 use std::sync::Arc;
 
 use buddy_match::MatchSource;
 use tauri::{AppHandle, Manager};
 
-use crate::gamestate::ScreenSource;
+use crate::gamestate::{ScreenReader, ScreenSource};
 use crate::planner::Planner;
 use crate::status::Shared;
 use crate::threads;
 
-/// Follows the live match for the life of the app.
-pub fn start(app: &AppHandle, cache_dir: &Path) {
+/// Follows the live match, as `reader` sees it, for the life of the app.
+pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
     let planner = app.state::<Arc<Planner>>().inner().clone();
     let shared = app.state::<Arc<Shared>>().inner().clone();
-    let source = ScreenSource::new(
-        app.clone(),
-        shared.clone(),
-        planner.catalog().clone(),
-        cache_dir,
-    );
+    let source = ScreenSource::new(app.clone(), shared.clone(), reader);
     threads::spawn("buddy-gamestate", "the game-state reader", move || {
         feed(source, &planner, &shared);
     });

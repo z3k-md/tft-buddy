@@ -96,10 +96,13 @@ pub struct CapturedFrame {
 impl CapturedFrame {
     /// When it was captured, Unix ms: what frames and all that's read off them are ordered by.
     pub fn t_ms(&self) -> u64 {
-        self.captured_at
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as u64)
+        unix_ms(self.captured_at)
     }
+}
+
+fn unix_ms(at: SystemTime) -> u64 {
+    at.duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// Picks which rows of each frame to copy off the GPU, given the client area's width and
@@ -147,6 +150,13 @@ pub struct RawFrame<'a> {
     pub width: u32,
     pub height: u32,
     pub captured_at: SystemTime,
+}
+
+impl RawFrame<'_> {
+    /// When it was captured, Unix ms.
+    pub fn t_ms(&self) -> u64 {
+        unix_ms(self.captured_at)
+    }
 }
 
 /// Looks at whole frames where the capture has them: most of a frame isn't worth a copy. The

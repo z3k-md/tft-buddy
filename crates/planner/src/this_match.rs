@@ -250,6 +250,11 @@ impl Match {
         self.collab.note_shop(groups, catalog, frame)
     }
 
+    /// This game's Collab group is known past doubt.
+    pub fn collab_settled(&self) -> bool {
+        self.collab.settled()
+    }
+
     /// The match began at `t_ms`: what was seen earlier isn't this one's.
     pub fn began(&mut self, t_ms: u64) {
         self.began_ms = t_ms;

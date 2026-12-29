@@ -43,21 +43,21 @@ impl Watching {
 const TRIED: usize = 64 * 1024;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 const TRIES: usize = 4;
-/// Bytes a nanosecond read the second time over, under which the memory isn't cached: that's ten
-/// times what uncached memory gives, and a tenth of what a cache does.
+/// Bytes a nanosecond copied the second time over, under which the memory isn't cached: that's
+/// several times what uncached memory gives, and a tenth of what a cache does.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
-const CACHED: f64 = 2.0;
+const CACHED: f64 = 1.0;
 
 /// Whether a mapped frame can be looked at in place. Some drivers map it as memory the CPU doesn't
 /// cache, where each look at a pixel is a trip to it: there, a copy comes first.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn quick_to_read(pixels: &[u8]) -> bool {
     let some = &pixels[..pixels.len().min(TRIED)];
-    let read = || {
+    let mut copy = vec![0; some.len()];
+    let mut read = || {
         let started = Instant::now();
-        let words = some.as_chunks::<8>().0.iter();
-        let sum = words.fold(0u64, |sum, w| sum.wrapping_add(u64::from_le_bytes(*w)));
-        std::hint::black_box(sum);
+        copy.copy_from_slice(some);
+        std::hint::black_box(&copy);
         started.elapsed()
     };
     read();

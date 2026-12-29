@@ -36,6 +36,7 @@ export interface Settings {
   show_stats_window: boolean;
   plan_strip: boolean;
   collab_badge: boolean;
+  read_extras: boolean;
   log_performance: boolean;
   button_pos: { x: number; y: number } | null;
   panel_pos: { x: number; y: number } | null;

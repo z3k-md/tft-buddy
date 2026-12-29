@@ -132,6 +132,8 @@ fn open(shared: &Shared, dir: &Path, frame: (u32, u32)) -> std::io::Result<PathB
         "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
         "shop_fps": settings.shop_fps,
         "reader_fps": crate::gamestate::FPS,
+        "reader_fight_fps": crate::gamestate::FIGHT_FPS,
+        "read_extras": settings.read_extras,
         "shop_marks": settings.shop_marks,
         "stats_window": settings.show_stats_window,
     });

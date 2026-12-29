@@ -2,12 +2,14 @@
 //!
 //! Two threads:
 //! - the **supervisor** polls for the game window, starts and stops capture, and passes frames
-//!   on, all through `buddy_capture` (docs/compliance.md), as the game-state reader does for
-//!   itself (`crate::gamestate`);
+//!   on, all through `buddy_capture` (docs/compliance.md);
 //! - the **shop worker** owns the [`ShopReader`]: it reads the shop on every frame and hands
-//!   each read to the [`ShopSink`] (the planner, which turns it into shop marks).
+//!   each read to the [`ShopSink`] (the planner, which turns it into shop marks), and to the
+//!   game-state reader.
 //!
-//! Capture copies only the shop's rows of each frame (`buddy_vision::shop::rows`).
+//! This is the app's only capture. It copies the shop's rows of each frame
+//! (`buddy_vision::shop::rows`), and after them shows the game-state reader
+//! ([`ScreenReader`]) the whole frame in place, as often as that wants one.
 //!
 //! Each run of capture has its own generation, and every frame carries its run's generation and
 //! game process ([`Run`]). Ending or restarting a run moves the generation on before anything
@@ -28,6 +30,7 @@ use buddy_capture::{
 use buddy_vision::shop::{ShopRead, ShopReader};
 use crossbeam_channel::{Receiver, Sender, TrySendError, select};
 
+use crate::gamestate::ScreenReader;
 use crate::locks::lock;
 use crate::status::Shared;
 
@@ -37,6 +40,8 @@ pub trait ShopSink: Send + 'static {
     fn changed(&mut self, changed: [bool; buddy_vision::layout::SHOP_SLOTS], t_ms: u64);
     /// One read of a frame, and where it came from.
     fn read(&mut self, read: &ShopRead, frame: FrameInfo);
+    /// Whether the cards' trait lines are of use now.
+    fn wants_traits(&self) -> bool;
     /// Capture stopped or restarted: the next read starts a new run of frames.
     fn restart(&mut self);
 }
@@ -142,7 +147,12 @@ pub struct Service {
 }
 
 impl Service {
-    pub fn start(shared: Arc<Shared>, sink: impl ShopSink) -> std::io::Result<Self> {
+    /// `reader` sees the same frames, if it could be started.
+    pub fn start(
+        shared: Arc<Shared>,
+        sink: impl ShopSink,
+        reader: Option<Arc<ScreenReader>>,
+    ) -> std::io::Result<Self> {
         let (control_tx, control_rx) = crossbeam_channel::unbounded();
         // One wake-up waiting is enough: the slot holds the frame.
         let (worker_tx, worker_rx) = crossbeam_channel::bounded(1);
@@ -155,14 +165,15 @@ impl Service {
             let shared = shared.clone();
             let slot = slot.clone();
             let gate = gate.clone();
+            let reader = reader.clone();
             std::thread::Builder::new()
                 .name("buddy-shop".into())
-                .spawn(move || worker_main(worker_rx, slot, gate, shared, sink))?
+                .spawn(move || worker_main(worker_rx, slot, gate, shared, sink, reader))?
         };
         std::thread::Builder::new()
             .name("buddy-capture".into())
             .spawn(move || {
-                Supervisor::new(shared, worker_tx, slot, gate, rows).run(control_rx);
+                Supervisor::new(shared, worker_tx, slot, gate, rows, reader).run(control_rx);
                 if worker.join().is_err() {
                     log::error!("the shop thread panicked");
                 }
@@ -206,6 +217,7 @@ struct Supervisor {
     slot: Arc<FrameSlot>,
     gate: Arc<Gate>,
     rows: RowPicker,
+    reader: Option<Arc<ScreenReader>>,
     capture: Option<ActiveCapture>,
     next_poll: Instant,
     retry_at: Option<Instant>,
@@ -226,6 +238,7 @@ impl Supervisor {
         slot: Arc<FrameSlot>,
         gate: Arc<Gate>,
         rows: RowPicker,
+        reader: Option<Arc<ScreenReader>>,
     ) -> Self {
         Self {
             shared,
@@ -233,6 +246,7 @@ impl Supervisor {
             slot,
             gate,
             rows,
+            reader,
             capture: None,
             next_poll: Instant::now(),
             retry_at: None,
@@ -354,6 +368,10 @@ impl Supervisor {
             self.begin_capture(window, settings.shop_fps, settings.frame_interval());
         }
         self.shared.set_capturing(self.capture.is_some());
+        if let Some(reader) = &self.reader {
+            let seen = window.filter(|w| self.capture.is_some() && !w.minimized);
+            reader.watch(seen, settings.read_extras);
+        }
     }
 
     fn begin_capture(&mut self, window: &GameWindow, fps: f64, interval: Duration) {
@@ -361,6 +379,7 @@ impl Supervisor {
             name: "shop",
             min_interval: interval,
             rows: self.rows.clone(),
+            watcher: self.reader.clone().map(|r| r as _),
         };
         match start_capture(window, config) {
             Ok(handle) => {
@@ -423,6 +442,7 @@ fn worker_main(
     gate: Arc<Gate>,
     shared: Arc<Shared>,
     sink: impl ShopSink,
+    screen: Option<Arc<ScreenReader>>,
 ) {
     let Some(reader) = build_reader(&shared) else {
         // Without OCR there is nothing to read; drop frames so capture never blocks.
@@ -446,6 +466,7 @@ fn worker_main(
         shared,
         reader,
         sink,
+        screen,
         warned_panic: false,
     };
     for msg in rx {
@@ -487,6 +508,7 @@ struct Worker<S> {
     shared: Arc<Shared>,
     reader: ShopReader,
     sink: Guarded<S>,
+    screen: Option<Arc<ScreenReader>>,
     /// A panic of the reader's was reported: once is enough.
     warned_panic: bool,
 }
@@ -533,7 +555,17 @@ impl<S: ShopSink> Worker<S> {
                         superseded: self.slot.lock().is_some(),
                     };
                     self.sink.call("read", |sink| sink.read(&read, info));
+                    if let Some(screen) = &self.screen {
+                        // A fault of its own mustn't stop the marks.
+                        let taken = catch_unwind(AssertUnwindSafe(|| screen.shop(&read, t_ms)));
+                        if taken.is_err() {
+                            log::warn!("the game-state reader panicked on a shop");
+                        }
+                    }
                 });
+                let mut traits = true;
+                self.sink.call("traits", |s| traits = s.wants_traits());
+                self.reader.with_traits(traits);
                 true
             }
             Ok(Err(e)) => {
@@ -623,6 +655,9 @@ mod tests {
         fn read(&mut self, _: &ShopRead, frame: FrameInfo) {
             lock(&self.0).push(frame);
         }
+        fn wants_traits(&self) -> bool {
+            true
+        }
         fn restart(&mut self) {}
     }
 
@@ -655,7 +690,7 @@ mod tests {
         let (tx, rx) = crossbeam_channel::bounded(1);
         let worker = {
             let (slot, gate, sink) = (slot.clone(), gate.clone(), sink.clone());
-            std::thread::spawn(move || worker_main(rx, slot, gate, shared, sink))
+            std::thread::spawn(move || worker_main(rx, slot, gate, shared, sink, None))
         };
         let old = gate.advance();
         let new = gate.advance();

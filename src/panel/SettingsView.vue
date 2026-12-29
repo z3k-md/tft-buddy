@@ -212,6 +212,14 @@
           <div class="item">
             <SettingSwitch
               class="row"
+              label="Read timer, gold, XP, streak and augments"
+              :on="settings.read_extras"
+              @set="(on) => save((s) => (s.read_extras = on))"
+            />
+          </div>
+          <div class="item">
+            <SettingSwitch
+              class="row"
               label="Enable performance logging"
               :on="settings.log_performance"
               @set="(on) => save((s) => (s.log_performance = on))"

@@ -13,6 +13,7 @@ export const settings = object({
   show_stats_window: bool,
   plan_strip: bool,
   collab_badge: bool,
+  read_extras: bool,
   log_performance: bool,
   button_pos: nullable(object({ x: num, y: num })),
   panel_pos: nullable(object({ x: num, y: num })),

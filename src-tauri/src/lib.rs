@@ -45,6 +45,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 use crate::art::{ART_EVENT, ArtCache};
+use crate::gamestate::ScreenReader;
 use crate::planner::{MarksFeed, Planner};
 use crate::service::Service;
 use crate::setpack::SetPacks;
@@ -241,7 +242,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     made("the stats window", stats_window::create(app));
     tray::create(app)?;
 
-    match Service::start(shared.clone(), MarksFeed::new(planner, shared.clone())) {
+    let reader = ScreenReader::start(shared.clone(), planner.catalog().clone(), &cache_dir)
+        .map(Arc::new)
+        .inspect_err(|e| shared.error(format!("couldn't start the game-state reader: {e}")))
+        .ok();
+    let marks = MarksFeed::new(planner, shared.clone());
+    match Service::start(shared.clone(), marks, reader.clone()) {
         Ok(service) => {
             app.manage(service);
         }
@@ -249,7 +255,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
     windows::start_following(app.clone(), shared.clone())?;
     panel_shots::start(app.clone(), &cache_dir);
-    live_match::start(app, &cache_dir);
+    if let Some(reader) = reader {
+        live_match::start(app, reader);
+    }
     perf::start(app.clone(), shared.clone(), &cache_dir);
     start_status_ticker(app.clone(), shared.clone())?;
     // A new install shows itself: with TFT closed there's only the tray icon to find.

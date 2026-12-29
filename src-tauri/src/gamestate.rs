@@ -1,47 +1,61 @@
 //! The screen reader as the app's source of match state ([`ScreenSource`]).
 //!
-//! It captures whole frames of the game, up to [`FPS`] a second, through `buddy_capture` like the
-//! shop service, and hands each to `buddy_gamestate`'s hub: the hub cuts the frame into its regions,
-//! drops it, and reads each region on a thread of its own. Every [`UPDATE_EVERY`] what it knows goes
-//! out as a `buddy_match` state, which is all the app's features see of it (`crate::live_match`), and
-//! whole to dev builds' stats window (`crate::stats_window`).
+//! [`ScreenReader`] sees whole frames of the game in the shop service's capture (`crate::service`),
+//! up to [`FPS`] a second, or [`FIGHT_FPS`] in a fight, where little of use changes. It hands each to
+//! `buddy_gamestate`'s hub, which looks at it where the capture has it, copies out the regions that
+//! have changed and reads each on a thread of its own. The shop comes to it read, by the shop
+//! service. What nothing shows yet is left unread unless Settings says otherwise
+//! (`Settings::read_extras`).
+//!
+//! Every [`UPDATE_EVERY`] what it knows goes out as a `buddy_match` state, which is all the app's
+//! features see of it (`crate::live_match`), and whole to dev builds' stats window
+//! (`crate::stats_window`).
 //!
 //! A match is on while a round or the player list was seen in a cut the lanes took in the last
 //! [`FRESH_MS`], and for [`MATCH_HOLD`] after. TFT keeps its window between matches, so the lobby
-//! has none; a capture that stops sending frames ends it after [`STALL`].
+//! has none; a capture that stops sending frames ends it after [`STALL`], and a window that closes
+//! or is minimized at once.
 //!
 //! No frame is kept, and a release build keeps nothing it reads. Dev builds save cuts with new
 //! pixels to a dataset, in `dataset` under the app's cache folder, a few per region per game
 //! (`buddy_gamestate::collector`), to be labelled and scored against. Hiding what's shown in
 //! Settings stops none of it.
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use buddy_capture::{
-    CaptureConfig, RowPicker, find_game_window, refresh_game_window, start_capture,
-};
+use buddy_capture::{GameWindow, RawFrame, Watcher};
 use buddy_gamestate::collector::Collector;
+use buddy_gamestate::gate::Scene;
 use buddy_gamestate::hub::MakeOcr;
-use buddy_gamestate::{GameProcess, Hub};
+use buddy_gamestate::state::ShopSlot;
+use buddy_gamestate::{GameProcess, Hub, Lanes};
 use buddy_match::{MatchSource, MatchState};
 use buddy_planner::Catalog;
+use buddy_vision::Frame;
+use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::ocr::TextReader;
-use crossbeam_channel::RecvTimeoutError;
+use buddy_vision::shop::ShopRead;
 use tauri::AppHandle;
 
+use crate::locks::lock;
 use crate::stats_window::StatsWindow;
 use crate::status::Shared;
 
 /// Every build reads the game state. Only dev builds also save cuts of it, log it, and show it in
 /// the stats window.
 pub const DEV: bool = cfg!(debug_assertions);
-/// Frames captured a second, at most.
+/// Frames read a second, at most.
 pub const FPS: f64 = 10.0;
+/// The same in a fight.
+pub const FIGHT_FPS: f64 = 5.0;
+/// How often a read of the shop is taken from the shop service, which reads it on every frame.
+const SHOP_EVERY: Duration = Duration::from_millis(100);
 /// How often what's known goes out.
 const UPDATE_EVERY: Duration = Duration::from_millis(200);
-/// How often the game window is looked for, and re-checked while captured.
+/// How often that is said while there's no game to read.
 const POLL: Duration = Duration::from_secs(1);
 /// How long a match stays on after the last frame that showed it, so a missed read doesn't
 /// flicker what's shown for it.
@@ -61,11 +75,6 @@ struct Presence {
 }
 
 impl Presence {
-    /// A frame came.
-    fn frame(&mut self, now: Instant) {
-        self.last_frame = Some(now);
-    }
-
     /// Whether frames are coming.
     fn live(&self, now: Instant) -> bool {
         self.last_frame
@@ -86,28 +95,144 @@ impl Presence {
     }
 }
 
-/// Reads the match off the game's window.
-pub struct ScreenSource {
-    /// Where the collector keeps cuts, in dev builds.
-    dataset: Option<PathBuf>,
-    stats: Option<StatsWindow>,
+/// The game window being read.
+#[derive(Default, Clone)]
+struct Watched {
+    /// `None` while there's none, or it's minimized.
+    game: Option<GameWindow>,
+    /// Goes up with every window that comes, or comes back.
+    run: u64,
+    last_frame: Option<Instant>,
+}
+
+/// The shop service's reads since the hub was last given one.
+#[derive(Default)]
+struct ShopReads {
+    given: Option<Instant>,
+    /// The cards that changed in any of them.
+    changed: [bool; SHOP_SLOTS],
+}
+
+/// Reads the game state out of the frames of the shop service's capture.
+pub struct ScreenReader {
+    hub: Hub,
+    watched: Mutex<Watched>,
+    shop: Mutex<ShopReads>,
+    /// The last frame showed a fight.
+    fight: AtomicBool,
     /// Hears whether a game is on the screen.
     shared: Arc<Shared>,
 }
 
-impl ScreenSource {
+impl ScreenReader {
     /// Names what it reads by `catalog`.
-    pub fn new(
-        app: AppHandle,
+    pub fn start(
         shared: Arc<Shared>,
         catalog: Arc<Catalog>,
         cache_dir: &Path,
-    ) -> Self {
+    ) -> std::io::Result<Self> {
         if !buddy_gamestate::set::use_catalog(catalog) {
             log::warn!("game-state reader: names things by the bundled catalog");
         }
+        let make: MakeOcr = Arc::new(make_ocr);
+        // Where the collector keeps cuts, in dev builds.
+        let dataset = DEV.then(|| cache_dir.join("dataset"));
+        if let Some(dir) = &dataset {
+            log::info!("dev: collecting cuts into {}", dir.display());
+        }
+        let hub = Hub::start(make, dataset.map(|dir| Arc::new(Collector::new(dir))))?;
+        log::info!("reading the game state at up to {FPS} fps, {FIGHT_FPS} in fights");
+        Ok(Self {
+            hub,
+            watched: Mutex::default(),
+            shop: Mutex::default(),
+            fight: AtomicBool::new(false),
+            shared,
+        })
+    }
+
+    /// The window the frames are of from now on, `None` for none worth reading, and whether to read
+    /// what nothing shows. A window it wasn't watching is read from scratch.
+    pub fn watch(&self, game: Option<GameWindow>, extras: bool) {
+        self.hub.read_only(Lanes {
+            extras,
+            shop: false,
+        });
+        let mut watched = lock(&self.watched);
+        let window = |g: &GameWindow| (g.hwnd, g.pid);
+        if let Some(game) = &game
+            && watched.game.as_ref().map(window) != Some(window(game))
+        {
+            self.hub.restart(Some(GameProcess {
+                pid: game.pid,
+                t_ms: crate::status::now_ms(),
+            }));
+            self.shared.lost_sight_of_game();
+            self.fight.store(false, Ordering::Relaxed);
+            watched.run += 1;
+            watched.last_frame = None;
+        }
+        watched.game = game;
+    }
+
+    fn watched(&self) -> Watched {
+        lock(&self.watched).clone()
+    }
+
+    /// Takes the shop as the shop service read it in a frame captured at `t_ms`.
+    pub fn shop(&self, read: &ShopRead, t_ms: u64) {
+        let changed = {
+            let mut reads = lock(&self.shop);
+            for (all, card) in reads.changed.iter_mut().zip(&read.cards) {
+                *all |= card.changed;
+            }
+            if reads.given.is_some_and(|at| at.elapsed() < SHOP_EVERY) {
+                return;
+            }
+            reads.given = Some(Instant::now());
+            std::mem::take(&mut reads.changed)
+        };
+        let slot = |(card, changed): (&buddy_vision::shop::CardRead, bool)| ShopSlot {
+            name: (!card.name.is_empty()).then(|| card.name.clone()),
+            unread: card.name.is_empty() && card.occupied,
+            changed,
+        };
+        let cards = || read.cards.iter().zip(changed).map(slot).collect();
+        self.hub.shop(read.visible.then(cards), t_ms, read.ms);
+    }
+}
+
+impl Watcher for ScreenReader {
+    fn interval(&self) -> Duration {
+        let fight = self.fight.load(Ordering::Relaxed);
+        Duration::from_secs_f64(1.0 / if fight { FIGHT_FPS } else { FPS })
+    }
+
+    fn see(&self, frame: RawFrame<'_>) {
+        if lock(&self.watched).game.is_none() {
+            return;
+        }
+        let t_ms = frame.t_ms();
+        let Some(frame) = Frame::new(frame.pixels, frame.pitch, frame.width, frame.height) else {
+            return;
+        };
+        let scene = self.hub.submit(frame, t_ms);
+        self.fight.store(scene == Scene::Fight, Ordering::Relaxed);
+        lock(&self.watched).last_frame = Some(Instant::now());
+    }
+}
+
+/// Follows the match a [`ScreenReader`] sees.
+pub struct ScreenSource {
+    reader: Arc<ScreenReader>,
+    stats: Option<StatsWindow>,
+    shared: Arc<Shared>,
+}
+
+impl ScreenSource {
+    pub fn new(app: AppHandle, shared: Arc<Shared>, reader: Arc<ScreenReader>) -> Self {
         Self {
-            dataset: DEV.then(|| cache_dir.join("dataset")),
+            reader,
             stats: DEV.then(|| StatsWindow::new(app)),
             shared,
         }
@@ -126,99 +251,40 @@ fn make_ocr() -> Arc<dyn TextReader> {
 
 impl MatchSource for ScreenSource {
     fn follow(&mut self, update: &mut dyn FnMut(Option<&MatchState>)) {
-        let make: MakeOcr = Arc::new(make_ocr);
-        let collector = self
-            .dataset
-            .clone()
-            .map(|dir| Arc::new(Collector::new(dir)));
-        let hub = match Hub::start(make, collector) {
-            Ok(hub) => hub,
-            Err(e) => {
-                log::warn!("couldn't start the game-state reader: {e}");
-                return;
-            }
-        };
-        log::info!("reading the game state at up to {FPS} fps");
-        if let Some(dir) = &self.dataset {
-            log::info!("dev: collecting cuts into {}", dir.display());
-        }
-
+        let mut run = 0;
+        let mut presence = Presence::default();
         loop {
-            // No match until the reader sees one.
-            if let Some(stats) = &self.stats {
-                stats.hide();
+            let watched = self.reader.watched();
+            if watched.run != run {
+                run = watched.run;
+                presence = Presence::default();
             }
-            update(None);
-            let game = match find_game_window() {
-                Some(g) if !g.minimized => g,
-                _ => {
-                    std::thread::sleep(POLL);
-                    continue;
+            let Some(game) = watched.game else {
+                if let Some(stats) = &self.stats {
+                    stats.hide();
                 }
+                update(None);
+                std::thread::sleep(POLL);
+                continue;
             };
-            let config = CaptureConfig {
-                name: "reader",
-                min_interval: Duration::from_secs_f64(1.0 / FPS),
-                rows: RowPicker::new(|_, h| 0..h),
-            };
-            let capture = match start_capture(&game, config) {
-                Ok(c) => c,
-                Err(e) => {
-                    log::warn!("game-state reader: couldn't capture the game: {e}");
-                    std::thread::sleep(Duration::from_secs(10));
-                    continue;
+            presence.last_frame = watched.last_frame;
+            {
+                let _span = buddy_perf::span("reader.publish");
+                let state = self.reader.hub.state();
+                crate::perf::saw(&state);
+                let (now, now_ms) = (Instant::now(), crate::status::now_ms());
+                let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
+                // A still lobby sends no frames: what was last seen stands.
+                if presence.live(now) {
+                    let loading = state.loading_shown(now_ms, FRESH_MS);
+                    self.shared.saw_game(game.pid, in_match || loading);
                 }
-            };
-            hub.restart(Some(GameProcess {
-                pid: game.pid,
-                t_ms: crate::status::now_ms(),
-            }));
-            self.shared.lost_sight_of_game();
-            let mut presence = Presence::default();
-            let mut game = game;
-            let mut checked = Instant::now();
-            let mut updated = Instant::now();
-            loop {
-                if checked.elapsed() >= POLL {
-                    checked = Instant::now();
-                    match refresh_game_window(&game) {
-                        Some(g) if !g.minimized => game = g,
-                        _ => break,
-                    }
-                }
-                if capture.is_finished() {
-                    break;
-                }
-                match capture.frames().recv_timeout(Duration::from_millis(250)) {
-                    Ok(frame) => {
-                        let t_ms = frame.t_ms();
-                        hub.submit(&frame.image, t_ms);
-                        // Its buffer takes the next one.
-                        drop(frame);
-                        presence.frame(Instant::now());
-                    }
-                    Err(RecvTimeoutError::Timeout) => {}
-                    Err(RecvTimeoutError::Disconnected) => break,
-                }
-                if updated.elapsed() >= UPDATE_EVERY {
-                    updated = Instant::now();
-                    let _span = buddy_perf::span("reader.publish");
-                    let state = hub.state();
-                    crate::perf::saw(&state);
-                    let (now, now_ms) = (Instant::now(), crate::status::now_ms());
-                    let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
-                    // A still lobby sends no frames: what was last seen stands.
-                    if presence.live(now) {
-                        let loading = state.loading_shown(now_ms, FRESH_MS);
-                        self.shared.saw_game(game.pid, in_match || loading);
-                    }
-                    update(in_match.then(|| state.match_state()).as_ref());
-                    if let Some(stats) = &mut self.stats {
-                        stats.update(&state, in_match.then_some(&game));
-                    }
+                update(in_match.then(|| state.match_state()).as_ref());
+                if let Some(stats) = &mut self.stats {
+                    stats.update(&state, in_match.then_some(&game));
                 }
             }
-            capture.stop();
+            std::thread::sleep(UPDATE_EVERY);
         }
     }
 }
@@ -236,7 +302,7 @@ mod tests {
         for ms in (0..=at).step_by(100) {
             let now = start + Duration::from_millis(ms);
             if ms <= last_frame {
-                presence.frame(now);
+                presence.last_frame = Some(now);
             }
             on = presence.in_match(shown.is_some_and(|until| ms <= until), now);
         }

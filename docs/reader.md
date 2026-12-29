@@ -4,11 +4,15 @@
 
 ## Frame to state
 
+The app has one capture. The shop service (`src-tauri/src/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 10 times a second, or 5 in a fight (`src-tauri/src/gamestate.rs`).
+
 1. **Gate** (`gate.rs`) tells what the frame shows and closes what isn't worth reading. The board opens only while planning on your own board with nothing over it. The trait list and augments open whenever you're on your own board. The rest opens in fights too.
-2. **Ingress** cuts the open parts into regions (`cut.rs`, positions in `layout.rs`) and drops the frame.
+2. **Ingress** finds the open parts' regions (`cut.rs`, positions in `layout.rs`). One that looks as it did when it was last read is skipped where it is; only the others are copied out of the frame.
 3. **Pipelines** (`pipelines/`) read one region each, on a thread of its own (`hub.rs`).
 4. **State** (`state.rs`) keeps each value's last trusted reading (`known.rs`) while it's covered or unreadable, with when it was last seen.
 5. **Out** (`match_state.rs`): features get a `MatchState` (`crates/match`), with nothing in it of pixels or pipelines.
+
+The shop comes to the state already read, by the shop service. Nothing uses the timer, gold, XP, streak and augments yet, so they're left unread until Settings' developer section turns them on (`Region::EXTRAS`, `read_extras`).
 
 A change the game couldn't have made (`rules.rs`) needs a second reading that agrees. A capture restart or a new match (`matches.rs`) starts everything over.
 

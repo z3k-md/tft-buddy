@@ -5,8 +5,8 @@
 //! Each lane holds only the newest cut: a pipeline still busy with the last one finds the newest
 //! waiting when it's done, never a backlog, so a slow pipeline costs only its own freshness. What
 //! looks the same as the lane's last read cut ([`crate::cut::similar`]) isn't read
-//! again, nor even copied out of the frame unless the lane is busy, except every [`REREAD_AFTER`] in case the difference was too small to see, and at once
-//! while the last read left a field in doubt ([`GameState::apply`]): the second read that settles
+//! again, nor even copied out of the frame unless the lane is busy, except every [`REREAD_AFTER`] in
+//! case the difference was too small to see, and at once while the last read left a field in doubt ([`GameState::apply`]): the second read that settles
 //! it must not wait on the picture changing. Before each
 //! read a pipeline sees the state as it stands ([`Pipeline::see`]): the board takes the round
 //! from it.
@@ -119,6 +119,8 @@ struct Live {
     closed_ms: [Option<u64>; Region::ALL.len()],
     /// The newest frame let the shop through: a read of it from outside counts.
     shop_open: bool,
+    /// The last such read taken, until the shop is out of sight, and when.
+    shop_read: Option<(Vec<ShopSlot>, Instant)>,
 }
 
 impl Live {
@@ -248,6 +250,9 @@ impl Hub {
             let live = &mut *lock(&self.shared.live);
             (live.state.scene, live.state.scene_ms) = (verdict.scene, t_ms);
             live.shop_open = verdict.opens(Region::Shop);
+            if !live.shop_open {
+                live.shop_read = None;
+            }
         }
         for (index, (slot, region)) in self.shared.slots.iter().zip(Region::ALL).enumerate() {
             let read = lanes.read(region) || region == Region::Shop;
@@ -309,9 +314,26 @@ impl Hub {
         if !live.shop_open || !live.counts(generation, Region::Shop, t_ms) {
             return;
         }
+        // The same cards again are a still shop's, as when a lane finds its cut unchanged.
+        let same = live
+            .shop_read
+            .as_ref()
+            .is_some_and(|(last, at)| cards.as_ref() == Some(last) && at.elapsed() < REREAD_AFTER);
         let lane = live.state.lanes.entry(Region::Shop.name()).or_default();
+        if same {
+            lane.seen_ms = t_ms;
+            lane.skipped += 1;
+            live.state.still(Region::Shop, t_ms);
+            return;
+        }
         lane.took(t_ms, ms);
-        live.state.apply(Reading::Shop { shop: cards }, t_ms);
+        let doubt = live.state.apply(
+            Reading::Shop {
+                shop: cards.clone(),
+            },
+            t_ms,
+        );
+        live.shop_read = cards.filter(|_| !doubt).map(|c| (c, Instant::now()));
     }
 
     /// The game state as it stands.
@@ -347,6 +369,7 @@ impl Hub {
         live.restart_generation = generation;
         live.closed_ms = Default::default();
         live.shop_open = false;
+        live.shop_read = None;
         live.state = GameState {
             epoch: Epoch {
                 generation,
@@ -446,6 +469,7 @@ impl Shared {
     /// along, and drops the cuts waiting from before.
     fn new_match(&self, live: &mut Live, m: NewMatch) {
         live.state.new_match(m);
+        live.shop_read = None;
         if let Some(collector) = &self.collector
             && let Err(e) = collector.new_match(live.state.epoch.generation, m)
         {
@@ -704,6 +728,11 @@ mod tests {
         let state = hub.state();
         assert_eq!(state.shop.now().map(Vec::len), Some(5));
         assert_eq!(state.lanes["shop"].reads, 1);
+        hub.shop(cards(), 3, 0.5);
+        let state = hub.state();
+        let lane = &state.lanes["shop"];
+        assert_eq!((lane.reads, lane.skipped), (1, 1), "a still shop");
+        assert_eq!(state.shop.confirmed_ms, 3);
         // The gate closes it at 4: a read of an older frame that lands after is dropped.
         hub.submit(&frame(60), 4);
         hub.shop(cards(), 3, 0.5);

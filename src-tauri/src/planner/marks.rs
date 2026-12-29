@@ -229,6 +229,12 @@ impl ShopSink for MarksFeed {
             .shop_frame(&frame, settings.shop_marks && game_seen, info);
     }
 
+    /// Only the Collab group comes from the trait lines, and once it's known it stays.
+    fn wants_traits(&self) -> bool {
+        self.planner.collab_groups.is_some()
+            && !lock(&self.planner.this_match).known.collab_settled()
+    }
+
     fn restart(&mut self) {
         self.keys.restart();
         self.planner.clear_marks();

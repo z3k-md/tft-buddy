@@ -29,6 +29,9 @@ pub struct Settings {
     pub plan_strip: bool,
     /// Show the Collab badge over the game.
     pub collab_badge: bool,
+    /// Read what nothing shows yet too: the timer, gold, XP, streak and augments
+    /// (`buddy_gamestate::Region::EXTRAS`).
+    pub read_extras: bool,
     /// Log how long everything takes while the game is open, in dev builds (`perf.rs`).
     pub log_performance: bool,
     /// Where the button sits, as fractions of the game's client area (its centre). `None`
@@ -128,6 +131,7 @@ impl Default for Settings {
             show_stats_window: true,
             plan_strip: true,
             collab_badge: true,
+            read_extras: false,
             log_performance: false,
             button_pos: None,
             panel_pos: None,

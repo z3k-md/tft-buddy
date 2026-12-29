@@ -16,9 +16,9 @@ Dev builds open the app's own processes to show their CPU and memory use, and no
 
 Frames of the game's window, through Windows Graphics Capture, or ScreenCaptureKit on a Mac: the ways streaming apps use. Only the game's own window is captured. Frames stay in memory.
 
-- **The shop:** the five cards' names, and their traits, which tell the match's Collab group.
+- **The shop:** the five cards' names, and their traits until they have told the match's Collab group.
 - **What the player opens:** the champions in a trait's tooltip and the traits in a unit's panel, for the same group. TFT Buddy opens neither itself.
-- **The match,** with the [screen reader](reader.md): the round, timer, level, XP, gold, streak, shop, traits and augments, the player's own board and bench, and the player list. Only the player's own board and bench are used, by the plan strip and Snapshot. The rest isn't shown.
+- **The match,** with the [screen reader](reader.md): the round, level, shop and traits, the player's own board and bench, and the player list. Only the player's own board and bench are used, by the plan strip and Snapshot. The rest isn't shown. It can read the timer, XP, gold, streak and the player's augments too, but nothing uses them, so that's off unless a developer turns it on.
 
 Nothing read is saved or uploaded. Dev builds save crops of single parts of the screen on the developer's own machine, to test the reader with.
 
@@ -36,7 +36,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 - **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does.
 - **Explorer.** Averages finished ranked games with the champions, items and traits the player types or clicks. Nothing read off the screen fills it in.
 
-In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments.
+In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments when reading them is on.
 
 The windows over the game are ordinary windows, not drawn inside it. The highlights, the Collab badge's card, and the card that counts down to an update, let every click through. The hex, the boxes, the strip and the Collab badge take clicks but never the keyboard.
 

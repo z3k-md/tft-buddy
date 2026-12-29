@@ -332,6 +332,13 @@ impl ShopReader {
         }
     }
 
+    /// Reads trait lines too from the next frame on, or no longer.
+    pub fn with_traits(&mut self, on: bool) {
+        if std::mem::replace(&mut self.traits_on, on) != on {
+            self.cached.traits = Default::default();
+        }
+    }
+
     /// Drops every cached read: the next frame's names are read from scratch. The HUD's place
     /// stays, so a capture that restarts mid-game puts the marks back on the same pixel.
     pub fn reset(&mut self) {
@@ -1380,6 +1387,26 @@ mod tests {
             );
         }
         assert!(!rig.asked().contains(&Asked::Traits));
+    }
+
+    #[test]
+    fn trait_lines_can_be_turned_off_and_on_again() {
+        let mut rig = Rig::with(NAMES, ShopReader::new);
+        let shop = frame(true, [50; 5]);
+        let lines = |rig: &mut Rig| {
+            let reads: Vec<_> = (0..40).map(|_| rig.read(&shop)).collect();
+            let last = &reads[39].cards;
+            assert!(last.iter().all(|c| c.confirmed), "the names go on");
+            (
+                reads.iter().any(|r| r.traits_ran),
+                last.iter().all(|c| c.traits.is_some()),
+            )
+        };
+        assert_eq!(lines(&mut rig), (true, true));
+        rig.reader.with_traits(false);
+        assert_eq!(lines(&mut rig), (false, false));
+        rig.reader.with_traits(true);
+        assert_eq!(lines(&mut rig), (true, true));
     }
 
     /// Card 0's left edge, in pixels of a 3440-wide frame.
