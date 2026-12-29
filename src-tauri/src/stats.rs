@@ -1,6 +1,6 @@
 //! The stats pack: comps, item builds and emblem deltas from the catalog server, and the ranked
-//! boards opened comps and Explorer run on, shown only for what the player picks by hand,
-//! but for the match's Collab group (`collab_badge.rs`, docs/compliance.md).
+//! boards a search and an opened comp run on, shown only for what the player picks by hand, but
+//! for the match's Collab group (`collab_badge.rs`, docs/compliance.md).
 //!
 //! Unless the server is off in Settings, the cached pack is used at once
 //! and a background thread asks the server for a newer one at start, every hour and whenever the
@@ -15,7 +15,7 @@ use std::time::Duration;
 use buddy_link::stats::{CollabStep, StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
-    Emblem, EmblemSplit, Explored, ExplorerFiles, Gain, LinkError, Recipe, StatsPack, Term, Trait,
+    Emblem, EmblemSplit, Explored, ExplorerFiles, LinkError, Recipe, StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -65,10 +65,10 @@ pub struct OverviewPack {
     pub lobby_floor_score: u32,
     pub sampled_boards: u32,
     pub comps: Vec<StatsComp>,
-    /// The craftable completed items the builds count: the item strip's picker.
+    /// The craftable completed items the builds count: the Items tab's.
     pub items: Vec<String>,
     pub emblems: Vec<StatsEmblem>,
-    /// Which ranked boards Explorer and an opened comp have to work with, as a name that changes
+    /// Which ranked boards a search and an opened comp have to work with, as a name that changes
     /// when they do; `None` until they are here.
     pub explorer_boards: Option<String>,
 }
@@ -439,20 +439,6 @@ pub async fn stats_explore(
 ) -> Result<Explored, String> {
     on_boards(&stats, "stats.explore", move |boards| {
         boards.explore(&terms)
-    })
-    .await?
-    .map_err(|e| e.to_string())
-}
-
-/// What each of `candidates` would do to `terms`, for the suggestions under the search box.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn stats_gains(
-    stats: State<'_, Arc<Stats>>,
-    terms: Vec<Term>,
-    candidates: Vec<Term>,
-) -> Result<Vec<Option<Gain>>, String> {
-    on_boards(&stats, "stats.gains", move |boards| {
-        boards.gains(&terms, &candidates)
     })
     .await?
     .map_err(|e| e.to_string())

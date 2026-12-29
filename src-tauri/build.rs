@@ -26,7 +26,6 @@ fn main() {
         "stats_overview",
         "stats_builds",
         "stats_explore",
-        "stats_gains",
         "stats_open_comp",
         "stats_emblem_split",
         "stats_collapse",

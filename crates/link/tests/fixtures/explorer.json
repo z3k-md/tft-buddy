@@ -394,25 +394,7 @@
       }
     ],
     "slams": [],
-    "held": [
-      {
-        "item_id": "Jazz_Emblem",
-        "holders": [
-          {
-            "unit_id": "A1",
-            "average": 4.54,
-            "boards": 187,
-            "item_ids": []
-          },
-          {
-            "unit_id": "A2",
-            "average": 4.62,
-            "boards": 113,
-            "item_ids": []
-          }
-        ]
-      }
-    ],
+    "held": [],
     "carries": [],
     "builds": [],
     "comps": [
@@ -708,6 +690,243 @@
     "traits": []
   },
   {
+    "boards": 810,
+    "average": 4.5,
+    "without": [
+      4.5
+    ],
+    "depths": [],
+    "slams": [],
+    "held": [
+      {
+        "item_id": "Sword",
+        "holders": [
+          {
+            "unit_id": "B1",
+            "average": 4.42,
+            "boards": 217,
+            "item_ids": [
+              "Sword",
+              "Jazz_Emblem",
+              "Bow"
+            ]
+          },
+          {
+            "unit_id": "C1",
+            "average": 4.64,
+            "boards": 199,
+            "item_ids": [
+              "Sword",
+              "Bow",
+              "Tear"
+            ]
+          },
+          {
+            "unit_id": "A1",
+            "average": 4.52,
+            "boards": 192,
+            "item_ids": [
+              "Sword",
+              "Tear",
+              "Rod"
+            ]
+          },
+          {
+            "unit_id": "C2",
+            "average": 4.55,
+            "boards": 119,
+            "item_ids": [
+              "Sword",
+              "Tear",
+              "Bow"
+            ]
+          },
+          {
+            "unit_id": "A2",
+            "average": 4.45,
+            "boards": 116,
+            "item_ids": [
+              "Sword",
+              "Jazz_Emblem",
+              "Tear"
+            ]
+          },
+          {
+            "unit_id": "B2",
+            "average": 4.38,
+            "boards": 103,
+            "item_ids": [
+              "Sword",
+              "Tear",
+              "Rod"
+            ]
+          }
+        ]
+      }
+    ],
+    "carries": [],
+    "builds": [],
+    "comps": [
+      {
+        "without": [],
+        "average": 4.5,
+        "rows": [
+          {
+            "key": "1jncwghr",
+            "name": "Comp B1",
+            "average": 4.41,
+            "boards": 274,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "B1",
+                "item_ids": [
+                  "Sword",
+                  "Jazz_Emblem",
+                  "Bow"
+                ]
+              },
+              {
+                "unit_id": "B2",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Rod"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "Flex3",
+              "Flex1",
+              "B3",
+              "B4",
+              "B5",
+              "B6"
+            ],
+            "level": 10,
+            "reroll": null
+          },
+          {
+            "key": "2eyefolu",
+            "name": "Comp A1",
+            "average": 4.49,
+            "boards": 265,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "A1",
+                "item_ids": [
+                  "Sword",
+                  "Tear",
+                  "Rod"
+                ]
+              },
+              {
+                "unit_id": "A2",
+                "item_ids": [
+                  "Sword",
+                  "Jazz_Emblem",
+                  "Tear"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "A3",
+              "A4",
+              "A5",
+              "A6",
+              "Flex2",
+              "Flex1"
+            ],
+            "level": 9,
+            "reroll": null
+          },
+          {
+            "key": "27nd2goq",
+            "name": "Comp C1",
+            "average": 4.59,
+            "boards": 271,
+            "depth": null,
+            "carriers": [
+              {
+                "unit_id": "C1",
+                "item_ids": [
+                  "Sword",
+                  "Bow",
+                  "Tear"
+                ]
+              },
+              {
+                "unit_id": "C2",
+                "item_ids": [
+                  "Sword",
+                  "Rod",
+                  "Tear"
+                ]
+              }
+            ],
+            "unit_ids": [
+              "Flex2",
+              "Flex3",
+              "Flex1",
+              "C3",
+              "C4",
+              "C5",
+              "C6"
+            ],
+            "level": 9,
+            "reroll": null
+          }
+        ]
+      }
+    ],
+    "units": [
+      {
+        "unit_id": "B1",
+        "average": 4.38,
+        "boards": 180
+      },
+      {
+        "unit_id": "A1",
+        "average": 4.53,
+        "boards": 195
+      },
+      {
+        "unit_id": "C1",
+        "average": 4.6,
+        "boards": 193
+      }
+    ],
+    "items": [
+      {
+        "item_id": "Bow",
+        "average": 4.46,
+        "boards": 422,
+        "holder": "C1"
+      },
+      {
+        "item_id": "Rod",
+        "average": 4.46,
+        "boards": 405,
+        "holder": "A1"
+      },
+      {
+        "item_id": "Jazz_Emblem",
+        "average": 4.53,
+        "boards": 418,
+        "holder": "B1"
+      }
+    ],
+    "traits": [
+      {
+        "trait_id": "Jazz",
+        "count": 1,
+        "average": 4.45,
+        "boards": 392
+      }
+    ]
+  },
+  {
     "boards": 647,
     "average": 4.45,
     "without": [
@@ -773,6 +992,26 @@
           "Tear",
           "Rod",
           "Sword"
+        ]
+      },
+      {
+        "unit_id": "C2",
+        "average": 4.53,
+        "boards": 47,
+        "item_ids": [
+          "Bow",
+          "Rod",
+          "Tear"
+        ]
+      },
+      {
+        "unit_id": "B2",
+        "average": 4.4,
+        "boards": 39,
+        "item_ids": [
+          "Tear",
+          "Sword",
+          "Belt"
         ]
       }
     ],

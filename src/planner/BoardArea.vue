@@ -1,19 +1,18 @@
 <script setup lang="ts">
-  // The right side of the planner: the plan's bar, its traits beside the board, what it adds up to,
-  // and the item builds of the champion clicked on it.
-  import { computed, ref, watch } from 'vue';
-  import { followSelected, type Selected } from './board';
+  // The right side of the planner: the boards' bar, then the traits of the one that's up beside it
+  // and what it adds up to, or a ranked comp tried in its place.
+  import { computed } from 'vue';
   import BoardBar from './BoardBar.vue';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
-  import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
+  import CompPreview from './CompPreview.vue';
   import HexBoard from './HexBoard.vue';
-  import ItemStrip from './ItemStrip.vue';
   import type { PlanView } from './planView';
+  import type { Preview } from './preview';
+  import type { Term } from './statsTypes';
   import TraitColumn from './TraitColumn.vue';
   import type { BoardSeen } from './types';
-  import type { Browser } from './useBrowser';
   import type { PlanActions } from './usePlanActions';
 
   const props = defineProps<{
@@ -24,54 +23,39 @@
     board: BoardSeen | null;
     /** The champions ticked off this match. */
     done: ReadonlySet<string>;
-    /** The items with builds; null without a stats pack. */
-    items: readonly string[] | null;
-    browser: Browser;
+    preview: Preview;
+    /** What's searched: its champions are ringed, and its trait's lit. */
+    terms: readonly Term[];
+    /** The trait the pointer is on, in a list. */
+    light: string | null;
     actions: PlanActions;
-    bridge: PlannerBridge;
+    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     snapshot: [];
+    light: [traitId: string | null];
+    /** A champion clicked. */
+    ask: [unitId: string];
+    /** A trait clicked, with the count it's at. */
+    askTrait: [traitId: string, count: number];
+    /** The comp tried becomes a board. */
+    keep: [];
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
-  const { pinned, hovered, lit, pin } = props.browser;
   const { edit, adjustEmblem, resume } = props.actions;
+  const { comp, close } = props.preview;
 
+  const searched = computed(() => props.terms.findLast((t) => t.kind === 'trait')?.id ?? null);
   /** Where the lit trait's units are in the plan; null lights every one. */
-  const highlight = computed(() =>
-    lit.value ? (props.plan.byTrait.get(lit.value)?.contributors ?? []) : null
-  );
-
-  /** The champion the item strip is about. */
-  const selected = ref<Selected | null>(null);
-  function select(i: number) {
-    if (!props.items) return;
-    const u = props.plan.units.at(i);
-    selected.value = !u || selected.value?.i === i ? null : { i, id: u.unit_id, hex: u.hex };
-  }
-  watch(
-    () => props.plan,
-    (plan, was) => {
-      if (plan.id !== was.id) selected.value = null;
-      else if (selected.value) selected.value = followSelected(plan.units, selected.value);
-    }
-  );
-  watch(
-    () => props.items,
-    (items) => {
-      if (!items) selected.value = null;
-    }
-  );
-
-  defineExpose({
-    /** Esc: lets go of the champion clicked; false when there is none. */
-    deselect(): boolean {
-      const had = !!selected.value;
-      selected.value = null;
-      return had;
-    },
+  const highlight = computed(() => {
+    const own = searched.value && props.plan.byTrait.get(searched.value);
+    if (props.light) return props.plan.byTrait.get(props.light)?.contributors ?? [];
+    return own ? own.contributors : null;
   });
+  const selected = computed(
+    () => new Set(props.terms.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
+  );
 </script>
 
 <template>
@@ -80,16 +64,28 @@
       :plan="plan"
       :boards="boards"
       :board="board"
+      :trying="comp?.name ?? null"
       :actions="actions"
       @snapshot="emit('snapshot')"
+      @keep="emit('keep')"
+      @back="close"
       @focus-search="emit('focusSearch')"
     />
-    <div class="board-row">
+    <CompPreview
+      v-if="comp"
+      :index="index"
+      :preview="preview"
+      :mine="plan.copies"
+      :style-at="styleAt"
+      @ask="(id) => emit('ask', id)"
+      @ask-trait="(id, count) => emit('askTrait', id, count)"
+    />
+    <div v-else class="board-row">
       <TraitColumn
         :tallies="plan.tallies"
-        :pinned="pinned"
-        @hover="(id) => (hovered = id)"
-        @pin="pin"
+        :pinned="searched"
+        @hover="(id) => emit('light', id)"
+        @pin="(id) => emit('askTrait', id, plan.byTrait.get(id)?.count ?? 0)"
       />
       <div class="board-col">
         <HexBoard
@@ -98,25 +94,16 @@
           :summons="plan.summons"
           :tallies="plan.tallies"
           :highlight="highlight"
-          :selected="items ? (selected?.i ?? null) : undefined"
+          :selected="selected"
           :done="done"
           @place="(i, hex) => edit({ kind: 'place', index: i, hex })"
           @swap="(a, b) => edit({ kind: 'swap', a, b })"
           @place-summon="(i, hex) => edit({ kind: 'place_summon', index: i, hex })"
           @remove="(i) => edit({ kind: 'remove', index: i })"
-          @select="select"
+          @select="(i) => emit('ask', plan.units[i].unit_id)"
           @resume="resume"
         />
         <BoardFooter :index="index" :plan="plan" @adjust="adjustEmblem" />
-        <ItemStrip
-          v-if="items"
-          :index="index"
-          :bridge="bridge"
-          :unit-id="selected?.id ?? null"
-          :has-units="!!plan.units.length"
-          :items="items"
-          @close="selected = null"
-        />
       </div>
     </div>
   </section>
@@ -135,15 +122,15 @@
     padding: 14px 24px 14px 18px;
   }
 
-  /* The plan's traits in a column beside the board (TraitColumn.vue), then the board. */
-  .board-row {
+  /* The traits in a column beside the board (TraitColumn.vue), then the board. */
+  .board-area :deep(.board-row) {
     flex: 1;
     display: flex;
     gap: 8px;
     min-height: 0;
   }
 
-  .board-col {
+  .board-area :deep(.board-col) {
     position: relative;
     flex: 1;
     display: flex;

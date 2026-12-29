@@ -323,7 +323,6 @@ export const explored = object({
   items: array(slam),
   traits: array(object({ trait_id: str, count: uint, average: nullable(num), boards: uint })),
 });
-export const gain = object({ average: nullable(num), boards: uint, without: nullable(num) });
 
 export const compView = object({
   board: array(object({ unit_id: str, item_ids: array(str), new: bool })),
@@ -418,7 +417,6 @@ export const typesMatch = [
   same<Out<typeof overviewPack>, S.OverviewPack>(true),
   same<Out<typeof statsOverview>, S.StatsOverview>(true),
   same<Out<typeof explored>, S.Explored>(true),
-  same<Out<typeof gain>, S.Gain>(true),
   same<Out<typeof compView>, S.CompView>(true),
   same<Out<typeof emblemSplit>, S.EmblemSplit>(true),
   same<Out<typeof outcome>, S.Outcome>(true),

@@ -1,13 +1,10 @@
-// `bun test`. A comp opened up in the Meta list: the emblem filter, the picks, and what Add makes.
+// `bun test`. A comp opened up: the emblem filter, the picks, and the question they ask.
 import { expect, test } from 'bun:test';
 import { effectScope, nextTick, ref } from 'vue';
-import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import pack from '../../crates/link/tests/fixtures/stats.json';
 import { pending, settled } from '../testing';
-import { CatalogIndex } from './catalog';
 import {
-  boardToAdd,
   compAsk,
   filterComps,
   NO_PICKS,
@@ -16,11 +13,8 @@ import {
   toggleSwap,
   useEmblemSplit,
 } from './comp';
-import { pickLineup } from './stats';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { AddList, CompView, EmblemSplit, StatsComp } from './statsTypes';
+import type { AddList, EmblemSplit, StatsComp } from './statsTypes';
 
-const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
 const comps = pack.comps as StatsComp[];
 
 test("the emblem filter shows each comp's numbers over the boards it keeps", () => {
@@ -56,35 +50,11 @@ test('a pick clicked again lets go, and changing who joins drops those after', (
   expect(toggleAdd(NO_PICKS, lists, 0, 'x').adds).toEqual([]);
 
   // Boards without an emblem can't be asked for one.
-  expect(compAsk(comps[0], [], 'without', held)).toMatchObject({
+  expect(compAsk('k', [], 'without', held)).toMatchObject({
     with_emblem: false,
     emblem: null,
   });
-  expect(compAsk(comps[0], [], 'any', held)).toMatchObject({ with_emblem: null, emblem: 'jazz' });
-});
-
-test("Add takes the board shown, its emblem's trait included", () => {
-  const emblem = index.emblems[0];
-  const view: CompView = {
-    board: [
-      { unit_id: 'DA_Kayle19', item_ids: ['DA_VoidStaff', emblem.item.id], new: false },
-      { unit_id: 'DA_Smeech19', item_ids: [], new: true },
-    ],
-    games: 1,
-    avg_place: 1,
-    emblems: [],
-    swaps: [],
-    adds: [],
-    components: [],
-  };
-  expect(boardToAdd(index, comps[0], view)).toEqual({
-    unit_ids: ['DA_Kayle19', 'DA_Smeech19'],
-    bonus_traits: [emblem.trait.id],
-  });
-  expect(boardToAdd(index, comps[0], null)).toEqual({
-    unit_ids: pickLineup(comps[0])!.unit_ids,
-    bonus_traits: [],
-  });
+  expect(compAsk('k', [], 'any', held)).toMatchObject({ with_emblem: null, emblem: 'jazz' });
 });
 
 test('the emblem split is for the boards here now, and none when it fails', async () => {

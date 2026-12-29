@@ -1,5 +1,6 @@
 <script setup lang="ts">
-  // The board's own bar: the open boards, and what acts on the one that's up.
+  // The board's own bar: the open boards, and what acts on the one that's up, or on the comp tried
+  // on it.
   import { computed } from 'vue';
   import BoardTabs from './BoardTabs.vue';
   import type { OpenBoard } from './boardTabs';
@@ -14,10 +15,16 @@
     boards: OpenBoard[];
     /** The board Snapshot would copy; null hides the button. */
     board: BoardSeen | null;
+    /** The comp tried on the board, by name. */
+    trying: string | null;
     actions: PlanActions;
   }>();
   const emit = defineEmits<{
     snapshot: [];
+    /** The comp tried becomes a board. */
+    keep: [];
+    /** Back from the comp tried to the boards. */
+    back: [];
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
@@ -27,8 +34,18 @@
 
 <template>
   <div class="board-head">
-    <BoardTabs :boards="boards" :actions="actions" @focus-search="emit('focusSearch')" />
-    <div class="board-tools">
+    <BoardTabs
+      :boards="boards"
+      :trying="trying"
+      :actions="actions"
+      @back="emit('back')"
+      @focus-search="emit('focusSearch')"
+    />
+    <div v-if="trying !== null" class="board-tools">
+      <button class="keep" @click="emit('keep')">Open in tab <kbd>↵</kbd></button>
+      <button class="back" @click="emit('back')">Back <kbd>Esc</kbd></button>
+    </div>
+    <div v-else class="board-tools">
       <button
         v-if="board"
         class="tool snapshot"
@@ -89,6 +106,45 @@
   .board-tools .tool {
     width: var(--ctl-lg);
     height: var(--ctl-lg);
+  }
+
+  .keep,
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--ctl-lg);
+    border-color: var(--gold-dark);
+    background: none;
+    color: var(--accent);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .back:hover {
+    color: var(--gold-bright);
+  }
+
+  .keep {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .keep:hover {
+    background: var(--gold-bright);
+  }
+
+  kbd {
+    padding: 0 5px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.08);
+    font-family: inherit;
+    font-size: var(--fs-caption);
+  }
+
+  .keep kbd {
+    background: rgba(0, 0, 0, 0.18);
   }
 
   .board-tools .snapshot {

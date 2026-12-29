@@ -111,3 +111,9 @@ export function tallyTraits(
       a.trait.name.localeCompare(b.trait.name)
   );
 }
+
+/** The traits one more champion takes to a breakpoint, and which. */
+export function nextSteps(tallies: readonly TraitTally[]): Map<string, number> {
+  const near = tallies.filter((t) => t.count > 0 && t.toNext === 1);
+  return new Map(near.map((t) => [t.trait.id, t.next!]));
+}

@@ -34,7 +34,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 - **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. They show for what the player opens. Nothing read off the screen picks them, except on the Collab badge.
 - **Plan strip.** A checklist of the champions the player planned, lit once they're on the player's own board or bench, with their stars. It can be turned off in Settings.
 - **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does.
-- **Explorer.** Averages finished ranked games with the champions, items and traits the player types or clicks. Nothing read off the screen fills it in.
+- **Search.** Averages finished ranked games with the champions, items and traits the player types or clicks. Nothing read off the screen fills it in. Its lists mark the champions already on the planner's board, and the traits one more would complete there. That board can be one the player copied from the game with Snapshot; the marks change no number and no order.
 
 In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments when reading them is on.
 

@@ -1,0 +1,110 @@
+// `bun test`. What the Items tab shows for a champion, for what it holds, and for components.
+import { describe, expect, test } from 'bun:test';
+import { shallowRef } from 'vue';
+import answers from '../../crates/link/tests/fixtures/explorer.json';
+import kept from '../../crates/link/tests/fixtures/stats_builds.json';
+import stats from '../../crates/link/tests/fixtures/stats.json';
+import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import { mountSetup, settled } from '../testing';
+import { CatalogIndex } from './catalog';
+import { useFinder } from './finder';
+import { useItemList } from './itemList';
+import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { Builds, Explored, OverviewPack } from './statsTypes';
+import { itemTerm, unitTerm } from './terms';
+
+const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const all = (kept as Builds[]).find((b) => !b.holding.length)!;
+const crafted = index.catalog.items.filter((i) => i.kind === 'completed').map((i) => i.id);
+const pack = { ...stats, items: crafted, explorer_boards: 'boards' } as unknown as OverviewPack;
+const slams = (answers as unknown as Explored[]).find((a) => a.slams.length)!;
+const unit = unitTerm(index, all.unit_id);
+
+function setup() {
+  const asked: string[][] = [];
+  const { finder, list } = mountSetup(() => {
+    const pk = shallowRef(pack);
+    const finder = useFinder({
+      index: shallowRef(index),
+      pack: pk,
+      bridge: { explore: async () => slams },
+    });
+    const list = useItemList({
+      index: () => index,
+      pack: pk,
+      finder,
+      bridge: {
+        statsBuilds: async (unit_id, holding) => {
+          asked.push(holding);
+          return { ...all, unit_id, holding };
+        },
+      },
+    });
+    return { finder, list };
+  }).result;
+  const held = () => finder.terms.value.slice(1).map((t) => t.id);
+  return { finder, list, asked, held };
+}
+
+describe('useItemList', () => {
+  test('with nothing searched, every craftable item and no numbers', () => {
+    const { list } = setup();
+    expect(list.items.value).toHaveLength(crafted.length);
+    expect(list.items.value.every((i) => i.delta === null)).toBe(true);
+    expect([list.builds.value, list.slams.value]).toEqual([[], []]);
+  });
+
+  test("a champion has the pack's builds, and its items best first", async () => {
+    const { finder, list } = setup();
+    finder.toggle(unit);
+    await settled();
+    expect(list.builds.value[0].rows).toHaveLength(all.builds.length);
+    const deltas = list.items.value.flatMap((i) => i.delta ?? []);
+    expect(deltas.length).toBeGreaterThan(0);
+    expect(deltas).toEqual([...deltas].sort((a, b) => a - b));
+    expect(list.items.value.at(-1)!.delta).toBeNull();
+  });
+
+  test('an item clicked is one it holds, up to three, and a right-click lets go', async () => {
+    const { finder, list, asked, held } = setup();
+    finder.toggle(unit);
+    const [a, b, c, d] = crafted;
+    for (const id of [a, a, b]) list.pick(id);
+    await settled();
+    expect(held()).toEqual([a, a, b]);
+    expect(list.held(a)).toBe(2);
+    expect(asked.at(-1)).toEqual([a, a, b]);
+    // A fourth takes the last one's place.
+    list.pick(c);
+    expect(held()).toEqual([a, a, c]);
+    list.letGo(a);
+    expect(held()).toEqual([a, c]);
+    list.letGo(d);
+    expect(held()).toEqual([a, c]);
+  });
+
+  test('with no champion, an item is searched for, and clicked again it is not', () => {
+    const { finder, list } = setup();
+    list.pick(crafted[0]);
+    expect(finder.terms.value).toEqual([itemTerm(index, crafted[0])]);
+    list.pick(crafted[0]);
+    expect(finder.terms.value).toEqual([]);
+  });
+
+  test('components show what they make, and who holds it', async () => {
+    const { finder, list } = setup();
+    const sword = index.catalog.items.find((i) => i.name === 'B.F. Sword')!;
+    finder.toggle(itemTerm(index, sword.id));
+    await settled();
+    const ids = slams.slams.map((s) => s.item_id).sort();
+    expect(list.slams.value.map((s) => s.id).sort()).toEqual(ids);
+    expect(list.slams.value.map((s) => s.holder)).toContain(slams.slams[0].holder);
+  });
+
+  test('a champion at another star is a question for the ranked boards', async () => {
+    const { finder, asked } = setup();
+    finder.toggle({ ...unit, star: 3 } as typeof unit);
+    await settled();
+    expect(asked).toEqual([]);
+  });
+});

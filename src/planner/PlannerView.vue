@@ -1,33 +1,29 @@
 <script setup lang="ts">
-  // The team planner (docs/planner.md): a browser on the left, the board on the right, and the
-  // Comps library and Explorer over both. Every change is an edit through `bridge`, and the screen
-  // renders the state Rust sends back. The search box keeps the keyboard (keys.ts).
+  // The team planner (docs/planner.md): one search over four tabs on the left, the boards on the
+  // right, where a ranked comp can be tried before it's opened. Every change is an edit through
+  // `bridge`, and the screen renders the state Rust sends back. The search box keeps the keyboard
+  // (keys.ts).
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import BoardArea from './BoardArea.vue';
-  import BoardExplorer from './BoardExplorer.vue';
   import { openBoards, tabBeside } from './boardTabs';
   import type { PlannerBridge } from './bridge';
-  import { boardToAdd, type CompBoard } from './comp';
-  import CompsLibrary from './CompsLibrary.vue';
+  import { useCompList, type ListedComp } from './compList';
   import DragGhost from './DragGhost.vue';
-  import { useExplorer } from './explorer';
-  import ExplorerBar from './ExplorerBar.vue';
-  import { keyAction, type KeyAction, type View } from './keys';
+  import { useFinder } from './finder';
+  import FinderBar from './FinderBar.vue';
+  import FinderPane from './FinderPane.vue';
+  import { keyAction, type KeyAction } from './keys';
   import { useToast } from './notices';
-  import { viewPlan } from './planView';
-  import PlannerBrowser from './PlannerBrowser.vue';
   import PlannerHeader from './PlannerHeader.vue';
-  import SearchBox from './SearchBox.vue';
-  import { statsLine, type Stats } from './stats';
-  import type { CompRow, StatsComp, Term } from './statsTypes';
-  import { boardOf } from './terms';
+  import { viewPlan } from './planView';
+  import { usePreview } from './preview';
+  import type { Stats } from './stats';
+  import { unitTerm } from './terms';
   import TipLayer from './TipLayer.vue';
   import { tips } from './tips';
   import Toast from './Toast.vue';
-  import { useBrowser } from './useBrowser';
   import { usePlanActions } from './usePlanActions';
   import { usePlanner } from './usePlanner';
-  import { useSearch } from './useSearch';
   import { preloadImages, useIcons } from '../art';
   import { useSubscriptions } from '../lifecycle';
 
@@ -55,8 +51,7 @@
     index.value && state.value ? viewPlan(index.value, state.value, text.value) : null
   );
   const boards = computed(() => (state.value ? openBoards(state.value) : []));
-  const { overview, pack } = props.stats;
-  const packComps = computed(() => pack.value?.comps ?? []);
+  const { pack } = props.stats;
 
   /** The game's colour for a trait at a count. */
   const styleAt = (id: string, count: number) => text.value?.styleAt(id, count) ?? null;
@@ -66,98 +61,98 @@
     if (idx) preloadImages(idx.units.map((u) => icons.unit(u.id, u.icon)));
   });
 
-  // The library and Explorer cover the planner and search on their own. Going back finds the
-  // planner as it was, unless it was to see another plan.
-  const view = ref<View>('board');
-  const browsing = computed(() => view.value !== 'board');
-  /** Kept while it's away, with its terms. */
-  const explorer = useExplorer({
+  const { bridge } = props;
+  const finder = useFinder({ index, bridge, pack });
+  const comps = useCompList({
     index,
-    bridge: props.bridge,
-    comps: packComps,
-    boards: () => pack.value?.explorer_boards ?? null,
-    active: computed(() => view.value === 'explorer' && !!pack.value),
-  });
-
-  const search = useSearch({
-    searcher: planner.searcher,
+    bridge,
+    pack,
     plans: computed(() => state.value?.saved ?? []),
-    activeId: computed(() => state.value?.active.id ?? ''),
-    comps: packComps,
-    add: actions.addUnit,
-    addBonus: (id) => actions.adjustEmblem(id, true),
-    openPlan,
-    addComp: addMetaComp,
-    read: (line) => (pack.value ? explorer.read(line) : null),
-    explore,
-    notify: (words) => toast(words, 'info'),
+    finder,
   });
-  const { query, bonusMode, pinned, pinnedTrait } = search;
-  const browser = useBrowser(index, props.stats, search);
+  const preview = usePreview({ index, bridge, pack, emblems: comps.emblems });
+  /** The trait the pointer is on, whose champions light up on the board. */
+  const light = ref<string | null>(null);
 
-  /** The library's own search. */
-  const filter = ref('');
-  /** Each screen's text. */
-  const texts = { board: query, comps: filter, explorer: explorer.text };
-  const searchText = computed({
-    get: () => texts[view.value].value,
-    set: (typed) => (texts[view.value].value = typed),
-  });
-  const placeholder = computed(() =>
-    view.value === 'comps'
-      ? 'Search comps, champions, or traits'
-      : 'Search units, items, comps, traits, cost, or @ emblem'
-  );
-  function show(next: View) {
+  /** Back from the comp tried to the plan; false when none is up. */
+  function leave(): boolean {
+    comps.mark(null);
+    return preview.close();
+  }
+  /** Tries a comp on the board; the one that's up again, goes back. */
+  function tryComp(comp: ListedComp) {
     tips.close();
-    view.value = next;
-    filter.value = explorer.text.value = '';
+    if (preview.comp.value?.id === comp.id) return void leave();
+    comps.mark(comp.id);
+    preview.show(comp);
+  }
+  // The plan changed, or another search began: that's what is to be seen.
+  watch(() => {
+    const { active } = state.value ?? {};
+    return (
+      active && [active.id, ...active.units.map((u) => u.unit_id), ...active.bonus_traits].join()
+    );
+  }, leave);
+  watch(finder.text, (typed) => typed && leave());
+  watch(pack, leave);
+
+  /** Opens the comp that's up as a board of its own, with what was picked. */
+  async function keepComp() {
+    const { name = '' } = preview.comp.value ?? {};
+    if (await actions.addComp({ name }, await preview.board())) leave();
     focusSearch();
   }
-  function explore(what: Term[] | string) {
-    show('explorer');
-    explorer.start(what);
+  async function openPlan(id: string) {
+    await actions.loadPlan(id);
+    leave();
   }
-  /** Shows the plan a change opened, once it has. The board keeps its focus: a field may be open. */
-  async function land(change: Promise<boolean>) {
-    const opened = await change;
-    if (opened && browsing.value) {
-      show('board');
-      browser.open('units');
-    }
-    return opened;
+
+  /** A champion clicked on the board: its items. */
+  function askUnit(id: string) {
+    if (index.value && pack.value) finder.only(unitTerm(index.value, id), 'items');
   }
-  function openPlan(id: string) {
-    void land(actions.loadPlan(id));
+  /** A trait clicked beside the board: its champions, or a champion's own trait, that champion. */
+  function askTrait(id: string, count: number) {
+    const [member] = index.value?.membersOf(id) ?? [];
+    const term = finder.traitTerm(id, count);
+    if (term) finder.only(term, 'champions');
+    else if (member) askUnit(member.id);
   }
-  async function addComp(comp: { name: string }, board: CompBoard | null) {
-    if (await land(actions.addComp(comp, board))) focusSearch();
-  }
-  function addMetaComp(comp: StatsComp) {
-    void addComp(comp, index.value && boardToAdd(index.value, comp, null));
-  }
-  function copyToPlanner(row: CompRow) {
-    void addComp(row, index.value && boardOf(index.value, row));
-  }
-  /** Ctrl+Enter in Explorer: what's lit goes on the board behind it, a comp as a plan. */
-  function addFound() {
-    const at = explorer.target.value;
+
+  /** The lit match on the board; one that doesn't go there is searched for. */
+  function enterHit(keeps: boolean) {
+    const { hit, undecided } = finder;
     const idx = index.value;
-    if (!at || !idx) return;
-    if ('comp' in at) return copyToPlanner(at.comp);
-    const { id } = at.term;
-    const emblemOf = idx.item(id)?.kind === 'emblem' ? idx.item(id)?.grants_trait : null;
-    if (at.term.kind === 'unit') actions.addUnit(id);
-    else if (emblemOf) actions.adjustEmblem(emblemOf, true);
-    else return toast('Only champions and emblems go on the board', 'info');
-    toast(`Added ${idx.nameOf(id)}`, 'ok');
-    explorer.text.value = '';
+    if (!hit.value || !idx) return;
+    if (!finder.addable(hit.value)) return finder.take(hit.value);
+    if (undecided.value) return toast(`Two ${undecided.value}s: ↓ to pick one`, 'info');
+    const { id } = hit.value.term;
+    const emblemOf = idx.item(id)?.grants_trait;
+    if (emblemOf) actions.adjustEmblem(emblemOf, true);
+    else actions.addUnit(id);
+    if (!keeps) finder.text.value = '';
   }
-  // Explorer's answers go with the pack they came from: it's gone, or another server's is loading.
-  watch(pack, (p) => {
-    if (view.value === 'explorer' && (!p || overview.value?.status.kind === 'loading'))
-      show('board');
-  });
+  function enter(keeps: boolean) {
+    const row = comps.marked.value;
+    if (row && 'board' in row) void openPlan(row.board.id);
+    else if (preview.comp.value) void keepComp();
+    else if (finder.hit.value) enterHit(keeps);
+    else if (finder.text.value.trim()) down();
+  }
+  /** ↑/↓ go through the matches, then on through the comps, trying each. */
+  function moveComps(step: 1 | -1) {
+    const row = comps.move(step);
+    preview.show(row && 'comp' in row ? row.comp : null);
+  }
+  const listed = () => finder.tab.value === 'comps';
+  function down() {
+    if (!comps.marked.value && finder.move(1)) return;
+    if (listed()) moveComps(1);
+  }
+  function up() {
+    if (listed() && comps.marked.value) moveComps(-1);
+    else finder.move(-1);
+  }
 
   /** The name suggested for a copy, while the search box asks for one. */
   const naming = ref<string | null>(null);
@@ -168,7 +163,7 @@
   }
   async function finishNaming(name: string | null) {
     naming.value = null;
-    if (name) await land(actions.saveAs(name));
+    if (name) await actions.saveAs(name);
     focusSearch();
   }
 
@@ -176,20 +171,15 @@
     const taken = actions.takeSnapshot();
     if (!taken) return;
     naming.value = null;
-    if (browsing.value) show('board');
+    leave();
     await taken;
     focusSearch();
   }
 
-  const searchBox = ref<InstanceType<typeof SearchBox | typeof ExplorerBar> | null>(null);
-  const area = ref<InstanceType<typeof BoardArea> | null>(null);
-  const library = ref<InstanceType<typeof CompsLibrary> | null>(null);
-
-  function focusSearch(selectAll = false) {
-    void nextTick(() => {
-      searchBox.value?.input?.focus();
-      if (selectAll) searchBox.value?.input?.select();
-    });
+  const searchBox = ref<InstanceType<typeof FinderBar> | null>(null);
+  watch(searchBox, () => focusSearch());
+  function focusSearch() {
+    void nextTick(() => searchBox.value?.input?.focus());
   }
   /** Whether `at` is a field other than the search: a plan's name, the Collab filter. */
   function isOtherField(at: Element | null): boolean {
@@ -203,69 +193,39 @@
     if (!(e.target as Element).closest('input, textarea')) e.preventDefault();
   }
 
-  /** What the arrows, Tab and Enter move through. */
-  const list = computed(() => {
-    if (view.value === 'explorer') return explorer;
-    return view.value === 'comps' ? library.value : search;
-  });
-  function toggle(to: View) {
-    if (state.value) show(view.value === to ? 'board' : to);
-  }
-  function back() {
-    if (view.value === 'explorer') {
-      if (!explorer.back()) show('board');
-    } else if (view.value === 'comps') {
-      if (filter.value) filter.value = '';
-      else show('board');
-    } else if (!search.back() && !area.value?.deselect() && !browser.closeStats()) {
-      void props.bridge.close();
-    }
-  }
-  function put(more: boolean) {
-    if (view.value === 'explorer') addFound();
-    else if (view.value === 'comps') library.value?.commit();
-    else if (more) search.addMore();
-    else search.add();
-  }
   function switchBoard(step: 1 | -1) {
-    if (state.value) void actions.loadPlan(tabBeside(state.value, step));
+    if (state.value) void openPlan(tabBeside(state.value, step));
+  }
+  async function newBoard() {
+    if (await actions.newPlan()) leave();
   }
   const keys: Record<KeyAction, () => void> = {
     nothing: () => undefined,
-    comps: () => toggle('comps'),
-    explorer: () => toggle('explorer'),
-    newBoard: () => void land(actions.newPlan()),
+    newBoard,
     nextBoard: () => switchBoard(1),
     previousBoard: () => switchBoard(-1),
     saveAs: askName,
     undo: actions.undo,
-    up: () => list.value?.move(-1),
-    down: () => list.value?.move(1),
-    nextList: () => list.value?.jump(1),
-    previousList: () => list.value?.jump(-1),
-    choose: () => list.value?.commit(),
-    chooseAll: () => {
-      if (view.value === 'board') search.commitAll();
-      else if (view.value === 'explorer') explorer.list();
-      else library.value?.commit();
+    up,
+    down,
+    previousTab: () => finder.step(-1),
+    nextTab: () => finder.step(1),
+    enter: () => enter(false),
+    enterMore: () => enter(true),
+    filter: () => finder.take(finder.hit.value),
+    erase: () => {
+      if (!finder.erase() && !leave()) actions.removeLast();
     },
-    add: () => put(false),
-    addMore: () => put(true),
-    shallower: () => explorer.flip(-1),
-    deeper: () => explorer.flip(1),
-    erase: () => (view.value === 'explorer' ? explorer.erase() : actions.removeLast()),
-    back,
+    back: () => {
+      if (!leave() && !finder.back()) void bridge.close();
+    },
   };
   function onKey(e: KeyboardEvent) {
     // Not the active element: a field that ends on this press is already gone.
     if (props.paused || isOtherField(e.target as Element)) return;
     searchBox.value?.input?.focus();
-    const action = keyAction(e, {
-      view: view.value,
-      typed: !!searchText.value,
-      lists: browsing.value || search.results.value.mode !== 'roster',
-      canExplore: !!pack.value,
-    });
+    const typed = !!finder.text.value;
+    const action = keyAction(e, { typed, matches: !!finder.hit.value });
     if (!action) return;
     e.preventDefault();
     keys[action]();
@@ -278,51 +238,36 @@
   const keep = useSubscriptions();
   onMounted(() => {
     window.addEventListener('keydown', onKey);
-    focusSearch(true);
-    // Each opening starts a fresh search: a query kept by clicks doesn't outlive the panel.
+    // Each opening starts on the board with nothing typed; what was searched for is still there.
     void keep(
-      props.bridge.onOpened(() => {
-        if (browsing.value) show('board');
-        query.value = '';
+      bridge.onOpened(() => {
+        leave();
+        finder.text.value = '';
         focusSearch();
       })
     );
-    void keep(props.bridge.onSnapshot(takeSnapshot));
+    void keep(bridge.onSnapshot(takeSnapshot));
   });
   onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="planner" :class="{ browsing }" @mousedown="keepFocus">
+  <div class="planner" @mousedown="keepFocus">
     <PlannerHeader
       :state="state"
-      :view="view"
-      :can-explore="!!pack"
       :marks-notice="marksNotice"
-      @show="show"
       @close="bridge.close()"
       @drag="emit('drag')"
       @reset-spot="emit('resetSpot')"
     >
-      <ExplorerBar
-        v-if="view === 'explorer' && index && naming === null"
+      <FinderBar
+        v-if="index"
         ref="searchBox"
         :index="index"
-        :explorer="explorer"
-        :style-at="styleAt"
-        @add="addFound"
-        @code="(code) => land(actions.importCode(code))"
-      />
-      <SearchBox
-        v-else
-        ref="searchBox"
-        v-model="searchText"
-        :placeholder="placeholder"
-        :emblems="!browsing && bonusMode"
-        :trait="browsing ? null : (pinnedTrait?.name ?? null)"
+        :finder="finder"
         :naming="naming"
-        @unpin="pinned = null"
-        @code="(code) => land(actions.importCode(code))"
+        :style-at="styleAt"
+        @code="actions.importCode"
         @named="finishNaming"
       />
       <template #actions><slot name="actions" /></template>
@@ -331,60 +276,38 @@
     <div v-if="loadError" class="load-error">Couldn't load the planner: {{ loadError }}</div>
 
     <template v-else-if="index && state && plan">
-      <KeepAlive>
-        <BoardExplorer
-          v-if="view === 'explorer'"
-          :index="index"
-          :explorer="explorer"
-          :source="pack && statsLine(pack, null, 0)"
-          :style-at="styleAt"
-          @copy="copyToPlanner"
-        />
-      </KeepAlive>
-      <!-- Kept while it's away: building its hundreds of icons took most of the time it took to
-           open. It starts over each time all the same. -->
-      <KeepAlive>
-        <CompsLibrary
-          v-if="view === 'comps'"
-          ref="library"
-          :index="index"
-          :bridge="bridge"
-          :plans="state.saved"
-          :active-id="plan.id"
-          :overview="overview"
-          :query="filter"
-          @load="openPlan"
-          @create="land(actions.newPlan())"
-          @add="addComp"
-          @rename="(id, name) => actions.edit({ kind: 'rename', plan_id: id, name })"
-          @remove="(id) => actions.edit({ kind: 'delete', plan_id: id })"
-          @focus-search="focusSearch()"
-        />
-      </KeepAlive>
-      <PlannerBrowser
+      <FinderPane
         :index="index"
         :plan="plan"
+        :finder="finder"
+        :comps="comps"
+        :previewed="preview.comp.value?.id ?? null"
         :collab="collab"
         :stats="stats"
-        :search="search"
-        :can-explore="!!pack"
-        :browser="browser"
         :actions="actions"
-        @add-comp="addMetaComp"
-        @focus-search="focusSearch()"
+        :bridge="bridge"
+        :style-at="styleAt"
+        @enter="enterHit(true)"
+        @open-plan="openPlan"
+        @preview="tryComp"
+        @light="(id) => (light = id)"
       />
       <BoardArea
-        ref="area"
         :index="index"
         :plan="plan"
         :boards="boards"
         :board="board"
         :done="done"
-        :items="pack?.items ?? null"
-        :browser="browser"
+        :preview="preview"
+        :terms="finder.terms.value"
+        :light="light"
         :actions="actions"
-        :bridge="bridge"
+        :style-at="styleAt"
         @snapshot="takeSnapshot"
+        @light="(id) => (light = id)"
+        @ask="askUnit"
+        @ask-trait="askTrait"
+        @keep="keepComp"
         @focus-search="focusSearch()"
       />
     </template>
@@ -423,11 +346,11 @@
     background: var(--surface);
     user-select: none;
     /* Laid out for 1127×728; the panel zooms it to the game's size (PanelView.vue). */
-    grid-template-columns: 382px minmax(0, 1fr);
+    grid-template-columns: 430px minmax(0, 1fr);
     grid-template-rows: var(--head-h) minmax(0, 1fr);
     grid-template-areas:
       'head head'
-      'browser board';
+      'finder board';
     font-size: var(--fs-body);
     /* The game's window frame: a thin dark edge round a solid band of gold, square-cornered.
        The gold is drawn over the content's edge (::after), so no region's background can
@@ -443,12 +366,6 @@
     z-index: 40;
     border: 3px solid var(--gold-dark);
     pointer-events: none;
-  }
-
-  /* Keep the board mounted and sized so Back preserves its item strip and scroll position. */
-  .browsing .browser,
-  .browsing .board-area {
-    visibility: hidden;
   }
 
   .loading,

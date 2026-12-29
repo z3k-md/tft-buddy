@@ -1,7 +1,7 @@
 // The stats pack on screen (src-tauri/src/stats.rs): the overview Rust sends, kept current by its
-// `stats` event, and the small rules the Comps library, the item strip and the emblem view share.
-// Placements are final boards; a delta below 0 placed better. Nothing here is keyed to a match:
-// the panel shows it for the champions and emblems the player picks (docs/compliance.md).
+// `stats` event, and the small rules its lists share. Placements are final boards; a delta below 0
+// placed better. Nothing here is keyed to a match: the panel shows it for what the player picks
+// (docs/compliance.md).
 import {
   computed,
   onActivated,
@@ -20,36 +20,16 @@ import type {
   BuildRow,
   Builds,
   StatsComp,
-  StatsEmblem,
   StatsLineup,
   StatsOverview,
 } from './statsTypes';
 import type { PlanSummary } from './types';
 import { useSubscriptions } from '../lifecycle';
 
-/** The spread of placements in a lobby (1 to 8, one each), as Rust's ranking uses it. */
-const PLACEMENT_SD = 2.291287847;
 /** Rows on fewer boards than this aren't shown (Rust's MIN_COPIES). */
 const MIN = 25;
 /** Rows on fewer boards than this are shown dimmed after the rest (Rust's THIN_COPIES). */
 export const THIN = 100;
-
-/** The noise on an average over `n` placements. */
-const noise = (n: number) => PLACEMENT_SD / Math.sqrt(Math.max(1, n));
-
-/** Best first by delta plus its noise, so a big delta on few boards doesn't top a solid one. */
-function byConfidence<T extends { delta: number; count: number }>(rows: readonly T[]): T[] {
-  return [...rows].sort((a, b) => a.delta + noise(a.count) - (b.delta + noise(b.count)));
-}
-
-/** Solid rows by confidence, then thin ones, as Rust ranks builds; rows under MIN are dropped. */
-export function rankRows<T extends { delta: number; count: number }>(rows: readonly T[]): T[] {
-  const kept = rows.filter((r) => r.count >= MIN);
-  return [
-    ...byConfidence(kept.filter((r) => r.count >= THIN)),
-    ...byConfidence(kept.filter((r) => r.count < THIN)),
-  ];
-}
 
 /** The build a champion does best with: the first of its ranked ones, unless even that one is on
  * too few boards to say. */
@@ -141,20 +121,17 @@ export function pickLineup(comp: StatsComp): StatsLineup | null {
   return late.reduce((best, l) => (l.count > best.count ? l : best));
 }
 
-/** A board's units with their catalog entries, by cost then name; ones the set lacks go last. */
-export function lineupUnits(
+/** A board's champions as a comp lists them: its carries, then the dearest first. Ones the set
+ * lacks go last. */
+export function byCarries(
   index: CatalogIndex,
   unitIds: readonly string[],
   carries: readonly string[]
-) {
-  const carrying = new Set(carries);
-  return unitIds
-    .map((id) => ({ id, unit: index.unit(id), carry: carrying.has(id) }))
-    .sort((a, b) =>
-      a.unit && b.unit
-        ? byCostThenName(a.unit, b.unit)
-        : Number(!a.unit) - Number(!b.unit) || a.id.localeCompare(b.id)
-    );
+): string[] {
+  const units = unitIds.flatMap((id) => index.unit(id) ?? []);
+  const dearest = units.sort((a, b) => byCostThenName(b, a)).map((u) => u.id);
+  const first = carries.filter((id) => unitIds.includes(id));
+  return [...new Set([...first, ...dearest, ...unitIds])];
 }
 
 /** Whether every word of `query` is in the comp's name, a champion's or a trait's, ignoring case and
@@ -193,13 +170,17 @@ export function findComps(
   return comps.filter((c) => c.lineups.length && compMatches(c, query, index));
 }
 
-/** What the Meta list sorts by; each opens with its best (or most) first. */
+/** What the ranked comps sort by, the best (or most) first. */
 export type CompSort = 'avg_place' | 'top4_rate' | 'win_rate' | 'count';
 
-/** The comps by one of their numbers; `flip` puts the worst first. */
-export function sortComps(comps: readonly StatsComp[], by: CompSort, flip: boolean): StatsComp[] {
-  const sign = (by === 'avg_place') === flip ? -1 : 1;
-  return [...comps].sort((a, b) => sign * (a[by] - b[by]));
+/** The comps by one of their numbers; those without it go last. */
+export function sortComps<T extends Record<CompSort, number | null>>(
+  comps: readonly T[],
+  by: CompSort
+): T[] {
+  const sign = by === 'avg_place' ? 1 : -1;
+  const value = (c: T) => (c[by] === null ? Infinity : sign * c[by]);
+  return [...comps].sort((a, b) => value(a) - value(b));
 }
 
 /** What an average player gets, and how far off it one shade is. */
@@ -212,8 +193,8 @@ const PAR = {
 };
 const GRADES = ['worst', 'worse', 'par', 'better', 'best'] as const;
 
-/** A colour class for one of a comp's numbers, or a change in one, from red through yellow (an average player's) to
- * green. */
+/** A colour class for one of a comp's numbers, or a change in one, from red through yellow (an
+ * average player's) to green. */
 export function grade(by: keyof typeof PAR, value: number): (typeof GRADES)[number] {
   const { par, shade } = PAR[by];
   const off = (value - par) / shade;
@@ -236,9 +217,5 @@ export function useStats(bridge: PlannerBridge) {
     void load();
   });
   const pack = computed(() => overview.value?.pack ?? null);
-  const comps = computed(() => new Map((pack.value?.comps ?? []).map((c) => [c.key, c])));
-  const emblems = computed(
-    () => new Map<string, StatsEmblem>((pack.value?.emblems ?? []).map((e) => [e.item_id, e]))
-  );
-  return { overview, pack, comps, emblems };
+  return { overview, pack };
 }

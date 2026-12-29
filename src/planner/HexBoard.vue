@@ -7,8 +7,8 @@
   // as Rock does: it can be dragged to a free hex, nothing more. An instrument (Beach Pop's
   // Maracas and Pan Flute) stands in a sea-blue frame and tints the hexes it empowers, and the
   // allies standing there get a sea-blue ring. Every change goes out as an event: the plan only
-  // changes when Rust's new state comes back. A click (a press that doesn't drag) selects a unit,
-  // with a gold ring, when the planner asks for it (`selected`).
+  // changes when Rust's new state comes back. A click (a press that doesn't drag) selects a unit.
+  // A ranked comp tried on the board stands on it `fixed`, with the items its champions hold.
   // Units carry no star level: a plan picks champions. One the player ticked off in the shop wears
   // a tick at its foot until the match ends; a click on it has the shop mark the champion again.
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -26,6 +26,7 @@
     type Geometry,
   } from './board';
   import { costVar, type CatalogIndex } from './catalog';
+  import Face from './Face.vue';
   import type { Hex, PlanSummon, PlanUnit } from './types';
   import Lock from './Lock.vue';
   import { BOARD_COLS, BOARD_ROWS } from './types';
@@ -43,10 +44,16 @@
     highlight: number[] | null;
     /** The plan's trait tallies: a summon wears its trait's tier. */
     tallies: TraitTally[];
-    /** The selected unit's plan index (the item strip's); undefined when nothing selects. */
-    selected?: number | null;
+    /** The champions ringed in gold. */
+    selected: ReadonlySet<string>;
     /** The unit ids ticked off this match: the shop has stopped marking them. */
     done?: ReadonlySet<string>;
+    /** Who holds what. */
+    items?: ReadonlyMap<string, readonly string[]>;
+    /** The champions the player's own board has: each wears a tick. */
+    owned?: ReadonlyMap<string, unknown>;
+    /** Nothing moves, comes or goes. */
+    fixed?: boolean;
   }>();
 
   /** The largest hex width, and the gap between hexes, px. */
@@ -271,7 +278,7 @@
 
   function onPointerMove(e: PointerEvent) {
     const d = drag.value;
-    if (!d || e.pointerId !== d.pointerId) return;
+    if (!d || e.pointerId !== d.pointerId || props.fixed) return;
     const dx = (e.clientX - d.startX) / d.zoom;
     const dy = (e.clientY - d.startY) / d.zoom;
     if (!d.moved && Math.hypot(dx, dy) * d.zoom < DRAG_THRESHOLD) return;
@@ -353,7 +360,7 @@
     },
     () => {
       const r = rosterDrag.state.value;
-      if (!r?.moved || !boardEl.value) return;
+      if (!r?.moved || !boardEl.value || props.fixed) return;
       const box = clientRect(boardEl.value);
       rosterDrag.aim(aimRosterDrop(props.units, g.value, r, box, r.zoom));
     }
@@ -378,7 +385,7 @@
 
   function onContext(e: MouseEvent, i: number) {
     e.preventDefault();
-    emit('remove', i);
+    if (!props.fixed) emit('remove', i);
   }
 </script>
 
@@ -386,7 +393,7 @@
   <div
     ref="wrap"
     class="board-wrap"
-    :class="{ dragging: drag?.moved || !!rosterAim, small: g.w < 64, tiny: g.w < 50 }"
+    :class="{ dragging: drag?.moved || !!rosterAim, small: g.w < 64, tiny: g.w < 50, fixed }"
     :style="{ '--hex-w': `${g.w}px`, '--hex-h': `${g.h}px` }"
   >
     <div ref="boardEl" class="board" :style="{ width: `${g.width}px`, height: `${g.height}px` }">
@@ -408,7 +415,7 @@
           empowered: !lifted(k.key) && empowered(k),
           lifted: lifted(k.key),
           bumped: rosterAim?.bumps.includes(k.i),
-          selected: selected === k.i,
+          selected: selected.has(k.u.unit_id),
         }"
         :style="unitStyle(k)"
         @pointerenter="unitEnter(k.u.unit_id, $event)"
@@ -437,6 +444,18 @@
           </div>
         </div>
         <span v-if="index.unlockable.has(k.u.unit_id)" class="lock-badge"><Lock /></span>
+        <span v-if="owned?.has(k.u.unit_id)" class="owned-badge" title="On your board"
+          ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg
+        ></span>
+        <span v-if="items?.get(k.u.unit_id)?.length" class="holds">
+          <Face
+            v-for="(id, n) in items.get(k.u.unit_id)"
+            :id="id"
+            :key="n"
+            :index="index"
+            @pointerdown.stop
+          />
+        </span>
         <button
           v-if="done?.has(k.u.unit_id)"
           class="done-badge"
@@ -676,6 +695,52 @@
   .done-badge svg {
     width: 10px;
     height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .fixed .unit {
+    cursor: pointer;
+  }
+
+  /* What it holds, over the hex's bottom tip. */
+  .holds {
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    z-index: 2;
+    display: flex;
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+
+  .holds .face {
+    width: 21px;
+    height: 21px;
+    border: 1px solid #050a10;
+  }
+
+  .owned-badge {
+    position: absolute;
+    left: 50%;
+    top: -6px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--picked);
+    color: var(--picked-ink);
+    transform: translateX(-50%);
+  }
+
+  .owned-badge svg {
+    width: 13px;
+    height: 13px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2.8;

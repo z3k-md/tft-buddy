@@ -55,7 +55,7 @@ fn safe_part(part: &str) -> bool {
 }
 
 /// Every unit, trait, emblem, component and completed item icon URL in the pack, each once. Other
-/// items' icons (radiants, artifacts) load on demand in Explorer.
+/// items' icons (radiants, artifacts) load when a search shows them.
 fn icon_urls(pack: &SetPack) -> Vec<&str> {
     use ItemCategory::{Completed, Component, Emblem};
     let units = pack.units.iter().map(|u| &u.icon);
@@ -71,8 +71,7 @@ fn icon_urls(pack: &SetPack) -> Vec<&str> {
     urls
 }
 
-/// The pack's items of one category. The planner's Emblems tab shows the emblems' art, and its
-/// item strip the completed items'.
+/// The pack's items of one category. The planner's Items tab shows the art of three.
 fn items(pack: &SetPack, category: ItemCategory) -> impl Iterator<Item = &SetPackItem> {
     pack.items.iter().filter(move |i| i.category == category)
 }

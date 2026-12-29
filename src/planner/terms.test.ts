@@ -1,12 +1,10 @@
-// `bun test`. What the terms in Explorer's bar do to one another, and what a comp makes on a board.
+// `bun test`. What the terms searched for do to one another.
 import { expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { CompRow, Term } from './statsTypes';
+import type { Term } from './statsTypes';
 import {
-  activeTraits,
-  boardOf,
   itemTerm,
   less,
   MAX_TERMS,
@@ -64,27 +62,4 @@ test('a count is the breakpoint it reaches, or the first', () => {
 test('a delta is what the two averages shown differ by', () => {
   expect(less(4.19, 4.25)).toBe(-0.06);
   expect(less(null, 4.25)).toBeNull();
-});
-
-test('a comp copies to the planner with its emblems, and shows the depths it was found by', () => {
-  const emblem = index.emblems.find((e) => e.trait.name === 'Slayer')!;
-  const id = (name: string) => unit(name).id;
-  const row: CompRow = {
-    key: 'k',
-    name: 'Comp',
-    average: 4,
-    boards: 100,
-    level: 8,
-    reroll: null,
-    depth: { trait_id: traitId('Pentakill'), count: 5 },
-    carriers: [{ unit_id: id('Kayle'), item_ids: [emblem.item.id] }],
-    unit_ids: [id('Olaf'), id('Yorick')],
-  };
-  expect(boardOf(index, row)).toEqual({
-    unit_ids: [id('Kayle'), id('Olaf'), id('Yorick')],
-    bonus_traits: [emblem.trait.id],
-  });
-  const on = activeTraits(index, row, [trait(2, 'Slayer')], () => null);
-  const counts = Object.fromEntries(on.map((t) => [t.name, t.count]));
-  expect(counts).toMatchObject({ Pentakill: 5, Slayer: 2 });
 });

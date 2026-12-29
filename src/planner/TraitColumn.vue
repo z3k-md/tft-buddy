@@ -3,7 +3,7 @@
   // colour with the trait's icon, then the count over the next breakpoint ("4/6"). Every trait the
   // plan has: active first, then those one unit short, then the rest. What doesn't fit scrolls,
   // with no scrollbar and a fade at the bottom while there's more. Hovering one lights its units
-  // on the board and opens its tooltip; a click pins it (the champion list then shows its units).
+  // on the board and opens its tooltip; a click searches for it.
   import { ref, watch } from 'vue';
   import TraitIcon from './TraitIcon.vue';
   import { styleVar, type TraitTally } from './tally';

@@ -12,7 +12,6 @@ import type {
   EmblemSplit,
   StatsOverview,
   Explored,
-  Gain,
   Term,
 } from './statsTypes';
 import type {
@@ -73,8 +72,6 @@ export interface PlannerBridge {
   arrange(teams: string[][]): Promise<(Hex | null)[][]>;
   /** Everything about the ranked boards with all the player typed. */
   explore(terms: Term[]): Promise<Explored>;
-  /** What each of `candidates` would do to `terms`; null for one the boards don't have. */
-  gains(terms: Term[], candidates: Term[]): Promise<(Gain | null)[]>;
   /** A comp's board with the player's picks, and what else changes it. */
   openComp(ask: CompAsk): Promise<CompView>;
   /** Every comp's numbers with an emblem on the board and without. */
@@ -128,8 +125,6 @@ export function tauriBridge(): PlannerBridge {
     stats: () => invoke<StatsOverview>(STATS_COMMANDS.overview),
     arrange: (teams) => invoke<(Hex | null)[][]>(COMMANDS.arrange, { teams }),
     explore: (terms) => invoke<Explored>(STATS_COMMANDS.explore, { terms }),
-    gains: (terms, candidates) =>
-      invoke<(Gain | null)[]>(STATS_COMMANDS.gains, { terms, candidates }),
     openComp: (ask) => invoke<CompView>(STATS_COMMANDS.openComp, { ask }),
     emblemSplit: () => invoke<EmblemSplit[]>(STATS_COMMANDS.emblemSplit),
     statsBuilds: (unit_id, holding) =>

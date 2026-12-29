@@ -1,24 +1,22 @@
 // `bun test`. The stats types in statsTypes.ts against what Rust sends (the comps and emblems of a real
 // pack, crates/link/tests/fixtures/stats.json, and the builds Rust ranks from it, stats_builds.json,
-// kept current by crates/link/tests/stats.rs; the overview, src-tauri/src/stats.rs; and Explorer's
-// answers, kept current by crates/link/tests/boards.rs), and the rules stats.ts shares between
+// kept current by crates/link/tests/stats.rs; the overview, src-tauri/src/stats.rs; and the
+// answers from the ranked boards, kept current by crates/link/tests/boards.rs), and the rules stats.ts shares between
 // the screens.
 import { expect, test } from 'bun:test';
 import pack from '../../crates/link/tests/fixtures/stats.json';
 import compViews from '../../crates/link/tests/fixtures/comp_views.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import answers from '../../crates/link/tests/fixtures/explorer.json';
-import gains from '../../crates/link/tests/fixtures/explorer_gains.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
 import overviews from '../../src-tauri/tests/fixtures/stats_overviews.json';
-import { array, nullable } from '../check';
+import { array } from '../check';
 import { mountSetup, pending, settled } from '../testing';
 import {
   builds,
   compView,
   emblemSplit,
   explored,
-  gain,
   statsComp,
   statsEmblem,
   statsOverview,
@@ -28,15 +26,14 @@ import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import {
   ago,
+  byCarries,
   compMatches,
   fmtDelta,
   fmtShare,
   grade,
-  lineupUnits,
   lobbyLabel,
   pickLineup,
   preferredBuild,
-  rankRows,
   sortComps,
   statsLine,
   useStats,
@@ -55,9 +52,8 @@ test('the overviews Rust sends match statsTypes.ts', () => {
   array(statsOverview)(overviews, 'stats_overviews.json');
 });
 
-test("Explorer's answers match statsTypes.ts", () => {
+test("the ranked boards' answers match statsTypes.ts", () => {
   array(explored)(answers, 'explorer.json');
-  array(nullable(gain))(gains, 'explorer_gains.json');
   array(compView)(compViews, 'comp_views.json');
   array(emblemSplit)(split, 'emblem_split.json');
 });
@@ -75,7 +71,7 @@ test("Rust's ranked builds match statsTypes.ts", () => {
   }
 });
 
-test("the preferred items are the item strip's first build, if enough boards had it", () => {
+test("the preferred items are the pack's first build, if enough boards had it", () => {
   const all = (kept as Builds[]).find((b) => !b.holding.length)!;
   expect(preferredBuild(all)).toBe(all.builds[0]);
   const few = { ...all, builds: [{ ...all.builds[0], count: 24, thin: true }] };
@@ -110,39 +106,29 @@ test('the lobby and the age read as a player says them', () => {
   expect(line).toBe('Patch 19.2 · NA · Emerald+ · 215,224 boards');
 });
 
-test('a comp opens on its most played late board, and any level can be asked for', () => {
+test('a comp opens on its most played late board', () => {
   // Kayle's level 8 board is played more than its 9 or 10.
   expect(pickLineup(kayle)?.level).toBe(8);
   const early = { ...kayle, lineups: kayle.lineups.map((l) => ({ ...l, level: l.level - 3 })) };
   expect(pickLineup(early)?.level).toBe(7);
 });
 
-test('a board lists its units by cost then name, however the pack orders them', () => {
+test('a board lists its carries, then the dearest, however the pack orders them', () => {
   const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
   // Jinx and Kayle cost 4, Swain 3 and Olaf 1; one the set doesn't have goes last.
   const board = ['DA_Kayle19', 'DA_Jinx19', 'DA_Olaf19', 'gone', 'DA_Swain19'];
-  const units = lineupUnits(index, board, ['DA_Jinx19', 'DA_Swain19', 'not-on-the-board']);
-  expect(units.map((u) => [u.id, u.carry])).toEqual([
-    ['DA_Olaf19', false],
-    ['DA_Swain19', true],
-    ['DA_Jinx19', true],
-    ['DA_Kayle19', false],
-    ['gone', false],
-  ]);
-  const reversed = lineupUnits(index, [...board].reverse(), []);
-  expect(reversed.map((u) => u.id)).toEqual(units.map((u) => u.id));
+  const listed = ['DA_Swain19', 'DA_Kayle19', 'DA_Jinx19', 'DA_Olaf19', 'gone'];
+  for (const ids of [board, [...board].reverse()])
+    expect(byCarries(index, ids, ['DA_Swain19', 'not-on-the-board'])).toEqual(listed);
 });
 
-test('the Meta list sorts by each number, best first until flipped', () => {
-  const order = (...args: [Parameters<typeof sortComps>[1], boolean]) =>
-    sortComps(comps, ...args).map((c) => c[args[0]]);
+test('the ranked comps sort by each number, best first, and those without it last', () => {
   const up = (ns: number[]) => ns.every((n, i) => !i || ns[i - 1] <= n);
-  expect(up(order('avg_place', false))).toBe(true);
-  expect(up(order('avg_place', true).reverse())).toBe(true);
-  for (const by of ['top4_rate', 'win_rate', 'count'] as const) {
-    expect(up(order(by, false).reverse())).toBe(true);
-    expect(up(order(by, true))).toBe(true);
-  }
+  expect(up(sortComps(comps, 'avg_place').map((c) => c.avg_place))).toBe(true);
+  for (const by of ['top4_rate', 'win_rate', 'count'] as const)
+    expect(up(sortComps(comps, by).map((c) => -c[by]))).toBe(true);
+  const unknown = { ...comps[0], win_rate: null };
+  expect(sortComps([unknown, ...comps.slice(1)], 'win_rate').at(-1)).toBe(unknown);
 });
 
 test("a comp's numbers are graded around an average player's", () => {
@@ -152,7 +138,7 @@ test("a comp's numbers are graded around an average player's", () => {
   expect([0.17, 0.125, 0.09].map((n) => grade('win_rate', n))).toEqual(['best', 'par', 'worst']);
 });
 
-test('the Meta search finds a comp by its name, a champion or a trait', () => {
+test('the search finds a comp by its name, a champion or a trait', () => {
   const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
   expect(compMatches(kayle, 'swiftstriker', index)).toBe(true);
   expect(compMatches(kayle, 'kayle yorick', index)).toBe(true);
@@ -196,18 +182,6 @@ test('comps are found by nicknames and without punctuation, as champions are', (
   expect(compMatches(plan('Trickshot Flex', 'Kayle'), 'tf', index)).toBe(false);
 });
 
-test('rows rank on delta plus noise: tiny ones dropped, thin ones after the solid ones', () => {
-  const rows = rankRows([
-    { key: 'tiny', count: 3, delta: -2 },
-    { key: 'thin', count: 25, delta: -1 },
-    // A bigger delta, but on few enough boards that it may be luck.
-    { key: 'few', count: 100, delta: -0.45 },
-    { key: 'solid', count: 3000, delta: -0.4 },
-    { key: 'worse', count: 800, delta: 0.1 },
-  ]);
-  expect(rows.map((r) => r.key)).toEqual(['solid', 'few', 'worse', 'thin']);
-});
-
 test('the overview is asked for again on each event, and an older answer never replaces a newer one', async () => {
   const asked: ReturnType<typeof pending<StatsOverview>>[] = [];
   let changed = () => {};
@@ -221,7 +195,7 @@ test('the overview is asked for again on each event, and an older answer never r
       return () => undefined;
     },
   } as unknown as PlannerBridge;
-  const { overview, comps } = mountSetup(() => useStats(bridge)).result;
+  const { overview, pack } = mountSetup(() => useStats(bridge)).result;
   await settled();
   changed();
   expect(asked).toHaveLength(2);
@@ -231,7 +205,7 @@ test('the overview is asked for again on each event, and an older answer never r
   asked[0].resolve({ status: { kind: 'loading' }, fetched_ms: null, pack: null });
   await settled();
   expect(overview.value).toBe(ready);
-  expect([...comps.value.keys()]).toEqual(ready.pack!.comps.map((c) => c.key));
+  expect(pack.value).toBe(ready.pack);
   // One that fails leaves what was there.
   changed();
   asked[2].reject('no backend');

@@ -2,12 +2,12 @@
   // The open hover tooltip (tips.ts), drawn beside its anchor inside the planner.
   //
   // A trait's: the game's description and tiers, the reached ones lit, then every champion with
-  // the trait, those in the plan in colour. Opened from an emblem, it starts with its recipe. Unlike the game's, the champions are buttons: a click
-  // adds one to the plan, a right-click takes one off, and hovering one shows a small card with
-  // its name and every trait it has. A champion's: name, role, traits, for
-  // a champion the game unlocks the level and condition, and on the board and in the roster the finished items it
-  // does best with (the stats pack; the item strip's first build). Without the game text (none bundled
-  // for the set) both still show names, traits and tiers.
+  // the trait, those in the plan in colour. Opened from an emblem, it starts with its recipe. Unlike
+  // the game's, the champions are buttons: a click adds one to the plan, a right-click takes one
+  // off, and hovering one shows a small card with its name and every trait it has. A champion's:
+  // name, role, traits, for a champion the game unlocks the level and condition, and on the board
+  // and in the roster the finished items it does best with (its first build in the stats pack).
+  // Without the game text (none bundled for the set) both still show names, traits and tiers.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import Art from './Art.vue';
   import type { PlannerBridge } from './bridge';

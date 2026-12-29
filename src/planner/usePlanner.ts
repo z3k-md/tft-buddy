@@ -1,8 +1,8 @@
-// The planner's live data for one screen: the catalog (indexed, with its searcher, and with this
-// game's Collab group once it is known), the latest PlanState, the Collab status, and `send`,
+// The planner's live data for one screen: the catalog (indexed, with this game's Collab group once
+// it is known), the latest PlanState, the Collab status, and `send`,
 // which puts an edit through the bridge with the revision last rendered.
 // Edits run one at a time, in order, so fast typing (`jin↵ lux↵`) never races a revision.
-import { computed, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 import { errorText } from '../errors';
 import { useSubscriptions } from '../lifecycle';
 import type { PlannerBridge } from './bridge';
@@ -11,7 +11,6 @@ import { CatalogIndex } from './catalog';
 import { withCollab } from './collab';
 import { GameText, withLiveBreakpoints } from './gamedata';
 import { latest } from './latest';
-import { Searcher } from './search';
 import type {
   BoardSeen,
   Catalog,
@@ -56,7 +55,6 @@ export type Planner = ReturnType<typeof usePlanner>;
 
 export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => void) {
   const index = shallowRef<CatalogIndex | null>(null);
-  const searcher = computed(() => index.value && new Searcher(index.value));
   const state = shallowRef<PlanState | null>(null);
   const loadError = shallowRef<string | null>(null);
   /** The game's tooltip text; null until it loads, or when there is none. */
@@ -208,7 +206,6 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
 
   return {
     index,
-    searcher,
     state,
     loadError,
     text,

@@ -152,7 +152,8 @@ fn builds_compare_with_the_champions_other_builds() {
     assert_eq!((best.boards, worst.boards), (2000, 2000));
     // What both have has nothing to do with it.
     let items: Vec<_> = builds.items.iter().map(|i| i.item_id.as_str()).collect();
-    assert_eq!(items, ["slayer"]);
+    assert_eq!(items.first(), Some(&"slayer"));
+    assert_eq!(items.last(), Some(&"whisper"));
 }
 
 #[test]
@@ -240,33 +241,6 @@ fn a_rare_mix_shows_the_comps_without_a_term() {
         .map(|g| (&g.without[..], &g.rows[0].name[..]))
         .collect();
     assert_eq!(groups, [(&[1][..], "Rock carry"), (&[0], "Jazz tank")]);
-}
-
-#[test]
-fn a_suggestions_number_is_the_one_it_leads_to() {
-    let mut b = Sample::default();
-    rock(&mut b, 200, TOP, &[("carry", FULL), ("cheap", &[])]);
-    rock(
-        &mut b,
-        300,
-        ALL,
-        &[("carry", OTHER), ("cheap", &[]), ("bass", &[])],
-    );
-    rock(&mut b, 100, BOTTOM, &[("carry", &[]), ("baron", &[])]);
-    let b = b.boards();
-    let on = [unit("carry", 2)];
-    let could = [item("slayer"), step("Rock", 3), unit("cheap", 2)];
-    let gains = b.gains(&on, &could).unwrap();
-    for (term, gain) in could.iter().zip(gains) {
-        let gain = gain.unwrap();
-        let with = b.explore(&[on[0].clone(), term.clone()]).unwrap();
-        assert_eq!((gain.average, gain.boards), (with.average, with.boards));
-        assert_eq!(gain.without, b.explore(&on).unwrap().average);
-    }
-    // A breakpoint takes the place of its trait's other one.
-    let swap = b.gains(&[on[0].clone(), step("Rock", 2)], &could[1..2]);
-    assert_eq!(swap.unwrap()[0].as_ref().unwrap().boards, 300);
-    assert_eq!(b.gains(&on, &[unit("gone", 2)]), Ok(vec![None]));
 }
 
 #[test]

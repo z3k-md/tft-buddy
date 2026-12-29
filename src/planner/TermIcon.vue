@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // The picture of a term in Explorer's bar.
+  // The picture of a term in the search box.
   import type { CatalogIndex } from './catalog';
   import Face from './Face.vue';
   import type { Term } from './statsTypes';

@@ -8,15 +8,13 @@ export const STATS_COMMANDS = {
   builds: 'stats_builds',
   /** ({ terms }) => Explored; refused with text while the boards aren't here. */
   explore: 'stats_explore',
-  /** ({ terms, candidates }) => (Gain | null)[]; refused as `explore` is. */
-  gains: 'stats_gains',
   /** ({ ask }) => CompView; refused as `explore` is. */
   openComp: 'stats_open_comp',
   /** () => EmblemSplit[]; refused as `explore` is. */
   emblemSplit: 'stats_emblem_split',
 } as const;
 
-/** One thing typed into Explorer (crates/link/src/boards/explorer). */
+/** One thing searched for (crates/link/src/boards/explorer). */
 export type Term =
   /** At this star or better. */
   | { kind: 'unit'; id: string; star: number }
@@ -36,7 +34,7 @@ export interface Explored {
   depths: TraitDepths[];
   /** What the components make. */
   slams: Slam[];
-  /** Who holds the items typed. */
+  /** Who holds the items typed, when no champion was. */
   held: { item_id: string; holders: ItemHolder[] }[];
   /** Who carries with the traits typed, most often first. */
   carries: ItemHolder[];
@@ -67,7 +65,7 @@ export interface ItemHolder {
   unit_id: string;
   average: number | null;
   boards: number;
-  /** Its usual build; empty when a champion was typed too. */
+  /** Its usual build. */
   item_ids: string[];
 }
 export interface UnitBuilds {
@@ -76,7 +74,7 @@ export interface UnitBuilds {
   average: number | null;
   /** Thief's Gloves are alone in one. */
   builds: { item_ids: string[]; average: number; boards: number }[];
-  /** The items whose builds beat it. */
+  /** What its builds with each item average. */
   items: { item_id: string; average: number; boards: number }[];
 }
 export interface CompGroup {
@@ -110,15 +108,6 @@ export interface WithTrait {
   average: number | null;
   boards: number;
 }
-/** What a term would do to the others. */
-export interface Gain {
-  /** With it. */
-  average: number | null;
-  boards: number;
-  /** Without it, nor another breakpoint of its trait. */
-  without: number | null;
-}
-
 /** A comp opened up, and the player's picks (crates/link/src/boards/comp). */
 export interface CompAsk {
   key: string;
@@ -227,7 +216,7 @@ export interface OverviewPack {
   /** The craftable completed items the builds count. */
   items: string[];
   emblems: StatsEmblem[];
-  /** Which ranked boards Explorer has to work with, as a name that changes when they do; null
+  /** Which ranked boards there are to search, as a name that changes when they do; null
    * until they're downloaded. */
   explorer_boards: string | null;
 }

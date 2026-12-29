@@ -1,11 +1,11 @@
 <script setup lang="ts">
-  // The set's emblems, as the game draws them: origins then classes (one grid when the catalog
-  // doesn't tell them apart), each by its trait's name. An emblem the player holds is a +1 on
-  // its trait (docs/planner.md): each click adds another copy.
-  // Hovering lights the trait's units on the board and shows the emblem's recipe and trait. With
-  // stats (a stats server set), each emblem they cover gets a corner arrow to its own page.
+  // The set's emblems, as the game draws them, each by its trait's name. A click adds one to the
+  // board (a +1 on its trait, docs/planner.md), a right-click takes one off, and the arrow, or
+  // Ctrl and a click, searches for it. Hovering lights the trait's units on the board and shows the
+  // emblem's recipe and trait.
   import { computed } from 'vue';
-  import { TRAIT_KINDS, type CatalogIndex, type Emblem } from './catalog';
+  import type { CatalogIndex, Emblem } from './catalog';
+  import { fmtDelta, tone } from './stats';
   import type { TraitTally } from './tally';
   import { useIcons } from '../art';
   import { tips } from './tips';
@@ -13,112 +13,89 @@
   const props = defineProps<{
     index: CatalogIndex;
     byTrait: ReadonlyMap<string, TraitTally>;
-    /** The emblems with stats to open, by item id. */
-    withStats: ReadonlyMap<string, unknown>;
+    /** What each does for what's searched, by item id. */
+    known: ReadonlyMap<string, { delta: number | null }>;
+    /** There are ranked games to search. */
+    searchable: boolean;
   }>();
   const emit = defineEmits<{
     hover: [traitId: string | null];
     adjust: [traitId: string, add: boolean];
-    /** Open the emblem's stats. */
-    stats: [itemId: string];
+    search: [itemId: string];
   }>();
 
   const icons = useIcons();
 
-  const groups = computed(() => {
-    // One Riot has no art for (Hyperpop's) all but never turns up in a game; "@" still finds it.
-    const all = props.index.emblems
+  // One Riot has no art for (Hyperpop's) never turns up in a game; "@" still finds it.
+  const emblems = computed(() =>
+    props.index.emblems
       .filter((e) => e.item.icon)
-      .map((e) => ({ ...e, src: icons.emblem(e.item.id, e.item.icon) }));
-    if (!props.index.hasKinds) return [{ key: 'all', label: '', emblems: all }];
-    return TRAIT_KINDS.map(([kind, label]) => ({
-      key: kind,
-      label,
-      emblems: all.filter((e) => e.trait.kind === kind),
-    })).filter((g) => g.emblems.length);
-  });
-
+      .map((e) => ({
+        ...e,
+        src: icons.emblem(e.item.id, e.item.icon),
+        delta: props.known.get(e.item.id)?.delta ?? null,
+      }))
+  );
   const held = (e: Emblem) => props.byTrait.get(e.trait.id)?.bonus ?? 0;
+
+  function click(e: Emblem, { ctrlKey, metaKey }: MouseEvent) {
+    if ((ctrlKey || metaKey) && props.searchable) emit('search', e.item.id);
+    else emit('adjust', e.trait.id, true);
+  }
 </script>
 
 <template>
   <div class="emblems" @pointerleave="emit('hover', null)">
-    <p class="lead">Click to add one emblem · Right-click to remove one</p>
-    <template v-for="g in groups" :key="g.key">
-      <div v-if="g.label" class="group-head">{{ g.label }}</div>
-      <div class="grid">
-        <div v-for="e in g.emblems" :key="e.item.id" class="cell">
-          <button
-            class="tile"
-            :class="{ on: held(e) }"
-            :aria-label="held(e) + ' held. Add one ' + e.item.name"
-            @pointerenter="
-              emit('hover', e.trait.id);
-              tips.enter(
-                { kind: 'trait', id: e.trait.id, emblem: e.item.id },
-                $event.currentTarget as Element
-              );
-            "
-            @pointerleave="tips.leave()"
-            @click="emit('adjust', e.trait.id, true)"
-            @contextmenu.prevent="emit('adjust', e.trait.id, false)"
-          >
-            <span class="art">
-              <img v-if="e.src" :src="e.src" alt="" draggable="false" />
-              <span v-if="held(e)" class="copies">×{{ held(e) }}</span>
-            </span>
-            <span class="name">{{ e.trait.name }}</span>
-          </button>
-          <button
-            v-if="withStats?.has(e.item.id)"
-            class="stats"
-            :title="`Best comps and holders for ${e.item.name}`"
-            :aria-label="`${e.item.name} stats`"
-            @click="emit('stats', e.item.id)"
-          >
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              <path
-                d="M3 8h9.5M8.5 3.5 13 8l-4.5 4.5"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
-      </div>
-    </template>
+    <div v-for="e in emblems" :key="e.item.id" class="cell">
+      <button
+        class="tile"
+        :class="{ on: held(e) }"
+        :aria-label="held(e) + ' held. Add one ' + e.item.name"
+        @pointerenter="
+          emit('hover', e.trait.id);
+          tips.enter(
+            { kind: 'trait', id: e.trait.id, emblem: e.item.id },
+            $event.currentTarget as Element
+          );
+        "
+        @pointerleave="tips.leave()"
+        @click="click(e, $event)"
+        @contextmenu.prevent="emit('adjust', e.trait.id, false)"
+      >
+        <span class="art">
+          <img v-if="e.src" :src="e.src" alt="" draggable="false" />
+          <span v-if="held(e)" class="copies">×{{ held(e) }}</span>
+        </span>
+        <span class="name">{{ e.trait.name }}</span>
+        <b v-if="e.delta !== null" class="delta" :class="tone(e.delta)">{{ fmtDelta(e.delta) }}</b>
+      </button>
+      <button
+        v-if="searchable"
+        class="search"
+        title="Search for it"
+        :aria-label="`Search for ${e.item.name}`"
+        @click="emit('search', e.item.id)"
+      >
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path
+            d="M10.8 6.6a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 0 1 8.4 0zM9.8 9.8l3.8 3.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
   .emblems {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .lead {
-    margin: 2px 4px 8px;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-  }
-
-  .group-head {
-    margin: 10px 4px 6px;
-    font-size: var(--fs-caption);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
+    padding-top: 8px;
   }
 
   .cell {
@@ -134,7 +111,7 @@
     align-items: center;
     gap: 3px;
     min-width: 0;
-    padding: 7px 4px 6px;
+    padding: 7px 2px 6px;
     border: 1px solid var(--line);
     border-radius: 2px;
     background: rgba(255, 255, 255, 0.02);
@@ -198,7 +175,13 @@
     text-overflow: ellipsis;
   }
 
-  .stats {
+  .delta {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  /* Comes with the pointer. */
+  .search {
     position: absolute;
     top: 3px;
     right: 3px;
@@ -209,12 +192,16 @@
     padding: 0;
     border: 1px solid var(--gold-line);
     border-radius: 2px;
-    background: rgba(0, 0, 0, 0.35);
+    background: #0b1017;
     color: var(--accent);
     cursor: pointer;
   }
 
-  .stats:hover {
+  .cell:not(:hover) .search {
+    visibility: hidden;
+  }
+
+  .search:hover {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-ink);

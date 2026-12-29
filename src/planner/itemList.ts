@@ -1,0 +1,144 @@
+// What the Items tab shows: the builds and the items for whatever is searched. A champion on its
+// own, or holding finished items, is ranked from the stats pack, so what it holds re-ranks the
+// rest; anything else comes with the search's answer.
+import { computed, type Ref } from 'vue';
+import { useAnswers } from './answers';
+import type { PlannerBridge } from './bridge';
+import type { CatalogIndex } from './catalog';
+import type { Finder } from './finder';
+import { byComponents, holdItem } from './items';
+import type { Builds, OverviewPack, Term } from './statsTypes';
+import { itemTerm, less, usualStar } from './terms';
+
+export interface ListedBuild {
+  item_ids: string[];
+  delta: number | null;
+  games: number;
+}
+export interface ListedItem {
+  id: string;
+  delta: number | null;
+  games: number;
+  /** Who holds it most, when no champion was searched. */
+  holder: string | null;
+  /** Copies searched for. */
+  held: number;
+}
+
+/** A champion and the finished items it holds. */
+interface Holding {
+  unit: Extract<Term, { kind: 'unit' }>;
+  items: string[];
+}
+
+/** The pack's builds are of the champion at any star: one asked for has to be its usual one. */
+function holdingOf(
+  index: CatalogIndex,
+  terms: readonly Term[],
+  crafted: ReadonlySet<string>
+): Holding | null {
+  const [unit, ...more] = terms.filter((t) => t.kind === 'unit');
+  const items = terms.filter((t) => t.kind !== 'unit');
+  const fits = items.length <= 3 && items.every((t) => t.kind === 'item' && crafted.has(t.id));
+  const usual = unit && unit.star === usualStar(index.unit(unit.id) ?? { cost: 1 });
+  return usual && !more.length && fits ? { unit, items: items.map((t) => t.id) } : null;
+}
+
+const sorted = <T extends { delta: number | null }>(rows: T[]) =>
+  [...rows].sort((a, b) => (a.delta ?? Infinity) - (b.delta ?? Infinity));
+
+export function useItemList(opts: {
+  index: () => CatalogIndex;
+  pack: Readonly<Ref<OverviewPack | null>>;
+  bridge: Pick<PlannerBridge, 'statsBuilds'>;
+  finder: Finder;
+}) {
+  const { question, answer, ask, toggle, dropLast } = opts.finder;
+  const crafted = computed(() => new Set(opts.pack.value?.items));
+  const holding = computed(() => holdingOf(opts.index(), question.value, crafted.value));
+
+  const { result } = useAnswers<Holding | null, Builds | null>(
+    async (h) => (h ? opts.bridge.statsBuilds(h.unit.id, h.items) : null),
+    () => holding.value,
+    JSON.stringify,
+    () => (opts.pack.value ? `${opts.pack.value.patch} ${opts.pack.value.sampled_boards}` : null),
+    computed(() => !!holding.value)
+  );
+  const ranked = computed(() =>
+    holding.value && result.value?.unit_id === holding.value.unit.id ? result.value : null
+  );
+
+  /** The builds of each champion searched. */
+  const builds = computed((): { unit_id: string; rows: ListedBuild[] }[] => {
+    if (holding.value) {
+      const rows = (ranked.value?.builds ?? []).map((b) => ({ ...b, games: b.count }));
+      return rows.length ? [{ unit_id: holding.value.unit.id, rows }] : [];
+    }
+    return (answer.value?.explored.builds ?? []).map((b) => ({
+      unit_id: b.unit_id,
+      rows: b.builds.map((r) => ({
+        item_ids: r.item_ids,
+        delta: less(r.average, b.average),
+        games: r.boards,
+      })),
+    }));
+  });
+
+  /** What's known of each item, emblems too. */
+  const known = computed(() => {
+    const out = new Map<string, { delta: number | null; games: number; holder: string | null }>();
+    if (holding.value) {
+      for (const r of ranked.value?.items ?? [])
+        out.set(r.item_ids[0], { delta: r.delta, games: r.count, holder: null });
+      return out;
+    }
+    const { items = [], builds = [], slams = [], average = null } = answer.value?.explored ?? {};
+    const only = builds.length === 1 ? builds[0] : null;
+    for (const i of only?.items ?? [])
+      out.set(i.item_id, {
+        delta: less(i.average, only!.average),
+        games: i.boards,
+        holder: null,
+      });
+    if (!only)
+      for (const { item_id, holder, boards, ...i } of [...items, ...slams])
+        out.set(item_id, { delta: less(i.average, average), games: boards, holder });
+    return out;
+  });
+  const held = (id: string) => question.value.filter((t) => t.id === id).length;
+
+  const listed = (id: string): ListedItem => ({
+    id,
+    delta: null,
+    games: 0,
+    holder: null,
+    ...known.value.get(id),
+    held: held(id),
+  });
+  /** What the components searched make, when there are any. */
+  const slams = computed(() =>
+    question.value.some((t) => t.kind === 'component')
+      ? sorted((answer.value?.explored.slams ?? []).map((s) => listed(s.item_id)))
+      : []
+  );
+  /** Every craftable item, best first; one nobody holds goes last, by its components. */
+  const items = computed(() =>
+    sorted(
+      byComponents([...crafted.value].flatMap((id) => opts.index().item(id) ?? [])).map((i) =>
+        listed(i.id)
+      )
+    )
+  );
+
+  /** An item clicked: the champion holds one more of it. With none, it's searched for, or let go. */
+  function pick(id: string) {
+    const h = holding.value;
+    const term = itemTerm(opts.index(), id);
+    if (h) ask([h.unit, ...holdItem(h.items, id).map((i) => itemTerm(opts.index(), i))], 'items');
+    else if (held(id)) dropLast(term);
+    else toggle(term);
+  }
+  const letGo = (id: string) => dropLast(itemTerm(opts.index(), id));
+
+  return { builds, items, slams, known, held, pick, letGo };
+}

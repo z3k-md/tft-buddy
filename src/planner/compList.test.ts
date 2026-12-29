@@ -1,0 +1,108 @@
+// `bun test`. What the Comps tab lists, over a real stats pack and Rust's answers.
+import { describe, expect, test } from 'bun:test';
+import { nextTick, shallowRef } from 'vue';
+import answers from '../../crates/link/tests/fixtures/explorer.json';
+import stats from '../../crates/link/tests/fixtures/stats.json';
+import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import { mountSetup, settled } from '../testing';
+import { CatalogIndex } from './catalog';
+import { packCompsWith, useCompList } from './compList';
+import { useFinder } from './finder';
+import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { Explored, OverviewPack } from './statsTypes';
+import { unitTerm } from './terms';
+import type { PlanSummary } from './types';
+
+const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;
+const kayle = unitTerm(index, idOf('Kayle'));
+const pack = { ...stats, items: [], explorer_boards: 'boards' } as unknown as OverviewPack;
+const explored = (answers as unknown as Explored[]).find((a) =>
+  a.comps.some((g) => !g.without.length && g.rows.length)
+)!;
+const plan = (name: string, unit: string): PlanSummary => ({
+  id: name,
+  name,
+  source: 'mine',
+  saved: true,
+  updated_ms: 0,
+  unit_ids: [idOf(unit)],
+  bonus_traits: [],
+});
+
+function setup(from: OverviewPack = pack) {
+  return mountSetup(() => {
+    const opts = { index: shallowRef(index), pack: shallowRef(from) };
+    const finder = useFinder({ ...opts, bridge: { explore: async () => explored } });
+    const comps = useCompList({
+      ...opts,
+      finder,
+      plans: shallowRef([plan('Reroll', 'Jinx'), plan('Late', 'Kayle')]),
+      bridge: { emblemSplit: async () => [] },
+    });
+    const names = () => comps.sections.value.flatMap((s) => s.comps.map((c) => c.name));
+    return { finder, comps, names, saved: () => comps.saved.value.map((p) => p.name) };
+  }).result;
+}
+
+describe('useCompList', () => {
+  test('with nothing searched, every saved board and every comp of the pack', () => {
+    const { comps, names, saved } = setup();
+    expect(saved()).toEqual(['Reroll', 'Late']);
+    expect(comps.sections.value.map((s) => s.title)).toEqual(['Ranked']);
+    expect(names()).toHaveLength(pack.comps.filter((c) => c.lineups.length).length);
+    expect(comps.sorts.value).toContain('win_rate');
+  });
+
+  test('a search lists the saved boards with it, and the comps the ranked boards play', async () => {
+    const { finder, comps, names, saved } = setup();
+    comps.sortBy('win_rate');
+    finder.toggle(kayle);
+    await settled();
+    expect(saved()).toEqual(['Late']);
+    const found = explored.comps.flatMap((g) => g.rows.map((r) => r.name));
+    expect(names().sort()).toEqual(found.sort());
+    // Those have no win rate to sort by; the choice is back with the pack's.
+    expect([comps.sort.value, comps.emblems.value]).toEqual(['avg_place', null]);
+    finder.back();
+    expect(comps.sort.value).toBe('win_rate');
+  });
+
+  test('text that is no champion, item or trait finds a board by its name', () => {
+    const { finder, comps, saved } = setup();
+    finder.text.value = 'reroll';
+    expect(finder.hits.value).toEqual([]);
+    expect(saved()).toEqual(['Reroll']);
+    finder.text.value = 'zzzz';
+    expect(comps.found.value).toBe(false);
+  });
+
+  test('until the ranked boards are here, the pack answers', () => {
+    const { finder, names } = setup({ ...pack, explorer_boards: null });
+    finder.toggle(kayle);
+    expect(names().sort()).toEqual(
+      packCompsWith(pack, [kayle])
+        .map((c) => c.name)
+        .sort()
+    );
+    expect(names().length).toBeGreaterThan(0);
+    expect(names().length).toBeLessThan(pack.comps.length);
+  });
+
+  test('↓ goes through the saved boards into the ranked, and a new list starts over', async () => {
+    const { finder, comps } = setup();
+    expect(comps.move(1)).toMatchObject({ board: { name: 'Reroll' } });
+    comps.move(1);
+    const first = comps.sections.value[0].comps[0];
+    expect(comps.move(1)).toEqual({ comp: first });
+    comps.mark(null);
+    expect(comps.marked.value).toBeNull();
+    comps.mark(first.id);
+    expect(comps.marked.value).toEqual({ comp: first });
+    finder.text.value = 'reroll';
+    await nextTick();
+    expect(comps.marked.value).toBeNull();
+    comps.move(1);
+    expect(comps.move(-1)).toBeNull();
+  });
+});

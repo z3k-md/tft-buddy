@@ -133,14 +133,7 @@ impl Boards {
     }
 
     /// Who holds each item, most often first, at most `top`, and the average when it's them.
-    /// `builds`: with what else they hold.
-    pub(super) fn held_by(
-        &self,
-        set: &Set,
-        items: &[ItemNo],
-        top: usize,
-        builds: bool,
-    ) -> Vec<HeldItem> {
+    pub(super) fn held_by(&self, set: &Set, items: &[ItemNo], top: usize) -> Vec<HeldItem> {
         let mut sums = vec![vec![Sum::default(); self.columns.units.len()]; items.len()];
         for &b in &set.boards {
             let (comp, own) = self.parts(b);
@@ -154,22 +147,14 @@ impl Boards {
                 }
             }
         }
-        let few = if builds {
-            thin(&set.boards, BUILDS_FROM)
-        } else {
-            Vec::new()
-        };
+        let few = thin(&set.boards, BUILDS_FROM);
         let listed = items.iter().zip(&sums).map(|(item, sums)| {
             let holders = self.most_of(set, sums, MIN_HOLDING, top);
             let asks: Vec<_> = holders
                 .iter()
                 .map(|&u| (u, std::slice::from_ref(item)))
                 .collect();
-            let builds = if builds {
-                self.usual_builds(&few, &asks)
-            } else {
-                Vec::new()
-            };
+            let builds = self.usual_builds(&few, &asks);
             HeldItem {
                 item_id: self.item_id(*item).to_owned(),
                 holders: self.as_holders(set, sums, &holders, builds),

@@ -1,6 +1,7 @@
 // The player's own boards in a list: one row a board, and what a row shows.
-import { byCostThenName, type CatalogIndex } from './catalog';
-import { compMatches } from './stats';
+import type { CatalogIndex } from './catalog';
+import { byCarries, compMatches } from './stats';
+import type { Term } from './statsTypes';
 import type { PlanSummary } from './types';
 
 /** The same for any two boards with the same champions and emblems, however ordered; a champion's
@@ -33,39 +34,41 @@ export function renamed(
   return name && (name !== plan.name || (entered && !plan.saved)) ? name : null;
 }
 
-/** One plan per board, the one `planWith` picks, among the saved ones and among the others. */
-function distinctPlans(plans: readonly PlanSummary[], activeId: string): PlanSummary[] {
-  return plans.filter((p) => {
-    const group = plans.filter((q) => q.saved === p.saved);
-    return (planWith(group, p.unit_ids, p.bonus_traits, activeId) ?? p).id === p.id;
+/** Whether a plan has everything searched: the champions, a trait as far, the emblems. Plans hold no
+ * other item. */
+function has(plan: PlanSummary, terms: readonly Term[], index: CatalogIndex): boolean {
+  const units = [...new Set(plan.unit_ids)];
+  const bonus = (trait: string) => plan.bonus_traits.filter((t) => t === trait).length;
+  return terms.every((t) => {
+    if (t.kind === 'unit') return units.includes(t.id);
+    if (t.kind !== 'trait') return bonus(index.item(t.id)?.grants_trait ?? '') > 0;
+    const members = units.filter((id) => index.unit(id)?.traits.includes(t.id));
+    return members.length + bonus(t.id) >= t.count;
   });
 }
 
-/** The plans a search finds, the active one first; an empty one (only the active one can be)
- * isn't listed. Plans with the same board show once; the search comes first, so one that is
- * hidden for that is still found by its own name. */
-export function findPlans(
+/** The saved boards a search finds: with everything searched, or by the text. Two with the same
+ * board show once; the search comes first, so one hidden for that is still found by its name. */
+export function savedBoards(
   plans: readonly PlanSummary[],
-  query: string,
   index: CatalogIndex,
-  activeId: string
+  terms: readonly Term[],
+  text: string
 ): PlanSummary[] {
-  return distinctPlans(
-    plans.filter((p) => p.unit_ids.length && compMatches(p, query, index)),
-    activeId
-  ).sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
+  const typed = text.trim();
+  const finds = (p: PlanSummary) =>
+    (!typed && !terms.length) ||
+    (terms.length > 0 && has(p, terms, index)) ||
+    (!!typed && compMatches(p, typed, index));
+  const found = plans.filter((p) => p.saved && p.unit_ids.length && finds(p));
+  return found.filter((p) => planWith(found, p.unit_ids, p.bonus_traits, '')?.id === p.id);
 }
 
 /** Portraits a saved plan's row shows. */
 const PORTRAITS = 10;
 
-/** A saved plan's distinct champions by cost then name, and how many don't fit: the cheapest are
- * left out, so the plan's carries and capstones always show. */
-export function planFaces(index: CatalogIndex, plan: PlanSummary) {
-  const ids = [...new Set(plan.unit_ids)];
-  const faces = ids
-    .flatMap((id) => index.unit(id) ?? [])
-    .sort(byCostThenName)
-    .slice(-PORTRAITS);
-  return { faces, more: ids.length - PORTRAITS };
+/** A saved plan's distinct champions, the dearest first; the cheapest are left out when they don't
+ * all fit. */
+export function planFaces(index: CatalogIndex, plan: PlanSummary): string[] {
+  return byCarries(index, [...new Set(plan.unit_ids)], []).slice(0, PORTRAITS);
 }

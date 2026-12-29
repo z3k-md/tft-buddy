@@ -1,4 +1,4 @@
-// `bun test`. The question behind Explorer and an opened comp.
+// `bun test`. The question behind a search and an opened comp.
 import { expect, test } from 'bun:test';
 import { ref } from 'vue';
 import { mountSetup, pending, settled } from '../testing';

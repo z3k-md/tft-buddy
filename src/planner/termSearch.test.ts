@@ -1,4 +1,4 @@
-// `bun test`. What Explorer's bar makes of what is typed, over the frozen Set 19 set pack.
+// `bun test`. What the search makes of what is typed, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
@@ -48,6 +48,7 @@ describe('TermSearch', () => {
 
   test('a trait offers each breakpoint, then its emblem and its champions', () => {
     const found = hits('penta');
+    expect(found).toHaveLength(5);
     expect(found.slice(0, 4)).toEqual([
       '3 Pentakill',
       '5 Pentakill',
@@ -56,6 +57,12 @@ describe('TermSearch', () => {
     ]);
     const members = index.membersOf(index.traits.find((t) => t.name === 'Pentakill')!.id);
     expect(found.slice(4).every((name) => members.some((u) => u.name === name))).toBe(true);
+  });
+
+  test('"@" finds emblems alone', () => {
+    expect(hits('@prod')).toEqual(['Prodigy Emblem']);
+    expect(hits('@').every((name) => name.endsWith(' Emblem'))).toBe(true);
+    expect(hits('@infinity')).toEqual([]);
   });
 
   test('a number is a trait’s breakpoint or a champion’s star', () => {

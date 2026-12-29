@@ -1,11 +1,9 @@
-// A comp opened up in the Meta list: what the player picked to change its board, and the question
-// that asks Rust (crates/link/src/boards/comp). Only what they click here: nothing from a live match.
+// A comp opened up: what the player picked to change its board, and the question that asks Rust
+// (crates/link/src/boards/comp). Only what they click here: nothing from a live match.
 import { shallowRef, watch, type Ref } from 'vue';
 import type { PlannerBridge } from './bridge';
-import type { CatalogIndex } from './catalog';
 import { useAnswers } from './answers';
-import { pickLineup } from './stats';
-import type { AddList, CompAsk, CompSwap, CompView, EmblemSplit, StatsComp } from './statsTypes';
+import type { AddList, CompAsk, CompSwap, EmblemSplit, StatsComp } from './statsTypes';
 
 /** Which of a comp's boards count: all, those with an emblem, or those without. */
 export type EmblemFilter = 'any' | 'without' | 'with';
@@ -50,13 +48,13 @@ export function toggleAdd(p: CompPicks, lists: readonly AddList[], at: number, i
 }
 
 export function compAsk(
-  comp: StatsComp,
+  key: string,
   lineup: readonly string[],
   filter: EmblemFilter,
   picks: CompPicks
 ): CompAsk {
   return {
-    key: comp.key,
+    key,
     lineup: [...lineup],
     with_emblem: filter === 'any' ? null : filter === 'with',
     ...picks,
@@ -64,36 +62,27 @@ export function compAsk(
   };
 }
 
-/** A board to add as a plan: its champions, and its emblems' traits. */
+/** A board to open as a plan: its champions, and its emblems' traits. */
 export interface CompBoard {
   unit_ids: string[];
   bonus_traits: string[];
 }
 
-/** What Add makes of a comp: the board shown, once it is open. */
-export function boardToAdd(
-  index: CatalogIndex,
-  comp: StatsComp,
-  view: CompView | null
-): CompBoard | null {
-  if (view)
-    return {
-      unit_ids: view.board.map((u) => u.unit_id),
-      bonus_traits: view.board
-        .flatMap((u) => u.item_ids)
-        .flatMap((id) => index.item(id)?.grants_trait ?? []),
-    };
-  const lineup = pickLineup(comp);
-  return lineup && { unit_ids: lineup.unit_ids, bonus_traits: [] };
-}
-
-/** Rust's answer for an opened comp. The last one stays up while the next is worked out. */
+/** Rust's answer for an opened comp, with the board it starts from. The last one stays up while the
+ * next is worked out. */
 export const useOpenComp = (
   bridge: Pick<PlannerBridge, 'openComp'>,
   ask: () => CompAsk,
   boards: () => string | null,
   active: Ref<boolean>
-) => useAnswers((a: CompAsk) => bridge.openComp(a), ask, JSON.stringify, boards, active);
+) =>
+  useAnswers(
+    async (a: CompAsk) => ({ key: a.key, lineup: a.lineup, view: await bridge.openComp(a) }),
+    ask,
+    JSON.stringify,
+    boards,
+    active
+  );
 
 /** Every comp split by emblem, asked for once the ranked boards are here and again on new ones.
  * Null until then, or when it can't be had. */

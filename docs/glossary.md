@@ -5,18 +5,18 @@ Terms as TFT Buddy's code uses them.
 ## The app
 
 - **Button**: the small round button floating over the game. A click opens the planner panel without taking the keyboard from TFT; a right-click turns shop marks on or off.
-- **Panel**: the planner over the game: search, the hex board, traits and the plan list.
+- **Panel**: the planner over the game: search, its tabs and the hex board.
 - **Chord**: a hotkey that opens or closes the panel: `Ctrl+H` by default, or `Ctrl+S` to open it with a snapshot. They are registered only while TFT or the panel is in front.
 - **Overlay**: the click-through window over the game that draws the shop marks.
 - **Stats pack**: what the catalog server knows from this patch's ranked games, in one file the app keeps on disk (`GET /api/pack`): comps with their boards by level, every champion's finished item builds, and how each emblem placed. Shown only for what the player picks, and not at all with the server off.
-- **Comps**: the full-panel library. **My Comps** holds this game's plans and the saved ones. **Meta** lists the stats pack's comps when available. **Add** makes a comp's most played board a new plan.
-- **Opened comp**: a Meta comp unfolded to its board, with the best items on each champion and its **picks**: emblems (against its boards with none), swaps (against the board as it was) and who joins at the next team size (against the others who do). Every delta stays inside the comp, at the same final level and number of items (`crates/link/src/boards/comp`).
-- **Explorer**: what the ranked boards with all of the player's **terms** have in common: their average placement, the comps they are, the champions, items and traits that go with them, and the best builds. It searches the ranked boards the app downloads with the stats pack, on this PC (`crates/link/src/boards/explorer`).
-- **Term**: one thing in Explorer's bar: a champion at a star or better, an item, a component, or a trait at a breakpoint. Always typed or clicked by the player.
-- **Depth**: one of a trait's breakpoints, set beside the others in Explorer. A board counts for the one it reached, not for those under it.
-- **Slam**: in Explorer, an item the components typed can make.
-- **Carrier**: in Explorer, a champion that usually holds items on a comp's boards, with the ones it holds most.
-- **Item strip**: the item builds under the board for the champion clicked on it. It ranks whole builds and single items; with items held (up to three, clicked by hand, never saved) both rank around them. With three held, it ranks the choices for the third.
+- **Tabs**: the four lists beside the board, each about whatever is searched: **Comps** (the saved boards, then the ranked comps), **Champions**, **Items** and **Traits**. The open plans over the board are tabs too: **board tabs**.
+- **Preview**: a ranked comp tried on the board before it's opened as a plan, with the best items on each champion and its **picks**: emblems (against its boards with none), swaps (against the board as it was) and who joins at the next team size (against the others who do). Every delta stays inside the comp, at the same final level and number of items (`crates/link/src/boards/comp`).
+- **Explorer**: what answers a search: what the ranked boards with all of the player's **terms** have in common. That's their average placement, the comps they are, the champions, items and traits that go with them, and the best builds. It searches the ranked boards the app downloads with the stats pack, on this PC (`crates/link/src/boards/explorer`).
+- **Term**: one thing in the search box: a champion at a star or better, an item, a component, or a trait at a breakpoint. Always typed or clicked by the player.
+- **Depth**: one of a trait's breakpoints, set beside the others in the Traits tab. A board counts for the one it reached, not for those under it.
+- **Slam**: an item the components searched for can make.
+- **Carrier**: a champion that usually holds items on a comp's boards, with the ones it holds most.
+- **Builds**: a champion's best whole builds and single items, in the Items tab. With items held (up to three, clicked by hand, never saved) both rank around them. With three held, it ranks the choices for the third.
 - **Delta**: how much better (below 0) or worse a row's boards placed than comparable boards, in placements. Rows rank on the delta plus its noise, so few games never top many.
 - **Thin**: a row that rests on under 100 copies. It comes after the ranked rows, dimmed.
 

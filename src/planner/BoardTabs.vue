@@ -1,7 +1,8 @@
 <script setup lang="ts">
   // The boards open in tabs. Each has a star that names it, which saves it, and a flag: the shop
   // marks the boards whose flags are lit, in their colours once two are. A click on a flag lights
-  // it or puts it out, a right-click gives it the next colour.
+  // it or puts it out, a right-click gives it the next colour. A comp tried on the board has a tab
+  // of its own meanwhile.
   import { computed, onBeforeUnmount, ref } from 'vue';
   import { nextColor, type OpenBoard } from './boardTabs';
   import Glyph from './Glyph.vue';
@@ -10,8 +11,15 @@
   import type { PlanActions } from './usePlanActions';
   import { CTRL } from '../platform';
 
-  const props = defineProps<{ boards: OpenBoard[]; actions: PlanActions }>();
+  const props = defineProps<{
+    boards: OpenBoard[];
+    /** The comp tried on the board, by name. */
+    trying: string | null;
+    actions: PlanActions;
+  }>();
   const emit = defineEmits<{
+    /** Back from the comp tried to the boards. */
+    back: [];
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
@@ -20,6 +28,11 @@
   /** Two are lit, so their colours tell them apart. */
   const colored = computed(() => props.boards.filter((b) => b.lit).length > 1);
   const active = computed(() => props.boards.find((b) => b.active));
+
+  function open({ plan_id }: OpenBoard) {
+    emit('back');
+    void loadPlan(plan_id);
+  }
 
   const naming = ref<string | null>(null);
   function rename(board: OpenBoard, typed: string | null, entered: boolean) {
@@ -58,7 +71,7 @@
       v-for="b in boards"
       :key="b.plan_id"
       class="tab"
-      :class="{ on: b.active }"
+      :class="{ on: b.active && trying === null }"
       :style="{ '--flag': b.lit && !colored ? 'var(--accent)' : `var(--flag-${b.color})` }"
     >
       <button
@@ -81,9 +94,9 @@
         v-else
         class="name"
         role="tab"
-        :aria-selected="b.active"
+        :aria-selected="b.active && trying === null"
         :title="b.name"
-        @click="loadPlan(b.plan_id)"
+        @click="open(b)"
         @dblclick="naming = b.plan_id"
       >
         {{ b.name }}
@@ -110,11 +123,14 @@
         ×
       </button>
     </div>
+    <div v-if="trying !== null" class="tab on trying">
+      <span class="name" role="tab" aria-selected="true" :title="trying">{{ trying }}</span>
+    </div>
     <button class="more" :title="`New board (${CTRL}+T)`" aria-label="New board" @click="newPlan()">
       ＋
     </button>
     <button
-      v-if="active?.loses || active?.saved"
+      v-if="trying === null && (active?.loses || active?.saved)"
       class="more"
       title="Duplicate this board"
       aria-label="Duplicate this board"
@@ -178,6 +194,11 @@
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  .trying {
+    padding: 0 12px;
+    font-style: italic;
   }
 
   .tab:hover {

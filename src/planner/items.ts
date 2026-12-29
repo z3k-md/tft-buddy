@@ -1,4 +1,4 @@
-// The item strip's small rules: the order its items sit in, and what a click on one holds.
+// The Items tab's small rules: the order its items sit in, and what a click on one holds.
 import type { CatalogItem } from './types';
 
 /** The components in the order the game lists them: attack, magic, defence, then the rest. */
@@ -46,6 +46,3 @@ export function holdItem(held: readonly string[], id: string): string[] {
   if (id === THIEFS_GLOVES || held.includes(THIEFS_GLOVES)) return [id];
   return [...held.slice(0, MAX_HELD - 1), id];
 }
-
-/** "2nd", "3rd": which copy of an item this is. */
-export const ordinal = (n: number) => (n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);

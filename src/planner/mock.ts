@@ -588,14 +588,6 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       await wait();
       return madeUp(index, terms);
     },
-    async gains(terms, candidates) {
-      await wait();
-      const without = average(terms);
-      return candidates.map((term) => {
-        const others = terms.filter((t) => t.kind !== 'trait' || t.id !== term.id);
-        return { average: average([...others, term]), boards: 5200, without };
-      });
-    },
     async openComp(ask) {
       // Made-up numbers too, that change with the picks.
       await wait();
@@ -753,7 +745,7 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
       unit_id: u.id,
       average: at({ kind: 'unit', id: u.id, star: 2 }),
       boards: boards >> i,
-      item_ids: typed('unit').length ? [] : [...items, ...build(i)].slice(0, 3),
+      item_ids: [...items, ...build(i)].slice(0, 3),
     }));
   const parts = typed('component').map((c) => c.id);
   const makes = made.filter((i) =>
@@ -767,7 +759,7 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
     item_id: id,
     average: at(item(id)),
     boards: boards >> 2,
-    holder: index.units[20 + i].id,
+    holder: index.units[20 + (i % 12)].id,
   });
   return {
     boards,
@@ -777,8 +769,11 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
     ),
     depths,
     slams: byAverage(makes.slice(0, 8).map((i, n) => slam(i.id, n))),
-    held: typed('item').map((i) => ({ item_id: i.id, holders: holders([i.id]) })),
-    carries: typed('trait').length && !typed('unit').length ? holders([]) : [],
+    held: typed('unit').length
+      ? []
+      : typed('item').map((i) => ({ item_id: i.id, holders: holders([i.id]) })),
+    carries:
+      typed('trait').length && !typed('unit').length && !typed('item').length ? holders([]) : [],
     builds: typed('unit').map((u, n) => ({
       unit_id: u.id,
       average: base,
@@ -787,23 +782,23 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
         average: round(base - 0.24 + i * 0.07),
         boards: 2300 >> i,
       })),
-      items: made.slice(n * 4, n * 4 + 5).map((i, k) => ({
+      items: made.slice(n * 4, n * 4 + 24).map((i, k) => ({
         item_id: i.id,
         average: round(base - 0.15 + k * 0.03),
         boards: 5100 >> k,
       })),
     })),
-    comps: comps.length ? [{ without: [], average: base, rows: comps.slice(0, 5) }] : [],
+    comps: comps.length ? [{ without: [], average: base, rows: comps.slice(0, 12) }] : [],
     units: byAverage(
-      index.units.slice(30, 35).map((u) => ({
+      index.units.slice(30, 46).map((u) => ({
         unit_id: u.id,
         average: at({ kind: 'unit', id: u.id, star: 2 }),
         boards: boards >> 2,
       }))
     ),
-    items: byAverage(made.slice(8, 13).map((i, n) => slam(i.id, n))),
+    items: byAverage(made.slice(8).map((i, n) => slam(i.id, n))),
     traits: byAverage(
-      index.emblemTraits.slice(0, 5).map((t) => ({
+      index.emblemTraits.slice(0, 14).map((t) => ({
         trait_id: t.id,
         count: t.breakpoints[0],
         average: at({ kind: 'trait', id: t.id, count: t.breakpoints[0] }),

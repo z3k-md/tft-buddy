@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import catalog from '../../crates/planner/tests/fixtures/catalog.json';
 import plans from '../../crates/planner/tests/fixtures/plans.json';
 import { CatalogIndex } from './catalog';
-import { activeTraits, styleFor, tallyTraits } from './tally';
+import { activeTraits, nextSteps, styleFor, tallyTraits } from './tally';
 import type { Catalog, Plan, PlanUnit } from './types';
 
 const index = new CatalogIndex(catalog as Catalog);
@@ -99,6 +99,13 @@ describe('activeTraits', () => {
     expect(tallies.find((t) => t.trait.id === unique.id)!.tier).toBe(1);
     expect(activeTraits(tallies)).toBe(0);
   });
+});
+
+test('nextSteps names the breakpoint one more champion reaches', () => {
+  // Ionic Spark has 2 of 3; at 3 the next is two away.
+  const steps = (...ids: string[]) => nextSteps(tallyTraits(index, ids.map(u)));
+  expect(steps('DA_Jinx19', 'DA_Lux19').get('DA_IonicSpark19')).toBe(3);
+  expect(steps('DA_Jinx19', 'DA_Lux19', 'DA_Elise19').has('DA_IonicSpark19')).toBe(false);
 });
 
 describe('styleFor', () => {

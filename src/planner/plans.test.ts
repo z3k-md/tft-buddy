@@ -2,8 +2,9 @@
 import { expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { findPlans, planFaces, planWith, renamed } from './plans';
+import { planFaces, planWith, renamed, savedBoards } from './plans';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { Term } from './statsTypes';
 import type { PlanSummary } from './types';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
@@ -17,7 +18,10 @@ const plan = (id: string, ...unit_ids: string[]): PlanSummary => ({
   bonus_traits: [],
 });
 
-test('saved plans: the active one first, each board once, never an empty one', () => {
+const shown = (plans: PlanSummary[], text = '', ...terms: Term[]) =>
+  savedBoards(plans, index, terms, text).map((p) => p.id);
+
+test('saved boards show once each, and never an empty one', () => {
   const plans = [
     plan('a', 'x', 'y'),
     plan('empty'),
@@ -25,10 +29,9 @@ test('saved plans: the active one first, each board once, never an empty one', (
     plan('c', 'x'),
     plan('empty 2'),
   ];
-  const shown = (active: string) => findPlans(plans, '', index, active).map((p) => p.id);
-  expect(shown('c')).toEqual(['c', 'a']);
-  expect(shown('b')).toEqual(['b', 'c']);
-  expect(shown('empty')).toEqual(['a', 'c']);
+  expect(shown(plans)).toEqual(['a', 'c']);
+  // The one hidden is still found by its name.
+  expect(shown(plans, 'b')).toEqual(['b']);
 
   expect(planWith(plans, ['y', 'x'], [], 'c')?.id).toBe('a');
   expect(planWith(plans, ['y', 'x'], [], 'b')?.id).toBe('b');
@@ -37,22 +40,35 @@ test('saved plans: the active one first, each board once, never an empty one', (
   expect(planWith(plans, ['y', 'x'], ['jazz'], 'c')).toBeUndefined();
   expect(planWith(plans, [], [], 'empty')).toBeUndefined();
 
-  // An unsaved board never stands in for the saved one it matches.
+  // An unsaved board isn't listed, and never stands in for the saved one it matches.
   plans.unshift({ ...plan('draft', 'x'), saved: false });
-  expect(shown('draft')).toEqual(['draft', 'a', 'c']);
+  expect(shown(plans)).toEqual(['a', 'c']);
   expect(planWith(plans, ['x'], [], 'a')?.id).toBe('c');
 });
 
-test("a row shows ten champions, the plan's dearest, and counts the rest", () => {
+test('a search finds the saved boards with everything in it, or by the text', () => {
+  const pentakill = index.traits.find((t) => t.name === 'Pentakill')!;
+  const [a, b, c] = index.membersOf(pentakill.id).map((u) => u.id);
+  const emblem = index.emblems.find((e) => e.trait.id === pentakill.id)!.item.id;
+  const three = plan('three', a, b, c);
+  const spat = { ...plan('spat', a, b), bonus_traits: [pentakill.id] };
+  const plans = [three, spat, plan('two', a, c)];
+  const kayle: Term = { kind: 'unit', id: b, star: 2 };
+  const at3: Term = { kind: 'trait', id: pentakill.id, count: 3 };
+  expect(shown(plans, '', kayle)).toEqual(['three', 'spat']);
+  expect(shown(plans, '', at3)).toEqual(['three', 'spat']);
+  expect(shown(plans, '', kayle, { kind: 'item', id: emblem })).toEqual(['spat']);
+  // A board has no other items.
+  expect(shown(plans, '', { kind: 'item', id: 'DA_InfinityEdge' })).toEqual([]);
+  expect(shown(plans, 'two', kayle)).toEqual(['three', 'spat', 'two']);
+});
+
+test("a row shows ten champions, the plan's dearest", () => {
   const byCost = [...index.units].sort((a, b) => a.cost - b.cost);
-  const [cheap, ...dear] = [byCost[0], ...byCost.slice(-10)];
-  const ids = [...dear, cheap, cheap].map((u) => u.id);
-  const { faces, more } = planFaces(index, plan('a', ...ids));
+  const [cheap, ...dear] = [byCost[0], ...byCost.slice(-10)].map((u) => u.id);
+  const faces = planFaces(index, plan('a', ...dear, cheap, cheap));
   expect(faces).toHaveLength(10);
   expect(new Set(faces)).toEqual(new Set(dear));
-  expect(faces.map((u) => u.cost)).toEqual(dear.map((u) => u.cost));
-  expect(more).toBe(1);
-  expect(planFaces(index, plan('b', cheap.id)).more).toBeLessThan(1);
 });
 
 test('a rename saves a new name; Enter alone saves an unsaved plan as it is', () => {

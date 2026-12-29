@@ -1,7 +1,7 @@
-// Explorer's search: everything the player can type into it, by name, by what players call it
+// The planner's search: everything the player can type into it, by name, by what players call it
 // ("ie", "bt", "tf"), its initials or a word of it, with a typo or two forgiven when nothing fits as
 // typed. One line can hold several things ("yone ie gunb"), a star ("yone 3") and a trait at a
-// breakpoint ("6 slayer"). Precomputed per catalog; runs per keystroke.
+// breakpoint ("6 slayer"). "@" finds emblems alone. Precomputed per catalog; runs per keystroke.
 import { nameKey, type CatalogIndex } from './catalog';
 import { initials, nicknames, words } from './search';
 import type { Term } from './statsTypes';
@@ -43,7 +43,7 @@ const ITEM_KINDS: Record<ItemKind, string> = {
 /** Which of two equal matches comes first. */
 const ORDER = ['Champion', 'Item', 'Component', 'Trait', 'Emblem', 'Radiant', 'Artifact'];
 /** The most hits offered. */
-const HITS = 8;
+const HITS = 5;
 
 export interface TermHit {
   term: Term;
@@ -120,6 +120,8 @@ export class TermSearch {
   /** What `text` means after `terms`. A trait offers each of its breakpoints, and a bare number is
    * a breakpoint of the trait already there. */
   read(text: string, terms: readonly Term[]): Reading {
+    const [, emblem] = /^\s*@(.*)$/.exec(text) ?? [];
+    if (emblem !== undefined) return { done: [], hits: this.emblems(emblem) };
     if (COUNT.test(text.trim())) return { done: [], hits: this.steps(Number(text), terms) };
     const typed = text.trim().split(/\s+/).filter(Boolean);
     // Typos are forgiven only when the line is nothing as typed: "kayle ie" isn't a "Kayle".
@@ -138,6 +140,15 @@ export class TermSearch {
       return counts.map((n) => this.trait(id, n));
     });
     return { done, hits: all.slice(0, HITS) };
+  }
+
+  /** The emblems a name finds; all of them for none, as far as they fit. */
+  private emblems(name: string): TermHit[] {
+    const whole = nameKey(name);
+    const found = this.ranked((e) =>
+      e.kind !== 'Emblem' ? null : whole ? wordRank(e, whole) : Rank.Exact
+    );
+    return found.slice(0, HITS).map(({ term, name, kind }) => ({ term, name, kind }));
   }
 
   /** The traits typed at `n`, the last first; with none, those of the champions typed that have

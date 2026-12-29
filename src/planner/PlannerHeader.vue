@@ -1,30 +1,23 @@
 <script setup lang="ts">
-  // The planner's header: the way to the other screens, the search box (its slot), and whatever the
-  // window that holds the planner adds. A press on its bare space drags that window. A storage
+  // The planner's header: the search box (its slot), and whatever the window that holds the
+  // planner adds. A press on its bare space drags that window. A storage
   // problem hangs under it as a banner, then stays as a chip while changes are off disk.
-  import { computed, toRef } from 'vue';
+  import { toRef } from 'vue';
   import Glyph from './Glyph.vue';
-  import type { View } from './keys';
   import { useStorageNotice } from './notices';
   import type { PlanState } from './types';
-  import { CTRL } from '../platform';
 
   const props = defineProps<{
     state: PlanState | null;
-    view: View;
-    /** A stats pack is loaded. */
-    canExplore: boolean;
     /** Why the shop marks can't work. */
     marksNotice?: string | null;
   }>();
   const emit = defineEmits<{
-    show: [view: View];
     close: [];
     drag: [];
     resetSpot: [];
   }>();
 
-  const browsing = computed(() => props.view !== 'board');
   const { banner, dismiss, unsaved } = useStorageNotice(toRef(props, 'state'));
 
   function onDown(e: MouseEvent) {
@@ -36,27 +29,6 @@
 
 <template>
   <header class="head" @mousedown="onDown">
-    <button
-      class="tool screen"
-      :disabled="!state"
-      :title="browsing ? 'Back to board (Esc)' : `Comps (${CTRL}+K)`"
-      @click="emit('show', browsing ? 'board' : 'comps')"
-    >
-      <Glyph :name="browsing ? 'back' : 'comps'" />
-      <span>{{ browsing ? 'Back to board' : 'Comps' }}</span>
-    </button>
-    <button
-      v-if="!browsing && canExplore && state"
-      class="tool screen"
-      :title="`Explorer (${CTRL}+E)`"
-      @click="emit('show', 'explorer')"
-    >
-      <Glyph name="explorer" />
-      <span>Explorer</span>
-    </button>
-    <div v-if="view === 'comps' && state" class="active-comp">
-      Active <b :title="state.active.name">{{ state.active.name }}</b>
-    </div>
     <slot />
     <div class="head-actions">
       <span v-if="marksNotice" class="status-chip" :title="marksNotice">{{ marksNotice }}</span>
@@ -83,29 +55,6 @@
     padding: 0 14px 0 16px;
     border-bottom: 1px solid var(--line);
     background: linear-gradient(180deg, rgba(40, 49, 64, 0.7), rgba(26, 33, 44, 0.4));
-  }
-
-  button.screen {
-    width: auto;
-    gap: 8px;
-    padding: 0 16px;
-    color: var(--gold-bright);
-  }
-  .active-comp {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--muted);
-    font-size: var(--fs-small);
-    white-space: nowrap;
-    min-width: 0;
-  }
-  .active-comp b {
-    color: var(--text);
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   /* Header buttons stand as tall as the search box. The slotted Settings button is the panel's. */

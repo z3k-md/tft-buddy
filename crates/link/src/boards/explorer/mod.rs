@@ -1,4 +1,4 @@
-//! Explorer: what the ranked boards with everything the player typed have in common.
+//! Explorer: what the ranked boards with everything the player searched for have in common.
 //!
 //! The player stacks terms: champions at a star, items, components, a trait at one of its
 //! breakpoints. Every number is about the boards that have all of them ([`sets`]), and a delta is
@@ -30,10 +30,12 @@ const MIN_WITH: usize = 30;
 /// Fewer boards than this with everything, and hardly a comp among them, also show what the comps
 /// are with a term less.
 const FEW_BOARDS: usize = 300;
-const COMPS: usize = 5;
+const COMPS: usize = 12;
 const COMPS_WITHOUT: usize = 2;
-/// Things that go with the terms, of each kind.
-const WITH: usize = 5;
+/// Champions and traits that go with the terms. Every item that does is listed.
+const WITH: usize = 16;
+/// Builds of each champion typed.
+const BUILDS: usize = 5;
 
 /// One thing the player typed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,7 +63,7 @@ pub struct Explored {
     pub depths: Vec<Depths>,
     /// What the components make.
     pub slams: Vec<Slam>,
-    /// Who holds the items typed.
+    /// Who holds the items typed, when no champion was.
     pub held: Vec<HeldItem>,
     /// Who carries with the traits typed, most often first.
     pub carries: Vec<Holder>,
@@ -112,7 +114,7 @@ pub struct Holder {
     pub unit_id: String,
     pub average: Option<f64>,
     pub boards: u32,
-    /// Its usual build; empty when a champion was typed too.
+    /// Its usual build.
     pub item_ids: Vec<String>,
 }
 
@@ -122,7 +124,7 @@ pub struct UnitBuilds {
     /// All its finished builds here: what the ones below compare with.
     pub average: Option<f64>,
     pub builds: Vec<Build>,
-    /// The items whose builds beat it.
+    /// What its builds with each item average.
     pub items: Vec<ItemOn>,
 }
 
@@ -192,18 +194,8 @@ pub struct WithTrait {
     pub boards: u32,
 }
 
-/// What a term would do to the others.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Gain {
-    /// With it.
-    pub average: Option<f64>,
-    pub boards: u32,
-    /// Without it, nor another breakpoint of its trait.
-    pub without: Option<f64>,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("Explorer takes at most {MAX_TERMS} terms.")]
+#[error("A search takes at most {MAX_TERMS} terms.")]
 pub struct TooMany;
 
 /// As shown: a delta is the difference of two of these.
@@ -260,64 +252,27 @@ impl Boards {
         if set.len() < MIN_BOARDS as usize {
             return Ok(explored);
         }
-        let top = if units.len() > 1 { 2 } else { 3 };
         let builds = units
             .iter()
-            .filter_map(|&(u, star)| self.builds_of(&set, u, star, &items, top));
+            .filter_map(|&(u, star)| self.builds_of(&set, u, star, &items, BUILDS));
         explored.builds = builds.collect();
-        if !items.is_empty() {
-            let top = if units.is_empty() && items.len() == 1 {
-                6
-            } else {
-                3
-            };
-            explored.held = self.held_by(&set, &items, top, units.is_empty());
-        } else if !steps.is_empty() && units.is_empty() {
-            explored.carries = self.carriers(&set, 4);
+        if !units.is_empty() {
+            // Their builds say who holds what.
+        } else if !items.is_empty() {
+            let top = if items.len() == 1 { 10 } else { 4 };
+            explored.held = self.held_by(&set, &items, top);
+        } else if !steps.is_empty() {
+            explored.carries = self.carriers(&set, 6);
         }
         if !made.is_empty() {
             let with = |&item: &ItemNo| (item, self.added(&set, Thing::Item(item)));
             let slams = made.iter().map(with).filter(|(_, (_, n))| *n >= MIN_BOARDS);
-            explored.slams = self.slams(&set, slams.collect(), 8);
+            explored.slams = self.slams(&set, slams.collect());
         }
         if set.len() >= MIN_WITH {
             self.goes_with(&atoms.all, &set, &mut explored);
         }
         Ok(explored)
-    }
-
-    /// What each of `candidates` would do to `terms`; `None` for one the boards don't have.
-    pub fn gains(&self, terms: &[Term], candidates: &[Term]) -> Result<Vec<Option<Gain>>, TooMany> {
-        let atoms = self.atoms(terms)?;
-        let gain = |term: &Term| {
-            let [atom] = &self.atoms(std::slice::from_ref(term)).ok()?.all[..] else {
-                return None;
-            };
-            let thing = match *atom {
-                Atom::Unit(unit, star) => {
-                    let usual = self.explorer.unit_info(unit).usual_star();
-                    (star == usual).then_some(Thing::Unit(unit))?
-                }
-                Atom::Item(item, _) => Thing::Item(item),
-                Atom::Step(step) => Thing::Step(step),
-                _ => return None,
-            };
-            let others = atoms
-                .all
-                .iter()
-                .filter(|a| match (as_step(a), as_step(atom)) {
-                    (Some(a), Some(b)) => a.of != b.of,
-                    _ => *a != atom,
-                });
-            let set = self.set(&others.cloned().collect::<Vec<_>>());
-            let (average, boards) = self.added(&set, thing);
-            Some(Gain {
-                average: rounded(average).filter(|_| boards >= MIN_BOARDS),
-                boards,
-                without: self.average(&set),
-            })
-        };
-        Ok(candidates.iter().map(gain).collect())
     }
 
     fn average(&self, set: &Set) -> Option<f64> {
@@ -514,14 +469,8 @@ impl Boards {
         groups.filter(|g| !g.rows.is_empty()).collect()
     }
 
-    fn slams(
-        &self,
-        set: &Set,
-        mut with: Vec<(ItemNo, (Option<f64>, u32))>,
-        top: usize,
-    ) -> Vec<Slam> {
+    fn slams(&self, set: &Set, mut with: Vec<(ItemNo, (Option<f64>, u32))>) -> Vec<Slam> {
         with.sort_by(|(_, (a, _)), (_, (b, _))| best_first(*a, *b));
-        with.truncate(top);
         let items: Vec<ItemNo> = with.iter().map(|w| w.0).collect();
         let holders = self.usual_holders(set, &items);
         let each = with
@@ -581,7 +530,7 @@ impl Boards {
                 boards,
             });
         explored.units = each.collect();
-        explored.items = self.slams(set, items, WITH);
+        explored.items = self.slams(set, items);
         // A trait once, at its best depth, unless all its depths are shown.
         steps.sort_by(|(_, (a, _)), (_, (b, _))| best_first(*a, *b));
         for (step, (average, boards)) in steps {

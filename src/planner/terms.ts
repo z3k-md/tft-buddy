@@ -1,8 +1,7 @@
-// What Explorer is asked about: the terms in its bar. Pure rules, shared by the bar, its search and
-// the page. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
+// What the search is about: the terms in its bar. Pure rules, shared by the bar, its matches and
+// the tabs. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
 import type { CatalogIndex } from './catalog';
-import type { CompBoard } from './comp';
-import type { CompRow, Term } from './statsTypes';
+import type { Term } from './statsTypes';
 import { styleFor } from './tally';
 import type { CatalogUnit } from './types';
 
@@ -66,50 +65,6 @@ export function toggleTerm(terms: readonly Term[], term: Term): Term[] {
 export function less(average: number | null, than: number | null): number | null {
   if (average === null || than === null) return null;
   return Math.round((average - than) * 100) / 100;
-}
-
-/** Everyone on a comp's board, its carriers first: the order they are placed in. */
-export const teamOf = (row: CompRow): string[] => [
-  ...row.carriers.map((c) => c.unit_id),
-  ...row.unit_ids,
-];
-
-/** What "Copy to planner" makes of a comp. */
-export const boardOf = (index: CatalogIndex, row: CompRow): CompBoard => ({
-  unit_ids: teamOf(row),
-  bonus_traits: row.carriers
-    .flatMap((c) => c.item_ids)
-    .flatMap((id) => index.item(id)?.grants_trait ?? []),
-});
-
-export interface ActiveTrait {
-  id: string;
-  name: string;
-  count: number;
-  style: number;
-}
-
-/** The traits a comp's board has on, the deepest first. Its emblems aren't all known, so the ones
- * its boards were picked by (`typed`, and its own) stand where those had them. */
-export function activeTraits(
-  index: CatalogIndex,
-  row: CompRow,
-  typed: readonly Term[],
-  styleAt: (traitId: string, count: number) => number | null
-): ActiveTrait[] {
-  const known = new Map(row.depth ? [[row.depth.trait_id, row.depth.count]] : []);
-  for (const t of typed) if (t.kind === 'trait') known.set(t.id, t.count);
-  const counts = new Map([...known.keys()].map((id) => [id, 0]));
-  for (const unit of teamOf(row))
-    for (const id of index.unit(unit)?.traits ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return [...counts]
-    .flatMap(([id, n]) => {
-      const trait = index.trait(id);
-      const at = known.get(id) ?? trait?.breakpoints.findLast((b) => b <= n);
-      if (!trait || trait.unique || !at) return [];
-      return [{ id, name: trait.name, count: at, style: styleOf(index, id, at, styleAt) }];
-    })
-    .sort((a, b) => b.style - a.style || b.count - a.count);
 }
 
 /** The game's colour for a trait at a breakpoint, 1 to 5. */

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-  // The header's search box, with chips for what narrows it. Ctrl+Shift+S turns it into the field
-  // for a copy's name. Explorer puts more in it (ExplorerBar.vue): before and after the text, and
-  // under the box.
+  // The header's search box: whatever goes before the text (its slot), then the text with what
+  // completes it. Ctrl+Shift+S turns it into the field for a copy's name.
   import { ref } from 'vue';
   import NameField from './NameField.vue';
   import { looksLikeTeamCode } from './search';
@@ -9,17 +8,12 @@
   const text = defineModel<string>({ required: true });
   defineProps<{
     placeholder: string;
-    /** "@" was typed: emblems are searched. */
-    emblems: boolean;
-    /** The pinned trait's name. */
-    trait: string | null;
     /** The name suggested for a copy while its name is asked for. */
     naming: string | null;
     /** What completes the text, shown after it. */
     ghost?: string;
   }>();
   const emit = defineEmits<{
-    unpin: [];
     /** A team code was pasted. */
     code: [code: string];
     /** Naming ended, with the name or without one. */
@@ -38,7 +32,7 @@
 </script>
 
 <template>
-  <div class="search" :class="{ bonus: emblems }">
+  <div class="search">
     <template v-if="naming !== null">
       <span class="search-label">Save as</span>
       <NameField
@@ -53,8 +47,7 @@
         <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2" />
         <path d="m13 13 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
-      <span v-if="emblems" class="mode-chip">Emblems</span>
-      <slot name="before" />
+      <slot />
       <span class="field">
         <span v-if="ghost" class="ghost" aria-hidden="true"
           ><i>{{ text }}</i
@@ -79,19 +72,6 @@
       >
         ×
       </button>
-      <span v-if="trait" class="trait-chip">
-        {{ trait }}
-        <button
-          class="dismiss"
-          title="Show every champion (Esc)"
-          aria-label="Clear the trait"
-          @click="emit('unpin')"
-        >
-          ×
-        </button>
-      </span>
-      <slot name="after" />
-      <slot name="below" />
     </template>
   </div>
 </template>
@@ -103,7 +83,7 @@
     --edge: color-mix(in srgb, var(--gold-dark) 75%, transparent);
     position: relative;
     isolation: isolate;
-    flex: 0 1 560px;
+    flex: 0 1 660px;
     display: flex;
     align-items: center;
     gap: 9px;
@@ -112,7 +92,6 @@
     padding: 0 13px;
   }
 
-  /* Behind, so that what hangs under the box isn't cut off with it. */
   .search::before {
     content: '';
     position: absolute;
@@ -151,10 +130,6 @@
 
   .search:focus-within {
     --edge: var(--accent);
-  }
-
-  .search.bonus:focus-within {
-    --edge: rgba(240, 184, 107, 0.8);
   }
 
   .search-icon {
@@ -218,41 +193,6 @@
     flex: none;
     font-size: var(--fs-caption);
     color: var(--muted);
-  }
-
-  .mode-chip {
-    flex: none;
-    padding: 1px 6px;
-    border-radius: 2px;
-    background: rgba(240, 184, 107, 0.16);
-    color: #f0b86b;
-    font-size: var(--fs-caption);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .trait-chip {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 22px;
-    padding: 0 2px 0 8px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    color: var(--accent);
-    font-size: var(--fs-small);
-    font-weight: 600;
-  }
-
-  .trait-chip .dismiss {
-    color: inherit;
-    opacity: 0.7;
-  }
-
-  .trait-chip .dismiss:hover {
-    opacity: 1;
   }
 
   kbd {

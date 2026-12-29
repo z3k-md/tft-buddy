@@ -1,4 +1,4 @@
-// The roster in its groups (ResultList.vue): by cost, by origin, class or trait, or A–Z.
+// The roster in its groups (RosterGrid.vue): by cost, by origin, class or trait, or A–Z.
 import { computed, ref } from 'vue';
 import { byCostThenName, type CatalogIndex } from './catalog';
 import type { TraitTally } from './tally';

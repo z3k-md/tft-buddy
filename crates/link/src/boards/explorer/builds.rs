@@ -29,8 +29,6 @@ const CUTS: usize = 16;
 const MIN_BUILD: f64 = 0.015;
 const MIN_ITEM: f64 = 0.04;
 const MIN_GLOVES: f64 = 0.05;
-/// Items listed.
-const ITEMS: usize = 6;
 
 /// Boards with a build, their parts added up, and how many at each star and level.
 #[derive(Clone)]
@@ -293,10 +291,8 @@ impl Boards {
                 average: (sum / n * 100.0).round() / 100.0,
                 boards: n as u32,
             })
-            .filter(|i| usual.is_some_and(|usual| i.average < usual))
             .collect();
         items.sort_by(|a, b| a.average.total_cmp(&b.average));
-        items.truncate(ITEMS);
         Some(UnitBuilds {
             unit_id: self.unit_id(unit).to_owned(),
             average: usual,

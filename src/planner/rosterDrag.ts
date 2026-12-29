@@ -1,5 +1,4 @@
-// A champion dragged from the roster (or a search row) toward the board. ResultList presses,
-// moves and releases it; HexBoard aims it (board.ts `aimRosterDrop`: the hex it would land on
+// A champion dragged from a list toward the board. useUnitDrag.ts presses, moves and releases it; HexBoard aims it (board.ts `aimRosterDrop`: the hex it would land on
 // and what dropping there does); DragGhost draws the portrait under the pointer; the release
 // says what to drop where. A press is a click until the pointer moves DRAG_THRESHOLD away.
 //

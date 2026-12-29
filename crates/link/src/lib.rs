@@ -12,7 +12,7 @@ pub mod stats;
 
 pub use boards::{
     BoardStore, Boards, CatalogRules, Champion, CompAsk, CompView, Emblem, EmblemSplit, Explored,
-    Gain, Recipe, Swap, Term, TooMany, Trait,
+    Recipe, Swap, Term, TooMany, Trait,
 };
 pub use builds::Builds;
 pub use cache::{Cache, Cached};

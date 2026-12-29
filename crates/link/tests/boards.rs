@@ -121,24 +121,21 @@ fn the_boards_hold_what_the_server_says() {
 #[test]
 fn the_explorer_fixture_is_what_explorer_answers() {
     let boards = &*BOARDS;
-    let cases: [&[&str]; 4] = [
+    let cases: [&[&str]; 5] = [
         &[],
         &["part:Wood", "part:Silk", "part:Iron"],
         &["unit:A1", "item:Jazz_Emblem"],
         &["unit:A1", "unit:B1", "item:Sword"],
+        &["item:Sword"],
     ];
     let mut cases = cases.map(typed).to_vec();
     let (id, count) = ("Jazz".into(), 1);
     cases.push(vec![Term::Trait { id, count }]);
     let now: Vec<_> = cases.iter().map(|c| boards.explore(c).unwrap()).collect();
     assert!(!now[1].slams.is_empty() && !now[3].comps[0].without.is_empty());
-    assert!(!now[4].depths.is_empty() && !now[4].carries.is_empty());
+    assert!(!now[5].depths.is_empty() && !now[5].carries.is_empty());
+    assert!(!now[4].held.is_empty());
     kept("explorer.json", &now);
-    let gains = boards.gains(
-        &cases[4],
-        &[cases[2][0].clone(), typed(&["unit:gone"])[0].clone()],
-    );
-    kept("explorer_gains.json", &gains.unwrap());
 }
 
 /// A comp opened up and picked from, and the emblem split, kept in `comp_views.json` and
