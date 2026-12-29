@@ -27,8 +27,8 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
 
 /// Hands the planner everything `source` says of the match.
 fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
-    source.follow(&mut |state| {
+    source.follow(&mut |sight| {
         let show_strip = shared.settings().plan_strip && !crate::windows::panel_open();
-        planner.match_state(state, show_strip);
+        planner.sight(sight, show_strip);
     });
 }

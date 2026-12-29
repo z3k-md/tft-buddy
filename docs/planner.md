@@ -76,4 +76,4 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 Set 19 gives Collab to one of 40 groups of champions each match. Hover Collab in the game's trait list and its tooltip settles the group at once. Until then, the traits on the shop's cards and in the panel of each unit you right-click rule groups out until one is left. Once few are left, the Traits tab shows who's in all of them, and dims who's only in some. You can also pick the group there.
 
-Once it's known, the **Collab badge** shows over the game: how boards with 3 Collab placed in ranked games that rolled the group. Point at it for the champions and for 5 Collab. Few boards get that far, so an average counts 20 more boards at 4.5. Drag the badge anywhere, or turn it off in Settings.
+Once it's known, the **Collab badge** shows over the match: how boards with 3 Collab placed in ranked games that rolled the group. Point at it for the champions and for 5 Collab. Few boards get that far, so an average counts 20 more boards at 4.5. Drag the badge anywhere, or turn it off in Settings.

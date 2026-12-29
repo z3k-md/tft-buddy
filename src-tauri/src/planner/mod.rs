@@ -9,9 +9,9 @@
 //! cards' trait lines against the set's known groups), and so do the panels the live match's state
 //! tells of; it's sent as `planner://collab`.
 //!
-//! Ticks, Collab and the units held are forgotten when the next match starts
-//! (`buddy_planner::this_match`), and an empty plan becomes active when the last one is over and
-//! when a new game process opens; the last game seen is kept in `MATCH_FILE` for the app's next
+//! Ticks and Collab are forgotten when the match is over (`buddy_planner::this_match`), the units held
+//! when the next one starts, and an empty plan becomes active when the last one is over and when a
+//! new game process opens; the last game seen is kept in `MATCH_FILE` for the app's next
 //! start. Frames come tagged with the game process they were captured from, and a read of an ended
 //! capture never arrives (`crate::service`), so the last game's reads can't land in the next one's.
 
@@ -21,7 +21,7 @@ mod marks;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use buddy_match::{CollabSign, Latest, MatchState};
+use buddy_match::{CollabSign, Latest, Sight};
 use buddy_planner::api::events;
 use buddy_planner::{
     BoardSeen, Catalog, CollabGroups, CollabPickArgs, CollabStatus, DoneArgs, EditError,
@@ -194,7 +194,12 @@ impl Planner {
                 this_match.on_disk = last;
                 self.write_match(game);
             }
-            this_match.known.take_board_over()
+            let over = this_match.known.take_over();
+            if over {
+                self.sync_collab(&mut this_match, Notify::IfChanged);
+                self.send_done(&this_match.known);
+            }
+            over
         };
         if !over {
             return;
@@ -270,11 +275,17 @@ impl Planner {
         done
     }
 
-    /// What's known of the live match, for the plan strip, Snapshot and the star log; `None` while
-    /// there's no match. `show_strip`: the strip may show now.
-    pub fn match_state(&self, state: Option<&MatchState>, show_strip: bool) {
-        let Some(state) = state else {
-            return self.hide_strip();
+    /// What's seen of the live match, for the plan strip, Snapshot, the Collab badge and the star log.
+    /// `show_strip`: the strip may show now.
+    pub fn sight(&self, sight: Sight<'_>, show_strip: bool) {
+        crate::collab_badge::match_on(matches!(sight, Sight::Match(_)));
+        let state = match sight {
+            Sight::Match(state) => state,
+            Sight::Loading => {
+                self.loading();
+                return self.hide_strip();
+            }
+            Sight::Nothing => return self.hide_strip(),
         };
         self.sync_strip(state, show_strip);
         self.sync_board(state);
@@ -287,6 +298,20 @@ impl Planner {
             wanted(&store, &this_match.known)
         };
         lock(log).state(state, &wanted, now_ms());
+    }
+
+    /// A match's loading screen is up: everything of the last one goes now, not at the first shop.
+    fn loading(&self) {
+        {
+            let mut this_match = lock(&self.this_match);
+            let now = now_ms();
+            if !this_match.known.loading(now) {
+                return;
+            }
+            log::info!("planner: a new match is loading");
+            self.match_began(&mut this_match, now);
+        }
+        self.follow_match();
     }
 
     /// Takes what the game's own panels have told of Collab.

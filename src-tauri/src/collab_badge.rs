@@ -1,4 +1,4 @@
-//! The Collab badge: once this match's Collab group is known, a small badge over the game with how
+//! The Collab badge: once this match's Collab group is known, a small badge over the match with how
 //! boards that ran it placed. Hovering it opens a card with the group's champions and every
 //! breakpoint (src/collab/).
 //!
@@ -10,7 +10,7 @@
 //! worked out again when either changes. It's the one place where something read off the screen
 //! picks the stats shown (docs/compliance.md).
 
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -89,6 +89,8 @@ static KNOWN: Mutex<Known> = Mutex::new(Known {
 });
 /// The window's native handle, once it exists; 0 before (and on Linux).
 static HWND: AtomicIsize = AtomicIsize::new(0);
+/// The screen reader sees no match: the lobby, the queue or a loading screen. False without a reader.
+static NO_MATCH: AtomicBool = AtomicBool::new(false);
 /// Where it was last put, so its own moves aren't read as drags.
 static PLACED: Mutex<Placed> = Mutex::new(Placed::new());
 
@@ -111,6 +113,11 @@ pub fn group(app: &AppHandle, status: &CollabStatus, catalog: &Catalog) {
     let mut known = lock(&KNOWN);
     known.group = of_group(status, catalog);
     sync(app, &mut known);
+}
+
+/// Whether a match is on the screen: the badge shows over nothing else.
+pub fn match_on(on: bool) {
+    NO_MATCH.store(!on, Ordering::Relaxed);
 }
 
 /// The stats pack changed.
@@ -172,8 +179,9 @@ pub fn follow(app: &AppHandle, settings: &Settings, client: Option<ClientRect>) 
     if hwnd == 0 || native_window::dragging(hwnd) {
         return;
     }
+    let show = settings.collab_badge && !NO_MATCH.load(Ordering::Relaxed);
     let bare = match &lock(&KNOWN).badge {
-        Some(badge) if settings.collab_badge => Some(badge.steps.is_empty()),
+        Some(badge) if show => Some(badge.steps.is_empty()),
         _ => None,
     };
     let target = client.zip(bare).map(|(c, bare)| rect(c, bare, settings));

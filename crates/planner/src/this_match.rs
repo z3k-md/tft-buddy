@@ -1,16 +1,16 @@
 //! What the app knows of the match being played: its Collab group and the champions the player ticked
 //! off ([`Match`]), and when all of it is forgotten.
 //!
-//! That is when the next match starts, not on a capture restart mid-match. TFT plays match after
-//! match in one game process, so a new process is one sign of it and the shop is the other: after
-//! the lobby, the queue and the load, the shop comes back having been away longer than it ever is
-//! within a match ([`NEW_MATCH_AFTER_MS`]). Away means not on screen, not merely unread: a
-//! bought-out shop, or one whose names don't read, is still there. Whatever the player said while
-//! the shop was away (a Collab pick in the loading screen) belongs to the match that follows.
+//! That is as soon as the match is known to be over, not on a capture restart mid-match. TFT plays
+//! match after match in one game process, so a new process is only one sign of it. Another is a
+//! loading screen ([`Match::loading`]), and the last is the shop: away longer than it ever is within
+//! a match ([`NEW_MATCH_AFTER_MS`]), the match is over, and the shop's return is the next one's
+//! start. Away means not on screen, not merely unread: a bought-out shop, or one whose names don't
+//! read, is still there. Whatever the player said while the shop was away (a Collab pick in the
+//! loading screen) belongs to the match that follows.
 //!
-//! Each match also starts with an empty board. The board empties as soon as the last match is known
-//! to be over, not at the next one's first shop, so a comp built in the queue stays: once the shop,
-//! or the game itself, has been gone that long ([`Match::take_board_over`]). It empties again when a
+//! Each match also starts with an empty board. The board empties with the rest, not at the next
+//! match's first shop, so a comp built in the queue stays ([`Match::take_over`]). It empties again when a
 //! new game process opens, so a comp left active after the last game's matches isn't taken for one
 //! built in this one's queue. The app may restart at any point, so it keeps [`Match::last_game`] on
 //! disk and starts from it ([`Match::resume`]).
@@ -56,6 +56,8 @@ pub struct Match {
     spot: Option<(f32, f32)>,
     /// First consecutive sighting of the shop at `spot`.
     steady_since: Option<u64>,
+    /// The next match's loading screen was seen since the shop was last shown.
+    loaded: bool,
     /// The player's word given since the shop was last shown: on a new match it belongs to the
     /// new one, so it outlives forgetting the last.
     said_away: Vec<Said>,
@@ -139,9 +141,9 @@ impl Match {
         self.game.map(|pid| LastGame { pid, in_play })
     }
 
-    /// Whether the board should be emptied now: its match is over, or a new game process opened.
-    /// True once for each.
-    pub fn take_board_over(&mut self) -> bool {
+    /// Whether a match is over, or a new game process opened: its Collab and ticks are forgotten, and
+    /// the board should be emptied now. True once for each.
+    pub fn take_over(&mut self) -> bool {
         std::mem::take(&mut self.board_over)
     }
 
@@ -150,8 +152,22 @@ impl Match {
     pub fn no_game(&mut self, now_ms: u64) {
         let since = *self.gone_since.get_or_insert(now_ms);
         if now_ms.saturating_sub(since) >= NEW_MATCH_AFTER_MS {
-            self.end_board();
+            self.end(now_ms);
         }
+    }
+
+    /// A loading screen is up at `t_ms`: a new match, whose shop is still to come. Returns whether it
+    /// was the first sight of it.
+    pub fn loading(&mut self, t_ms: u64) -> bool {
+        if std::mem::replace(&mut self.loaded, true) {
+            return false;
+        }
+        self.shop_shown = false;
+        self.end(t_ms);
+        self.forget();
+        // The shop's return is this match's first, however long the load.
+        self.shop_away_ms = None;
+        true
     }
 
     /// The game process now in front. A new one is a new match: the last game's Collab and ticks
@@ -169,8 +185,10 @@ impl Match {
         if forget {
             self.in_play = false;
             self.board_over = true;
-            self.forget();
+            self.loaded = false;
             self.said_away.clear();
+            self.forget();
+            self.shop_away_ms = None;
         }
         self.game = game;
         forget
@@ -179,7 +197,14 @@ impl Match {
     /// The player's word on the match: kept, and remembered if the shop is away, in case a new
     /// match is found when it comes back.
     pub fn say(&mut self, said: Said) {
-        match &said {
+        self.keep(&said);
+        if !self.shop_shown {
+            self.said_away.push(said);
+        }
+    }
+
+    fn keep(&mut self, said: &Said) {
+        match said {
             Said::Collab(group) => self.collab.pick(*group),
             Said::Done(DoneArgs { unit_id, done }) => {
                 if *done {
@@ -189,14 +214,12 @@ impl Match {
                 }
             }
         }
-        if !self.shop_shown {
-            self.said_away.push(said);
-        }
     }
 
-    /// A shop read. The shop back after [`NEW_MATCH_AFTER_MS`] away is a new match: the last
-    /// one's Collab and ticks are done, though what the player said since the shop went away
-    /// stays. Returns how long the shop was away, ms, when a new match began.
+    /// A shop read. Once the shop has been away for [`NEW_MATCH_AFTER_MS`] the match is over, and
+    /// its return is a new one, unless a loading screen already began that: the last one's Collab and
+    /// ticks are done, though what the player said since the shop went away stays. Returns how long
+    /// the shop was away, ms, when a new match began.
     pub fn shop_read(&mut self, frame: &ShopFrame) -> Option<u64> {
         let t_ms = frame.t_ms;
         let shown = self.shows_shop(frame);
@@ -215,22 +238,19 @@ impl Match {
             if let Some(away) = &mut self.shop_away_ms {
                 *away += away_gap;
                 if *away >= NEW_MATCH_AFTER_MS {
-                    self.end_board();
+                    self.end(t_ms);
                 }
             }
             return None;
         }
         let away = self.shop_away_ms.replace(0).unwrap_or(0) + if was_shown { 0 } else { away_gap };
-        let said = std::mem::take(&mut self.said_away);
         let new_match = away >= NEW_MATCH_AFTER_MS;
         if new_match {
-            self.end_board();
+            self.end(t_ms);
             self.forget();
-            self.shop_away_ms = Some(0);
-            for s in said {
-                self.say(s);
-            }
         }
+        self.loaded = false;
+        self.said_away.clear();
         self.in_play = self.game.is_some();
         new_match.then_some(away)
     }
@@ -305,16 +325,25 @@ impl Match {
         frame.t_ms.saturating_sub(since) >= STEADY_MS
     }
 
-    /// The match the board is from is over, if there was one.
-    fn end_board(&mut self) {
-        self.board_over |= std::mem::take(&mut self.in_play);
+    /// The match under way, if there was one, is over at `t_ms`: what it showed is forgotten, and
+    /// the game's panels, which may still be telling of it, aren't taken at their word.
+    fn end(&mut self, t_ms: u64) {
+        if std::mem::take(&mut self.in_play) {
+            self.board_over = true;
+            self.began(t_ms);
+            self.forget();
+        }
     }
 
-    /// The match is over: its Collab group and ticks go.
+    /// The Collab group and the ticks go, but for what the player said since the shop went away.
     fn forget(&mut self) {
         self.collab.clear();
         self.done.clear();
-        self.shop_away_ms = None;
+        let said = std::mem::take(&mut self.said_away);
+        for s in &said {
+            self.keep(s);
+        }
+        self.said_away = said;
     }
 }
 
@@ -544,22 +573,67 @@ mod tests {
         // Built before the app's first match: kept into it.
         assert!(!reads(&mut g, 0, 100_000, hidden));
         assert!(g.shop_read(&shop(100_000)).is_none());
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert!(g.in_play);
         // A carousel.
         assert!(!reads(&mut g, 100_500, 150_000, hidden));
         assert!(g.shop_read(&shop(150_000)).is_none());
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         // The lobby: over before the next shop, and not again at it.
         assert!(!reads(&mut g, 150_500, 224_500, hidden));
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert!(!reads(&mut g, 224_500, 226_000, hidden));
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         assert!(!g.in_play);
         assert!(!reads(&mut g, 226_000, 300_000, hidden));
         assert!(g.shop_read(&shop(300_000)).is_some());
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert!(g.in_play);
+    }
+
+    /// The last match's Collab and ticks are gone while the next one is still being waited for, and
+    /// the reader, which may still tell of them, isn't heard.
+    #[test]
+    fn a_match_is_forgotten_in_the_lobby_not_at_the_next_shop() {
+        let mut g = Match::default();
+        g.new_game(Some(1));
+        assert!(g.shop_read(&shop(0)).is_none());
+        g.say(Said::Collab(Some(PICK)));
+        assert!(g.note_collab_tooltip(3, 100));
+        assert!(!reads(&mut g, 500, 70_000, hidden));
+        assert!(g.collab_settled());
+        g.say(Said::Collab(Some(7)));
+        assert!(!reads(&mut g, 70_000, 80_000, hidden));
+        assert!(!g.collab_settled());
+        assert_eq!(g.collab.picked, Some(7), "said in the queue");
+        assert!(!g.note_collab_tooltip(3, 100), "told again");
+    }
+
+    /// However short the queue, and what's seen before the first shop is the new match's.
+    #[test]
+    fn a_loading_screen_starts_a_new_match() {
+        let mut g = Match::default();
+        g.new_game(Some(1));
+        assert!(g.shop_read(&shop(0)).is_none());
+        g.say(Said::Collab(Some(PICK)));
+        assert!(g.note_collab_tooltip(3, 100));
+        assert!(!reads(&mut g, 500, 40_000, hidden));
+        assert!(g.loading(40_000));
+        assert!(g.take_over());
+        assert!(!g.collab_settled());
+        assert_eq!(g.collab.picked, None);
+        assert!(!g.note_collab_tooltip(3, 100), "told again");
+        // Picked while it's still up, and hovered in the first round: both stay.
+        g.say(Said::Collab(Some(7)));
+        assert!(!g.loading(41_000), "the same one");
+        assert!(g.note_collab_tooltip(4, 100_000));
+        assert!(!reads(&mut g, 41_000, 160_000, hidden));
+        assert!(g.shop_read(&shop(160_000)).is_none(), "already begun");
+        assert!(g.collab_settled());
+        assert_eq!(g.collab.picked, Some(7));
+        assert!(!g.take_over());
+        assert!(g.loading(300_000), "the next one");
+        assert_eq!(g.collab.picked, None);
     }
 
     /// The last stretch away ends at the shop itself: the board is over there.
@@ -569,9 +643,9 @@ mod tests {
         g.new_game(Some(1));
         assert!(g.shop_read(&shop(0)).is_none());
         assert!(!reads(&mut g, 500, 73_000, hidden));
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert!(g.shop_read(&shop(76_000)).is_some());
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         assert!(g.in_play);
     }
 
@@ -586,23 +660,23 @@ mod tests {
         assert!(!g.new_game(Some(1)));
         g.no_game(80_000);
         g.no_game(150_000);
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         // Closed: over, and over again when the next game opens, so what was made active in between
         // doesn't linger into it.
         g.no_game(155_000);
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         g.no_game(400_000);
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert!(g.new_game(Some(2)));
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         // Built in its queue: kept.
         assert!(!reads(&mut g, 400_500, 499_000, hidden));
         assert!(!g.new_game(Some(2)));
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         // The next game right after the last: over at once.
         assert!(g.shop_read(&shop(500_000)).is_none());
         assert!(g.new_game(Some(3)));
-        assert!(g.take_board_over());
+        assert!(g.take_over());
     }
 
     #[test]
@@ -619,41 +693,41 @@ mod tests {
         g.no_game(1_000_100);
         assert!(!g.new_game(Some(1)));
         assert!(g.shop_read(&shop(1_002_000)).is_none());
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert_eq!(g.last_game(), playing(1));
         // It came back in the lobby after the match.
         let mut g = Match::resume(playing(1), 0);
         g.new_game(Some(1));
         assert!(!reads(&mut g, 0, 80_000, hidden));
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         assert_eq!(g.last_game(), over(1));
         // Another game is running, or none is.
         let mut g = Match::resume(playing(1), 0);
         g.new_game(Some(2));
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         let mut g = Match::resume(playing(1), 1_000_000);
         g.no_game(1_000_100);
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         g.no_game(1_006_000);
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         // It restarted in the queue: what was built there stays.
         let mut g = Match::resume(over(1), 1_000_000);
         assert!(!g.new_game(Some(1)));
         assert!(g.shop_read(&shop(1_100_000)).is_none());
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         // A comp made active after the last game's matches isn't the next game's.
         let mut g = Match::resume(over(1), 1_000_000);
         g.no_game(2_000_000);
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
         assert!(g.new_game(Some(2)));
-        assert!(g.take_board_over());
+        assert!(g.take_over());
         assert_eq!(g.last_game(), over(2));
         // The first game ever: the board stays.
         let mut g = Match::resume(None, 1_000_000);
         g.no_game(1_000_100);
         g.no_game(2_000_000);
         assert!(!g.new_game(Some(2)));
-        assert!(!g.take_board_over());
+        assert!(!g.take_over());
     }
 
     #[test]

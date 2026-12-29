@@ -32,7 +32,7 @@ use buddy_gamestate::gate::Scene;
 use buddy_gamestate::hub::MakeOcr;
 use buddy_gamestate::state::ShopSlot;
 use buddy_gamestate::{GameProcess, Hub, Lanes};
-use buddy_match::{MatchSource, MatchState};
+use buddy_match::{MatchSource, Sight};
 use buddy_planner::Catalog;
 use buddy_vision::Frame;
 use buddy_vision::layout::SHOP_SLOTS;
@@ -259,7 +259,7 @@ fn make_ocr() -> Arc<dyn TextReader> {
 }
 
 impl MatchSource for ScreenSource {
-    fn follow(&mut self, update: &mut dyn FnMut(Option<&MatchState>)) {
+    fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
         let mut run = 0;
         let mut presence = Presence::default();
         loop {
@@ -272,7 +272,7 @@ impl MatchSource for ScreenSource {
                 if let Some(stats) = &self.stats {
                     stats.hide();
                 }
-                update(None);
+                update(Sight::Nothing);
                 std::thread::sleep(POLL);
                 continue;
             };
@@ -283,12 +283,18 @@ impl MatchSource for ScreenSource {
                 crate::perf::saw(&state);
                 let (now, now_ms) = (Instant::now(), crate::status::now_ms());
                 let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
+                let loading = presence.live(now) && state.loading_shown(now_ms, FRESH_MS);
                 // A still lobby sends no frames: what was last seen stands.
                 if presence.live(now) {
-                    let loading = state.loading_shown(now_ms, FRESH_MS);
                     self.shared.saw_game(game.pid, in_match || loading);
                 }
-                update(in_match.then(|| state.match_state()).as_ref());
+                if in_match {
+                    update(Sight::Match(&state.match_state()));
+                } else if loading {
+                    update(Sight::Loading);
+                } else {
+                    update(Sight::Nothing);
+                }
                 if let Some(stats) = &mut self.stats {
                     stats.update(&state, in_match.then_some(&game));
                 }
