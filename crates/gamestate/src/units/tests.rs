@@ -537,8 +537,9 @@ fn braum_and_a_stranger() -> [BoardUnit; 2] {
 fn the_trait_list_names_a_unit_no_one_else_could() {
     let (mut u, units, list) = (Units::default(), braum_and_a_stranger(), list(true));
     let both = [Some(BRAUM.into()), Some(AMUMU.into())];
+    names(&mut u, 0, 0, &[]);
     assert_eq!(
-        fitted(&mut u, (0, 500), &units, (&list, 0), 2)[1],
+        fitted(&mut u, (100, 500), &units, (&list, 0), 2)[1],
         None,
         "not at once"
     );
@@ -548,6 +549,17 @@ fn the_trait_list_names_a_unit_no_one_else_could() {
     benched[1].spot = BENCH;
     benched[1].place = BENCH.place();
     assert_eq!(names(&mut u, 1_600, 1_800, &benched), both);
+}
+
+#[test]
+fn the_list_names_a_unit_at_once_as_the_board_comes_into_sight() {
+    let (mut u, units, list) = (Units::default(), braum_and_a_stranger(), list(true));
+    let both = [Some(BRAUM.into()), Some(AMUMU.into())];
+    names(&mut u, 0, 0, &[]);
+    assert_eq!(
+        fitted(&mut u, (40_000, 40_000), &units, (&list, 40_000), 2),
+        both
+    );
 }
 
 #[test]
@@ -576,6 +588,7 @@ fn of_two_units_read_on_one_spot_the_list_names_the_one_it_means() {
 #[test]
 fn a_name_new_from_the_list_has_the_board_read_again() {
     let (mut u, units, list) = (Units::default(), braum_and_a_stranger(), list(true));
+    names(&mut u, 9_900, 9_900, &[]);
     let mut again = |t| {
         let mut read = board(t, &units);
         u.board(&mut read);

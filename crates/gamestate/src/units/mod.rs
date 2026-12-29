@@ -209,7 +209,7 @@ impl Held {
     fn name(&self) -> Option<&str> {
         self.own_name().or_else(|| {
             let fitted = self.may_fit()?;
-            (self.fitted_for()? >= FIT_MS).then_some(fitted)
+            (self.fitted_for()? >= FIT_MS || self.fitted_from_the_start()).then_some(fitted)
         })
     }
 
@@ -224,6 +224,12 @@ impl Held {
     /// How long the list has said so.
     fn fitted_for(&self) -> Option<u64> {
         Some(self.there_ms.saturating_sub(self.fitted.as_ref()?.1))
+    }
+
+    /// Whether the list said so as the board came back into sight: both had long settled by then.
+    fn fitted_from_the_start(&self) -> bool {
+        let fitted = self.fitted.as_ref();
+        fitted.is_some_and(|(_, at)| self.over_a_gap() && *at <= self.since_ms + FIT_MS)
     }
 
     /// Whether the list names it, but not for long enough to count.
