@@ -8,9 +8,9 @@
 //! 1. **Gate** ([`gate`]): what the frame shows. The board is let through only as the player's own,
 //!    while planning, with nothing over it; the rest of the display in fights too; nothing of a
 //!    menu, a choice or a result screen. What isn't let through is never cut or read.
-//! 2. **Ingress** ([`Ingress`]): what was let through is cut into one crop per [`Region`] of the screen
-//!    (the round bar, the level box, the shop, the player list, ...) and then dropped. Nothing
-//!    keeps whole frames.
+//! 2. **Ingress** ([`Ingress`]): what was let through is found in the frame, one part per
+//!    [`Region`] of the screen (the round bar, the level box, the shop, the player list, ...), and a
+//!    part that has changed is cut out. Nothing keeps whole frames.
 //! 3. **Pipelines** ([`Pipeline`], in [`pipelines`]): one per region, each answering its own
 //!    question from its own crop. All they see of each other is the game state so far
 //!    ([`Pipeline::see`]), so each can be worked on, tested and locked in on its own: the reads a

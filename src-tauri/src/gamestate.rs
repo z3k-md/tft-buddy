@@ -37,7 +37,7 @@ use buddy_planner::Catalog;
 use buddy_vision::Frame;
 use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::ocr::TextReader;
-use buddy_vision::shop::ShopRead;
+use buddy_vision::shop::{CardRead, ShopRead};
 use tauri::AppHandle;
 
 use crate::locks::lock;
@@ -113,6 +113,22 @@ struct ShopReads {
     changed: [bool; SHOP_SLOTS],
 }
 
+impl ShopReads {
+    /// Notes a read with these cards changed. The cards changed since the hub was last given one,
+    /// if it's due another.
+    fn note(&mut self, changed: [bool; SHOP_SLOTS], now: Instant) -> Option<[bool; SHOP_SLOTS]> {
+        for (all, new) in self.changed.iter_mut().zip(changed) {
+            *all |= new;
+        }
+        let given = self.given;
+        if given.is_some_and(|at| now.saturating_duration_since(at) < SHOP_EVERY) {
+            return None;
+        }
+        self.given = Some(now);
+        Some(std::mem::take(&mut self.changed))
+    }
+}
+
 /// Reads the game state out of the frames of the shop service's capture.
 pub struct ScreenReader {
     hub: Hub,
@@ -181,18 +197,11 @@ impl ScreenReader {
 
     /// Takes the shop as the shop service read it in a frame captured at `t_ms`.
     pub fn shop(&self, read: &ShopRead, t_ms: u64) {
-        let changed = {
-            let mut reads = lock(&self.shop);
-            for (all, card) in reads.changed.iter_mut().zip(&read.cards) {
-                *all |= card.changed;
-            }
-            if reads.given.is_some_and(|at| at.elapsed() < SHOP_EVERY) {
-                return;
-            }
-            reads.given = Some(Instant::now());
-            std::mem::take(&mut reads.changed)
+        let changed = std::array::from_fn(|i| read.cards[i].changed);
+        let Some(changed) = lock(&self.shop).note(changed, Instant::now()) else {
+            return;
         };
-        let slot = |(card, changed): (&buddy_vision::shop::CardRead, bool)| ShopSlot {
+        let slot = |(card, changed): (&CardRead, bool)| ShopSlot {
             name: (!card.name.is_empty()).then(|| card.name.clone()),
             unread: card.name.is_empty() && card.occupied,
             changed,
@@ -307,6 +316,69 @@ mod tests {
             on = presence.in_match(shown.is_some_and(|until| ms <= until), now);
         }
         on
+    }
+
+    /// A window is read from scratch when it comes or comes back, and only then.
+    #[test]
+    fn a_window_starts_a_run_when_it_comes_into_sight() {
+        let dir = std::env::temp_dir().join("tft-buddy-reader-test");
+        let settings = crate::settings::Settings::default();
+        let shared = Arc::new(Shared::new(settings, dir.join("settings.json")));
+        let pack = include_str!("../../crates/planner/tests/fixtures/setpack.set19.json");
+        let catalog = Catalog::from_setpack(&serde_json::from_str(pack).expect("the pack"));
+        let reader = ScreenReader::start(shared, Arc::new(catalog), &dir).expect("start");
+        let pixels = vec![0; 64 * 36 * 4];
+        let see = || {
+            reader.see(RawFrame {
+                pixels: &pixels,
+                pitch: 64 * 4,
+                width: 64,
+                height: 36,
+                captured_at: std::time::SystemTime::now(),
+            });
+            reader.watched().last_frame.is_some()
+        };
+        let window = |pid| {
+            Some(GameWindow {
+                hwnd: 5,
+                pid,
+                client: buddy_capture::Rect::default(),
+                scale: 1,
+                minimized: false,
+                foreground: true,
+            })
+        };
+        let run = || (reader.watched().run, reader.hub.epoch().generation);
+        assert!(!see(), "no window");
+        reader.watch(window(1), false);
+        assert_eq!(run(), (1, 1));
+        assert!(see());
+        reader.watch(window(1), false);
+        assert_eq!(run(), (1, 1), "the same one");
+        reader.watch(None, false);
+        reader.watch(window(1), false);
+        assert_eq!(run(), (2, 2), "minimized for a while");
+        assert!(reader.watched().last_frame.is_none());
+        reader.watch(window(2), false);
+        assert_eq!(run(), (3, 3), "another game");
+        assert_eq!(reader.interval(), Duration::from_millis(100));
+        reader.fight.store(true, Ordering::Relaxed);
+        assert_eq!(reader.interval(), Duration::from_millis(200));
+    }
+
+    /// The marks' reads come faster than the hub wants them, and none of their changes is lost.
+    #[test]
+    fn a_card_that_changed_between_two_reads_given_is_told_with_the_next() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let still = [false; SHOP_SLOTS];
+        let third = std::array::from_fn(|i| i == 2);
+        let mut reads = ShopReads::default();
+        assert_eq!(reads.note(still, at(0)), Some(still));
+        assert_eq!(reads.note(third, at(16)), None);
+        assert_eq!(reads.note(still, at(33)), None);
+        assert_eq!(reads.note(still, at(100)), Some(third));
+        assert_eq!(reads.note(still, at(200)), Some(still));
     }
 
     #[test]
