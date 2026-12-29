@@ -53,6 +53,10 @@ const CACHED: f64 = 1.0;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn quick_to_read(pixels: &[u8]) -> bool {
     let some = &pixels[..pixels.len().min(TRIED)];
+    // Nothing to read, and any tick of the clock would be too long for it.
+    if some.is_empty() {
+        return true;
+    }
     let mut copy = vec![0; some.len()];
     let mut read = || {
         let started = Instant::now();
