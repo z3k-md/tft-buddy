@@ -87,15 +87,20 @@ fn looks_name_a_unit_together() {
         unit.look.as_mut().unwrap().near = Sight::shared().toward(Some((id, how)));
         [unit]
     };
-    let mut read = board(0, &like(JINX, 0.42));
+    names(&mut u, 0, 0, &[]);
+    let mut read = board(100, &like(JINX, 0.42));
     assert!(u.board(&mut read), "more looks would settle it");
     assert_eq!(read.units[0].unit_id, None);
     // Looks at the same moment say little more than one.
-    assert_eq!(names(&mut u, 100, 500, &like(JINX, 0.42)), [None]);
+    assert_eq!(names(&mut u, 200, 500, &like(JINX, 0.42)), [None]);
     assert_eq!(names(&mut u, 600, 3_500, &like(JINX, 0.42)), id(JINX));
     // A few looks that say someone else change nothing; many do.
     assert_eq!(names(&mut u, 3_600, 3_800, &like(LUX, 0.42)), id(JINX));
     assert_eq!(names(&mut u, 3_900, 7_000, &like(LUX, 0.42)), [None]);
+    // One that stood there before the board came into sight takes a single look.
+    let mut another = like(LUX, 0.42);
+    another[0].look.as_mut().unwrap().sign = Sign::along(5);
+    assert_eq!(names(&mut u, 40_000, 40_000, &another), id(LUX));
 }
 
 #[test]
@@ -142,14 +147,16 @@ fn a_bought_unit_has_its_cards_name_wherever_it_goes() {
 }
 
 #[test]
-fn a_covered_unit_keeps_its_name_only_from_a_moment_ago() {
+fn a_covered_unit_keeps_its_name() {
     let mut u = Units::default();
     let jinx = [unit(BENCH, 1, 0, is(JINX))];
     let covered = [unit(BENCH, 1, 9, Says::Nothing)];
     assert_eq!(names(&mut u, 0, 1_000, &jinx), id(JINX));
     assert_eq!(names(&mut u, 1_100, 3_000, &covered), id(JINX));
-    // After a fight another may stand under the tooltip.
-    assert_eq!(names(&mut u, 40_000, 41_000, &covered), [None]);
+    // After a fight too, until the tooltip is off someone else.
+    assert_eq!(names(&mut u, 40_000, 41_000, &covered), id(JINX));
+    let lux = [unit(BENCH, 1, 3, is(LUX))];
+    assert_eq!(names(&mut u, 41_100, 41_100, &lux), id(LUX));
 }
 
 #[test]
@@ -170,12 +177,19 @@ fn a_named_unit_may_look_like_no_one() {
         names(&mut u, 4_100, 4_100, &[unit(HEX, 1, 7, is(LUX))]),
         id(LUX)
     );
-    // A fight changes no one on the board, but the bench may.
+    // A fight changes no one on the board, but the bench may: there it must still look like them.
     names(&mut u, 5_000, 5_000, &both(0, is(JINX)));
-    assert_eq!(
-        names(&mut u, 40_000, 40_000, &both(5, Says::Stranger)),
-        [None, jinx]
-    );
+    let mut later = both(5, Says::Stranger);
+    for unit in &mut later {
+        unit.look.as_mut().unwrap().near = Sight::shared().toward(Some((LUX, 0.3)));
+    }
+    assert_eq!(names(&mut u, 40_000, 40_000, &later), [None, jinx]);
+    names(&mut u, 40_100, 40_100, &both(0, is(JINX)));
+    for unit in &mut later {
+        unit.look.as_mut().unwrap().near = Sight::shared().toward(Some((JINX, 0.3)));
+    }
+    let still = names(&mut u, 80_000, 80_000, &later);
+    assert_eq!(still, [Some(JINX.to_owned()), Some(JINX.to_owned())]);
 }
 
 #[test]

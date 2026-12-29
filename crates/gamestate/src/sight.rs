@@ -46,7 +46,7 @@ const CONTRAST: f32 = 4.0;
 const SURE_AT_ONCE: f32 = 0.9;
 const SURE: f32 = 0.75;
 /// Looks by which the bar is down to [`SURE`].
-const ENOUGH: f32 = 3.0;
+pub(crate) const ENOUGH: f32 = 3.0;
 /// However near, it must be this much nearer than the next.
 const CLEAR: f32 = 0.1;
 

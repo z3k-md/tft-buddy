@@ -22,7 +22,7 @@ mod naming;
 
 use buddy_planner::{Buy, SHOP_SLOTS, ShopFrame, StarWatch, TOWER, is_dummy};
 
-use crate::sight::{Look, Says, Sight, Sign};
+use crate::sight::{ENOUGH, Look, Says, Sight, Sign};
 use crate::state::{BoardRead, BoardUnit, ShopSlot, Spot, TraitsRead};
 use naming::FIT_MS;
 pub(crate) use naming::card;
@@ -140,6 +140,9 @@ struct Seen {
     near: Vec<f32>,
     /// When the last one was, Unix ms.
     last_ms: Option<u64>,
+    /// Whether it was first seen after a gap: it stood there all along, not landing or in the hand,
+    /// so one look is as good as many.
+    settled_in: bool,
     /// Who they say it is.
     name: Option<String>,
     /// Whether any of them named someone by itself.
@@ -168,8 +171,9 @@ impl Seen {
         }
         let mean = self.mean();
         let sight = Sight::shared();
-        self.name = sight.settle(&mean, self.looks).map(str::to_owned);
-        self.unsettled = sight.unsettled(&mean, self.looks);
+        let looks = if self.settled_in { ENOUGH } else { self.looks };
+        self.name = sight.settle(&mean, looks).map(str::to_owned);
+        self.unsettled = sight.unsettled(&mean, looks);
     }
 
     /// How near they were to each direction, on average.

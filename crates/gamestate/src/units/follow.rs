@@ -73,13 +73,15 @@ impl Pairing<'_> {
     /// Those that look like no one where they stood. One lit up, half hidden or caught mid-move is
     /// the one that stood there until its looks say it's someone else, and so is one with a star
     /// more: copies merge where one of them stood. A fight moves no one on the board, but the bench
-    /// may change behind it.
+    /// may change behind it: there the look must leave the name open.
     fn stayed_looking_odd(&mut self) {
         let (lately, t_ms) = (self.lately, self.t_ms);
         self.pair(|held, unit| {
             let stars = stars_agree(held.star, unit.star) || has_one_more(held.star, unit.star);
             let stays = held.spot == unit.spot && stars;
-            let known = lately || matches!(unit.spot, Spot::Hex { .. });
+            let known = lately
+                || matches!(unit.spot, Spot::Hex { .. })
+                || held.name().is_some_and(|name| could_be(unit, name));
             (stays && known && held.gone_ms.is_none() && held.may_look_odd(shown(unit), t_ms))
                 .then_some(0.0)
         });
@@ -186,7 +188,10 @@ impl Units {
                 star: units[at].star,
                 sign: None,
                 bought: self.starred_up(&units[at], &pairing.free),
-                seen: Seen::default(),
+                seen: Seen {
+                    settled_in: !pairing.lately,
+                    ..Seen::default()
+                },
                 odd: Seen::default(),
                 behind: false,
                 fitted: None,
