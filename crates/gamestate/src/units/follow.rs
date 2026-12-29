@@ -8,6 +8,9 @@
 //! for a moment ([`GONE_MS`]), as one being dragged is off every spot, and then its name goes with
 //! it.
 //!
+//! While one is held over another, the picture under either bar is mostly of the one held. The other
+//! is known by its bar, which stays where it was.
+//!
 //! The exception is a picture of no one in particular. Units light up as they land, star up or get
 //! an item, and others stand in front of them, so a named unit keeps its name through such looks
 //! while it stays on its spot, until they add up to another champion. They aren't counted as looks
@@ -18,6 +21,7 @@
 //! fight) says nothing against the one held, and that only for a moment ([`MAX_GAP_MS`]).
 
 use super::{ALIKE, Held, LANDS_MS, MAX_GAP_MS, Seen, Units, has_one_more, shown, stars_agree};
+use crate::layout::Px;
 use crate::sight::{Look, Sight};
 use crate::state::{BoardRead, BoardUnit, Spot};
 
@@ -29,6 +33,8 @@ pub(super) const GONE_MS: u64 = 3_000;
 const STILL_ALIKE: f32 = 0.5;
 /// As alike as this and one may still be the other, for all the picture says.
 const MAYBE_ALIKE: f32 = 0.3;
+/// How far the bar of a unit that stands still may seem to move, as a share of its width.
+const BAR_STAYS: f32 = 0.05;
 /// A look leaves a champion open while it's no further from them than this beyond the nearest.
 const ABOUT_AS_NEAR: f32 = 0.2;
 
@@ -46,6 +52,26 @@ struct Pairing<'a> {
 }
 
 impl Pairing<'_> {
+    /// Those that stand still with another over them, whoever their pictures show.
+    fn beneath(&mut self) {
+        for (u, unit) in self.units.iter().enumerate() {
+            let shared = self.units.iter().filter(|other| other.spot == unit.spot);
+            if !self.lately || shared.count() < 2 {
+                continue;
+            }
+            let stood = self.free.iter().copied().find(|&h| {
+                let held = &self.held[h];
+                let same = held.spot == unit.spot && stars_agree(held.star, unit.star);
+                same && held.gone_ms.is_none()
+                    && held.name().is_some()
+                    && bar_stayed(held.bar, unit.bar)
+            });
+            if let Some(h) = stood {
+                self.take(u, h);
+            }
+        }
+    }
+
     /// Those that stand where they stood, looking the same.
     fn stayed(&mut self) {
         let lately = self.lately;
@@ -168,6 +194,8 @@ impl Units {
             who: vec![None; units.len()],
             free: (0..self.held.len()).collect(),
         };
+        pairing.beneath();
+        let beneath: Vec<bool> = pairing.who.iter().map(Option::is_some).collect();
         pairing.stayed();
         pairing.moved();
         let alike: Vec<bool> = pairing.who.iter().map(Option::is_some).collect();
@@ -185,6 +213,7 @@ impl Units {
                 id,
                 at,
                 spot: units[at].spot,
+                bar: units[at].bar,
                 star: units[at].star,
                 sign: None,
                 bought: self.starred_up(&units[at], &pairing.free),
@@ -219,6 +248,10 @@ impl Units {
         let who = who.into_iter().zip(alike).enumerate();
         who.filter_map(|(u, (who, alike))| {
             let h = who.or_else(|| places.next())?;
+            if beneath[u] {
+                (self.held[h].at, self.held[h].there_ms) = (u, t_ms);
+                return Some(h);
+            }
             let odd = who.is_some() && !alike;
             self.held[h].stands(u, &units[u], odd, t_ms, self.board_ms);
             Some(h)
@@ -238,7 +271,7 @@ impl Held {
         before_ms: Option<u64>,
     ) {
         self.at = at;
-        self.spot = unit.spot;
+        (self.spot, self.bar) = (unit.spot, unit.bar);
         if has_one_more(self.star, unit.star) {
             (self.since_ms, self.before_ms) = (t_ms, before_ms);
         }
@@ -270,6 +303,11 @@ impl Held {
                 same(look.champion()) && same(odd.name())
             })
     }
+}
+
+fn bar_stayed(was: Px, is: Px) -> bool {
+    let moved = was.x.abs_diff(is.x).max(was.y.abs_diff(is.y));
+    moved as f32 <= BAR_STAYS * is.w as f32
 }
 
 /// Whether a look at the unit leaves `name` open: it names no one else, and is about as near to that

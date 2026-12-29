@@ -22,6 +22,7 @@ mod naming;
 
 use buddy_planner::{Buy, SHOP_SLOTS, ShopFrame, StarWatch, TOWER, is_dummy};
 
+use crate::layout::Px;
 use crate::sight::{ENOUGH, Look, Says, Sight, Sign};
 use crate::state::{BoardRead, BoardUnit, ShopSlot, Spot, TraitsRead};
 use naming::FIT_MS;
@@ -102,6 +103,8 @@ struct Held {
     /// Its place in the last board's units.
     at: usize,
     spot: Spot,
+    /// Where its health bar was.
+    bar: Px,
     star: Option<u8>,
     /// What it looked like when last seen; `None` until a look shows it.
     sign: Option<Sign>,

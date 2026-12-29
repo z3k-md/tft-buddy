@@ -193,6 +193,31 @@ fn a_named_unit_may_look_like_no_one() {
 }
 
 #[test]
+fn one_beneath_another_is_known_by_its_bar() {
+    let mut u = Units::default();
+    let at = |mut unit: BoardUnit, y| {
+        unit.bar = Px {
+            x: 100,
+            y,
+            w: 116,
+            h: 9,
+        };
+        unit
+    };
+    let jinx = at(unit(HEX, 1, 0, is(JINX)), 200);
+    let lux = at(unit(BENCH, 1, 3, is(LUX)), 900);
+    let both = [Some(JINX.to_owned()), Some(LUX.to_owned())];
+    assert_eq!(names(&mut u, 0, 500, &[jinx.clone(), lux]), both);
+    // Lux over Jinx: both pictures are of Lux.
+    let hidden = at(unit(HEX, 1, 4, is(LUX)), 202);
+    let over = at(unit(HEX, 1, 3, is(LUX)), 170);
+    assert_eq!(names(&mut u, 600, 2_000, &[hidden.clone(), over]), both);
+    // With no other over it, one that looks like Lux is Lux.
+    assert_eq!(names(&mut u, 2_100, 2_100, &[jinx]), id(JINX));
+    assert_eq!(names(&mut u, 2_200, 2_200, &[hidden]), id(LUX));
+}
+
+#[test]
 fn a_unit_put_down_looking_like_no_one_is_the_one_that_left() {
     let jinx = Some(JINX.to_owned());
     let moved = |put_down: &[BoardUnit]| {
