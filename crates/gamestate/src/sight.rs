@@ -10,7 +10,7 @@
 //! direction, so that its pictures don't pass for a lookalike's, but gives no name. A wrong name is
 //! much worse than none.
 //!
-//! The network is `sight.bin`, about 1.5 MB. It runs on the CPU in plain Rust, about 2.3 ms a unit.
+//! The network is `sight.bin`, about 1 MB. It runs on the CPU in plain Rust, about 1.3 ms a unit.
 
 use std::sync::OnceLock;
 
