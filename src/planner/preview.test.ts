@@ -22,6 +22,7 @@ const listed: ListedComp = {
   name: known.name,
   avg_place: known.avg_place,
   count: known.count,
+  thin: false,
   top4_rate: null,
   win_rate: null,
   unit_ids: high.unit_ids,

@@ -7,6 +7,7 @@ mod cache;
 pub mod client;
 pub mod files;
 pub mod gamedata;
+pub mod sample;
 pub mod setpack;
 pub mod stats;
 
@@ -18,5 +19,6 @@ pub use builds::Builds;
 pub use cache::{Cache, Cached};
 pub use client::{Client, DEFAULT_SERVER_URL, LinkError};
 pub use files::{read_json, write_atomic, write_json};
+pub use sample::{Rank, Region, Sample};
 pub use setpack::*;
-pub use stats::{ExplorerFiles, StatsPack};
+pub use stats::{ExplorerFiles, SampleAverage, StatsPack};

@@ -166,6 +166,7 @@ mod tests {
     fn cached(generated_ms: u64) -> Cached<SetPack> {
         Cached {
             server: None,
+            route: None,
             etag: None,
             fetched_ms: 5,
             pack: fixture(generated_ms),

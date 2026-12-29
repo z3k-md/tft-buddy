@@ -3,7 +3,7 @@
   // right, where a ranked comp can be tried before it's opened. Every change is an edit through
   // `bridge`, and the screen renders the state Rust sends back. The search box keeps the keyboard
   // (keys.ts).
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './BoardArea.vue';
   import { openBoards, tabBeside } from './boardTabs';
   import type { PlannerBridge } from './bridge';
@@ -17,7 +17,7 @@
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
   import { usePreview } from './preview';
-  import type { Stats } from './stats';
+  import { AVERAGE, type Stats } from './stats';
   import { unitTerm } from './terms';
   import TipLayer from './TipLayer.vue';
   import { tips } from './tips';
@@ -52,6 +52,10 @@
   );
   const boards = computed(() => (state.value ? openBoards(state.value) : []));
   const { pack } = props.stats;
+  provide(
+    AVERAGE,
+    computed(() => pack.value?.average ?? null)
+  );
 
   /** The game's colour for a trait at a count. */
   const styleAt = (id: string, count: number) => text.value?.styleAt(id, count) ?? null;

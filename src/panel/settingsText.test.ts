@@ -1,9 +1,9 @@
 // `bun test`. Settings' status lines, word for word.
 import { expect, test } from 'bun:test';
 import statuses from '../../src-tauri/tests/fixtures/statuses.json';
-import type { Status } from '../api';
+import type { Sample, Status } from '../api';
 import type { OverviewPack, StatsStatus } from '../planner/statsTypes';
-import { readText, statsText } from './settingsText';
+import { readText, statsText, toggleRegion } from './settingsText';
 
 const NOW = 100 * 60_000;
 const pack: OverviewPack = {
@@ -11,6 +11,8 @@ const pack: OverviewPack = {
   patch: '19.2',
   platform: 'NA1',
   lobby_floor_score: 2000,
+  rank: null,
+  average: null,
   sampled_boards: 1234,
   comps: [],
   items: [],
@@ -28,11 +30,23 @@ test('the stats line says how the pack stands', () => {
   expect(said({ kind: 'loading' }, pack)).toBe(`${LINE} · checking for newer`);
   expect(said({ kind: 'ready' }, pack)).toBe(LINE);
   expect(said({ kind: 'ready' }, null)).toBeNull();
+  const masters = { ...pack, platform: 'NA, KR', rank: 'master' } as const;
+  expect(said({ kind: 'ready' }, masters)).toBe(
+    'Patch 19.2 · NA, KR · Master+ · 1,234 boards · 5 min ago'
+  );
   expect(said({ kind: 'error', message: 'timed out' }, null)).toBe("Couldn't refresh (timed out)");
   expect(said({ kind: 'error', message: 'timed out' }, pack)).toBe(
     "Couldn't refresh (timed out); showing the stats from 5 min ago"
   );
   expect(said({ kind: 'other_set', set: 18 }, null)).toBe('The server only has stats for Set 18');
+});
+
+test('regions mix freely, but one always stays', () => {
+  const masters = { rank: 'master', regions: ['kr'] } as const satisfies Sample;
+  const both = toggleRegion(masters, 'na');
+  expect(both).toEqual({ rank: 'master', regions: ['na', 'kr'] });
+  expect(toggleRegion(both, 'kr').regions).toEqual(['na']);
+  expect(toggleRegion(masters, 'kr')).toEqual(masters);
 });
 
 test('the shop read says what it waits for, then how fast it goes', () => {

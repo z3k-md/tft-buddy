@@ -83,7 +83,7 @@ fn components_ask_for_what_they_make() {
     let three = b.explore(&three).unwrap();
     assert_eq!(three.boards, 50);
     // They go together, so there is no board without just one of them.
-    assert_eq!(three.without, [Some(4.5); 3]);
+    assert_eq!(three.without, [b.explore(&[]).unwrap().average; 3]);
     assert_eq!(count(&b, &[component("bow"), component("bow")]), 0);
 }
 

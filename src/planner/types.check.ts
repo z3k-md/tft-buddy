@@ -23,6 +23,7 @@ import {
   type Check,
   type Out,
 } from '../check';
+import { rank } from '../api.check';
 
 // ---------------------------------------------------------------------------------------------
 // Validators for types.ts
@@ -261,6 +262,8 @@ const overviewPack = object({
   patch: str,
   platform: str,
   lobby_floor_score: uint,
+  rank: nullable(rank),
+  average: nullable(object({ avg_place: num, top4_rate: num, win_rate: num })),
   sampled_boards: uint,
   comps: array(statsComp),
   items: array(str),

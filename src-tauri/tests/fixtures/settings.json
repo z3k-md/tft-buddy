@@ -15,7 +15,10 @@
   "collab_pos": { "x": 0.125, "y": 0.625 },
   "hotkey": "Ctrl+Shift+Space",
   "board_hotkey": "Alt+B",
-  "server": { "server_url": "https://example.com/catalog" },
+  "server": {
+    "server_url": "https://example.com/catalog",
+    "sample": { "rank": "master", "regions": ["na", "kr"] }
+  },
   "start_with_windows": false,
   "welcomed": false
 }

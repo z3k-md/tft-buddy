@@ -11,6 +11,7 @@
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
   import SettingChord from './SettingChord.vue';
+  import SettingSample from './SettingSample.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import SettingUpdate from './SettingUpdate.vue';
   import { readText, statsText } from './settingsText';
@@ -149,6 +150,15 @@
 
         <p v-if="status?.notice" class="meta notice">{{ status.notice }}</p>
 
+        <section v-if="server !== 'off'">
+          <h3>Stats</h3>
+          <SettingSample
+            :sample="settings.server.sample"
+            @set="(sample) => save((s) => (s.server.sample = sample))"
+          />
+          <p v-if="serverText" class="meta">{{ serverText }}</p>
+        </section>
+
         <details>
           <summary>Advanced</summary>
           <div class="item">
@@ -195,7 +205,6 @@
               spellcheck="false"
               @change="nameServer(field($event).value)"
             />
-            <p v-if="serverText" class="meta">{{ serverText }}</p>
           </div>
         </details>
 
@@ -307,14 +316,14 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  .item {
+  main :deep(.item) {
     padding: 2px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.055);
   }
-  .item:last-child {
+  main :deep(.item:last-child) {
     border-bottom: 0;
   }
-  .row {
+  main :deep(.row) {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -331,6 +340,9 @@
     padding-bottom: 10px;
     color: var(--muted);
     font-size: var(--fs-caption);
+  }
+  section > .meta {
+    padding-top: 9px;
   }
   .box {
     height: 32px;
@@ -383,14 +395,14 @@
   .read.live::before {
     background: var(--cost-2);
   }
-  .segments {
+  main :deep(.segments) {
     display: flex;
     padding: 2px;
     border: 1px solid var(--border);
     border-radius: 2px;
     background: var(--bg);
   }
-  .segments button {
+  main :deep(.segments button) {
     height: 26px;
     padding: 0 11px;
     border: 0;
@@ -398,10 +410,10 @@
     color: var(--muted);
     font-size: 13px;
   }
-  .segments button:hover {
+  main :deep(.segments button:hover) {
     color: var(--text);
   }
-  .segments .on {
+  main :deep(.segments .on) {
     background: #2a3442;
     color: var(--text);
   }

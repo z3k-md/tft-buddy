@@ -189,7 +189,7 @@ impl Boards {
         let n = set.len() as f64;
         match &set.atoms[..] {
             [] => {
-                set.average = Some(4.5);
+                set.average = Some(index.average);
                 return set;
             }
             [_] => set.alone = set.sum.own / (n + ALONE),

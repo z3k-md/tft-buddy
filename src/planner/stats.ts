@@ -10,6 +10,8 @@ import {
   onMounted,
   ref,
   shallowRef,
+  type InjectionKey,
+  type Ref,
 } from 'vue';
 import type { PlannerBridge } from './bridge';
 import { byCostThenName, nameKey, type CatalogIndex } from './catalog';
@@ -19,11 +21,13 @@ import type {
   OverviewPack,
   BuildRow,
   Builds,
+  SampleAverage,
   StatsComp,
   StatsLineup,
   StatsOverview,
 } from './statsTypes';
 import type { PlanSummary } from './types';
+import type { Rank } from '../api';
 import { useSubscriptions } from '../lifecycle';
 
 /** Rows on fewer boards than this aren't shown (Rust's MIN_COPIES). */
@@ -86,9 +90,20 @@ const TIERS = ['Iron', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Emerald', 'Diamo
 /** The server's rank score: 400 a tier from Iron IV at 0, Master and above from 2800. */
 const TIER_SPAN = 400;
 
-/** "NA · Emerald+": the server's region and the lowest rank it counts. */
-export function lobbyLabel(platform: string, floor: number): string {
+/** The ranks to count from, lowest first, as the player reads them. */
+export const RANKS: Record<Rank, string> = {
+  emerald: 'Emerald+',
+  diamond: 'Diamond+',
+  master: 'Master+',
+  grandmaster: 'GM+',
+  challenger: 'Challenger',
+};
+
+/** "NA · Emerald+": the regions, and the lowest rank counted: by the server's lobbies when it
+ * doesn't say. */
+export function lobbyLabel(platform: string, floor: number, rank: Rank | null): string {
   const region = platform.replace(/\d+$/, '').toUpperCase();
+  if (rank) return `${region} · ${RANKS[rank]}`;
   const tier = TIERS[Math.min(TIERS.length - 1, Math.max(0, Math.floor(floor / TIER_SPAN)))];
   return `${region} · ${tier}+`;
 }
@@ -107,7 +122,7 @@ export function ago(ms: number, now: number): string {
 export function statsLine(pack: OverviewPack, fetchedMs: number | null, now: number): string {
   const parts = [
     `Patch ${pack.patch}`,
-    lobbyLabel(pack.platform, pack.lobby_floor_score),
+    lobbyLabel(pack.platform, pack.lobby_floor_score, pack.rank),
     `${fmtCount(pack.sampled_boards)} boards`,
   ];
   if (fetchedMs !== null) parts.push(ago(fetchedMs, now));
@@ -173,14 +188,15 @@ export function findComps(
 /** What the ranked comps sort by, the best (or most) first. */
 export type CompSort = 'avg_place' | 'top4_rate' | 'win_rate' | 'count';
 
-/** The comps by one of their numbers; those without it go last. */
-export function sortComps<T extends Record<CompSort, number | null>>(
+/** The comps by one of their numbers; those without it go last, after the ones marked thin. */
+export function sortComps<T extends Record<CompSort, number | null> & { thin?: boolean }>(
   comps: readonly T[],
   by: CompSort
 ): T[] {
   const sign = by === 'avg_place' ? 1 : -1;
   const value = (c: T) => (c[by] === null ? Infinity : sign * c[by]);
-  return [...comps].sort((a, b) => value(a) - value(b));
+  const last = (c: T) => (c[by] === null ? 2 : c.thin ? 1 : 0);
+  return [...comps].sort((a, b) => last(a) - last(b) || value(a) - value(b));
 }
 
 /** What an average player gets, and how far off it one shade is. */
@@ -193,11 +209,18 @@ const PAR = {
 };
 const GRADES = ['worst', 'worse', 'par', 'better', 'best'] as const;
 
+/** What the averages in the planner are held against: how all of the boards counted placed. */
+export const AVERAGE: InjectionKey<Readonly<Ref<SampleAverage | null>>> = Symbol('average');
+
 /** A colour class for one of a comp's numbers, or a change in one, from red through yellow (an
- * average player's) to green. */
-export function grade(by: keyof typeof PAR, value: number): (typeof GRADES)[number] {
+ * average player's, or `average`'s) to green. */
+export function grade(
+  by: keyof typeof PAR,
+  value: number,
+  average: SampleAverage | null = null
+): (typeof GRADES)[number] {
   const { par, shade } = PAR[by];
-  const off = (value - par) / shade;
+  const off = (value - (by === 'delta' ? par : (average?.[by] ?? par))) / shade;
   return GRADES[[-2, -0.5, 0.5, 2].filter((step) => off >= step).length];
 }
 

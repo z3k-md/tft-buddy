@@ -6,7 +6,7 @@ import type { CatalogIndex } from './catalog';
 import { filterComps, useEmblemSplit, type EmblemFilter } from './comp';
 import type { Finder } from './finder';
 import { savedBoards } from './plans';
-import { byCarries, findComps, pickLineup, sortComps, type CompSort } from './stats';
+import { byCarries, findComps, pickLineup, sortComps, THIN, type CompSort } from './stats';
 import type { CompRow, OverviewPack, StatsComp, Term } from './statsTypes';
 import { termName } from './terms';
 import type { PlanSummary } from './types';
@@ -17,6 +17,8 @@ export interface ListedComp extends Record<Exclude<CompSort, 'top4_rate' | 'win_
   id: string;
   key: string;
   name: string;
+  /** On too few of the sample's boards to say much: dimmed, after the rest. */
+  thin: boolean;
   /** Null for comps found by a search. */
   top4_rate: number | null;
   win_rate: number | null;
@@ -38,7 +40,8 @@ function fromPack(index: CatalogIndex, comp: StatsComp): ListedComp | null {
   const { key, name, avg_place, top4_rate, win_rate, count, carries } = comp;
   const unit_ids = byCarries(index, lineup.unit_ids, carries);
   const items = new Map<string, readonly string[]>();
-  return { id: key, key, name, avg_place, top4_rate, win_rate, count, unit_ids, items };
+  const thin = count < THIN;
+  return { id: key, key, name, thin, avg_place, top4_rate, win_rate, count, unit_ids, items };
 }
 
 function fromAnswer(row: CompRow): ListedComp {
@@ -46,6 +49,7 @@ function fromAnswer(row: CompRow): ListedComp {
     id: `${row.key} ${row.depth?.count ?? ''}`,
     key: row.key,
     name: row.name,
+    thin: false,
     avg_place: row.average,
     count: row.boards,
     top4_rate: null,

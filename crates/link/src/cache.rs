@@ -40,6 +40,9 @@ pub struct Cached<P> {
     /// `Client::base_url` of the server it came from, for a payload that notes it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub server: Option<String>,
+    /// Where on it, when not at [`Payload::ROUTE`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<String>,
     /// As the server sent it, quotes included.
     pub etag: Option<String>,
     /// When it was last confirmed current (fetched, or answered 304), Unix ms.
@@ -81,15 +84,24 @@ impl<P: Payload> Cache<P> {
         write_json(&self.path, cached)
     }
 
-    /// Asks the server for a newer payload than `cached` and stores what is now current. Returns
-    /// it, with whether it is new, even when it couldn't be written: the app is better off with it
-    /// in memory than without.
+    /// [`Cache::refresh_at`] the payload's own route.
     pub fn refresh(
         &self,
         client: &Client,
         cached: Option<Cached<P>>,
     ) -> Result<(Cached<P>, bool), LinkError> {
-        let route = P::ROUTE;
+        self.refresh_at(P::ROUTE, client, cached)
+    }
+
+    /// Asks the server at `route` for a newer payload than `cached`, which came from there, and
+    /// stores what is now current. Returns it, with whether it is new, even when it couldn't be
+    /// written: the app is better off with it in memory than without.
+    pub fn refresh_at(
+        &self,
+        route: &str,
+        client: &Client,
+        cached: Option<Cached<P>>,
+    ) -> Result<(Cached<P>, bool), LinkError> {
         let known = cached.as_ref().filter(|c| c.pack.complete());
         let etag = known.and_then(|c| c.etag.as_deref());
         let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA)?, cached) {
@@ -99,6 +111,7 @@ impl<P: Payload> Cache<P> {
                 }
                 let current = Cached {
                     server: P::NOTES_SERVER.then(|| client.base_url().to_owned()),
+                    route: (route != P::ROUTE).then(|| route.to_owned()),
                     etag,
                     fetched_ms: now_ms(),
                     pack,

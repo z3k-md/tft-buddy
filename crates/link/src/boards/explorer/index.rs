@@ -84,6 +84,8 @@ pub(in super::super) struct Index {
     pub(super) comps: Vec<CompInfo>,
     /// Every step of the traits that aren't one champion's own.
     pub(super) steps: Vec<Step>,
+    /// Of every board.
+    pub(super) average: f64,
     // By board.
     /// Its comp's average.
     pub(super) comp_part: Vec<f32>,
@@ -320,6 +322,12 @@ impl Index {
                 placed.places += place;
             }
         }
+        let mut every = Placed::default();
+        for placed in whole.iter().flatten() {
+            every.boards += placed.boards;
+            every.places += placed.places;
+        }
+        self.average = every.average().unwrap_or(4.5);
         let averages: Vec<[f64; 2]> = whole
             .iter()
             .map(|[main, side]| {

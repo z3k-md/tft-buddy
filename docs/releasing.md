@@ -27,4 +27,4 @@ The uninstaller keeps settings and boards unless its box is ticked. Ticked, it d
 
 `site` deploys on Vercel: `main` to https://tftbuddy.zee.md and `develop` to https://tftbuddy-develop.zee.md. `python -m http.server -d site/public` serves it locally.
 
-https://tftbuddy-catalog.zee.md passes `/api/pack`, `/api/setpack` and `/api/boards/<name>` on to the bucket the stats are published to. Installed apps have that address built in, so it must keep working.
+https://tftbuddy-catalog.zee.md passes `/api/pack`, `/api/packs/<sample>`, `/api/setpack` and `/api/boards/<name>` on to the bucket the stats are published to. Installed apps have that address built in, so it must keep working.

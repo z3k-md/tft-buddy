@@ -35,6 +35,7 @@ Var DeleteSaved
     Delete "$LOCALAPPDATA\${BUNDLEID}\*.json.tmp"
     Delete "$LOCALAPPDATA\${BUNDLEID}\boards\boards-*.bin"
     Delete "$LOCALAPPDATA\${BUNDLEID}\boards\comps-*.bin"
+    Delete "$LOCALAPPDATA\${BUNDLEID}\boards\samples-*.bin"
     Delete "$LOCALAPPDATA\${BUNDLEID}\boards\*.bin.tmp"
     RMDir "$LOCALAPPDATA\${BUNDLEID}\boards"
     RMDir /r "$LOCALAPPDATA\${BUNDLEID}\art"

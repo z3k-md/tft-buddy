@@ -6,6 +6,9 @@
 //! and a background thread asks the server for a newer one at start, every hour and whenever the
 //! URL changes; nothing waits on it. A pack for another set than the catalog's is never shown. The
 //! boards the pack names are kept on disk beside it, and every question about them is answered here.
+//!
+//! The player can have only some of the games counted, by rank and region ([`Sample`]): the server
+//! has a pack for each choice, and the boards of the others are left out as they load.
 
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -15,7 +18,8 @@ use std::time::Duration;
 use buddy_link::stats::{CollabStep, StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
-    Emblem, EmblemSplit, Explored, ExplorerFiles, LinkError, Recipe, StatsPack, Term, Trait,
+    Emblem, EmblemSplit, Explored, ExplorerFiles, LinkError, Rank, Recipe, Sample, SampleAverage,
+    StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -63,6 +67,10 @@ pub struct OverviewPack {
     pub patch: String,
     pub platform: String,
     pub lobby_floor_score: u32,
+    /// The lowest rank of the players counted, when the server says.
+    pub rank: Option<Rank>,
+    /// How all of the pack's boards placed; `None` is an average player's.
+    pub average: Option<SampleAverage>,
     pub sampled_boards: u32,
     pub comps: Vec<StatsComp>,
     /// The craftable completed items the builds count: the Items tab's.
@@ -73,17 +81,31 @@ pub struct OverviewPack {
     pub explorer_boards: Option<String>,
 }
 
-/// The boards in memory, and the files they were read from.
+/// The boards in memory, and what they were read from.
 struct Loaded {
     files: ExplorerFiles,
+    sample: Sample,
     boards: Boards,
+}
+
+impl Loaded {
+    /// A name that changes when the boards do.
+    fn name(&self) -> String {
+        if self.sample.is_whole() {
+            self.files.comps.clone()
+        } else {
+            format!("{} {}", self.files.comps, self.sample.name())
+        }
+    }
 }
 
 struct Inner {
     status: StatsStatus,
     /// The server to ask, `None` when none is set (or the URL can't be one).
     client: Option<Client>,
-    /// Bumped on each change of server, so an answer from the last one is dropped.
+    /// Whose games to ask it for.
+    sample: Sample,
+    /// Bumped on each change of either, so an answer from the last one is dropped.
     generation: u64,
     /// The last pack this server sent, whatever its set: its ETag makes the next ask a 304.
     last: Option<Arc<Cached<StatsPack>>>,
@@ -124,6 +146,7 @@ impl Stats {
             inner: Mutex::new(Inner {
                 status: StatsStatus::Off,
                 client: None,
+                sample: Sample::default(),
                 generation: 0,
                 last: None,
                 current: None,
@@ -146,8 +169,8 @@ impl Stats {
         stats
     }
 
-    /// Points the stats at the server in `settings`: none clears them, a new one shows its own
-    /// cached pack until the refresh thread has asked it.
+    /// Points the stats at the server and sample in `settings`: no server clears them, and new ones
+    /// show their own cached pack until the refresh thread has asked it.
     fn set_server(&self, settings: &ServerSettings) {
         let (client, status) = match settings.url() {
             None => (None, StatsStatus::Off),
@@ -160,17 +183,18 @@ impl Stats {
                 }
             },
         };
-        // Only this server's own pack, read before the lock (a disk read, no network).
+        // Only this server's own pack of this sample, read before the lock (a disk read, no network).
         let last = client.as_ref().and_then(|c| {
             self.cache
                 .load()
-                .filter(|cached| cached.server.as_deref() == Some(c.base_url()))
+                .filter(|cached| cached.is_from(c.base_url(), &settings.sample))
                 .map(Arc::new)
         });
         {
             let mut inner = lock(&self.inner);
             inner.generation += 1;
             inner.client = client;
+            inner.sample = settings.sample.clone();
             inner.current = last.clone().filter(|c| self.fits(c));
             inner.last = last;
             inner.boards = None;
@@ -180,9 +204,9 @@ impl Stats {
         (self.on_change)();
     }
 
-    /// Settings were saved: a new server URL is asked at once.
+    /// Settings were saved: a new server, or for other players' games, is asked at once.
     pub fn settings_changed(&self, old: &ServerSettings, new: &ServerSettings) {
-        if old.server_url == new.server_url {
+        if old == new {
             return;
         }
         self.set_server(new);
@@ -197,20 +221,22 @@ impl Stats {
     /// Asks the server for a newer pack and its boards. Blocks on the network; runs on the refresh
     /// thread. The cached pack's boards come first, so comps open before any answer, or offline.
     fn refresh(&self) {
-        self.refresh_boards(|_, files| {
+        self.refresh_boards(|_, files, sample| {
             let _span = buddy_perf::span("stats.load_boards");
-            Ok(self.store.load(files))
+            Ok(self.store.load(files, sample))
         });
         self.refresh_pack();
-        self.refresh_boards(|client, files| self.store.sync(client, files).map(Some));
+        self.refresh_boards(|client, files, sample| {
+            self.store.sync(client, files, sample).map(Some)
+        });
     }
 
     /// Swaps in the boards `get` finds for the pack shown, unless they are already in memory.
     fn refresh_boards(
         &self,
-        get: impl Fn(&Client, &ExplorerFiles) -> Result<Option<Boards>, LinkError>,
+        get: impl Fn(&Client, &ExplorerFiles, &Sample) -> Result<Option<Boards>, LinkError>,
     ) {
-        let (client, generation, files) = {
+        let (client, generation, files, sample) = {
             let inner = lock(&self.inner);
             let files = inner
                 .current
@@ -220,16 +246,20 @@ impl Stats {
             let (Some(client), Some(files)) = (inner.client.clone(), files) else {
                 return;
             };
-            (client, inner.generation, files)
+            (client, inner.generation, files, inner.sample.clone())
         };
-        match get(&client, &files) {
+        match get(&client, &files, &sample) {
             Ok(Some(boards)) => {
                 let mut inner = lock(&self.inner);
                 if inner.generation != generation {
                     return;
                 }
                 log::info!("ranked boards: {} loaded", boards.len());
-                inner.boards = Some(Arc::new(Loaded { files, boards }));
+                inner.boards = Some(Arc::new(Loaded {
+                    files,
+                    sample,
+                    boards,
+                }));
                 inner.boards_error = None;
             }
             Ok(None) => return,
@@ -247,14 +277,16 @@ impl Stats {
     }
 
     fn refresh_pack(&self) {
-        let (client, generation, last) = {
+        let (client, generation, last, sample) = {
             let inner = lock(&self.inner);
             let Some(client) = inner.client.clone() else {
                 return;
             };
-            (client, inner.generation, inner.last.as_deref().cloned())
+            let last = inner.last.as_deref().cloned();
+            (client, inner.generation, last, inner.sample.clone())
         };
-        let result = self.cache.refresh(&client, last);
+        let route = StatsPack::route(&sample);
+        let result = self.cache.refresh_at(&route, &client, last);
         {
             let mut inner = lock(&self.inner);
             // The server changed while this one was asked: its answer no longer counts.
@@ -295,9 +327,14 @@ impl Stats {
                     } else {
                         log::warn!("stats pack: {e}");
                     }
-                    inner.status = StatsStatus::Error {
-                        message: e.to_string(),
+                    // A new patch's first Challenger games take a while to come in.
+                    let none = matches!(e, LinkError::Http { status: 404, .. });
+                    let message = if none && !sample.is_whole() {
+                        "no games for this rank and region yet".into()
+                    } else {
+                        e.to_string()
                     };
+                    inner.status = StatsStatus::Error { message };
                 }
             }
         }
@@ -316,11 +353,13 @@ impl Stats {
                     patch: p.patch.clone(),
                     platform: p.platform.clone(),
                     lobby_floor_score: p.lobby_floor_score,
+                    rank: p.rank,
+                    average: p.average,
                     sampled_boards: p.sampled_boards,
                     comps: p.comps.clone(),
                     items: p.items.clone(),
                     emblems: p.emblems.clone(),
-                    explorer_boards: inner.boards.as_ref().map(|b| b.files.comps.clone()),
+                    explorer_boards: inner.boards.as_ref().map(|b| b.name()),
                 }
             }),
         }
@@ -486,6 +525,8 @@ mod tests {
             patch: patch.into(),
             platform: "na1".into(),
             lobby_floor_score: 0,
+            rank: None,
+            average: None,
             patch_start_ms: 0,
             newest_game_ms: 0,
             generated_ms: 0,
@@ -530,7 +571,10 @@ mod tests {
                 let _ = stream.write_all(&body);
             }
         });
-        ServerSettings { server_url }
+        ServerSettings {
+            server_url,
+            ..ServerSettings::default()
+        }
     }
 
     /// A server that says when it's asked, and answers with `pack` once told to.
@@ -554,6 +598,7 @@ mod tests {
             Cache::new(&dir)
                 .store(&Cached {
                     server: Some(from.server_url.clone()),
+                    route: None,
                     etag: None,
                     fetched_ms: 5,
                     pack,
@@ -586,6 +631,7 @@ mod tests {
             explorer: Some(ExplorerFiles {
                 boards: vec![format!("boards-{patch}.bin")],
                 comps: format!("comps-{patch}.bin"),
+                samples: Some(format!("samples-{patch}.bin")),
             }),
             ..pack(SET, patch)
         }
@@ -593,7 +639,15 @@ mod tests {
 
     /// A file of ranked boards, or of their comps: `boards` boards with no units, on no known comp.
     fn board_file(path: &str, boards: usize) -> Vec<u8> {
-        let (header, columns) = if path.contains("comps") {
+        let (header, columns) = if path.contains("samples") {
+            // One Master, in Korea; the rest are Emerald, in NA.
+            let header = format!(
+                r#"{{"ranks":["emerald","diamond","master"],"regions":["na","kr"],"boards":{boards}}}"#
+            );
+            let mut players = vec![0; boards];
+            players[0] = 2 | 1 << 4;
+            (header, players)
+        } else if path.contains("comps") {
             (
                 format!(r#"{{"comps":[],"boards":{boards}}}"#),
                 vec![255; boards],
@@ -634,6 +688,12 @@ mod tests {
                 patch: "19.2".into(),
                 platform: "na1".into(),
                 lobby_floor_score: 2000,
+                rank: Some(Rank::Master),
+                average: Some(SampleAverage {
+                    avg_place: 4.37,
+                    top4_rate: 0.53,
+                    win_rate: 0.14,
+                }),
                 sampled_boards: 215_224,
                 comps: vec![],
                 items: vec!["DA_InfinityEdge".into()],
@@ -751,6 +811,7 @@ mod tests {
             &none,
             &ServerSettings {
                 server_url: "off".into(),
+                ..ServerSettings::default()
             },
         );
         assert_eq!(
@@ -802,6 +863,52 @@ mod tests {
     }
 
     #[test]
+    fn another_rank_gets_its_own_pack_and_only_its_boards() {
+        let whole = serve(|path| {
+            let patch = match path {
+                "/api/pack" => "whole",
+                "/api/packs/master-na-euw-kr" => "masters",
+                _ if path.starts_with("/api/packs/") => return None,
+                _ => return Some(board_file(path, 3)),
+            };
+            let pack = StatsPack {
+                patch: patch.into(),
+                ..pack_with_boards("1")
+            };
+            Some(serde_json::to_vec(&pack).unwrap())
+        });
+        let masters = ServerSettings {
+            sample: Sample {
+                rank: Rank::Master,
+                ..Sample::default()
+            },
+            ..whole.clone()
+        };
+        let dir = cache_dir("sample", None);
+        let (stats, changes) = start(&dir, &whole);
+        let wait_for = |boards: usize| {
+            while asked_of(&stats) != Ok(boards) {
+                next(&changes);
+            }
+        };
+        wait_for(3);
+        assert_eq!(shown(&stats).1.as_deref(), Some("whole"));
+        assert_eq!(boards_named(&stats), Some("comps-1.bin".into()));
+
+        stats.settings_changed(&whole, &masters);
+        // The other sample's numbers never pass for this one's.
+        assert_ne!(shown(&stats).1.as_deref(), Some("whole"));
+        wait_for(1);
+        assert_eq!(shown(&stats).1.as_deref(), Some("masters"));
+        let named = Some("comps-1.bin master-na-euw-kr".into());
+        assert_eq!(boards_named(&stats), named);
+        // Kept for the next start, which shows it at once.
+        let (again, _changes) = start(&dir, &masters);
+        assert_eq!(shown(&again).1.as_deref(), Some("masters"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn ranked_boards_that_cant_be_fetched_say_so_until_they_are() {
         let up = Arc::new(AtomicBool::new(false));
         let is_up = up.clone();
@@ -842,6 +949,7 @@ mod tests {
 
         let off = ServerSettings {
             server_url: "off".into(),
+            ..ServerSettings::default()
         };
         stats.settings_changed(&broken, &off);
         next(&changes);

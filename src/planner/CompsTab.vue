@@ -47,7 +47,7 @@
     const value = c[by] ?? c.avg_place;
     return {
       text: by === 'avg_place' ? fmtAvg(value) : percent(value),
-      class: grade(by, value),
+      class: grade(by, value, props.overview?.pack?.average),
     };
   }
 
@@ -156,6 +156,7 @@
         :in-plan="inPlan"
         :note="fmtCount(c.count, true)"
         :title="`${fmtCount(c.count)} games`"
+        :class="{ thin: c.thin }"
         :aria-current="markedId === c.id || previewed === c.id"
         @open="emit('preview', c)"
       >
@@ -167,6 +168,9 @@
 </template>
 
 <style scoped>
+  .thin {
+    opacity: 0.5;
+  }
   .star {
     width: 17px;
     height: 17px;

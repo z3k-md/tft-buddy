@@ -8,6 +8,7 @@ use super::file::Columns;
 use super::{Boards, CatalogRules};
 use crate::client::{Client, LinkError};
 use crate::files::write_atomic;
+use crate::sample::Sample;
 use crate::stats::ExplorerFiles;
 
 /// The board files on disk, in a folder of their own.
@@ -25,17 +26,23 @@ impl BoardStore {
         Self { dir, rules }
     }
 
-    /// The listed files from disk alone; `None` when one is missing or can't be read.
-    pub fn load(&self, files: &ExplorerFiles) -> Option<Boards> {
-        self.read(files, |_, path| Ok(std::fs::read(path)?))
+    /// The boards of `sample` in the listed files, from disk alone; `None` when a file is missing or
+    /// can't be read.
+    pub fn load(&self, files: &ExplorerFiles, sample: &Sample) -> Option<Boards> {
+        self.read(files, sample, |_, path| Ok(std::fs::read(path)?))
             .inspect_err(|e| log::info!("ranked boards: not all on disk ({e})"))
             .ok()
     }
 
-    /// The listed files, fetching the ones not on disk yet. Files no longer listed are deleted once
-    /// all the listed ones are here.
-    pub fn sync(&self, client: &Client, files: &ExplorerFiles) -> Result<Boards, LinkError> {
-        let boards = self.read(files, |name, path| match std::fs::read(path) {
+    /// The boards of `sample` in the listed files, fetching the ones not on disk yet. Files no longer
+    /// listed are deleted once all it needs are here.
+    pub fn sync(
+        &self,
+        client: &Client,
+        files: &ExplorerFiles,
+        sample: &Sample,
+    ) -> Result<Boards, LinkError> {
+        let boards = self.read(files, sample, |name, path| match std::fs::read(path) {
             Ok(bytes) => Ok(bytes),
             // A first sync is dozens of requests: one dropped connection shouldn't end it.
             Err(_) => match client.board_file(name) {
@@ -50,10 +57,16 @@ impl BoardStore {
     fn read(
         &self,
         files: &ExplorerFiles,
+        sample: &Sample,
         get: impl Fn(&str, &Path) -> Result<Vec<u8>, LinkError>,
     ) -> Result<Boards, LinkError> {
+        if !sample.is_whole() && files.samples.is_none() {
+            return Err(LinkError::Decode(
+                "it doesn't say which boards are whose".into(),
+            ));
+        }
         let mut columns = Columns::default();
-        for name in files.boards.iter().chain([&files.comps]) {
+        for name in files.listed(sample) {
             // The name comes from the server and becomes a path here.
             if !is_file_name(name) {
                 return Err(LinkError::Decode(format!(
@@ -64,6 +77,8 @@ impl BoardStore {
             let bytes = get(name, &path)?;
             let read = if *name == files.comps {
                 columns.set_comps(&bytes)
+            } else if files.samples.as_ref() == Some(name) {
+                columns.keep(&bytes, sample)
             } else {
                 columns.push_file(&bytes)
             };
@@ -86,6 +101,7 @@ impl BoardStore {
             .boards
             .iter()
             .chain([&files.comps])
+            .chain(&files.samples)
             .map(String::as_str)
             .collect();
         let Ok(entries) = std::fs::read_dir(&self.dir) else {

@@ -5,7 +5,22 @@
 // the app's typecheck, so the compiler holds the validators and the types to each other.
 
 import type { Settings, Status } from './api';
-import { bool, nullable, num, object, same, some, str, uint, type Out } from './check';
+import {
+  array,
+  bool,
+  nullable,
+  num,
+  object,
+  oneOf,
+  same,
+  some,
+  str,
+  uint,
+  type Out,
+} from './check';
+
+export const rank = oneOf('emerald', 'diamond', 'master', 'grandmaster', 'challenger');
+const region = oneOf('na', 'euw', 'kr');
 
 export const settings = object({
   shop_marks: bool,
@@ -24,7 +39,7 @@ export const settings = object({
   collab_pos: nullable(object({ x: num, y: num })),
   hotkey: str,
   board_hotkey: str,
-  server: object({ server_url: str }),
+  server: object({ server_url: str, sample: object({ rank, regions: array(region) }) }),
   start_with_windows: nullable(bool),
   welcomed: bool,
 });

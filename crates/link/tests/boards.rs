@@ -15,6 +15,7 @@ use serde_json::Value;
 #[derive(Deserialize)]
 struct Expected {
     explorer: ExplorerFiles,
+    samples: Vec<Sampled>,
     selections: Vec<Selection>,
 }
 
@@ -23,6 +24,15 @@ struct Expected {
 struct Selection {
     terms: Vec<String>,
     answer: Value,
+}
+
+/// How many boards the server counts in a sample, and how they placed.
+#[derive(Deserialize)]
+struct Sampled {
+    #[serde(flatten)]
+    sample: Sample,
+    games: usize,
+    avg: f64,
 }
 
 fn expected() -> Expected {
@@ -39,12 +49,23 @@ fn reply(name: &str) -> Reply {
 
 /// The server's boards, read from a copy: loading deletes a file it can't read.
 static BOARDS: LazyLock<Boards> = LazyLock::new(|| {
-    let (dir, files) = (temp_dir("boards-fixture"), expected().explorer);
-    for name in files.boards.iter().chain([&files.comps]) {
+    let (store, files) = copied("boards-fixture");
+    store.load(&files, &Sample::default()).unwrap()
+});
+
+/// A store with all the server's files.
+fn copied(name: &str) -> (BoardStore, ExplorerFiles) {
+    let (dir, files) = (temp_dir(name), expected().explorer);
+    for name in files
+        .boards
+        .iter()
+        .chain([&files.comps])
+        .chain(&files.samples)
+    {
         std::fs::write(dir.join(name), bytes(name)).unwrap();
     }
-    BoardStore::new(dir, rules()).load(&files).unwrap()
-});
+    (BoardStore::new(dir, rules()), files)
+}
 
 /// `unit:<id>`, `item:<id>` and `part:<id>`, a component.
 fn typed(terms: &[&str]) -> Vec<Term> {
@@ -115,6 +136,60 @@ fn the_boards_hold_what_the_server_says() {
     }
 }
 
+#[test]
+fn each_sample_holds_the_boards_the_server_counts() {
+    let (store, files) = copied("boards-samples");
+    let samples = expected().samples;
+    assert!(samples.len() > 2);
+    for Sampled { sample, games, avg } in samples {
+        let boards = store.load(&files, &sample).unwrap();
+        assert_eq!(boards.len(), games, "{sample:?}");
+        assert!(games > 0 && games < BOARDS.len(), "{sample:?}");
+        let average = boards.explore(&[]).unwrap().average.unwrap();
+        // Explorer gives it to two places.
+        assert!((average - avg).abs() <= 0.005, "{sample:?}: {average}");
+        // Each kept board still has its own champions.
+        let with = |boards: &Boards| boards.explore(&typed(&["unit:A1"])).unwrap().boards;
+        assert!(with(&boards) > 0 && with(&boards) < with(&BOARDS));
+    }
+}
+
+#[test]
+fn the_samples_file_is_fetched_only_for_part_of_the_sample() {
+    let (_, files) = copied("boards-samples-fetched");
+    let dir = temp_dir("boards-samples-sync");
+    let store = BoardStore::new(&dir, rules());
+    let masters = Sample {
+        rank: Rank::Master,
+        ..Sample::default()
+    };
+    let whole: Vec<_> = files.boards.iter().chain([&files.comps]).collect();
+    let samples = files.samples.as_ref().unwrap();
+    let replies = whole.iter().copied().chain([samples]).map(|n| reply(n));
+    let fake = Fake::start(replies.collect());
+    let all = store
+        .sync(&fake.client(), &files, &Sample::default())
+        .unwrap();
+    for name in &whole {
+        assert_eq!(fake.next().target, format!("/api/boards/{name}"));
+    }
+    let some = store.sync(&fake.client(), &files, &masters).unwrap();
+    assert_eq!(fake.next().target, format!("/api/boards/{samples}"));
+    assert!(some.len() < all.len());
+    // Going back keeps it, for the next time.
+    store
+        .sync(&fake.client(), &files, &Sample::default())
+        .unwrap();
+    assert!(dir.join(samples).exists());
+
+    let older = ExplorerFiles {
+        samples: None,
+        ..files
+    };
+    assert!(store.load(&older, &masters).is_none());
+    assert!(store.load(&older, &Sample::default()).is_some());
+}
+
 /// What Explorer answers for a few selections, kept in `explorer.json` so types.check.ts holds the
 /// UI to its shape. `BLESS=1 cargo test -p buddy-link --test boards` rewrites it after a
 /// deliberate change.
@@ -175,21 +250,26 @@ fn a_sync_fetches_only_new_files_and_drops_old_ones() {
     let files = expected().explorer;
     let dir = temp_dir("boards-sync");
     let store = BoardStore::new(&dir, rules());
-    assert!(store.load(&files).is_none());
+    assert!(store.load(&files, &Sample::default()).is_none());
     // Two files are here already, one of them no longer listed.
     std::fs::write(dir.join(&files.boards[0]), bytes(&files.boards[0])).unwrap();
     std::fs::write(dir.join("boards-0-old.bin"), b"old").unwrap();
 
     let missing: Vec<_> = files.boards[1..].iter().chain([&files.comps]).collect();
     let fake = Fake::start(missing.iter().map(|name| reply(name)).collect());
-    let boards = store.sync(&fake.client(), &files).unwrap();
+    let boards = store
+        .sync(&fake.client(), &files, &Sample::default())
+        .unwrap();
     assert_eq!(boards.len(), BOARDS.len());
     for name in &missing {
         assert_eq!(fake.next().target, format!("/api/boards/{name}"));
     }
     assert!(!dir.join("boards-0-old.bin").exists());
     // Now offline.
-    assert_eq!(store.load(&files).unwrap().len(), boards.len());
+    assert_eq!(
+        store.load(&files, &Sample::default()).unwrap().len(),
+        boards.len()
+    );
 }
 
 #[test]
@@ -199,13 +279,15 @@ fn a_dropped_connection_is_tried_once_more() {
     let mut replies = vec![Reply::Dropped];
     replies.extend(names.iter().map(|name| reply(name)));
     let store = BoardStore::new(temp_dir("boards-dropped"), rules());
-    let boards = store.sync(&Fake::start(replies).client(), &files).unwrap();
+    let boards = store
+        .sync(&Fake::start(replies).client(), &files, &Sample::default())
+        .unwrap();
     assert_eq!(boards.len(), BOARDS.len());
 
     let dropped = Fake::start(vec![Reply::Dropped, Reply::Dropped]);
     let store = BoardStore::new(temp_dir("boards-dropped-twice"), rules());
     assert!(matches!(
-        store.sync(&dropped.client(), &files),
+        store.sync(&dropped.client(), &files, &Sample::default()),
         Err(LinkError::Unreachable { .. })
     ));
 }
@@ -224,13 +306,13 @@ fn a_failed_or_damaged_download_keeps_what_was_there() {
     ]);
     let client = fake.client();
     assert!(matches!(
-        store.sync(&client, &files),
+        store.sync(&client, &files, &Sample::default()),
         Err(LinkError::Decode(_))
     ));
     assert!(!dir.join(&files.boards[1]).exists());
     // The good one was kept, so the next try starts at the bad one.
     assert!(matches!(
-        store.sync(&client, &files),
+        store.sync(&client, &files, &Sample::default()),
         Err(LinkError::Http { status: 404, .. })
     ));
     assert!(dir.join("boards-0-old.bin").exists());
@@ -241,11 +323,12 @@ fn a_name_that_would_leave_the_folder_is_refused() {
     let files = ExplorerFiles {
         boards: vec!["../../evil.bin".into()],
         comps: "comps-1.bin".into(),
+        samples: None,
     };
     let client = Client::new(&closed_port_url()).unwrap();
     let store = BoardStore::new(temp_dir("boards-names"), rules());
     assert!(matches!(
-        store.sync(&client, &files),
+        store.sync(&client, &files, &Sample::default()),
         Err(LinkError::Decode(_))
     ));
 }

@@ -209,6 +209,8 @@ mod tests {
             patch: "19.2".into(),
             platform: "na1".into(),
             lobby_floor_score: 0,
+            rank: None,
+            average: None,
             patch_start_ms: 0,
             newest_game_ms: 0,
             generated_ms: 0,

@@ -1,5 +1,5 @@
 // What Settings says about the shop read and the stats server.
-import type { Status } from '../api';
+import type { Region, Sample, Status } from '../api';
 import { ago, statsLine } from '../planner/stats';
 import type { StatsOverview } from '../planner/statsTypes';
 
@@ -21,6 +21,13 @@ export function statsText(stats: StatsOverview | null, now: number): string | nu
     case 'other_set':
       return `The server only has stats for Set ${status.set}`;
   }
+}
+
+/** The sample with a region added, or taken out unless it's the last. In the server's order. */
+export function toggleRegion(sample: Sample, region: Region): Sample {
+  const has = (r: Region) => sample.regions.includes(r) !== (r === region);
+  const regions = (['na', 'euw', 'kr'] as const).filter(has);
+  return regions.length ? { ...sample, regions } : sample;
 }
 
 /** How the shop read is going, and whether shops are being read. */

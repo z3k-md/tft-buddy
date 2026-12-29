@@ -23,6 +23,7 @@ Terms as TFT Buddy's code uses them.
 ## Plans
 
 - **Catalog**: every unit, trait and item of the set the planner knows, built from the set pack.
+- **Sample**: whose ranked games the stats count: players of a rank and above, in a mix of regions, picked in Settings (`crates/link/src/sample.rs`). The server has a stats pack for each (`GET /api/packs/<sample>`), and the app leaves the other players' boards out of the ones it searches. The rank is the player's own, not the lobby's, so a high one averages better than 4.5, and averages are coloured against the sample's. A comp's lineups and the Collab numbers are always everyone's.
 - **Catalog server**: where the app gets a newer set pack, the stats pack and the ranked boards. It is TFT Buddy's own unless Settings names another or turns it off.
 - **Set pack**: the set data with Riot's ids, names, costs, traits, ranges and icons. It is bundled as `data/setpack.json`, and the catalog server can send a newer one.
 - **Game text**: the game's own tooltip text for the set: trait descriptions and tier effects, champion roles and unlock conditions. Bundled as `data/gamedata.json` and refreshed from the live patch.

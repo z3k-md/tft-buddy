@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 
 use super::items::THIEFS_GLOVES;
 use super::numbers::{CompNo, ItemNo, UnitNo};
+use crate::sample::Sample;
 
 /// In the comps column: a board on no known comp.
 const NO_COMP: u8 = 255;
@@ -53,6 +54,14 @@ struct BoardsHeader {
 #[derive(Deserialize)]
 struct CompsHeader {
     comps: Vec<CompName>,
+    boards: usize,
+}
+
+#[derive(Deserialize)]
+struct SamplesHeader {
+    /// Lowest first.
+    ranks: Vec<String>,
+    regions: Vec<String>,
     boards: usize,
 }
 
@@ -131,6 +140,59 @@ impl Columns {
         self.comp = column.iter().map(comp).collect();
         self.comps = header.comps;
         Ok(())
+    }
+
+    /// Drops the boards outside `sample`, by a samples file over the ones here.
+    pub fn keep(&mut self, bytes: &[u8], sample: &Sample) -> Result<(), String> {
+        let (header, column) = split::<SamplesHeader>(bytes)?;
+        if header.boards != self.len() || column.len() != self.len() {
+            return Err(format!(
+                "it covers {} boards, not {}",
+                column.len(),
+                self.len()
+            ));
+        }
+        let lowest = header.ranks.iter().position(|r| r == sample.rank.id());
+        let lowest = lowest.ok_or_else(|| format!("it has no {}", sample.rank.id()))?;
+        let regions: Vec<bool> = header
+            .regions
+            .iter()
+            .map(|r| sample.regions.iter().any(|ours| ours.id() == r))
+            .collect();
+        let past = |&of: &u8| {
+            usize::from(of & 15) >= header.ranks.len() || usize::from(of >> 4) >= regions.len()
+        };
+        if column.iter().any(past) {
+            return Err("it points past its ranks or regions".into());
+        }
+        let wanted = |of: u8| usize::from(of & 15) >= lowest && regions[usize::from(of >> 4)];
+        self.retain(|b| wanted(column[b]));
+        Ok(())
+    }
+
+    /// Keeps the boards `wanted` says to, by number, in their order.
+    fn retain(&mut self, wanted: impl Fn(usize) -> bool) {
+        let all = std::mem::take(self);
+        let (mut units, mut items) = (0, 0);
+        for b in 0..all.len() {
+            let (unit_end, item_end) = (all.unit_end[b] as usize, all.item_end[b] as usize);
+            if wanted(b) {
+                self.place.push(all.place[b]);
+                self.level.push(all.level[b]);
+                self.comp.push(all.comp[b]);
+                self.unit.extend_from_slice(&all.unit[units..unit_end]);
+                self.star.extend_from_slice(&all.star[units..unit_end]);
+                self.held.extend_from_slice(&all.held[units..unit_end]);
+                self.item.extend_from_slice(&all.item[items..item_end]);
+                // Neither run outgrows the one it came from.
+                self.unit_end.push(self.unit.len() as u32);
+                self.item_end.push(self.item.len() as u32);
+            }
+            (units, items) = (unit_end, item_end);
+        }
+        self.units = all.units;
+        self.items = all.items;
+        self.comps = all.comps;
     }
 }
 

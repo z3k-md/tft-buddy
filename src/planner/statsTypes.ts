@@ -1,6 +1,8 @@
 // Stats (src-tauri/src/stats.rs, crates/link/src/stats.rs): the server's stats pack, shown only for
 // what the player picks by hand. Placements are final boards; a delta below 0 placed better.
 
+import type { Rank } from '../api';
+
 export const STATS_COMMANDS = {
   /** () => StatsOverview */
   overview: 'stats_overview',
@@ -205,11 +207,22 @@ export interface StatsOverview {
   pack: OverviewPack | null;
 }
 
+/** How all of a pack's boards placed: better than an average player's for the higher ranks alone. */
+export interface SampleAverage {
+  avg_place: number;
+  top4_rate: number;
+  win_rate: number;
+}
+
 export interface OverviewPack {
   set: number;
   patch: string;
   platform: string;
   lobby_floor_score: number;
+  /** The lowest rank of the players counted, when the server says. */
+  rank: Rank | null;
+  /** Null is an average player's. */
+  average: SampleAverage | null;
   sampled_boards: number;
   /** Best first. */
   comps: StatsComp[];

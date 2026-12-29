@@ -64,10 +64,37 @@ fn a_stats_pack_is_kept_with_its_server() {
 }
 
 #[test]
+fn part_of_the_sample_is_kept_with_where_it_came_from() {
+    let cache = Cache::<StatsPack>::new(&temp_dir("sample"));
+    let sample = Sample {
+        rank: Rank::Master,
+        regions: vec![Region::Na, Region::Kr],
+    };
+    let route = StatsPack::route(&sample);
+    let mut pack: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
+    pack.rank = Some(Rank::Master);
+    pack.average = Some(SampleAverage {
+        avg_place: 4.37,
+        top4_rate: 0.53,
+        win_rate: 0.14,
+    });
+    let fake = Fake::start(vec![json_reply(
+        "200 OK",
+        &serde_json::to_string(&pack).unwrap(),
+    )]);
+    let (got, _) = cache.refresh_at(&route, &fake.client(), None).unwrap();
+    assert_eq!(fake.next().target, "/api/packs/master-na-kr");
+    assert_eq!(got.route.as_ref(), Some(&route));
+    assert_eq!(got.pack, pack);
+    assert_eq!(cache.load(), Some(got));
+}
+
+#[test]
 fn a_pack_an_older_build_kept_is_fetched_again_though_the_servers_is_unchanged() {
     let cache = Cache::<StatsPack>::new(&temp_dir("older-build"));
     let kept = |collab| Cached {
         server: None,
+        route: None,
         etag: Some(ETAG.into()),
         fetched_ms: 1,
         pack: StatsPack {
@@ -96,6 +123,7 @@ fn an_unusable_payload_is_refused_from_the_server_and_from_disk() {
     bad.items.clear();
     let damaged = Cached {
         server: None,
+        route: None,
         etag: None,
         fetched_ms: 1,
         pack: bad.clone(),

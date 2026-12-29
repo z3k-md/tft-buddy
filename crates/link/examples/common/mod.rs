@@ -15,7 +15,10 @@ pub fn load(folder: &Path) -> Result<(StatsPack, Boards, SetPack), Box<dyn std::
         .ok_or("no catalog")?
         .pack;
     let boards = BoardStore::new(folder.join(BoardStore::DIR), rules(&catalog))
-        .load(stats.explorer.as_ref().ok_or("no board files")?)
+        .load(
+            stats.explorer.as_ref().ok_or("no board files")?,
+            &Sample::default(),
+        )
         .ok_or("the boards aren't all there")?;
     Ok((stats, boards, catalog))
 }

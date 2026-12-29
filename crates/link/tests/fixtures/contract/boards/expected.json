@@ -6,8 +6,38 @@
    "boards-2-1w5idf2ujx3o7.bin",
    "boards-3-2y246ugrgrswi.bin"
   ],
-  "comps": "comps-q7pexinupmek.bin"
+  "comps": "comps-q7pexinupmek.bin",
+  "samples": "samples-xxgudz0i29ui.bin"
  },
+ "samples": [
+  {
+   "rank": "emerald",
+   "regions": [
+    "kr"
+   ],
+   "games": 480,
+   "avg": 4.5
+  },
+  {
+   "rank": "master",
+   "regions": [
+    "na",
+    "kr"
+   ],
+   "games": 411,
+   "avg": 4.489051094890511
+  },
+  {
+   "rank": "challenger",
+   "regions": [
+    "na",
+    "euw",
+    "kr"
+   ],
+   "games": 205,
+   "avg": 4.487804878048781
+  }
+ ],
  "selections": [
   {
    "terms": [],

@@ -72,6 +72,8 @@ function statsOverview(): StatsOverview {
       patch: p.patch,
       platform: p.platform,
       lobby_floor_score: p.lobby_floor_score,
+      rank: null,
+      average: null,
       sampled_boards: p.sampled_boards,
       comps: clone(p.comps),
       items: [...p.items],

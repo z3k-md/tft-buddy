@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::cache::Payload;
+use crate::cache::{Cached, Payload};
+use crate::sample::{Rank, Sample};
 
 /// The variance of placements in a lobby (1 to 8, one each).
 pub(crate) const PLACEMENT_VARIANCE: f64 = 5.25;
@@ -126,6 +127,15 @@ impl From<StatsBuild> for [u32; 5] {
     }
 }
 
+/// How all of a pack's boards placed: 4.5, a half and an eighth for whole lobbies, and better for
+/// the higher ranks alone.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SampleAverage {
+    pub avg_place: f64,
+    pub top4_rate: f64,
+    pub win_rate: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatsPack {
     pub schema: u32,
@@ -133,6 +143,12 @@ pub struct StatsPack {
     pub patch: String,
     pub platform: String,
     pub lobby_floor_score: u32,
+    /// The lowest rank of the players counted; `None`, as with `average`, from a server that has
+    /// only the whole sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank: Option<Rank>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub average: Option<SampleAverage>,
     // Nothing reads these three, so a pack without them is as good.
     #[serde(default)]
     pub patch_start_ms: u64,
@@ -149,7 +165,7 @@ pub struct StatsPack {
     /// By unit id.
     pub builds: BTreeMap<String, Vec<StatsBuild>>,
     pub emblems: Vec<StatsEmblem>,
-    /// By Collab group; `None` from a server that has none, or in a copy kept by a build that didn't
+    /// By Collab group, whatever the sample; `None` from a server that has none, or in a copy kept by a build that didn't
     /// know of them.
     #[serde(default)]
     pub collab: Option<Vec<StatsCollab>>,
@@ -165,6 +181,37 @@ pub struct ExplorerFiles {
     pub boards: Vec<String>,
     /// The comp of every board in them, in the same order.
     pub comps: String,
+    /// The rank and region of every board's player, the same way; `None` from a server that has only
+    /// the whole sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub samples: Option<String>,
+}
+
+impl ExplorerFiles {
+    /// The ones that hold `sample`: the whole one doesn't need to know whose boards are whose.
+    pub(crate) fn listed(&self, sample: &Sample) -> impl Iterator<Item = &String> {
+        let samples = self.samples.iter().filter(|_| !sample.is_whole());
+        self.boards.iter().chain([&self.comps]).chain(samples)
+    }
+}
+
+impl Cached<StatsPack> {
+    /// Whether it came from where `server` has the pack of `sample`.
+    pub fn is_from(&self, server: &str, sample: &Sample) -> bool {
+        self.server.as_deref() == Some(server)
+            && self.route.as_deref().unwrap_or(StatsPack::ROUTE) == StatsPack::route(sample)
+    }
+}
+
+impl StatsPack {
+    /// Where the server has the pack of `sample`.
+    pub fn route(sample: &Sample) -> String {
+        if sample.is_whole() {
+            Self::ROUTE.to_owned()
+        } else {
+            format!("/api/packs/{}", sample.name())
+        }
+    }
 }
 
 impl Payload for StatsPack {

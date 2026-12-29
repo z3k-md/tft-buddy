@@ -25,6 +25,10 @@
       "destination": "https://pub-b4efc584ac634d738d73ac02974cc216.r2.dev/api/:path"
     },
     {
+      "source": "/api/packs/:name",
+      "destination": "https://pub-b4efc584ac634d738d73ac02974cc216.r2.dev/api/packs/:name"
+    },
+    {
       "source": "/api/boards/:name",
       "destination": "https://pub-b4efc584ac634d738d73ac02974cc216.r2.dev/api/boards/:name"
     }

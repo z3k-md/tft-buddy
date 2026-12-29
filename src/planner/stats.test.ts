@@ -92,14 +92,15 @@ test('a share under one percent keeps a decimal', () => {
 });
 
 test('the lobby and the age read as a player says them', () => {
-  expect(lobbyLabel('na1', 2000)).toBe('NA · Emerald+');
-  expect(lobbyLabel('euw1', 2800)).toBe('EUW · Master+');
+  expect(lobbyLabel('na1', 2000, null)).toBe('NA · Emerald+');
+  expect(lobbyLabel('euw1', 2800, null)).toBe('EUW · Master+');
+  expect(lobbyLabel('NA, KR', 2000, 'challenger')).toBe('NA, KR · Challenger');
   expect(ago(0, 30_000)).toBe('just now');
   expect(ago(0, 12 * 60_000)).toBe('12 min ago');
   expect(ago(0, 3 * 3600_000)).toBe('3 h ago');
   expect(ago(0, 72 * 3600_000)).toBe('3 d ago');
   const line = statsLine(
-    { ...pack, comps, emblems: [], items: [], explorer_boards: null },
+    { ...pack, comps, emblems: [], items: [], explorer_boards: null, rank: null, average: null },
     null,
     0
   );
@@ -129,6 +130,9 @@ test('the ranked comps sort by each number, best first, and those without it las
     expect(up(sortComps(comps, by).map((c) => -c[by]))).toBe(true);
   const unknown = { ...comps[0], win_rate: null };
   expect(sortComps([unknown, ...comps.slice(1)], 'win_rate').at(-1)).toBe(unknown);
+  // The best average of all, on too few boards to go by.
+  const lucky = { ...comps[0], avg_place: 1, thin: true };
+  expect(sortComps([lucky, ...comps.slice(1)], 'avg_place').at(-1)).toBe(lucky);
 });
 
 test("a comp's numbers are graded around an average player's", () => {
@@ -136,6 +140,14 @@ test("a comp's numbers are graded around an average player's", () => {
   expect(avg).toEqual(['best', 'better', 'par', 'worse', 'worst']);
   expect([0.56, 0.5, 0.44].map((n) => grade('top4_rate', n))).toEqual(['best', 'par', 'worst']);
   expect([0.17, 0.125, 0.09].map((n) => grade('win_rate', n))).toEqual(['best', 'par', 'worst']);
+  // Among Challengers, who average 4.2, a 4.4 is a bad comp.
+  const challengers = { avg_place: 4.2, top4_rate: 0.56, win_rate: 0.16 };
+  expect([4, 4.2, 4.4].map((n) => grade('avg_place', n, challengers))).toEqual([
+    'best',
+    'par',
+    'worst',
+  ]);
+  expect(grade('delta', 0, challengers)).toBe('par');
 });
 
 test('the search finds a comp by its name, a champion or a trait', () => {

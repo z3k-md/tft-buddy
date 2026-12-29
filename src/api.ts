@@ -30,6 +30,16 @@ export interface Status {
   update: string | null;
 }
 
+/** The lowest rank whose games the stats count, and the regions they're from
+ * (crates/link/src/sample.rs). */
+export type Rank = 'emerald' | 'diamond' | 'master' | 'grandmaster' | 'challenger';
+export type Region = 'na' | 'euw' | 'kr';
+export interface Sample {
+  rank: Rank;
+  /** At least one. */
+  regions: Region[];
+}
+
 export interface Settings {
   shop_marks: boolean;
   shop_fps: number;
@@ -51,7 +61,7 @@ export interface Settings {
   collab_pos: { x: number; y: number } | null;
   hotkey: string;
   board_hotkey: string;
-  server: { server_url: string };
+  server: { server_url: string; sample: Sample };
   /** Start with Windows; null until an installed build has turned it on. */
   start_with_windows: boolean | null;
   /** The welcome has been read. */

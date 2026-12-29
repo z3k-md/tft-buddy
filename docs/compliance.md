@@ -31,7 +31,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 - **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards, and from the Collab tooltip and unit panels the player opens.
 - **Collab badge.** Once the group is known, a badge over the game shows how boards that ran it placed in finished ranked games, and pointing at it shows the group's champions. The group is the same for the whole lobby, and the numbers are the same for everyone in it: nothing of the player's own board, shop or gold goes into them. It can be turned off in Settings.
 - **The planner.** It takes the keyboard while it's open, and gives it back when it closes.
-- **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. They show for what the player opens. Nothing read off the screen picks them, except on the Collab badge.
+- **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. The player can pick the ranks and regions they come from in Settings. They show for what the player opens. Nothing read off the screen picks them, except on the Collab badge.
 - **Plan strip.** A checklist of the champions the player planned, lit once they're on the player's own board or bench, with their stars. It can be turned off in Settings.
 - **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does.
 - **Search.** Averages finished ranked games with the champions, items and traits the player types or clicks. Nothing read off the screen fills it in. Its lists mark the champions already on the planner's board, and the traits one more would complete there. That board can be one the player copied from the game with Snapshot; the marks change no number and no order.
@@ -44,7 +44,7 @@ The planner's shortcuts are registered with the operating system, and only while
 
 ## What it sends
 
-Plain downloads, with nothing about the player in them:
+Plain downloads, with nothing about the player in them but the rank and regions picked for the stats, which are in that file's address:
 
 | From | What | When |
 | --- | --- | --- |

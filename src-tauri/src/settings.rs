@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use buddy_link::DEFAULT_SERVER_URL;
+use buddy_link::{DEFAULT_SERVER_URL, Sample};
 use serde::{Deserialize, Serialize};
 use tauri_plugin_global_shortcut::Shortcut;
 
@@ -94,6 +94,8 @@ pub struct ServerSettings {
     /// Empty means [`DEFAULT_SERVER_URL`], which is never written to the file, so an update can
     /// move it; [`ServerSettings::OFF`] means none.
     pub server_url: String,
+    /// Whose games the ranked stats count.
+    pub sample: Sample,
 }
 
 impl ServerSettings {
@@ -119,6 +121,7 @@ impl ServerSettings {
             } else {
                 url.to_owned()
             },
+            sample: self.sample.sanitized(),
         }
     }
 }
@@ -365,6 +368,7 @@ mod tests {
                 hotkey: "Ctrl+J".into(),
                 server: ServerSettings {
                     server_url: "http://catalog.local:3000".into(),
+                    ..ServerSettings::default()
                 },
                 ..Settings::default()
             }
@@ -386,6 +390,7 @@ mod tests {
         let server = |typed: &str| {
             ServerSettings {
                 server_url: typed.into(),
+                ..ServerSettings::default()
             }
             .sanitized()
         };
