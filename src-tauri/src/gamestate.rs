@@ -49,7 +49,7 @@ use crate::status::Shared;
 /// the stats window.
 pub const DEV: bool = cfg!(debug_assertions);
 /// Frames read a second, at most: of the board, as the rest is looked at less often
-/// (`buddy_gamestate::cut::Region::every_ms`).
+/// (`buddy_gamestate::ingress`).
 pub const FPS: f64 = 30.0;
 /// The same in a fight, when there's no board to read.
 pub const FIGHT_FPS: f64 = 10.0;

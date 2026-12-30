@@ -46,8 +46,7 @@ use crate::state::{GameState, Outcome, Reading, ShopSlot};
 /// How long a lane trusts a cut that hasn't changed before it reads it again.
 pub const REREAD_AFTER: Duration = Duration::from_secs(3);
 /// How long after a cut that left a field in doubt one that looks the same is read again, by when they
-/// were captured: sooner, it would hardly be a second look. Less than [`Region::every_ms`] by more than
-/// frames ever come early.
+/// were captured: sooner, it would hardly be a second look. Frames looked at whole are further apart.
 const SECOND_AFTER_MS: u64 = 80;
 /// Reads in a row that may panic before a lane stops reading.
 pub const MAX_FAILURES: u32 = 3;
@@ -318,6 +317,15 @@ impl Hub {
         let frame = frame.into();
         let _span = buddy_perf::span("frame").size(frame.dimensions());
         let mut ingress = lock(&self.ingress);
+        let mut board_print = None;
+        if let Some((scene, board)) = ingress.between(frame, t_ms) {
+            let Some(board) = board else { return scene };
+            let print = print_of(&board);
+            if self.has_read(&board, &print) {
+                return scene;
+            }
+            board_print = Some(print);
+        }
         let round = lock(&self.shared.live).state.stage.value;
         let lanes = *lock(&self.shared.lanes);
         let (verdict, seen) = ingress.admit(frame, t_ms, round, |r| lanes.read(r));
@@ -346,28 +354,38 @@ impl Hub {
             }
         }
         for seen in seen {
-            self.hand_out(&seen);
+            let known = board_print.take_if(|_| seen.region() == Region::Board);
+            self.hand_out(&seen, known.unwrap_or_else(|| print_of(&seen)));
         }
         verdict.scene
     }
 
-    /// Hands a region to its lane, unless it looks the same as when that last read it.
-    fn hand_out(&self, seen: &Seen<'_>) {
+    /// Whether a region, with this print, looks the same as when its lane last read it, which then
+    /// counts as another look at it.
+    fn has_read(&self, seen: &Seen<'_>, print: &[u8]) -> bool {
         let (region, t_ms) = (seen.meta.region, seen.meta.t_ms);
-        let Some(index) = Region::ALL.iter().position(|&r| r == region) else {
-            return;
-        };
-        let slot = &self.shared.slots[index];
         let generation = lock(&self.shared.live).state.epoch.generation;
-        let print = {
-            let _span = buddy_perf::span_of("frame.compare", region.name());
-            seen.fingerprint()
-        };
-        if lock(&slot.inbox).has_read(region, &print, generation, t_ms) {
+        let read = self
+            .shared
+            .slot(region)
+            .is_some_and(|slot| lock(&slot.inbox).has_read(region, print, generation, t_ms));
+        if read {
             buddy_perf::count("lane.unchanged", region.name());
             self.shared.skipped(generation, region, t_ms);
+        }
+        read
+    }
+
+    /// Hands a region, with this print, to its lane, unless that has read it.
+    fn hand_out(&self, seen: &Seen<'_>, print: Vec<u8>) {
+        if self.has_read(seen, &print) {
             return;
         }
+        let (region, t_ms) = (seen.meta.region, seen.meta.t_ms);
+        let Some(slot) = self.shared.slot(region) else {
+            return;
+        };
+        let generation = lock(&self.shared.live).state.epoch.generation;
         let cut = {
             let size = seen.pixels.dimensions();
             let _span = buddy_perf::span_of("frame.cut", region.name()).size(size);
@@ -488,7 +506,7 @@ impl Hub {
     fn submit_all(&self, frame: &image::RgbaImage, t_ms: u64) {
         let mut ingress = lock(&self.ingress);
         for seen in ingress.find(frame.into(), t_ms, |_| true) {
-            self.hand_out(&seen);
+            self.hand_out(&seen, print_of(&seen));
         }
     }
 }
@@ -505,7 +523,18 @@ impl Drop for Hub {
     }
 }
 
+fn print_of(seen: &Seen<'_>) -> Vec<u8> {
+    let _span = buddy_perf::span_of("frame.compare", seen.region().name());
+    seen.fingerprint()
+}
+
 impl Shared {
+    /// What a region's lane waits on.
+    fn slot(&self, region: Region) -> Option<&Slot> {
+        let index = Region::ALL.iter().position(|&r| r == region)?;
+        self.slots.get(index)
+    }
+
     fn clear_inboxes(&self) {
         for slot in &self.slots {
             lock(&slot.inbox).cut = None;

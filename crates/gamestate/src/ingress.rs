@@ -6,7 +6,7 @@
 use buddy_vision::Frame;
 
 use crate::cut::{Cut, CutMeta, Region, Seen};
-use crate::gate::{self, Gate, Verdict};
+use crate::gate::{self, Gate, Scene, Verdict};
 use crate::layout::Screen;
 use crate::pipelines;
 use crate::state::Stage;
@@ -17,12 +17,18 @@ pub struct Ingress {
     /// with it; frames without a shop on screen keep the last one.
     hud_dx: f32,
     gate: Gate,
-    /// When each region was last looked at, Unix ms, in [`Region::ALL`]'s order.
-    looked_ms: [Option<u64>; Region::ALL.len()],
+    /// What the last frame judged showed, and when the last one that was looked at whole was
+    /// captured, Unix ms.
+    verdict: Verdict,
+    whole_ms: Option<u64>,
 }
 
-/// How much sooner than it's due ([`Region::every_ms`]) a region may be looked at: frames never come
-/// evenly, and one a little early is better than the one after.
+/// How often a frame is looked at whole. Of the ones between only the board is: units are dragged about
+/// in a moment, while everything else changes seldom and stays. And the names in the player list are
+/// told by how many looks agree, so looks that show the same thing would count for more than they say.
+const WHOLE_EVERY_MS: u64 = 100;
+/// How much sooner than that is soon enough: frames never come evenly, and one a little early is better
+/// than the one after.
 const EARLY_MS: u64 = 15;
 
 impl Ingress {
@@ -30,9 +36,31 @@ impl Ingress {
         Self::default()
     }
 
+    /// Whether a frame captured at `t_ms` is one of those between two that are looked at whole, and then
+    /// what the last frame showed, and the board, if that's open. A frame whose board looks as it did
+    /// has nothing else to say.
+    pub fn between<'a>(
+        &mut self,
+        frame: impl Into<Frame<'a>>,
+        t_ms: u64,
+    ) -> Option<(Scene, Option<Seen<'a>>)> {
+        if self.whole(t_ms) {
+            return None;
+        }
+        let open = self.verdict.opens(Region::Board);
+        let board = self.find(frame.into(), t_ms, |r| open && r == Region::Board);
+        Some((self.verdict.scene, board.into_iter().next()))
+    }
+
+    /// Whether a frame captured at `t_ms` is to be looked at whole.
+    fn whole(&self, t_ms: u64) -> bool {
+        let last = self.whole_ms;
+        last.is_none_or(|last| t_ms.saturating_sub(last) + EARLY_MS >= WHOLE_EVERY_MS)
+    }
+
     /// Judges a frame captured at `t_ms` and finds the regions worth reading in it
-    /// ([`crate::gate`]), of those `read` that are due another look ([`Region::every_ms`]). `round` is
-    /// the last one read off the bar.
+    /// ([`crate::gate`]), of those `read`: only the board between two frames looked at whole. `round`
+    /// is the last one read off the bar.
     pub fn admit<'a>(
         &mut self,
         frame: impl Into<Frame<'a>>,
@@ -46,19 +74,14 @@ impl Ingress {
             let _span = buddy_perf::span("gate");
             self.gate.judge(&gate::look(frame, &screen), round, t_ms)
         };
-        let due = Region::ALL.map(|r| self.due(r, t_ms));
-        let wanted = |r| place(r).is_some_and(|i| due[i]) && read(r) && verdict.opens(r);
-        let seen = self.find(frame, t_ms, wanted);
-        for i in seen.iter().filter_map(|s| place(s.meta.region)) {
-            self.looked_ms[i] = Some(t_ms);
+        self.verdict = verdict;
+        let whole = self.whole(t_ms);
+        if whole {
+            self.whole_ms = Some(t_ms);
         }
+        let due = |r| whole || r == Region::Board;
+        let seen = self.find(frame, t_ms, |r| due(r) && read(r) && verdict.opens(r));
         (verdict, seen)
-    }
-
-    /// Whether a region is to be looked at again in a frame captured at `t_ms`.
-    fn due(&self, region: Region, t_ms: u64) -> bool {
-        let last = place(region).and_then(|i| self.looked_ms[i]);
-        last.is_none_or(|last| t_ms.saturating_sub(last) + EARLY_MS >= region.every_ms())
     }
 
     /// Cuts every region out of a frame captured at `t_ms`, whatever it shows. Regions wholly off
@@ -115,11 +138,6 @@ impl Ingress {
     }
 }
 
-/// A region's place in [`Region::ALL`].
-fn place(region: Region) -> Option<usize> {
-    Region::ALL.iter().position(|&r| r == region)
-}
-
 #[cfg(test)]
 mod tests {
     use image::RgbaImage;
@@ -149,18 +167,27 @@ mod tests {
     }
 
     #[test]
-    fn only_the_board_is_due_every_frame() {
+    fn between_frames_looked_at_whole_only_the_board_is() {
+        let frame = RgbaImage::new(1920, 1080);
         let mut ingress = Ingress::new();
-        let board = place(Region::Board).unwrap();
-        let level = place(Region::Level).unwrap();
-        for (t_ms, due) in [(1_000, true), (1_033, false), (1_066, false), (1_100, true)] {
-            assert!(ingress.due(Region::Board, t_ms));
-            assert_eq!(ingress.due(Region::Level, t_ms), due, "{t_ms}");
-            ingress.looked_ms[board] = Some(t_ms);
-            if due {
-                ingress.looked_ms[level] = Some(t_ms);
-            }
+        for (t_ms, whole) in [
+            (1_000, true),
+            (1_033, false),
+            (1_066, false),
+            (1_100, true),
+            (1_190, true),
+        ] {
+            assert_eq!(ingress.between(&frame, t_ms).is_none(), whole, "{t_ms}");
+            ingress.admit(&frame, t_ms, None, |_| true);
         }
+        // The board is there while it's open.
+        let mut board = |open| {
+            ingress.verdict.board = open;
+            let (_, board) = ingress.between(&frame, 1_200).expect("between two");
+            board.map(|b| b.region())
+        };
+        assert_eq!(board(false), None);
+        assert_eq!(board(true), Some(Region::Board));
     }
 
     #[test]
