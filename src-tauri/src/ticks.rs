@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::Instant;
 
-use buddy_planner::{ShopMark, ShopMarks};
+use buddy_planner::{FlagColor, ShopMark, ShopMarks};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -45,6 +45,8 @@ struct TickBox {
     unit_id: String,
     /// The mark's "?": only one of the card's variants is planned.
     ambiguous: bool,
+    /// The colour of the frame's right side, which the box sits on; `None` while it's gold.
+    flag: Option<FlagColor>,
     x: f64,
     y: f64,
     w: f64,
@@ -181,6 +183,7 @@ fn layout(marks: &[ShopMark], client: ClientRect) -> Option<Layout> {
             index: m.index,
             unit_id: (*unit_id).clone(),
             ambiguous: m.ambiguous,
+            flag: m.flags.last().copied(),
             x: f64::from(*x) / f64::from(ww),
             y: f64::from(*y) / f64::from(wh),
             w: f64::from(*w) / f64::from(ww),
@@ -240,6 +243,7 @@ mod tests {
         assert_eq!((x, w, h), (100, 3440, 42));
         assert!((l.boxes[1].x * f64::from(w) - f64::from(l.region[1].0)).abs() < 1e-6);
         assert_eq!(l.boxes[1].unit_id, "DA_Lux19");
+        assert_eq!(l.boxes[1].flag, None);
         // A smaller game has smaller boxes.
         let half = ClientRect {
             width: 1720,
@@ -261,6 +265,16 @@ mod tests {
             assert_eq!(one.region[0], full.region[i]);
             assert_eq!(one.boxes[0], full.boxes[i]);
         }
+    }
+
+    #[test]
+    fn a_box_has_the_colour_of_the_side_of_the_frame_it_is_on() {
+        let mut both = mark(1, Some("DA_Jinx19"));
+        both.flags = vec![FlagColor::Green, FlagColor::Blue];
+        assert_eq!(
+            layout(&[both], CLIENT).unwrap().boxes[0].flag,
+            Some(FlagColor::Blue)
+        );
     }
 
     #[test]

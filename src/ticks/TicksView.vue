@@ -41,7 +41,14 @@
       v-for="b in boxes"
       :key="b.index"
       class="tick"
-      :style="{ left: pct(b.x), top: pct(b.y), width: pct(b.w), height: pct(b.h) }"
+      :class="{ colored: b.flag }"
+      :style="{
+        left: pct(b.x),
+        top: pct(b.y),
+        width: pct(b.w),
+        height: pct(b.h),
+        '--flag': b.flag ? `var(--flag-${b.flag})` : undefined,
+      }"
       aria-label="Ticked off: stop marking this champion"
       @pointerdown="press($event, b)"
     >
@@ -81,6 +88,14 @@
 
   .tick:hover {
     background: var(--gold-bright);
+  }
+
+  .tick.colored {
+    background: var(--flag);
+  }
+
+  .tick.colored:hover {
+    background: color-mix(in srgb, var(--flag) 70%, #fff);
   }
 
   .box {

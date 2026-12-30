@@ -1,8 +1,8 @@
 <script setup lang="ts">
   // Shop marks (docs/planner.md): a gold frame around each shop card whose champion is
-  // in the active plan, with a small flag on its top-right corner. With two plans lit, the card
-  // has a flag in the colour of each that wants it instead, beside the corner, where its 2★ box
-  // sits (ticks/TicksView.vue). The frame sits outside the card's edge and the flags cover only the
+  // in the active plan, with a small flag on its top-right corner. With two plans lit, the frame has
+  // the colour of the plan that wants the card, or half of each's, and the card has a flag for each
+  // beside the corner, where its 2★ box sits (ticks/TicksView.vue). The frame sits outside the card's edge and the flags cover only the
   // top of the portrait, never the name or cost; a "?" in place of the check says only one of the
   // card's variants is planned (an Akali).
   // Rust holds marks through shaky reads (planner::shop, MarkHold), so a mark only appears and
@@ -46,6 +46,11 @@
     }));
   }
 
+  /** The frame's colours, left and right, when two plans are lit. */
+  function sides({ flags: [first, last = first] }: ShopMark) {
+    return first && { '--left': `var(--flag-${first})`, '--right': `var(--flag-${last})` };
+  }
+
   function frame(r: { x: number; y: number; w: number; h: number }) {
     return {
       left: `${r.x * 100}%`,
@@ -62,7 +67,7 @@
 <template>
   <div class="shop-marks" aria-hidden="true">
     <div v-for="m in shown" :key="m.index" class="mark" :style="frame(m.rect)">
-      <span class="edge" />
+      <span class="edge" :class="{ colored: m.flags.length }" :style="sides(m)" />
       <span
         v-for="f in flags(m)"
         :key="f.key"
@@ -111,6 +116,10 @@
     box-shadow:
       0 0 0 calc(var(--u) * 2) rgba(0, 0, 0, 0.8),
       0 calc(var(--u) * 3) calc(var(--u) * 10) rgba(0, 0, 0, 0.6);
+  }
+
+  .edge.colored {
+    border-image: linear-gradient(90deg, var(--left) 50%, var(--right) 50%) 1;
   }
 
   .edge::before {

@@ -1,6 +1,8 @@
 // The tick boxes on marked shop cards (src-tauri/src/ticks.rs): what Rust sends, and which clicks
 // on them count.
 
+import type { FlagColor } from '../planner/types';
+
 /** The boxes to draw now, each replacing the last whole. */
 export const BOXES_EVENT = 'ticks://boxes';
 
@@ -11,6 +13,8 @@ export interface TickBox {
   unit_id: string;
   /** Only one of the card's variants is planned. */
   ambiguous: boolean;
+  /** The colour of the frame it sits on while two plans are lit; null for gold. */
+  flag: FlagColor | null;
   x: number;
   y: number;
   w: number;

@@ -2,7 +2,8 @@
   // The boards open in tabs, each with its flag, its name and its ×. A right-click on any of them, or
   // the ▾ on the one that's up, opens what's done with that board as a whole (BoardMenu.vue). The
   // flag keeps the board's colour and is filled while the shop marks the board; a click lights it or
-  // puts it out. Tabs share the row evenly down to a least width, then scroll. A comp tried on the
+  // puts it out. A tab is as wide as its name needs; when they don't all fit they narrow to a least
+  // width, then scroll. A comp tried on the
   // board has a tab of its own meanwhile.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import BoardMenu from './BoardMenu.vue';
@@ -282,13 +283,12 @@
     );
   }
 
-  /* The same size whatever it's called. */
   .tab {
     flex: 0 1 auto;
     display: flex;
     align-items: center;
-    width: 176px;
     min-width: 116px;
+    max-width: 340px;
     /* Its buttons stand as far from its end as from its top. The line it stands on isn't its own. */
     padding: 0 6px 1px 4px;
     border: 1px solid transparent;
@@ -310,7 +310,15 @@
 
   /* Room for its ▾ when five share the row. */
   .tab.on:not(.trying) {
-    min-width: 146px;
+    min-width: 140px;
+  }
+
+  /* Room for the ▾ it has while it's up, so no tab moves as another comes up. The first to go when
+     the row is full. */
+  .tab:not(.on)::after {
+    content: '';
+    flex: 0 9999 auto;
+    width: 22px;
   }
 
   .trying {
@@ -334,7 +342,7 @@
   }
 
   .name {
-    flex: 1;
+    flex: 1 1 auto;
     display: block;
     align-self: stretch;
     min-width: 0;
@@ -347,10 +355,12 @@
     white-space: nowrap;
   }
 
-  /* A long name fades out: an ellipsis takes the room of two letters. */
+  /* A long name fades out: an ellipsis takes the room of two letters. One that fits ends before
+     the fade. */
   .name span {
     display: block;
     overflow: hidden;
+    padding-right: 8px;
     mask-image: linear-gradient(270deg, transparent, #000 8px);
   }
 
@@ -423,6 +433,8 @@
   }
 
   .close {
+    /* After that room. */
+    order: 1;
     margin-left: 2px;
     color: var(--faint);
   }

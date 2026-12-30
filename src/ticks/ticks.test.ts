@@ -5,6 +5,7 @@ const box = (index: number, unit_id: string): TickBox => ({
   index,
   unit_id,
   ambiguous: false,
+  flag: null,
   x: 0,
   y: 0,
   w: 1,
