@@ -73,16 +73,14 @@
               <Face :id="id" :index="index" />
               <span v-if="named(route)" class="name">{{ index.nameOf(id) }}</span>
             </template>
+            <span v-if="choices(route).length" class="and">and</span>
           </span>
           <span v-for="buy in choices(route)" :key="buy.id" class="buy">
-            <span v-if="certain(route).length" class="word">+</span>
-            <span class="buy any">
-              <span class="word">one of</span>
-              <template v-for="id in [buy.id, ...buy.or]" :key="id">
-                <Face :id="id" :index="index" />
-                <span v-if="named(route)" class="name">{{ index.nameOf(id) }}</span>
-              </template>
-            </span>
+            <template v-for="(id, i) in [buy.id, ...buy.or]" :key="id">
+              <span v-if="i" class="or">or</span>
+              <Face :id="id" :index="index" />
+              <span v-if="named(route)" class="name">{{ index.nameOf(id) }}</span>
+            </template>
           </span>
           <span v-if="!route.buys.length" class="none">–</span>
         </span>
@@ -223,18 +221,17 @@
     gap: 5px;
     white-space: nowrap;
   }
-  /* One buy, whichever of them the shop has. */
-  .any {
-    gap: 3px;
-    padding: 2px 3px 2px 6px;
-    background: var(--line);
+  .and {
+    margin: 0 5px;
+    font-size: var(--fs-caption);
+    font-weight: 600;
   }
   .name {
     margin-right: 5px;
     font-size: var(--fs-small);
     font-weight: 600;
   }
-  .word,
+  .or,
   .none {
     color: var(--muted);
     font-size: var(--fs-caption);

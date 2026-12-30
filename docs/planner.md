@@ -80,7 +80,7 @@ Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button un
 - They start from the board that's up, its emblems, and the bench of the last Snapshot. The game isn't read again until the next one.
 - Champions on the board you didn't have at that Snapshot are listed as **Not owned**. They aren't among a route's buys.
 - Fewest buys come first, then fewest champions sitting out, then the ones a level 8 shop offers soonest. Up to three share the fewest buys. Past four buys there's no short route.
-- Buy everyone listed, but only one from **one of**: they fill the same place.
+- Buy everyone before the "and", then one of those joined by "or": they fill the same place.
 - Point at a route to see it on the board. Click a champion who'd sit out to keep them on, such as one who wears an emblem: the planner doesn't know who does.
 - **Team** adds the slots an augment or item gives you. A Snapshot of a bigger team sets it.
 - **Hold** opens the route in a tab of its own and highlights both it and the board you came from.
