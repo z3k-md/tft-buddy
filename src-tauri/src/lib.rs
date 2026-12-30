@@ -242,7 +242,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     made("the stats window", stats_window::create(app));
     tray::create(app)?;
 
-    let reader = ScreenReader::start(shared.clone(), planner.catalog().clone(), &cache_dir)
+    let match_on = {
+        let planner = planner.clone();
+        Box::new(move || planner.match_on())
+    };
+    let catalog = planner.catalog().clone();
+    let reader = ScreenReader::start(shared.clone(), catalog, &cache_dir, match_on)
         .map(Arc::new)
         .inspect_err(|e| shared.error(format!("couldn't start the game-state reader: {e}")))
         .ok();

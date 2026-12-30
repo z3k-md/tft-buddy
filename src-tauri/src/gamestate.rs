@@ -18,7 +18,8 @@
 //! or is minimized at once.
 //!
 //! While there's no match and none is loading, nobody needs the frames: after [`REST_AFTER`] of
-//! that, the capture [rests](Quiet). No shop is copied or read, and a frame is looked at every
+//! that, the capture [rests](Quiet). Not before the planner has the last match over, though: it
+//! tells by reads that show no shop. No shop is copied or read, and a frame is looked at every
 //! [`GLANCE`], only to see a match begin.
 //!
 //! No frame is kept, and a release build keeps nothing it reads. Dev builds save cuts with new
@@ -109,8 +110,8 @@ impl Presence {
     }
 }
 
-/// Since when no frame has shown a match, or one loading; `None` while the last one did, or before
-/// the first.
+/// Since when no frame has shown a match, or one loading, with the planner's last one over; `None`
+/// while the last frame did, or before the first.
 #[derive(Default)]
 struct Quiet(Option<Instant>);
 
@@ -168,6 +169,9 @@ impl ShopReads {
     }
 }
 
+/// Whether the planner has a match under way.
+pub type MatchOn = Box<dyn Fn() -> bool + Send + Sync>;
+
 /// Reads the game state out of the frames of the shop service's capture.
 pub struct ScreenReader {
     hub: Hub,
@@ -176,6 +180,7 @@ pub struct ScreenReader {
     /// The last frame showed a fight.
     fight: AtomicBool,
     quiet: Mutex<Quiet>,
+    match_on: MatchOn,
     /// Hears whether a game is on the screen.
     shared: Arc<Shared>,
 }
@@ -186,6 +191,7 @@ impl ScreenReader {
         shared: Arc<Shared>,
         catalog: Arc<Catalog>,
         cache_dir: &Path,
+        match_on: MatchOn,
     ) -> std::io::Result<Self> {
         if !buddy_gamestate::set::use_catalog(catalog) {
             log::warn!("game-state reader: names things by the bundled catalog");
@@ -204,6 +210,7 @@ impl ScreenReader {
             shop: Mutex::default(),
             fight: AtomicBool::new(false),
             quiet: Mutex::default(),
+            match_on,
             shared,
         })
     }
@@ -278,7 +285,7 @@ impl Watcher for ScreenReader {
         self.fight.store(scene == Scene::Fight, Ordering::Relaxed);
         let now = Instant::now();
         lock(&self.watched).last_frame = Some(now);
-        let game = scene != Scene::Off || shows_a_game(frame);
+        let game = scene != Scene::Off || (self.match_on)() || shows_a_game(frame);
         lock(&self.quiet).saw(game, now);
     }
 }
@@ -392,7 +399,10 @@ mod tests {
         let shared = Arc::new(Shared::new(settings, dir.join("settings.json")));
         let pack = include_str!("../../crates/planner/tests/fixtures/setpack.set19.json");
         let catalog = Catalog::from_setpack(&serde_json::from_str(pack).expect("the pack"));
-        let reader = ScreenReader::start(shared, Arc::new(catalog), &dir).expect("start");
+        let match_on = Arc::new(AtomicBool::new(false));
+        let planner = match_on.clone();
+        let on: MatchOn = Box::new(move || planner.load(Ordering::Relaxed));
+        let reader = ScreenReader::start(shared, Arc::new(catalog), &dir, on).expect("start");
         let pixels = vec![0; 64 * 36 * 4];
         let see = || {
             reader.see(RawFrame {
@@ -436,6 +446,16 @@ mod tests {
         assert_eq!((reader.resting(), reader.interval()), (true, GLANCE));
         assert!(see());
         assert!(reader.resting(), "an empty frame wakes nothing");
+        // The planner ends a match by the shop reads that a resting capture wouldn't make.
+        match_on.store(true, Ordering::Relaxed);
+        assert!(see());
+        assert!(!reader.resting(), "the last match isn't over yet");
+        match_on.store(false, Ordering::Relaxed);
+        assert!(see());
+        assert!(!reader.resting(), "it only just was");
+        *lock(&reader.quiet) = Quiet(Instant::now().checked_sub(REST_AFTER));
+        assert!(see());
+        assert!(reader.resting());
         reader.watch(window(3), false);
         assert!(!reader.resting());
     }
