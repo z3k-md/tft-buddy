@@ -95,16 +95,19 @@ test('every kind of edit applies through the mock and returns the declared shape
   expect([...seen].sort()).toEqual(Object.keys(KINDS).sort());
 });
 
-test('only the active plan can be empty, as in Rust', async () => {
+test('a board left empty goes unless it is saved and open, as in Rust', async () => {
   const b = createMockBridge({ plans: [], catalog: catalogFromSetpack(pack as SetPackJson) });
   const names = async (edit: PlanEdit) =>
     (await b.edit((await b.state()).revision, edit)).state.saved.map((p) => p.name);
   expect(await names({ kind: 'new', name: null })).toEqual(['New board']);
   await names({ kind: 'add', unit_id: 'DA_Olaf19', hex: null });
-  expect(await names({ kind: 'new', name: 'Blank' })).toEqual(['New board', 'Blank']);
-  expect(await names({ kind: 'load', plan_id: (await b.state()).saved[0].id })).toEqual([
-    'New board',
-  ]);
+  const back: PlanEdit = { kind: 'load', plan_id: (await b.state()).active.id };
+  expect(await names({ kind: 'new', name: null })).toEqual(['New board', 'New board']);
+  expect(await names(back)).toEqual(['New board']);
+  await names({ kind: 'new', name: 'Saved' });
+  const plan_id = (await b.state()).active.id;
+  expect(await names(back)).toEqual(['New board', 'Saved']);
+  expect(await names({ kind: 'close', plan_id })).toEqual(['New board']);
 });
 
 test('a board is saved once it is named, as in Rust', async () => {

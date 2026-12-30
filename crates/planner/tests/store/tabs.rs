@@ -218,6 +218,12 @@ fn a_sixth_tab_is_refused_whatever_would_open_it() {
     }
     assert_eq!(s.state(), before);
 
+    // A saved one that's cleared keeps its tab.
+    ok(&mut s, PlanEdit::Clear);
+    let new = PlanEdit::New { name: None };
+    assert_eq!(refused(&mut s, new), EditErrorCode::TooManyTabs);
+    ok(&mut s, PlanEdit::Undo);
+
     // One that's open already still comes up, and closing one makes room.
     ok(&mut s, load(&before.tabs[0].plan_id));
     ok(&mut s, close(&last));

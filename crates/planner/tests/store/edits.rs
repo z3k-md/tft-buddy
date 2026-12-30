@@ -492,7 +492,7 @@ fn a_new_match_starts_on_an_empty_plan() {
 }
 
 #[test]
-fn only_the_active_plan_can_be_empty() {
+fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
     let dir = TempDir::new("no-empties");
     let mut s = open(&dir);
     let names =
@@ -505,11 +505,25 @@ fn only_the_active_plan_can_be_empty() {
     assert_eq!(names(&ok(&mut s, new(None))), ["New board"]);
     let kept = ok(&mut s, add("DA_Jinx19")).active.id;
 
-    // One left empty goes, named or not, cleared or never filled.
+    // One not saved goes once it's left, cleared or never filled.
+    let load = |plan_id: &str| PlanEdit::Load {
+        plan_id: plan_id.into(),
+    };
+    ok(&mut s, new(None));
+    ok(&mut s, add("DA_Jinx19"));
+    ok(&mut s, PlanEdit::Clear);
+    assert_eq!(names(&ok(&mut s, load(&kept))), ["New board"]);
+
+    // A saved one keeps its tab and its undo, until that tab closes.
     ok(&mut s, new(Some("Reroll")));
     ok(&mut s, add("DA_Jinx19"));
-    assert_eq!(names(&ok(&mut s, PlanEdit::Clear)), ["New board", "Reroll"]);
-    let st = ok(&mut s, PlanEdit::Load { plan_id: kept });
+    let reroll = ok(&mut s, PlanEdit::Clear).active.id;
+    assert_eq!(names(&ok(&mut s, load(&kept))), ["New board", "Reroll"]);
+    ok(&mut s, load(&reroll));
+    assert_eq!(ok(&mut s, PlanEdit::Undo).active.units.len(), 1);
+    ok(&mut s, PlanEdit::Clear);
+    ok(&mut s, load(&kept));
+    let st = ok(&mut s, PlanEdit::Close { plan_id: reroll });
     assert_eq!(names(&st), ["New board"]);
 
     // Those saved by an older version go on load.

@@ -743,9 +743,12 @@ impl PlanStore {
         undo.is_some_and(|boards| !boards.is_empty())
     }
 
-    /// Refuses another tab once [`MAX_TABS`] are open. An empty board that's up gives its own up.
+    /// Refuses another tab once [`MAX_TABS`] are open. An empty board that's up gives its own up,
+    /// unless it's saved.
     fn room(&self) -> Result<(), EditError> {
-        let stay = self.tabs.list().len() - usize::from(self.active().units.is_empty());
+        let active = self.active();
+        let goes = active.units.is_empty() && !active.saved;
+        let stay = self.tabs.list().len() - usize::from(goes);
         if stay < MAX_TABS {
             return Ok(());
         }
@@ -800,10 +803,11 @@ impl PlanStore {
         self.dirty = true;
     }
 
-    /// Drops every plan with no champions but the active one: only the plan being worked on may be
-    /// empty, so the list never fills with blank ones.
+    /// Drops every plan with no champions but the active one, so the list never fills with blank
+    /// ones. A saved one that was cleared stays while its tab is open: undo can still fill it.
     fn drop_empty(&mut self) {
-        self.keep(|p| !p.units.is_empty());
+        let tabs = self.tabs.clone();
+        self.keep(|p| !p.units.is_empty() || (p.saved && tabs.has(&p.id)));
     }
 
     /// Drops every plan `f` is false for but the active one.

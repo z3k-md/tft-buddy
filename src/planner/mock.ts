@@ -235,18 +235,21 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     p.summons = syncSummons(index, p.units, p.summons);
   }
 
-  /** As Rust: only the active plan may be empty. */
+  /** As Rust: only the active plan may be empty, and a saved one while its tab is open. */
   function dropEmpty() {
-    plans = plans.filter((p) => p.units.length || p.id === activeId);
+    const open = (p: Plan) => tabs.some((t) => t.plan_id === p.id);
+    plans = plans.filter((p) => p.units.length || p.id === activeId || (p.saved && open(p)));
   }
 
   function makeActive(plan: Plan) {
     activeId = plan.id;
   }
 
-  /** As Rust's `room`: refuses another tab once all are open. An empty board gives its own up. */
+  /** As Rust's `room`: refuses another tab once all are open. An empty board gives its own up,
+   * unless it's saved. */
   function room() {
-    if (tabs.length - (active().units.length ? 0 : 1) >= MAX_TABS)
+    const goes = !active().units.length && !active().saved;
+    if (tabs.length - (goes ? 1 : 0) >= MAX_TABS)
       throw new Refused('too_many_tabs', `${MAX_TABS} boards are open: close one first`);
   }
 
