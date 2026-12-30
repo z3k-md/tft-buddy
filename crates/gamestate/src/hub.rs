@@ -1158,6 +1158,8 @@ mod tests {
                     t_ms,
                     enemies: false,
                     covered: false,
+                    dragging: false,
+                    in_hand: None,
                     units: Vec::new(),
                     instruments: None,
                 }),
@@ -1276,7 +1278,6 @@ mod tests {
             let mut reading = fake_reading(region, t_ms.min(2_000));
             if let Reading::Board { board: Some(b), .. } = &mut reading {
                 b.t_ms = t_ms;
-                let spots = if t_ms < 2_000 { 1 } else { 2 };
                 let spot = crate::state::Spot::Bench(1);
                 let unit = crate::state::BoardUnit {
                     place: spot.place(),
@@ -1287,14 +1288,15 @@ mod tests {
                     bar: crate::layout::Px::default(),
                     body: crate::layout::Px::default(),
                 };
-                b.units = vec![unit; spots];
+                b.units = vec![unit];
+                b.dragging = t_ms >= 2_000;
             }
             reading
         });
         hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
         submit_and_wait(&hub, 10, 1_900);
         assert!(collector.bursts_taken().is_empty());
-        // A second unit is held over the first.
+        // It's picked up.
         submit_and_wait(&hub, 60, 2_000);
         wait_for("the burst", || {
             collector.bursts_taken() == [(2_000, crate::burst::Why::Held)]

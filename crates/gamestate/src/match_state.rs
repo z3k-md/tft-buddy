@@ -156,6 +156,8 @@ mod tests {
                 t_ms,
                 enemies: false,
                 covered: false,
+                dragging: false,
+                in_hand: None,
                 units: vec![BoardUnit {
                     place: Place::Bench,
                     spot: Spot::Bench(2),

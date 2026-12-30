@@ -115,7 +115,7 @@ impl Units {
         level: Option<u32>,
     ) -> bool {
         let t_ms = board.t_ms;
-        let on_board = |h: &&mut Held| h.gone_ms.is_none() && matches!(h.spot, Spot::Hex { .. });
+        let on_board = |h: &&mut Held| h.at.is_some() && matches!(h.stands_on(), Spot::Hex { .. });
         let mut there: Vec<&mut Held> = self.held.iter_mut().filter(on_board).collect();
         let mut ids: Vec<u32> = there.iter().map(|h| h.id).collect();
         ids.sort_unstable();
@@ -166,7 +166,7 @@ impl Units {
                 continue;
             }
             waits |= held.fit_is_new();
-            if let Some(unit) = board.units.get_mut(held.at) {
+            if let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) {
                 unit.unit_id = held.name().map(str::to_owned);
             }
         }

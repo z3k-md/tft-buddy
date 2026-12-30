@@ -18,7 +18,7 @@
 //! The board's lane only shares the cuts it has read and compares two short lists of units. A thread
 //! of its own writes them, and a cut it has no room for is left out rather than waited on.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -101,8 +101,8 @@ struct Watch {
     game: Option<PathBuf>,
     /// The newest cuts, oldest first.
     at_hand: VecDeque<Shot>,
-    /// The last planning board: when, and who stood on it.
-    last: Option<(u64, Vec<BoardUnit>)>,
+    /// The last planning board.
+    last: Option<Arc<BoardRead>>,
     /// The match's bursts: when, and why.
     taken: Vec<(u64, Why)>,
     /// The burst being kept.
@@ -177,10 +177,11 @@ impl Watch {
         let t = shot.cut.meta.t_ms;
         let why = shot.live.as_ref().and_then(|board| {
             let still_px = STILL_PX * shot.cut.meta.frame_height as f32 / 1440.0;
-            let (last_ms, last) = self.last.replace((t, board.units.clone()))?;
-            match t.saturating_sub(last_ms) {
+            let last = self.last.replace(board.clone())?;
+            match t.saturating_sub(last.t_ms) {
                 FIGHT_MS.. => Some(Why::Back),
-                ..=COMPARED_MS => changed(&last, &board.units, still_px),
+                ..=COMPARED_MS if board.dragging && !last.dragging => Some(Why::Held),
+                ..=COMPARED_MS => changed(&last.units, &board.units, still_px),
                 _ => None,
             }
         });
@@ -257,20 +258,13 @@ fn changed(before: &[BoardUnit], now: &[BoardUnit], still_px: f32) -> Option<Why
         let same = |u: &&BoardUnit| u.unit_id == like.unit_id && u.star == like.star;
         units.iter().filter(same).any(|u| u.spot == like.spot)
     };
-    let two_on_one = |units: &[BoardUnit]| {
-        let mut on: BTreeMap<_, usize> = BTreeMap::new();
-        units
-            .iter()
-            .for_each(|u| *on.entry(u.spot).or_default() += 1);
-        on.into_values().any(|n| n > 1)
-    };
     let left = |u: &&BoardUnit| u.unit_id.is_some() && !there(now, u);
     let came = |u: &&BoardUnit| u.unit_id.is_some() && !there(before, u);
     let moved = before.iter().filter(left).any(|gone| {
         let same = |u: &BoardUnit| u.unit_id == gone.unit_id && u.star == gone.star;
         now.iter().filter(came).any(same)
     });
-    if moved || two_on_one(now) && !two_on_one(before) {
+    if moved {
         return Some(Why::Held);
     }
     let still = |a: &BoardUnit, b: &BoardUnit| {
@@ -406,6 +400,8 @@ mod tests {
             t_ms,
             enemies: false,
             covered: false,
+            dragging: false,
+            in_hand: None,
             units,
             instruments: None,
         }
@@ -442,7 +438,6 @@ mod tests {
         assert_eq!(says(&more), None, "bought");
         assert_eq!(says(&[unit("B1", "x", 90), a[1].clone()]), Some(Why::Held));
         assert_eq!(says(&[unit("A2", "x", 190), a[1].clone()]), Some(Why::Held));
-        assert_eq!(says(&[unit("A2", "", 190), a[1].clone()]), Some(Why::Held));
         assert_eq!(
             says(&[unit("A1", "z", 13), a[1].clone()]),
             Some(Why::Renamed)

@@ -24,7 +24,8 @@
 //!   with no star emblem before it is scenery, not a bar;
 //! - a fight: another player's (red) unit on the player's half, or one of the player's on the
 //!   far half;
-//! - fielded units off their hexes: survivors standing where the fight left them. One that is no
+//! - fielded units off their hexes: survivors standing where the fight left them. One alone is in
+//!   the player's hand while the hexes are outlined ([`grid`]). One that is no
 //!   champion may stand taller than any does: the Tower's dummy grows with its health;
 //! - a fielded unit that has lost health: a fight before anyone has crossed the middle, or its
 //!   survivors still on their hexes;
@@ -51,6 +52,7 @@
 
 pub mod bars;
 mod bench;
+pub mod grid;
 pub mod instruments;
 pub mod panel;
 pub mod plate;
@@ -506,6 +508,8 @@ fn seen(cut: &Cut, fill: BarFill, s: f32) -> Seen {
 struct Observed {
     evidence: Evidence,
     covered: bool,
+    dragging: bool,
+    in_hand: Option<usize>,
     /// Board first, then bench; each top to bottom, left to right.
     units: Vec<BoardUnit>,
     /// Where the benched ones' bars are across, reference units.
@@ -529,6 +533,8 @@ impl Observed {
             t_ms: cut.meta.t_ms,
             enemies: self.evidence.enemies,
             covered: self.covered,
+            dragging: self.dragging,
+            in_hand: self.in_hand,
             units: self.units,
             instruments: instruments::find(cut),
         }
@@ -551,6 +557,8 @@ fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
                 ..Evidence::default()
             },
             covered: false,
+            dragging: false,
+            in_hand: None,
             units: Vec::new(),
             benched: Vec::new(),
             tall: None,
@@ -570,8 +578,18 @@ fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
         let bar = bar_box(cut, &b.fill, s);
         Some((i, under, bar, dummy_of(cut, bar)?))
     });
+    let dragging = grid::is_drawn(cut);
+    let on_its_hex = |(i, b): &(usize, &Seen)| {
+        let tall = tall.is_some_and(|(at, ..)| at == *i);
+        tall || spot(b.feet, bench).1
+    };
+    let mut strays = ours(&all).filter(|b| !on_its_hex(b)).map(|(i, _)| i);
+    let stray = match (strays.next(), strays.next()) {
+        (Some(i), None) if dragging => Some(i),
+        _ => None,
+    };
     let mut e = Evidence {
-        crossed: crossed(&all, tall.map(|(i, ..)| i)),
+        crossed: crossed(&all, [tall.map(|(i, ..)| i), stray]),
         enemies: all.iter().any(|b| b.fill.color == BarColor::Enemy),
         ..Evidence::default()
     };
@@ -586,7 +604,7 @@ fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
         let place = spot.place();
         match place {
             Place::Board => {
-                e.off_hex |= !on;
+                e.off_hex |= !on && stray != Some(i);
                 e.hurt |= bars::is_hurt(&cut.image, &b.fill, s);
             }
             Place::Bench => {
@@ -615,10 +633,23 @@ fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
             let _span = buddy_perf::span("board.covers");
             panel::covers(&cut.image, s)
         },
+        dragging,
+        in_hand: dragging.then(|| held_over(cut, &units)).flatten(),
         units,
         benched,
         tall: tall.map(|(.., bar, times)| (bar, times)),
     }
+}
+
+/// The one of a cut's units that's surely held over another on the same spot.
+fn held_over(cut: &Cut, units: &[BoardUnit]) -> Option<usize> {
+    let mut pairs = units.iter().enumerate().flat_map(|(i, upper)| {
+        let lower = units.iter().filter(|l| l.spot == upper.spot);
+        let lower = lower.filter(|l| l.bar.y > upper.bar.y);
+        lower.map(move |lower| (i, upper.bar, lower.bar))
+    });
+    let (i, upper, lower) = pairs.next()?;
+    grid::is_upper(cut, upper, lower).then_some(i)
 }
 
 /// Board first, then bench; each top to bottom, left to right.
@@ -653,15 +684,16 @@ fn plausible(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
 }
 
 /// A unit has crossed the middle: another player's on the player's half, or one of the
-/// player's on the far half, while another player's units are in sight. The one unit taller than
-/// any champion (`tall`, its place among them) never leaves its hex.
-fn crossed(all: &[Seen], tall: Option<usize>) -> bool {
+/// player's on the far half, while another player's units are in sight. Not the one unit taller than
+/// any champion, which never leaves its hex, nor the one in the player's hand (`but`, their places
+/// among them).
+fn crossed(all: &[Seen], but: [Option<usize>; 2]) -> bool {
     use geometry::{ALLY_CROSSED_BY, ENEMY_CROSSED_BY, MIDLINE};
     let enemies = all.iter().any(|b| b.fill.color == BarColor::Enemy);
     enemies
         && all.iter().enumerate().any(|(i, b)| match b.fill.color {
             BarColor::Enemy => b.feet.1 > MIDLINE + ENEMY_CROSSED_BY,
-            BarColor::Ally => Some(i) != tall && b.feet.1 < MIDLINE - ALLY_CROSSED_BY,
+            BarColor::Ally => !but.contains(&Some(i)) && b.feet.1 < MIDLINE - ALLY_CROSSED_BY,
         })
 }
 
@@ -1036,6 +1068,51 @@ mod tests {
         for u in &b.units {
             assert!(u.body.y >= u.bar.y.saturating_sub(10) && u.body.h > u.bar.h);
         }
+    }
+
+    #[test]
+    fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
+        // Between the hexes on the way up, then beyond the middle.
+        for feet in [geometry::ROW_Y[1], geometry::MIDLINE - 120.0] {
+            let mut cut = with_monster(board(&[((0, 5), 1, true)], &[(0, 1)]));
+            let x = geometry::hex_x(1, 3) + 40.0;
+            put(&mut cut, x, feet, 1, true, true);
+            assert!(inspect(&cut, RoundKind::Pve).is_err());
+            grid::paint::hexes(&mut cut);
+            let read = inspect(&cut, RoundKind::Pve).expect("a planning board");
+            assert!(read.dragging);
+            assert_eq!((read.units.len(), read.in_hand), (3, None));
+            // There's one hand.
+            put(&mut cut, geometry::hex_x(1, 1) + 40.0, feet, 1, true, true);
+            assert!(inspect(&cut, RoundKind::Pve).is_err());
+        }
+        let still = inspect(&board(&[((0, 5), 1, true)], &[]), RoundKind::Pve);
+        assert!(!still.expect("a planning board").dragging);
+    }
+
+    #[test]
+    fn the_outline_tells_which_of_two_is_in_the_hand() {
+        let upper = |begins: f32| {
+            let mut cut = board(&[((2, 2), 1, true)], &[]);
+            let (x, feet) = (geometry::hex_x(2, 2) + 20.0, geometry::ROW_Y[2] - 40.0);
+            put(&mut cut, x, feet, 1, true, true);
+            grid::paint::hexes(&mut cut);
+            let outlined = Px {
+                x: (1720.0 + x - 40.0) as u32,
+                y: (feet - geometry::BAR_TO_FEET + begins) as u32,
+                w: 80,
+                h: 110,
+            };
+            grid::paint::outline(&mut cut, outlined);
+            let read = inspect(&cut, RoundKind::Unknown).expect("a planning board");
+            let in_hand = read.in_hand.map(|u| read.units[u].bar.y);
+            let highest = read.units.iter().map(|u| u.bar.y).min();
+            assert_eq!(read.units.len(), 2);
+            assert!(in_hand.is_none() || in_hand == highest);
+            in_hand.is_some()
+        };
+        assert!(upper(20.0));
+        assert!(!upper(60.0), "it may be the lower one's");
     }
 
     #[test]

@@ -49,6 +49,9 @@ const SURE: f32 = 0.75;
 pub(crate) const ENOUGH: f32 = 3.0;
 /// However near, it must be this much nearer than the next.
 const CLEAR: f32 = 0.1;
+/// How near a look at any champion is to one of them at least: an item anvil comes to 0.40, champions
+/// on the bench in a fight to 0.44 and more.
+const SHOWS: f32 = 0.42;
 
 /// Before the unit id, in the network's file, of a champion too thinly known to name; alone, a
 /// direction for no champion there is.
@@ -346,8 +349,9 @@ impl Sight {
     /// Whether a look shows a champion, whoever it is: far less than naming one takes.
     pub fn shows_a_champion(&self, look: &Look) -> bool {
         let near: Vec<f32> = look.near.iter().map(|n| f32::from(*n) / 127.0).collect();
-        nearest(&near)
-            .is_some_and(|(i, _, clear)| champion(&self.names[i]).is_some() && clear >= CLEAR)
+        nearest(&near).is_some_and(|(i, near, clear)| {
+            champion(&self.names[i]).is_some() && near >= SHOWS && clear >= CLEAR
+        })
     }
 
     /// Whether more looks like those so far would name a unit they can't yet.

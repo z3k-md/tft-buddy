@@ -162,6 +162,8 @@ mod tests {
             t_ms,
             enemies: false,
             covered: false,
+            dragging: false,
+            in_hand: None,
             units,
             instruments: None,
         };

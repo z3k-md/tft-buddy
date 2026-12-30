@@ -977,6 +977,8 @@ mod tests {
             t_ms: 0,
             enemies: false,
             covered: false,
+            dragging: false,
+            in_hand: None,
             units: Vec::new(),
             instruments: None,
         });

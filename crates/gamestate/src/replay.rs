@@ -21,8 +21,9 @@ use crate::ingress::Ingress;
 use crate::matches::{MatchWatch, NewMatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
+use crate::pipelines::board::RoundKind;
 use crate::sight::{self, Glances, PORTRAIT};
-use crate::state::{BoardRead, GameState, Reading};
+use crate::state::{BoardRead, GameState, Reading, Stage};
 
 /// The regions read, in the order they are: the board comes last, as it's named by what the others
 /// say.
@@ -215,6 +216,8 @@ pub struct Replay {
     state: GameState,
     watch: MatchWatch,
     ingress: Ingress,
+    /// The stage cuts of the collected match being read.
+    stages: Vec<(u64, Option<Stage>)>,
     /// The frames are stills of a compressed video: the thin gold lines the gate finds the player
     /// list by lose their colour there, so a board is read without the list, unless a panel
     /// covers it.
@@ -228,6 +231,7 @@ impl Replay {
             state: GameState::default(),
             watch: MatchWatch::default(),
             ingress: Ingress::new(),
+            stages: Vec::new(),
             video: false,
         }
     }
@@ -266,6 +270,10 @@ impl Replay {
         files: &[(u64, PathBuf)],
         mut take: impl FnMut(Moment) -> Result<(), String>,
     ) -> Result<(), String> {
+        self.stages = files
+            .iter()
+            .filter_map(|(_, path)| bench::stage_in(path))
+            .collect();
         std::thread::scope(|s| {
             // Most of the time goes to decoding, and that needs no order.
             let mut loads = files
@@ -285,7 +293,10 @@ impl Replay {
     fn moment(&mut self, t_ms: u64, path: &Path, loaded: Loaded) -> Moment {
         let mut closed = Vec::new();
         let cuts = match loaded {
-            Loaded::Cut(cut) => vec![*cut],
+            Loaded::Cut(cut) => {
+                self.keep_round(t_ms);
+                vec![*cut]
+            }
             Loaded::Frame(image) => {
                 let round = self.state.stage.value;
                 let (verdict, seen) = self.ingress.admit(&image, t_ms, round, |_| true);
@@ -316,6 +327,19 @@ impl Replay {
         }
     }
 
+    /// Live, the stage lane says at every frame that the round is still on. A collected match keeps
+    /// only a cut now and then, so what they say of the time between them stands in for it.
+    fn keep_round(&mut self, t_ms: u64) {
+        let Some(stage) = self.state.stage.value else {
+            return;
+        };
+        if RoundKind::of(stage) == bench::round_at(&self.stages, t_ms)
+            && let Some(lane) = self.state.lanes.get_mut(Region::Stage.name())
+        {
+            lane.seen_ms = t_ms;
+        }
+    }
+
     fn read_cut(&mut self, pipeline: usize, cut: &Cut, t_ms: u64) -> Option<Read> {
         self.pipelines[pipeline].see(&self.state);
         let started = std::time::Instant::now();
@@ -342,7 +366,7 @@ impl Replay {
 mod tests {
     use super::*;
     use crate::layout::Px;
-    use crate::pipelines::board::{Phase, RoundKind};
+    use crate::pipelines::board::Phase;
     use crate::sight::Sight;
     use crate::state::{BoardUnit, ShopSlot, Spot};
 
@@ -369,6 +393,8 @@ mod tests {
                 t_ms: 5,
                 enemies: false,
                 covered: false,
+                dragging: false,
+                in_hand: None,
                 units: vec![hidden, unit(Spot::Bench(3), true)],
                 instruments: None,
             }),

@@ -1,7 +1,9 @@
 //! Which champion each of the player's units is, followed through a match.
 //!
 //! A board read says where units stand, not which is which: [`follow`] matches each to one held from
-//! the board before. A name goes with its unit, wherever it goes.
+//! the board before. A name goes with its unit, wherever it goes. A unit that hasn't moved stays who
+//! it is, whatever is over it, and one in the player's hand is where it was until it's put down
+//! ([`places`]).
 //!
 //! Three things name a unit, and none is taken on trust ([`naming`]):
 //!
@@ -19,6 +21,7 @@
 
 mod follow;
 mod naming;
+mod places;
 
 use std::time::Duration;
 
@@ -38,6 +41,8 @@ const LANDS_MS: u64 = 1_500;
 const MAX_GAP_MS: u64 = 5_000;
 /// How alike two pictures of one unit are at least: moved, or after a while.
 const ALIKE: f32 = 0.7;
+/// How far the bar of a unit that stands may seem to move, reference units.
+const STILL_PX: f32 = 1.0;
 /// Looks closer together than this count for less, as they show the same thing: each by the time since
 /// the one before. So however often a unit is looked at, a second of it counts the same.
 const APART_MS: f32 = 1_000.0;
@@ -101,11 +106,21 @@ struct Due {
 #[derive(Debug, Clone, PartialEq)]
 struct Held {
     id: u32,
-    /// Its place in the last board's units.
-    at: usize,
+    /// Its place in the last board's units, if it's one of them.
+    at: Option<usize>,
+    /// The spot its health bar was over.
     spot: Spot,
-    /// Where its health bar was.
+    /// The spot it was last put down on, unless another has been put down there since.
+    told: Option<Spot>,
+    /// Where its health bar and its model were.
     bar: Px,
+    body: Px,
+    /// When its bar last moved, Unix ms.
+    moved_ms: u64,
+    /// Whether the player is dragging it.
+    in_hand: bool,
+    /// Whether its bar is out of sight under that of the one in the hand.
+    covered: bool,
     star: Option<u8>,
     /// What it looked like when last seen; `None` until a look shows it.
     sign: Option<Sign>,
@@ -297,19 +312,24 @@ impl Units {
     /// Takes a planning board and names its units. Says whether another read of the same board could
     /// name more of them: a look or two more, or time enough for a buy to be told apart.
     pub fn board(&mut self, board: &mut BoardRead) -> bool {
-        let who = self.follow(board);
+        let (who, lifted) = self.follow(board);
+        self.settle_places(board, &who, &lifted);
+        board.units = self.told(board, &who);
+        let in_hand = self.held.iter().find(|h| h.in_hand);
+        board.in_hand = in_hand.and_then(|h| h.at);
         self.tell_summons_apart();
         self.land(board);
         self.board_ms = Some(board.t_ms);
 
-        for (unit, who) in board.units.iter_mut().zip(who) {
-            let held = &self.held[who];
+        for held in &self.held {
+            let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) else {
+                continue;
+            };
             // The Tower's dummy is the plain one, only larger.
             let giant = unit.look.as_ref().is_some_and(|l| l.giant);
             let name = held.name();
             let name = name.map(|id| if giant && is_dummy(id) { TOWER } else { id });
             unit.unit_id = name.map(str::to_owned);
-            unit.star = unit.star.or(held.star);
         }
         self.held.iter().any(Held::unsettled) || !self.buys.is_empty()
     }
@@ -350,9 +370,9 @@ impl Units {
 
     /// The units of the last board, in no order.
     pub fn followed(&self) -> impl Iterator<Item = Followed> {
-        let there = self.held.iter().filter(|h| h.gone_ms.is_none());
+        let there = self.held.iter().filter(|h| h.at.is_some());
         there.map(|h| Followed {
-            spot: h.spot,
+            spot: h.stands_on(),
             star: h.star,
             name: h.name().map(str::to_owned),
             bought: h.bought.clone(),

@@ -47,6 +47,8 @@ fn board(t_ms: u64, units: &[BoardUnit]) -> BoardRead {
         t_ms,
         enemies: false,
         covered: false,
+        dragging: false,
+        in_hand: None,
         units: units.to_vec(),
         instruments: None,
     }
@@ -229,8 +231,8 @@ fn one_beneath_another_is_known_by_its_bar() {
     let over = at(unit(HEX, 1, 3, is(LUX)), 170);
     assert_eq!(names(&mut u, 600, 2_000, &[hidden.clone(), over]), both);
     // With no other over it, one that looks like Lux is Lux.
-    assert_eq!(names(&mut u, 2_100, 2_100, &[jinx]), id(JINX));
-    assert_eq!(names(&mut u, 2_200, 2_200, &[hidden]), id(LUX));
+    assert_eq!(names(&mut u, 4_100, 4_100, &[jinx]), id(JINX));
+    assert_eq!(names(&mut u, 4_200, 4_200, &[hidden]), id(LUX));
 }
 
 /// The names of Jinx, standing still, and of the unit held over her, whose picture is of her too.
@@ -258,11 +260,125 @@ fn one_held_over_another_is_the_one_that_left() {
     let lux = unit(BENCH, 1, 3, is(LUX));
     let named = over_jinx(std::slice::from_ref(&lux));
     assert_eq!(named, [jinx(), Some(LUX.into())]);
-    // Of two that left it may be either, and with none gone who knows whose it is. It has no name
-    // then, not that of the one beneath.
+    // Of two that left it may be either, and with none gone who knows whose it is. No one is said to
+    // stand there then but the one beneath.
     let ashe = unit(Spot::Bench(1), 1, 5, is("DA_Ashe19"));
-    assert_eq!(over_jinx(&[lux, ashe]), [jinx(), None]);
-    assert_eq!(over_jinx(&[]), [jinx(), None]);
+    assert_eq!(over_jinx(&[lux, ashe]), [jinx()]);
+    assert_eq!(over_jinx(&[]), [jinx()]);
+}
+
+/// The bar of a unit at `x`, `y`.
+fn bar(x: u32, y: u32) -> Px {
+    let (w, h) = (116, 9);
+    Px { x, y, w, h }
+}
+
+fn jinx_at(spot: Spot, bar: Px) -> BoardUnit {
+    BoardUnit {
+        bar,
+        ..unit(spot, 1, 0, is(JINX))
+    }
+}
+
+fn lux_at(spot: Spot, bar: Px) -> BoardUnit {
+    BoardUnit {
+        bar,
+        ..unit(spot, 1, 3, is(LUX))
+    }
+}
+
+/// Who's said to stand where on a board, with a unit in the player's hand or none.
+fn told(u: &mut Units, t_ms: u64, dragging: bool, units: &[BoardUnit]) -> Vec<(Spot, String)> {
+    let mut read = board(t_ms, units);
+    read.dragging = dragging;
+    u.board(&mut read);
+    let told = read.units.into_iter();
+    let mut told: Vec<_> = told
+        .map(|u| (u.spot, u.unit_id.unwrap_or_default()))
+        .collect();
+    told.sort();
+    told
+}
+
+fn stand(there: [(Spot, &str); 2]) -> Vec<(Spot, String)> {
+    let mut there = there.map(|(spot, id)| (spot, id.to_owned())).to_vec();
+    there.sort();
+    there
+}
+
+const JINXS: Px = Px {
+    x: 700,
+    y: 400,
+    w: 116,
+    h: 9,
+};
+
+#[test]
+fn one_in_the_hand_is_where_it_was_until_its_let_go() {
+    let mut u = Units::default();
+    let jinx = jinx_at(HEX, JINXS);
+    let before = stand([(HEX, JINX), (BENCH, LUX)]);
+    let on_bench = [jinx.clone(), lux_at(BENCH, bar(100, 900))];
+    names(&mut u, 0, 1_000, &on_bench);
+    assert_eq!(told(&mut u, 1_100, true, &on_bench), before);
+    // Over an empty hex, off every hex's middle, and over Jinx, whose picture is of Lux by then.
+    let empty = Spot::Hex { row: 2, column: 1 };
+    let carried = [jinx.clone(), lux_at(empty, bar(300, 700))];
+    assert_eq!(told(&mut u, 1_200, true, &carried), before);
+    let mut under = lux_at(HEX, JINXS);
+    let over = lux_at(HEX, bar(690, 360));
+    assert_eq!(
+        told(&mut u, 1_300, true, &[over.clone(), under.clone()]),
+        before
+    );
+    assert_eq!(
+        told(&mut u, 1_400, true, &[over.clone(), under.clone()]),
+        before
+    );
+    // So close that her bar is hidden.
+    let hiding = lux_at(HEX, bar(690, 395));
+    assert_eq!(told(&mut u, 1_500, true, &[hiding]), before);
+    // Let go, they've changed places, though the game shows Jinx there a little longer.
+    under = lux_at(HEX, JINXS);
+    let after = stand([(HEX, LUX), (BENCH, JINX)]);
+    assert_eq!(told(&mut u, 1_600, false, &[over, under]), after);
+    let settled = [lux_at(HEX, JINXS), jinx_at(BENCH, bar(100, 900))];
+    assert_eq!(told(&mut u, 1_800, false, &settled), after);
+}
+
+#[test]
+fn of_two_never_seen_apart_neither_is_named_till_one_moves() {
+    let both = |x| [lux_at(HEX, bar(x, 360)), jinx_at(HEX, JINXS)];
+    let mut u = Units::default();
+    assert_eq!(told(&mut u, 100, true, &both(690)), []);
+    assert_eq!(told(&mut u, 200, true, &both(690)), []);
+    let jinx = [(HEX, JINX.to_owned())];
+    assert_eq!(told(&mut u, 300, true, &both(640)), jinx);
+    assert_eq!(told(&mut u, 400, true, &both(640)), jinx);
+    // Moved while no board was read, one alone on its spot may be in the hand or not.
+    let empty = Spot::Hex { row: 1, column: 1 };
+    let elsewhere = [jinx_at(HEX, JINXS), lux_at(empty, bar(300, 500))];
+    let there = stand([(HEX, JINX), (empty, LUX)]);
+    assert_eq!(told(&mut u, 30_000, true, &elsewhere), there);
+    // Its outline tells at once which one is in the hand.
+    let mut u = Units::default();
+    let mut read = board(100, &both(690));
+    (read.dragging, read.in_hand) = (true, Some(0));
+    u.board(&mut read);
+    assert_eq!(read.units.len(), 1);
+    assert_eq!(read.units[0].unit_id.as_deref(), Some(JINX));
+}
+
+#[test]
+fn whatever_is_over_a_unit_that_hasnt_moved_it_keeps_its_name() {
+    let mut u = Units::default();
+    let jinx = [jinx_at(HEX, JINXS)];
+    names(&mut u, 0, 5_000, &jinx);
+    let hidden = [lux_at(HEX, JINXS)];
+    assert_eq!(names(&mut u, 5_100, 7_000, &hidden), id(JINX));
+    assert_eq!(names(&mut u, 7_100, 7_200, &jinx), id(JINX));
+    // Until it has looked like someone else for as long as the name took to earn.
+    assert_eq!(names(&mut u, 7_300, 11_000, &hidden), id(LUX));
 }
 
 #[test]
@@ -622,15 +738,6 @@ fn a_list_that_denies_a_name_it_gave_names_the_unit_anew() {
     assert_eq!(named, [Some(BRAUM.into()), None], "not at once");
     let named = fitted(&mut u, (2_200, 3_100), &units, (&right, 1_600), 2);
     assert_eq!(named, [Some(BRAUM.into()), Some("DA_Alistar19".into())]);
-}
-
-#[test]
-fn of_two_units_read_on_one_spot_the_list_names_the_one_it_means() {
-    // One is dragged over the other.
-    let (mut u, mut units, list) = (Units::default(), braum_and_a_stranger(), list(true));
-    units[1].spot = units[0].spot;
-    let both = [Some(BRAUM.into()), Some(AMUMU.into())];
-    assert_eq!(fitted(&mut u, (0, 1_500), &units, (&list, 0), 2), both);
 }
 
 #[test]

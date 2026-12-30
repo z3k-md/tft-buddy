@@ -34,7 +34,9 @@ A change the game couldn't have made (`rules.rs`) needs a second reading that ag
 
 When they disagree and the trait list can't settle it, the unit gets no name. A wrong name is worse than none.
 
-A named unit keeps its name while it stays put, through looks that show no one in particular, and while another is held over it, as long as its health bar stays where it was. The one held over it is known by having left its own spot.
+A unit whose health bar hasn't moved is who it was, whatever is over it: light, a panel, or another unit. Only looks that say someone else for as long as its name took to earn change that.
+
+A unit in the player's hand is still where it was picked up until it's let go (`places.rs`), as it is for the game. So a spot has one unit, never two, and one put down on another changes places with it. The game outlines the hexes while a unit is in the hand (`pipelines/board/grid.rs`), and the bar that moves says which one. When a board first comes into sight with two units over one spot, neither is named until that's sure.
 
 An arena can have its bench up to half a slot and more to a side of the usual place, so the bars over it say where it is (`pipelines/board/bench.rs`).
 

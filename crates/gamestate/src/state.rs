@@ -138,6 +138,12 @@ pub struct BoardRead {
     /// A panel (a tooltip) lies over part of it: units under it aren't among these. Live, the gate
     /// keeps such a board from being read; only the tools that read cuts by themselves see one.
     pub covered: bool,
+    /// The player has a unit in the hand: the hexes are outlined.
+    #[serde(default)]
+    pub dragging: bool,
+    /// Its place among `units`, where that's known.
+    #[serde(default)]
+    pub in_hand: Option<usize>,
     /// Board first, then bench; each top to bottom, left to right.
     pub units: Vec<BoardUnit>,
     /// The instruments on it, which have no bar; `None` when they couldn't be told.
@@ -893,6 +899,8 @@ mod tests {
                 t_ms: 0,
                 enemies,
                 covered: false,
+                dragging: false,
+                in_hand: None,
                 units: stars
                     .iter()
                     .zip(0..)
@@ -1054,9 +1062,9 @@ mod tests {
         let split = |fielded: usize, stars: &[u8]| {
             let mut r = board(false, stars);
             if let Reading::Board { board: Some(b), .. } = &mut r {
-                b.units[fielded..]
-                    .iter_mut()
-                    .for_each(|u| u.place = Place::Bench);
+                for (u, slot) in b.units[fielded..].iter_mut().zip(0..) {
+                    (u.place, u.spot) = (Place::Bench, Spot::Bench(slot));
+                }
             }
             r
         };
