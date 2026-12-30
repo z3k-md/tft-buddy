@@ -3,6 +3,19 @@
 What players see in each release: a few short lines, newest first. The app's Settings and the
 release page both show the top section.
 
+## 0.3.0
+
+- One search for champions, items, traits, and comps, in place of Comps and Explorer
+- Highlight two plans in the shop at once, each in its own color
+- Try a ranked comp on your board before you open it
+- See how anything places by final level and stars
+- Find the shortest route to Smeech from your board and bench
+- A badge shows how your match's Collab places
+- See the best boards to end on with Sona
+- Choose the ranks and regions the stats come from
+- Snapshot brings your emblems with it
+- Your board is read faster, and TFT Buddy rests between matches
+
 ## 0.2.2
 
 - Updates install themselves between games; there's no need to close TFT

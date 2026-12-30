@@ -6,20 +6,16 @@
 
 ## Features
 
-| | In-game planner | TFT Buddy |
-| --- | :---: | :---: |
-| Track champions and traits | ✅ | ✅ |
-| Highlight champions in the shop | ✅ | ✅ |
-| Turn off a champion's highlight once it's 2★ | ❌ | ✅ |
-| Snapshot your board | ✅ | ✅ |
-| Save comps for later | ✅ | ✅ |
-| Import and export team codes | ✅ | ✅ |
-| Position your team on a real board | ❌ | ✅ |
-| Type to search champions, traits, and comps | ❌ | ✅ |
-| Track emblems | ❌ | ✅ |
-| Browse and snapshot current meta comps | ❌ | ✅ |
-| Explore item and champion placement deltas | ❌ | ✅ |
-| Find the best comps for the items you already have | ❌ | ✅ |
+- Highlight two plans in the shop at once, each in its own color
+- Stop highlighting a champion once it's 2★
+- Search champions, items, traits, and comps in one place
+- Try any ranked comp on your board, with its items, emblems, and swaps
+- See how champions, items, traits, and comps place by final level and stars
+- Plan your positioning, with comps laid out the way players place them
+- Find the shortest route to Smeech
+- See how your match's Collab places, and the best boards to end on with Sona
+- Snapshot your board from the game, emblems included
+- Save comps, and import and export team codes
 
 **No ads. No accounts. No data collection.**
 
@@ -38,7 +34,7 @@ TFT Buddy is a [Tauri](https://tauri.app) app. It runs from the system tray and 
 
 The game state is captured through classical image processing and text recognition, as well as a custom-trained convolutional net, all of which runs locally on your computer and requires minimal system resources.
 
-[What it reads, shows and sends](docs/compliance.md) has the details.
+[What it reads, shows, and sends](docs/compliance.md) has the details.
 
 ## Development
 
