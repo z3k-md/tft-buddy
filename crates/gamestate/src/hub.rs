@@ -220,6 +220,8 @@ struct Inbox {
     /// The region was out of sight since the last cut taken: the next one must be read, changed
     /// or not, for the state to have it in sight again.
     reopened: bool,
+    /// The memory of the last cut read, for the next one.
+    room: Vec<u8>,
     stop: bool,
 }
 
@@ -389,7 +391,8 @@ impl Hub {
         let cut = {
             let size = seen.pixels.dimensions();
             let _span = buddy_perf::span_of("frame.cut", region.name()).size(size);
-            seen.cut()
+            let room = std::mem::take(&mut lock(&slot.inbox).room);
+            seen.cut_in(room)
         };
         let put = Put {
             cut,
@@ -537,7 +540,8 @@ impl Shared {
 
     fn clear_inboxes(&self) {
         for slot in &self.slots {
-            lock(&slot.inbox).cut = None;
+            let mut inbox = lock(&slot.inbox);
+            (inbox.cut, inbox.room) = (None, Vec::new());
         }
     }
 
@@ -651,6 +655,7 @@ fn run_lane(region: Region, index: usize, shared: &Shared, make: MakePipeline) {
         if let Err(panic) = handled {
             worker.failed(shared, put.cut.meta.t_ms, panic_message(panic.as_ref()));
         }
+        lock(&slot.inbox).room = put.cut.image.into_raw();
     }
 }
 

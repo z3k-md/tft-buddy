@@ -79,7 +79,15 @@ impl<'a> Frame<'a> {
 
     /// A copy of its own.
     pub fn to_image(&self) -> RgbaImage {
-        let mut raw = Vec::with_capacity(self.width as usize * 4 * self.height as usize);
+        self.to_image_in(Vec::new())
+    }
+
+    /// [`Frame::to_image`], in the memory of an image no longer needed: a large copy costs less than the
+    /// memory for it.
+    pub fn to_image_in(&self, room: Vec<u8>) -> RgbaImage {
+        let mut raw = room;
+        raw.clear();
+        raw.reserve_exact(self.width as usize * 4 * self.height as usize);
         if self.width > 0 {
             for y in 0..self.height {
                 raw.extend_from_slice(self.row(y).as_flattened());

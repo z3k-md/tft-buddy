@@ -343,8 +343,13 @@ impl Seen<'_> {
     }
 
     pub fn cut(&self) -> Cut {
+        self.cut_in(Vec::new())
+    }
+
+    /// [`Seen::cut`], in the memory of a cut no longer needed.
+    pub fn cut_in(&self, room: Vec<u8>) -> Cut {
         Cut {
-            image: self.pixels.to_image(),
+            image: self.pixels.to_image_in(room),
             meta: self.meta,
         }
     }
