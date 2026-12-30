@@ -12,7 +12,7 @@ import statsBuilds from '../../crates/link/tests/fixtures/stats_builds.json';
 import { fits, hexKey, occupancy, onBoard } from './board';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
-import { closeTab, lightTab, nextTo, paintTab, settleTabs } from './mockTabs';
+import { closeTab, lightTab, nextTo, settleTabs } from './mockTabs';
 import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
@@ -36,7 +36,7 @@ import type {
   Tab,
   TeamCodeExport,
 } from './types';
-import { CODE_SLOTS, MAX_COPIES, MAX_NAME_CHARS, PLAN_SCHEMA } from './types';
+import { CODE_SLOTS, MAX_COPIES, MAX_NAME_CHARS, MAX_TABS, PLAN_SCHEMA } from './types';
 
 class Refused extends Error {
   constructor(
@@ -242,6 +242,19 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     activeId = plan.id;
   }
 
+  /** As Rust's `room`: refuses another tab once all are open. An empty board gives its own up. */
+  function room() {
+    if (tabs.length - (active().units.length ? 0 : 1) >= MAX_TABS)
+      throw new Refused('too_many_tabs', `${MAX_TABS} boards are open: close one first`);
+  }
+
+  /** Opens a new plan in a tab of its own. */
+  function openNew(plan: Plan) {
+    room();
+    plans.push(plan);
+    makeActive(plan);
+  }
+
   /** As Rust's `leave`: the tab beside this one takes over, or a new empty board. */
   function leave(id: string) {
     if (id === activeId) {
@@ -373,8 +386,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       case 'new': {
         const p = emptyPlan(newId(), edit.name === null ? 'New board' : checkName(edit.name));
         p.saved = edit.name !== null;
-        plans.push(p);
-        makeActive(p);
+        openNew(p);
         return null;
       }
       case 'save_as': {
@@ -383,21 +395,22 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         const p = plan.saved ? { ...clone(plan), id: newId() } : plan;
         Object.assign(p, { name, saved: true, updated_ms: Date.now() });
         if (p !== plan) {
-          plans.push(p);
-          makeActive(p);
+          openNew(p);
         }
         return null;
       }
       case 'duplicate': {
         const name = plan.name.endsWith(' copy') ? plan.name : `${plan.name} copy`;
         const p = { ...clone(plan), id: newId(), name, saved: false, updated_ms: Date.now() };
-        plans.push(p);
+        openNew(p);
+        return null;
+      }
+      case 'load': {
+        const p = find(edit.plan_id);
+        if (!tabs.some((t) => t.plan_id === p.id)) room();
         makeActive(p);
         return null;
       }
-      case 'load':
-        makeActive(find(edit.plan_id));
-        return null;
       case 'rename': {
         const p = find(edit.plan_id);
         p.name = checkName(edit.name);
@@ -415,15 +428,11 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       case 'light':
         tabs = lightTab(tabs, find(edit.plan_id).id, edit.on, activeId);
         return null;
-      case 'paint':
-        tabs = paintTab(tabs, find(edit.plan_id).id, edit.color);
-        return null;
       case 'import': {
         const { units, report } = importCode(edit.code);
         const p = emptyPlan(newId(), edit.name === null ? 'Imported' : checkName(edit.name));
         for (const id of units) place(p, index.unit(id)!);
-        plans.push(p);
-        makeActive(p);
+        openNew(p);
         return { kind: 'import', ...report };
       }
       case 'add_comp': {
@@ -445,8 +454,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         const hexes = arrange(index, added);
         p.units.forEach((u, i) => (u.hex = hexes[i]));
         p.summons = syncSummons(index, p.units, [], p.bonus_traits);
-        plans.push(p);
-        makeActive(p);
+        openNew(p);
         return { kind: 'add_comp', added, skipped };
       }
     }
@@ -553,8 +561,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       // As Rust: over the active plan, or into a new one when that's saved, in one undoable step.
       await wait();
       if (active().saved) {
-        plans.push(emptyPlan(newId(), 'New board'));
-        makeActive(plans.at(-1)!);
+        openNew(emptyPlan(newId(), 'New board'));
       }
       const p = active();
       p.name = 'New board';

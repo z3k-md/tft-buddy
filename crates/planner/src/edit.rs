@@ -19,7 +19,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::plan::{Hex, PlanState};
-use crate::tabs::FlagColor;
 use crate::team_code::ImportReport;
 
 /// The arguments of `planner_edit`.
@@ -82,8 +81,6 @@ pub enum PlanEdit {
     Close { plan_id: String },
     /// Has the shop mark an open plan, or stop ([`crate::tabs`]).
     Light { plan_id: String, on: bool },
-    /// Gives an open plan's flag a colour. An open plan that has it takes this one's old colour.
-    Paint { plan_id: String, color: FlagColor },
     /// Makes a new plan from a team code (docs/team-codes.md), at the end of the list, and makes it
     /// active: the code's known units in slot order, each once, auto-placed. `code` is the pasted
     /// text, in which Rust finds the code ("Team code: 02…TFTSet19" works). Without a name, it's
@@ -169,6 +166,8 @@ pub enum EditErrorCode {
     Occupied,
     /// The plan already holds [`crate::MAX_COPIES`] of that champion.
     TooManyCopies,
+    /// It would open a tab past [`crate::MAX_TABS`].
+    TooManyTabs,
     /// `undo` with nothing to undo.
     NothingToUndo,
     /// A name that is empty after trimming, or longer than [`crate::MAX_NAME_CHARS`].

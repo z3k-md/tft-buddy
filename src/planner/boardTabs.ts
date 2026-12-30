@@ -1,5 +1,5 @@
 // The boards open in tabs over the board, as BoardTabs.vue shows them.
-import { FLAG_COLORS, type FlagColor, type PlanState, type Tab } from './types';
+import type { PlanState, Tab } from './types';
 
 export interface OpenBoard extends Tab {
   name: string;
@@ -24,9 +24,4 @@ export function tabBeside(state: PlanState, step: 1 | -1): string {
   const { tabs, active } = state;
   const at = tabs.findIndex((t) => t.plan_id === active.id);
   return tabs[(at + step + tabs.length) % tabs.length].plan_id;
-}
-
-/** The colour after this one. */
-export function nextColor(color: FlagColor): FlagColor {
-  return FLAG_COLORS[(FLAG_COLORS.indexOf(color) + 1) % FLAG_COLORS.length];
 }

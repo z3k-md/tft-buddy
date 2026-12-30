@@ -48,7 +48,7 @@ use crate::plan::{
     MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 use crate::snapshot::{Copied, FieldedUnit};
-use crate::tabs::{FlagColor, Tab, Tabs};
+use crate::tabs::{FlagColor, MAX_TABS, Tab, Tabs};
 use crate::team_code;
 
 /// The plans file's name, in the app's data folder.
@@ -438,7 +438,7 @@ impl PlanStore {
         copied.added = units.len();
         if self.active().saved {
             let plan = self.empty_plan(NEW_PLAN.to_owned(), now_ms);
-            self.push_active(plan);
+            self.open_new(plan)?;
         } else {
             // It may have been a comp's.
             self.plans[self.active].name = NEW_PLAN.to_owned();
@@ -574,7 +574,7 @@ impl PlanStore {
                     saved,
                     ..self.empty_plan(name, now_ms)
                 };
-                self.push_active(plan);
+                self.open_new(plan)?;
                 Ok(None)
             }
             PlanEdit::Duplicate => {
@@ -585,7 +585,7 @@ impl PlanStore {
                     updated_ms: now_ms,
                     ..self.active().clone()
                 };
-                self.push_active(copy);
+                self.open_new(copy)?;
                 Ok(None)
             }
             PlanEdit::SaveAs { name } => {
@@ -593,7 +593,7 @@ impl PlanStore {
                 if self.active().saved {
                     let mut copy = self.active().clone();
                     copy.id = self.new_id(now_ms);
-                    self.push_active(copy);
+                    self.open_new(copy)?;
                 }
                 let plan = &mut self.plans[self.active];
                 plan.name = name;
@@ -602,7 +602,11 @@ impl PlanStore {
                 Ok(None)
             }
             PlanEdit::Load { plan_id } => {
-                self.active = self.find(&plan_id)?;
+                let i = self.find(&plan_id)?;
+                if !self.tabs.has(&plan_id) {
+                    self.room()?;
+                }
+                self.active = i;
                 Ok(None)
             }
             PlanEdit::Rename { plan_id, name } => {
@@ -634,11 +638,6 @@ impl PlanStore {
                 self.tabs.light(&plan_id, on, active);
                 Ok(None)
             }
-            PlanEdit::Paint { plan_id, color } => {
-                self.find(&plan_id)?;
-                self.tabs.paint(&plan_id, color);
-                Ok(None)
-            }
             PlanEdit::Import { code, name } => {
                 let report = team_code::import(&self.catalog, &code)?;
                 let name = name_or(name, "Imported")?;
@@ -646,7 +645,7 @@ impl PlanStore {
                 for unit_id in &report.added {
                     add_unit(&self.catalog, &mut plan, unit_id);
                 }
-                self.push_active(plan);
+                self.open_new(plan)?;
                 Ok(Some(EditReport::Import(report)))
             }
             PlanEdit::AddComp {
@@ -689,7 +688,7 @@ impl PlanStore {
                     ..
                 } = &mut plan;
                 sync_summons(&self.catalog, units, bonus_traits, summons);
-                self.push_active(plan);
+                self.open_new(plan)?;
                 Ok(Some(EditReport::AddComp(report)))
             }
         }
@@ -738,6 +737,25 @@ impl PlanStore {
     fn can_undo(&self) -> bool {
         let undo = self.undo.get(&self.active().id);
         undo.is_some_and(|boards| !boards.is_empty())
+    }
+
+    /// Refuses another tab once [`MAX_TABS`] are open. An empty board that's up gives its own up.
+    fn room(&self) -> Result<(), EditError> {
+        let stay = self.tabs.list().len() - usize::from(self.active().units.is_empty());
+        if stay < MAX_TABS {
+            return Ok(());
+        }
+        Err(EditError::new(
+            EditErrorCode::TooManyTabs,
+            format!("{MAX_TABS} boards are open: close one first"),
+        ))
+    }
+
+    /// Opens a new plan in a tab of its own.
+    fn open_new(&mut self, plan: Plan) -> Result<(), EditError> {
+        self.room()?;
+        self.push_active(plan);
+        Ok(())
     }
 
     /// Adds a plan at the end of the list and makes it active.

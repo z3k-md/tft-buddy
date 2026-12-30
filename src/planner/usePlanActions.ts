@@ -60,8 +60,14 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     return state.value?.active.id === plan_id;
   }
 
+  /** An empty board: the one that's up, if it's one that was never used. */
   async function newPlan(): Promise<boolean> {
-    return !!(await edit({ kind: 'new', name: null }));
+    await edit((s) => {
+      const { units, bonus_traits, saved } = s.active;
+      const blank = !units.length && !bonus_traits.length && !saved && !s.can_undo;
+      return blank ? null : { kind: 'new', name: null };
+    });
+    return !state.value?.active.units.length;
   }
 
   /** A comp's board as a new plan. One that already has its champions and emblems opens instead. */

@@ -262,6 +262,8 @@ export interface PlanSummary {
 
 export const FLAG_COLORS = ['green', 'blue', 'red', 'purple', 'orange'] as const;
 export type FlagColor = (typeof FLAG_COLORS)[number];
+/** The most boards open at once: one for each colour. */
+export const MAX_TABS = FLAG_COLORS.length;
 
 /** An open board (crates/planner/src/tabs.rs). */
 export interface Tab {
@@ -321,7 +323,6 @@ export type PlanEdit =
   /** Closes a tab: a saved plan stays in the list, one that isn't is gone. */
   | { kind: 'close'; plan_id: string }
   | { kind: 'light'; plan_id: string; on: boolean }
-  | { kind: 'paint'; plan_id: string; color: FlagColor }
   /** `code`: the pasted text; the team code may sit anywhere in it. */
   | { kind: 'import'; code: string; name: string | null }
   /** A comp from the stats pack as a new plan, with its emblems' traits. Rust places the units;
@@ -350,6 +351,7 @@ export type EditErrorCode =
   | 'bad_hex'
   | 'occupied'
   | 'too_many_copies'
+  | 'too_many_tabs'
   | 'nothing_to_undo'
   | 'bad_name'
   | 'not_a_code'

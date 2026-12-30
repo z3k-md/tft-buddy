@@ -28,6 +28,10 @@
     styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
+    /** The comp becomes a board. */
+    keep: [];
+    /** Back to the boards. */
+    back: [];
     /** A champion clicked. */
     ask: [unitId: string];
     askTrait: [traitId: string, count: number];
@@ -81,6 +85,10 @@
       @pin="(id) => emit('askTrait', id, tallies.find((t) => t.trait.id === id)?.count ?? 0)"
     />
     <div class="board-col">
+      <div class="tools">
+        <button class="keep" @click="emit('keep')">Open in tab <kbd>↵</kbd></button>
+        <button @click="emit('back')">Back <kbd>Esc</kbd></button>
+      </div>
       <HexBoard
         :index="index"
         :units="units"
@@ -190,6 +198,45 @@
 <style scoped>
   .board-col {
     font-variant-numeric: tabular-nums;
+  }
+  .tools {
+    flex: none;
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .tools button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--ctl);
+    border-color: var(--gold-dark);
+    background: none;
+    color: var(--accent);
+    font-size: var(--fs-small);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tools button:hover {
+    color: var(--gold-bright);
+  }
+  .tools .keep {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .tools .keep:hover {
+    background: var(--gold-bright);
+    color: var(--accent-ink);
+  }
+  .tools kbd {
+    padding: 0 5px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.08);
+    font-family: inherit;
+    font-size: var(--fs-caption);
+  }
+  .tools .keep kbd {
+    background: rgba(0, 0, 0, 0.18);
   }
   .by-level {
     margin-top: 12px;

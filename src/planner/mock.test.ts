@@ -39,7 +39,6 @@ const KINDS: Record<PlanEdit['kind'], true> = {
   delete: true,
   close: true,
   light: true,
-  paint: true,
   import: true,
   add_comp: true,
 };
@@ -63,7 +62,6 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   (s) => ({ kind: 'load', plan_id: s.saved[0].id }),
   () => ({ kind: 'duplicate' }),
   (s) => ({ kind: 'light', plan_id: s.saved[0].id, on: true }),
-  (s) => ({ kind: 'paint', plan_id: s.active.id, color: 'red' }),
   (s) => ({ kind: 'close', plan_id: s.active.id }),
   (s) => ({ kind: 'rename', plan_id: s.saved[1].id, name: 'Renamed' }),
   (s) => ({ kind: 'delete', plan_id: s.saved[1].id }),
@@ -151,7 +149,7 @@ test('a team stands where Rust puts it (crates/planner arrange.rs)', async () =>
   ]);
 });
 
-test('tabs are lit, painted and closed, as in Rust', async () => {
+test('tabs are lit and closed, as in Rust, and each keeps its colour', async () => {
   const b = createMockBridge({ plans: [], catalog: catalogFromSetpack(pack as SetPackJson) });
   const edit = async (e: PlanEdit) => (await b.edit((await b.state()).revision, e)).state;
   const comp = (name: string) =>
@@ -165,7 +163,10 @@ test('tabs are lit, painted and closed, as in Rust', async () => {
   expect(tabs(await edit({ kind: 'light', plan_id: b2, on: true }))).toEqual(['A*', 'B*', 'C']);
   await edit({ kind: 'load', plan_id: c });
   expect(tabs(await edit({ kind: 'light', plan_id: c, on: true }))).toEqual(['A', 'B*', 'C*']);
-  const s = await edit({ kind: 'paint', plan_id: c, color: 'blue' });
-  expect(s.tabs.map((t) => t.color)).toEqual(['green', 'red', 'blue']);
-  expect(tabs(await edit({ kind: 'close', plan_id: c }))).toEqual(['A', 'B*']);
+  expect(tabs(await edit({ kind: 'close', plan_id: a }))).toEqual(['B*', 'C*']);
+  const colors = async (name: string) => (await comp(name)).tabs.map((t) => t.color);
+  expect(await colors('D')).toEqual(['blue', 'red', 'green']);
+  await comp('E');
+  expect(await colors('F')).toEqual(['blue', 'red', 'green', 'purple', 'orange']);
+  await expect(comp('G')).rejects.toMatchObject({ code: 'too_many_tabs' });
 });

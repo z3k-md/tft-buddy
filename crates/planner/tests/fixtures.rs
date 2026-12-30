@@ -228,10 +228,9 @@ fn every_edit_appears() {
             PlanEdit::Duplicate => "duplicate",
             PlanEdit::Close { .. } => "close",
             PlanEdit::Light { .. } => "light",
-            PlanEdit::Paint { .. } => "paint",
         })
         .collect();
-    assert_eq!(kinds.len(), 19);
+    assert_eq!(kinds.len(), 18);
 }
 
 #[test]
@@ -247,6 +246,7 @@ fn every_error_code_appears() {
         EditErrorCode::BadHex,
         EditErrorCode::Occupied,
         EditErrorCode::TooManyCopies,
+        EditErrorCode::TooManyTabs,
         EditErrorCode::NothingToUndo,
         EditErrorCode::BadName,
         EditErrorCode::NotACode,
@@ -264,6 +264,7 @@ fn every_error_code_appears() {
             | EditErrorCode::BadHex
             | EditErrorCode::Occupied
             | EditErrorCode::TooManyCopies
+            | EditErrorCode::TooManyTabs
             | EditErrorCode::NothingToUndo
             | EditErrorCode::BadName
             | EditErrorCode::NotACode

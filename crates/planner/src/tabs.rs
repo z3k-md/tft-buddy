@@ -14,7 +14,11 @@ use crate::plan::Plan;
 /// The most boards the shop marks at once.
 pub const MAX_LIT: usize = 2;
 
-/// The colour of a board's flag, on its tab and on the shop's cards.
+/// The most boards open at once: one for each colour.
+pub const MAX_TABS: usize = FlagColor::ALL.len();
+
+/// The colour of a board's flag, on its tab and on the shop's cards. A board keeps the one it opened
+/// with until its tab closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FlagColor {
@@ -66,6 +70,10 @@ impl Tabs {
         next.map(|t| t.plan_id.as_str())
     }
 
+    pub fn has(&self, plan_id: &str) -> bool {
+        self.position(plan_id).is_some()
+    }
+
     pub fn close(&mut self, plan_id: &str) {
         self.0.retain(|t| t.plan_id != plan_id);
     }
@@ -82,18 +90,6 @@ impl Tabs {
             }
         }
         self.0[i].lit = on;
-    }
-
-    /// Gives a tab a colour. One that has it already takes this tab's old one.
-    pub fn paint(&mut self, plan_id: &str, color: FlagColor) {
-        let Some(i) = self.position(plan_id) else {
-            return;
-        };
-        let old = self.0[i].color;
-        if let Some(other) = self.0.iter_mut().find(|t| t.color == color) {
-            other.color = old;
-        }
-        self.0[i].color = color;
     }
 
     /// Brings the tabs in step with the plans.
@@ -114,13 +110,6 @@ impl Tabs {
                 tab.lit = tab.plan_id == active;
             }
         }
-        // Past five tabs colours repeat, but never on the two the shop shows.
-        let lit: Vec<usize> = (0..self.0.len()).filter(|&i| self.0[i].lit).collect();
-        if let [a, b] = lit[..]
-            && self.0[a].color == self.0[b].color
-        {
-            self.0[b].color = self.free_color();
-        }
     }
 
     fn lit(&self) -> impl Iterator<Item = &Tab> {
@@ -131,7 +120,8 @@ impl Tabs {
         self.0.iter().position(|t| t.plan_id == plan_id)
     }
 
-    /// The colour the fewest tabs have, the first of them.
+    /// The first colour no tab has. Only a file from before [`MAX_TABS`] can hold more tabs than
+    /// colours: then the one the fewest have.
     fn free_color(&self) -> FlagColor {
         let used = |c: &FlagColor| self.0.iter().filter(|t| t.color == *c).count();
         FlagColor::ALL

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-  // The boards open in tabs. Each has a star that names it, which saves it, and a flag: the shop
-  // marks the boards whose flags are lit, in their colours once two are. A click on a flag lights
-  // it or puts it out, a right-click gives it the next colour. A comp tried on the board has a tab
-  // of its own meanwhile.
-  import { computed, onBeforeUnmount, ref } from 'vue';
-  import { nextColor, type OpenBoard } from './boardTabs';
-  import Glyph from './Glyph.vue';
+  // The boards open in tabs. Every tab is laid out the same, up or not: its flag, its name, its ×.
+  // The flag keeps the board's colour and is filled while the shop marks the board; a click lights
+  // it or puts it out. Tabs share the row evenly down to a least width, then scroll. A comp tried on
+  // the board has a tab of its own meanwhile.
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  import type { OpenBoard } from './boardTabs';
   import NameField from './NameField.vue';
   import { renamed } from './plans';
+  import { MAX_TABS } from './types';
   import type { PlanActions } from './usePlanActions';
   import { CTRL } from '../platform';
 
@@ -23,18 +23,22 @@
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
+  /** The board being named. */
+  const naming = defineModel<string | null>('naming', { required: true });
   const { edit, loadPlan, newPlan } = props.actions;
 
-  /** Two are lit, so their colours tell them apart. */
-  const colored = computed(() => props.boards.filter((b) => b.lit).length > 1);
-  const active = computed(() => props.boards.find((b) => b.active));
+  const full = computed(() => props.boards.length >= MAX_TABS);
+  const up = (b: OpenBoard) => b.active && props.trying === null;
 
   function open({ plan_id }: OpenBoard) {
     emit('back');
     void loadPlan(plan_id);
   }
+  function add() {
+    emit('back');
+    void newPlan();
+  }
 
-  const naming = ref<string | null>(null);
   function rename(board: OpenBoard, typed: string | null, entered: boolean) {
     naming.value = null;
     const name = typed !== null && renamed(board, typed, entered);
@@ -46,131 +50,209 @@
   const closing = ref<string | null>(null);
   let forget = 0;
   onBeforeUnmount(() => clearTimeout(forget));
-  function close({ plan_id, loses }: OpenBoard) {
+  /** The last board, with nothing on it, has nothing to close. */
+  const closes = (b: OpenBoard) => props.boards.length > 1 || b.loses || b.saved;
+  function close(b: OpenBoard) {
+    if (!closes(b)) return;
     clearTimeout(forget);
-    if (loses && closing.value !== plan_id) {
-      closing.value = plan_id;
+    if (b.loses && closing.value !== b.plan_id) {
+      closing.value = b.plan_id;
       forget = window.setTimeout(() => (closing.value = null), 2500);
       return;
     }
     closing.value = null;
-    void edit({ kind: 'close', plan_id });
+    void edit({ kind: 'close', plan_id: b.plan_id });
   }
 
-  function light({ plan_id, lit }: OpenBoard) {
-    void edit({ kind: 'light', plan_id, on: !lit });
+  const lit = computed(() => props.boards.filter((b) => b.lit).length);
+  function flagTitle(b: OpenBoard) {
+    if (!b.lit) return 'Highlight in the shop too';
+    return lit.value > 1 ? 'Stop highlighting in the shop' : 'Highlighted in the shop';
   }
-  function paint({ plan_id, color }: OpenBoard) {
-    void edit({ kind: 'paint', plan_id, color: nextColor(color) });
+
+  // ---- Scrolling ------------------------------------------------------------------------------
+
+  const row = ref<HTMLElement | null>(null);
+  /** Which ends have more tabs past them: they fade. */
+  const more = ref({ left: false, right: false });
+  function measure() {
+    const e = row.value;
+    if (!e) return;
+    const left = e.scrollLeft > 1;
+    const right = e.scrollLeft + e.clientWidth < e.scrollWidth - 1;
+    more.value = { left, right };
   }
+  /** The wheel goes along the tabs. */
+  function wheel(e: WheelEvent) {
+    if (row.value) row.value.scrollLeft += e.deltaY || e.deltaX;
+  }
+  /** Brings the tab that's up into view. */
+  async function show() {
+    await nextTick();
+    row.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    measure();
+  }
+  watch(() => [props.trying, ...props.boards.map((b) => b.plan_id + b.active)].join(), show);
+  let observer: ResizeObserver | null = null;
+  onMounted(() => {
+    observer = new ResizeObserver(measure);
+    if (row.value) observer.observe(row.value);
+    void show();
+  });
+  onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-  <div class="tabs" role="tablist" aria-label="Boards">
+  <div class="strip">
     <div
-      v-for="b in boards"
-      :key="b.plan_id"
-      class="tab"
-      :class="{ on: b.active && trying === null }"
-      :style="{ '--flag': b.lit && !colored ? 'var(--accent)' : `var(--flag-${b.color})` }"
+      ref="row"
+      class="tabs"
+      :class="more"
+      role="tablist"
+      aria-label="Boards"
+      @scroll.passive="measure"
+      @wheel.prevent="wheel"
     >
-      <button
-        class="star"
-        :class="{ saved: b.saved }"
-        :title="b.saved ? 'Rename' : 'Save'"
-        :aria-label="`${b.saved ? 'Rename' : 'Save'} ${b.name}`"
-        @click="naming = b.plan_id"
+      <div
+        v-for="b in boards"
+        :key="b.plan_id"
+        class="tab"
+        :class="{ on: up(b) }"
+        :style="{ '--flag': `var(--flag-${b.color})` }"
+        @auxclick.middle="close(b)"
       >
-        <Glyph name="star" />
-      </button>
-      <NameField
-        v-if="naming === b.plan_id"
-        class="naming"
-        aria-label="Board name"
-        :name="b.name"
-        @end="(typed, entered) => rename(b, typed, entered)"
-      />
-      <button
-        v-else
-        class="name"
-        role="tab"
-        :aria-selected="b.active && trying === null"
-        :title="b.name"
-        @click="open(b)"
-        @dblclick="naming = b.plan_id"
-      >
-        {{ b.name }}
-      </button>
-      <button
-        class="flag"
-        :class="{ lit: b.lit }"
-        :aria-pressed="b.lit"
-        :title="`${b.lit ? 'In the shop' : 'Show in the shop'} · right-click for another colour`"
-        :aria-label="`Show ${b.name} in the shop`"
-        @click="light(b)"
-        @contextmenu.prevent="paint(b)"
-      >
-        <i />
-      </button>
-      <button
-        v-if="boards.length > 1 || b.loses || b.saved"
-        class="close"
-        :class="{ sure: closing === b.plan_id }"
-        :title="closing === b.plan_id ? 'Not saved: click again to close' : 'Close'"
-        :aria-label="`Close ${b.name}`"
-        @click="close(b)"
-      >
-        ×
-      </button>
+        <button
+          class="flag"
+          :class="{ lit: b.lit }"
+          :aria-pressed="b.lit"
+          :title="flagTitle(b)"
+          :aria-label="`Highlight ${b.name} in the shop`"
+          @click="edit({ kind: 'light', plan_id: b.plan_id, on: !b.lit })"
+        >
+          <!-- As the shop's: a pennant. -->
+          <svg viewBox="0 0 12 16" aria-hidden="true"><path d="M1 1h10v13.4l-5-3.6-5 3.6z" /></svg>
+        </button>
+        <NameField
+          v-if="naming === b.plan_id"
+          class="field"
+          aria-label="Board name"
+          :name="b.name"
+          @end="(typed, entered) => rename(b, typed, entered)"
+        />
+        <template v-else>
+          <button
+            class="name"
+            role="tab"
+            :aria-selected="up(b)"
+            :title="b.name"
+            @click="open(b)"
+            @dblclick="naming = b.plan_id"
+          >
+            <span>{{ b.name }}</span>
+          </button>
+          <button
+            v-if="closes(b)"
+            class="close"
+            :class="{ sure: closing === b.plan_id }"
+            :title="closing === b.plan_id ? 'Not saved: click again to close' : 'Close'"
+            :aria-label="`Close ${b.name}`"
+            @click="close(b)"
+          >
+            ×
+          </button>
+        </template>
+      </div>
+      <div v-if="trying !== null" class="tab on trying">
+        <span class="name" role="tab" aria-selected="true" :title="trying"
+          ><span>{{ trying }}</span></span
+        >
+        <button class="close" title="Back (Esc)" aria-label="Back" @click="emit('back')">×</button>
+      </div>
     </div>
-    <div v-if="trying !== null" class="tab on trying">
-      <span class="name" role="tab" aria-selected="true" :title="trying">{{ trying }}</span>
-    </div>
-    <button class="more" :title="`New board (${CTRL}+T)`" aria-label="New board" @click="newPlan()">
-      ＋
-    </button>
     <button
-      v-if="trying === null && (active?.loses || active?.saved)"
-      class="more"
-      title="Duplicate this board"
-      aria-label="Duplicate this board"
-      @click="edit({ kind: 'duplicate' })"
+      class="add"
+      :disabled="full"
+      :title="full ? `${MAX_TABS} boards at most` : `New board (${CTRL}+T)`"
+      aria-label="New board"
+      @click="add"
     >
-      <Glyph name="duplicate" />
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
     </button>
   </div>
 </template>
 
 <style scoped>
-  .tabs {
-    flex: 1;
+  .strip {
+    flex: none;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     min-width: 0;
-    /* The tab that's up stands on the bar's line, and covers it. */
-    margin-bottom: -1px;
+    height: var(--ctl-lg);
+    /* The line the tabs stand on. The one that's up covers it. */
+    box-shadow: inset 0 -1px var(--line);
   }
 
+  .tabs {
+    --fade: 28px;
+    flex: 0 1 auto;
+    display: flex;
+    gap: 2px;
+    min-width: 0;
+    height: 100%;
+    overflow-x: auto;
+    /* A tab brought into view stands clear of the fade. */
+    scroll-padding-inline: var(--fade);
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs.left {
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fade));
+  }
+
+  .tabs.right {
+    mask-image: linear-gradient(270deg, transparent, #000 var(--fade));
+  }
+
+  .tabs.left.right {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--fade) calc(100% - var(--fade)),
+      transparent
+    );
+  }
+
+  /* The same size up or not, whatever it's called. */
   .tab {
     flex: 0 1 auto;
     display: flex;
     align-items: center;
-    position: relative;
-    min-width: 84px;
-    max-width: 200px;
-    height: 38px;
-    padding: 0 4px;
+    width: 168px;
+    min-width: 116px;
+    padding: 0 3px;
     border: 1px solid transparent;
     border-bottom: 0;
     color: var(--muted);
   }
 
+  .tab:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
   .tab.on {
-    /* The names of the others give way first. */
-    flex-shrink: 0.35;
     border-color: var(--gold-line);
     background: #121924;
     color: var(--text);
+  }
+
+  .trying {
+    padding-left: 12px;
+    font-style: italic;
   }
 
   button {
@@ -178,140 +260,114 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 30px;
     padding: 0;
     border: 0;
     background: none;
     color: inherit;
   }
 
+  button:focus-visible {
+    outline-offset: -2px;
+  }
+
   .name {
-    flex: 0 1 auto;
+    flex: 1;
     display: block;
+    align-self: stretch;
     min-width: 0;
-    overflow: hidden;
-    font-size: var(--fs-body);
+    font-size: var(--fs-small);
     font-weight: 600;
+    line-height: calc(var(--ctl-lg) - 1px);
+    text-align: left;
     white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
-  .trying {
-    padding: 0 12px;
-    font-style: italic;
+  /* A long name fades out: an ellipsis takes the room of two letters. */
+  .name span {
+    display: block;
+    overflow: hidden;
+    mask-image: linear-gradient(270deg, transparent, #000 8px);
   }
 
-  .tab:hover {
-    color: var(--text);
-  }
-
-  .naming {
-    flex: 0 1 130px;
-    min-width: 90px;
+  .field {
+    flex: 1;
+    min-width: 0;
     height: 26px;
-    padding: 0 6px;
+    padding: 0 4px;
     border: 1px solid var(--accent);
     border-radius: 2px;
     background: rgba(4, 7, 11, 0.55);
     color: var(--text);
-    font-size: var(--fs-body);
+    font-size: var(--fs-small);
     font-weight: 600;
     outline: none;
   }
 
-  .naming::selection {
+  .field::selection {
     background: color-mix(in srgb, var(--accent) 45%, transparent);
     color: #fff;
   }
 
-  .star {
-    width: 24px;
-    color: var(--faint);
-  }
-
-  .star svg {
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-  }
-
-  .star.saved {
-    color: var(--accent);
-  }
-
-  .star.saved svg {
-    fill: currentColor;
-  }
-
-  /* The others keep their room for their names: their × comes with the pointer, over the name's end. */
-  .tab:not(.on) .star:not(.saved) {
-    display: none;
-  }
-
-  .tab:not(.on) .close {
-    position: absolute;
-    right: 28px;
-    visibility: hidden;
-    background: #1b222c;
-  }
-
-  .tab:not(.on):hover .close,
-  .tab:not(.on) .close.sure {
-    visibility: visible;
-  }
-
-  .star:hover,
-  .more:hover {
-    color: var(--gold-bright);
-  }
-
   .flag {
-    width: 24px;
+    align-self: stretch;
+    width: 23px;
   }
 
-  /* As the shop's: a pennant. */
-  .flag i {
+  .flag svg {
     width: 12px;
-    height: 17px;
-    background: color-mix(in srgb, var(--flag) 28%, #1b222c);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    height: 16px;
+    fill: transparent;
+    stroke: var(--flag);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
   }
 
-  .flag:hover i {
-    background: color-mix(in srgb, var(--flag) 60%, #1b222c);
+  .flag:hover svg {
+    fill: color-mix(in srgb, var(--flag) 40%, transparent);
   }
 
-  .flag.lit i {
-    background: var(--flag);
+  .flag.lit svg {
+    fill: var(--flag);
   }
 
   .close {
     width: 20px;
+    height: 20px;
+    margin-left: 2px;
+    border-radius: 2px;
     color: var(--faint);
     font-size: 17px;
+    font-style: normal;
     line-height: 1;
   }
 
   .close:hover {
+    background: var(--outline);
     color: var(--text);
   }
 
-  .tab .close.sure {
+  .close.sure {
     background: #4a2529;
     color: #ffaaa5;
   }
 
-  .more {
-    width: 32px;
-    height: 38px;
+  .add {
+    width: 28px;
+    height: 28px;
+    margin-left: 2px;
     color: var(--muted);
-    font-size: 14px;
   }
 
-  .more svg {
-    width: 17px;
-    height: 17px;
+  .add:hover:not(:disabled) {
+    color: var(--gold-bright);
+  }
+
+  .add svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
   }
 </style>

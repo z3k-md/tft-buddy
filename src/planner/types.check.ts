@@ -154,7 +154,6 @@ const planEdit = tagged({
   delete: { plan_id: str },
   close: { plan_id: str },
   light: { plan_id: str, on: bool },
-  paint: { plan_id: str, color: flagColor },
   import: { code: str, name: nullable(str) },
   add_comp: { name: nullable(str), unit_ids: array(str), bonus_traits: array(str) },
 });
@@ -174,6 +173,7 @@ const editErrorCode = oneOf(
   'bad_hex',
   'occupied',
   'too_many_copies',
+  'too_many_tabs',
   'nothing_to_undo',
   'bad_name',
   'not_a_code',

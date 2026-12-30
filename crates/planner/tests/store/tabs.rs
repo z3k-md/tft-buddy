@@ -36,13 +36,6 @@ fn light(id: &str, on: bool) -> PlanEdit {
     }
 }
 
-fn paint(id: &str, color: FlagColor) -> PlanEdit {
-    PlanEdit::Paint {
-        plan_id: id.into(),
-        color,
-    }
-}
-
 #[test]
 fn one_light_follows_the_board_and_two_stay() {
     let dir = TempDir::new("tabs-lit");
@@ -118,7 +111,7 @@ fn a_duplicate_is_a_board_of_its_own() {
 }
 
 #[test]
-fn flags_differ_while_there_are_colours_for_all() {
+fn a_board_keeps_its_colour_until_its_tab_closes() {
     let dir = TempDir::new("tabs-colors");
     let mut s = open(&dir);
     let units = [
@@ -127,23 +120,75 @@ fn flags_differ_while_there_are_colours_for_all() {
         "DA_Ashe19",
         "DA_Elise19",
         "DA_Olaf19",
-        "DA_Zoe19",
     ];
     let ids = units.map(|id| comp(&mut s, id, &[id]));
-    let colors =
-        |s: &PlanStore| -> Vec<FlagColor> { s.state().tabs.iter().map(|t| t.color).collect() };
-    assert_eq!(colors(&s)[..5], FlagColor::ALL);
-    assert_eq!(colors(&s)[5], FlagColor::Green, "they start over");
+    let color = |s: &PlanStore, id: &str| {
+        let tabs = s.state().tabs;
+        tabs.iter().find(|t| t.plan_id == id).map(|t| t.color)
+    };
+    let all = |s: &PlanStore| ids.each_ref().map(|id| color(s, id));
+    let first = FlagColor::ALL.map(Some);
+    assert_eq!(all(&s), first);
 
-    // The two lit never share one.
-    ok(&mut s, light(&ids[0], true));
-    let lit: Vec<FlagColor> = s.lit().iter().map(|(_, color)| *color).collect();
-    assert_ne!(lit[0], lit[1]);
+    // Whichever is up, and whichever the shop marks.
+    for id in &ids {
+        ok(&mut s, load(id));
+        assert_eq!(all(&s), first);
+        ok(&mut s, light(&ids[0], true));
+        assert_eq!(all(&s), first);
+    }
 
-    // A colour another board has changes hands.
-    let (a, b) = (colors(&s)[1], colors(&s)[2]);
-    ok(&mut s, paint(&ids[1], b));
-    assert_eq!((colors(&s)[1], colors(&s)[2]), (b, a));
+    // The next board takes the colour one left; the others' stay.
+    ok(&mut s, close(&ids[1]));
+    let new = comp(&mut s, "New", &["DA_Zoe19"]);
+    assert_eq!(color(&s, &new), Some(FlagColor::Blue));
+    assert_eq!(color(&s, &ids[2]), Some(FlagColor::Red));
+}
+
+#[test]
+fn a_sixth_tab_is_refused_whatever_would_open_it() {
+    let dir = TempDir::new("tabs-full");
+    let mut s = open(&dir);
+    let keep = |id: &str| PlanEdit::Rename {
+        plan_id: id.into(),
+        name: "Kept".into(),
+    };
+    let closed = comp(&mut s, "Closed", &["DA_Zoe19"]);
+    ok(&mut s, keep(&closed));
+    ok(&mut s, close(&closed));
+    for id in ["DA_Jinx19", "DA_Lux19", "DA_Ashe19", "DA_Elise19"] {
+        comp(&mut s, id, &[id]);
+    }
+
+    // The fifth is empty, so what opens takes its place.
+    ok(&mut s, PlanEdit::New { name: None });
+    let last = comp(&mut s, "Last", &["DA_Olaf19"]);
+    assert_eq!(s.state().tabs.len(), MAX_TABS);
+    ok(&mut s, keep(&last));
+
+    let before = s.state();
+    let openers = [
+        PlanEdit::New { name: None },
+        PlanEdit::Duplicate,
+        PlanEdit::SaveAs {
+            name: "Copy".into(),
+        },
+        load(&closed),
+        PlanEdit::AddComp {
+            name: None,
+            unit_ids: vec!["DA_Zoe19".into()],
+            bonus_traits: Vec::new(),
+        },
+    ];
+    for edit in openers {
+        assert_eq!(refused(&mut s, edit), EditErrorCode::TooManyTabs);
+    }
+    assert_eq!(s.state(), before);
+
+    // One that's open already still comes up, and closing one makes room.
+    ok(&mut s, load(&before.tabs[0].plan_id));
+    ok(&mut s, close(&last));
+    assert_eq!(ok(&mut s, load(&closed)).tabs.len(), MAX_TABS);
 }
 
 #[test]

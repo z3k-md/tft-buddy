@@ -1,12 +1,13 @@
 <script setup lang="ts">
-  // The right side of the planner: the boards' bar, then the traits of the one that's up beside it
+  // The right side of the planner: the boards' tabs, then the traits of the one that's up beside it
   // and what it adds up to, with the routes to Smeech under it when asked, or a ranked comp tried in
   // its place.
   import { computed, ref, shallowRef, toRef, watch } from 'vue';
   import { withJoining } from './board';
-  import BoardBar from './BoardBar.vue';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
+  import BoardTabs from './BoardTabs.vue';
+  import BoardTools from './BoardTools.vue';
   import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
   import CompPreview from './CompPreview.vue';
@@ -55,6 +56,9 @@
   }>();
   const { edit, adjustEmblem, resume } = props.actions;
   const { comp, close } = props.preview;
+
+  /** The board being named, on its tab. */
+  const naming = ref<string | null>(null);
 
   const searched = computed(() => props.terms.findLast((t) => t.kind === 'trait')?.id ?? null);
   /** Where the lit trait's units are in the plan; null lights every one. */
@@ -123,14 +127,11 @@
 
 <template>
   <section class="board-area">
-    <BoardBar
-      :plan="plan"
+    <BoardTabs
+      v-model:naming="naming"
       :boards="boards"
-      :board="board"
       :trying="comp?.name ?? null"
       :actions="actions"
-      @snapshot="emit('snapshot')"
-      @keep="emit('keep')"
       @back="close"
       @focus-search="emit('focusSearch')"
     />
@@ -141,6 +142,8 @@
       :mine="plan.copies"
       :held="held"
       :style-at="styleAt"
+      @keep="emit('keep')"
+      @back="close"
       @ask="(id) => emit('ask', id)"
       @ask-trait="(id, count) => emit('askTrait', id, count)"
     />
@@ -152,6 +155,14 @@
         @pin="(id) => emit('askTrait', id, plan.byTrait.get(id)?.count ?? 0)"
       />
       <div class="board-col">
+        <BoardTools
+          :plan="plan"
+          :open="boards.length"
+          :board="board"
+          :actions="actions"
+          @snapshot="emit('snapshot')"
+          @name="naming = plan.id"
+        />
         <HexBoard
           :index="index"
           :units="shown?.units ?? plan.units"
@@ -194,7 +205,7 @@
     min-width: 0;
     min-height: 0;
     /* As much clear of the window's gold frame on the right as of the divider on the left. */
-    padding: 14px 24px 14px 18px;
+    padding: 10px 24px 14px 18px;
   }
 
   /* The traits in a column beside the board (TraitColumn.vue), then the board. */

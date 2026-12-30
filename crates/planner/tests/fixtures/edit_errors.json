@@ -64,6 +64,14 @@
     }
   },
   {
+    "name": "too_many_tabs",
+    "note": "One tab for each flag colour.",
+    "value": {
+      "code": "too_many_tabs",
+      "message": "5 boards are open: close one first"
+    }
+  },
+  {
     "name": "nothing_to_undo",
     "note": "",
     "value": {

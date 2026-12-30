@@ -256,18 +256,6 @@
     }
   },
   {
-    "name": "paint",
-    "note": "Gives a flag another colour",
-    "value": {
-      "expected_revision": 12,
-      "edit": {
-        "kind": "paint",
-        "plan_id": "pl_0002",
-        "color": "red"
-      }
-    }
-  },
-  {
     "name": "duplicate",
     "note": "A copy to try things on",
     "value": {

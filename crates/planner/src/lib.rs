@@ -69,6 +69,6 @@ pub use snapshot::{
 pub use star_up::{Buy, StarUp, StarWatch, Stars};
 pub use store::{PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH};
 pub use strip::{HeldUnit, Holding, PlanStrip, StripUnit};
-pub use tabs::{FlagColor, MAX_LIT, Tab};
+pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};
 pub use this_match::{LastGame, Match, Said};
