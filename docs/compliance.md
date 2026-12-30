@@ -14,7 +14,7 @@ Dev builds open the app's own processes to show their CPU and memory use, and no
 
 ## What it reads
 
-Frames of the game's window, through Windows Graphics Capture, or ScreenCaptureKit on a Mac: the ways streaming apps use. Only the game's own window is captured. Frames stay in memory.
+Frames of the game's window, through Windows Graphics Capture, or ScreenCaptureKit on a Mac: the ways streaming apps use. Only the game's own window is captured. Frames stay in memory. Between matches, only about one frame a second is looked at, to see the next match begin.
 
 - **The shop:** the five cards' names, and their traits until they have told the match's Collab group.
 - **What the player opens:** the champions in a trait's tooltip and the traits in a unit's panel, for the same group. TFT Buddy opens neither itself.

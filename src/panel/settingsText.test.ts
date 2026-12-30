@@ -61,6 +61,7 @@ test('the shop read says what it waits for, then how fast it goes', () => {
   expect(readText(null)).toEqual({ live: false, text: 'Starting…' });
   expect(readText({ ...s, game: null }).text).toBe('TFT isn’t open');
   expect(readText({ ...s, capturing: false })).toEqual({ live: false, text: 'Starting capture…' });
+  expect(readText({ ...s, read_fps: 0 })).toEqual({ live: false, text: 'Waiting for a match' });
   expect(readText(s)).toEqual({ live: true, text: '12.0/s · 8 ms' });
   expect(readText({ ...s, read_ms: null }).text).toBe('12.0/s');
 });

@@ -2,7 +2,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::pace::due;
 use crate::{RawFrame, Watcher};
@@ -11,6 +11,8 @@ use crate::{RawFrame, Watcher};
 /// need.
 pub(crate) struct Watching {
     watcher: Arc<dyn Watcher>,
+    /// The spacing `next` was worked out with.
+    interval: Duration,
     next: Option<Instant>,
     /// When it was last due one.
     last: Option<Instant>,
@@ -22,6 +24,7 @@ impl Watching {
     pub fn new(watcher: Arc<dyn Watcher>) -> Self {
         Self {
             watcher,
+            interval: Duration::ZERO,
             next: None,
             last: None,
             warned: false,
@@ -30,11 +33,32 @@ impl Watching {
 
     /// Whether to show it the frame that has come at `now`.
     pub fn due(&mut self, now: Instant) -> bool {
-        let due = due(&mut self.next, now, self.watcher.interval());
+        let interval = self.watcher.interval();
+        if std::mem::replace(&mut self.interval, interval) != interval {
+            // Not a whole one of the old: that may be far longer.
+            self.next = self.last.map(|last| last + interval);
+        }
+        let due = due(&mut self.next, now, interval);
         if due && let Some(last) = self.last.replace(now) {
-            buddy_perf::took("capture.look_gap", "", now.saturating_duration_since(last));
+            let name = if self.resting() {
+                "capture.rest"
+            } else {
+                "capture.look_gap"
+            };
+            buddy_perf::took(name, "", now.saturating_duration_since(last));
         }
         due
+    }
+
+    /// Whether the consumer goes without.
+    pub fn resting(&self) -> bool {
+        self.watcher.resting()
+    }
+
+    /// How far apart the frames it wants are.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    pub fn interval(&self) -> Duration {
+        self.watcher.interval()
     }
 
     pub fn show(&mut self, frame: RawFrame<'_>) {
@@ -67,6 +91,11 @@ impl Gaps {
 
     pub fn looked(&mut self) {
         self.looked = true;
+    }
+
+    /// None are being handed on: the time until the next says nothing.
+    pub fn rested(&mut self) {
+        *self = Self::default();
     }
 }
 
@@ -105,7 +134,8 @@ pub(crate) fn quick_to_read(pixels: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
-    use std::time::{Duration, SystemTime};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::SystemTime;
 
     use super::*;
 
@@ -139,6 +169,33 @@ mod tests {
         let start = Instant::now();
         let times = (0..20).map(|i| start + Duration::from_millis(50 * i));
         assert_eq!(times.filter(|&at| watching.due(at)).count(), 10);
+    }
+
+    /// Wants a frame a second until it's woken, then every 100 ms.
+    struct Sleeper(AtomicBool);
+
+    impl Watcher for Sleeper {
+        fn interval(&self) -> Duration {
+            Duration::from_millis(if self.resting() { 1_000 } else { 100 })
+        }
+        fn resting(&self) -> bool {
+            self.0.load(Ordering::Relaxed)
+        }
+        fn see(&self, _: RawFrame<'_>) {}
+    }
+
+    #[test]
+    fn a_new_pace_counts_from_the_last_look() {
+        let sleeper = Arc::new(Sleeper(AtomicBool::new(true)));
+        let mut watching = Watching::new(sleeper.clone());
+        let start = Instant::now();
+        let mut due = |ms| watching.due(start + Duration::from_millis(ms));
+        assert!(due(0) && !due(500) && due(1_000));
+        sleeper.0.store(false, Ordering::Relaxed);
+        assert!(!due(1_050));
+        assert!(due(1_100) && due(1_200), "not a second after the last");
+        sleeper.0.store(true, Ordering::Relaxed);
+        assert!(!due(1_300) && !due(2_100) && due(2_200));
     }
 
     #[test]

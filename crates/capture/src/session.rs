@@ -48,7 +48,8 @@ const QUIET: Duration = Duration::from_millis(500);
 
 /// What becomes of a capture after a frame.
 pub enum Next {
-    Go,
+    /// It goes on, with frames no closer than this from now on.
+    Go(Duration),
     Stop,
 }
 
@@ -87,7 +88,7 @@ pub struct Session {
 
 impl Session {
     /// Captures `hwnd` on a thread called `name`, handing it frames no closer than
-    /// `min_interval`. Returns once the capture is running, or couldn't start.
+    /// `min_interval`, until one says otherwise ([`Next::Go`]). Returns once the capture is running, or couldn't start.
     pub fn start<E: std::fmt::Display>(
         name: String,
         hwnd: isize,
@@ -170,6 +171,8 @@ struct Capture {
     copier: Copier,
     pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
+    /// How close together its frames may come.
+    min_interval: Duration,
     hwnd: isize,
     size: SizeInt32,
     arrived: Receiver<()>,
@@ -206,6 +209,7 @@ impl Capture {
             copier: Copier::new(d3d, context),
             pool,
             session,
+            min_interval,
             hwnd,
             size,
             arrived,
@@ -246,10 +250,20 @@ impl Capture {
                 height: self.size.Height.max(0) as u32,
                 copier: &mut self.copier,
             };
-            if let Next::Stop = on_frame(gpu).map_err(|e| e.to_string())? {
-                return Ok(());
+            match on_frame(gpu).map_err(|e| e.to_string())? {
+                Next::Go(apart) => self.space(apart).map_err(|e| e.to_string())?,
+                Next::Stop => return Ok(()),
             }
         }
+    }
+
+    /// Has Windows send frames no closer than `apart`: those it doesn't send cost nothing.
+    fn space(&mut self, apart: Duration) -> Result<()> {
+        if apart != self.min_interval {
+            self.session.SetMinUpdateInterval(apart.into())?;
+            self.min_interval = apart;
+        }
+        Ok(())
     }
 
     /// The frame's picture; `None` when the window has changed size. The frame still has the

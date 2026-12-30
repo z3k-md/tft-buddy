@@ -126,6 +126,16 @@ test('the main numbers come of the steps they are of', () => {
   expect(r.regions[0].age[0]).toBeCloseTo(17.4, 0);
 });
 
+test('the time the capture rests between matches is left out of its pace', () => {
+  const lines = (rested: number) => [
+    ...log.slice(0, 3),
+    sum(10, 'shop', { n: 240 }),
+    sum(10, 'capture.rest', { n: 6, wall_ms: rested }),
+  ];
+  expect(summarize(lines(6000)).main.shop_fps).toBe(60);
+  expect(summarize(lines(10000)).main.shop_fps).toBeNull();
+});
+
 test("a change's way to the features is split up, and what it was in vain counted", () => {
   const count = (name: string, tag: string, n: number) =>
     ({ k: 'count', t: 10, name, tag, n }) as Line;

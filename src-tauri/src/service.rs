@@ -9,7 +9,8 @@
 //!
 //! This is the app's only capture. It copies the shop's rows of each frame
 //! (`buddy_vision::shop::rows`), and after them shows the game-state reader
-//! ([`ScreenReader`]) the whole frame in place, as often as that wants one.
+//! ([`ScreenReader`]) the whole frame in place, as often as that wants one. While that sees no match,
+//! no shop is copied or read at all.
 //!
 //! Each run of capture has its own generation, and every frame carries its run's generation and
 //! game process ([`Run`]). Ending or restarting a run moves the generation on before anything

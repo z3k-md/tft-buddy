@@ -1,6 +1,6 @@
 use std::ffi::c_void;
 use std::mem::size_of;
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::buffers::Buffers;
 use crate::pace::due;
@@ -185,43 +185,65 @@ struct Handler {
 }
 
 impl Handler {
-    fn on_frame(&mut self, mut frame: GpuFrame<'_>) -> Result<Next, CaptureError> {
+    fn on_frame(&mut self, frame: GpuFrame<'_>) -> Result<Next, CaptureError> {
+        let wanted = self.take(frame)?;
+        // Asked again: what the frame showed may have changed it.
+        Ok(match wanted {
+            true => Next::Go(self.apart()),
+            false => Next::Stop,
+        })
+    }
+
+    /// How far apart the capture's frames are to come. Leaves headroom for frames quantized to the
+    /// display refresh: only due ones are copied.
+    fn apart(&self) -> Duration {
+        let resting = self.watching.as_ref().filter(|w| w.resting());
+        resting.map_or(self.config.min_interval, Watching::interval) / 2
+    }
+
+    /// Hands on what's due of a frame. False once nobody takes them.
+    fn take(&mut self, mut frame: GpuFrame<'_>) -> Result<bool, CaptureError> {
         let name = self.config.name;
         buddy_perf::count("capture.callback", name);
         if self.tx.is_full() {
             buddy_perf::count("capture.reader_busy", name);
         }
         let now = Instant::now();
-        let wanted = !self.tx.is_full() && due(&mut self.next, now, self.config.min_interval);
+        let resting = self.watching.as_ref().is_some_and(Watching::resting);
+        if resting {
+            self.gaps.rested();
+        }
+        let wanted =
+            !resting && !self.tx.is_full() && due(&mut self.next, now, self.config.min_interval);
         let watched = self.watching.as_mut().is_some_and(|w| w.due(now));
         if !wanted && !watched {
-            return Ok(Next::Go);
+            return Ok(true);
         }
         let captured_at = SystemTime::now();
         let hwnd = HWND(self.hwnd as *mut c_void);
         let Some(client) = client_crop(hwnd, frame.width, frame.height) else {
-            return Ok(Next::Go);
+            return Ok(true);
         };
         if wanted {
             self.gaps.handed_on(now);
-            if let Next::Stop = self.hand_on(&mut frame, client, captured_at)? {
-                return Ok(Next::Stop);
+            if !self.hand_on(&mut frame, client, captured_at)? {
+                return Ok(false);
             }
         }
         if watched {
             self.gaps.looked();
             self.show(&mut frame, client, captured_at)?;
         }
-        Ok(Next::Go)
+        Ok(true)
     }
 
-    /// Copies the rows wanted off the GPU and hands them to the consumer.
+    /// Copies the rows wanted off the GPU and hands them to the consumer. False once it's gone.
     fn hand_on(
         &mut self,
         frame: &mut GpuFrame<'_>,
         (left, top, right, bottom): (u32, u32, u32, u32),
         captured_at: SystemTime,
-    ) -> Result<Next, CaptureError> {
+    ) -> Result<bool, CaptureError> {
         let name = self.config.name;
         let _span = buddy_perf::span_of("capture.frame", name);
         // Only the rows wanted leave the GPU.
@@ -240,7 +262,7 @@ impl Handler {
             })
             .map_err(|e| CaptureError::Capture(e.to_string()))?;
         let Some(image) = image else {
-            return Ok(Next::Go);
+            return Ok(true);
         };
 
         self.seq += 1;
@@ -252,8 +274,8 @@ impl Handler {
             full_height,
         };
         Ok(match self.tx.try_send(captured) {
-            Ok(()) | Err(TrySendError::Full(_)) => Next::Go,
-            Err(TrySendError::Disconnected(_)) => Next::Stop,
+            Ok(()) | Err(TrySendError::Full(_)) => true,
+            Err(TrySendError::Disconnected(_)) => false,
         })
     }
 
@@ -328,8 +350,6 @@ pub fn start_capture(
     config: CaptureConfig,
 ) -> Result<CaptureHandle, CaptureError> {
     let (tx, frames) = crossbeam_channel::bounded(1);
-    // Leave headroom for frames quantized to the display refresh. Only due ones are copied.
-    let min_interval = config.min_interval / 2;
     let thread = format!("buddy-grab-{}", config.name);
     let watching = config.watcher.clone().map(Watching::new);
     let mut handler = Handler {
@@ -344,7 +364,8 @@ pub fn start_capture(
         in_place: None,
         whole: Buffers::new(),
     };
-    let session = Session::start(thread, window.hwnd, min_interval, move |frame| {
+    let apart = handler.apart();
+    let session = Session::start(thread, window.hwnd, apart, move |frame| {
         handler.on_frame(frame)
     })
     .map_err(CaptureError::Capture)?;

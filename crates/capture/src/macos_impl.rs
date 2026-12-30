@@ -287,7 +287,12 @@ impl Handler {
             return Ok(());
         }
         let now = Instant::now();
-        let wanted = !self.tx.is_full() && due(&mut self.next, now, self.config.min_interval);
+        let resting = self.watching.as_ref().is_some_and(Watching::resting);
+        if resting {
+            self.gaps.rested();
+        }
+        let wanted =
+            !resting && !self.tx.is_full() && due(&mut self.next, now, self.config.min_interval);
         let watched = self.watching.as_mut().is_some_and(|w| w.due(now));
         if !wanted && !watched {
             return Ok(());

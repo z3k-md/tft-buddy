@@ -459,8 +459,10 @@ export function report(t: Tally): Report {
     return c ? c.wall / c.n : null;
   };
   const share = (n: number, of: number) => (of ? (n / of) * 100 : null);
-  const perS = (n: number | undefined) => (n === undefined ? null : n / t.s);
   const count = (name: string) => t.counts.get(name) ?? 0;
+  // The capture rests while there's no match, and that says nothing of its pace.
+  const awake = t.s - (anywhere('capture.rest')?.wall ?? 0) / 1000;
+  const awakePerS = (n: number | undefined) => (n === undefined || awake < 1 ? null : n / awake);
 
   const core = [...t.scenes.values()].reduce((a, s) => a + s.core, 0) / (t.sampled || 1);
   const [sent, painted, change, roll, board, look, toName] = [
@@ -481,8 +483,8 @@ export function report(t: Tally): Report {
   const rate = rates.size === 1 && !t.changed.has('shop_fps') ? [...rates][0] : NaN;
   const own = [...t.steps].filter(([key]) => split(key)[1].startsWith('perf.'));
   const main: Report['main'] = {
-    game_fps: perS(t.counts.get('capture.callback:shop')),
-    shop_fps: perS(anywhere('shop')?.n),
+    game_fps: awakePerS(t.counts.get('capture.callback:shop')),
+    shop_fps: awakePerS(anywhere('shop')?.n),
     shop_on_time_pct: rate ? within(anywhere('shop'), 1000 / rate) : null,
     shop_gap_p95_ms: spread('capture.gap:alone', 'capture.gap:after a look')[1],
     shop_gap_after_look_p95_ms: spread('capture.gap:after a look')[1],

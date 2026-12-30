@@ -35,6 +35,8 @@ export function readText(s: Status | null): { live: boolean; text: string } {
   if (!s) return { live: false, text: 'Starting…' };
   if (!s.game) return { live: false, text: 'TFT isn’t open' };
   if (!s.capturing) return { live: false, text: 'Starting capture…' };
+  // Shops are only read in a match.
+  if (!s.read_fps) return { live: false, text: 'Waiting for a match' };
   const ms = s.read_ms == null ? '' : ` · ${s.read_ms.toFixed(0)} ms`;
   return { live: true, text: `${s.read_fps.toFixed(1)}/s${ms}` };
 }

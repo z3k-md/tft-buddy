@@ -17,6 +17,10 @@
 //! has none; a capture that stops sending frames ends it after [`STALL`], and a window that closes
 //! or is minimized at once.
 //!
+//! While there's no match and none is loading, nobody needs the frames: after [`REST_AFTER`] of
+//! that, the capture [rests](Quiet). No shop is copied or read, and a frame is looked at every
+//! [`GLANCE`], only to see a match begin.
+//!
 //! No frame is kept, and a release build keeps nothing it reads. Dev builds save cuts with new
 //! pixels to a dataset, in `dataset` under the app's cache folder, a few per region per game
 //! (`buddy_gamestate::collector`), to be labelled and scored against. Hiding what's shown in
@@ -31,6 +35,8 @@ use buddy_capture::{GameWindow, RawFrame, Watcher};
 use buddy_gamestate::collector::Collector;
 use buddy_gamestate::gate::Scene;
 use buddy_gamestate::hub::MakeOcr;
+use buddy_gamestate::layout::Screen;
+use buddy_gamestate::pipelines::loading;
 use buddy_gamestate::state::ShopSlot;
 use buddy_gamestate::{GameProcess, Hub, Lanes};
 use buddy_match::{MatchSource, Sight};
@@ -38,7 +44,7 @@ use buddy_planner::Catalog;
 use buddy_vision::Frame;
 use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::ocr::TextReader;
-use buddy_vision::shop::{CardRead, ShopRead};
+use buddy_vision::shop::{CardRead, ShopRead, hud_offset};
 use tauri::AppHandle;
 
 use crate::locks::lock;
@@ -53,6 +59,12 @@ pub const DEV: bool = cfg!(debug_assertions);
 pub const FPS: f64 = 30.0;
 /// The same in a fight, when there's no board to read.
 pub const FIGHT_FPS: f64 = 10.0;
+/// How long nothing of a match must have shown before the capture rests: in one, the screen goes
+/// without a sign of it for a few seconds at most.
+const REST_AFTER: Duration = Duration::from_secs(10);
+/// How often a frame is looked at then. Nothing but the screen says that a match begins, and its
+/// loading screen is up for longer than this; it's well within [`STALL`].
+const GLANCE: Duration = Duration::from_secs(1);
 /// How often a read of the shop is taken from the shop service, which reads it on every frame.
 const SHOP_EVERY: Duration = Duration::from_millis(100);
 /// How often what's known goes out while none of it is new: how long ago it was seen is.
@@ -97,6 +109,31 @@ impl Presence {
     }
 }
 
+/// Since when no frame has shown a match, or one loading; `None` while the last one did, or before
+/// the first.
+#[derive(Default)]
+struct Quiet(Option<Instant>);
+
+impl Quiet {
+    fn saw(&mut self, game: bool, now: Instant) {
+        self.0 = (!game).then(|| self.0.unwrap_or(now));
+    }
+
+    /// Whether that's long enough for the capture to rest.
+    fn rests(&self, now: Instant) -> bool {
+        self.0
+            .is_some_and(|since| now.saturating_duration_since(since) >= REST_AFTER)
+    }
+}
+
+/// Whether a frame that shows no match by [`Scene`] has a sign of one after all: its loading
+/// screen, or a shop, whose highlights don't wait for the reader to know the match.
+fn shows_a_game(frame: Frame<'_>) -> bool {
+    let _span = buddy_perf::span("reader.idle");
+    let screen = Screen::new(frame.width(), frame.height());
+    loading::shown(frame, &screen) || hud_offset(frame).is_some()
+}
+
 /// The game window being read.
 #[derive(Default, Clone)]
 struct Watched {
@@ -138,6 +175,7 @@ pub struct ScreenReader {
     shop: Mutex<ShopReads>,
     /// The last frame showed a fight.
     fight: AtomicBool,
+    quiet: Mutex<Quiet>,
     /// Hears whether a game is on the screen.
     shared: Arc<Shared>,
 }
@@ -165,6 +203,7 @@ impl ScreenReader {
             watched: Mutex::default(),
             shop: Mutex::default(),
             fight: AtomicBool::new(false),
+            quiet: Mutex::default(),
             shared,
         })
     }
@@ -187,6 +226,7 @@ impl ScreenReader {
             }));
             self.shared.lost_sight_of_game();
             self.fight.store(false, Ordering::Relaxed);
+            *lock(&self.quiet) = Quiet::default();
             watched.run += 1;
             watched.last_frame = None;
         }
@@ -215,8 +255,15 @@ impl ScreenReader {
 
 impl Watcher for ScreenReader {
     fn interval(&self) -> Duration {
+        if self.resting() {
+            return GLANCE;
+        }
         let fight = self.fight.load(Ordering::Relaxed);
         Duration::from_secs_f64(1.0 / if fight { FIGHT_FPS } else { FPS })
+    }
+
+    fn resting(&self) -> bool {
+        lock(&self.quiet).rests(Instant::now())
     }
 
     fn see(&self, frame: RawFrame<'_>) {
@@ -229,7 +276,10 @@ impl Watcher for ScreenReader {
         };
         let scene = self.hub.submit(frame, t_ms);
         self.fight.store(scene == Scene::Fight, Ordering::Relaxed);
-        lock(&self.watched).last_frame = Some(Instant::now());
+        let now = Instant::now();
+        lock(&self.watched).last_frame = Some(now);
+        let game = scene != Scene::Off || shows_a_game(frame);
+        lock(&self.quiet).saw(game, now);
     }
 }
 
@@ -380,6 +430,33 @@ mod tests {
         assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FPS));
         reader.fight.store(true, Ordering::Relaxed);
         assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FIGHT_FPS));
+
+        // Nothing on screen for a while, and then a window to read afresh.
+        *lock(&reader.quiet) = Quiet(Instant::now().checked_sub(REST_AFTER));
+        assert_eq!((reader.resting(), reader.interval()), (true, GLANCE));
+        assert!(see());
+        assert!(reader.resting(), "an empty frame wakes nothing");
+        reader.watch(window(3), false);
+        assert!(!reader.resting());
+    }
+
+    #[test]
+    fn the_capture_rests_once_no_match_has_shown_for_a_while_and_wakes_at_the_first_sign() {
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let mut quiet = Quiet::default();
+        assert!(!quiet.rests(at(60)), "no frame yet");
+        quiet.saw(false, at(0));
+        quiet.saw(false, at(9));
+        assert!(!quiet.rests(at(9)));
+        assert!(quiet.rests(at(10)));
+        quiet.saw(true, at(11));
+        assert!(!quiet.rests(at(60)));
+        // A moment without a sign of it, as between two rounds.
+        quiet.saw(false, at(70));
+        quiet.saw(true, at(75));
+        quiet.saw(false, at(79));
+        assert!(!quiet.rests(at(88)));
     }
 
     /// The marks' reads come faster than the hub wants them, and none of their changes is lost.

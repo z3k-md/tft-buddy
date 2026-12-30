@@ -6,6 +6,8 @@
 
 The app has one capture. The shop service (`src-tauri/src/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 30 times a second, or 10 in a fight (`src-tauri/src/gamestate.rs`).
 
+With no match on and none loading for 10 seconds, the capture rests: no shop is copied or read, and one frame a second is looked at, only to see a match begin.
+
 Every 100 ms a frame is looked at whole. In the frames between, a board that looks as it did when it was last read is the end of it; one that changed goes through the same steps:
 
 1. **Gate** (`gate.rs`) tells what the frame shows and closes what isn't worth reading. The board opens only while planning on your own board with nothing over it. The trait list and augments open whenever you're on your own board. The rest opens in fights too.

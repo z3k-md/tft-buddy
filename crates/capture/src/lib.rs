@@ -164,6 +164,10 @@ impl RawFrame<'_> {
 pub trait Watcher: Send + Sync {
     /// Target spacing of the frames it sees: asked again for each.
     fn interval(&self) -> Duration;
+    /// Whether the frames it sees are all that's wanted for now: the consumer gets none.
+    fn resting(&self) -> bool {
+        false
+    }
     fn see(&self, frame: RawFrame<'_>);
 }
 
