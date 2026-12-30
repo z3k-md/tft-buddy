@@ -130,6 +130,7 @@
     <BoardTabs
       v-model:naming="naming"
       :boards="boards"
+      :plan="plan"
       :trying="comp?.name ?? null"
       :actions="actions"
       @back="close"
@@ -155,14 +156,7 @@
         @pin="(id) => emit('askTrait', id, plan.byTrait.get(id)?.count ?? 0)"
       />
       <div class="board-col">
-        <BoardTools
-          :plan="plan"
-          :open="boards.length"
-          :board="board"
-          :actions="actions"
-          @snapshot="emit('snapshot')"
-          @name="naming = plan.id"
-        />
+        <BoardTools :plan="plan" :board="board" :actions="actions" @snapshot="emit('snapshot')" />
         <HexBoard
           :index="index"
           :units="shown?.units ?? plan.units"

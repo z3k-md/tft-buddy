@@ -1,26 +1,23 @@
 <script setup lang="ts">
-  // What acts on the board that's up, in a row over it.
+  // What changes the board that's up, over its right end. What's done with it as a whole is on its
+  // tab (BoardMenu.vue).
   import { computed } from 'vue';
   import Glyph from './Glyph.vue';
   import type { PlanView } from './planView';
-  import { MAX_TABS, type BoardSeen } from './types';
+  import type { BoardSeen } from './types';
   import type { PlanActions } from './usePlanActions';
   import { CTRL } from '../platform';
 
   const props = defineProps<{
     plan: PlanView;
-    /** How many boards are open. */
-    open: number;
     /** The board Snapshot would copy; null hides the button. */
     board: BoardSeen | null;
     actions: PlanActions;
   }>();
   const emit = defineEmits<{
     snapshot: [];
-    /** The board is to be named, which saves it. */
-    name: [];
   }>();
-  const { edit, undo, copyCode, reading } = props.actions;
+  const { edit, undo, reading } = props.actions;
   const canClear = computed(() => !!props.plan.units.length || !!props.plan.bonus_traits.length);
 </script>
 
@@ -28,58 +25,18 @@
   <div class="board-tools">
     <button
       v-if="board"
-      class="tool snapshot"
+      class="tool"
       :disabled="!board.units || reading"
       :title="board.units ? 'Copy your board in the game' : 'No board seen yet this match'"
       @click="emit('snapshot')"
     >
       <Glyph name="snapshot" /><span>{{ reading ? 'Reading…' : 'Snapshot' }}</span>
     </button>
-    <span class="gap" />
-    <button
-      class="tool star"
-      :class="{ saved: plan.saved }"
-      :title="plan.saved ? 'Saved · rename' : 'Save'"
-      :aria-label="plan.saved ? 'Rename the board' : 'Save the board'"
-      @click="emit('name')"
-    >
-      <Glyph name="star" />
+    <button class="tool" :disabled="!plan.canUndo" :title="`Undo (${CTRL}+Z)`" @click="undo">
+      <Glyph name="undo" /><span>Undo</span>
     </button>
-    <button
-      class="tool"
-      :disabled="!plan.units.length || open >= MAX_TABS"
-      :title="open >= MAX_TABS ? 'Close a board to duplicate this one' : 'Duplicate the board'"
-      aria-label="Duplicate the board"
-      @click="edit({ kind: 'duplicate' })"
-    >
-      <Glyph name="duplicate" />
-    </button>
-    <button
-      class="tool"
-      :disabled="!plan.canUndo"
-      :title="`Undo (${CTRL}+Z)`"
-      aria-label="Undo"
-      @click="undo"
-    >
-      <Glyph name="undo" />
-    </button>
-    <button
-      class="tool"
-      :disabled="!canClear"
-      title="Clear the board"
-      aria-label="Clear the board"
-      @click="edit({ kind: 'clear' })"
-    >
-      <Glyph name="clear" />
-    </button>
-    <button
-      class="tool"
-      :class="{ off: !plan.hasCode }"
-      title="Copy the team code (paste it in the game's planner)"
-      aria-label="Copy the team code"
-      @click="copyCode"
-    >
-      <Glyph name="copy" />
+    <button class="tool" :disabled="!canClear" @click="edit({ kind: 'clear' })">
+      <Glyph name="clear" /><span>Clear</span>
     </button>
   </div>
 </template>
@@ -88,28 +45,14 @@
   .board-tools {
     flex: none;
     display: flex;
+    justify-content: flex-end;
     gap: 6px;
     margin-bottom: 8px;
   }
 
-  .gap {
-    flex: 1;
-  }
-
-  .snapshot {
+  .tool {
     width: auto;
     gap: 8px;
     padding: 0 12px 0 10px;
-  }
-
-  .star:not(.saved) svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-  }
-
-  /* No team code to copy. */
-  .off svg {
-    opacity: 0.45;
   }
 </style>

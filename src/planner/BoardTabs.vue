@@ -1,18 +1,23 @@
 <script setup lang="ts">
-  // The boards open in tabs. Every tab is laid out the same, up or not: its flag, its name, its ×.
-  // The flag keeps the board's colour and is filled while the shop marks the board; a click lights
+  // The boards open in tabs, each with its flag, its name and its ×. The one that's up has a ▾ too,
+  // for what's done with the board as a whole (BoardMenu.vue). The flag keeps the board's colour and is filled while the shop marks the board; a click lights
   // it or puts it out. Tabs share the row evenly down to a least width, then scroll. A comp tried on
   // the board has a tab of its own meanwhile.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
   import NameField from './NameField.vue';
   import { renamed } from './plans';
+  import type { PlanView } from './planView';
   import { MAX_TABS } from './types';
   import type { PlanActions } from './usePlanActions';
+  import { clientRect, cssZoom } from './zoom';
   import { CTRL } from '../platform';
 
   const props = defineProps<{
     boards: OpenBoard[];
+    /** The board that's up. */
+    plan: PlanView;
     /** The comp tried on the board, by name. */
     trying: string | null;
     actions: PlanActions;
@@ -70,12 +75,28 @@
     return lit.value > 1 ? 'Stop highlighting in the shop' : 'Highlighted in the shop';
   }
 
+  // ---- The menu -------------------------------------------------------------------------------
+
+  const strip = ref<HTMLElement | null>(null);
+  /** The ▾ the menu hangs from, and how far along the strip its tab starts; null while closed. The
+   * menu is outside the tabs, which clip what they scroll. */
+  const menu = ref<{ from: Element; left: number } | null>(null);
+  function toggleMenu(e: MouseEvent) {
+    const from = e.currentTarget as Element;
+    const tab = from.closest('.tab');
+    if (menu.value || !strip.value || !tab) return void (menu.value = null);
+    const along = clientRect(tab).left - clientRect(strip.value).left;
+    menu.value = { from, left: Math.max(0, along / cssZoom(strip.value)) };
+  }
+  watch([() => props.plan.id, () => props.trying, naming], () => (menu.value = null));
+
   // ---- Scrolling ------------------------------------------------------------------------------
 
   const row = ref<HTMLElement | null>(null);
   /** Which ends have more tabs past them: they fade. */
   const more = ref({ left: false, right: false });
   function measure() {
+    menu.value = null;
     const e = row.value;
     if (!e) return;
     const left = e.scrollLeft > 1;
@@ -103,7 +124,7 @@
 </script>
 
 <template>
-  <div class="strip">
+  <div ref="strip" class="strip">
     <div
       ref="row"
       class="tabs"
@@ -151,6 +172,18 @@
             <span>{{ b.name }}</span>
           </button>
           <button
+            v-if="up(b)"
+            class="more"
+            :class="{ on: menu }"
+            aria-haspopup="menu"
+            :aria-expanded="!!menu"
+            title="Save, duplicate, copy team code"
+            aria-label="Board menu"
+            @click="toggleMenu"
+          >
+            <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.2 5 6.8l3.5-3.6" /></svg>
+          </button>
+          <button
             v-if="closes(b)"
             class="close"
             :class="{ sure: closing === b.plan_id }"
@@ -178,11 +211,22 @@
     >
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
     </button>
+    <BoardMenu
+      v-if="menu"
+      :style="{ left: `${menu.left}px` }"
+      :plan="plan"
+      :open="boards.length"
+      :actions="actions"
+      :from="menu.from"
+      @name="naming = plan.id"
+      @close="menu = null"
+    />
   </div>
 </template>
 
 <style scoped>
   .strip {
+    position: relative;
     flex: none;
     display: flex;
     align-items: center;
@@ -226,12 +270,12 @@
     );
   }
 
-  /* The same size up or not, whatever it's called. */
+  /* The same size whatever it's called. */
   .tab {
     flex: 0 1 auto;
     display: flex;
     align-items: center;
-    width: 168px;
+    width: 176px;
     min-width: 116px;
     padding: 0 3px;
     border: 1px solid transparent;
@@ -248,6 +292,11 @@
     border-color: var(--gold-line);
     background: #121924;
     color: var(--text);
+  }
+
+  /* Room for its ▾ when five share the row. */
+  .tab.on:not(.trying) {
+    min-width: 142px;
   }
 
   .trying {
@@ -328,6 +377,29 @@
 
   .flag.lit svg {
     fill: var(--flag);
+  }
+
+  .more {
+    width: 20px;
+    height: 20px;
+    border-radius: 2px;
+    color: var(--accent);
+  }
+
+  .more:hover,
+  .more.on {
+    background: var(--accent-dim);
+    color: var(--gold-bright);
+  }
+
+  .more svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .close {
