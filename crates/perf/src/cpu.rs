@@ -17,7 +17,7 @@ pub struct ThreadCpu {
     pub cycles: u64,
 }
 
-pub use sys::{process_cycles, thread_cycles, threads};
+pub use sys::{machine_times, process_cycles, thread_cycles, threads};
 
 /// How many cycles a millisecond of CPU time is; `None` where they aren't counted. They tick at
 /// one rate whatever the core's clock, so it's measured once, on this thread.
@@ -41,15 +41,15 @@ fn spin() -> f64 {
 
 #[cfg(windows)]
 mod sys {
-    use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
+    use windows::Win32::Foundation::{FILETIME, HANDLE, HLOCAL, LocalFree};
     use windows::Win32::System::Diagnostics::ProcessSnapshotting::{
         HPSS, HPSSWALK, PSS_CAPTURE_THREADS, PSS_THREAD_ENTRY, PSS_WALK_THREADS,
         PssCaptureSnapshot, PssFreeSnapshot, PssWalkMarkerCreate, PssWalkMarkerFree,
         PssWalkSnapshot,
     };
     use windows::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentThread, GetThreadDescription, OpenProcess, OpenThread,
-        PROCESS_QUERY_LIMITED_INFORMATION, THREAD_QUERY_LIMITED_INFORMATION,
+        GetCurrentProcess, GetCurrentThread, GetSystemTimes, GetThreadDescription, OpenProcess,
+        OpenThread, PROCESS_QUERY_LIMITED_INFORMATION, THREAD_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::System::WindowsProgramming::{QueryProcessCycleTime, QueryThreadCycleTime};
     use windows::core::Owned;
@@ -80,6 +80,18 @@ mod sys {
             QueryProcessCycleTime(*process, &mut cycles).ok()?;
         }
         Some(cycles)
+    }
+
+    /// How long all of the machine's cores together have been busy, and how long there was, in
+    /// 100 ns, whatever ran on them.
+    pub fn machine_times() -> Option<(u64, u64)> {
+        let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+        let (mut idle, mut kernel, mut user) = Default::default();
+        // SAFETY: every out pointer is to a local.
+        unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
+        // The kernel's time holds the idle time.
+        let all = ticks(kernel) + ticks(user);
+        Some((all.saturating_sub(ticks(idle)), all))
     }
 
     /// The threads of this process.
@@ -144,6 +156,10 @@ mod sys {
         None
     }
 
+    pub fn machine_times() -> Option<(u64, u64)> {
+        None
+    }
+
     pub fn threads() -> Vec<ThreadCpu> {
         Vec::new()
     }
@@ -171,6 +187,18 @@ mod tests {
         });
         // A busy machine may take the core away for some of it.
         assert!(worked > 5.0 && worked < 90.0, "{worked}");
+    }
+
+    #[test]
+    fn the_machine_is_as_busy_as_its_cores_allow() {
+        let before = machine_times().expect("the system's times");
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(100) {
+            std::hint::spin_loop();
+        }
+        let now = machine_times().unwrap();
+        let (busy, all) = (now.0 - before.0, now.1 - before.1);
+        assert!(busy > 0 && busy <= all, "{busy} of {all}");
     }
 
     #[test]

@@ -15,6 +15,7 @@ serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
+  "Wdk_Graphics_Direct3D",
   "Win32_Foundation",
   "Win32_System_Diagnostics_Debug",
   "Win32_System_Diagnostics_ProcessSnapshotting",

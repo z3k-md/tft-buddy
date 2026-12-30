@@ -159,20 +159,20 @@ pub fn flush() -> io::Result<()> {
 }
 
 /// What's on screen now. A change ends the window under way, unless it's shorter than `least`
-/// seconds: then the window goes on under the new one.
-pub fn context(now: Context, least: f64) -> io::Result<()> {
+/// seconds: then the window goes on under the new one. Whether one ended.
+pub fn context(now: Context, least: f64) -> io::Result<bool> {
     if !on() {
-        return Ok(());
+        return Ok(false);
     }
     let long = match lock(&LOG).as_ref() {
         Some(log) if log.context != now => log.now() - log.window >= least,
-        _ => return Ok(()),
+        _ => return Ok(false),
     };
     let ended = if long { flush() } else { Ok(()) };
     if let Some(log) = lock(&LOG).as_mut() {
         log.context = now;
     }
-    ended
+    ended.map(|()| long)
 }
 
 /// Adds a line of its own: `k`, `t`, and the fields of `value`.
@@ -239,8 +239,8 @@ mod tests {
             scene: Some("fight".into()),
             panel: false,
         };
-        context(fight.clone(), 0.0).unwrap();
-        context(fight, 0.0).unwrap();
+        assert!(context(fight.clone(), 0.0).unwrap());
+        assert!(!context(fight, 0.0).unwrap(), "nothing changed");
         write("match", &json!({ "cause": "new" })).unwrap();
         stop();
         drop(span("late"));

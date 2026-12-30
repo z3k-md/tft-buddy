@@ -2,16 +2,20 @@
 // how long after a frame of the game things happen, what each decision costs, and where the CPU
 // time went, by thread, by timed step and by what was on screen.
 //
-//   bun scripts/perf.ts [log or commit…] [--all] [--by match|commit|log|scene] [--scene fight]
-//                       [--against log-or-commit] [--top 40] [--json]
+//   bun scripts/perf.ts [log or commit…] [--all] [--by match|commit|log|scene|panel]
+//                       [--scene fight] [--panel open|closed] [--against log-or-commit] [--top 40]
+//                       [--json]
 //
 // It takes paths of logs, and commits, each for every log of that build; by default the newest log
 // in `perf` in data-dir.ts's folder. `--all` takes every log there. Several are added up as one.
-// `--by` gives a row of the main numbers for each match, commit, log or scene. `--scene` counts only the
-// windows with that scene ("off" for the lobby); `--against` puts another's numbers beside these.
+// `--by` gives a row of the main numbers for each match, commit, log or scene, or for the planner panel
+// open and closed. `--scene` counts only the windows with that scene ("off" for the lobby), `--panel`
+// those with the panel open or closed; `--against` puts another's numbers beside these.
 // `--json` prints it all for other tools: the report, or with `--by` a list of them.
 //
-// CPU is in percent of one core: 100 is a core kept busy. A step's own cost leaves out the steps
+// CPU is in percent of one core: 100 is a core kept busy. Only the whole machine's is of all its cores,
+// and says how far two logs can be compared: a busy machine makes every step dearer. The GPU's is of one
+// of its engines; what Windows spends putting the app's windows over the game isn't in the app's. A step's own cost leaves out the steps
 // inside it, so the own costs add up without counting anything twice. Percentiles are of every call,
 // to within 7%. Logs from before 2026-12-30 have none.
 
@@ -70,6 +74,10 @@ interface Cpu {
   processes: Record<string, number>;
   threads: Record<string, number>;
   memory_mb: Record<string, number>;
+  /** Percent of all cores, whatever ran on them. */
+  machine_pct?: number | null;
+  /** Percent of an engine of the GPU, by its kind: of everything, and of the app's processes. */
+  gpu?: Record<'machine' | 'app' | 'webview', Record<string, number>> | null;
 }
 /** The reader started over. */
 interface Epoch {
@@ -148,14 +156,23 @@ function untilNext(gaps: Calls | undefined): number | null {
 type Shares = Map<string, number>;
 const add = <K>(to: Map<K, number>, key: K, n: number) => to.set(key, (to.get(key) ?? 0) + n);
 
+/** Seconds, sampled seconds and core seconds of a scene, one way of the panel. */
+interface Scene {
+  scene: string;
+  panel: boolean;
+  s: number;
+  sampled: number;
+  core: number;
+}
+
 /** What some windows of some logs held, added up. */
 export interface Tally {
   sessions: Session[];
   /** Of the logs' settings, those changed while they were open. */
   changed: Set<string>;
   s: number;
-  /** Seconds, sampled seconds and core seconds by scene. */
-  scenes: Map<string, { s: number; sampled: number; core: number }>;
+  /** By scene, with the panel closed and open. */
+  scenes: Map<string, Scene>;
   /** By the step they ran in and their name. */
   steps: Map<string, Calls>;
   counts: Map<string, number>;
@@ -163,6 +180,13 @@ export interface Tally {
   processes: Shares;
   threads: Shares;
   memory: Shares;
+  /** By "machine", "app" or "webview" and the engine: "app>3d". */
+  gpu: Shares;
+  /** The seconds the machine was sampled for, and percent of all its cores times those: of
+   * everything, and of what isn't the app. */
+  machine: { sampled: number; all: number; others: number };
+  /** The seconds the GPU was. */
+  gpuSampled: number;
   /** What the logger's own spans took, ms: each costs the log's `span_ns`. */
   spans: number;
   slow: Slow[];
@@ -179,6 +203,9 @@ const empty = (): Tally => ({
   processes: new Map(),
   threads: new Map(),
   memory: new Map(),
+  gpu: new Map(),
+  machine: { sampled: 0, all: 0, others: 0 },
+  gpuSampled: 0,
   spans: 0,
   slow: [],
 });
@@ -201,6 +228,14 @@ function addCalls(to: Map<string, Calls>, key: string, c: Calls) {
   for (const [slot, n] of c.slots) add(sum.slots, slot, n);
 }
 
+/** A tally's entry for a scene, made when it has none. */
+function sceneIn(t: Tally, scene: string, panel: boolean): Scene {
+  const key = `${scene} ${panel}`;
+  let at = t.scenes.get(key);
+  if (!at) t.scenes.set(key, (at = { scene, panel, s: 0, sampled: 0, core: 0 }));
+  return at;
+}
+
 function merge(all: Tally[]): Tally {
   const out = empty();
   for (const t of all) {
@@ -209,27 +244,58 @@ function merge(all: Tally[]): Tally {
     out.s += t.s;
     out.sampled += t.sampled;
     out.spans += t.spans;
-    for (const [scene, from] of t.scenes) {
-      const to = out.scenes.get(scene) ?? { s: 0, sampled: 0, core: 0 };
-      out.scenes.set(scene, {
-        s: to.s + from.s,
-        sampled: to.sampled + from.sampled,
-        core: to.core + from.core,
-      });
+    for (const from of t.scenes.values()) {
+      const to = sceneIn(out, from.scene, from.panel);
+      to.s += from.s;
+      to.sampled += from.sampled;
+      to.core += from.core;
     }
+    out.gpuSampled += t.gpuSampled;
+    for (const of of ['sampled', 'all', 'others'] as const) out.machine[of] += t.machine[of];
     for (const [key, c] of t.steps) addCalls(out.steps, key, c);
-    for (const of of ['counts', 'processes', 'threads', 'memory'] as const)
+    for (const of of ['counts', 'processes', 'threads', 'memory', 'gpu'] as const)
       for (const [name, n] of t[of]) add(out[of], name, n);
     out.slow = slowest([...out.slow, ...t.slow]);
   }
   return out;
 }
 
-const sceneOf = (w: Window) => w.scene ?? 'unknown';
+/** Adds the `s` seconds of a sample that fall in window `w`. */
+function addSample(t: Tally, l: Cpu, s: number, w: Window, cores: number) {
+  t.sampled += s;
+  const scene = sceneIn(t, sceneOf(w), w.panel);
+  scene.sampled += s;
+  scene.core += l.core_pct * s;
+  for (const [to, from] of [
+    [t.processes, l.processes],
+    [t.threads, l.threads],
+    [t.memory, l.memory_mb],
+  ] as const)
+    for (const [name, v] of Object.entries(from)) add(to, name, v * s);
+  if (l.machine_pct != null && cores) {
+    t.machine.sampled += s;
+    t.machine.all += l.machine_pct * s;
+    t.machine.others += Math.max(0, l.machine_pct - l.core_pct / cores) * s;
+  }
+  if (l.gpu) {
+    t.gpuSampled += s;
+    for (const [whose, engines] of Object.entries(l.gpu))
+      for (const [engine, v] of Object.entries(engines)) add(t.gpu, `${whose}>${engine}`, v * s);
+  }
+}
 
-/** Adds up one log's windows, those of `scene` if it's given, in a tally for each of its matches: a
+const sceneOf = (w: Window) => w.scene ?? 'unknown';
+const panelOf = (w: Window) => (w.panel ? 'open' : 'closed');
+
+/** Which windows count: all of them, unless it says. */
+export interface Only {
+  scene?: string;
+  panel?: string;
+}
+
+/** Adds up one log's windows, those `only` asks for, in a tally for each of its matches: a
  * log lasts as long as the game's window, which TFT keeps from one match to the next. */
-export function matches(lines: Line[], scene?: string): Tally[] {
+export function matches(lines: Line[], only: Only = {}): Tally[] {
   const session = lines.find((l): l is Session => l.k === 'session');
   const starts = lines
     .filter((l): l is Epoch => l.k === 'epoch' && !!l.new_match)
@@ -237,23 +303,26 @@ export function matches(lines: Line[], scene?: string): Tally[] {
   const windows = lines.filter((l): l is Window => l.k === 'window');
   const tallies = new Map<number, Tally>();
   const tallyOf = (w: Window): Tally | undefined => {
-    if (scene && sceneOf(w) !== scene) return;
+    if (only.scene && sceneOf(w) !== only.scene) return;
+    if (only.panel && panelOf(w) !== only.panel) return;
     const match = starts.filter((t) => t <= w.t - w.s / 2).length;
     let tally = tallies.get(match);
     if (!tally) tallies.set(match, (tally = empty()));
     return tally;
   };
-  // A window's sums and counts carry its end; samples and slow calls fall somewhere in it.
-  const ends = new Map(windows.map((w) => [w.t, w]));
-  const around = (t: number) => {
+  // A window's sums and counts carry its end; slow calls fall somewhere in it, and a sample, which
+  // is of the time up to it, may be of several. What the pages timed comes in a window late.
+  const ends = new Map(windows.map((w, i) => [w.t, i]));
+  const at = (t: number) => {
     let [from, to] = [0, windows.length];
     while (from < to) {
       const middle = (from + to) >> 1;
       if (windows[middle].t < t) from = middle + 1;
       else to = middle;
     }
-    return windows.at(from);
+    return from;
   };
+  const cores = Number(session?.cores ?? 0);
   const spanMs = Number(session?.span_ns ?? 0) / 1e6;
 
   for (const l of lines) {
@@ -261,11 +330,12 @@ export function matches(lines: Line[], scene?: string): Tally[] {
       const tally = tallyOf(l);
       if (!tally) continue;
       tally.s += l.s;
-      const at = tally.scenes.get(sceneOf(l)) ?? { s: 0, sampled: 0, core: 0 };
-      tally.scenes.set(sceneOf(l), { ...at, s: at.s + l.s });
+      sceneIn(tally, sceneOf(l), l.panel).s += l.s;
     } else if (l.k === 'sum' || l.k === 'count') {
-      const w = ends.get(l.t);
-      const tally = w && tallyOf(w);
+      const end = ends.get(l.t);
+      if (end === undefined) continue;
+      const late = l.k === 'sum' && l.span.startsWith('ui.') && end > 0;
+      const tally = tallyOf(windows[late ? end - 1 : end]);
       if (!tally) continue;
       if (l.k === 'count') {
         add(tally.counts, named(l.name, l.tag), l.n);
@@ -283,25 +353,15 @@ export function matches(lines: Line[], scene?: string): Tally[] {
         slots,
       });
     } else if (l.k === 'cpu') {
-      const w = around(l.t);
-      const tally = w && tallyOf(w);
-      if (!tally) continue;
-      tally.sampled += l.s;
-      const at = tally.scenes.get(sceneOf(w));
-      if (at) {
-        at.sampled += l.s;
-        at.core += l.core_pct * l.s;
-      } else {
-        tally.scenes.set(sceneOf(w), { s: 0, sampled: l.s, core: l.core_pct * l.s });
+      for (let i = at(l.t - l.s); i < windows.length; i++) {
+        const w = windows[i];
+        const s = Math.min(l.t, w.t) - Math.max(l.t - l.s, w.t - w.s);
+        if (w.t - w.s >= l.t) break;
+        const tally = tallyOf(w);
+        if (tally && s > 0) addSample(tally, l, s, w, cores);
       }
-      for (const [to, from] of [
-        [tally.processes, l.processes],
-        [tally.threads, l.threads],
-        [tally.memory, l.memory_mb],
-      ] as const)
-        for (const [name, v] of Object.entries(from)) add(to, name, v * l.s);
     } else if (l.k === 'slow') {
-      const w = around(l.t);
+      const w = windows.at(at(l.t));
       const tally = w && tallyOf(w);
       // Work, not waits and ages.
       if (tally && (l.cpu_ms !== undefined || l.span.startsWith('ui.'))) tally.slow.push(l);
@@ -389,7 +449,10 @@ export interface Report {
   processes: [string, number][];
   threads: [string, number][];
   memory: [string, number][];
-  scenes: { scene: string; s: number; core: number }[];
+  /** The core is null for a scene too short to have been sampled. */
+  scenes: { scene: string; panel: boolean; s: number; core: number | null }[];
+  /** What each kind of the GPU's engines was busy with, percent. */
+  gpu: { engine: string; machine: number; app: number; webview: number }[];
   steps: Step[];
   counts: { name: string; n: number; perS: number }[];
   slow: Slow[];
@@ -416,6 +479,13 @@ const MAIN: Record<string, [string, number]> = {
   board_age_p50_ms: ['Age of the board as features get it, p50 ms', 0],
   board_age_p95_ms: ['Age of the board as features get it, p95 ms', 0],
   core_pct: ['CPU, % of a core', 1],
+  core_home_pct: ['… while planning, the panel closed', 1],
+  core_fight_pct: ['… in fights, the panel closed', 1],
+  core_off_pct: ['… with no match on, the panel closed', 1],
+  core_panel_pct: ['… whenever the panel is open', 1],
+  others_pct: ['The rest of the machine, the game included, % of all cores', 1],
+  gpu_pct: ['GPU drawing, % of the time', 2],
+  gpu_all_pct: ['… for every program, the game included', 0],
   shop_read_cpu_ms: ['A look at the shop, CPU ms', 3],
   shop_names_cpu_ms: ['Reading its names, CPU ms without the OCR', 2],
   ocr_cpu_ms: ['A piece of text through OCR, CPU ms at most', 2],
@@ -465,6 +535,14 @@ export function report(t: Tally): Report {
   const awakePerS = (n: number | undefined) => (n === undefined || awake < 1 ? null : n / awake);
 
   const core = [...t.scenes.values()].reduce((a, s) => a + s.core, 0) / (t.sampled || 1);
+  const coreOf = (is: (s: Scene) => boolean) => {
+    const of = [...t.scenes.values()].filter(is);
+    const sampled = of.reduce((a, s) => a + s.sampled, 0);
+    return sampled ? of.reduce((a, s) => a + s.core, 0) / sampled : null;
+  };
+  const closed = (scene: string) => coreOf((s) => s.scene === scene && !s.panel);
+  const engine = (whose: string, kind: string) =>
+    (t.gpu.get(`${whose}>${kind}`) ?? 0) / (t.gpuSampled || 1);
   const [sent, painted, change, roll, board, look, toName] = [
     spread('marks.capture_to_sent:shown'),
     spread('ui.paint:overlay shown painted'),
@@ -502,6 +580,13 @@ export function report(t: Tally): Report {
     board_age_p50_ms: board[0],
     board_age_p95_ms: board[1],
     core_pct: t.sampled ? core : null,
+    core_home_pct: closed('home'),
+    core_fight_pct: closed('fight'),
+    core_off_pct: closed('off'),
+    core_panel_pct: coreOf((s) => s.panel),
+    others_pct: t.machine.sampled ? t.machine.others / t.machine.sampled : null,
+    gpu_pct: t.gpuSampled ? engine('app', '3d') + engine('webview', '3d') : null,
+    gpu_all_pct: t.gpuSampled ? engine('machine', '3d') : null,
     shop_read_cpu_ms: each('shop.read'),
     shop_names_cpu_ms: each('shop.names', 'shop.check'),
     // The engine runs on the system's pool, whose threads have no name; so does a little else.
@@ -558,9 +643,18 @@ export function report(t: Tally): Report {
     processes: averages(t.processes, t.sampled),
     threads: averages(t.threads, t.sampled),
     memory: averages(t.memory, t.sampled),
-    scenes: [...t.scenes]
-      .map(([scene, at]) => ({ scene, s: at.s, core: at.core / (at.sampled || 1) }))
+    scenes: [...t.scenes.values()]
+      .map((at) => ({ ...at, core: at.sampled ? at.core / at.sampled : null }))
+      .map(({ scene, panel, s, core }) => ({ scene, panel, s, core }))
       .sort((a, b) => b.s - a.s),
+    gpu: [...new Set([...t.gpu.keys()].map((key) => split(key)[1]))]
+      .map((kind) => ({
+        engine: kind,
+        machine: engine('machine', kind),
+        app: engine('app', kind),
+        webview: engine('webview', kind),
+      }))
+      .sort((a, b) => b.app + b.webview - a.app - a.webview || b.machine - a.machine),
     steps: [...t.steps]
       .map(([key, c]) => ({
         name: split(key)[1],
@@ -590,7 +684,7 @@ function split(key: string): [string, string] {
 }
 
 /** One log's report. */
-export const summarize = (lines: Line[], scene?: string) => report(merge(matches(lines, scene)));
+export const summarize = (lines: Line[], only?: Only) => report(merge(matches(lines, only)));
 
 // ---------------------------------------------------------------------------------------------
 // On the terminal
@@ -675,10 +769,22 @@ export function render(r: Report, top: number, against?: Report): string {
         );
       })
   );
+  const sceneKey = (s: Report['scenes'][number]) => (s.panel ? `${s.scene}, panel open` : s.scene);
+  const scenesBefore = new Map(against?.scenes.map((s) => [sceneKey(s), s.core]));
   section(
     'By scene',
-    ['scene', 'min', 'core %'],
-    r.scenes.map((s) => [s.scene, f(s.s / 60, 1), f(s.core, 1)])
+    ['scene', 'min', 'core %', ...(against ? ['was %'] : [])],
+    r.scenes.map((s) => [
+      sceneKey(s),
+      f(s.s / 60, 1),
+      f(s.core, 1),
+      ...(against ? [f(scenesBefore.get(sceneKey(s)), 1)] : []),
+    ])
+  );
+  section(
+    'The GPU, % of the time each kind of engine was busy',
+    ['engine', 'the app', 'its windows', 'everything'],
+    r.gpu.map((g) => [g.engine, f(g.app), f(g.webview), f(g.machine)])
   );
   const memory = new Map(r.memory);
   section(
@@ -751,6 +857,8 @@ const COLUMNS: Record<string, string> = {
   shop_read_cpu_ms: 'shop CPU ms',
   board_read_cpu_ms: 'board CPU ms',
   core_pct: 'core %',
+  others_pct: 'rest of PC %',
+  gpu_pct: 'GPU %',
 };
 
 /** How often each part of the screen is read, of how often it's looked at, a second. */
@@ -784,7 +892,8 @@ export function trend(by: string, groups: [string, Report][]): string {
 
 // ---------------------------------------------------------------------------------------------
 
-const BY = ['match', 'commit', 'log', 'scene'];
+const BY = ['match', 'commit', 'log', 'scene', 'panel'];
+const PANEL = ['closed', 'open'];
 
 /** A log's first line, which says what ran: the rest is megabytes. */
 function firstLine(path: string): string {
@@ -809,9 +918,10 @@ function main() {
     console.error(why);
     process.exit(1);
   };
-  const [scene, against, top, by] = ['scene', 'against', 'top', 'by'].map(option);
+  const [scene, panel, against, top, by] = ['scene', 'panel', 'against', 'top', 'by'].map(option);
   const [all, json] = [flag('all'), flag('json')];
   if (by && !BY.includes(by)) fail(`--by takes ${BY.join(', ')}`);
+  if (panel && !PANEL.includes(panel)) fail(`--panel takes ${PANEL.join(', ')}`);
 
   const dir = join(DATA_DIR, 'perf');
   const names = existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.jsonl')) : [];
@@ -833,12 +943,15 @@ function main() {
       const lines = load(path);
       const found = lines.filter((l): l is Window => l.k === 'window').map(sceneOf);
       const scenes = by === 'scene' && !scene ? [...new Set(found)] : [scene];
-      return scenes.flatMap((scene) =>
-        matches(lines, scene).map((tally, i) => ({
+      const panels = by === 'panel' && !panel ? PANEL : [panel];
+      const each = scenes.flatMap((scene) => panels.map((panel) => ({ scene, panel })));
+      return each.flatMap((only) =>
+        matches(lines, only).map((tally, i) => ({
           log: basename(path, '.jsonl'),
           commit: commitOf(lines),
           match: `${basename(path, '.jsonl')} #${i + 1}`,
-          scene: scene ?? '',
+          scene: only.scene ?? '',
+          panel: only.panel ?? '',
           tally,
         }))
       );
@@ -848,16 +961,17 @@ function main() {
   if (!paths.length)
     fail(`No log in ${dir}: turn on Enable performance logging in Settings and play a game.`);
   const parts = read(paths);
-  if (!parts.some((p) => p.tally.s))
-    fail(`${paths.join(', ')}: no ${scene ? `"${scene}" ` : ''}windows.`);
+  if (!parts.some((p) => p.tally.s)) fail(`${paths.join(', ')}: no such windows.`);
 
   if (by) {
     const groups = new Map<string, Tally[]>();
     for (const part of parts) {
       // A lobby isn't a match, nor is what came before the reader's first look.
-      const played = [...part.tally.scenes.keys()].some((s) => s !== 'off' && s !== 'unknown');
+      const played = [...part.tally.scenes.values()].some(
+        ({ scene }) => scene !== 'off' && scene !== 'unknown'
+      );
       if (by === 'match' && !played) continue;
-      const name = part[by as 'match' | 'commit' | 'log' | 'scene'];
+      const name = part[by as 'match' | 'commit' | 'log' | 'scene' | 'panel'];
       groups.set(name, [...(groups.get(name) ?? []), part.tally]);
     }
     const reports = [...groups].map(([name, t]): [string, Report] => [name, report(merge(t))]);

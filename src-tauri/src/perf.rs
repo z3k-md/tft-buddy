@@ -3,18 +3,21 @@
 //! While it's on and the game is open, `buddy_perf` times everything instrumented with it, across
 //! every crate, into a log per game process in `perf` under the app's cache folder, the newest
 //! [`KEEP`] kept. This module opens and closes the log, says what was on screen, samples where the
-//! app's CPU time and memory go (its threads and the WebView2 processes that draw its windows), and
-//! takes in what the windows time themselves (src/perf.ts), which they send at each [`EVENT`].
+//! app's CPU and GPU time and memory go (its threads and the WebView2 processes that draw its
+//! windows) and how busy the whole machine is, and takes in what the windows time themselves
+//! (src/perf.ts), which they send at each [`EVENT`].
 //! `bun scripts/perf.ts` sums a log up.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
+use std::thread::Thread;
 use std::time::{Duration, Instant};
 
 use buddy_gamestate::matches::Cause;
 use buddy_gamestate::{GameState, Region};
+use buddy_perf::{Busy, Gpus};
 use serde::Deserialize;
 use serde_json::{Value, json};
 #[cfg(windows)]
@@ -34,9 +37,9 @@ pub const EVENT: &str = "perf://beat";
 const KEEP: usize = 300;
 /// How often the setting and the game are looked at.
 const TICK: Duration = Duration::from_secs(1);
-/// How often CPU time and memory are sampled: each takes 15 ms of CPU, most of what logging costs.
-const SAMPLE_EVERY: Duration = Duration::from_secs(5);
 /// How long the log sums calls up for, and the least before a change of round or scene ends that.
+/// CPU, GPU and memory are sampled as each window ends, so no sample is of two scenes: one takes
+/// some 20 ms of CPU, most of what logging costs.
 const WINDOW: Duration = Duration::from_secs(10);
 const LEAST_WINDOW_S: f64 = 3.0;
 
@@ -45,6 +48,9 @@ static MAIN_THREAD: AtomicU32 = AtomicU32::new(0);
 static COMMIT: OnceLock<Option<String>> = OnceLock::new();
 /// The epoch of the last state seen, to tell when it changes.
 static EPOCH: AtomicU64 = AtomicU64::new(u64::MAX);
+/// The logger's thread, and whether a window has ended that it hasn't sampled.
+static LOGGER: OnceLock<Thread> = OnceLock::new();
+static ENDED: AtomicBool = AtomicBool::new(false);
 
 /// Starts the logger's thread for the life of the app. Called on the main thread.
 pub fn start(app: AppHandle, shared: Arc<Shared>, cache_dir: &Path) {
@@ -66,17 +72,21 @@ pub fn stop() {
 /// The log under way.
 struct Running {
     pid: u32,
-    flushed: Instant,
+    /// When the window under way began.
+    window: Instant,
     sampler: Sampler,
     conditions: Value,
 }
 
 fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
     COMMIT.get_or_init(commit);
+    LOGGER.get_or_init(std::thread::current);
     let mut running: Option<Running> = None;
     let mut refused = None;
     loop {
-        std::thread::sleep(TICK);
+        // A window's end cuts it short.
+        std::thread::park_timeout(TICK);
+        let mut ended = ENDED.swap(false, Ordering::Relaxed);
         let game = shared
             .settings()
             .log_performance
@@ -84,7 +94,8 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
             .flatten();
         let pid = game.as_ref().map(|g| g.pid);
         if running.as_ref().map(|r| r.pid) != pid {
-            if running.take().is_some() {
+            if let Some(mut last) = running.take() {
+                last.sampler.sample(app);
                 buddy_perf::stop();
                 let _ = app.emit(EVENT, false);
                 log::info!("performance log closed");
@@ -99,7 +110,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
                         let _ = app.emit(EVENT, true);
                         running = Some(Running {
                             pid: game.pid,
-                            flushed: Instant::now(),
+                            window: Instant::now(),
                             sampler: Sampler::new(app),
                             conditions,
                         });
@@ -120,18 +131,21 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
                 let _ = buddy_perf::flush();
                 let _ = buddy_perf::write("changed", &now);
                 r.conditions = now;
+                ended = true;
             }
         }
-        if r.sampler.at.elapsed() >= SAMPLE_EVERY {
+        let over = r.window.elapsed() >= WINDOW;
+        if over
+            && !ended
+            && let Err(e) = buddy_perf::flush()
+        {
+            log::warn!("couldn't write the performance log: {e}");
+        }
+        if over || ended {
+            r.window = Instant::now();
             r.sampler.sample(app);
-        }
-        if r.flushed.elapsed() >= WINDOW {
-            r.flushed = Instant::now();
-            // What the windows send goes into the window that starts now.
+            // What the windows send of the one that ended goes into the one that starts now.
             let _ = app.emit(EVENT, true);
-            if let Err(e) = buddy_perf::flush() {
-                log::warn!("couldn't write the performance log: {e}");
-            }
         }
     }
 }
@@ -198,7 +212,12 @@ pub fn saw(state: &GameState) {
         scene: scene.and_then(|s| s.as_str().map(str::to_owned)),
         panel: crate::windows::panel_open(),
     };
-    let _ = buddy_perf::context(now, LEAST_WINDOW_S);
+    if buddy_perf::context(now, LEAST_WINDOW_S).unwrap_or_default() {
+        ENDED.store(true, Ordering::Relaxed);
+        if let Some(logger) = LOGGER.get() {
+            logger.unpark();
+        }
+    }
     let epoch = state.epoch.generation;
     if EPOCH.swap(epoch, Ordering::Relaxed) != epoch {
         // A new match is only told from the old a while into it.
@@ -254,7 +273,8 @@ impl News {
 // ---------------------------------------------------------------------------------------------
 // Samples
 
-/// Samples what the app's processes and threads spent since the sample before.
+/// Samples what the app's processes and threads, and the whole machine, spent since the sample
+/// before.
 struct Sampler {
     at: Instant,
     /// Cycles by process.
@@ -263,11 +283,17 @@ struct Sampler {
     threads: HashMap<u32, u64>,
     /// What each WebView2 process does.
     kinds: HashMap<u32, String>,
+    /// All the cores' busy time, and all their time.
+    machine: Option<(u64, u64)>,
+    gpus: Option<Gpus>,
+    /// Of the whole machine, and by process.
+    gpu: (Busy, HashMap<u32, Busy>),
 }
 
 impl Sampler {
     fn new(app: &AppHandle) -> Self {
         let memory = usage::memory().unwrap_or_default();
+        let gpus = Gpus::find();
         Self {
             at: Instant::now(),
             processes: process_cycles(&memory),
@@ -276,6 +302,9 @@ impl Sampler {
                 .map(|t| (t.id, t.cycles))
                 .collect(),
             kinds: webview_kinds(app).unwrap_or_default(),
+            machine: buddy_perf::machine_times(),
+            gpu: gpu_busy(gpus.as_ref(), &memory),
+            gpus,
         }
     }
 
@@ -298,6 +327,8 @@ impl Sampler {
 
         let threads = buddy_perf::threads();
         let processes = process_cycles(&memory);
+        let machine = buddy_perf::machine_times();
+        let gpu = gpu_busy(self.gpus.as_ref(), &memory);
         let s = self.at.elapsed().as_secs_f64();
         self.at = Instant::now();
         // Percent of one core.
@@ -333,6 +364,34 @@ impl Sampler {
         if let Some(app) = cpu.get("app") {
             by_thread.insert("ended".into(), (app - listed).max(0.0));
         }
+        // Percent of all the cores.
+        let machine_pct = self.machine.zip(machine).map(|(before, now)| {
+            let of = now.1.saturating_sub(before.1).max(1);
+            now.0.saturating_sub(before.0) as f64 / of as f64 * 100.0
+        });
+        // Percent of one engine.
+        let engines = |before: Option<&Busy>, now: &Busy| -> BTreeMap<String, f64> {
+            now.iter()
+                .map(|(engine, &busy)| {
+                    let before = before.and_then(|b| b.get(engine)).copied();
+                    // Fewer than before: another process with an old id.
+                    let spent = before.map_or(busy, |b| busy.checked_sub(b).unwrap_or(busy));
+                    (engine.clone(), spent as f64 / (s * 1e7) * 100.0)
+                })
+                .collect()
+        };
+        let mut gpu_app: BTreeMap<String, f64> = BTreeMap::new();
+        let mut gpu_windows: BTreeMap<String, f64> = BTreeMap::new();
+        for (pid, busy) in &gpu.1 {
+            let to = if *pid == own {
+                &mut gpu_app
+            } else {
+                &mut gpu_windows
+            };
+            for (engine, spent) in engines(self.gpu.1.get(pid), busy) {
+                *to.entry(engine).or_default() += spent;
+            }
+        }
         let rounded = |of: BTreeMap<String, f64>| -> BTreeMap<String, f64> {
             of.into_iter()
                 .map(|(name, v)| (name, round(v)))
@@ -347,9 +406,17 @@ impl Sampler {
                 "processes": rounded(cpu),
                 "threads": rounded(by_thread),
                 "memory_mb": rounded(mb),
+                "machine_pct": machine_pct.map(round),
+                "gpu": self.gpus.is_some().then(|| json!({
+                    "machine": rounded(engines(Some(&self.gpu.0), &gpu.0)),
+                    "app": rounded(gpu_app),
+                    "webview": rounded(gpu_windows),
+                })),
             }),
         );
         self.processes = processes;
+        self.machine = machine;
+        self.gpu = gpu;
         self.threads = threads.into_iter().map(|t| (t.id, t.cycles)).collect();
     }
 }
@@ -358,6 +425,15 @@ impl Sampler {
 fn process_cycles(memory: &HashMap<u32, u64>) -> HashMap<u32, u64> {
     let cycles = |&pid| Some((pid, buddy_perf::process_cycles(pid)?));
     memory.keys().filter_map(cycles).collect()
+}
+
+/// What the GPUs have been busy with: everything, and each of these processes.
+fn gpu_busy(gpus: Option<&Gpus>, memory: &HashMap<u32, u64>) -> (Busy, HashMap<u32, Busy>) {
+    let Some(gpus) = gpus else {
+        return Default::default();
+    };
+    let of = |&pid| Some((pid, gpus.process(pid)?));
+    (gpus.all(), memory.keys().filter_map(of).collect())
 }
 
 /// What `id` spent since the last sample: everything, when it's new.

@@ -16,12 +16,14 @@
 //!   which of several (a region, a capture).
 //! - `slow`: that span's slowest call of the window, when it stood out.
 //! - `count`: how often something counted happened in the window.
-//! - Whatever else the app [`write`]s: `cpu` samples, the starts of matches.
+//! - Whatever else the app [`write`]s: `cpu` samples, one at the end of each window; the starts of
+//!   matches.
 //!
 //! CPU time is a thread's own: what a span has another thread do (Windows' OCR, on the system's
 //! pool) shows in its clock time and in the `cpu` samples of the threads ([`threads`]).
 
 mod cpu;
+mod gpu;
 mod log;
 mod spread;
 mod stats;
@@ -33,7 +35,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-pub use cpu::{ThreadCpu, cycles_per_ms, process_cycles, threads};
+pub use cpu::{ThreadCpu, cycles_per_ms, machine_times, process_cycles, threads};
+pub use gpu::{Busy, Gpus};
 pub use log::{Context, context, flush, start, stop, write};
 use stats::{Call, Key, Stats};
 

@@ -34,6 +34,8 @@ const VIEWS: Record<string, () => Promise<{ default: Component }>> = {
 const load = VIEWS[view ?? ''];
 if (load) {
   void load().then((m) => mount(m.default, true));
+  if (import.meta.env.DEV && HAS_BACKEND && view === 'panel')
+    void import('./panel/shots').then((m) => m.tellChanges());
 } else if (import.meta.env.DEV) {
   // A plain browser (`bun run vite`): the planner with a mock backend.
   void import('./planner/MockHarness.vue').then((m) => mount(m.default));

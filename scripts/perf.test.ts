@@ -84,12 +84,57 @@ test('steps add up over the windows, and percentiles are of every call', () => {
 });
 
 test('a scene counts only its own windows', () => {
-  const r = summarize(log, 'fight');
+  const r = summarize(log, { scene: 'fight' });
   expect(r).toMatchObject({ s: 10, core: 10 });
   expect(r.steps).toHaveLength(1);
   expect(r.steps[0].n).toBe(90);
   expect(r.slow).toHaveLength(1);
-  expect(summarize(log, 'home').slow).toHaveLength(0);
+  expect(summarize(log, { scene: 'home' }).slow).toHaveLength(0);
+});
+
+test('a sample is shared out over the windows it is of', () => {
+  const r = summarize([
+    ...log.slice(0, 3),
+    // From 8 to 13: two seconds in the first window and three in the next.
+    { ...cpu(13, 20), s: 5 } as Line,
+    { k: 'window', t: 20, s: 10, scene: 'fight', panel: true },
+  ]);
+  expect(r.scenes).toEqual([
+    { scene: 'home', panel: false, s: 10, core: 25 },
+    { scene: 'fight', panel: true, s: 10, core: 20 },
+  ]);
+  expect(r.main).toMatchObject({ core_home_pct: 25, core_fight_pct: null, core_panel_pct: 20 });
+});
+
+test('the panel open is told from it closed, and its page reports a window late', () => {
+  const lines: Line[] = [
+    ...log.slice(0, 3),
+    { k: 'window', t: 20, s: 10, scene: 'home', panel: true },
+    { k: 'window', t: 30, s: 10, scene: 'home', panel: false },
+    sum(30, 'ui.render', { tag: 'panel CompsTab patch', ...timed }),
+    sum(30, 'shop'),
+  ];
+  const names = (panel: string) => summarize(lines, { panel }).steps.map((s) => s.name);
+  expect(names('open')).toEqual(['ui.render:panel CompsTab patch']);
+  expect(names('closed')).toEqual(['shop']);
+});
+
+test("the machine's load is told from the app's own, and the GPU's from everyone's", () => {
+  const busy = {
+    machine_pct: 30,
+    gpu: { machine: { '3d': 90, copy: 5 }, app: { '3d': 1, copy: 4 }, webview: { '3d': 0.5 } },
+  };
+  const r = summarize([
+    { k: 'session', cores: 10 },
+    { ...cpu(4, 50), ...busy } as Line,
+    // One from before they were sampled counts for neither.
+    cpu(8, 50),
+    log[2],
+  ]);
+  expect(r.main).toMatchObject({ others_pct: 25, gpu_pct: 1.5, gpu_all_pct: 90 });
+  expect(r.gpu.map((g) => g.engine)).toEqual(['copy', '3d']);
+  expect(render(r, 5)).toMatch(/copy +4\.00 +0\.00 +5\.00/);
+  expect(summarize(log).main).toMatchObject({ others_pct: null, gpu_pct: null });
 });
 
 test('the main numbers come of the steps they are of', () => {
@@ -190,7 +235,7 @@ test('a log is told apart by its matches, from when each began', () => {
 test('a log cut short still reads, and renders against another', () => {
   const text = log.map((l) => JSON.stringify(l)).join('\n') + '\n{"k":"sum","t":3';
   const r = summarize(parse(text));
-  const shown = render(r, 40, summarize(log, 'home'));
+  const shown = render(r, 40, summarize(log, { scene: 'home' }));
   expect(shown).toContain('frame 3440x1440');
   expect(shown).toMatch(/lane\.read:board +lane:board +5\.0 +0\.50 +0\.50 +1\.00 +2\.000/);
   expect(shown).toMatch(/ocr +12\.0 +40\.0 +3\.0 +40x20 +buddy-lane-gold/);

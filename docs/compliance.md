@@ -10,7 +10,7 @@ TFT Buddy isn't registered with Riot yet.
 - **No game files.** It doesn't read or change anything in the game's folder.
 - **No input.** It never sends the game a key or a click, and never acts for the player.
 
-Dev builds open the app's own processes to show their CPU and memory use, and no others.
+Dev builds open the app's own processes to show their CPU, GPU and memory use, and no others. For all programs together they ask the system how busy the processor and the graphics card are, which opens nothing.
 
 ## What it reads
 

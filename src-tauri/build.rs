@@ -32,6 +32,7 @@ fn main() {
         "strip_resize",
         "collab_badge",
         "collab_card",
+        "panel_changed",
         "perf_ui",
         "update_check",
         "update_install",

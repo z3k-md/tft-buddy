@@ -1,6 +1,8 @@
-//! Dev builds screenshot the planner panel about once a second while it's open, so a change to the
-//! UI can be discussed against what was just on it. A capture holds up the panel's mouse input for
-//! about 90 ms, so each one waits until the player's hands are still ([`QUIET`]): never mid-drag.
+//! Dev builds screenshot the planner panel while it's open, about once a second as long as it
+//! changes, so a change to the UI can be discussed against what was just on it. The page says when it
+//! may look different (src/panel/shots.ts): one that stands still costs nothing. A capture holds up
+//! the panel's mouse input for about 90 ms, so each one waits until the player's hands are still
+//! ([`QUIET`]): never mid-drag.
 //! The panel's own page is captured (WebView2's CapturePreview, or WKWebView's snapshot on a Mac):
 //! never the game or another window.
 //! A frame the same as the last one is skipped, and only the newest [`KEEP`] stay, as
@@ -8,6 +10,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::AppHandle;
@@ -27,7 +30,16 @@ const QUIET: Duration = Duration::from_millis(400);
 /// How often a screenshot that is due checks for that.
 const QUIET_POLL: Duration = Duration::from_millis(50);
 
-/// Screenshots the panel every [`EVERY`] while it's open, for the life of the app.
+/// The panel may look different since the last screenshot.
+static CHANGED: AtomicBool = AtomicBool::new(true);
+
+/// From the panel's page, in dev builds.
+#[tauri::command]
+pub fn panel_changed() {
+    CHANGED.store(true, Ordering::Relaxed);
+}
+
+/// Screenshots the panel, [`EVERY`] at most, while it's open and changes, for the life of the app.
 pub fn start(app: AppHandle, cache_dir: &Path) {
     if !ENABLED {
         return;
@@ -43,6 +55,11 @@ pub fn start(app: AppHandle, cache_dir: &Path) {
                 std::thread::sleep(QUIET_POLL);
             }
             if !crate::windows::panel_open() {
+                CHANGED.store(true, Ordering::Relaxed);
+                continue;
+            }
+            // Before the screenshot: what changes during it is for the next.
+            if !CHANGED.swap(false, Ordering::Relaxed) {
                 continue;
             }
             let _span = buddy_perf::span("panel_shot");
