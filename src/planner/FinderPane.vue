@@ -49,8 +49,8 @@
   const { overview, pack } = props.stats;
 
   const LABELS: Record<FinderTab, string> = {
-    comps: 'Comps',
     champions: 'Champions',
+    comps: 'Comps',
     items: 'Items',
     traits: 'Traits',
   };

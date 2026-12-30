@@ -11,7 +11,7 @@ import type { Explored, LevelCell, Levels, OverviewPack, StatsComp, Term } from 
 import { joinTerms, letGo, stepTo, toggleTerm, unitsOf, unitTerm } from './terms';
 import { TermSearch, type Reading, type TermHit } from './termSearch';
 
-export const FINDER_TABS = ['comps', 'champions', 'items', 'traits'] as const;
+export const FINDER_TABS = ['champions', 'comps', 'items', 'traits'] as const;
 export type FinderTab = (typeof FINDER_TABS)[number];
 
 export interface FinderOptions {
@@ -49,7 +49,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   const search = computed(
     () => index.value && new TermSearch(index.value, playedUnits(pack.value?.comps ?? []))
   );
-  const tab = ref<FinderTab>('comps');
+  const tab = ref<FinderTab>(FINDER_TABS[0]);
   const terms = shallowRef<Term[]>([]);
   /** The final levels picked: they stay while the terms change. */
   const levels = shallowRef<Levels | null>(null);

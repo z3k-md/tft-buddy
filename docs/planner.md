@@ -17,7 +17,7 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 ## Search
 
-One box searches for everything, and four tabs under it show what's known of it: **Comps**, **Champions**, **Items** and **Traits**. The tabs answer while you type.
+One box searches for everything, and four tabs under it show what's known of it: **Champions**, which is up first, **Comps**, **Items** and **Traits**. The tabs answer while you type.
 
 - Names, parts of names, nicknames (`tf`, `ie`) and initials, with a typo or two forgiven. `@` finds emblems alone.
 - One line can hold several things (`kayle ie`), a star (`kayle 3`) and a trait at a count (`6 slayer`).
