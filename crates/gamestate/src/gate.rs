@@ -68,8 +68,6 @@ pub struct Cues {
     pub banner: bool,
     /// The round bar is on screen, undimmed.
     pub bar: bool,
-    /// A panel lies over the board.
-    pub panel: bool,
 }
 
 /// What a frame shows.
@@ -175,7 +173,15 @@ pub struct Gate {
 
 impl Gate {
     /// What to make of a frame captured at `t_ms`. `round` is the last one read off the bar.
-    pub fn judge(&mut self, cues: &Cues, round: Option<Stage>, t_ms: u64) -> Verdict {
+    /// `covered` says whether a panel lies over the board ([`covered`]): it's only asked when that
+    /// decides something.
+    pub fn judge(
+        &mut self,
+        cues: &Cues,
+        round: Option<Stage>,
+        t_ms: u64,
+        covered: impl FnOnce() -> bool,
+    ) -> Verdict {
         let mut scene = cues.scene(round);
         if scene == Scene::Fight {
             self.fight_ms = Some(t_ms);
@@ -195,7 +201,7 @@ impl Gate {
         let since = *self.home_since.get_or_insert(t_ms);
         Verdict {
             scene,
-            board: t_ms.saturating_sub(since) >= SETTLE_MS && !cues.panel,
+            board: t_ms.saturating_sub(since) >= SETTLE_MS && !covered(),
             hud: true,
         }
     }
@@ -225,7 +231,7 @@ pub fn look<'a>(frame: impl Into<Frame<'a>>, screen: &Screen) -> Cues {
     let round_x = round_x(frame, screen);
     let bar = round_x.is_some() || label_lit(frame, screen);
     drop(round);
-    let _span = buddy_perf::span("gate.covers");
+    let _span = buddy_perf::span("gate.banner");
     Cues {
         rows: rows.len(),
         badges,
@@ -234,8 +240,13 @@ pub fn look<'a>(frame: impl Into<Frame<'a>>, screen: &Screen) -> Cues {
         round_x,
         bar,
         banner: banner(frame, screen),
-        panel: panel::covers_in(frame, BOARD.px(screen), u),
     }
+}
+
+/// Whether a panel lies over the board.
+pub fn covered<'a>(frame: impl Into<Frame<'a>>, screen: &Screen) -> bool {
+    let _span = buddy_perf::span("gate.covers");
+    panel::covers_in(frame.into(), BOARD.px(screen), screen.scale)
 }
 
 /// The badge whose sign is around a point, if there is one: it lies on a dark tab.
@@ -412,16 +423,12 @@ mod tests {
     #[test]
     fn the_board_opens_once_the_players_own_has_settled() {
         let mut gate = Gate::default();
-        let mut at = |c: &Cues, t| gate.judge(c, Some(HOME), t);
-        assert!(!at(&planning(), 1_000).board);
-        assert!(at(&planning(), 1_000 + SETTLE_MS).board);
-        let covered = Cues {
-            panel: true,
-            ..planning()
-        };
-        let v = at(&covered, 2_000);
+        let v = gate.judge(&planning(), Some(HOME), 1_000, || panic!("not settled"));
+        assert!(!v.board);
+        let v = gate.judge(&planning(), Some(HOME), 1_000 + SETTLE_MS, || true);
         assert!(!v.board && v.hud, "a panel closes only the board");
-        assert!(at(&planning(), 2_100).board, "and it opens right after");
+        let mut at = |c: &Cues, t| gate.judge(c, Some(HOME), t, || false);
+        assert!(at(&planning(), 2_000).board, "and it opens right after");
         let away = Cues {
             watching: true,
             ..planning()
@@ -434,13 +441,14 @@ mod tests {
     #[test]
     fn a_fight_outlasts_its_badges() {
         let mut gate = Gate::default();
-        gate.judge(&fighting(), Some(HOME), 1_000);
-        let dark = gate.judge(&planning(), Some(HOME), 3_900);
+        let unasked = || panic!("a fight's board is closed, covered or not");
+        gate.judge(&fighting(), Some(HOME), 1_000, unasked);
+        let dark = gate.judge(&planning(), Some(HOME), 3_900, unasked);
         assert_eq!(
             (dark.scene, dark.board, dark.hud),
             (Scene::Fight, false, true)
         );
-        let over = gate.judge(&planning(), Some(HOME), 1_000 + FIGHT_LINGERS_MS);
+        let over = gate.judge(&planning(), Some(HOME), 1_000 + FIGHT_LINGERS_MS, || false);
         assert_eq!(over.scene, Scene::Home);
     }
 
@@ -448,8 +456,8 @@ mod tests {
     fn what_each_scene_lets_through() {
         let open = |c: &Cues| {
             let mut gate = Gate::default();
-            gate.judge(c, Some(HOME), 0);
-            let v = gate.judge(c, Some(HOME), 10_000);
+            gate.judge(c, Some(HOME), 0, || false);
+            let v = gate.judge(c, Some(HOME), 10_000, || false);
             Region::ALL
                 .into_iter()
                 .filter(|&r| v.opens(r))

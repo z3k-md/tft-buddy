@@ -72,7 +72,9 @@ impl Ingress {
         let screen = Screen::new(frame.width(), frame.height());
         let verdict = {
             let _span = buddy_perf::span("gate");
-            self.gate.judge(&gate::look(frame, &screen), round, t_ms)
+            let cues = gate::look(frame, &screen);
+            let covered = || gate::covered(frame, &screen);
+            self.gate.judge(&cues, round, t_ms, covered)
         };
         self.verdict = verdict;
         let whole = self.whole(t_ms);
