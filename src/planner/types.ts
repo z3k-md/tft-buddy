@@ -288,7 +288,8 @@ export interface PlanState {
   /** A storage problem to show, e.g. a restored backup. */
   error: string | null;
   can_undo: boolean;
-  team_code: TeamCodeExport;
+  /** Each open plan's code, or why it has none, in the order of `tabs`. */
+  team_codes: TeamCodeExport[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -317,8 +318,8 @@ export type PlanEdit =
   | { kind: 'new'; name: string | null }
   /** Copies the active plan to a new plan, which becomes active. */
   | { kind: 'save_as'; name: string }
-  /** Copies the active board into a new unsaved plan, which becomes active. */
-  | { kind: 'duplicate' }
+  /** Copies a plan's board into a new unsaved plan, which becomes active. */
+  | { kind: 'duplicate'; plan_id: string }
   | { kind: 'load'; plan_id: string }
   | { kind: 'rename'; plan_id: string; name: string }
   | { kind: 'delete'; plan_id: string }

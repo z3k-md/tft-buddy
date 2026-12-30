@@ -1,14 +1,14 @@
 <script setup lang="ts">
-  // The boards open in tabs, each with its flag, its name and its ×. The one that's up has a ▾ too,
-  // for what's done with the board as a whole (BoardMenu.vue). The flag keeps the board's colour and is filled while the shop marks the board; a click lights
-  // it or puts it out. Tabs share the row evenly down to a least width, then scroll. A comp tried on
-  // the board has a tab of its own meanwhile.
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  // The boards open in tabs, each with its flag, its name and its ×. A right-click on any of them, or
+  // the ▾ on the one that's up, opens what's done with that board as a whole (BoardMenu.vue). The
+  // flag keeps the board's colour and is filled while the shop marks the board; a click lights it or
+  // puts it out. Tabs share the row evenly down to a least width, then scroll. A comp tried on the
+  // board has a tab of its own meanwhile.
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
   import NameField from './NameField.vue';
   import { renamed } from './plans';
-  import type { PlanView } from './planView';
   import { MAX_TABS } from './types';
   import type { PlanActions } from './usePlanActions';
   import { clientRect, cssZoom } from './zoom';
@@ -16,8 +16,6 @@
 
   const props = defineProps<{
     boards: OpenBoard[];
-    /** The board that's up. */
-    plan: PlanView;
     /** The comp tried on the board, by name. */
     trying: string | null;
     actions: PlanActions;
@@ -78,17 +76,22 @@
   // ---- The menu -------------------------------------------------------------------------------
 
   const strip = ref<HTMLElement | null>(null);
-  /** The ▾ the menu hangs from, and how far along the strip its tab starts; null while closed. The
-   * menu is outside the tabs, which clip what they scroll. */
-  const menu = ref<{ from: Element; left: number } | null>(null);
-  function toggleMenu(e: MouseEvent) {
-    const from = e.currentTarget as Element;
-    const tab = from.closest('.tab');
-    if (menu.value || !strip.value || !tab) return void (menu.value = null);
+  /** The board whose menu is open, its ▾ if it has one, and how far along the strip its tab starts.
+   * The menu is outside the tabs, which clip what they scroll. */
+  const menu = shallowRef<{ id: string; toggle: Element | null; left: number } | null>(null);
+  const asked = computed(() => props.boards.find((b) => b.plan_id === menu.value?.id));
+  function openMenu(b: OpenBoard, e: MouseEvent) {
+    const tab = (e.currentTarget as Element).closest('.tab');
+    if (!strip.value || !tab) return;
     const along = clientRect(tab).left - clientRect(strip.value).left;
-    menu.value = { from, left: Math.max(0, along / cssZoom(strip.value)) };
+    const left = Math.max(0, along / cssZoom(strip.value));
+    menu.value = { id: b.plan_id, toggle: tab.querySelector('.more'), left };
   }
-  watch([() => props.plan.id, () => props.trying, naming], () => (menu.value = null));
+  function toggleMenu(b: OpenBoard, e: MouseEvent) {
+    if (menu.value) menu.value = null;
+    else openMenu(b, e);
+  }
+  watch(naming, () => (menu.value = null));
 
   // ---- Scrolling ------------------------------------------------------------------------------
 
@@ -138,9 +141,10 @@
         v-for="b in boards"
         :key="b.plan_id"
         class="tab"
-        :class="{ on: up(b) }"
+        :class="{ on: up(b), asked: b === asked }"
         :style="{ '--flag': `var(--flag-${b.color})` }"
         @auxclick.middle="close(b)"
+        @contextmenu.prevent="openMenu(b, $event)"
       >
         <button
           class="flag"
@@ -158,6 +162,7 @@
           class="field"
           aria-label="Board name"
           :name="b.name"
+          @contextmenu.stop
           @end="(typed, entered) => rename(b, typed, entered)"
         />
         <template v-else>
@@ -174,12 +179,12 @@
           <button
             v-if="up(b)"
             class="more"
-            :class="{ on: menu }"
+            :class="{ on: b === asked }"
             aria-haspopup="menu"
-            :aria-expanded="!!menu"
+            :aria-expanded="b === asked"
             title="Save, duplicate, copy team code"
             aria-label="Board menu"
-            @click="toggleMenu"
+            @click="toggleMenu(b, $event)"
           >
             <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.2 5 6.8l3.5-3.6" /></svg>
           </button>
@@ -212,13 +217,14 @@
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
     </button>
     <BoardMenu
-      v-if="menu"
-      :style="{ left: `${menu.left}px` }"
-      :plan="plan"
+      v-if="menu && asked"
+      :key="asked.plan_id"
+      :board="asked"
       :open="boards.length"
       :actions="actions"
-      :from="menu.from"
-      @name="naming = plan.id"
+      :left="menu.left"
+      :toggle="menu.toggle"
+      @name="naming = asked.plan_id"
       @close="menu = null"
     />
   </div>
@@ -283,7 +289,8 @@
     color: var(--muted);
   }
 
-  .tab:hover {
+  .tab:hover,
+  .tab.asked {
     background: var(--hover);
     color: var(--text);
   }

@@ -305,6 +305,9 @@ impl PlanStore {
     /// Everything the UI renders. Cheap: a clone of the active plan and the summaries.
     pub fn state(&self) -> PlanState {
         let active = self.active();
+        // Every tab's plan is in the list.
+        let tabs = self.tabs.list().iter();
+        let open = tabs.filter_map(|t| self.plans.iter().find(|p| p.id == t.plan_id));
         PlanState {
             revision: self.revision,
             active: active.clone(),
@@ -313,7 +316,7 @@ impl PlanStore {
             dirty: self.dirty,
             error: self.write_error.clone().or_else(|| self.load_error.clone()),
             can_undo: self.can_undo(),
-            team_code: team_code::export(&self.catalog, active),
+            team_codes: open.map(|p| team_code::export(&self.catalog, p)).collect(),
         }
     }
 
@@ -577,13 +580,14 @@ impl PlanStore {
                 self.open_new(plan)?;
                 Ok(None)
             }
-            PlanEdit::Duplicate => {
+            PlanEdit::Duplicate { plan_id } => {
+                let plan = self.plans[self.find(&plan_id)?].clone();
                 let copy = Plan {
                     id: self.new_id(now_ms),
-                    name: copy_name(&self.active().name),
+                    name: copy_name(&plan.name),
                     saved: false,
                     updated_ms: now_ms,
-                    ..self.active().clone()
+                    ..plan
                 };
                 self.open_new(copy)?;
                 Ok(None)

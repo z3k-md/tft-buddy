@@ -67,7 +67,7 @@ One box searches for everything, and four tabs under it show what's known of it:
 - `×` or a middle click closes a tab. A saved plan stays under Comps; one that isn't is gone, so its `×` asks for a second click.
 - Each tab keeps its own undo.
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
-- The `▾` on the tab that's up saves or renames its board, duplicates it, or copies its team code.
+- A right-click on a tab, or the `▾` on the one that's up, saves or renames its board, duplicates it, or copies its team code.
 - `Ctrl+Shift+S` saves a copy.
 - Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others last until the match is over.
 - Each match starts on one empty board, the other tabs closed. A comp built in the queue is kept for it.

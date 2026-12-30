@@ -60,7 +60,7 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   () => ({ kind: 'save_as', name: 'Copy' }),
   () => ({ kind: 'new', name: 'Fresh' }),
   (s) => ({ kind: 'load', plan_id: s.saved[0].id }),
-  () => ({ kind: 'duplicate' }),
+  (s) => ({ kind: 'duplicate', plan_id: s.active.id }),
   (s) => ({ kind: 'light', plan_id: s.saved[0].id, on: true }),
   (s) => ({ kind: 'close', plan_id: s.active.id }),
   (s) => ({ kind: 'rename', plan_id: s.saved[1].id, name: 'Renamed' }),

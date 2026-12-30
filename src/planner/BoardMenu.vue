@@ -1,19 +1,22 @@
 <script setup lang="ts">
-  // What's done with a board as a whole, under the ▾ on its tab: save it, copy it to a tab of its
-  // own, copy its team code. A pick, a click elsewhere or a key closes it, and Esc does only that.
+  // What's done with a board as a whole, under its tab: save it, copy it to a tab of its own, copy
+  // its team code. The board needn't be the one that's up. A pick, a click elsewhere or a key closes
+  // it, and Esc does only that.
   import { onBeforeUnmount, onMounted } from 'vue';
+  import type { OpenBoard } from './boardTabs';
   import Glyph from './Glyph.vue';
-  import type { PlanView } from './planView';
   import { MAX_TABS } from './types';
   import type { PlanActions } from './usePlanActions';
 
   const props = defineProps<{
-    plan: PlanView;
+    board: OpenBoard;
     /** How many boards are open. */
     open: number;
     actions: PlanActions;
-    /** The ▾ it hangs from, whose own click closes it. */
-    from: Element | null;
+    /** How far along the tabs' strip it hangs. */
+    left: number;
+    /** The board's ▾, whose own click closes the menu; null when the tab has none. */
+    toggle: Element | null;
   }>();
   const emit = defineEmits<{
     /** The board is to be named, which saves it. */
@@ -24,7 +27,7 @@
 
   function press(e: PointerEvent) {
     const at = e.target as Element;
-    if (!at.closest('.board-menu') && !props.from?.contains(at)) emit('close');
+    if (!at.closest('.board-menu') && !props.toggle?.contains(at)) emit('close');
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -44,23 +47,30 @@
 </script>
 
 <template>
-  <div class="board-menu" role="menu" aria-label="Board" @click="emit('close')">
-    <button role="menuitem" class="star" :class="{ saved: plan.saved }" @click="emit('name')">
-      <Glyph name="star" />{{ plan.saved ? 'Rename' : 'Save' }}
+  <div
+    class="board-menu"
+    role="menu"
+    :aria-label="board.name"
+    :style="{ '--left': `${left}px` }"
+    @click="emit('close')"
+    @contextmenu.prevent
+  >
+    <button role="menuitem" class="star" :class="{ saved: board.saved }" @click="emit('name')">
+      <Glyph name="star" />{{ board.saved ? 'Rename' : 'Save' }}
     </button>
     <button
       role="menuitem"
-      :disabled="!plan.units.length || open >= MAX_TABS"
+      :disabled="board.empty || open >= MAX_TABS"
       :title="open >= MAX_TABS ? 'Close a board to duplicate this one' : undefined"
-      @click="edit({ kind: 'duplicate' })"
+      @click="edit({ kind: 'duplicate', plan_id: board.plan_id })"
     >
       <Glyph name="duplicate" />Duplicate
     </button>
     <button
       role="menuitem"
-      :class="{ off: !plan.hasCode }"
+      :class="{ off: board.code.kind !== 'ok' }"
       title="Paste it in the game's planner"
-      @click="copyCode"
+      @click="copyCode(board.code)"
     >
       <Glyph name="copy" />Copy team code
     </button>
@@ -69,10 +79,13 @@
 
 <style scoped>
   .board-menu {
+    --width: 176px;
     position: absolute;
     top: 100%;
+    /* Under its tab, but inside the panel: it may stand a little past the strip's end. */
+    left: min(var(--left), 100% + 12px - var(--width));
     z-index: 20;
-    width: 176px;
+    width: var(--width);
     padding: 4px;
     border: 1px solid var(--gold-line);
     background: #121924;

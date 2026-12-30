@@ -225,7 +225,7 @@ fn every_edit_appears() {
             PlanEdit::Delete { .. } => "delete",
             PlanEdit::Import { .. } => "import",
             PlanEdit::AddComp { .. } => "add_comp",
-            PlanEdit::Duplicate => "duplicate",
+            PlanEdit::Duplicate { .. } => "duplicate",
             PlanEdit::Close { .. } => "close",
             PlanEdit::Light { .. } => "light",
         })

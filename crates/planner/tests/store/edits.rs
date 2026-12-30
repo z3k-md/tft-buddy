@@ -13,7 +13,7 @@ fn a_first_start_has_one_empty_plan_on_disk() {
     assert!(st.active.units.is_empty());
     assert!(!st.dirty && st.error.is_none() && !st.can_undo);
     assert_eq!(
-        st.team_code,
+        *active_code(&st),
         TeamCodeExport::Refused {
             reason: ExportRefusal::Empty,
             missing: vec![]

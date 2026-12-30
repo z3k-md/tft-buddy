@@ -7,8 +7,8 @@
 //!   It refuses a code for another set ([`crate::EditErrorCode::OtherSet`]) or with no unit the
 //!   catalog knows; otherwise it makes a plan of the known units in slot order (each once,
 //!   auto-placed) and reports the rest in an [`ImportReport`].
-//! - **Export** is [`crate::PlanState::team_code`]: the active plan's code, or why it has none,
-//!   recomputed with every state so the "Copy code" button never waits.
+//! - **Export** is [`crate::PlanState::team_codes`]: each open plan's code, or why it has none,
+//!   recomputed with every state so "Copy team code" never waits.
 
 use serde::{Deserialize, Serialize};
 
@@ -218,7 +218,7 @@ pub fn export_units<'a>(
     }
 }
 
-/// [`PlanState::team_code`](crate::PlanState::team_code) for a plan.
+/// A plan's entry in [`PlanState::team_codes`](crate::PlanState::team_codes).
 pub fn export(catalog: &Catalog, plan: &Plan) -> TeamCodeExport {
     export_units(catalog, plan.units.iter().map(|u| u.unit_id.as_str()))
 }

@@ -180,10 +180,17 @@
         "dirty": true,
         "error": null,
         "can_undo": true,
-        "team_code": {
-          "kind": "ok",
-          "code": "024093fd4294333f74044173f33f0000TFTSet19"
-        }
+        "team_codes": [
+          {
+            "kind": "refused",
+            "reason": "empty",
+            "missing": []
+          },
+          {
+            "kind": "ok",
+            "code": "024093fd4294333f74044173f33f0000TFTSet19"
+          }
+        ]
       },
       "added": 9,
       "unread": 1,

@@ -25,6 +25,10 @@ fn load(id: &str) -> PlanEdit {
     PlanEdit::Load { plan_id: id.into() }
 }
 
+fn duplicate(id: &str) -> PlanEdit {
+    PlanEdit::Duplicate { plan_id: id.into() }
+}
+
 fn close(id: &str) -> PlanEdit {
     PlanEdit::Close { plan_id: id.into() }
 }
@@ -99,7 +103,7 @@ fn a_duplicate_is_a_board_of_its_own() {
     let mut s = open(&dir);
     comp(&mut s, "A", &["DA_Jinx19"]);
     let first = ok(&mut s, bonus("DA_Frontman19", true)).active;
-    let copy = ok(&mut s, PlanEdit::Duplicate).active;
+    let copy = ok(&mut s, duplicate(&first.id)).active;
     assert_eq!(
         (&copy.units, &copy.bonus_traits),
         (&first.units, &first.bonus_traits)
@@ -107,7 +111,36 @@ fn a_duplicate_is_a_board_of_its_own() {
     let st = ok(&mut s, add("DA_Lux19"));
     assert_eq!(tabs(&st), ["A", "A copy*"]);
     assert_eq!(s.plans()[0], first);
-    assert_eq!(ok(&mut s, PlanEdit::Duplicate).active.name, "A copy");
+    assert_eq!(ok(&mut s, duplicate(&copy.id)).active.name, "A copy");
+
+    // One that isn't up is copied as well, and the copy is up.
+    let again = ok(&mut s, duplicate(&first.id)).active;
+    assert_eq!(again.units, first.units);
+    assert_eq!(tabs(&s.state()), ["A", "A copy", "A copy", "A copy*"]);
+    assert_eq!(
+        refused(&mut s, duplicate("pl_gone")),
+        EditErrorCode::UnknownPlan
+    );
+}
+
+#[test]
+fn every_tab_has_its_own_team_code() {
+    let dir = TempDir::new("tabs-codes");
+    let mut s = open(&dir);
+    let ids = ["DA_Jinx19", "DA_Lux19", "DA_Ashe19"];
+    let plans = ids.map(|id| comp(&mut s, id, &[id]));
+    let c = set19();
+    let st = ok(&mut s, load(&plans[1]));
+    assert_eq!(
+        st.team_codes,
+        ids.map(|id| team_code::export_units(&c, [id].into_iter()))
+    );
+    let st = ok(&mut s, close(&plans[0]));
+    assert_eq!(st.team_codes.len(), st.tabs.len());
+    assert_eq!(
+        st.team_codes[0],
+        team_code::export_units(&c, ["DA_Lux19"].into_iter())
+    );
 }
 
 #[test]
@@ -169,7 +202,7 @@ fn a_sixth_tab_is_refused_whatever_would_open_it() {
     let before = s.state();
     let openers = [
         PlanEdit::New { name: None },
-        PlanEdit::Duplicate,
+        duplicate(&last),
         PlanEdit::SaveAs {
             name: "Copy".into(),
         },

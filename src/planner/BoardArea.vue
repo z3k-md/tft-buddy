@@ -130,7 +130,6 @@
     <BoardTabs
       v-model:naming="naming"
       :boards="boards"
-      :plan="plan"
       :trying="comp?.name ?? null"
       :actions="actions"
       @back="close"

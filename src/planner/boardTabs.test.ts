@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import states from '../../crates/planner/tests/fixtures/plan_states.json';
 import { openBoards, tabBeside } from './boardTabs';
-import type { PlanState, PlanSummary, Tab } from './types';
+import type { PlanState, PlanSummary, Tab, TeamCodeExport } from './types';
 
 const board = (id: string, saved: boolean, unit_ids: string[]): PlanSummary => ({
   ...(states[0].value.saved[0] as PlanSummary),
@@ -12,6 +12,7 @@ const board = (id: string, saved: boolean, unit_ids: string[]): PlanSummary => (
   unit_ids,
 });
 const tab = (plan_id: string, color: Tab['color'], lit: boolean): Tab => ({ plan_id, color, lit });
+const code = (code: string): TeamCodeExport => ({ kind: 'ok', code });
 const base = states[0].value as unknown as PlanState;
 const state: PlanState = {
   ...base,
@@ -23,6 +24,7 @@ const state: PlanState = {
     board('closed', true, ['DA_Jinx19']),
   ],
   tabs: [tab('b', 'green', true), tab('a', 'red', false), tab('c', 'blue', true)],
+  team_codes: [code('B'), code('A'), { kind: 'refused', reason: 'empty', missing: [] }],
 };
 
 test('the open boards come in tab order, and only an unsaved one with champions is lost', () => {
@@ -30,6 +32,16 @@ test('the open boards come in tab order, and only an unsaved one with champions 
     ['B', false, true, true],
     ['A', false, false, false],
     ['C', true, true, false],
+  ]);
+});
+
+test('each has its own team code, and says when it has no champions', () => {
+  expect(
+    openBoards(state).map((b) => [b.name, b.empty, b.code.kind === 'ok' && b.code.code])
+  ).toEqual([
+    ['B', false, 'B'],
+    ['A', false, 'A'],
+    ['C', true, false],
   ]);
 });
 

@@ -57,6 +57,12 @@ fn refused(s: &mut PlanStore, edit: PlanEdit) -> EditErrorCode {
     code
 }
 
+/// The team code of the plan that's up.
+fn active_code(st: &PlanState) -> &TeamCodeExport {
+    let at = st.tabs.iter().position(|t| t.plan_id == st.active.id);
+    &st.team_codes[at.expect("the active plan has a tab")]
+}
+
 fn add(unit_id: &str) -> PlanEdit {
     PlanEdit::Add {
         unit_id: unit_id.into(),

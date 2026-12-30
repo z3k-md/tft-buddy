@@ -6,7 +6,7 @@ import type { CompBoard } from './comp';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith } from './plans';
-import type { Hex, PlanSummary } from './types';
+import type { Hex, PlanSummary, TeamCodeExport } from './types';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
@@ -120,9 +120,7 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     return true;
   }
 
-  async function copyCode() {
-    const code = state.value?.team_code;
-    if (!code) return;
+  async function copyCode(code: TeamCodeExport) {
     if (code.kind === 'refused') {
       const missing = code.missing.map((id) => index.value?.nameOf(id) ?? id);
       return toast(refusedText(code.reason, missing), 'error');

@@ -135,7 +135,7 @@ const planState = object({
   dirty: bool,
   error: nullable(str),
   can_undo: bool,
-  team_code: teamCodeExport,
+  team_codes: array(teamCodeExport),
 });
 
 const planEdit = tagged({
@@ -149,7 +149,7 @@ const planEdit = tagged({
   undo: {},
   new: { name: nullable(str) },
   save_as: { name: str },
-  duplicate: {},
+  duplicate: { plan_id: str },
   load: { plan_id: str },
   rename: { plan_id: str, name: str },
   delete: { plan_id: str },

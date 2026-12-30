@@ -180,6 +180,6 @@ pub struct PlanState {
     pub error: Option<String>,
     /// Whether [`crate::PlanEdit::Undo`] has something to undo.
     pub can_undo: bool,
-    /// The active plan as a game team code, or why it can't be one.
-    pub team_code: TeamCodeExport,
+    /// Each open plan as a game team code, or why it can't be one, in the order of `tabs`.
+    pub team_codes: Vec<TeamCodeExport>,
 }

@@ -15,7 +15,6 @@ export interface PlanView extends Plan {
   /** Its active traits, unique ones left out. */
   activeTraits: number;
   canUndo: boolean;
-  hasCode: boolean;
 }
 
 export function viewPlan(
@@ -42,6 +41,5 @@ export function viewPlan(
     teamSize: active.units.reduce((n, u) => n + index.slots(u.unit_id), 0),
     activeTraits: activeTraits(tallies),
     canUndo: state.can_undo,
-    hasCode: state.team_code.kind === 'ok',
   };
 }

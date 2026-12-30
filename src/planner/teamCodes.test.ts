@@ -47,7 +47,7 @@ async function exporting(units: string[], catalog: Catalog = set19()): Promise<T
     updated_ms: 0,
     schema: PLAN_SCHEMA,
   };
-  return (await createMockBridge({ plans: [plan], catalog }).state()).team_code;
+  return (await createMockBridge({ plans: [plan], catalog }).state()).team_codes[0];
 }
 
 describe('team codes, as Rust reads and writes them', () => {

@@ -61,10 +61,9 @@ pub enum PlanEdit {
     /// Makes a new empty plan, at the end of the list, and makes it active. Named, it's saved
     /// ([`crate::Plan::saved`]); without a name it's "New board", and isn't.
     New { name: Option<String> },
-    /// Copies the active plan's board and +1 traits into a new plan, at the end of the list, and
-    /// makes it active: another board to try things on, called "… copy". It
-    /// isn't saved.
-    Duplicate,
+    /// Copies a plan's board and +1 traits into a new plan, at the end of the list, and makes the
+    /// copy active: another board to try things on, called "… copy". It isn't saved.
+    Duplicate { plan_id: String },
     /// Saves the active plan as `name`. One that is already saved stays as it is: a copy of it,
     /// board and +1 traits, goes at the end of the list and becomes active.
     SaveAs { name: String },

@@ -48,7 +48,7 @@ fn import_makes_an_auto_placed_plan() {
         }))
     );
     assert_eq!(
-        st.team_code,
+        *active_code(&st),
         TeamCodeExport::Ok {
             code: "0243f4434383f43fb41e412400407000TFTSet19".into()
         }
@@ -130,7 +130,7 @@ fn the_state_carries_the_team_code() {
     ok(&mut s, add("DA_19_Ahri"));
     let st = ok(&mut s, add("DA_Zoe19"));
     assert_eq!(
-        st.team_code,
+        *active_code(&st),
         TeamCodeExport::Ok {
             code: "023e9445000000000000000000000000TFTSet19".into()
         }
@@ -140,7 +140,7 @@ fn the_state_carries_the_team_code() {
         ok(&mut s, add(&u.id));
     }
     assert!(matches!(
-        s.state().team_code,
+        active_code(&s.state()),
         TeamCodeExport::Refused {
             reason: ExportRefusal::TooMany,
             ..

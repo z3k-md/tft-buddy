@@ -167,7 +167,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       dirty: false,
       error: null,
       can_undo: !!undo[activeId]?.length,
-      team_code: exportCode(a),
+      team_codes: tabs.map((t) => exportCode(find(t.plan_id))),
     });
   }
 
@@ -400,8 +400,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         return null;
       }
       case 'duplicate': {
-        const name = plan.name.endsWith(' copy') ? plan.name : `${plan.name} copy`;
-        const p = { ...clone(plan), id: newId(), name, saved: false, updated_ms: Date.now() };
+        const from = find(edit.plan_id);
+        const name = from.name.endsWith(' copy') ? from.name : `${from.name} copy`;
+        const p = { ...clone(from), id: newId(), name, saved: false, updated_ms: Date.now() };
         openNew(p);
         return null;
       }

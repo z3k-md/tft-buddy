@@ -1,21 +1,27 @@
 // The boards open in tabs over the board, as BoardTabs.vue shows them.
-import type { PlanState, Tab } from './types';
+import type { PlanState, Tab, TeamCodeExport } from './types';
 
 export interface OpenBoard extends Tab {
   name: string;
   saved: boolean;
   active: boolean;
+  /** It has no champions. */
+  empty: boolean;
   /** Closing it loses champions: it has some, and isn't saved. */
   loses: boolean;
+  code: TeamCodeExport;
 }
 
 export function openBoards(state: PlanState): OpenBoard[] {
-  return state.tabs.flatMap((tab) => {
+  return state.tabs.flatMap((tab, i) => {
     const plan = state.saved.find((p) => p.id === tab.plan_id);
     if (!plan) return [];
     const { name, saved } = plan;
-    const loses = !saved && plan.unit_ids.length > 0;
-    return [{ ...tab, name, saved, active: tab.plan_id === state.active.id, loses }];
+    const active = tab.plan_id === state.active.id;
+    const empty = !plan.unit_ids.length;
+    return [
+      { ...tab, name, saved, active, empty, loses: !saved && !empty, code: state.team_codes[i] },
+    ];
   });
 }
 

@@ -261,7 +261,8 @@
     "value": {
       "expected_revision": 12,
       "edit": {
-        "kind": "duplicate"
+        "kind": "duplicate",
+        "plan_id": "pl_0002"
       }
     }
   }

@@ -36,11 +36,13 @@
       "dirty": false,
       "error": null,
       "can_undo": false,
-      "team_code": {
-        "kind": "refused",
-        "reason": "empty",
-        "missing": []
-      }
+      "team_codes": [
+        {
+          "kind": "refused",
+          "reason": "empty",
+          "missing": []
+        }
+      ]
     }
   },
   {
@@ -223,10 +225,17 @@
       "dirty": true,
       "error": null,
       "can_undo": true,
-      "team_code": {
-        "kind": "ok",
-        "code": "024093fd4294333f74044173f33f0000TFTSet19"
-      }
+      "team_codes": [
+        {
+          "kind": "refused",
+          "reason": "empty",
+          "missing": []
+        },
+        {
+          "kind": "ok",
+          "code": "024093fd4294333f74044173f33f0000TFTSet19"
+        }
+      ]
     }
   },
   {
@@ -419,11 +428,18 @@
       "dirty": false,
       "error": "plans.json was damaged; restored the last good copy",
       "can_undo": false,
-      "team_code": {
-        "kind": "refused",
-        "reason": "too_many",
-        "missing": []
-      }
+      "team_codes": [
+        {
+          "kind": "refused",
+          "reason": "empty",
+          "missing": []
+        },
+        {
+          "kind": "refused",
+          "reason": "too_many",
+          "missing": []
+        }
+      ]
     }
   }
 ]

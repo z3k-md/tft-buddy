@@ -104,7 +104,7 @@ us.
 4. Make a new plan named "Imported" and place the units by role: melee in front, ranged at
    the back.
 
-**Export** (**Copy team code** under the board tab's `▾`):
+**Export** (**Copy team code** in the board tab's menu):
 
 1. Units in plan order, each once. Hexes and emblems are dropped.
 2. More than 10 units, or a unit with no planner id: don't write a code, and say why. Never drop a

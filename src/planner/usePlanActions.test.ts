@@ -133,11 +133,11 @@ describe('usePlanActions', () => {
   test('a team code that can’t be made says why; one that can’t be copied is shown', async () => {
     const { planner, actions, said } = await setup();
     // No clipboard here.
-    await actions.copyCode();
-    const code = planner.state.value!.team_code as { code: string };
+    const code = { kind: 'ok', code: '02' } as const;
+    await actions.copyCode(code);
     expect(said).toEqual([[code.code, 'info']]);
     await actions.newPlan();
-    await actions.copyCode();
+    await actions.copyCode(planner.state.value!.team_codes.at(-1)!);
     expect(said.at(-1)).toEqual(['Add units to get a team code', 'error']);
   });
 

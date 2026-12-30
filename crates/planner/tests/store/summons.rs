@@ -71,10 +71,10 @@ fn three_rock_summons_the_infernal_idol() {
     let st = ok(&mut s, PlanEdit::Undo);
     assert_eq!(idol(&st), Some(Some(Hex { row: 0, col: 3 })));
     // It isn't in the team code.
-    let TeamCodeExport::Ok { code } = st.team_code else {
-        panic!("{:?}", st.team_code)
+    let TeamCodeExport::Ok { code } = active_code(&st) else {
+        panic!("{:?}", st.team_codes)
     };
-    assert_eq!(team_code::import(&c, &code).unwrap().added.len(), 4);
+    assert_eq!(team_code::import(&c, code).unwrap().added.len(), 4);
 }
 
 #[test]
