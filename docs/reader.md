@@ -30,7 +30,7 @@ A change the game couldn't have made (`rules.rs`) needs a second reading that ag
 
 When they disagree and the trait list can't settle it, the unit gets no name. A wrong name is worse than none.
 
-A named unit keeps its name while it stays put, through looks that show no one in particular, and while another is held over it, as long as its health bar stays where it was.
+A named unit keeps its name while it stays put, through looks that show no one in particular, and while another is held over it, as long as its health bar stays where it was. The one held over it is known by having left its own spot.
 
 A Training Dummy is known by its picture like a champion. The Tower's grows with its health, so one dummy may stand taller than any champion does, and by that it's named the Tower.
 

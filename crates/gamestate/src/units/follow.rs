@@ -8,8 +8,10 @@
 //! for a moment ([`GONE_MS`]), as one being dragged is off every spot, and then its name goes with
 //! it.
 //!
-//! While one is held over another, the picture under either bar is mostly of the one held. The other
-//! is known by its bar, which stays where it was.
+//! While one is held over another, the picture under either bar is mostly of the one held, or of the
+//! other. The other is known by its bar, which stays where it was, and the one held by having left its
+//! own spot, when no other of its stars came or went. A picture that may be of the other isn't counted
+//! as a look at the one held.
 //!
 //! The exception is a picture of no one in particular. Units light up as they land, star up or get
 //! an item, and others stand in front of them, so a named unit keeps its name through such looks
@@ -85,6 +87,43 @@ impl Pairing<'_> {
             };
             likeness.filter(|_| stays && held.gone_ms.is_none())
         });
+    }
+
+    /// Those held over one that stands still (`beneath`, by unit read), looking like no one that left:
+    /// each is the one that did, when no other of its stars came or went.
+    fn over(&mut self, beneath: &[bool]) {
+        for u in 0..self.units.len() {
+            let star = self.units[u].star;
+            if star.is_none() || self.who[u].is_some() || self.beneath_it(u, beneath).is_none() {
+                continue;
+            }
+            let came = (0..self.units.len())
+                .filter(|&c| self.who[c].is_none() && stars_agree(self.units[c].star, star));
+            let left = self.free.iter().copied();
+            let mut left = left.filter(|&h| stars_agree(self.held[h].star, star));
+            if let (1, Some(h), None) = (came.count(), left.next(), left.next()) {
+                self.take(u, h);
+            }
+        }
+    }
+
+    /// The one held that stands still under unit `u`, if `u` is over one.
+    fn beneath_it(&self, u: usize, beneath: &[bool]) -> Option<&Held> {
+        let spot = self.units[u].spot;
+        let under = (0..self.units.len()).find(|&b| beneath[b] && self.units[b].spot == spot);
+        let under = under.filter(|_| !beneath[u])?;
+        self.who[under].map(|h| &self.held[h])
+    }
+
+    /// Whether the picture of unit `u` may be of the one it's held over: unless it's like its own from
+    /// before (`alike`), or names someone else.
+    fn may_show_the_other(&self, u: usize, beneath: &[bool], alike: bool) -> bool {
+        let Some(other) = self.beneath_it(u, beneath) else {
+            return false;
+        };
+        let had_one = self.who[u].is_some_and(|h| self.held[h].sign.is_some());
+        let named = shown(&self.units[u]).and_then(Look::champion);
+        !(alike && had_one) && (named.is_none() || named == other.name())
     }
 
     /// Those that look the same, wherever they went.
@@ -199,6 +238,10 @@ impl Units {
         pairing.stayed();
         pairing.moved();
         let alike: Vec<bool> = pairing.who.iter().map(Option::is_some).collect();
+        pairing.over(&beneath);
+        let hidden: Vec<bool> = (0..units.len())
+            .map(|u| pairing.may_show_the_other(u, &beneath, alike[u]))
+            .collect();
         pairing.stayed_looking_odd();
         if pairing.lately {
             pairing.moved_looking_odd(self.buys.iter().any(|d| t_ms <= d.buy.t_ms + LANDS_MS));
@@ -255,7 +298,8 @@ impl Units {
                 return Some(h);
             }
             let odd = who.is_some() && !alike;
-            self.held[h].stands(u, &units[u], odd, t_ms, self.board_ms);
+            let look = shown(&units[u]).filter(|_| !hidden[u]);
+            self.held[h].stands(u, &units[u], look, odd, t_ms, self.board_ms);
             Some(h)
         })
         .collect()
@@ -263,11 +307,12 @@ impl Units {
 }
 
 impl Held {
-    /// It's the unit `at` this place on a board. `odd`: it doesn't look like it.
+    /// It's the unit `at` this place on a board. `odd`: the look at it isn't like it.
     fn stands(
         &mut self,
         at: usize,
         unit: &BoardUnit,
+        look: Option<&Look>,
         odd: bool,
         t_ms: u64,
         before_ms: Option<u64>,
@@ -280,7 +325,7 @@ impl Held {
         self.star = unit.star.or(self.star);
         self.gone_ms = None;
         self.there_ms = t_ms;
-        match shown(unit) {
+        match look {
             Some(look) if odd => self.odd.add(look, t_ms),
             Some(look) => self.look(look, t_ms),
             None => {}

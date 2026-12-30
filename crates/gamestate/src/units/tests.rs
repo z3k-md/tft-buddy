@@ -233,6 +233,38 @@ fn one_beneath_another_is_known_by_its_bar() {
     assert_eq!(names(&mut u, 2_200, 2_200, &[hidden]), id(LUX));
 }
 
+/// The names of Jinx, standing still, and of the unit held over her, whose picture is of her too.
+fn over_jinx(there: &[BoardUnit]) -> Vec<Option<String>> {
+    let mut u = Units::default();
+    let at = |mut unit: BoardUnit, x| {
+        unit.bar = Px {
+            x,
+            y: 200,
+            w: 116,
+            h: 9,
+        };
+        unit
+    };
+    let jinx = at(unit(HEX, 1, 0, is(JINX)), 100);
+    let before: Vec<_> = there.iter().chain([&jinx]).cloned().collect();
+    names(&mut u, 0, 500, &before);
+    let over = at(unit(HEX, 1, 0, is(JINX)), 140);
+    names(&mut u, 600, 2_000, &[jinx, over])
+}
+
+#[test]
+fn one_held_over_another_is_the_one_that_left() {
+    let jinx = || Some(JINX.to_owned());
+    let lux = unit(BENCH, 1, 3, is(LUX));
+    let named = over_jinx(std::slice::from_ref(&lux));
+    assert_eq!(named, [jinx(), Some(LUX.into())]);
+    // Of two that left it may be either, and with none gone who knows whose it is. It has no name
+    // then, not that of the one beneath.
+    let ashe = unit(Spot::Bench(1), 1, 5, is("DA_Ashe19"));
+    assert_eq!(over_jinx(&[lux, ashe]), [jinx(), None]);
+    assert_eq!(over_jinx(&[]), [jinx(), None]);
+}
+
 #[test]
 fn a_unit_put_down_looking_like_no_one_is_the_one_that_left() {
     let jinx = Some(JINX.to_owned());
