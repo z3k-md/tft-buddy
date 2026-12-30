@@ -644,10 +644,11 @@ pub fn units_in(cut: &Cut) -> Vec<BoardUnit> {
 }
 
 /// Whether a fill can be a unit's bar: another player's always (the bar finder checks them
-/// harder), the player's own when it's as thick as theirs or a star emblem stands before it.
+/// harder), the player's own when a star emblem stands before it, or when it's as thick as theirs
+/// and as vivid. Bright green floor behind something dark looks like a bar, but is paler.
 fn plausible(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
     f.color == BarColor::Enemy
-        || f.height() as f32 >= geometry::ALLY_FILL_MIN_H * s
+        || (f.height() as f32 >= geometry::ALLY_FILL_MIN_H * s && !bars::is_pale(img, f))
         || bars::read_star(img, f, s).is_some()
 }
 

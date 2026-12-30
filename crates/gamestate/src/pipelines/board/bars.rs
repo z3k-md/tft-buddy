@@ -42,6 +42,15 @@ fn is_ally_fill(p: &[u8]) -> bool {
     g >= 150 && r <= 90 && b <= 90 && g - r.max(b) >= 100
 }
 
+/// The most red or blue in an own bar's fill as the game draws it, which is about 16. A bar with
+/// light on it has more, and so has bright green floor: 48 and up.
+const VIVID: u8 = 36;
+
+/// Green with too much red or blue in it for a bar's fill, unless light lies on the bar.
+fn is_pale_green(p: &[u8]) -> bool {
+    is_ally_fill(p) && p[0].max(p[2]) > VIVID
+}
+
 fn is_enemy_fill(p: &[u8]) -> bool {
     let (r, g, b) = (p[0] as i32, p[1] as i32, p[2] as i32);
     r >= 150 && g <= 70 && b <= 70 && r - g.max(b) >= 110
@@ -93,6 +102,8 @@ struct Run {
     x0: u32,
     x1: u32,
     pixels: u32,
+    /// Whether its last pixel is pale green.
+    pale: bool,
 }
 
 fn find_root(parent: &mut [usize], mut i: usize) -> usize {
@@ -155,7 +166,8 @@ impl FillFinder {
     /// blobs, kept when a blob is bar-shaped: thin, wide enough and mostly solid. Sorted top to
     /// bottom, then left to right.
     pub fn find(&mut self, img: &RgbaImage, s: f32) -> Vec<BarFill> {
-        self.scan(img, (5.0 * s).max(3.0) as u32);
+        let reach = (5.0 * s).max(3.0) as u32;
+        self.scan(img, reach, (3.0 * s).max(2.0) as u32);
         self.join();
         self.gather();
         let (min_h, max_h) = ((3.0 * s).max(2.0) as u32, (12.0 * s).ceil() as u32);
@@ -179,9 +191,10 @@ impl FillFinder {
         out
     }
 
-    /// Every row's runs, bridging gaps of up to `gap` pixels, and where each row's start, with
-    /// the end after the last.
-    fn scan(&mut self, img: &RgbaImage, gap: u32) {
+    /// Every row's runs, and where each row's start, with the end after the last. A run's next
+    /// pixel is at most `reach` on, and at most `divider` on from a fill to pale green: a bar's
+    /// frame is wider than its dividers, and past it may lie bright green floor.
+    fn scan(&mut self, img: &RgbaImage, reach: u32, divider: u32) {
         let (w, h) = img.dimensions();
         let (runs, row_start) = (&mut self.runs, &mut self.row_start);
         let looks = &mut self.looks;
@@ -197,14 +210,16 @@ impl FillFinder {
             may_fill(line, looks);
             let filled = looks.iter().flat_map(|&i| {
                 let pixels = &line[i * LOOK..line.len().min((i + 1) * LOOK)];
-                let colors = pixels.iter().map(|p| fill_color(p));
+                let colors = pixels.iter().map(|p| (fill_color(p), is_pale_green(p)));
                 ((i * LOOK) as u32..).zip(colors)
             });
-            for (x, color) in filled {
+            for (x, (color, pale)) in filled {
                 let Some(c) = color else { continue };
+                let on = |run: &Run| if pale && !run.pale { divider } else { reach };
                 match current.as_mut() {
-                    Some(run) if run.color == c && x <= run.x1 + gap => {
+                    Some(run) if run.color == c && x <= run.x1 + on(run) => {
                         run.x1 = x;
+                        run.pale = pale;
                         run.pixels += 1;
                     }
                     _ => {
@@ -217,6 +232,7 @@ impl FillFinder {
                             x0: x,
                             x1: x,
                             pixels: 1,
+                            pale,
                         });
                     }
                 }
@@ -278,6 +294,16 @@ fn is_bar(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
         && (f.color == BarColor::Ally
             || (read_star(img, f, s).is_some()
                 && (f.width() as f32 >= (FULL_FILL - 4.0) * s || empty_after(img, f, s))))
+}
+
+/// Whether a green fill is mostly pale: light on a bar, or scenery.
+pub fn is_pale(img: &RgbaImage, fill: &BarFill) -> bool {
+    let y = (fill.y0 + fill.y1) / 2;
+    let count = |is: fn(&[u8]) -> bool| {
+        let pixels = (fill.x0..=fill.x1).map(|x| img.get_pixel(x, y).0);
+        pixels.filter(|p| is(p)).count()
+    };
+    count(is_pale_green) * 2 > count(is_ally_fill)
 }
 
 /// Star level from the thin vertical tick just left of the fill, which takes the emblem's metal
@@ -374,7 +400,7 @@ pub(crate) mod paint {
 
     pub const FLOOR: Rgba<u8> = Rgba([92, 78, 104, 255]);
     const FRAME: Rgba<u8> = Rgba([18, 24, 40, 255]);
-    const ALLY: Rgba<u8> = Rgba([40, 205, 45, 255]);
+    const ALLY: Rgba<u8> = Rgba([16, 254, 16, 255]);
     const ENEMY: Rgba<u8> = Rgba([215, 35, 30, 255]);
 
     pub fn tick(star: u8) -> Rgba<u8> {
@@ -448,6 +474,7 @@ mod tests {
                     x0: x,
                     x1: x + w - 1,
                     pixels: w,
+                    pale: false,
                 });
                 x += w + 1 + next(8) as u32;
             }
@@ -502,6 +529,42 @@ mod tests {
         let fills = find_fills(&img, 1.0);
         assert_eq!(fills.len(), 1);
         assert!(is_hurt(&img, &fills[0], 1.0));
+    }
+
+    /// Green floor as the brightest arenas have it.
+    const GREEN: Rgba<u8> = Rgba([72, 184, 64, 255]);
+
+    #[test]
+    fn a_bar_on_bright_green_floor_ends_at_its_frame() {
+        let mut img = RgbaImage::from_pixel(400, 120, GREEN);
+        bar(&mut img, 100, 50, 2, 82, true);
+        let fills = find_fills(&img, 1.0);
+        assert_eq!(fills.len(), 1);
+        assert_eq!((fills[0].x0, fills[0].x1), (100, 181));
+        assert!(!is_pale(&img, &fills[0]));
+    }
+
+    #[test]
+    fn a_strip_of_green_floor_is_pale() {
+        let mut img = floor();
+        rect(&mut img, 90, 40, 140, 60, Rgba([18, 24, 40, 255]));
+        rect(&mut img, 100, 50, 106, 54, GREEN);
+        rect(&mut img, 111, 50, 117, 54, GREEN);
+        let fills = find_fills(&img, 1.0);
+        assert_eq!(fills.len(), 1);
+        assert!(is_pale(&img, &fills[0]));
+    }
+
+    #[test]
+    fn a_bar_half_lit_up_is_one_bar() {
+        let mut img = floor();
+        bar(&mut img, 100, 50, 2, 82, true);
+        rect(&mut img, 140, 50, 181, 55, Rgba([70, 220, 70, 255]));
+        // A divider where the light starts.
+        rect(&mut img, 139, 50, 139, 55, Rgba([3, 19, 35, 255]));
+        let fills = find_fills(&img, 1.0);
+        assert_eq!(fills.len(), 1);
+        assert_eq!(fills[0].width(), 82);
     }
 
     #[test]
