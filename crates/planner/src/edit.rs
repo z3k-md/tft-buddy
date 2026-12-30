@@ -67,16 +67,16 @@ pub enum PlanEdit {
     /// Saves the active plan as `name`. One that is already saved stays as it is: a copy of it,
     /// board and +1 traits, goes at the end of the list and becomes active.
     SaveAs { name: String },
-    /// Makes this plan active, in a tab. As with every edit that leaves a plan, the one left goes from the
-    /// list if it has no champions.
+    /// Makes this plan active, in a tab. As with every edit that leaves a plan, the one left goes
+    /// from the list if it has no champions and isn't saved.
     Load { plan_id: String },
     /// Renames any plan, which saves it, even under the name it had.
     Rename { plan_id: String, name: String },
     /// Deletes any plan. When it was active, the next tab (or the one before it, if it was last)
     /// becomes active; without another tab, a new empty plan does.
     Delete { plan_id: String },
-    /// Closes a plan's tab. A saved plan stays in the list; one that isn't is deleted. The next tab
-    /// takes over as with [`PlanEdit::Delete`].
+    /// Closes a plan's tab. A saved plan with champions stays in the list; any other is deleted. The
+    /// next tab takes over as with [`PlanEdit::Delete`].
     Close { plan_id: String },
     /// Has the shop mark an open plan, or stop ([`crate::tabs`]).
     Light { plan_id: String, on: bool },

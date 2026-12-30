@@ -90,6 +90,21 @@ test('they are asked for once open, and again for another group or newer stats',
   expect(asked).toHaveLength(3);
 });
 
-test('a set without Collab has no Sona to end on', () => {
-  expect(setup(null).finishes.sona.value).toBeNull();
+test('closed, the list forgets the order it had', async () => {
+  const { finishes } = setup(known);
+  finishes.open.value = true;
+  await settled();
+  expect(finishes.rows.value).not.toEqual([]);
+  finishes.open.value = false;
+  await settled();
+  expect(finishes.found.value).toBeNull();
+});
+
+test('they are there for a known group or a board, in a set with Collab', () => {
+  const available = (status: CollabStatus | null, board?: string[]) =>
+    setup(status, board).finishes.available.value;
+  expect(available(known)).toBe(true);
+  expect(available(fresh, ['DA_Gnar19'])).toBe(true);
+  expect(available(fresh)).toBe(false);
+  expect(available(null, ['DA_Gnar19'])).toBe(false);
 });

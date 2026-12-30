@@ -65,12 +65,6 @@
   const naming = ref<string | null>(null);
 
   const searched = computed(() => props.terms.findLast((t) => t.kind === 'trait')?.id ?? null);
-  /** Where the lit trait's units are in the plan; null lights every one. */
-  const highlight = computed(() => {
-    const own = searched.value && props.plan.byTrait.get(searched.value);
-    if (props.light) return props.plan.byTrait.get(props.light)?.contributors ?? [];
-    return own ? own.contributors : null;
-  });
   const selected = computed(
     () => new Set(props.terms.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
   );
@@ -93,7 +87,10 @@
   /** The row the pointer is on, in either list. */
   const pointed = shallowRef<Route | null>(null);
   const ending = shallowRef<FinishRow | null>(null);
-  watch([routes.open, finishes.open, comp], () => (pointed.value = ending.value = null));
+  watch(
+    [routes.open, finishes.open, finishes.available, comp],
+    () => (pointed.value = ending.value = null)
+  );
   // The row under the pointer stays when its route is in the next answer too.
   watch(routes.found, (now) => {
     const team = pointed.value?.team.join();
@@ -111,6 +108,14 @@
     tallies: ReturnType<typeof tallyTraits>;
   }
   const shown = shallowRef<Shown | null>(null);
+  /** Where the lit trait's units are on the board; null lights every one. */
+  const highlight = computed(() => {
+    // A route starts with the plan's own units; a board to end on has none of them.
+    const tallies = shown.value?.owned ? shown.value.tallies : props.plan.tallies;
+    const of = (id: string) => tallies.find((t) => t.trait.id === id)?.contributors;
+    if (props.light) return of(props.light) ?? [];
+    return (searched.value && of(searched.value)) || null;
+  });
   watch([pointed, ending], async ([route, finish], _, onCleanup) => {
     let current = true;
     onCleanup(() => (current = false));
@@ -218,7 +223,7 @@
           @adjust="adjustEmblem"
         />
         <FinishList
-          v-if="finishes.open.value"
+          v-if="finishes.open.value && finishes.available.value"
           :index="index"
           :finishes="finishes"
           @show="(finish) => (ending = finish)"

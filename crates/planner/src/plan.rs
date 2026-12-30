@@ -169,7 +169,8 @@ pub struct PlanState {
     /// The active plan, whole.
     pub active: Plan,
     /// Every stored plan, the active one and the ones not [`Plan::saved`] included, in list order:
-    /// new plans go at the end. Only the active one can have no units. Never empty; ids are unique.
+    /// new plans go at the end. Only the active one, and a saved one
+    /// in a tab, can have no units. Never empty; ids are unique.
     pub saved: Vec<PlanSummary>,
     /// The open plans, in tab order ([`crate::tabs`]). The active one is always among them.
     pub tabs: Vec<Tab>,

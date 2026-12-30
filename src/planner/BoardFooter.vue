@@ -30,7 +30,7 @@
 
   const icons = useIcons();
   const { open, active } = props.routes;
-  const { open: ending, sona, group, count, needed } = props.finishes;
+  const { open: ending, available, sona, group, count, needed } = props.finishes;
   const known = computed(() => group.value.length > 0);
   /** One for each emblem the plan counts, all its copies together. */
   const chips = computed(() =>
@@ -42,7 +42,7 @@
 </script>
 
 <template>
-  <div v-if="chips.length || plan.teamSize || (sona && known)" class="board-foot">
+  <div v-if="chips.length || plan.teamSize || available" class="board-foot">
     <div class="held">
       <span
         v-for="e in chips"
@@ -65,7 +65,7 @@
         <b>{{ plan.teamSize }}</b> {{ plural(plan.teamSize, 'unit') }}
       </span>
       <button
-        v-if="sona && (known || plan.teamSize)"
+        v-if="sona && available"
         class="unlock"
         :aria-pressed="ending"
         :title="`Boards with ${index.nameOf(sona)}`"

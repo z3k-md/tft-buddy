@@ -323,7 +323,7 @@ export type PlanEdit =
   | { kind: 'load'; plan_id: string }
   | { kind: 'rename'; plan_id: string; name: string }
   | { kind: 'delete'; plan_id: string }
-  /** Closes a tab: a saved plan stays in the list, one that isn't is gone. */
+  /** Closes a tab: a saved plan with champions stays in the list, any other is gone. */
   | { kind: 'close'; plan_id: string }
   | { kind: 'light'; plan_id: string; on: boolean }
   /** `code`: the pasted text; the team code may sit anywhere in it. */

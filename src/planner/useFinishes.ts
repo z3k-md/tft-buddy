@@ -47,6 +47,10 @@ export function useFinishes({ index, plan, collab, held, bridge }: FinishOptions
     const ids = group === null ? [] : (groups[group] ?? []);
     return cheapest(ids);
   });
+  /** There's a match or a board to list them for. */
+  const available = computed(
+    () => sona.value !== null && (group.value.length > 0 || plan.value.teamSize > 0)
+  );
   /** The Collab that counts towards unlocking her: 20 times inspired, so it has to be on. */
   const needed = computed(
     () => index.value.trait(collab.value?.trait_id ?? '')?.breakpoints[0] ?? 3
@@ -78,16 +82,18 @@ export function useFinishes({ index, plan, collab, held, bridge }: FinishOptions
     })
   );
 
-  const { load } = latest(
+  const { load, accept } = latest<readonly Finish[] | null>(
     () => bridge.finishes(group.value),
     (finishes) => (found.value = finishes)
   );
+  // Closed, it forgets them: they may be in another group's order when it opens again.
   const refresh = () => {
     if (open.value) void load();
+    else accept(null);
   };
   // A new status comes with each sign of Collab the game shows; most name the same group.
   watch([open, () => group.value.join()], refresh);
   onMounted(() => void keep(bridge.onStats(refresh)));
 
-  return { open, sona, group, needed, count, mine, found, rows };
+  return { open, available, sona, group, needed, count, mine, found, rows };
 }

@@ -100,7 +100,9 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     const from = state.value?.active.id;
     if (!(await addComp({ name }, board))) return false;
     const to = state.value?.active.id;
-    if (!from || !to || from === to) return true;
+    // One with no champions has nothing to mark, and may have gone as it was left.
+    const marks = state.value?.saved.some((p) => p.id === from && p.unit_ids.length);
+    if (!from || !to || from === to || !marks) return true;
     // The first one lit is the one that's up, so lighting the other can't put it out.
     await edit({ kind: 'light', plan_id: to, on: true });
     await edit({ kind: 'light', plan_id: from, on: true });

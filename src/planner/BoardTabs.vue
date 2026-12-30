@@ -51,7 +51,7 @@
     emit('focusSearch');
   }
 
-  /** The unsaved board whose × was clicked once. */
+  /** The board that would be lost, whose × was clicked once. */
   const closing = ref<string | null>(null);
   let forget = 0;
   function letGo() {
@@ -69,6 +69,9 @@
     closing.value = b.plan_id;
     forget = window.setTimeout(letGo, 2500);
   }
+
+  const sureTitle = (b: OpenBoard) =>
+    b.empty ? 'Cleared: click again to delete' : 'Not saved: click again to close';
 
   const lit = computed(() => props.boards.filter((b) => b.lit).length);
   function flagTitle(b: OpenBoard) {
@@ -196,7 +199,7 @@
             v-if="closes(b)"
             class="close"
             :class="{ sure: closing === b.plan_id }"
-            :title="closing === b.plan_id ? 'Not saved: click again to close' : 'Close'"
+            :title="closing === b.plan_id ? sureTitle(b) : 'Close'"
             :aria-label="`Close ${b.name}`"
             @click="close(b)"
           >

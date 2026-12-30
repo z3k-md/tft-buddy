@@ -188,4 +188,14 @@ describe('usePlanActions', () => {
         .sort()
     ).toEqual([from, active.id].sort());
   });
+
+  test('a board held from an empty one is marked alone', async () => {
+    const { planner, actions, said } = await setup();
+    await actions.newPlan();
+    expect(await actions.holdRoute('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] })).toBe(true);
+    const { active, tabs } = planner.state.value!;
+    expect(active.name).toBe('Sona');
+    expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([active.id]);
+    expect(said).toEqual([['Added Sona', 'ok']]);
+  });
 });

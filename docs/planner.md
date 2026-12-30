@@ -64,7 +64,7 @@ One box searches for everything, and four tabs under it show what's known of it:
 ## Plans
 
 - The open plans are tabs over the board, up to five. `＋` or `Ctrl+T` opens an empty one. `Ctrl+Tab` goes to the next. When they don't all fit, the wheel scrolls them.
-- `×` or a middle click closes a tab. A saved plan stays under Comps; one that isn't is gone, so its `×` turns into **Close?** and waits for a second click.
+- `×` or a middle click closes a tab. A saved plan stays under Comps. One that isn't saved is gone, and so is a saved one that was cleared, so their `×` turns into **Close?** and waits for a second click.
 - Each tab keeps its own undo. A saved plan that was cleared stays until its tab closes, so undo can bring it back.
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
 - A right-click on a tab, or the `▾` on the one that's up, saves or renames its board, duplicates it, or copies its team code.

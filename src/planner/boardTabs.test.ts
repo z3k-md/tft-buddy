@@ -27,12 +27,17 @@ const state: PlanState = {
   team_codes: [code('B'), code('A'), { kind: 'refused', reason: 'empty', missing: [] }],
 };
 
-test('the open boards come in tab order, and only an unsaved one with champions is lost', () => {
+test('the open boards come in tab order, and an unsaved one with champions is lost', () => {
   expect(openBoards(state).map((b) => [b.name, b.active, b.lit, b.loses])).toEqual([
     ['B', false, true, true],
     ['A', false, false, false],
     ['C', true, true, false],
   ]);
+});
+
+test('a saved one that was cleared is lost too', () => {
+  const saved = state.saved.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
+  expect(openBoards({ ...state, saved }).map((b) => b.loses)).toEqual([true, true, false]);
 });
 
 test('each has its own team code, and says when it has no champions', () => {
