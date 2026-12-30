@@ -7,6 +7,7 @@ import type { PlannerBridge } from './bridge';
 import type { CatalogIndex } from './catalog';
 import type { Finder } from './finder';
 import { byComponents, holdItem } from './items';
+import type { Shown } from './shown';
 import type { Builds, OverviewPack, Term } from './statsTypes';
 import { itemTerm, less, unitsOf, usualStar } from './terms';
 
@@ -35,7 +36,7 @@ interface Holding {
  * star, at them all. */
 function holdingOf(
   index: CatalogIndex,
-  { question, levels }: Pick<Finder, 'question' | 'levels'>,
+  { question, levels }: Pick<Shown<Finder>, 'question' | 'levels'>,
   crafted: ReadonlySet<string>
 ): Holding | null {
   if (levels.value) return null;
@@ -54,7 +55,7 @@ export function useItemList(opts: {
   index: () => CatalogIndex;
   pack: Readonly<Ref<OverviewPack | null>>;
   bridge: Pick<PlannerBridge, 'statsBuilds'>;
-  finder: Finder;
+  finder: Shown<Finder>;
 }) {
   const { question, answer, ask, toggle, dropLast } = opts.finder;
   const crafted = computed(() => new Set(opts.pack.value?.items));

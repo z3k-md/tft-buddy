@@ -15,6 +15,7 @@
   import { covers, LEVELS, levelsText } from './levels';
   import { plural } from './messages';
   import type { PlanView } from './planView';
+  import { whileShown } from './shown';
   import { fmtCount, type Stats } from './stats';
   import { termKey, termText, unitsOf } from './terms';
   import { tips } from './tips';
@@ -47,6 +48,14 @@
   const { par, pickLevel, pickStar, pickCell } = props.finder;
   const { found } = props.comps;
   const { overview, pack } = props.stats;
+
+  /** The search and the list as each tab gets them. */
+  const inTab = <T extends object>(name: FinderTab, of: T) =>
+    whileShown(() => tab.value === name, of);
+  const forComps = inTab('comps', props.comps);
+  const forChampions = inTab('champions', props.finder);
+  const forItems = inTab('items', props.finder);
+  const forTraits = inTab('traits', props.finder);
 
   const LABELS: Record<FinderTab, string> = {
     champions: 'Champions',
@@ -155,7 +164,7 @@
         <CompsTab
           v-if="tab === 'comps'"
           :index="index"
-          :comps="comps"
+          :comps="forComps"
           :question="question"
           :par="par"
           :in-plan="plan.copies"
@@ -170,14 +179,14 @@
           v-else-if="tab === 'champions'"
           :index="index"
           :plan="plan"
-          :finder="finder"
+          :finder="forChampions"
           :actions="actions"
         />
         <ItemsTab
           v-else-if="tab === 'items'"
           :index="index"
           :plan="plan"
-          :finder="finder"
+          :finder="forItems"
           :pack="pack"
           :actions="actions"
           :bridge="bridge"
@@ -187,7 +196,7 @@
           v-else
           :index="index"
           :plan="plan"
-          :finder="finder"
+          :finder="forTraits"
           :collab="collab"
           :style-at="styleAt"
           @light="(id) => emit('light', id)"

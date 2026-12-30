@@ -8,6 +8,7 @@
   import type { PlanView } from './planView';
   import RosterGrid from './RosterGrid.vue';
   import SectionHead from './SectionHead.vue';
+  import type { Shown } from './shown';
   import type { ItemHolder, WithUnit } from './statsTypes';
   import { nextSteps } from './tally';
   import { unitTerm } from './terms';
@@ -16,7 +17,7 @@
   const props = defineProps<{
     index: CatalogIndex;
     plan: PlanView;
-    finder: Finder;
+    finder: Shown<Finder>;
     actions: PlanActions;
   }>();
   const { question, answer, ranked, toggle } = props.finder;

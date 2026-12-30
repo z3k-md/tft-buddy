@@ -9,6 +9,7 @@
   import type { Finder } from './finder';
   import type { PlanView } from './planView';
   import SectionHead from './SectionHead.vue';
+  import type { Shown } from './shown';
   import { fmtCount, fmtShare } from './stats';
   import TraitHex from './TraitHex.vue';
   import TraitList from './TraitList.vue';
@@ -17,7 +18,7 @@
   const props = defineProps<{
     index: CatalogIndex;
     plan: PlanView;
-    finder: Finder;
+    finder: Shown<Finder>;
     collab: CollabStatus | null;
     styleAt: (traitId: string, count: number) => number | null;
   }>();

@@ -12,6 +12,7 @@
   import { inComponentOrder } from './items';
   import type { PlanView } from './planView';
   import SectionHead from './SectionHead.vue';
+  import type { Shown } from './shown';
   import { fmtCount, fmtDelta, THIN, tone } from './stats';
   import type { OverviewPack } from './statsTypes';
   import { itemTerm } from './terms';
@@ -20,7 +21,7 @@
   const props = defineProps<{
     index: CatalogIndex;
     plan: PlanView;
-    finder: Finder;
+    finder: Shown<Finder>;
     pack: OverviewPack | null;
     actions: PlanActions;
     bridge: PlannerBridge;

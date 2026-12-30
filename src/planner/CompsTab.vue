@@ -11,12 +11,13 @@
   import { plural } from './messages';
   import { planFaces } from './plans';
   import SectionHead from './SectionHead.vue';
+  import type { Shown } from './shown';
   import { fmtAvg, fmtCount, grade, statsLine, useNow, type CompSort } from './stats';
   import type { StatsOverview, Term } from './statsTypes';
 
   const props = defineProps<{
     index: CatalogIndex;
-    comps: CompList;
+    comps: Shown<CompList>;
     question: readonly Term[];
     /** What placing average means, when it's not the pack's average. */
     par: number | null;
