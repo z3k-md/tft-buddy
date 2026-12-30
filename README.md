@@ -1,21 +1,18 @@
-# TFT Buddy
-
-**The Smarter, Faster In-Game Team Planner**
+# TFT Buddy - The Smarter, Faster In-Game Team Planner
 
 [![TFT's own planner and TFT Buddy, over the same game](docs/images/planner.webp)](https://tftbuddy.zee.md)
 
 ## Features
 
-- Highlight two plans in the shop at once, each in its own color
-- Turn off a champion's highlight once it's 2★
-- Search champions, items, traits, and comps in one place
-- Try any ranked comp on your board, with its items, emblems, and swaps
-- See how champions, items, traits, and comps place by final level and stars
-- Plan your positioning, with comps laid out the way players place them
-- Find the shortest route to Smeech
-- See how your match's Collab places, and the best boards to end on with Sona
-- Snapshot your board from the game, emblems included
-- Save comps, and import and export team codes
+TFT Buddy fully replaces the in-game team planner. Look up stats, check the meta, and rework your plan without leaving the game.
+
+- **Search** any champion, item, trait, or comp
+- **Meta comps** always up to date with the latest ranked stats
+- **Shop highlights** for multiple comps, with a 2★ box to turn off each champion
+- **Snapshot** your current board into the planner and explore multiple lines
+- **Emblems, Collab, and Smeech:** find the quickest unlocks and the best cap-outs
+
+And much, much more.
 
 **No ads. No accounts. No data collection.**
 
@@ -28,11 +25,11 @@
 
 ## How it works
 
-TFT Buddy is a [Tauri](https://tauri.app) app. It runs from the system tray and draws its overlay in windows on top of the game using your system's own web view.
+TFT Buddy is a [Tauri](https://tauri.app) app. It runs a lightweight Rust binary as a background process in your system tray and draws its overlay in windows on top of the game using your system's own web view.
 
-**It never touches the game.** It does not open the game's process, read its memory or files, or send it any input. Instead, it follows the game by screen capture, the way a streaming app such as OBS does.
+### Built to work alongside Riot Vanguard
 
-The game state is captured through classical image processing and text recognition, as well as a custom-trained convolutional net, all of which runs locally on your computer and requires minimal system resources.
+**It never touches the game.** It does not open the game process or inject anything into it. It does not read memory or game files, or send any input. All UI is rendered in ordinary windows on top of the game, never inside it. Game state is captured through classical image processing and text recognition, as well as a custom-trained convolutional net, all of which runs locally on your computer and requires minimal system resources.
 
 [What it reads, shows, and sends](docs/compliance.md) has the details.
 
