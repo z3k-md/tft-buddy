@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // The tick boxes on marked shop cards: an empty box beside "2★" over each mark's flag. A click
+  // The tick boxes on marked shop cards: an empty box beside "2★" on each mark's frame. A click
   // ticks the champion off, and the shop stops marking it for the rest of the match. Rust places
   // the window and cuts it down to the boxes (src-tauri/src/ticks.rs); its window is never
   // activated, so a click leaves TFT the keyboard.
@@ -67,7 +67,7 @@
     --u: calc(100cqh / 42);
   }
 
-  /* The mark's frame and flag (overlay/ShopMarks.vue) in one: its gold, its black hairline. */
+  /* As the mark's frame (overlay/ShopMarks.vue): its gold, its black hairline. */
   .tick {
     position: absolute;
     display: flex;

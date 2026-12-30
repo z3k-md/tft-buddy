@@ -1,5 +1,5 @@
-//! The tick boxes: a small box in the top-right corner of each marked shop card, over the mark's
-//! flag. A click ticks the card's champion off (the player has the stars they want), and the shop
+//! The tick boxes: a small box in the top-right corner of each marked shop card, on the mark's
+//! frame. A click ticks the card's champion off (the player has the stars they want), and the shop
 //! stops marking it for the rest of the match; the planner's board shows it and takes it back.
 //!
 //! They're a window of their own, since the overlay lets every click through to the game. It
@@ -31,10 +31,11 @@ pub const LABEL: &str = "ticks";
 pub const EVENT: &str = "ticks://boxes";
 
 /// A box's size and how far it reaches past the card's top and right edges, in pixels of a
-/// 1440-tall game: it covers the mark's flag (src/overlay/ShopMarks.vue) and no trait or name.
+/// 1440-tall game: as far as the mark's frame does (src/overlay/ShopMarks.vue), and over no trait or
+/// name.
 const BOX_W: f64 = 82.0;
 const BOX_H: f64 = 42.0;
-const OUT: f64 = 7.0;
+const OUT: f64 = 5.0;
 
 /// One box, as fractions of the ticks window.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -233,8 +234,8 @@ mod tests {
         for (m, r) in marks.iter().zip(&l.region) {
             let right = 100.0 + (m.rect.x + m.rect.w) * 3440.0;
             let (bx, by) = (x + r.0, y + r.1);
-            assert!((bx as f32 + r.2 as f32 - right - 7.0).abs() <= 1.0);
-            assert!((by as f32 - (50.0 + 0.86 * 1440.0 - 7.0)).abs() <= 1.0);
+            assert!((bx as f32 + r.2 as f32 - right - 5.0).abs() <= 1.0);
+            assert!((by as f32 - (50.0 + 0.86 * 1440.0 - 5.0)).abs() <= 1.0);
             // The left two thirds of the card, its name and its traits, stay the game's.
             assert!((bx as f32) > 100.0 + (m.rect.x + m.rect.w * 0.66) * 3440.0);
             assert_eq!((r.2, r.3), (82, 42));
