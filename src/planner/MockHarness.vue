@@ -18,7 +18,7 @@
   import { createMockBridge } from './mock';
   import { catalogFromSetpack, type SetPackJson } from './setpack';
   import { useStats } from './stats';
-  import type { Case, FlagColor, ShopFrame, ShopMarks, ShopScenario } from './types';
+  import type { Case, FlagColor, PlanStrip, ShopFrame, ShopMarks, ShopScenario } from './types';
 
   type View = 'panel' | 'marks';
   const params = new URLSearchParams(location.search);
@@ -51,13 +51,21 @@
 
   // ---- Shop marks demo ------------------------------------------------------------------------
 
+  /** The strip's fixture, and its window's size at scale 1 (src-tauri/src/strip.rs). */
+  const strip = computed(() => strips[two.value ? 2 : 1].value as PlanStrip);
+  const stripSize = computed(() => {
+    const { rows } = strip.value;
+    const tiles = Math.max(...rows.map((r) => r.units.length));
+    return { w: tiles * 89 + (rows[0].flag ? 56 : 0) + 17, h: rows.length * 110 - 4 };
+  });
+
   const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
   const cases = scenarios as Case<ShopScenario>[];
   const scenario = ref(cases[1].name);
   const step = ref(0);
   const live = ref(true);
   /** Two boards lit: the cards in turn are in the first, in both and in the second. */
-  const two = ref(false);
+  const two = ref(params.has('two'));
   const TURNS: FlagColor[][] = [['green'], ['green', 'blue'], ['blue']];
   const current = computed(() => cases.find((c) => c.name === scenario.value)!);
   const frame = computed<ShopFrame>(() => current.value.value.steps[step.value].frame);
@@ -186,9 +194,12 @@
         <ShopMarksView :marks="marks" />
         <div
           class="plan-strip"
-          :style="{ aspectRatio: `${strips[1].value.units.length * 89 + 17} / 106` }"
+          :style="{
+            aspectRatio: `${stripSize.w} / ${stripSize.h}`,
+            height: `${((0.7 * stripSize.h) / 1440) * 100}%`,
+          }"
         >
-          <PlanStripView :strip="strips[1].value" />
+          <PlanStripView :strip="strip" />
         </div>
         <div
           class="collab-badge"
@@ -288,7 +299,6 @@
     position: absolute;
     left: 0.5%;
     bottom: 0.8%;
-    height: calc(0.7 * 106 / 1440 * 100%);
   }
 
   .collab-badge {

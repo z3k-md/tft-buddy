@@ -41,7 +41,7 @@ Terms as TFT Buddy's code uses them.
 ## The shop
 
 - **Shop marks**: the frame and flag on each shop card whose champion is in the active plan, read up to 60 times a second. A card is marked only on an exact name read.
-- **Plan strip**: a checklist of the active plan, left of the shop until it's dragged elsewhere, while the planner is closed: each planned champion once, by cost then name, with the stars of the player's best copy on the board or bench, and dark while they have none. The game-state reader says who the player has.
+- **Plan strip**: a checklist of each lit plan, left of the shop until it's dragged elsewhere, while the planner is closed: each planned champion once, by cost then name, with the stars of the player's best copy on the board or bench, and dark while they have none. With two plans lit it has a row for each in its flag's colour, counting the champions the player has. The game-state reader says who that is.
 - **Marks switch**: the shop marks on or off, all at once (the floating button's right-click or the switch in the panel header). Every planned champion not **ticked off** is marked while it's on.
 - **Tick box**: the "☐ 2★" in a marked card's top-right corner. A click **ticks off** its champion: the shop stops marking it until the next match, or until its tick on the planner's board is clicked.
 - **Match state**: what is known of the match being played, each value with when it was last seen so. It's all a feature gets, whichever **source** found it out: today the game-state reader, the only one.

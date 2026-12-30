@@ -1,8 +1,8 @@
-//! The plan strip: the active plan as a checklist over the game, saying which of its champions
-//! the player has on the board or the bench, and at which star.
+//! The plan strip: each lit plan ([`crate::tabs`]) as a checklist over the game, saying which of its
+//! champions the player has on the board or the bench, and at which star.
 //!
 //! [`Holding`] keeps what the player has from the board reader's units, and [`PlanStrip::of`] lays
-//! a plan beside it. The reader shows the board only while planning, and now and then loses the
+//! the lit plans beside it, a row each. The reader shows the board only while planning, and now and then loses the
 //! name of a unit or misses one that's being dragged, so a champion isn't missing the moment a
 //! read lacks it:
 //!
@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::Catalog;
 use crate::plan::Plan;
 use crate::snapshot::HeldChampion;
+use crate::tabs::FlagColor;
 
 /// How long boards with every unit named must lack a champion: a drag takes its unit off the board.
 pub const GONE_MS: u64 = 3_000;
@@ -142,12 +143,36 @@ pub struct StripUnit {
 /// The strip to draw now, emitted as `planner://strip`. Each one replaces the previous one whole.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanStrip {
-    /// Each champion in the plan once, by cost then name. Empty hides the strip.
+    /// A row for each lit plan with a champion in it, in tab order. Empty hides the strip.
+    pub rows: Vec<StripRow>,
+}
+
+/// A plan on the strip.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StripRow {
+    /// With two plans lit, this one's flag. `None` while one is, as on the shop's cards.
+    pub flag: Option<FlagColor>,
+    /// Each champion in the plan once, by cost then name. Never empty.
     pub units: Vec<StripUnit>,
 }
 
 impl PlanStrip {
-    pub fn of(plan: &Plan, catalog: &Catalog, holding: &Holding) -> PlanStrip {
+    /// The strip for the lit plans ([`crate::PlanStore::lit`]).
+    pub fn of(lit: &[(Plan, FlagColor)], catalog: &Catalog, holding: &Holding) -> PlanStrip {
+        let flagged = lit.len() > 1;
+        let rows = lit.iter().map(|(plan, color)| StripRow {
+            flag: flagged.then_some(*color),
+            units: StripUnit::all(plan, catalog, holding),
+        });
+        PlanStrip {
+            rows: rows.filter(|row| !row.units.is_empty()).collect(),
+        }
+    }
+}
+
+impl StripUnit {
+    /// The plan's champions, as its row shows them.
+    fn all(plan: &Plan, catalog: &Catalog, holding: &Holding) -> Vec<StripUnit> {
         let mut units: Vec<StripUnit> = Vec::new();
         for planned in &plan.units {
             let id = &planned.unit_id;
@@ -165,7 +190,7 @@ impl PlanStrip {
             });
         }
         units.sort_by(|a, b| (a.cost, &a.name).cmp(&(b.cost, &b.name)));
-        PlanStrip { units }
+        units
     }
 }
 
@@ -288,6 +313,20 @@ mod tests {
         assert_eq!((held.len(), held[0].unit_id.as_str()), (1, LUX), "{t}");
     }
 
+    fn plan(ids: &[&str]) -> Plan {
+        Plan {
+            id: "p1".into(),
+            name: "P".into(),
+            source: PlanSource::Mine,
+            saved: true,
+            units: ids.iter().map(|id| PlanUnit::new(*id, None)).collect(),
+            summons: vec![],
+            bonus_traits: vec![],
+            updated_ms: 0,
+            schema: PLAN_SCHEMA,
+        }
+    }
+
     #[test]
     fn each_champion_is_on_the_strip_once_by_cost_then_name() {
         let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
@@ -296,22 +335,41 @@ mod tests {
             units.nth(n).unwrap().id.clone()
         };
         let (four, one_b, one_a) = (of_cost(4, 0), of_cost(1, 1), of_cost(1, 0));
-        let ids = [&four, &one_b, &one_a, &one_b];
-        let plan = Plan {
-            id: "p1".into(),
-            name: "P".into(),
-            source: PlanSource::Mine,
-            saved: true,
-            units: ids.map(|id| PlanUnit::new(id, None)).to_vec(),
-            summons: vec![],
-            bonus_traits: vec![],
-            updated_ms: 0,
-            schema: PLAN_SCHEMA,
-        };
+        let plan = plan(&[&four, &one_b, &one_a, &one_b]);
         let mut holding = Holding::default();
         holding.board([unit(&one_a, 2)], 0);
-        let strip = PlanStrip::of(&plan, &catalog, &holding);
-        let shown: Vec<_> = strip.units.iter().map(|u| (&u.unit_id, u.star)).collect();
+        let strip = PlanStrip::of(&[(plan, FlagColor::Green)], &catalog, &holding);
+        assert_eq!(strip.rows.len(), 1);
+        let units = &strip.rows[0].units;
+        let shown: Vec<_> = units.iter().map(|u| (&u.unit_id, u.star)).collect();
         assert_eq!(shown, [(&one_a, Some(2)), (&one_b, None), (&four, None)]);
+    }
+
+    #[test]
+    fn two_lit_plans_have_a_row_each_under_their_flags() {
+        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let mut holding = Holding::default();
+        holding.board([unit(JINX, 2)], 0);
+        let rows = |lit: &[(Plan, FlagColor)]| -> Vec<_> {
+            let rows = PlanStrip::of(lit, &catalog, &holding).rows.into_iter();
+            rows.map(|r| {
+                let held = r.units.iter().filter(|u| u.star.is_some()).count();
+                (r.flag, held, r.units.len())
+            })
+            .collect()
+        };
+        let (green, blue) = (FlagColor::Green, FlagColor::Blue);
+        let (both, lux) = (plan(&[JINX, LUX]), plan(&[LUX]));
+        assert_eq!(rows(&[(both.clone(), green)]), [(None, 1, 2)]);
+        assert_eq!(
+            rows(&[(both, green), (lux.clone(), blue)]),
+            [(Some(green), 1, 2), (Some(blue), 0, 1)]
+        );
+        // One with no champions has no row, and the other keeps its flag, as in the shop.
+        assert_eq!(
+            rows(&[(plan(&[]), green), (lux, blue)]),
+            [(Some(blue), 0, 1)]
+        );
+        assert_eq!(rows(&[(plan(&[]), green)]), []);
     }
 }

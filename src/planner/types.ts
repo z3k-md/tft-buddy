@@ -486,9 +486,16 @@ export interface StripUnit {
   star: number | null;
 }
 
-/** Replaces the previous PlanStrip whole: each planned champion once, by cost then name. Empty hides it. */
-export interface PlanStrip {
+export interface StripRow {
+  /** With two plans lit, this one's flag; null while one is. */
+  flag: FlagColor | null;
+  /** Each planned champion once, by cost then name. Never empty. */
   units: StripUnit[];
+}
+
+/** Replaces the previous PlanStrip whole: a row for each lit plan, in tab order. Empty hides it. */
+export interface PlanStrip {
+  rows: StripRow[];
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,23 +1,40 @@
 <script setup lang="ts">
-  // The plan strip: the active plan as a checklist over the game. A champion on the board or bench is in colour with its best copy's stars;
-  // one the player lacks is dark. Rust works out who is held (crates/planner/src/strip.rs), and
-  // sends an empty strip while the planner is open or no match is on.
+  // The plan strip: the lit plans as checklists over the game, a row each. With two, a row has its
+  // plan's colour, its flag and how many of its champions the player has. A champion on the board or
+  // bench is in colour with its best copy's stars; one the player lacks is dark. Rust works out who
+  // is held (crates/planner/src/strip.rs), and sends an empty strip while the planner is open or no
+  // match is on.
   //
-  // Mount it in a container as wide as src-tauri/src/strip.rs makes its window for the plan.
+  // Mount it in a container as wide as src-tauri/src/strip.rs makes its window for the plans.
+  import { computed } from 'vue';
   import { useIcons } from '../art';
   import Art from '../planner/Art.vue';
   import { costVar } from '../planner/catalog';
-  import type { PlanStrip } from '../planner/types';
+  import type { PlanStrip, StripRow } from '../planner/types';
 
-  defineProps<{ strip: PlanStrip | null }>();
+  const props = defineProps<{ strip: PlanStrip | null }>();
   const icons = useIcons();
+
+  const rows = computed(() => props.strip?.rows ?? []);
+  const held = (row: StripRow) => row.units.filter((u) => u.star !== null).length;
 </script>
 
 <template>
-  <div class="area" aria-hidden="true">
-    <div v-if="strip?.units.length" class="strip">
+  <div v-if="rows.length" class="area" aria-hidden="true" :style="{ '--rows': rows.length }">
+    <div
+      v-for="row in rows"
+      :key="row.flag ?? ''"
+      class="row"
+      :class="{ flagged: row.flag }"
+      :style="row.flag && { '--flag': `var(--flag-${row.flag})` }"
+    >
+      <div v-if="row.flag" class="flag">
+        <!-- As its tab's: a pennant. -->
+        <svg viewBox="0 0 12 16"><path d="M1 1h10v13.4l-5-3.6-5 3.6z" /></svg>
+        <span>{{ held(row) }}/{{ row.units.length }}</span>
+      </div>
       <div
-        v-for="u in strip.units"
+        v-for="u in row.units"
         :key="u.unit_id"
         class="tile"
         :class="{ missing: u.star === null }"
@@ -36,22 +53,51 @@
     inset: 0;
     pointer-events: none;
     overflow: hidden;
-    /* Sizes scale with the window, 106px tall on a 1440-tall game. */
+    /* Sizes scale with the window: on a 1440-tall game a row is 106px tall, 4px from the next. */
     container-type: size;
-    --u: calc(100cqh / 106);
   }
 
-  /* Its sizes add up to HEIGHT, TILE and ENDS in src-tauri/src/strip.rs. */
-  .strip {
-    position: absolute;
+  /* Its sizes add up to ROW, GAP, TILE, FLAG and ENDS in src-tauri/src/strip.rs. */
+  .row {
+    --u: calc(100cqh / (110 * var(--rows) - 4));
     /* Room for the outline. */
-    inset: calc(var(--u) * 2);
+    margin: calc(var(--u) * 2);
+    height: calc(var(--u) * 102);
     display: flex;
     gap: calc(var(--u) * 7);
     padding: calc(var(--u) * 8);
     background: rgba(12, 17, 24, 0.86);
     border: calc(var(--u) * 2) solid var(--gold-dark);
     box-shadow: 0 0 0 calc(var(--u) * 2) rgba(0, 0, 0, 0.6);
+  }
+
+  /* The margins between them collapse into this one: both outlines and the gap. */
+  .row + .row {
+    margin-top: calc(var(--u) * 8);
+  }
+
+  .flagged {
+    border-color: var(--flag);
+  }
+
+  .flag {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 6);
+    width: calc(var(--u) * 57);
+    margin: calc(var(--u) * -8) 0 calc(var(--u) * -8) calc(var(--u) * -8);
+    background: color-mix(in srgb, var(--flag) 22%, transparent);
+    font-size: calc(var(--u) * 21);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .flag svg {
+    width: calc(var(--u) * 24);
+    fill: var(--flag);
   }
 
   .tile {

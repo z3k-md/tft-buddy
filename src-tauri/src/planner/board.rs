@@ -1,6 +1,6 @@
-//! What the player has in the live match (`crate::live_match`), beside the active plan.
+//! What the player has in the live match (`crate::live_match`), beside the lit plans.
 //!
-//! The units go beside the plan as the plan strip (`buddy_planner::strip`), sent to its window
+//! The units go beside the plans as the plan strip (`buddy_planner::strip`), sent to its window
 //! (`crate::strip`) as `planner://strip`, and the last board they stood on this match is what
 //! Snapshot copies into a plan (`buddy_planner::snapshot`), once it stands still;
 //! `planner://board` says whether there is one.
@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use buddy_match::{MatchState, Spot};
 use buddy_planner::api::events;
 use buddy_planner::{
-    BoardNow, BoardSeen, EditError, EditErrorCode, FieldedUnit, HeldUnit, Hex, Holding, LastBoard,
-    PlanStrip, SnapshotOutcome, ToCopy,
+    BoardNow, BoardSeen, EditError, EditErrorCode, FieldedUnit, FlagColor, HeldUnit, Hex, Holding,
+    LastBoard, Plan, PlanStrip, SnapshotOutcome, ToCopy,
 };
 use tauri::Emitter;
 
@@ -40,7 +40,7 @@ impl Strip {
     /// Whether `next` should go out now: it changed, or the one showing is due again.
     fn needs_send(&self, next: &PlanStrip, now: u64) -> bool {
         *next != self.sent
-            || !next.units.is_empty() && now.saturating_sub(self.sent_ms) >= STRIP_REFRESH_MS
+            || !next.rows.is_empty() && now.saturating_sub(self.sent_ms) >= STRIP_REFRESH_MS
     }
 }
 
@@ -115,11 +115,17 @@ impl Planner {
         }
     }
 
-    /// Notes the units on the player's board, and shows the plan beside them or hides the strip.
+    /// Notes the units on the player's board, and shows the lit plans beside them or hides the strip.
     pub(super) fn sync_strip(&self, state: &MatchState, show: bool) {
         let _span = buddy_perf::span("strip.sync");
         let now = now_ms();
-        let plan = show.then(|| lock(&self.store).active().clone());
+        let lit: Vec<(Plan, FlagColor)> = if show {
+            let store = lock(&self.store);
+            let lit = store.lit().into_iter();
+            lit.map(|(plan, color)| (plan.clone(), color)).collect()
+        } else {
+            Vec::new()
+        };
         let mut strip = lock(&self.strip);
         if let Some(known) = &state.units
             && let Some(units) = known.since(now.saturating_sub(BOARD_FRESH_MS))
@@ -130,9 +136,7 @@ impl Planner {
             });
             strip.holding.board(units, known.as_of_ms);
         }
-        let next = plan.map_or_else(PlanStrip::default, |plan| {
-            PlanStrip::of(&plan, &self.catalog, &strip.holding)
-        });
+        let next = PlanStrip::of(&lit, &self.catalog, &strip.holding);
         self.send_strip(&mut strip, next, now);
     }
 
@@ -197,7 +201,7 @@ impl Planner {
             return;
         }
         let _ = self.app.emit_to(crate::strip::LABEL, events::STRIP, &next);
-        crate::strip::units(next.units.len());
+        crate::strip::shows(&next);
         strip.sent = next;
         strip.sent_ms = now;
     }
@@ -205,16 +209,21 @@ impl Planner {
 
 #[cfg(test)]
 mod tests {
+    use buddy_planner::{StripRow, StripUnit};
+
     use super::*;
 
     #[test]
     fn the_strip_goes_out_when_it_changes_and_now_and_then_while_it_shows() {
         let shown = PlanStrip {
-            units: vec![buddy_planner::StripUnit {
-                unit_id: "DA_Jinx19".into(),
-                name: "Jinx".into(),
-                cost: 1,
-                star: None,
+            rows: vec![StripRow {
+                flag: None,
+                units: vec![StripUnit {
+                    unit_id: "DA_Jinx19".into(),
+                    name: "Jinx".into(),
+                    cost: 1,
+                    star: None,
+                }],
             }],
         };
         let hidden = PlanStrip::default();

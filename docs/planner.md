@@ -90,7 +90,7 @@ Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button un
 
 - They follow the plan that's up. Light the flag on a second tab, and both plans are highlighted, whichever is up, until one flag is put out. A third takes the place of one that isn't up.
 - Each tab's flag has a colour of its own, which it keeps until it closes: green, blue, red, purple and orange, the first one free. It's filled while the plan is highlighted.
-- With two, the frame stays gold, and the card has a flag in the colour of each plan that wants it.
+- With two, the frame stays gold, and the card has a flag in the colour of each plan that wants it. The plan strip has a row for each, in its colour, with how many of its champions you have.
 - A card is framed when its name reads exactly as a champion in the plan, duplicates included, on the first reading that says so.
 - A changed card loses its frame before its new name is read. An unchanged one keeps it through missed readings for up to 600 ms.
 - A hidden shop clears after 50 ms. If readings stop, everything clears after 250 ms.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The plan strip's window. A press anywhere on it drags it, and its bottom-right
-  // corner is a grip that resizes it. Rust sizes it to the plan and remembers where it was left and
+  // corner is a grip that resizes it. Rust sizes it to the plans and remembers where it was left and
   // how large (src-tauri/src/strip.rs). It's never activated, so a press leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
   import { listen } from '@tauri-apps/api/event';

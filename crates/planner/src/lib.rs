@@ -11,7 +11,7 @@
 //! - [`this_match`]: what's known of the match being played, and when the next one starts;
 //! - [`star_up`]: which card was bought and which champion that starred up, for the game-state
 //!   reader's units and dev builds' star log only;
-//! - [`strip`]: the plan strip, which of the plan's champions the player has;
+//! - [`strip`]: the plan strip, which of the lit plans' champions the player has;
 //! - [`team_code`]: the game's Team Planner codes, in and out;
 //! - [`api`]: the Tauri commands and events, and the events' names.
 //!
@@ -68,7 +68,7 @@ pub use snapshot::{
 };
 pub use star_up::{Buy, StarUp, StarWatch, Stars};
 pub use store::{PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH};
-pub use strip::{HeldUnit, Holding, PlanStrip, StripUnit};
+pub use strip::{HeldUnit, Holding, PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};
 pub use this_match::{LastGame, Match, Said};

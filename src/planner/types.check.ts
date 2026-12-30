@@ -95,9 +95,6 @@ export const collabStatus = object({
 });
 export const collabPickArgs = object({ group: nullable(uint) });
 export const doneArgs = object({ unit_id: str, done: bool });
-export const planStrip = object({
-  units: array(object({ unit_id: str, name: str, cost: uint, star: nullable(uint) })),
-});
 const planSummon = object({ summon_id: str, hex: nullable(hex) });
 const planSource = oneOf('mine');
 const plan = object({
@@ -126,6 +123,10 @@ const teamCodeExport = tagged({
   refused: { reason: exportRefusal, missing: array(str) },
 });
 const flagColor = oneOf('green', 'blue', 'red', 'purple', 'orange');
+const stripUnit = object({ unit_id: str, name: str, cost: uint, star: nullable(uint) });
+export const planStrip = object({
+  rows: array(object({ flag: nullable(flagColor), units: array(stripUnit) })),
+});
 const planState = object({
   revision: uint,
   active: plan,

@@ -1,75 +1,194 @@
 [
   {
     "name": "hidden",
-    "note": "No plan to show, or no match: the strip hides.",
+    "note": "No champion planned, or no match: the strip hides.",
     "value": {
-      "units": []
+      "rows": []
     }
   },
   {
     "name": "some_missing",
     "note": "By cost; a null star is a champion the player lacks.",
     "value": {
-      "units": [
+      "rows": [
         {
-          "unit_id": "DA_Gnar19",
-          "name": "Gnar",
-          "cost": 1,
-          "star": 3
+          "flag": null,
+          "units": [
+            {
+              "unit_id": "DA_Gnar19",
+              "name": "Gnar",
+              "cost": 1,
+              "star": 3
+            },
+            {
+              "unit_id": "DA_Olaf19",
+              "name": "Olaf",
+              "cost": 1,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Taric19",
+              "name": "Taric",
+              "cost": 1,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Samira19",
+              "name": "Samira",
+              "cost": 2,
+              "star": null
+            },
+            {
+              "unit_id": "DA_Vayne19",
+              "name": "Vayne",
+              "cost": 4,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_Yorick19",
+              "name": "Yorick",
+              "cost": 4,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_Zac19",
+              "name": "Zac",
+              "cost": 4,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Graves19",
+              "name": "Graves",
+              "cost": 4,
+              "star": null
+            },
+            {
+              "unit_id": "DA_Pyke19",
+              "name": "Pyke",
+              "cost": 5,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_TwistedFate19",
+              "name": "Twisted Fate",
+              "cost": 5,
+              "star": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "two_lit",
+    "note": "A row for each lit plan, under its flag.",
+    "value": {
+      "rows": [
+        {
+          "flag": "green",
+          "units": [
+            {
+              "unit_id": "DA_Gnar19",
+              "name": "Gnar",
+              "cost": 1,
+              "star": 3
+            },
+            {
+              "unit_id": "DA_Olaf19",
+              "name": "Olaf",
+              "cost": 1,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Taric19",
+              "name": "Taric",
+              "cost": 1,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Samira19",
+              "name": "Samira",
+              "cost": 2,
+              "star": null
+            },
+            {
+              "unit_id": "DA_Vayne19",
+              "name": "Vayne",
+              "cost": 4,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_Yorick19",
+              "name": "Yorick",
+              "cost": 4,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_Zac19",
+              "name": "Zac",
+              "cost": 4,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Graves19",
+              "name": "Graves",
+              "cost": 4,
+              "star": null
+            },
+            {
+              "unit_id": "DA_Pyke19",
+              "name": "Pyke",
+              "cost": 5,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_TwistedFate19",
+              "name": "Twisted Fate",
+              "cost": 5,
+              "star": null
+            }
+          ]
         },
         {
-          "unit_id": "DA_Olaf19",
-          "name": "Olaf",
-          "cost": 1,
-          "star": 2
-        },
-        {
-          "unit_id": "DA_Taric19",
-          "name": "Taric",
-          "cost": 1,
-          "star": 2
-        },
-        {
-          "unit_id": "DA_Samira19",
-          "name": "Samira",
-          "cost": 2,
-          "star": null
-        },
-        {
-          "unit_id": "DA_Vayne19",
-          "name": "Vayne",
-          "cost": 4,
-          "star": 1
-        },
-        {
-          "unit_id": "DA_Yorick19",
-          "name": "Yorick",
-          "cost": 4,
-          "star": 1
-        },
-        {
-          "unit_id": "DA_Zac19",
-          "name": "Zac",
-          "cost": 4,
-          "star": 2
-        },
-        {
-          "unit_id": "DA_Graves19",
-          "name": "Graves",
-          "cost": 4,
-          "star": null
-        },
-        {
-          "unit_id": "DA_Pyke19",
-          "name": "Pyke",
-          "cost": 5,
-          "star": 1
-        },
-        {
-          "unit_id": "DA_TwistedFate19",
-          "name": "Twisted Fate",
-          "cost": 5,
-          "star": null
+          "flag": "blue",
+          "units": [
+            {
+              "unit_id": "DA_Gnar19",
+              "name": "Gnar",
+              "cost": 1,
+              "star": 3
+            },
+            {
+              "unit_id": "DA_Taric19",
+              "name": "Taric",
+              "cost": 1,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Samira19",
+              "name": "Samira",
+              "cost": 2,
+              "star": null
+            },
+            {
+              "unit_id": "DA_Zac19",
+              "name": "Zac",
+              "cost": 4,
+              "star": 2
+            },
+            {
+              "unit_id": "DA_Pyke19",
+              "name": "Pyke",
+              "cost": 5,
+              "star": 1
+            },
+            {
+              "unit_id": "DA_TwistedFate19",
+              "name": "Twisted Fate",
+              "cost": 5,
+              "star": null
+            }
+          ]
         }
       ]
     }

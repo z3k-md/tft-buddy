@@ -8,7 +8,7 @@
 //!   its spot remembered as fractions of the client area. Shown while the game is in front and
 //!   the panel is closed.
 //! - **ticks** (`ticks.rs`): the tick boxes on marked shop cards. Clickable like the button, and
-//!   shown when it is. So is the **strip** (`strip.rs`), the plan as a checklist,
+//!   shown when it is. So is the **strip** (`strip.rs`), the lit plans as checklists,
 //!   which can be dragged as the button can, and the **Collab badge** (`collab_badge.rs`).
 //! - **panel**: the planner over the game. Created hidden at start so opening it is only a
 //!   show and a focus. A chord opens it on the plan as it is, another with the player's board in
