@@ -7,8 +7,9 @@
 //! service. What nothing shows yet is left unread unless Settings says otherwise
 //! (`Settings::read_extras`).
 //!
-//! Every [`UPDATE_EVERY`] what it knows goes out as a `buddy_match` state, which is all the app's
-//! features see of it (`crate::live_match`), and whole to dev builds' stats window
+//! As soon as it knows something new of the match, and every [`UPDATE_EVERY`] besides, what it knows
+//! goes out as a `buddy_match` state, which is all the app's features see of it
+//! (`crate::live_match`), and whole to dev builds' stats window every [`UPDATE_EVERY`]
 //! (`crate::stats_window`).
 //!
 //! A match is on while a round or the player list was seen in a cut the lanes took in the last
@@ -47,13 +48,14 @@ use crate::status::Shared;
 /// Every build reads the game state. Only dev builds also save cuts of it, log it, and show it in
 /// the stats window.
 pub const DEV: bool = cfg!(debug_assertions);
-/// Frames read a second, at most.
-pub const FPS: f64 = 10.0;
-/// The same in a fight.
-pub const FIGHT_FPS: f64 = 5.0;
+/// Frames read a second, at most: of the board, as the rest is looked at less often
+/// (`buddy_gamestate::cut::Region::every_ms`).
+pub const FPS: f64 = 30.0;
+/// The same in a fight, when there's no board to read.
+pub const FIGHT_FPS: f64 = 10.0;
 /// How often a read of the shop is taken from the shop service, which reads it on every frame.
 const SHOP_EVERY: Duration = Duration::from_millis(100);
-/// How often what's known goes out.
+/// How often what's known goes out while none of it is new: how long ago it was seen is.
 const UPDATE_EVERY: Duration = Duration::from_millis(200);
 /// How often that is said while there's no game to read.
 const POLL: Duration = Duration::from_secs(1);
@@ -262,7 +264,9 @@ impl MatchSource for ScreenSource {
     fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
         let mut run = 0;
         let mut presence = Presence::default();
-        let mut news = crate::perf::News::default();
+        let mut told = crate::perf::News::default();
+        let mut news = 0;
+        let mut stats_due = Instant::now();
         loop {
             let watched = self.reader.watched();
             if watched.run != run {
@@ -292,17 +296,20 @@ impl MatchSource for ScreenSource {
                 if in_match {
                     self.reader.hub.log_ages();
                     update(Sight::Match(&state.match_state()));
-                    news.told(&state);
+                    told.told(&state);
                 } else if loading {
                     update(Sight::Loading);
                 } else {
                     update(Sight::Nothing);
                 }
-                if let Some(stats) = &mut self.stats {
+                if let Some(stats) = &mut self.stats
+                    && now >= stats_due
+                {
+                    stats_due = now + UPDATE_EVERY;
                     stats.update(&state, in_match.then_some(&game));
                 }
             }
-            std::thread::sleep(UPDATE_EVERY);
+            news = self.reader.hub.wait(news, UPDATE_EVERY);
         }
     }
 }
@@ -370,9 +377,9 @@ mod tests {
         assert!(reader.watched().last_frame.is_none());
         reader.watch(window(2), false);
         assert_eq!(run(), (3, 3), "another game");
-        assert_eq!(reader.interval(), Duration::from_millis(100));
+        assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FPS));
         reader.fight.store(true, Ordering::Relaxed);
-        assert_eq!(reader.interval(), Duration::from_millis(200));
+        assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FIGHT_FPS));
     }
 
     /// The marks' reads come faster than the hub wants them, and none of their changes is lost.

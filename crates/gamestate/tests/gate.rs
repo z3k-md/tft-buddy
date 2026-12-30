@@ -120,16 +120,16 @@ fn the_regions_over_the_shop_are_cut_where_the_shop_is() {
         return;
     };
     let mut ingress = Ingress::new();
-    let mut cut = |frame: &RgbaImage| {
-        let (_, cuts) = ingress.admit(frame, 0, None, |_| true);
+    let mut cut = |frame: &RgbaImage, t_ms| {
+        let (_, cuts) = ingress.admit(frame, t_ms, None, |_| true);
         cuts.iter()
             .find(|c| c.region() == Region::Gold)
             .map(Seen::cut)
     };
-    let found = cut(&home).expect("a gold cut");
+    let found = cut(&home, 0).expect("a gold cut");
     assert_eq!((found.meta.x, found.meta.y), (gold.meta.x, gold.meta.y));
     assert!(found.image == gold.image);
     // With no shop to go by, the HUD is where it was.
-    let without = cut(&shopless).expect("a gold cut");
+    let without = cut(&shopless, 1_000).expect("a gold cut");
     assert_eq!(without.meta.x, gold.meta.x);
 }

@@ -105,6 +105,16 @@ impl Region {
     /// The regions that move with the bottom HUD.
     pub const ON_HUD: [Region; 4] = [Region::Level, Region::Xp, Region::Gold, Region::Streak];
 
+    /// The least time between two looks at it, ms. Only the board is worth every frame the hub is
+    /// shown: a unit is dragged and dropped in a moment, and nobody misses the rest for a tenth of
+    /// a second.
+    pub const fn every_ms(self) -> u64 {
+        match self {
+            Region::Board => 0,
+            _ => 100,
+        }
+    }
+
     /// Regions no longer read, whose cuts may still lie in an older dataset: walks over it skip
     /// their folders. The shop odds follow from the level ([`crate::odds`]).
     pub const RETIRED: [&str; 1] = ["odds"];

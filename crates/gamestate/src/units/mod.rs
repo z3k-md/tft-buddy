@@ -39,9 +39,8 @@ const MAX_GAP_MS: u64 = 5_000;
 /// How alike two pictures of one unit are at least: moved, or after a while.
 const ALIKE: f32 = 0.7;
 /// Looks closer together than this count for less, as they show the same thing: each by the time since
-/// the one before, but never for less than [`LEAST_LOOK`].
+/// the one before. So however often a unit is looked at, a second of it counts the same.
 const APART_MS: f32 = 1_000.0;
-const LEAST_LOOK: f32 = 0.1;
 /// Looks remembered: past this, the older count for half.
 const MOST_LOOKS: f32 = 60.0;
 
@@ -166,7 +165,7 @@ impl Seen {
         let since = self
             .last_ms
             .map_or(APART_MS, |last| t_ms.saturating_sub(last) as f32);
-        let counts = (since / APART_MS).clamp(LEAST_LOOK, 1.0);
+        let counts = (since / APART_MS).min(1.0);
         self.last_ms = Some(t_ms);
         self.near.resize(near.len(), 0.0);
         for (sum, near) in self.near.iter_mut().zip(near) {

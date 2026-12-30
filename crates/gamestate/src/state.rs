@@ -584,6 +584,13 @@ impl GameState {
         self.units.followed()
     }
 
+    /// The player's units, each with where it stands: what [`rules::BOARD`] calls the same board may
+    /// have them elsewhere.
+    pub(crate) fn placed(&self) -> Vec<(Spot, Option<u8>, Option<String>)> {
+        let units = self.board.value.iter().flat_map(|b| &b.units);
+        units.map(|u| (u.spot, u.star, u.unit_id.clone())).collect()
+    }
+
     /// Since when each field `region` gives has been as it is: one for each place in the player
     /// list, and none for what's kept as something else (the loading screen, the tooltips).
     pub fn since(&self, region: Region) -> Vec<Since> {

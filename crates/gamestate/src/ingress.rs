@@ -17,7 +17,13 @@ pub struct Ingress {
     /// with it; frames without a shop on screen keep the last one.
     hud_dx: f32,
     gate: Gate,
+    /// When each region was last looked at, Unix ms, in [`Region::ALL`]'s order.
+    looked_ms: [Option<u64>; Region::ALL.len()],
 }
+
+/// How much sooner than it's due ([`Region::every_ms`]) a region may be looked at: frames never come
+/// evenly, and one a little early is better than the one after.
+const EARLY_MS: u64 = 15;
 
 impl Ingress {
     pub fn new() -> Self {
@@ -25,7 +31,8 @@ impl Ingress {
     }
 
     /// Judges a frame captured at `t_ms` and finds the regions worth reading in it
-    /// ([`crate::gate`]), of those `read`. `round` is the last one read off the bar.
+    /// ([`crate::gate`]), of those `read` that are due another look ([`Region::every_ms`]). `round` is
+    /// the last one read off the bar.
     pub fn admit<'a>(
         &mut self,
         frame: impl Into<Frame<'a>>,
@@ -39,8 +46,19 @@ impl Ingress {
             let _span = buddy_perf::span("gate");
             self.gate.judge(&gate::look(frame, &screen), round, t_ms)
         };
-        let seen = self.find(frame, t_ms, |r| read(r) && verdict.opens(r));
+        let due = Region::ALL.map(|r| self.due(r, t_ms));
+        let wanted = |r| place(r).is_some_and(|i| due[i]) && read(r) && verdict.opens(r);
+        let seen = self.find(frame, t_ms, wanted);
+        for i in seen.iter().filter_map(|s| place(s.meta.region)) {
+            self.looked_ms[i] = Some(t_ms);
+        }
         (verdict, seen)
+    }
+
+    /// Whether a region is to be looked at again in a frame captured at `t_ms`.
+    fn due(&self, region: Region, t_ms: u64) -> bool {
+        let last = place(region).and_then(|i| self.looked_ms[i]);
+        last.is_none_or(|last| t_ms.saturating_sub(last) + EARLY_MS >= region.every_ms())
     }
 
     /// Cuts every region out of a frame captured at `t_ms`, whatever it shows. Regions wholly off
@@ -97,6 +115,11 @@ impl Ingress {
     }
 }
 
+/// A region's place in [`Region::ALL`].
+fn place(region: Region) -> Option<usize> {
+    Region::ALL.iter().position(|&r| r == region)
+}
+
 #[cfg(test)]
 mod tests {
     use image::RgbaImage;
@@ -123,6 +146,21 @@ mod tests {
         assert!(cuts.is_empty());
         let (_, cuts) = Ingress::new().admit(&empty, 7, None, |_| true);
         assert!(cuts.is_empty());
+    }
+
+    #[test]
+    fn only_the_board_is_due_every_frame() {
+        let mut ingress = Ingress::new();
+        let board = place(Region::Board).unwrap();
+        let level = place(Region::Level).unwrap();
+        for (t_ms, due) in [(1_000, true), (1_033, false), (1_066, false), (1_100, true)] {
+            assert!(ingress.due(Region::Board, t_ms));
+            assert_eq!(ingress.due(Region::Level, t_ms), due, "{t_ms}");
+            ingress.looked_ms[board] = Some(t_ms);
+            if due {
+                ingress.looked_ms[level] = Some(t_ms);
+            }
+        }
     }
 
     #[test]

@@ -4,13 +4,13 @@
 
 ## Frame to state
 
-The app has one capture. The shop service (`src-tauri/src/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 10 times a second, or 5 in a fight (`src-tauri/src/gamestate.rs`).
+The app has one capture. The shop service (`src-tauri/src/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 30 times a second, or 10 in a fight (`src-tauri/src/gamestate.rs`).
 
 1. **Gate** (`gate.rs`) tells what the frame shows and closes what isn't worth reading. The board opens only while planning on your own board with nothing over it. The trait list and augments open whenever you're on your own board. The rest opens in fights too.
-2. **Ingress** finds the open parts' regions (`cut.rs`, positions in `layout.rs`). One that looks as it did when it was last read is skipped where it is; only the others are copied out of the frame.
+2. **Ingress** finds the open parts' regions (`cut.rs`, positions in `layout.rs`): the board in every frame, the rest every 100 ms. One that looks as it did when it was last read is skipped where it is; only the others are copied out of the frame.
 3. **Pipelines** (`pipelines/`) read one region each, on a thread of its own (`hub.rs`).
 4. **State** (`state.rs`) keeps each value's last trusted reading (`known.rs`) while it's covered or unreadable, with when it was last seen.
-5. **Out** (`match_state.rs`): features get a `MatchState` (`crates/match`), with nothing in it of pixels or pipelines.
+5. **Out** (`match_state.rs`): features get a `MatchState` (`crates/match`), with nothing in it of pixels or pipelines, as soon as the state knows something new and every 200 ms besides.
 
 The shop comes to the state already read, by the shop service. Nothing uses the timer, gold, XP, streak and augments yet, so they're left unread until Settings' developer section turns them on (`Region::EXTRAS`, `read_extras`).
 
@@ -25,7 +25,7 @@ A change the game couldn't have made (`rules.rs`) needs a second reading that ag
 `units/` follows units from one board to the next (`follow.rs`) and names them three ways (`naming.rs`):
 
 - **The shop:** a card that was bought.
-- **Sight** (`sight.rs`): a small network, `sight.bin`, run in plain Rust on the picture under the unit's health bar. A unit's looks are averaged. A champion it has seen too little of gets no name. A unit left standing that still looks the same keeps its last look for 3 seconds, as looking is most of what a board costs to read.
+- **Sight** (`sight.rs`): a small network, `sight.bin`, run in plain Rust on the picture under the unit's health bar. A unit's looks are averaged by the time they span, so looking more often doesn't make it surer. A champion it has seen too little of gets no name. A unit left standing that still looks the same keeps its last look for 3 seconds, as looking is most of what a board costs to read.
 - **The trait list** (`lineup.rs`): which champions fit the counts, given the units already named.
 
 When they disagree and the trait list can't settle it, the unit gets no name. A wrong name is worse than none.
