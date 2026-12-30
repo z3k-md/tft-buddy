@@ -208,9 +208,10 @@ impl Cut {
     }
 
     /// A coarse fingerprint of the crop: the mean luma of each cell of a grid. Every pixel counts
-    /// toward its cell, so a changed digit anywhere in the crop moves at least one cell.
+    /// toward its cell, so a changed digit anywhere in the crop moves at least one cell. On the board,
+    /// where a cell has room for a unit's head, every other row is plenty.
     pub fn fingerprint(&self) -> Vec<u8> {
-        fingerprint((&self.image).into())
+        fingerprint(self.region(), (&self.image).into())
     }
 
     /// Saves the crop as `<path>.png` and its meta beside it as `<path>.json`, with `extra`
@@ -264,7 +265,8 @@ impl Cut {
 /// How many cells of a [`Cut::fingerprint`] there are each way.
 const GRID: u32 = 24;
 
-fn fingerprint(image: Frame<'_>) -> Vec<u8> {
+fn fingerprint(region: Region, image: Frame<'_>) -> Vec<u8> {
+    let apart = if region == Region::Board { 2 } else { 1 };
     let (w, h) = image.dimensions();
     if w == 0 || h == 0 {
         return Vec::new();
@@ -279,12 +281,14 @@ fn fingerprint(image: Frame<'_>) -> Vec<u8> {
     let mut print = Vec::with_capacity((gw * gh) as usize);
     for row in rows.windows(2) {
         let mut sums = vec![0u64; gw as usize];
-        for y in row[0]..row[1] {
+        let counted = (row[0]..row[1]).step_by(apart);
+        let lines = counted.len();
+        for y in counted {
             add_lumas(&mut sums, &columns, image.row(y as u32));
         }
         let cells = sums.iter().zip(columns.windows(2));
         print.extend(cells.map(|(sum, column)| {
-            let pixels = (column[1] - column[0]) * (row[1] - row[0]);
+            let pixels = (column[1] - column[0]) * lines;
             (sum / pixels as u64) as u8
         }));
     }
@@ -335,7 +339,7 @@ impl Seen<'_> {
 
     /// [`Cut::fingerprint`], of the cut this would be.
     pub fn fingerprint(&self) -> Vec<u8> {
-        fingerprint(self.pixels)
+        fingerprint(self.region(), self.pixels)
     }
 
     pub fn cut(&self) -> Cut {
