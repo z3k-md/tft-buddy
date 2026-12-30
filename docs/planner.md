@@ -87,6 +87,16 @@ Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button un
 - **Hold** opens the route in a tab of its own and highlights both it and the board you came from.
 - Champions who have to be unlocked themselves are never among the buys. Collab counts once its group is known, and a line says when it isn't.
 
+## Sona
+
+Sona unlocks at level 10 once Collab has inspired its champions 20 times, so Collab has to be on for a while first. Most players then drop it and keep her. Her button under the board counts the board's Collab, and pressing it lists the boards that end with her most often, from ranked games.
+
+- The same few boards win in every match, whatever the Collab group. Those with two of this match's Collab champions come first, then those with one, each by how often they came first or second.
+- This match's Collab champions are ringed. The ones you had at the last Snapshot are underlined, or without one, those on the board that's up.
+- **Until Sona** is how many more Collab champions to play beside that board until she's unlocked, and who they can be.
+- Point at a board to see it above. **Hold** opens it in a tab of its own and highlights both it and the board you came from.
+- A board counts games that ended on it or with a champion or two changed. The server lists those with at least 40.
+
 ## Highlights
 
 - They follow the plan that's up. Light the flag on a second tab, and both plans are highlighted, whichever is up, until one flag is put out. A third takes the place of one that isn't up.
@@ -104,4 +114,4 @@ Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button un
 
 Set 19 gives Collab to one of 40 groups of champions each match. Hover Collab in the game's trait list and its tooltip settles the group at once. Until then, the traits on the shop's cards and in the panel of each unit you right-click rule groups out until one is left. Once few are left, the Traits tab shows who's in all of them, and dims who's only in some. You can also pick the group there.
 
-Once it's known, the **Collab badge** shows over the match: how boards with 3 Collab placed in ranked games that rolled the group. Point at it for the champions and for 5 Collab. Few boards get that far, so an average counts 20 more boards at 4.5. It hides whenever your shop and level do: on another player's board, in a carousel, during a choice. Drag the badge anywhere, or turn it off in Settings.
+Once it's known, the **Collab badge** shows over the match: how many of the boards that ended at level 9 or above with Collab on, or with Sona, came first or second in ranked games that rolled the group. Point at it for the champions, every placement, the other level 9 boards of the same games, and the three best [boards with Sona](#sona) for the group. Some groups are seldom played, so 20 more boards that placed as the others did are counted in. It hides whenever your shop and level do: on another player's board, in a carousel, during a choice. Drag the badge anywhere, or turn it off in Settings.

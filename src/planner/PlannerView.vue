@@ -302,6 +302,7 @@
         :boards="boards"
         :board="board"
         :held="held"
+        :collab="collab"
         :done="done"
         :preview="preview"
         :terms="finder.terms.value"

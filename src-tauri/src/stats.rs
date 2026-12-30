@@ -15,11 +15,11 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use buddy_link::stats::{CollabStep, StatsComp, StatsEmblem};
+use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
-    Emblem, EmblemSplit, Explored, ExplorerFiles, Levels, LinkError, Rank, RankedBy, Recipe,
-    Sample, SampleAverage, StatsPack, Term, Trait,
+    Emblem, EmblemSplit, Explored, ExplorerFiles, Finish, Late, Levels, LinkError, Rank, RankedBy,
+    Recipe, Sample, SampleAverage, StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -391,17 +391,17 @@ impl Stats {
         Some(Builds::of(&current.pack, unit_id, holding))
     }
 
-    /// How boards that ran this Collab group placed, by breakpoint; empty when the pack doesn't say.
-    /// `unit_ids` are sorted, as the pack's are.
-    pub fn collab(&self, unit_ids: &[String]) -> Vec<CollabStep> {
-        let inner = lock(&self.inner);
-        let groups = inner.current.as_ref().and_then(|c| c.pack.collab.as_ref());
-        groups
-            .into_iter()
-            .flatten()
-            .find(|group| group.unit_ids == unit_ids)
-            .map(|group| group.steps.clone())
-            .unwrap_or_default()
+    /// How the boards that got late placed with this Collab group; `None` when the pack doesn't say.
+    /// `group` is sorted, as the pack's are.
+    pub fn late_collab(&self, group: &[String]) -> Option<Late> {
+        let current = lock(&self.inner).current.clone()?;
+        current.pack.late_collab(group)
+    }
+
+    /// The boards to end on with Sona, the best for this Collab group first.
+    pub fn finishes(&self, group: &[String]) -> Vec<Finish> {
+        let current = lock(&self.inner).current.clone();
+        current.map_or_else(Vec::new, |c| c.pack.finishes_for(group))
     }
 }
 
@@ -472,6 +472,13 @@ async fn on_boards<R: Send + 'static>(
     .map_err(|e| e.to_string())
 }
 
+/// The boards to end on with Sona, the best for the match's Collab group first; `unit_ids` is empty
+/// while it isn't known.
+#[tauri::command(rename_all = "snake_case")]
+pub fn stats_finishes(stats: State<'_, Arc<Stats>>, unit_ids: Vec<String>) -> Vec<Finish> {
+    stats.finishes(&unit_ids)
+}
+
 /// Everything about the past ranked boards with all the player typed, at the final levels picked. Runs on the boards in memory;
 /// nothing is sent.
 #[tauri::command(rename_all = "snake_case")]
@@ -518,7 +525,7 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     use super::*;
-    use buddy_link::stats::StatsCollab;
+    use buddy_link::{LateBoards, StatsCollab};
 
     const SET: u32 = 19;
 
@@ -541,6 +548,7 @@ mod tests {
             builds: BTreeMap::new(),
             emblems: vec![],
             collab: Some(vec![]),
+            finishes: Some(vec![]),
             explorer: None,
         }
     }
@@ -742,14 +750,13 @@ mod tests {
     #[test]
     fn a_collab_group_is_found_by_its_champions() {
         let ids = |names: [&str; 2]| names.map(String::from).to_vec();
-        let step = CollabStep {
-            at: 3,
-            count: 100,
-            avg_place: 4.2,
+        let late = LateBoards {
+            collab: [10; 8],
+            others: [10; 8],
         };
         let group = StatsCollab {
             unit_ids: ids(["Gnar", "Mel"]),
-            steps: vec![step],
+            late,
         };
         let ours = server(move || {
             Some(StatsPack {
@@ -759,12 +766,12 @@ mod tests {
         });
         let dir = cache_dir("collab", None);
         let (stats, changes) = start(&dir, &ours);
-        assert_eq!(stats.collab(&ids(["Gnar", "Mel"])), []);
+        assert_eq!(stats.late_collab(&ids(["Gnar", "Mel"])), None);
         while stats.overview().status != StatsStatus::Ready {
             next(&changes);
         }
-        assert_eq!(stats.collab(&ids(["Gnar", "Mel"])), [step]);
-        assert_eq!(stats.collab(&ids(["Gnar", "Sona"])), []);
+        assert!(stats.late_collab(&ids(["Gnar", "Mel"])).is_some());
+        assert_eq!(stats.late_collab(&ids(["Gnar", "Sona"])), None);
     }
 
     #[test]

@@ -51,3 +51,31 @@ fn the_builds_fixture_is_what_builds_answers() {
         .collect();
     kept("stats_builds.json", &now);
 }
+
+/// What the planner is told to end on, kept in `stats_finishes.json` as the builds are: with no group
+/// known, then for each group in the pack.
+#[test]
+fn the_finishes_fixture_is_what_a_group_is_told() {
+    let p: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
+    let groups = p.collab.iter().flatten().map(|c| c.unit_ids.clone());
+    let now: Vec<serde_json::Value> = std::iter::once(vec![])
+        .chain(groups)
+        .map(|group| {
+            let finishes = p.finishes_for(&group);
+            serde_json::json!({ "unit_ids": group, "finishes": finishes })
+        })
+        .collect();
+    kept("stats_finishes.json", &now);
+}
+
+#[test]
+fn a_board_with_two_of_the_groups_champions_comes_before_a_better_one_without() {
+    let p: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
+    let group = &p.collab.as_ref().unwrap()[0].unit_ids;
+    let finishes = p.finishes_for(group);
+    assert!(finishes.is_sorted_by_key(|f| std::cmp::Reverse(f.kept.min(2))));
+    assert!(finishes[0].kept >= 2 && finishes.iter().any(|f| f.top2 > finishes[0].top2));
+    for same in finishes.chunk_by(|a, b| a.kept.min(2) == b.kept.min(2)) {
+        assert!(same.is_sorted_by(|a, b| a.top2 >= b.top2));
+    }
+}

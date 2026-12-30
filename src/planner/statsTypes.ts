@@ -8,6 +8,8 @@ export const STATS_COMMANDS = {
   overview: 'stats_overview',
   /** ({ unit_id, holding }) => Builds | null (null with no pack). */
   builds: 'stats_builds',
+  /** ({ unit_ids }) => Finish[], the best for that Collab group first; none with no pack. */
+  finishes: 'stats_finishes',
   /** ({ terms, levels }) => Explored; refused with text while the boards aren't here. */
   explore: 'stats_explore',
   /** ({ ask }) => CompView; refused as `explore` is. */
@@ -212,6 +214,16 @@ export interface EmblemSplit {
   key: string;
   with: CompSlice | null;
   without: CompSlice | null;
+}
+/** A board many players end on with Sona, whom Collab unlocks. */
+export interface Finish {
+  /** Sorted, with her. */
+  unit_ids: string[];
+  /** How many of the match's Collab group are in it. */
+  kept: number;
+  /** The share of its boards that came first or second, and first. */
+  top2: number;
+  win: number;
 }
 /** No payload: the overview changed; ask again. */
 export const STATS_EVENT = 'stats';

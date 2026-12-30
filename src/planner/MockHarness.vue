@@ -7,6 +7,8 @@
   import scenarios from '../../crates/planner/tests/fixtures/shop_scenarios.json';
   import PlannerView from './PlannerView.vue';
   import { DESIGN_H } from '../panel/design';
+  import finishes from '../../crates/link/tests/fixtures/stats_finishes.json';
+  import statsPack from '../../crates/link/tests/fixtures/stats.json';
   import strips from '../../crates/planner/tests/fixtures/plan_strips.json';
   import CollabBadgeView from '../collab/CollabBadge.vue';
   import CollabCardView from '../collab/CollabCard.vue';
@@ -14,7 +16,7 @@
   import PlanStripView from '../strip/PlanStrip.vue';
   import ShopMarksView from '../overlay/ShopMarks.vue';
   import type { PlannerBridge } from './bridge';
-  import { CatalogIndex, costVar } from './catalog';
+  import { byCostThenName, CatalogIndex, costVar } from './catalog';
   import { createMockBridge } from './mock';
   import { catalogFromSetpack, type SetPackJson } from './setpack';
   import { useStats } from './stats';
@@ -89,17 +91,31 @@
     step.value = 0;
     feed();
   }
+  const [group] = statsPack.collab;
+  /** The group's first, the cheapest first, as Rust sends them. */
+  const badgeUnits = (ids: string[]) =>
+    ids
+      .map((id) => index.unit(id)!)
+      .map((u) => ({
+        unit_id: u.id,
+        name: u.name,
+        cost: u.cost,
+        grouped: group.unit_ids.includes(u.id),
+      }))
+      .sort((a, b) => Number(b.grouped) - Number(a.grouped) || byCostThenName(a, b));
+  const shares = (places: number[]) => {
+    const all = places.reduce((sum, n) => sum + n, 0);
+    return places.map((n) => n / all);
+  };
   /** The Collab badge at its first spot (src-tauri/src/collab_badge.rs), its card open under the pointer. */
   const collab: CollabBadge = {
     trait_id: 'DA_Collab19',
-    units: ['Gnar', 'Gragas', 'Renekton', 'KSante', 'Mel', 'Sona'].map((name) => {
-      const unit = index.unit(`DA_${name}19`)!;
-      return { unit_id: unit.id, name: unit.name, cost: unit.cost };
-    }),
-    steps: [
-      { at: 3, average: 4.19, boards: 368 },
-      { at: 5, average: 4.77, boards: 19 },
-    ],
+    units: badgeUnits([...group.unit_ids, 'DA_Sona19']),
+    late: { collab: shares(group.late.collab), others: shares(group.late.others) },
+    finishes: finishes
+      .find((f) => f.unit_ids.join() === group.unit_ids.join())!
+      .finishes.slice(0, 3)
+      .map((f) => ({ units: badgeUnits(f.unit_ids), top2: f.top2 })),
   };
   const w = 112 / 3440;
   const h = 46 / 1440;

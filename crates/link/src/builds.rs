@@ -224,6 +224,7 @@ mod tests {
             )]),
             emblems: vec![],
             collab: None,
+            finishes: None,
             explorer: None,
         }
     }

@@ -2,13 +2,15 @@
 // catalog, the fixture plans as the saved list, and every PlanEdit applied the way
 // crates/planner documents it (revisions, tabs, undo per open plan, auto-placement, +1 traits,
 // team codes). Good enough to use every screen fully; Rust's reducer is the real one. Stats come
-// from a real pack, and the builds from the rows Rust ranked for it (stats_builds.json).
+// from a real pack, and the builds and finishes from the rows Rust ranked for it (stats_builds.json,
+// stats_finishes.json).
 import collabGroups from '../../data/collab.json';
 import gamedata from '../../data/gamedata.json';
 import pack from '../../data/setpack.json';
 import plansFixture from '../../crates/planner/tests/fixtures/plans.json';
 import statsPack from '../../crates/link/tests/fixtures/stats.json';
 import statsBuilds from '../../crates/link/tests/fixtures/stats_builds.json';
+import statsFinishes from '../../crates/link/tests/fixtures/stats_finishes.json';
 import { fits, hexKey, occupancy, onBoard } from './board';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
@@ -690,6 +692,14 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       // Only a few holdings were ranked ahead of time; any other shows as no data.
       const none = { unit_id, holding, average: null, held: null, builds: [], items: [] };
       return clone(kept ? { ...kept, holding } : none);
+    },
+    async finishes(group) {
+      await wait();
+      if (opts.noStats) return [];
+      const key = [...group].sort().join();
+      // Only two groups were ranked ahead of time; any other gets the order for none.
+      const kept = statsFinishes.find((f) => f.unit_ids.join() === key) ?? statsFinishes[0];
+      return clone(kept.finishes);
     },
     async onStats() {
       return () => undefined;

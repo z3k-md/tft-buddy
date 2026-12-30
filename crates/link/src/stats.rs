@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cache::{Cached, Payload};
+use crate::collab::{StatsCollab, StatsFinish};
 use crate::sample::{Rank, RankedBy, Sample};
 
 /// The variance of placements in a lobby (1 to 8, one each).
@@ -66,35 +67,6 @@ pub struct StatsEmblem {
     pub delta: Option<f64>,
     pub comps: Vec<EmblemComp>,
     pub holders: Vec<EmblemHolder>,
-}
-
-/// How boards that ran one of the set's Collab groups placed, in the games that rolled it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct StatsCollab {
-    /// The group's champions, sorted, without the ones that have Collab every game.
-    pub unit_ids: Vec<String>,
-    /// By breakpoint, ascending; one no board reached is left out.
-    pub steps: Vec<CollabStep>,
-}
-
-/// The boards at a breakpoint and short of the next.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct CollabStep {
-    pub at: u32,
-    pub count: u32,
-    pub avg_place: f64,
-}
-
-impl CollabStep {
-    /// Boards as an average player places them, mixed in with the step's own: the last breakpoint is
-    /// seldom reached, and a dozen boards alone say more about luck than about the group.
-    const PRIOR: f64 = 20.0;
-
-    /// The average placement to show.
-    pub fn average(&self) -> f64 {
-        let boards = f64::from(self.count);
-        (self.avg_place * boards + 4.5 * Self::PRIOR) / (boards + Self::PRIOR)
-    }
 }
 
 /// The copies of a unit that finished with the same three items: in the JSON, five numbers in a row.
@@ -172,6 +144,9 @@ pub struct StatsPack {
     /// know of them.
     #[serde(default)]
     pub collab: Option<Vec<StatsCollab>>,
+    /// The boards players end on with Sona, the most played first; whatever the sample, and `None`, as `collab`.
+    #[serde(default)]
+    pub finishes: Option<Vec<StatsFinish>>,
     /// The board files Explorer runs on; `None` from a server that has none.
     #[serde(default)]
     pub explorer: Option<ExplorerFiles>,
@@ -229,7 +204,7 @@ impl Payload for StatsPack {
     }
 
     fn complete(&self) -> bool {
-        self.collab.is_some()
+        self.collab.is_some() && self.finishes.is_some()
     }
 
     /// Rows pointing past `items`.
@@ -239,26 +214,5 @@ impl Payload for StatsPack {
             .iter()
             .find(|(_, builds)| builds.iter().any(|b| b.items.iter().any(|&i| i >= n)))
             .map(|(unit, _)| format!("{unit}'s builds point past the item list"))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_collab_average_leans_on_its_boards_only_once_there_are_enough() {
-        let average = |count, avg_place| {
-            let at = 5;
-            let step = CollabStep {
-                at,
-                count,
-                avg_place,
-            };
-            (step.average() * 100.0).round() / 100.0
-        };
-        assert_eq!(average(3, 7.33), 4.87);
-        assert_eq!(average(19, 5.05), 4.77);
-        assert_eq!(average(1005, 4.14), 4.15);
     }
 }

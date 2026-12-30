@@ -1,0 +1,1202 @@
+[
+  {
+    "finishes": [
+      {
+        "kept": 0,
+        "top2": 0.89,
+        "unit_ids": [
+          "DA_Braum19",
+          "DA_Draven19",
+          "DA_Illaoi19",
+          "DA_Kaisa19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Swain19",
+          "DA_TwistedFate19",
+          "DA_Vayne19"
+        ],
+        "win": 0.64
+      },
+      {
+        "kept": 0,
+        "top2": 0.8466165413533835,
+        "unit_ids": [
+          "DA_Aurora19",
+          "DA_Ekko19",
+          "DA_Evelynn19",
+          "DA_Gragas19",
+          "DA_Graves19",
+          "DA_KSante19",
+          "DA_Kennen19",
+          "DA_Pyke19",
+          "DA_Qiyana19",
+          "DA_Sona19"
+        ],
+        "win": 0.5864661654135338
+      },
+      {
+        "kept": 0,
+        "top2": 0.8455497382198953,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Jax19",
+          "DA_KSante19",
+          "DA_Mel19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Thresh19",
+          "DA_Vi19",
+          "DA_Vladimir19"
+        ],
+        "win": 0.6178010471204188
+      },
+      {
+        "kept": 0,
+        "top2": 0.8335766423357664,
+        "unit_ids": [
+          "DA_Galio19",
+          "DA_Jhin19",
+          "DA_KSante19",
+          "DA_Lucian19",
+          "DA_Mel19",
+          "DA_Nasus19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Thresh19",
+          "DA_Vladimir19"
+        ],
+        "win": 0.5883211678832116
+      },
+      {
+        "kept": 0,
+        "top2": 0.8214285714285714,
+        "unit_ids": [
+          "DA_Akali_TrueDamage19",
+          "DA_Bard19",
+          "DA_Ekko19",
+          "DA_Galio19",
+          "DA_Jax19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Vi19",
+          "DA_Yasuo19"
+        ],
+        "win": 0.6964285714285714
+      },
+      {
+        "kept": 0,
+        "top2": 0.8,
+        "unit_ids": [
+          "DA_Alistar19",
+          "DA_Aurora19",
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Locke19",
+          "DA_Mel19",
+          "DA_Pyke19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Swain19"
+        ],
+        "win": 0.518840579710145
+      },
+      {
+        "kept": 0,
+        "top2": 0.7906976744186046,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_Illaoi19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Lucian19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.5882859603789836
+      },
+      {
+        "kept": 0,
+        "top2": 0.7848837209302325,
+        "unit_ids": [
+          "DA_Galio19",
+          "DA_Illaoi19",
+          "DA_Janna19",
+          "DA_LeeSin19",
+          "DA_Lucian19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Wukong19",
+          "DA_Xayah19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.5813953488372093
+      },
+      {
+        "kept": 0,
+        "top2": 0.7717948717948718,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Janna19",
+          "DA_KSante19",
+          "DA_LeeSin19",
+          "DA_Leona19",
+          "DA_MissFortune19",
+          "DA_Sona19",
+          "DA_Wukong19",
+          "DA_Xayah19"
+        ],
+        "win": 0.6307692307692307
+      },
+      {
+        "kept": 0,
+        "top2": 0.7535816618911175,
+        "unit_ids": [
+          "DA_Garen19",
+          "DA_Karthus19",
+          "DA_Mel19",
+          "DA_Mordekaiser19",
+          "DA_Nidalee19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Viego19",
+          "DA_Yorick19"
+        ],
+        "win": 0.5845272206303725
+      },
+      {
+        "kept": 0,
+        "top2": 0.7401993355481727,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_Aphelios19",
+          "DA_DrMundo19",
+          "DA_KSante19",
+          "DA_Kayn19",
+          "DA_Leona19",
+          "DA_Nunu19",
+          "DA_Sett19",
+          "DA_Sona19",
+          "DA_Yone19"
+        ],
+        "win": 0.5495016611295681
+      },
+      {
+        "kept": 0,
+        "top2": 0.7346368715083799,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Nidalee19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19"
+        ],
+        "win": 0.611731843575419
+      },
+      {
+        "kept": 0,
+        "top2": 0.7144736842105263,
+        "unit_ids": [
+          "DA_Gnar19",
+          "DA_Graves19",
+          "DA_Olaf19",
+          "DA_Pyke19",
+          "DA_Sona19",
+          "DA_Taric19",
+          "DA_TwistedFate19",
+          "DA_Vayne19",
+          "DA_Yorick19",
+          "DA_Zac19"
+        ],
+        "win": 0.4039473684210526
+      },
+      {
+        "kept": 0,
+        "top2": 0.705,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Malzahar19",
+          "DA_Sona19",
+          "DA_Viego19",
+          "DA_Yone19"
+        ],
+        "win": 0.485
+      },
+      {
+        "kept": 0,
+        "top2": 0.7044534412955465,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_Aphelios19",
+          "DA_DrMundo19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Nidalee19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_TwistedFate19"
+        ],
+        "win": 0.5708502024291497
+      },
+      {
+        "kept": 0,
+        "top2": 0.689051094890511,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Kayle19",
+          "DA_Locke19",
+          "DA_Mel19",
+          "DA_Olaf19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Swain19",
+          "DA_Yorick19"
+        ],
+        "win": 0.4233576642335766
+      },
+      {
+        "kept": 0,
+        "top2": 0.675,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Jax19",
+          "DA_Leona19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Vi19",
+          "DA_Zeri19"
+        ],
+        "win": 0.525
+      },
+      {
+        "kept": 0,
+        "top2": 0.6646525679758308,
+        "unit_ids": [
+          "DA_Annie19",
+          "DA_DrMundo19",
+          "DA_Elise19",
+          "DA_Gwen19",
+          "DA_Jinx19",
+          "DA_Leona19",
+          "DA_MissFortune19",
+          "DA_Shyvana19",
+          "DA_Sona19",
+          "DA_Tibbers19"
+        ],
+        "win": 0.5045317220543807
+      },
+      {
+        "kept": 0,
+        "top2": 0.6644295302013423,
+        "unit_ids": [
+          "DA_Annie19",
+          "DA_Braum19",
+          "DA_Galio19",
+          "DA_Jinx19",
+          "DA_Lucian19",
+          "DA_Mel19",
+          "DA_Shyvana19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.4077181208053691
+      },
+      {
+        "kept": 0,
+        "top2": 0.6628571428571428,
+        "unit_ids": [
+          "DA_Braum19",
+          "DA_Draven19",
+          "DA_Gnar19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_TwistedFate19",
+          "DA_Vayne19",
+          "DA_Yorick19",
+          "DA_Zac19"
+        ],
+        "win": 0.4342857142857143
+      },
+      {
+        "kept": 0,
+        "top2": 0.6483839373163565,
+        "unit_ids": [
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Mel19",
+          "DA_Rakan19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Swain19"
+        ],
+        "win": 0.5572967678746327
+      },
+      {
+        "kept": 0,
+        "top2": 0.6162790697674418,
+        "unit_ids": [
+          "DA_Graves19",
+          "DA_Illaoi19",
+          "DA_Pyke19",
+          "DA_Renekton19",
+          "DA_Sona19",
+          "DA_Taliyah19",
+          "DA_Taric19",
+          "DA_Yuumi19",
+          "DA_Zac19",
+          "DA_Zoe19"
+        ],
+        "win": 0.36046511627906974
+      },
+      {
+        "kept": 0,
+        "top2": 0.6088709677419355,
+        "unit_ids": [
+          "DA_Akali_TrueDamage19",
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Ekko19",
+          "DA_Kennen19",
+          "DA_Leona19",
+          "DA_Rakan19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Yasuo19"
+        ],
+        "win": 0.5443548387096774
+      }
+    ],
+    "unit_ids": []
+  },
+  {
+    "finishes": [
+      {
+        "kept": 2,
+        "top2": 0.7906976744186046,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_Illaoi19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Lucian19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.5882859603789836
+      },
+      {
+        "kept": 2,
+        "top2": 0.7144736842105263,
+        "unit_ids": [
+          "DA_Gnar19",
+          "DA_Graves19",
+          "DA_Olaf19",
+          "DA_Pyke19",
+          "DA_Sona19",
+          "DA_Taric19",
+          "DA_TwistedFate19",
+          "DA_Vayne19",
+          "DA_Yorick19",
+          "DA_Zac19"
+        ],
+        "win": 0.4039473684210526
+      },
+      {
+        "kept": 2,
+        "top2": 0.705,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Malzahar19",
+          "DA_Sona19",
+          "DA_Viego19",
+          "DA_Yone19"
+        ],
+        "win": 0.485
+      },
+      {
+        "kept": 2,
+        "top2": 0.6162790697674418,
+        "unit_ids": [
+          "DA_Graves19",
+          "DA_Illaoi19",
+          "DA_Pyke19",
+          "DA_Renekton19",
+          "DA_Sona19",
+          "DA_Taliyah19",
+          "DA_Taric19",
+          "DA_Yuumi19",
+          "DA_Zac19",
+          "DA_Zoe19"
+        ],
+        "win": 0.36046511627906974
+      },
+      {
+        "kept": 1,
+        "top2": 0.89,
+        "unit_ids": [
+          "DA_Braum19",
+          "DA_Draven19",
+          "DA_Illaoi19",
+          "DA_Kaisa19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Swain19",
+          "DA_TwistedFate19",
+          "DA_Vayne19"
+        ],
+        "win": 0.64
+      },
+      {
+        "kept": 1,
+        "top2": 0.7848837209302325,
+        "unit_ids": [
+          "DA_Galio19",
+          "DA_Illaoi19",
+          "DA_Janna19",
+          "DA_LeeSin19",
+          "DA_Lucian19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Wukong19",
+          "DA_Xayah19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.5813953488372093
+      },
+      {
+        "kept": 1,
+        "top2": 0.7346368715083799,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Nidalee19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19"
+        ],
+        "win": 0.611731843575419
+      },
+      {
+        "kept": 1,
+        "top2": 0.6628571428571428,
+        "unit_ids": [
+          "DA_Braum19",
+          "DA_Draven19",
+          "DA_Gnar19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_TwistedFate19",
+          "DA_Vayne19",
+          "DA_Yorick19",
+          "DA_Zac19"
+        ],
+        "win": 0.4342857142857143
+      },
+      {
+        "kept": 0,
+        "top2": 0.8466165413533835,
+        "unit_ids": [
+          "DA_Aurora19",
+          "DA_Ekko19",
+          "DA_Evelynn19",
+          "DA_Gragas19",
+          "DA_Graves19",
+          "DA_KSante19",
+          "DA_Kennen19",
+          "DA_Pyke19",
+          "DA_Qiyana19",
+          "DA_Sona19"
+        ],
+        "win": 0.5864661654135338
+      },
+      {
+        "kept": 0,
+        "top2": 0.8455497382198953,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Jax19",
+          "DA_KSante19",
+          "DA_Mel19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Thresh19",
+          "DA_Vi19",
+          "DA_Vladimir19"
+        ],
+        "win": 0.6178010471204188
+      },
+      {
+        "kept": 0,
+        "top2": 0.8335766423357664,
+        "unit_ids": [
+          "DA_Galio19",
+          "DA_Jhin19",
+          "DA_KSante19",
+          "DA_Lucian19",
+          "DA_Mel19",
+          "DA_Nasus19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Thresh19",
+          "DA_Vladimir19"
+        ],
+        "win": 0.5883211678832116
+      },
+      {
+        "kept": 0,
+        "top2": 0.8214285714285714,
+        "unit_ids": [
+          "DA_Akali_TrueDamage19",
+          "DA_Bard19",
+          "DA_Ekko19",
+          "DA_Galio19",
+          "DA_Jax19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Vi19",
+          "DA_Yasuo19"
+        ],
+        "win": 0.6964285714285714
+      },
+      {
+        "kept": 0,
+        "top2": 0.8,
+        "unit_ids": [
+          "DA_Alistar19",
+          "DA_Aurora19",
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Locke19",
+          "DA_Mel19",
+          "DA_Pyke19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Swain19"
+        ],
+        "win": 0.518840579710145
+      },
+      {
+        "kept": 0,
+        "top2": 0.7717948717948718,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Janna19",
+          "DA_KSante19",
+          "DA_LeeSin19",
+          "DA_Leona19",
+          "DA_MissFortune19",
+          "DA_Sona19",
+          "DA_Wukong19",
+          "DA_Xayah19"
+        ],
+        "win": 0.6307692307692307
+      },
+      {
+        "kept": 0,
+        "top2": 0.7535816618911175,
+        "unit_ids": [
+          "DA_Garen19",
+          "DA_Karthus19",
+          "DA_Mel19",
+          "DA_Mordekaiser19",
+          "DA_Nidalee19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Viego19",
+          "DA_Yorick19"
+        ],
+        "win": 0.5845272206303725
+      },
+      {
+        "kept": 0,
+        "top2": 0.7401993355481727,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_Aphelios19",
+          "DA_DrMundo19",
+          "DA_KSante19",
+          "DA_Kayn19",
+          "DA_Leona19",
+          "DA_Nunu19",
+          "DA_Sett19",
+          "DA_Sona19",
+          "DA_Yone19"
+        ],
+        "win": 0.5495016611295681
+      },
+      {
+        "kept": 0,
+        "top2": 0.7044534412955465,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_Aphelios19",
+          "DA_DrMundo19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Nidalee19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_TwistedFate19"
+        ],
+        "win": 0.5708502024291497
+      },
+      {
+        "kept": 0,
+        "top2": 0.689051094890511,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Kayle19",
+          "DA_Locke19",
+          "DA_Mel19",
+          "DA_Olaf19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Swain19",
+          "DA_Yorick19"
+        ],
+        "win": 0.4233576642335766
+      },
+      {
+        "kept": 0,
+        "top2": 0.675,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Jax19",
+          "DA_Leona19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Vi19",
+          "DA_Zeri19"
+        ],
+        "win": 0.525
+      },
+      {
+        "kept": 0,
+        "top2": 0.6646525679758308,
+        "unit_ids": [
+          "DA_Annie19",
+          "DA_DrMundo19",
+          "DA_Elise19",
+          "DA_Gwen19",
+          "DA_Jinx19",
+          "DA_Leona19",
+          "DA_MissFortune19",
+          "DA_Shyvana19",
+          "DA_Sona19",
+          "DA_Tibbers19"
+        ],
+        "win": 0.5045317220543807
+      },
+      {
+        "kept": 0,
+        "top2": 0.6644295302013423,
+        "unit_ids": [
+          "DA_Annie19",
+          "DA_Braum19",
+          "DA_Galio19",
+          "DA_Jinx19",
+          "DA_Lucian19",
+          "DA_Mel19",
+          "DA_Shyvana19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.4077181208053691
+      },
+      {
+        "kept": 0,
+        "top2": 0.6483839373163565,
+        "unit_ids": [
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Mel19",
+          "DA_Rakan19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Swain19"
+        ],
+        "win": 0.5572967678746327
+      },
+      {
+        "kept": 0,
+        "top2": 0.6088709677419355,
+        "unit_ids": [
+          "DA_Akali_TrueDamage19",
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Ekko19",
+          "DA_Kennen19",
+          "DA_Leona19",
+          "DA_Rakan19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Yasuo19"
+        ],
+        "win": 0.5443548387096774
+      }
+    ],
+    "unit_ids": [
+      "DA_19_Ahri",
+      "DA_Gnar19",
+      "DA_Illaoi19",
+      "DA_Malzahar19",
+      "DA_Taric19"
+    ]
+  },
+  {
+    "finishes": [
+      {
+        "kept": 3,
+        "top2": 0.8466165413533835,
+        "unit_ids": [
+          "DA_Aurora19",
+          "DA_Ekko19",
+          "DA_Evelynn19",
+          "DA_Gragas19",
+          "DA_Graves19",
+          "DA_KSante19",
+          "DA_Kennen19",
+          "DA_Pyke19",
+          "DA_Qiyana19",
+          "DA_Sona19"
+        ],
+        "win": 0.5864661654135338
+      },
+      {
+        "kept": 1,
+        "top2": 0.8,
+        "unit_ids": [
+          "DA_Alistar19",
+          "DA_Aurora19",
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Locke19",
+          "DA_Mel19",
+          "DA_Pyke19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Swain19"
+        ],
+        "win": 0.518840579710145
+      },
+      {
+        "kept": 1,
+        "top2": 0.7144736842105263,
+        "unit_ids": [
+          "DA_Gnar19",
+          "DA_Graves19",
+          "DA_Olaf19",
+          "DA_Pyke19",
+          "DA_Sona19",
+          "DA_Taric19",
+          "DA_TwistedFate19",
+          "DA_Vayne19",
+          "DA_Yorick19",
+          "DA_Zac19"
+        ],
+        "win": 0.4039473684210526
+      },
+      {
+        "kept": 1,
+        "top2": 0.6628571428571428,
+        "unit_ids": [
+          "DA_Braum19",
+          "DA_Draven19",
+          "DA_Gnar19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_TwistedFate19",
+          "DA_Vayne19",
+          "DA_Yorick19",
+          "DA_Zac19"
+        ],
+        "win": 0.4342857142857143
+      },
+      {
+        "kept": 1,
+        "top2": 0.6088709677419355,
+        "unit_ids": [
+          "DA_Akali_TrueDamage19",
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Ekko19",
+          "DA_Kennen19",
+          "DA_Leona19",
+          "DA_Rakan19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Yasuo19"
+        ],
+        "win": 0.5443548387096774
+      },
+      {
+        "kept": 0,
+        "top2": 0.89,
+        "unit_ids": [
+          "DA_Braum19",
+          "DA_Draven19",
+          "DA_Illaoi19",
+          "DA_Kaisa19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Swain19",
+          "DA_TwistedFate19",
+          "DA_Vayne19"
+        ],
+        "win": 0.64
+      },
+      {
+        "kept": 0,
+        "top2": 0.8455497382198953,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Jax19",
+          "DA_KSante19",
+          "DA_Mel19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Thresh19",
+          "DA_Vi19",
+          "DA_Vladimir19"
+        ],
+        "win": 0.6178010471204188
+      },
+      {
+        "kept": 0,
+        "top2": 0.8335766423357664,
+        "unit_ids": [
+          "DA_Galio19",
+          "DA_Jhin19",
+          "DA_KSante19",
+          "DA_Lucian19",
+          "DA_Mel19",
+          "DA_Nasus19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Thresh19",
+          "DA_Vladimir19"
+        ],
+        "win": 0.5883211678832116
+      },
+      {
+        "kept": 0,
+        "top2": 0.8214285714285714,
+        "unit_ids": [
+          "DA_Akali_TrueDamage19",
+          "DA_Bard19",
+          "DA_Ekko19",
+          "DA_Galio19",
+          "DA_Jax19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Vi19",
+          "DA_Yasuo19"
+        ],
+        "win": 0.6964285714285714
+      },
+      {
+        "kept": 0,
+        "top2": 0.7906976744186046,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_Illaoi19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Lucian19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.5882859603789836
+      },
+      {
+        "kept": 0,
+        "top2": 0.7848837209302325,
+        "unit_ids": [
+          "DA_Galio19",
+          "DA_Illaoi19",
+          "DA_Janna19",
+          "DA_LeeSin19",
+          "DA_Lucian19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Wukong19",
+          "DA_Xayah19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.5813953488372093
+      },
+      {
+        "kept": 0,
+        "top2": 0.7717948717948718,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Janna19",
+          "DA_KSante19",
+          "DA_LeeSin19",
+          "DA_Leona19",
+          "DA_MissFortune19",
+          "DA_Sona19",
+          "DA_Wukong19",
+          "DA_Xayah19"
+        ],
+        "win": 0.6307692307692307
+      },
+      {
+        "kept": 0,
+        "top2": 0.7535816618911175,
+        "unit_ids": [
+          "DA_Garen19",
+          "DA_Karthus19",
+          "DA_Mel19",
+          "DA_Mordekaiser19",
+          "DA_Nidalee19",
+          "DA_Olaf19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_Viego19",
+          "DA_Yorick19"
+        ],
+        "win": 0.5845272206303725
+      },
+      {
+        "kept": 0,
+        "top2": 0.7401993355481727,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_Aphelios19",
+          "DA_DrMundo19",
+          "DA_KSante19",
+          "DA_Kayn19",
+          "DA_Leona19",
+          "DA_Nunu19",
+          "DA_Sett19",
+          "DA_Sona19",
+          "DA_Yone19"
+        ],
+        "win": 0.5495016611295681
+      },
+      {
+        "kept": 0,
+        "top2": 0.7346368715083799,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Nidalee19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19"
+        ],
+        "win": 0.611731843575419
+      },
+      {
+        "kept": 0,
+        "top2": 0.705,
+        "unit_ids": [
+          "DA_19_Ahri",
+          "DA_Alune19",
+          "DA_DrMundo19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Malzahar19",
+          "DA_Sona19",
+          "DA_Viego19",
+          "DA_Yone19"
+        ],
+        "win": 0.485
+      },
+      {
+        "kept": 0,
+        "top2": 0.7044534412955465,
+        "unit_ids": [
+          "DA_Alune19",
+          "DA_Aphelios19",
+          "DA_DrMundo19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Nidalee19",
+          "DA_Rell19",
+          "DA_Sona19",
+          "DA_TwistedFate19"
+        ],
+        "win": 0.5708502024291497
+      },
+      {
+        "kept": 0,
+        "top2": 0.689051094890511,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Kayle19",
+          "DA_Locke19",
+          "DA_Mel19",
+          "DA_Olaf19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Swain19",
+          "DA_Yorick19"
+        ],
+        "win": 0.4233576642335766
+      },
+      {
+        "kept": 0,
+        "top2": 0.675,
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Jax19",
+          "DA_Leona19",
+          "DA_Nunu19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Vi19",
+          "DA_Zeri19"
+        ],
+        "win": 0.525
+      },
+      {
+        "kept": 0,
+        "top2": 0.6646525679758308,
+        "unit_ids": [
+          "DA_Annie19",
+          "DA_DrMundo19",
+          "DA_Elise19",
+          "DA_Gwen19",
+          "DA_Jinx19",
+          "DA_Leona19",
+          "DA_MissFortune19",
+          "DA_Shyvana19",
+          "DA_Sona19",
+          "DA_Tibbers19"
+        ],
+        "win": 0.5045317220543807
+      },
+      {
+        "kept": 0,
+        "top2": 0.6644295302013423,
+        "unit_ids": [
+          "DA_Annie19",
+          "DA_Braum19",
+          "DA_Galio19",
+          "DA_Jinx19",
+          "DA_Lucian19",
+          "DA_Mel19",
+          "DA_Shyvana19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Yuumi19"
+        ],
+        "win": 0.4077181208053691
+      },
+      {
+        "kept": 0,
+        "top2": 0.6483839373163565,
+        "unit_ids": [
+          "DA_DrMundo19",
+          "DA_Galio19",
+          "DA_Garen19",
+          "DA_KSante19",
+          "DA_Leona19",
+          "DA_Mel19",
+          "DA_Rakan19",
+          "DA_Smeech19",
+          "DA_Sona19",
+          "DA_Swain19"
+        ],
+        "win": 0.5572967678746327
+      },
+      {
+        "kept": 0,
+        "top2": 0.6162790697674418,
+        "unit_ids": [
+          "DA_Graves19",
+          "DA_Illaoi19",
+          "DA_Pyke19",
+          "DA_Renekton19",
+          "DA_Sona19",
+          "DA_Taliyah19",
+          "DA_Taric19",
+          "DA_Yuumi19",
+          "DA_Zac19",
+          "DA_Zoe19"
+        ],
+        "win": 0.36046511627906974
+      }
+    ],
+    "unit_ids": [
+      "DA_Amumu19",
+      "DA_Aurora19",
+      "DA_Gnar19",
+      "DA_Gragas19",
+      "DA_Kennen19"
+    ]
+  }
+]

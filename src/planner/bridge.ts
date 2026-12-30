@@ -10,6 +10,7 @@ import type {
   CompAsk,
   CompView,
   EmblemSplit,
+  Finish,
   StatsOverview,
   Explored,
   Levels,
@@ -81,6 +82,9 @@ export interface PlannerBridge {
   emblemSplit(): Promise<EmblemSplit[]>;
   /** A unit's ranked builds holding `holding`; null when there is no pack. */
   statsBuilds(unit_id: string, holding: string[]): Promise<Builds | null>;
+  /** The boards to end on with Sona, the best for the match's Collab group first; `group` is empty
+   * while it isn't known. */
+  finishes(group: string[]): Promise<Finish[]>;
   /** Called when the overview changed; ask again. */
   onStats(cb: () => void): Promise<() => void>;
 }
@@ -133,6 +137,7 @@ export function tauriBridge(): PlannerBridge {
     emblemSplit: () => invoke<EmblemSplit[]>(STATS_COMMANDS.emblemSplit),
     statsBuilds: (unit_id, holding) =>
       invoke<Builds | null>(STATS_COMMANDS.builds, { unit_id, holding }),
+    finishes: (unit_ids) => invoke<Finish[]>(STATS_COMMANDS.finishes, { unit_ids }),
     onStats: (cb) => listen(STATS_EVENT, () => cb()),
   };
 }

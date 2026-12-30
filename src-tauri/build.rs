@@ -25,6 +25,7 @@ fn main() {
         "planner_snapshot",
         "stats_overview",
         "stats_builds",
+        "stats_finishes",
         "stats_explore",
         "stats_open_comp",
         "stats_emblem_split",

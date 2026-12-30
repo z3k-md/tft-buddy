@@ -32,6 +32,7 @@
     "allow-planner-snapshot",
     "allow-stats-overview",
     "allow-stats-builds",
+    "allow-stats-finishes",
     "allow-stats-explore",
     "allow-stats-open-comp",
     "allow-stats-emblem-split"

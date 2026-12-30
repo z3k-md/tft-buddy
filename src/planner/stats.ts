@@ -217,6 +217,10 @@ const PAR = {
 };
 const GRADES = ['worst', 'worse', 'par', 'better', 'best'] as const;
 
+/** The colour class for a number `off` shades from an average one, better above 0. */
+export const shadeOf = (off: number): (typeof GRADES)[number] =>
+  GRADES[[-2, -0.5, 0.5, 2].filter((step) => off >= step).length];
+
 /** What the averages in the planner are held against: how all of the boards counted placed. */
 export const AVERAGE: InjectionKey<Readonly<Ref<SampleAverage | null>>> = Symbol('average');
 
@@ -228,8 +232,7 @@ export function grade(
   average: Partial<SampleAverage> | null = null
 ): (typeof GRADES)[number] {
   const { par, shade } = PAR[by];
-  const off = (value - (by === 'delta' ? par : (average?.[by] ?? par))) / shade;
-  return GRADES[[-2, -0.5, 0.5, 2].filter((step) => off >= step).length];
+  return shadeOf((value - (by === 'delta' ? par : (average?.[by] ?? par))) / shade);
 }
 
 export type Stats = ReturnType<typeof useStats>;

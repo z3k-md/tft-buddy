@@ -9,6 +9,7 @@ import compViews from '../../crates/link/tests/fixtures/comp_views.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import answers from '../../crates/link/tests/fixtures/explorer.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
+import finishes from '../../crates/link/tests/fixtures/stats_finishes.json';
 import overviews from '../../src-tauri/tests/fixtures/stats_overviews.json';
 import { array } from '../check';
 import { mountSetup, pending, settled } from '../testing';
@@ -17,6 +18,7 @@ import {
   compView,
   emblemSplit,
   explored,
+  finish,
   statsComp,
   statsEmblem,
   statsOverview,
@@ -46,6 +48,10 @@ test("a real pack's comps and emblems match statsTypes.ts", () => {
   array(statsComp)(pack.comps, 'stats.json comps');
   array(statsEmblem)(pack.emblems, 'stats.json emblems');
   expect(pack.comps.length).toBeGreaterThan(0);
+});
+
+test('the finishes Rust ranks match statsTypes.ts', () => {
+  for (const group of finishes) array(finish)(group.finishes, 'stats_finishes.json');
 });
 
 test('the overviews Rust sends match statsTypes.ts', () => {

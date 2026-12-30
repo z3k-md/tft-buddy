@@ -374,6 +374,8 @@ export const emblemSplit = object({
   without: nullable(compSlice),
 });
 
+export const finish = object({ unit_ids: array(str), kept: uint, top2: num, win: num });
+
 const outcome = object({ count: uint, avg_place: num });
 const buildRow = object({
   item_ids: array(str),
@@ -434,6 +436,7 @@ export const typesMatch = [
   same<Out<typeof explored>, S.Explored>(true),
   same<Out<typeof compView>, S.CompView>(true),
   same<Out<typeof emblemSplit>, S.EmblemSplit>(true),
+  same<Out<typeof finish>, S.Finish>(true),
   same<Out<typeof outcome>, S.Outcome>(true),
   same<Out<typeof buildRow>, S.BuildRow>(true),
   same<Out<typeof builds>, S.Builds>(true),

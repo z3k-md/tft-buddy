@@ -1,20 +1,21 @@
 <script setup lang="ts">
-  // The Collab badge: the trait's icon, and how boards at its first breakpoint placed with this
-  // match's group. Mount it in a container the size src-tauri/src/collab_badge.rs makes its window.
-  import { computed } from 'vue';
-  import Average from '../planner/Average.vue';
+  // The Collab badge: the trait's icon, and how many of the boards that got late with this match's
+  // group came first or second. Mount it in a container the size src-tauri/src/collab_badge.rs makes
+  // its window.
   import TraitIcon from '../planner/TraitIcon.vue';
-  import type { CollabBadge } from './types';
+  import { fmtShare } from '../planner/stats';
+  import { top2, versus, type CollabBadge } from './types';
 
-  const props = defineProps<{ badge: CollabBadge | null }>();
-  const first = computed(() => props.badge?.steps[0]);
+  defineProps<{ badge: CollabBadge | null }>();
 </script>
 
 <template>
   <div class="area">
     <div v-if="badge" class="badge">
       <TraitIcon :id="badge.trait_id" class="icon" :icon="null" />
-      <Average v-if="first" :of="first.average" />
+      <b v-if="badge.late" :class="versus(top2(badge.late.collab), top2(badge.late.others))">{{
+        fmtShare(top2(badge.late.collab))
+      }}</b>
     </div>
   </div>
 </template>
@@ -39,6 +40,7 @@
     background: rgba(12, 17, 24, 0.86);
     border: calc(var(--u) * 2) solid var(--gold-dark);
     font-size: calc(var(--u) * 22);
+    line-height: 1;
   }
 
   .badge:hover {

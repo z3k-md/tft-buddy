@@ -1,6 +1,6 @@
 //! The Collab badge: once this match's Collab group is known, a small badge over the match with how
-//! boards that ran it placed. Hovering it opens a card with the group's champions and every
-//! breakpoint (src/collab/).
+//! often boards that got late with it came first or second. Hovering it opens a card with the
+//! group's champions, every placement, and the boards to end on with Sona (src/collab/).
 //!
 //! The badge is a window of its own, dragged anywhere and never activated, as the plan strip is. The
 //! overlay draws the card: it already covers the game and lets every click through, so the badge's
@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use buddy_link::stats::CollabStep;
+use buddy_link::{Finish, Late};
 use buddy_planner::{Catalog, CollabStatus};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -36,7 +36,7 @@ pub const BADGE_EVENT: &str = "collab://badge";
 /// The [`Card`] to draw, or null, to the overlay.
 pub const CARD_EVENT: &str = "collab://card";
 
-/// The window's size in pixels of a 1440-tall game, with a placement on it and without
+/// The window's size in pixels of a 1440-tall game, with a number on it and without
 /// (src/collab/CollabBadge.vue).
 const HEIGHT: f64 = 46.0;
 const WIDTH: f64 = 112.0;
@@ -50,14 +50,19 @@ const DOWN: f64 = 1144.0;
 /// it again, a few times a second in a fight.
 const DOCK_HOLD_MS: u64 = 700;
 
+/// How many boards to end on the card has room for.
+const FINISHES: usize = 3;
+
 /// What the badge and its card show.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Badge {
     trait_id: String,
     /// Everyone with Collab this match, the cheapest first.
     units: Vec<BadgeUnit>,
-    /// By breakpoint, ascending; empty without stats for the group.
-    steps: Vec<BadgeStep>,
+    /// How the group's late boards placed; `None` without stats for it.
+    late: Option<Late>,
+    /// The boards to end on, the best for the group first.
+    finishes: Vec<BadgeFinish>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -65,13 +70,16 @@ struct BadgeUnit {
     unit_id: String,
     name: String,
     cost: u8,
+    /// In the match's group. Sona, who has Collab every match, isn't.
+    grouped: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-struct BadgeStep {
-    at: u32,
-    average: f64,
-    boards: u32,
+struct BadgeFinish {
+    /// The group's champions, then the rest, each the cheapest first.
+    units: Vec<BadgeUnit>,
+    /// The share of its boards that came first or second.
+    top2: f64,
 }
 
 /// The card, and the badge it belongs to as shares of the game's client area.
@@ -84,9 +92,18 @@ struct Card<'a> {
     h: f64,
 }
 
+/// The match's group.
+struct Group {
+    /// As the stats pack lists it: sorted, without Sona.
+    unit_ids: Vec<String>,
+    /// The badge without its stats.
+    badge: Badge,
+    /// Every champion, to name the ones on the boards to end on.
+    catalog: Arc<Catalog>,
+}
+
 struct Known {
-    /// The group's champions as the stats pack lists them, and the badge without its stats.
-    group: Option<(Vec<String>, Badge)>,
+    group: Option<Group>,
     badge: Option<Badge>,
 }
 
@@ -119,7 +136,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Where the match's Collab group stands now.
-pub fn group(app: &AppHandle, status: &CollabStatus, catalog: &Catalog) {
+pub fn group(app: &AppHandle, status: &CollabStatus, catalog: &Arc<Catalog>) {
     let mut known = lock(&KNOWN);
     known.group = of_group(status, catalog);
     sync(app, &mut known);
@@ -146,13 +163,13 @@ pub fn stats_changed(app: &AppHandle) {
 }
 
 fn sync(app: &AppHandle, known: &mut Known) {
-    let badge = known.group.as_ref().map(|(ids, badge)| {
-        let stats = app.try_state::<Arc<Stats>>();
-        let steps = stats.map(|s| s.collab(ids)).unwrap_or_default();
-        Badge {
-            steps: steps.iter().map(step).collect(),
-            ..badge.clone()
-        }
+    let stats = app.try_state::<Arc<Stats>>();
+    let badge = known.group.as_ref().map(|group| match &stats {
+        Some(stats) => group.with(
+            stats.late_collab(&group.unit_ids),
+            &stats.finishes(&group.unit_ids),
+        ),
+        None => group.badge.clone(),
     });
     if known.badge != badge {
         let _ = app.emit_to(LABEL, BADGE_EVENT, &badge);
@@ -160,34 +177,58 @@ fn sync(app: &AppHandle, known: &mut Known) {
     }
 }
 
-/// The settled group's champions, sorted by id, and its badge; `None` while it isn't known.
-fn of_group(status: &CollabStatus, catalog: &Catalog) -> Option<(Vec<String>, Badge)> {
-    let mut ids = status.groups.get(status.group?)?.clone();
-    let mut units: Vec<BadgeUnit> = ids
-        .iter()
-        .chain(&status.always)
+/// The match's group, once it's settled.
+fn of_group(status: &CollabStatus, catalog: &Arc<Catalog>) -> Option<Group> {
+    let mut unit_ids = status.groups.get(status.group?)?.clone();
+    unit_ids.sort();
+    let everyone = unit_ids.iter().chain(&status.always);
+    let mut units = named(everyone, &unit_ids, catalog);
+    units.sort_by(|a, b| (a.cost, &a.name).cmp(&(b.cost, &b.name)));
+    let badge = Badge {
+        trait_id: status.trait_id.clone(),
+        units,
+        late: None,
+        finishes: Vec::new(),
+    };
+    Some(Group {
+        unit_ids,
+        badge,
+        catalog: catalog.clone(),
+    })
+}
+
+fn named<'a>(
+    ids: impl IntoIterator<Item = &'a String>,
+    group: &[String],
+    catalog: &Catalog,
+) -> Vec<BadgeUnit> {
+    ids.into_iter()
         .filter_map(|id| catalog.unit(id))
         .map(|u| BadgeUnit {
             unit_id: u.id.clone(),
             name: u.name.clone(),
             cost: u.cost,
+            grouped: group.contains(&u.id),
         })
-        .collect();
-    units.sort_by(|a, b| (a.cost, &a.name).cmp(&(b.cost, &b.name)));
-    ids.sort();
-    let badge = Badge {
-        trait_id: status.trait_id.clone(),
-        units,
-        steps: Vec::new(),
-    };
-    Some((ids, badge))
+        .collect()
 }
 
-fn step(step: &CollabStep) -> BadgeStep {
-    BadgeStep {
-        at: step.at,
-        average: step.average(),
-        boards: step.count,
+impl Group {
+    /// Its badge with these stats.
+    fn with(&self, late: Option<Late>, finishes: &[Finish]) -> Badge {
+        let finish = |f: &Finish| {
+            let mut units = named(&f.unit_ids, &self.unit_ids, &self.catalog);
+            units.sort_by(|a, b| (!a.grouped, a.cost, &a.name).cmp(&(!b.grouped, b.cost, &b.name)));
+            BadgeFinish {
+                units,
+                top2: f.top2,
+            }
+        };
+        Badge {
+            late,
+            finishes: finishes.iter().take(FINISHES).map(finish).collect(),
+            ..self.badge.clone()
+        }
     }
 }
 
@@ -203,7 +244,7 @@ pub fn follow(app: &AppHandle, settings: &Settings, client: Option<ClientRect>) 
         && !NO_MATCH.load(Ordering::Relaxed)
         && dock_there(DOCK_SEEN_MS.load(Ordering::Relaxed), now_ms());
     let bare = match &lock(&KNOWN).badge {
-        Some(badge) if show => Some(badge.steps.is_empty()),
+        Some(badge) if show => Some(badge.late.is_none()),
         _ => None,
     };
     let target = client.zip(bare).map(|(c, bare)| rect(c, bare, settings));
@@ -318,16 +359,42 @@ mod tests {
 
     #[test]
     fn there_is_a_badge_only_once_the_group_is_known() {
-        let catalog = Catalog::bundled();
-        assert_eq!(of_group(&status(None), &catalog), None);
-        let (ids, badge) = of_group(&status(Some(1)), &catalog).unwrap();
+        let catalog = Arc::new(Catalog::bundled());
+        assert!(of_group(&status(None), &catalog).is_none());
+        let Group {
+            unit_ids, badge, ..
+        } = of_group(&status(Some(1)), &catalog).unwrap();
         // As the stats pack lists it: sorted, and without Sona, who has Collab every match.
-        assert!(ids.is_sorted());
-        assert_eq!(ids.len(), 5);
-        assert!(!ids.contains(&"DA_Sona19".to_owned()));
+        assert!(unit_ids.is_sorted());
+        assert_eq!(unit_ids.len(), 5);
+        assert!(!unit_ids.contains(&"DA_Sona19".to_owned()));
         assert_eq!(badge.units.len(), 6);
         assert!(badge.units.iter().any(|u| u.name == "Sona"));
         assert!(badge.units.is_sorted_by_key(|u| u.cost));
+    }
+
+    #[test]
+    fn a_board_to_end_on_lists_the_groups_champions_first_and_sona_last() {
+        let group = of_group(&status(Some(1)), &Arc::new(Catalog::bundled())).unwrap();
+        // The group's Yuumi and Gnar, and three who aren't in it.
+        let ids = ["Ahri", "Gnar", "Lucian", "Sona", "Yuumi"];
+        let ids = ids.map(|name| match name {
+            "Ahri" => "DA_19_Ahri".into(),
+            _ => format!("DA_{name}19"),
+        });
+        let finish = Finish {
+            unit_ids: ids.to_vec(),
+            kept: 2,
+            top2: 0.79,
+            win: 0.59,
+        };
+        let badge = group.with(None, &vec![finish; 5]);
+        assert_eq!(badge.finishes.len(), FINISHES);
+        let units = &badge.finishes[0].units;
+        assert_eq!(units.len(), 5);
+        assert!(units.is_sorted_by_key(|u| (!u.grouped, u.cost)));
+        assert_eq!(units.iter().filter(|u| u.grouped).count(), 2);
+        assert_eq!(units[4].name, "Sona");
     }
 
     #[test]
@@ -343,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn it_stays_where_it_was_left_with_a_placement_or_without() {
+    fn it_stays_where_it_was_left_with_a_number_or_without() {
         let (x, y, w, h) = rect(CLIENT, false, &Settings::default());
         assert_eq!((w, h), (112, 46));
         let dragged = (x + 700, y - 300, w, h);
@@ -358,8 +425,8 @@ mod tests {
 
     #[test]
     fn the_card_knows_where_the_badge_is_in_the_game() {
-        let (_, badge) = of_group(&status(Some(0)), &Catalog::bundled()).unwrap();
-        let card = card(&badge, CLIENT, (100 + 1720, 50 + 360, 344, 144));
+        let group = of_group(&status(Some(0)), &Arc::new(Catalog::bundled())).unwrap();
+        let card = card(&group.badge, CLIENT, (100 + 1720, 50 + 360, 344, 144));
         assert_eq!((card.x, card.y, card.w, card.h), (0.5, 0.25, 0.1, 0.1));
     }
 

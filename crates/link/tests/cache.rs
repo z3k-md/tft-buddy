@@ -94,13 +94,14 @@ fn part_of_the_sample_is_kept_with_where_it_came_from() {
 #[test]
 fn a_pack_an_older_build_kept_is_fetched_again_though_the_servers_is_unchanged() {
     let cache = Cache::<StatsPack>::new(&temp_dir("older-build"));
-    let kept = |collab| Cached {
+    let kept = |finishes| Cached {
         server: None,
         route: None,
         etag: Some(ETAG.into()),
         fetched_ms: 1,
         pack: StatsPack {
-            collab,
+            collab: Some(vec![]),
+            finishes,
             ..serde_json::from_str(&fixture("stats.json")).unwrap()
         },
     };
@@ -108,7 +109,7 @@ fn a_pack_an_older_build_kept_is_fetched_again_though_the_servers_is_unchanged()
         json_reply("200 OK", &fixture("stats.json")),
         http("304 Not Modified", "", "", &[("etag", ETAG)]),
     ]);
-    // That build didn't know of Collab, so its copy is without it.
+    // That build didn't know of finishes, so its copy is without them.
     cache.refresh(&fake.client(), Some(kept(None))).unwrap();
     assert_eq!(fake.next().header("if-none-match"), None);
     let (_, new) = cache
@@ -217,7 +218,8 @@ fn the_stats_packs_file_keeps_its_shape() {
         r#""platform":"na1","lobby_floor_score":0,"rank_by":"player","patch_start_ms":1,"newest_game_ms":2,"#,
         r#""generated_ms":3,"sampled_boards":4,"comps":[],"items":["DA_InfinityEdge"],"#,
         r#""builds":{"DA_Jinx19":[[0,0,0,5,20]]},"emblems":[],"#,
-        r#""collab":[{"unit_ids":["DA_Gnar19"],"steps":[{"at":3,"count":10,"avg_place":4.5}]}],"#,
+        r#""collab":[{"unit_ids":["DA_Gnar19"],"late":{"collab":[1,0,0,0,0,0,0,0],"others":[0,0,0,0,0,0,0,1]}}],"#,
+        r#""finishes":[{"unit_ids":["DA_Sona19"],"count":3,"wins":1,"top2":2}],"#,
         r#""explorer":null}}"#
     );
     let text = format!(r#"{{"server":"https://stats.example.com",{rest}"#);
@@ -237,12 +239,14 @@ fn the_stats_packs_file_keeps_its_shape() {
     let times = r#""patch_start_ms":1,"newest_game_ms":2,"generated_ms":3,"#;
     std::fs::write(&path, text.replace(times, "")).unwrap();
     assert_eq!(cache.load().unwrap().pack.builds, cached.pack.builds);
-    // So is one from before packs had Collab.
-    let collab =
-        r#""collab":[{"unit_ids":["DA_Gnar19"],"steps":[{"at":3,"count":10,"avg_place":4.5}]}],"#;
-    std::fs::write(&path, text.replace(collab, "")).unwrap();
+    // So is one from before packs had finishes, when Collab was told by breakpoint.
+    let finishes = r#""finishes":[{"unit_ids":["DA_Sona19"],"count":3,"wins":1,"top2":2}],"#;
+    let late = r#""late":{"collab":[1,0,0,0,0,0,0,0],"others":[0,0,0,0,0,0,0,1]}"#;
+    let steps = r#""steps":[{"at":3,"count":10,"avg_place":4.5}]"#;
+    std::fs::write(&path, text.replace(finishes, "").replace(late, steps)).unwrap();
     let before = cache.load().unwrap().pack;
-    assert_eq!((before.collab, before.items), (None, cached.pack.items));
+    assert_eq!(before.late_collab(&["DA_Gnar19".into()]), None);
+    assert_eq!((before.finishes, before.items), (None, cached.pack.items));
     // One for another contract version isn't read.
     std::fs::write(&path, text.replace(r#""schema":1"#, r#""schema":2"#)).unwrap();
     assert_eq!(cache.load(), None);

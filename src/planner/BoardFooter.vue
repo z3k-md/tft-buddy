@@ -1,7 +1,9 @@
 <script setup lang="ts">
   // The strip under the board: the emblems the plan counts, each chip adjusting one copy at a
   // time, then, once a unit is on the board, how many units and active traits the plan has. The
-  // traits open the routes to Smeech, whom enough of them unlock. With neither it isn't there.
+  // traits open the routes to Smeech, whom enough of them unlock, and Collab the boards to end on
+  // with Sona, whom it unlocks: hers is there once the match's Collab is known, too. With nothing to
+  // show it isn't there.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';
@@ -9,10 +11,16 @@
   import { plural } from './messages';
   import type { PlanView } from './planView';
   import { SMEECH, TRAITS_NEEDED } from './routes';
+  import type { FinishList } from './useFinishes';
   import type { RouteList } from './useRoutes';
   import { useIcons } from '../art';
 
-  const props = defineProps<{ index: CatalogIndex; plan: PlanView; routes: RouteList }>();
+  const props = defineProps<{
+    index: CatalogIndex;
+    plan: PlanView;
+    routes: RouteList;
+    finishes: FinishList;
+  }>();
   const emit = defineEmits<{
     adjust: [traitId: string, add: boolean];
   }>();
@@ -22,6 +30,8 @@
 
   const icons = useIcons();
   const { open, active } = props.routes;
+  const { open: ending, sona, group, count, needed } = props.finishes;
+  const known = computed(() => group.value.length > 0);
   /** One for each emblem the plan counts, all its copies together. */
   const chips = computed(() =>
     props.index.emblems.flatMap((e) => {
@@ -32,7 +42,7 @@
 </script>
 
 <template>
-  <div v-if="chips.length || plan.teamSize" class="board-foot">
+  <div v-if="chips.length || plan.teamSize || (sona && known)" class="board-foot">
     <div class="held">
       <span
         v-for="e in chips"
@@ -50,12 +60,25 @@
         />
       </span>
     </div>
-    <div v-if="plan.teamSize" class="totals">
-      <span title="Team slots this plan fills">
+    <div class="totals">
+      <span v-if="plan.teamSize" title="Team slots this plan fills">
         <b>{{ plan.teamSize }}</b> {{ plural(plan.teamSize, 'unit') }}
       </span>
       <button
-        v-if="index.unit(SMEECH)"
+        v-if="sona && (known || plan.teamSize)"
+        class="unlock"
+        :aria-pressed="ending"
+        :title="`Boards with ${index.nameOf(sona)}`"
+        @click="ending = !ending"
+      >
+        <Face :id="sona" :index="index" />
+        <span
+          ><b>{{ known ? count : '–' }}</b
+          >/{{ needed }} Collab</span
+        >
+      </button>
+      <button
+        v-if="plan.teamSize && index.unit(SMEECH)"
         class="unlock"
         :aria-pressed="open"
         title="Routes to Smeech"
@@ -67,7 +90,7 @@
           >/{{ TRAITS_NEEDED }} traits</span
         >
       </button>
-      <span v-else title="Active traits, not counting unique ones">
+      <span v-else-if="plan.teamSize" title="Active traits, not counting unique ones">
         <b>{{ plan.activeTraits }}</b> {{ plural(plan.activeTraits, 'trait') }}
       </span>
     </div>
@@ -156,12 +179,19 @@
     align-items: center;
     gap: 7px;
     height: 32px;
-    margin-right: -6px;
     padding: 0 8px 0 4px;
     border-color: var(--gold-line);
     background: none;
     color: inherit;
     font-size: inherit;
+  }
+
+  .unlock:last-child {
+    margin-right: -6px;
+  }
+
+  .unlock + .unlock {
+    margin-left: -8px;
   }
 
   .unlock:hover,
