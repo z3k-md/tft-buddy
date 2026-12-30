@@ -7,6 +7,7 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
+  import Glyph from './Glyph.vue';
   import NameField from './NameField.vue';
   import { renamed } from './plans';
   import { MAX_TABS } from './types';
@@ -52,19 +53,20 @@
   /** The unsaved board whose × was clicked once. */
   const closing = ref<string | null>(null);
   let forget = 0;
-  onBeforeUnmount(() => clearTimeout(forget));
+  function letGo() {
+    clearTimeout(forget);
+    closing.value = null;
+  }
+  onBeforeUnmount(letGo);
   /** The last board, with nothing on it, has nothing to close. */
   const closes = (b: OpenBoard) => props.boards.length > 1 || b.loses || b.saved;
   function close(b: OpenBoard) {
     if (!closes(b)) return;
-    clearTimeout(forget);
-    if (b.loses && closing.value !== b.plan_id) {
-      closing.value = b.plan_id;
-      forget = window.setTimeout(() => (closing.value = null), 2500);
-      return;
-    }
-    closing.value = null;
-    void edit({ kind: 'close', plan_id: b.plan_id });
+    const sure = !b.loses || closing.value === b.plan_id;
+    letGo();
+    if (sure) return void edit({ kind: 'close', plan_id: b.plan_id });
+    closing.value = b.plan_id;
+    forget = window.setTimeout(letGo, 2500);
   }
 
   const lit = computed(() => props.boards.filter((b) => b.lit).length);
@@ -144,6 +146,7 @@
         :class="{ on: up(b), asked: b === asked }"
         :style="{ '--flag': `var(--flag-${b.color})` }"
         @auxclick.middle="close(b)"
+        @mouseleave="letGo"
         @contextmenu.prevent="openMenu(b, $event)"
       >
         <button
@@ -177,7 +180,7 @@
             <span>{{ b.name }}</span>
           </button>
           <button
-            v-if="up(b)"
+            v-if="up(b) && closing !== b.plan_id"
             class="more"
             :class="{ on: b === asked }"
             aria-haspopup="menu"
@@ -196,7 +199,8 @@
             :aria-label="`Close ${b.name}`"
             @click="close(b)"
           >
-            ×
+            <template v-if="closing === b.plan_id">Close?</template>
+            <Glyph v-else name="close" />
           </button>
         </template>
       </div>
@@ -204,7 +208,9 @@
         <span class="name" role="tab" aria-selected="true" :title="trying"
           ><span>{{ trying }}</span></span
         >
-        <button class="close" title="Back (Esc)" aria-label="Back" @click="emit('back')">×</button>
+        <button class="close" title="Back (Esc)" aria-label="Back" @click="emit('back')">
+          <Glyph name="close" />
+        </button>
       </div>
     </div>
     <button
@@ -283,7 +289,8 @@
     align-items: center;
     width: 176px;
     min-width: 116px;
-    padding: 0 3px;
+    /* Its buttons stand as far from its end as from its top. The line it stands on isn't its own. */
+    padding: 0 6px 1px 4px;
     border: 1px solid transparent;
     border-bottom: 0;
     color: var(--muted);
@@ -303,7 +310,7 @@
 
   /* Room for its ▾ when five share the row. */
   .tab.on:not(.trying) {
-    min-width: 142px;
+    min-width: 146px;
   }
 
   .trying {
@@ -331,9 +338,11 @@
     display: block;
     align-self: stretch;
     min-width: 0;
+    /* Its capitals, not its line, are level with the icons. */
+    padding-bottom: 2px;
     font-size: var(--fs-small);
     font-weight: 600;
-    line-height: calc(var(--ctl-lg) - 1px);
+    line-height: calc(var(--ctl-lg) - 4px);
     text-align: left;
     white-space: nowrap;
   }
@@ -366,7 +375,7 @@
 
   .flag {
     align-self: stretch;
-    width: 23px;
+    width: 24px;
   }
 
   .flag svg {
@@ -386,10 +395,14 @@
     fill: var(--flag);
   }
 
+  .more,
+  .close {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius);
+  }
+
   .more {
-    width: 20px;
-    height: 20px;
-    border-radius: 2px;
     color: var(--accent);
   }
 
@@ -410,14 +423,8 @@
   }
 
   .close {
-    width: 20px;
-    height: 20px;
     margin-left: 2px;
-    border-radius: 2px;
     color: var(--faint);
-    font-size: 17px;
-    font-style: normal;
-    line-height: 1;
   }
 
   .close:hover {
@@ -425,9 +432,18 @@
     color: var(--text);
   }
 
+  .close svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* As a saved board's Delete? under Comps. */
   .close.sure {
+    width: auto;
+    padding: 0 7px;
     background: #4a2529;
     color: #ffaaa5;
+    font-size: var(--fs-caption);
   }
 
   .add {
