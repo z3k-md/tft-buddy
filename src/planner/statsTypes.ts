@@ -1,14 +1,14 @@
 // Stats (src-tauri/src/stats.rs, crates/link/src/stats.rs): the server's stats pack, shown only for
 // what the player picks by hand. Placements are final boards; a delta below 0 placed better.
 
-import type { Rank } from '../api';
+import type { Rank, RankedBy } from '../api';
 
 export const STATS_COMMANDS = {
   /** () => StatsOverview */
   overview: 'stats_overview',
   /** ({ unit_id, holding }) => Builds | null (null with no pack). */
   builds: 'stats_builds',
-  /** ({ terms }) => Explored; refused with text while the boards aren't here. */
+  /** ({ terms, levels }) => Explored; refused with text while the boards aren't here. */
   explore: 'stats_explore',
   /** ({ ask }) => CompView; refused as `explore` is. */
   openComp: 'stats_open_comp',
@@ -18,19 +18,40 @@ export const STATS_COMMANDS = {
 
 /** One thing searched for (crates/link/src/boards/explorer). */
 export type Term =
-  /** At this star or better. */
-  | { kind: 'unit'; id: string; star: number }
-  /** A finished item or an emblem, whoever holds it. */
-  | { kind: 'item'; id: string }
+  /** At this star or better, or at exactly it. */
+  | { kind: 'unit'; id: string; star: number; exact: boolean }
+  /** A finished item or an emblem: on this champion, or for null whoever holds it. */
+  | { kind: 'item'; id: string; on: string | null }
   /** At this breakpoint, and no further. */
   | { kind: 'trait'; id: string; count: number }
   /** All of these together: something they make. */
   | { kind: 'component'; id: string };
+/** Final levels, from the first to the last. */
+export interface Levels {
+  from: number;
+  to: number;
+}
+/** How boards placed by final level (levels.ts), and by a champion's star. */
+export interface LevelGrid {
+  /** Whose stars. */
+  unit_id: string | null;
+  /** All the boards. */
+  all: LevelCell[];
+  /** Three stars first; a star hardly any board has is left out. */
+  stars: { star: number; cells: LevelCell[] }[];
+}
+export interface LevelCell {
+  /** Null on too few boards. */
+  average: number | null;
+  boards: number;
+}
 /** The ranked boards with every term. Averages are placements, null on too few boards; lists are
  * best first unless they say otherwise. A delta is one of these less another, as they are. */
 export interface Explored {
   boards: number;
   average: number | null;
+  /** At every level, whichever were picked, and by the stars of the last champion typed. */
+  levels: LevelGrid;
   /** By term, the average without it. Components go together. */
   without: (number | null)[];
   depths: TraitDepths[];
@@ -135,6 +156,8 @@ export interface CompView {
   /** The ranked boards with exactly it. */
   games: number;
   avg_place: number | null;
+  /** All the comp's boards, by the stars of its main carry. */
+  levels: LevelGrid;
   emblems: EmblemPick[];
   swaps: SwapPick[];
   /** Who joins at the next team size, then after each one picked. */
@@ -219,8 +242,10 @@ export interface OverviewPack {
   patch: string;
   platform: string;
   lobby_floor_score: number;
-  /** The lowest rank of the players counted, when the server says. */
+  /** The lowest rank counted, when the server says. */
   rank: Rank | null;
+  /** Whose rank that is. */
+  rank_by: RankedBy;
   /** Null is an average player's. */
   average: SampleAverage | null;
   sampled_boards: number;

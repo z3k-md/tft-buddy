@@ -16,7 +16,8 @@ import { closeTab, lightTab, nextTo, paintTab, settleTabs } from './mockTabs';
 import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Builds, Explored, StatsOverview, Term } from './statsTypes';
+import { covers } from './levels';
+import type { Builds, Explored, LevelGrid, Levels, StatsOverview, Term } from './statsTypes';
 import type {
   Catalog,
   CatalogUnit,
@@ -73,6 +74,7 @@ function statsOverview(): StatsOverview {
       platform: p.platform,
       lobby_floor_score: p.lobby_floor_score,
       rank: null,
+      rank_by: 'player',
       average: null,
       sampled_boards: p.sampled_boards,
       comps: clone(p.comps),
@@ -591,9 +593,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       await wait();
       return teams.map((team) => arrange(index, team));
     },
-    async explore(terms) {
+    async explore(terms, levels) {
       await wait();
-      return madeUp(index, terms);
+      return madeUp(index, terms, levels);
     },
     async openComp(ask) {
       // Made-up numbers too, that change with the picks.
@@ -631,6 +633,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         }),
         games: 7450 >> (2 * (ask.adds.length + Number(!!ask.emblem) + Number(!!ask.swap))),
         avg_place: 5.2 - (board.length - ask.lineup.length) * 1.4,
+        levels: madeUpGrid(comp.avg_place, comp.count, comp.carries[0] ?? null),
         emblems:
           ask.with_emblem === false
             ? []
@@ -695,17 +698,39 @@ function average(terms: readonly Term[]): number {
   return round(terms.length ? 4.4 + moves.reduce((a, b) => a + b, 0) / 2 : 4.5);
 }
 
+/** Later levels and more stars place better, on made-up games. */
+function madeUpGrid(average: number, boards: number, unit_id: string | null): LevelGrid {
+  const cells = (off: number, share: number) =>
+    [1.7, 0.85, -0.65, -2.3].map((level, at) => {
+      const games = Math.round(boards * share * [0.17, 0.36, 0.38, 0.09][at]);
+      const place = Math.min(7.4, Math.max(1.2, average + level + off));
+      return { average: games < 8 ? null : round(place), boards: games };
+    });
+  const stars = [
+    { star: 3, cells: cells(-1.4, 0.18) },
+    { star: 2, cells: cells(0.2, 0.7) },
+    { star: 1, cells: cells(0.8, 0.12) },
+  ];
+  return { unit_id, all: cells(0, 1), stars: unit_id ? stars : [] };
+}
+
 /** The browser mock has no ranked boards: the fixture pack's comps with the champions typed, and
  * numbers that move with the terms. */
-function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
+function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | null): Explored {
   const typed = <K extends Term['kind']>(kind: K) =>
     terms.filter((t): t is Extract<Term, { kind: K }> => t.kind === kind);
   const made = index.catalog.items.filter((i) => i.kind === 'completed' && i.components);
   const at = (more: Term) => average([...terms, more]);
-  const item = (id: string): Term => ({ kind: 'item', id });
+  const item = (id: string): Term => ({ kind: 'item', id, on: null });
+  const unit = (id: string): Term => ({ kind: 'unit', id, star: 2, exact: false });
   const build = (i: number) => [0, 1, 2].map((n) => made[(i * 3 + n * 5) % made.length].id);
   const boards = Math.round(464_120 / 6 ** Math.min(terms.length, 4));
-  const base = terms.length ? average(terms) : 4.5;
+  const every = terms.length ? average(terms) : 4.5;
+  const grid = madeUpGrid(every, boards, typed('unit').at(-1)?.id ?? null);
+  const there = grid.all.flatMap((c, at) =>
+    !levels || covers(levels, at) ? [c.average ?? 4.5] : []
+  );
+  const base = levels ? round(there.reduce((a, b) => a + b, 0) / there.length) : every;
 
   const comps = statsPack.comps
     .filter((c) => typed('unit').every((u) => c.lineups.some((l) => l.unit_ids.includes(u.id))))
@@ -750,7 +775,7 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
   const holders = (items: string[]) =>
     index.units.slice(20, 24).map((u, i) => ({
       unit_id: u.id,
-      average: at({ kind: 'unit', id: u.id, star: 2 }),
+      average: at(unit(u.id)),
       boards: boards >> i,
       item_ids: [...items, ...build(i)].slice(0, 3),
     }));
@@ -768,9 +793,11 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
     boards: boards >> 2,
     holder: index.units[20 + (i % 12)].id,
   });
+  const counted = grid.all.filter((_, at) => !levels || covers(levels, at));
   return {
-    boards,
+    boards: counted.reduce((sum, c) => sum + c.boards, 0),
     average: base,
+    levels: grid,
     without: terms.map((_, i) =>
       terms.length > 1 ? average(terms.filter((_, n) => n !== i)) : 4.5
     ),
@@ -799,7 +826,7 @@ function madeUp(index: CatalogIndex, terms: readonly Term[]): Explored {
     units: byAverage(
       index.units.slice(30, 46).map((u) => ({
         unit_id: u.id,
-        average: at({ kind: 'unit', id: u.id, star: 2 }),
+        average: at(unit(u.id)),
         boards: boards >> 2,
       }))
     ),

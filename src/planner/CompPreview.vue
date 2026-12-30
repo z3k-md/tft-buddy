@@ -8,6 +8,8 @@
   import { toggleAdd, toggleEmblem, toggleSwap } from './comp';
   import Face from './Face.vue';
   import HexBoard from './HexBoard.vue';
+  import LevelGrid from './LevelGrid.vue';
+  import { columnOf, LEVELS } from './levels';
   import { plural } from './messages';
   import type { Preview } from './preview';
   import SectionHead from './SectionHead.vue';
@@ -30,8 +32,8 @@
     ask: [unitId: string];
     askTrait: [traitId: string, count: number];
   }>();
-  const { comp, levels, level, pickLevel, picks, view, error, busy, retry, units, team, bonus } =
-    props.preview;
+  const { comp, levels, level, pickLevel, picks, view, grid, error, busy, retry } = props.preview;
+  const { units, team, bonus } = props.preview;
 
   const tallies = computed(() =>
     tallyTraits(props.index, units.value, bonus.value, props.styleAt, props.held)
@@ -44,6 +46,24 @@
   const average = computed(() => (view.value ? view.value.avg_place : comp.value!.avg_place));
   const games = computed(() => view.value?.games ?? comp.value!.count);
   const shared = computed(() => team.value.unit_ids.filter((id) => props.mine.has(id)).length);
+
+  /** The level each column's board is at, if it has one. */
+  const columns = computed(() =>
+    LEVELS.map((_, at) => levels.value.find((l) => columnOf(l) === at))
+  );
+  const heads = computed(() => {
+    const all = grid.value?.all ?? [];
+    const games = all.reduce((sum, cell) => sum + cell.boards, 0);
+    return columns.value.map((l, at) => ({
+      on: l !== undefined && l === level.value,
+      disabled: l === undefined,
+      note: all[at] && fmtShare(all[at].boards / Math.max(1, games)),
+    }));
+  });
+  const pickColumn = (at: number) => {
+    const to = columns.value[at];
+    if (to !== undefined) pickLevel(to);
+  };
 
   const about = (id: string, n: number) =>
     `${props.index.nameOf(id)} · ${fmtCount(n)} ${plural(n, 'game')}`;
@@ -73,8 +93,16 @@
         fixed
         @select="(i) => emit('ask', units[i].unit_id)"
       />
-      <div class="foot">
-        <span v-if="levels.length" class="levels" role="radiogroup" aria-label="Level">
+      <LevelGrid
+        v-if="grid"
+        class="by-level"
+        :grid="grid"
+        :heads="heads"
+        fixed
+        @level="pickColumn"
+      />
+      <div class="foot" :class="{ slim: grid }">
+        <span v-if="levels.length && !grid" class="levels" role="radiogroup" aria-label="Level">
           Level
           <button
             v-for="l in levels"
@@ -163,6 +191,9 @@
   .board-col {
     font-variant-numeric: tabular-nums;
   }
+  .by-level {
+    margin-top: 12px;
+  }
   .foot {
     flex: none;
     display: flex;
@@ -176,6 +207,13 @@
     color: var(--muted);
     font-size: var(--fs-small);
     white-space: nowrap;
+  }
+  .foot.slim {
+    height: 32px;
+    margin-top: 0;
+    padding: 0 2px;
+    border: 0;
+    background: none;
   }
   .levels {
     display: flex;
@@ -213,6 +251,9 @@
     color: var(--picked);
     font-size: 20px;
     line-height: 1;
+  }
+  .slim + .changes {
+    margin-top: 0;
   }
   .changes {
     flex: 1;

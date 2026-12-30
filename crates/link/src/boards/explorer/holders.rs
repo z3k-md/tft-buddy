@@ -136,7 +136,7 @@ impl Boards {
     pub(super) fn held_by(&self, set: &Set, items: &[ItemNo], top: usize) -> Vec<HeldItem> {
         let mut sums = vec![vec![Sum::default(); self.columns.units.len()]; items.len()];
         for &b in &set.boards {
-            let (comp, own) = self.parts(b);
+            let (comp, own) = self.explorer.parts(&set.from, b);
             for (item, sums) in items.iter().zip(&mut sums) {
                 let mut seen = Units::default();
                 for copy in self.copies_of(b).filter(|c| c.items.contains(item)) {
@@ -167,7 +167,7 @@ impl Boards {
     pub(super) fn carriers(&self, set: &Set, top: usize) -> Vec<Holder> {
         let mut sums = vec![Sum::default(); self.columns.units.len()];
         for &b in &set.boards {
-            let (comp, own) = self.parts(b);
+            let (comp, own) = self.explorer.parts(&set.from, b);
             for unit in self.carrying(b).iter() {
                 sums[usize::from(unit.0)].add(comp, own);
             }

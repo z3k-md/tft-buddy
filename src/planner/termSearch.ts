@@ -5,7 +5,7 @@
 import { nameKey, type CatalogIndex } from './catalog';
 import { initials, nicknames, words } from './search';
 import type { Term } from './statsTypes';
-import { mergeTerms, stepTo, termName, usualStar } from './terms';
+import { itemTerm, mergeTerms, stepTo, termName, unitTerm } from './terms';
 import type { ItemKind } from './types';
 
 /** Item names players shorten to something other than their initials, or whose initials
@@ -99,11 +99,9 @@ export class TermSearch {
       };
     };
     this.entries = [
-      ...index.units.map((u) =>
-        entry({ kind: 'unit', id: u.id, star: usualStar(u) }, u.name, 'Champion')
-      ),
+      ...index.units.map((u) => entry(unitTerm(index, u.id), u.name, 'Champion')),
       ...index.catalog.items.map(({ id, name, kind }) =>
-        entry({ kind: kind === 'component' ? 'component' : 'item', id }, name, ITEM_KINDS[kind])
+        entry(itemTerm(index, id), name, ITEM_KINDS[kind])
       ),
       ...index.traits
         .filter((t) => !t.unique && t.breakpoints.length)

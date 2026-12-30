@@ -57,6 +57,92 @@
     ],
     "games": 20,
     "avg_place": 3.95,
+    "levels": {
+      "unit_id": "B1",
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 15
+        },
+        {
+          "average": 6.7,
+          "boards": 168
+        },
+        {
+          "average": 4.01,
+          "boards": 176
+        },
+        {
+          "average": 1.69,
+          "boards": 137
+        }
+      ],
+      "stars": [
+        {
+          "star": 3,
+          "cells": [
+            {
+              "average": null,
+              "boards": 0
+            },
+            {
+              "average": 6.63,
+              "boards": 56
+            },
+            {
+              "average": 3.93,
+              "boards": 61
+            },
+            {
+              "average": 1.67,
+              "boards": 49
+            }
+          ]
+        },
+        {
+          "star": 2,
+          "cells": [
+            {
+              "average": null,
+              "boards": 6
+            },
+            {
+              "average": 6.75,
+              "boards": 61
+            },
+            {
+              "average": 3.84,
+              "boards": 50
+            },
+            {
+              "average": 1.84,
+              "boards": 43
+            }
+          ]
+        },
+        {
+          "star": 1,
+          "cells": [
+            {
+              "average": 8.0,
+              "boards": 9
+            },
+            {
+              "average": 6.71,
+              "boards": 51
+            },
+            {
+              "average": 4.2,
+              "boards": 65
+            },
+            {
+              "average": 1.56,
+              "boards": 45
+            }
+          ]
+        }
+      ]
+    },
     "emblems": [
       {
         "item_id": "Jazz_Emblem",
@@ -170,6 +256,92 @@
     ],
     "games": 44,
     "avg_place": 6.863636363636363,
+    "levels": {
+      "unit_id": "B1",
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 15
+        },
+        {
+          "average": 6.7,
+          "boards": 168
+        },
+        {
+          "average": 4.01,
+          "boards": 176
+        },
+        {
+          "average": 1.69,
+          "boards": 137
+        }
+      ],
+      "stars": [
+        {
+          "star": 3,
+          "cells": [
+            {
+              "average": null,
+              "boards": 0
+            },
+            {
+              "average": 6.63,
+              "boards": 56
+            },
+            {
+              "average": 3.93,
+              "boards": 61
+            },
+            {
+              "average": 1.67,
+              "boards": 49
+            }
+          ]
+        },
+        {
+          "star": 2,
+          "cells": [
+            {
+              "average": null,
+              "boards": 6
+            },
+            {
+              "average": 6.75,
+              "boards": 61
+            },
+            {
+              "average": 3.84,
+              "boards": 50
+            },
+            {
+              "average": 1.84,
+              "boards": 43
+            }
+          ]
+        },
+        {
+          "star": 1,
+          "cells": [
+            {
+              "average": 8.0,
+              "boards": 9
+            },
+            {
+              "average": 6.71,
+              "boards": 51
+            },
+            {
+              "average": 4.2,
+              "boards": 65
+            },
+            {
+              "average": 1.56,
+              "boards": 45
+            }
+          ]
+        }
+      ]
+    },
     "emblems": [
       {
         "item_id": "Jazz_Emblem",

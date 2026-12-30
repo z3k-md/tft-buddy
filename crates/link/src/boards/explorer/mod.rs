@@ -1,13 +1,15 @@
 //! Explorer: what the ranked boards with everything the player searched for have in common.
 //!
 //! The player stacks terms: champions at a star, items, components, a trait at one of its
-//! breakpoints. Every number is about the boards that have all of them ([`sets`]), and a delta is
-//! always one of these averages less another, both as they are shown.
+//! breakpoints, and may ask about some final levels only ([`levels`]). Every number is about the
+//! boards that have all of them ([`sets`]), and a delta is always one of these averages less
+//! another, both as they are shown.
 
 mod builds;
 mod comps;
 mod holders;
 mod index;
+mod levels;
 mod sets;
 #[cfg(test)]
 mod tests;
@@ -16,11 +18,12 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::Boards;
-use super::numbers::{ItemNo, UnitNo};
+use super::numbers::ItemNo;
 use comps::Asked;
 pub(super) use index::Index;
 use index::{Step, Thing, TraitNo};
-use sets::{Atom, Set};
+pub use levels::{LevelCell, LevelGrid, Levels, StarRow};
+use sets::{Atom, Set, Starred};
 
 /// The most terms at once.
 const MAX_TERMS: usize = 6;
@@ -31,6 +34,8 @@ const MIN_WITH: usize = 30;
 /// are with a term less.
 const FEW_BOARDS: usize = 300;
 const COMPS: usize = 12;
+/// With nothing typed, every comp that is on enough of them.
+const ALL_COMPS: usize = 60;
 const COMPS_WITHOUT: usize = 2;
 /// Champions and traits that go with the terms. Every item that does is listed.
 const WITH: usize = 16;
@@ -41,10 +46,19 @@ const BUILDS: usize = 5;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Term {
-    /// At this star or better.
-    Unit { id: String, star: u8 },
-    /// A finished item or an emblem, whoever holds it. Twice for two of it.
-    Item { id: String },
+    /// At this star or better, or at just this one.
+    Unit {
+        id: String,
+        star: u8,
+        #[serde(default)]
+        exact: bool,
+    },
+    /// A finished item or an emblem, on this champion or whoever holds it. Twice for two of it.
+    Item {
+        id: String,
+        #[serde(default)]
+        on: Option<String>,
+    },
     /// At this breakpoint, and no further.
     Trait { id: String, count: u32 },
     /// All of these together: boards with something they make.
@@ -58,6 +72,9 @@ pub struct Explored {
     pub boards: u32,
     /// `None` on too few boards, here and below.
     pub average: Option<f64>,
+    /// The same terms at each final level, whichever were asked about, and at each star of the last
+    /// champion typed.
+    pub levels: LevelGrid,
     /// By term, the average without it. Components go together.
     pub without: Vec<Option<f64>>,
     pub depths: Vec<Depths>,
@@ -222,11 +239,12 @@ impl Atoms {
 }
 
 impl Boards {
-    /// Everything about the boards with all of `terms`; with none, about every board.
-    pub fn explore(&self, terms: &[Term]) -> Result<Explored, TooMany> {
+    /// Everything about the boards with all of `terms` that ended at `levels`; with no terms, about
+    /// every board there.
+    pub fn explore(&self, terms: &[Term], levels: Levels) -> Result<Explored, TooMany> {
         let atoms = self.atoms(terms)?;
-        let set = self.set(&atoms.all);
-        let units: Vec<(UnitNo, u8)> = atoms.all.iter().filter_map(as_unit).collect();
+        let set = self.set(levels, &atoms.all);
+        let units: Vec<Starred> = atoms.all.iter().filter_map(as_unit).collect();
         let items: Vec<ItemNo> = atoms.all.iter().filter_map(as_item).collect();
         let made: &[ItemNo] = atoms.all.iter().find_map(as_made).unwrap_or_default();
         let steps: Vec<Step> = atoms.all.iter().filter_map(as_step).collect();
@@ -236,14 +254,15 @@ impl Boards {
                 [only] if items.is_empty() => vec![*only],
                 _ => items.clone(),
             },
-            units: units.iter().map(|u| u.0).collect(),
+            units: units.iter().map(|u| u.unit).collect(),
             steps: steps.clone(),
         };
 
-        let without = |at: usize| rounded(self.set(&atoms.without(&[at])).average);
+        let without = |at: usize| rounded(self.set(levels, &atoms.without(&[at])).average);
         let mut explored = Explored {
             boards: set.len() as u32,
             average: self.average(&set),
+            levels: self.level_grid(&atoms.all, units.last().map(|u| u.unit)),
             without: atoms.of.iter().map(|&at| without(at)).collect(),
             depths: self.depths(&atoms.all, &set, &units),
             comps: self.comp_groups(&atoms, &set, &asked),
@@ -254,7 +273,7 @@ impl Boards {
         }
         let builds = units
             .iter()
-            .filter_map(|&(u, star)| self.builds_of(&set, u, star, &items, BUILDS));
+            .filter_map(|&asked| self.builds_of(&set, asked, &items, BUILDS));
         explored.builds = builds.collect();
         if !units.is_empty() {
             // Their builds say who holds what.
@@ -292,10 +311,17 @@ impl Boards {
             .collect();
         let atom = |term: &Term| {
             Some(match term {
-                Term::Unit { id, star } => Atom::Unit(self.unit(id)?, *star),
-                Term::Item { id } => {
-                    let same = terms.iter().filter(|t| *t == term).count();
-                    Atom::Item(self.item(id)?, same as u8)
+                Term::Unit { id, star, exact } => Atom::Unit(Starred {
+                    unit: self.unit(id)?,
+                    star: *star,
+                    exact: *exact,
+                }),
+                Term::Item { id, on } => {
+                    let same = terms.iter().filter(|t| *t == term).count() as u8;
+                    match on {
+                        Some(on) => Atom::Held(self.unit(on)?, self.item(id)?, same),
+                        None => Atom::Item(self.item(id)?, same),
+                    }
                 }
                 Term::Trait { id, count } => {
                     let at = self.rules.traits.iter().position(|t| t.id == *id)?;
@@ -348,12 +374,12 @@ impl Boards {
     }
 
     /// The depths of every trait typed, or else of the two these champions go furthest in.
-    fn depths(&self, atoms: &[Atom], set: &Set, units: &[(UnitNo, u8)]) -> Vec<Depths> {
+    fn depths(&self, atoms: &[Atom], set: &Set, units: &[Starred]) -> Vec<Depths> {
         let typed: Vec<Step> = atoms.iter().filter_map(as_step).collect();
         let index = &self.explorer;
         let each: Vec<Depths> = if typed.is_empty() {
             let mut far: Vec<(TraitNo, f64)> = Vec::new();
-            for &(unit, _) in units {
+            for &Starred { unit, .. } in units {
                 for &t in &index.unit_info(unit).traits {
                     let info = index.trait_info(t);
                     if info.unique || far.iter().any(|f| f.0 == t) {
@@ -364,13 +390,14 @@ impl Boards {
                         let n = on.map_or(0, |code| set.with[usize::from(code)].n);
                         f64::from(n) * f64::from(nth) / info.breakpoints.len() as f64
                     });
-                    let shared = units.iter().filter(|u| info.members.has(u.0)).count() > 1;
+                    let shared = units.iter().filter(|u| info.members.has(u.unit)).count() > 1;
                     far.push((t, steps.sum::<f64>() * if shared { 2.0 } else { 1.0 }));
                 }
             }
             far.sort_by(|a, b| b.1.total_cmp(&a.1));
             let far = far.iter().take(2);
-            far.map(|&(t, _)| self.depths_of(atoms, t, None)).collect()
+            far.map(|&(t, _)| self.depths_of(set.levels, atoms, t, None))
+                .collect()
         } else {
             let each = typed.iter().map(|step| {
                 let others: Vec<Atom> = atoms
@@ -378,7 +405,7 @@ impl Boards {
                     .filter(|a| as_step(a) != Some(*step))
                     .cloned()
                     .collect();
-                self.depths_of(&others, step.of, Some(step.count))
+                self.depths_of(set.levels, &others, step.of, Some(step.count))
             });
             each.collect()
         };
@@ -386,11 +413,17 @@ impl Boards {
         each.into_iter().filter(known).collect()
     }
 
-    fn depths_of(&self, others: &[Atom], of: TraitNo, picked: Option<u8>) -> Depths {
+    fn depths_of(
+        &self,
+        levels: Levels,
+        others: &[Atom],
+        of: TraitNo,
+        picked: Option<u8>,
+    ) -> Depths {
         /// Boards a step has overall to be listed with next to none here.
         const PLAYED: u32 = 200;
-        let set = self.set(others);
-        let every = self.every();
+        let set = self.set(levels, others);
+        let every = self.every(levels);
         let steps = self
             .explorer
             .trait_info(of)
@@ -417,7 +450,12 @@ impl Boards {
     }
 
     fn comp_groups(&self, atoms: &Atoms, set: &Set, asked: &Asked) -> Vec<CompGroup> {
-        let rows = self.comp_rows(set, asked, COMPS);
+        let top = if atoms.all.is_empty() {
+            ALL_COMPS
+        } else {
+            COMPS
+        };
+        let rows = self.comp_rows(set, asked, top);
         let hardly_any = rows.len() < 2 && set.len() < FEW_BOARDS && atoms.all.len() > 1;
         let mut groups = Vec::new();
         if !rows.is_empty() {
@@ -433,20 +471,26 @@ impl Boards {
             } else {
                 1
             };
-            let less = (1..=most).map(|n| self.groups_without(atoms, n, asked));
+            let less = (1..=most).map(|n| self.groups_without(set.levels, atoms, n, asked));
             groups.extend(less.into_iter().find(|g| !g.is_empty()).unwrap_or_default());
         }
         groups
     }
 
     /// The comps with `n` terms left out: the two ways to that keep the most boards.
-    fn groups_without(&self, atoms: &Atoms, n: usize, asked: &Asked) -> Vec<CompGroup> {
+    fn groups_without(
+        &self,
+        levels: Levels,
+        atoms: &Atoms,
+        n: usize,
+        asked: &Asked,
+    ) -> Vec<CompGroup> {
         let all = atoms.all.len();
         let mut ways: Vec<(Vec<usize>, std::sync::Arc<Set>)> = (1u32..1 << all)
             .filter(|bits| bits.count_ones() as usize == n)
             .map(|bits| {
                 let gone: Vec<usize> = (0..all).filter(|at| bits >> at & 1 == 1).collect();
-                let set = self.set(&atoms.without(&gone));
+                let set = self.set(levels, &atoms.without(&gone));
                 (gone, set)
             })
             .filter(|(_, set)| set.len() >= MIN_WITH)
@@ -499,8 +543,8 @@ impl Boards {
             }
             let thing = self.explorer.thing(code);
             let typed = atoms.iter().any(|a| match (a, thing) {
-                (Atom::Unit(a, _), Thing::Unit(b)) => *a == b,
-                (Atom::Item(a, _), Thing::Item(b)) => *a == b,
+                (Atom::Unit(a), Thing::Unit(b)) => a.unit == b,
+                (Atom::Item(a, _) | Atom::Held(_, a, _), Thing::Item(b)) => *a == b,
                 (Atom::Step(a), Thing::Step(b)) => a.of == b.of,
                 _ => false,
             });
@@ -556,16 +600,16 @@ fn best_first(a: Option<f64>, b: Option<f64>) -> std::cmp::Ordering {
     or_last(a).total_cmp(&or_last(b))
 }
 
-fn as_unit(atom: &Atom) -> Option<(UnitNo, u8)> {
+fn as_unit(atom: &Atom) -> Option<Starred> {
     match atom {
-        Atom::Unit(unit, star) => Some((*unit, *star)),
+        Atom::Unit(unit) => Some(*unit),
         _ => None,
     }
 }
 
 fn as_item(atom: &Atom) -> Option<ItemNo> {
     match atom {
-        Atom::Item(item, _) => Some(*item),
+        Atom::Item(item, _) | Atom::Held(_, item, _) => Some(*item),
         _ => None,
     }
 }

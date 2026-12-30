@@ -2,15 +2,17 @@
 //!
 //! A board counts as its comp's average placement, plus how it did against that comp's boards at
 //! the same level with as many items. So what only late boards reach gets no credit for being late.
+//! Asked about some final levels only, a comp's average is that of its boards there ([`Baseline`]).
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
-use super::super::tally::Placed;
+use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
 use super::super::{Boards, UnitCopy, items, run};
-use super::sets::{Atom, Set};
+use super::levels::Levels;
+use super::sets::{Atom, Set, Starred};
 
 /// A trait's place in the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -75,7 +77,21 @@ pub(super) struct CompInfo {
     pub level: u8,
     /// The cheap carry most of its top fours have at three stars.
     pub reroll: Option<UnitNo>,
+    /// That one, or else who has three items most often, a tank only when nobody else does.
+    pub carry: Option<UnitNo>,
 }
+
+/// What the boards of some final levels start from.
+#[derive(Debug)]
+pub(super) struct Baseline {
+    /// Of all of them.
+    pub average: f64,
+    /// By [`Index::group`], its comp's average.
+    comps: Vec<f64>,
+}
+
+/// Sets counted before, by their levels and terms.
+pub(super) type Kept = HashMap<(Levels, Vec<Atom>), Arc<Set>>;
 
 #[derive(Debug, Default)]
 pub(in super::super) struct Index {
@@ -84,24 +100,29 @@ pub(in super::super) struct Index {
     pub(super) comps: Vec<CompInfo>,
     /// Every step of the traits that aren't one champion's own.
     pub(super) steps: Vec<Step>,
-    /// Of every board.
-    pub(super) average: f64,
+    /// By group and final level, how its boards placed.
+    placed: Vec<[Placed; LEVELS]>,
+    baselines: Mutex<HashMap<Levels, Arc<Baseline>>>,
     // By board.
-    /// Its comp's average.
-    pub(super) comp_part: Vec<f32>,
+    /// Its comp, twice over, and one more for the side of it that rerolls.
+    group: Vec<u16>,
     /// How it did against its comp's boards alike in level and items.
-    pub(super) own_part: Vec<f32>,
+    own_part: Vec<f32>,
     /// The step its comp's own trait is at; 0 for none.
     pub(super) depth: Vec<u8>,
     /// Where its things end in `things`.
     pub(super) things_end: Vec<u32>,
     /// Everything on it, each once, numbered as [`Index::code`] does.
     pub(super) things: Vec<u16>,
-    /// Sets counted before.
-    pub(super) kept: Mutex<HashMap<Vec<Atom>, Arc<Set>>>,
-    /// What each item adds on a champion at a star, over all the boards.
-    pub(super) item_worth: Mutex<HashMap<(UnitNo, u8), ItemWorth>>,
+    pub(super) kept: Mutex<Kept>,
+    /// What each item adds on a champion, over all the boards.
+    pub(super) item_worth: Mutex<HashMap<Starred, ItemWorth>>,
 }
+
+/// Every board's placement, on average, where there are none to ask.
+const AVERAGE: f64 = 4.5;
+/// Final levels are below this; the few past it count as the last.
+const LEVELS: usize = 13;
 
 impl Index {
     pub(super) fn code(&self, thing: Thing) -> Option<u16> {
@@ -286,8 +307,6 @@ impl Index {
     /// three-star carry are compared among themselves: they stay at level 7 on purpose, and the
     /// comp's others at that level are there because they lost.
     fn place(&mut self, boards: &Boards) {
-        /// Boards of the whole comp's average that a side of it is moved towards that by.
-        const SIDE: f64 = 100.0;
         const CELLS: usize = super::super::tally::Cell::COUNT;
         let no_comp = boards.comps.len();
         let comp = |b| boards.comp_of(b).map_or(no_comp, |c| usize::from(c.0));
@@ -308,45 +327,60 @@ impl Index {
             *side &= with <= without;
         }
         let mut cells = vec![Placed::default(); (no_comp + 1) * 2 * CELLS];
-        let mut whole = vec![[Placed::default(); 2]; no_comp + 1];
-        let at = |comp: usize, side: bool, b: BoardNo| {
-            (comp * 2 + usize::from(side)) * CELLS + boards.finish(b).cell.index()
-        };
-        for (b, &(comp, side)) in boards.all().zip(&sides) {
-            let place = u32::from(boards.finish(b).place);
-            for placed in [
-                &mut cells[at(comp, side, b)],
-                &mut whole[comp][usize::from(side)],
-            ] {
-                placed.boards += 1;
-                placed.places += place;
-            }
+        self.placed = vec![[Placed::default(); LEVELS]; (no_comp + 1) * 2];
+        let level = |b| usize::from(boards.level(b)).min(LEVELS - 1);
+        for (b, (comp, side)) in boards.all().zip(sides) {
+            let group = comp * 2 + usize::from(side);
+            self.group.push(group as u16);
+            let Finish { cell, place } = boards.finish(b);
+            cells[group * CELLS + cell.index()].add(place);
+            self.placed[group][level(b)].add(place);
         }
-        let mut every = Placed::default();
-        for placed in whole.iter().flatten() {
-            every.boards += placed.boards;
-            every.places += placed.places;
+        for (b, &group) in boards.all().zip(&self.group) {
+            let Finish { cell, place } = boards.finish(b);
+            let alike = cells[usize::from(group) * CELLS + cell.index()].average();
+            let own = f64::from(place) - alike.unwrap_or(AVERAGE);
+            self.own_part.push(own as f32);
         }
-        self.average = every.average().unwrap_or(4.5);
-        let averages: Vec<[f64; 2]> = whole
-            .iter()
-            .map(|[main, side]| {
-                let all = Placed {
-                    boards: (main.boards + side.boards).max(1),
-                    places: main.places + side.places,
-                };
-                let all = f64::from(all.places) / f64::from(all.boards);
-                let side = (f64::from(side.places) + SIDE * all) / (f64::from(side.boards) + SIDE);
-                [main.average().unwrap_or(4.5), side]
+    }
+
+    /// What boards that ended at `levels` start from.
+    pub(super) fn baseline(&self, levels: Levels) -> Arc<Baseline> {
+        /// Boards of the whole comp's average that a side of it is moved towards that by.
+        const SIDE: f64 = 100.0;
+        let mut kept = self
+            .baselines
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let baseline = kept.entry(levels).or_insert_with(|| {
+            let placed: Vec<Placed> = self
+                .placed
+                .iter()
+                .map(|by_level| {
+                    let there = (0u8..).zip(by_level).filter(|(l, _)| levels.has(*l));
+                    there.map(|(_, placed)| *placed).sum()
+                })
+                .collect();
+            let average = |placed: Placed| placed.average().unwrap_or(AVERAGE);
+            let comps = placed.as_chunks::<2>().0.iter().flat_map(|comp| {
+                let (main, side) = (comp[0], comp[1]);
+                let all = average(comp.iter().copied().sum());
+                let theirs = f64::from(side.places) + SIDE * all;
+                [average(main), theirs / (f64::from(side.boards) + SIDE)]
+            });
+            Arc::new(Baseline {
+                average: average(placed.iter().copied().sum()),
+                comps: comps.collect(),
             })
-            .collect();
-        for (b, &(comp, side)) in boards.all().zip(&sides) {
-            let alike = cells[at(comp, side, b)].average().unwrap_or(4.5);
-            self.comp_part
-                .push(averages[comp][usize::from(side)] as f32);
-            self.own_part
-                .push((f64::from(boards.finish(b).place) - alike) as f32);
-        }
+        });
+        baseline.clone()
+    }
+
+    /// A board's two parts: what its comp averages, and how it did against that comp's boards alike.
+    pub(super) fn parts(&self, from: &Baseline, b: BoardNo) -> (f64, f64) {
+        let at = b.0 as usize;
+        let comp = from.comps[usize::from(self.group[at])];
+        (comp, self.own_part[at].into())
     }
 
     fn sum_up_comps(&mut self, boards: &Boards) {
@@ -375,10 +409,19 @@ impl Index {
                 .max_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(u, _)| UnitNo(u as u8));
             let level = (0..=u8::MAX).rev().max_by_key(|&l| levels[usize::from(l)]);
+            let usual = (0..self.units.len())
+                .filter(|&u| carries[u] > 0)
+                .max_by_key(|&u| (!self.units[u].tank, carries[u]));
             let info = &mut self.comps[at];
             info.reroll = reroll;
+            info.carry = reroll.or(usual.map(|u| UnitNo(u as u8)));
             info.level = level.unwrap_or_default();
         }
+    }
+
+    /// Who a comp's boards are told apart by.
+    pub(in super::super) fn carry(&self, comp: CompNo) -> Option<UnitNo> {
+        self.comp_info(comp).carry
     }
 
     pub(super) fn comp_info(&self, comp: CompNo) -> &CompInfo {

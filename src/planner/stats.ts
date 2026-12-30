@@ -27,7 +27,7 @@ import type {
   StatsOverview,
 } from './statsTypes';
 import type { PlanSummary } from './types';
-import type { Rank } from '../api';
+import type { Rank, RankedBy } from '../api';
 import { useSubscriptions } from '../lifecycle';
 
 /** Rows on fewer boards than this aren't shown (Rust's MIN_COPIES). */
@@ -99,11 +99,19 @@ export const RANKS: Record<Rank, string> = {
   challenger: 'Challenger',
 };
 
-/** "NA · Emerald+": the regions, and the lowest rank counted: by the server's lobbies when it
- * doesn't say. */
-export function lobbyLabel(platform: string, floor: number, rank: Rank | null): string {
+/** The ranks a lobby can average: none can be told to be all Challengers. */
+export const lobbyRank = (rank: Rank): Rank => (rank === 'challenger' ? 'grandmaster' : rank);
+
+/** "NA · Emerald+", "NA · Master+ lobbies": the regions, and the lowest rank counted: by the
+ * server's lobbies when it doesn't say. */
+export function lobbyLabel(
+  platform: string,
+  floor: number,
+  rank: Rank | null,
+  by: RankedBy = 'player'
+): string {
   const region = platform.replace(/\d+$/, '').toUpperCase();
-  if (rank) return `${region} · ${RANKS[rank]}`;
+  if (rank) return `${region} · ${RANKS[rank]}${by === 'lobby' ? ' lobbies' : ''}`;
   const tier = TIERS[Math.min(TIERS.length - 1, Math.max(0, Math.floor(floor / TIER_SPAN)))];
   return `${region} · ${tier}+`;
 }
@@ -122,7 +130,7 @@ export function ago(ms: number, now: number): string {
 export function statsLine(pack: OverviewPack, fetchedMs: number | null, now: number): string {
   const parts = [
     `Patch ${pack.patch}`,
-    lobbyLabel(pack.platform, pack.lobby_floor_score, pack.rank),
+    lobbyLabel(pack.platform, pack.lobby_floor_score, pack.rank, pack.rank_by),
     `${fmtCount(pack.sampled_boards)} boards`,
   ];
   if (fetchedMs !== null) parts.push(ago(fetchedMs, now));
@@ -217,7 +225,7 @@ export const AVERAGE: InjectionKey<Readonly<Ref<SampleAverage | null>>> = Symbol
 export function grade(
   by: keyof typeof PAR,
   value: number,
-  average: SampleAverage | null = null
+  average: Partial<SampleAverage> | null = null
 ): (typeof GRADES)[number] {
   const { par, shade } = PAR[by];
   const off = (value - (by === 'delta' ? par : (average?.[by] ?? par))) / shade;

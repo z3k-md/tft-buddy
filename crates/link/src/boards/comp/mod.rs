@@ -14,10 +14,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::numbers::{BoardNo, ItemNo, UnitNo};
+use super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::tally::{Finish, Placed, Tally};
 use super::units::Units;
-use super::{Boards, UnitCopy};
+use super::{Boards, LevelGrid, UnitCopy};
 use builds::Worn;
 use variants::Swapped;
 
@@ -56,6 +56,8 @@ pub struct CompView {
     /// The ranked boards with exactly it, and how they placed.
     pub games: u32,
     pub avg_place: Option<f64>,
+    /// How all the comp's boards placed, by final level and its carry's star.
+    pub levels: LevelGrid,
     /// Best first.
     pub emblems: Vec<EmblemPick>,
     /// Best first.
@@ -139,7 +141,8 @@ impl Boards {
     /// The comp with the player's picks. `None` when these boards don't know the comp, or the board
     /// it starts from. A pick they don't know changes nothing.
     pub fn open_comp(&self, ask: &CompAsk) -> Option<CompView> {
-        let comp = self.comps.iter().find(|c| c.name.key == ask.key)?;
+        let at = self.comps.iter().position(|c| c.name.key == ask.key)?;
+        let comp = &self.comps[at];
         let unit = |id: &String| self.unit(id);
         let base: Vec<UnitNo> = ask.lineup.iter().map(unit).collect::<Option<_>>()?;
         if base.is_empty() {
@@ -177,9 +180,11 @@ impl Boards {
             Some(Worn { emblem, by })
         });
         let builds = self.best_builds(&pool, &board, worn);
+        let carry = self.explorer.carry(CompNo(at as u8));
         Some(CompView {
             games: exact.boards,
             avg_place: exact.average(),
+            levels: self.comp_levels(carry, pool.iter().map(|g| g.board)),
             emblems: if ask.with_emblem == Some(false) {
                 Vec::new()
             } else {

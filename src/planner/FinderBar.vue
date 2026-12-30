@@ -4,12 +4,13 @@
   import { computed, ref } from 'vue';
   import type { CatalogIndex } from './catalog';
   import Delta from './Delta.vue';
+  import Face from './Face.vue';
   import type { Finder } from './finder';
   import { plural } from './messages';
   import SearchBox from './SearchBox.vue';
   import type { Term } from './statsTypes';
   import TermIcon from './TermIcon.vue';
-  import { termKey, termName } from './terms';
+  import { termKey, termName, unitsOf } from './terms';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -23,7 +24,8 @@
     code: [code: string];
     named: [name: string | null];
   }>();
-  const { terms, text, hit, answer, drop, turn } = props.finder;
+  const { terms, text, hit, answer, drop, turn, turnExact } = props.finder;
+  const units = computed(() => unitsOf(terms.value));
 
   /** The average without the term, in the answer on screen; components go together. */
   function without(term: Term, at: number): number | null | undefined {
@@ -84,13 +86,27 @@
           {{ c.term.count }}<span class="name">&nbsp;{{ c.name }}</span>
         </button>
         <span v-else class="name">{{ c.name }}</span>
+        <button v-if="c.term.kind === 'unit'" class="stars" title="Next star" @click="turn(i)">
+          {{ '★'.repeat(c.term.star) }}<i>{{ '★'.repeat(3 - c.term.star) }}</i>
+        </button>
         <button
-          v-if="c.term.kind === 'unit'"
-          class="stars"
-          :title="`${c.term.star} ${plural(c.term.star, 'star')} or better`"
+          v-if="c.term.kind === 'unit' && c.term.star < 3"
+          class="better"
+          :aria-pressed="!c.term.exact"
+          :aria-label="`${c.term.star} ${plural(c.term.star, 'star')} or better`"
+          :title="c.term.exact ? `Only ${c.term.star}★` : `${c.term.star}★ or better`"
+          @click="turnExact(i)"
+        >
+          +
+        </button>
+        <button
+          v-if="c.term.kind === 'item' && units.length"
+          class="on"
+          :title="c.term.on ? `On ${index.nameOf(c.term.on)}` : 'On anyone'"
           @click="turn(i)"
         >
-          {{ '★'.repeat(c.term.star) }}<i>{{ '★'.repeat(3 - c.term.star) }}</i>
+          <Face v-if="c.term.on" :id="c.term.on" :index="index" />
+          <span v-else class="anyone">any</span>
         </button>
         <Delta
           v-if="chips.length > 1 && c.without !== undefined"
@@ -146,6 +162,9 @@
   .chip:has(.stars) {
     flex-shrink: 1;
   }
+  .chip:has(.on) {
+    min-width: 76px;
+  }
   .chip .face {
     width: 23px;
     height: 23px;
@@ -168,7 +187,27 @@
     color: #5b5648;
     font-style: normal;
   }
+  .better {
+    margin-left: -5px;
+    padding: 3px 2px;
+    color: #5b5648;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .better[aria-pressed='true'] {
+    color: var(--gold-bright);
+  }
+  .chip .on .face {
+    width: 19px;
+    height: 19px;
+  }
+  .anyone {
+    color: var(--muted);
+    font-size: var(--fs-caption);
+  }
   .step:hover,
+  .better:hover,
+  .on:hover .anyone,
   .stars:hover {
     color: #fff;
   }
@@ -180,7 +219,8 @@
   }
   /* With more of them, each says less. */
   .chips:has(> :nth-child(3)) .stars i,
-  .chips:has(> :nth-child(5)) .delta {
+  .chips:has(> :nth-child(5)) .delta,
+  .chips:has(> :nth-child(5)) .chip > .name {
     display: none;
   }
 </style>

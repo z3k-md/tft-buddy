@@ -44,11 +44,22 @@ impl Placed {
         (self.boards > 0).then(|| f64::from(self.places) / f64::from(self.boards))
     }
 
+    pub fn add(&mut self, place: u8) {
+        self.boards += 1;
+        self.places += u32::from(place);
+    }
+
     fn plus(self, other: Self) -> Self {
         Self {
             boards: self.boards + other.boards,
             places: self.places + other.places,
         }
+    }
+}
+
+impl std::iter::Sum for Placed {
+    fn sum<I: Iterator<Item = Self>>(all: I) -> Self {
+        all.fold(Self::default(), Self::plus)
     }
 }
 
@@ -72,13 +83,11 @@ impl FromIterator<Finish> for Tally {
 
 impl Tally {
     pub fn add(&mut self, finish: Finish) {
-        let placed = &mut self.0[usize::from(finish.cell.0)];
-        placed.boards += 1;
-        placed.places += u32::from(finish.place);
+        self.0[usize::from(finish.cell.0)].add(finish.place);
     }
 
     pub fn total(&self) -> Placed {
-        self.0.iter().fold(Placed::default(), |sum, p| sum.plus(*p))
+        self.0.iter().copied().sum()
     }
 
     pub fn boards(&self) -> u32 {

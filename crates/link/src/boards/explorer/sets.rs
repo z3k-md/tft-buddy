@@ -7,9 +7,10 @@
 
 use std::sync::Arc;
 
+use super::super::Boards;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
-use super::super::{Boards, UnitCopy};
-use super::index::{Step, Thing};
+use super::index::{Baseline, Kept, Step, Thing};
+use super::levels::Levels;
 
 /// How many boards of the estimate before each is weighed against. Champions and traits change each
 /// other a lot, items hardly.
@@ -28,15 +29,34 @@ const KEPT: usize = 200;
 /// A term as a set of boards.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Atom {
-    /// At this star or better.
-    Unit(UnitNo, u8),
+    Unit(Starred),
     /// So many of it.
     Item(ItemNo, u8),
+    /// So many of it on this champion.
+    Held(UnitNo, ItemNo, u8),
     Step(Step),
     /// Any of what the components make.
     Made(Vec<ItemNo>),
     /// Nothing the ranked boards have.
     Unknown,
+}
+
+/// A champion at a star or better, or whose best copy is at just that star. Three is four too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(super) struct Starred {
+    pub unit: UnitNo,
+    pub star: u8,
+    pub exact: bool,
+}
+
+impl Starred {
+    pub fn fits(self, star: u8) -> bool {
+        if self.exact {
+            star.min(3) == self.star
+        } else {
+            star >= self.star
+        }
+    }
 }
 
 /// How many boards, and their two parts added up.
@@ -55,9 +75,12 @@ impl Sum {
     }
 }
 
-/// The boards with all of some terms, counted.
+/// The boards with all of some terms that ended at some levels, counted.
 #[derive(Debug)]
 pub(super) struct Set {
+    pub levels: Levels,
+    /// What boards at those levels start from.
+    pub from: Arc<Baseline>,
     pub atoms: Vec<Atom>,
     pub boards: Vec<BoardNo>,
     pub sum: Sum,
@@ -121,52 +144,46 @@ impl Parts {
 }
 
 impl Boards {
-    pub(super) fn parts(&self, b: BoardNo) -> (f64, f64) {
-        let at = b.0 as usize;
-        let index = &self.explorer;
-        (index.comp_part[at].into(), index.own_part[at].into())
+    /// Every board that ended there.
+    pub(super) fn every(&self, levels: Levels) -> Arc<Set> {
+        self.set(levels, &[])
     }
 
-    /// Every board.
-    pub(super) fn every(&self) -> Arc<Set> {
-        self.set(&[])
-    }
-
-    /// The boards with all of `atoms`.
-    pub(super) fn set(&self, atoms: &[Atom]) -> Arc<Set> {
+    /// The boards with all of `atoms` that ended there.
+    pub(super) fn set(&self, levels: Levels, atoms: &[Atom]) -> Arc<Set> {
         let mut atoms = atoms.to_vec();
         atoms.sort_unstable();
         atoms.dedup();
-        let kept = |set: &Set| Self::keeps(set);
-        if let Some(set) = self.lock_kept().get(&atoms) {
+        let asked = (levels, atoms);
+        if let Some(set) = self.lock_kept().get(&asked) {
             return set.clone();
         }
-        let set = Arc::new(self.count(atoms));
+        let set = Arc::new(self.count(levels, asked.1.clone()));
         let mut all = self.lock_kept();
         if all.len() >= KEPT {
-            all.retain(|_, set| kept(set));
+            all.retain(|_, set| Self::keeps(set));
         }
-        all.insert(set.atoms.clone(), set.clone());
+        all.insert(asked, set.clone());
         set
     }
 
     /// Whether a set outlasts the rest: every other is worked out from those of a single term.
     fn keeps(set: &Set) -> bool {
-        set.atoms.len() < 2
+        set.atoms.is_empty() || (set.atoms.len() == 1 && set.levels == Levels::default())
     }
 
-    fn lock_kept(
-        &self,
-    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<Vec<Atom>, Arc<Set>>> {
+    fn lock_kept(&self) -> std::sync::MutexGuard<'_, Kept> {
         let kept = self.explorer.kept.lock();
         // It only ever holds whole sets.
         kept.unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn count(&self, atoms: Vec<Atom>) -> Set {
+    fn count(&self, levels: Levels, atoms: Vec<Atom>) -> Set {
         let index = &self.explorer;
-        let boards = self.with_all(&atoms);
+        let boards = self.with_all(levels, &atoms);
         let mut set = Set {
+            levels,
+            from: index.baseline(levels),
             boards,
             sum: Sum::default(),
             with: vec![Sum::default(); index.codes()],
@@ -180,7 +197,7 @@ impl Boards {
             atoms,
         };
         for &b in &set.boards {
-            let (comp, own) = self.parts(b);
+            let (comp, own) = index.parts(&set.from, b);
             set.sum.add(comp, own);
             for &code in index.things_on(b) {
                 set.with[usize::from(code)].add(comp, own);
@@ -189,16 +206,16 @@ impl Boards {
         let n = set.len() as f64;
         match &set.atoms[..] {
             [] => {
-                set.average = Some(index.average);
+                set.average = Some(set.from.average);
                 return set;
             }
             [_] => set.alone = set.sum.own / (n + ALONE),
             atoms => {
                 for (at, a) in atoms.iter().enumerate() {
-                    set.alone += self.alone(a);
+                    set.alone += self.alone(levels, a);
                     for b in &atoms[..at] {
-                        let pair = self.pair(a, b);
-                        if self.is_item(a) || self.is_item(b) {
+                        let pair = self.pair(levels, a, b);
+                        if self.with_item(a, b) {
                             set.item_pairs += pair;
                         } else {
                             set.pairs += pair;
@@ -220,15 +237,22 @@ impl Boards {
         set
     }
 
-    /// The boards with all of `atoms`, lowest first.
-    fn with_all(&self, atoms: &[Atom]) -> Vec<BoardNo> {
+    /// The boards with all of `atoms` that ended there, lowest first.
+    fn with_all(&self, levels: Levels, atoms: &[Atom]) -> Vec<BoardNo> {
+        let there = |b: &BoardNo| levels.has(self.level(*b));
         match atoms {
-            [] => self.all().collect(),
-            [atom] => self.all().filter(|&b| self.has(b, atom)).collect(),
+            [] => self.all().filter(there).collect(),
+            [atom] if levels == Levels::default() => {
+                self.all().filter(|&b| self.has(b, atom)).collect()
+            }
+            [atom] => {
+                let anywhere = self.set(Levels::default(), std::slice::from_ref(atom));
+                anywhere.boards.iter().copied().filter(there).collect()
+            }
             _ => {
                 let mut sets: Vec<_> = atoms
                     .iter()
-                    .map(|a| self.set(std::slice::from_ref(a)))
+                    .map(|a| self.set(levels, std::slice::from_ref(a)))
                     .collect();
                 sets.sort_by_key(|s| s.len());
                 let mut on = sets[0].boards.clone();
@@ -248,16 +272,18 @@ impl Boards {
         if let Some(code) = self.code_of(atom) {
             return self.explorer.things_on(b).contains(&code);
         }
-        match atom {
-            Atom::Unit(unit, star) => {
-                let mut copies = self.copies_of(b);
-                copies.any(|c: UnitCopy| c.unit == *unit && c.star >= *star)
+        let times = |items: &[ItemNo], item: ItemNo| items.iter().filter(|i| **i == item).count();
+        match *atom {
+            Atom::Unit(asked) => {
+                let best = self.best_star(b, asked.unit);
+                best.is_some_and(|star| asked.fits(star))
             }
-            Atom::Item(item, times) => {
-                let on = self.items_of(b).iter().filter(|i| *i == item);
-                on.count() >= usize::from(*times)
+            Atom::Item(item, n) => times(self.items_of(b), item) >= usize::from(n),
+            Atom::Held(unit, item, n) => {
+                let mut copies = self.copies_of(b).filter(|c| c.unit == unit);
+                copies.any(|c| times(c.items, item) >= usize::from(n))
             }
-            Atom::Made(items) => self.items_of(b).iter().any(|i| items.contains(i)),
+            Atom::Made(ref items) => self.items_of(b).iter().any(|i| items.contains(i)),
             Atom::Step(_) | Atom::Unknown => false,
         }
     }
@@ -266,7 +292,9 @@ impl Boards {
     fn code_of(&self, atom: &Atom) -> Option<u16> {
         let index = &self.explorer;
         index.code(match *atom {
-            Atom::Unit(unit, star) if star == index.unit_info(unit).usual_star() => {
+            Atom::Unit(Starred { unit, star, exact })
+                if !exact && star == index.unit_info(unit).usual_star() =>
+            {
                 Thing::Unit(unit)
             }
             Atom::Item(item, 1) => Thing::Item(item),
@@ -278,43 +306,52 @@ impl Boards {
     /// An emblem counts with the traits: it moves placement as they do.
     fn is_item(&self, atom: &Atom) -> bool {
         match atom {
-            Atom::Item(item, _) => self.kind(*item).completed,
+            Atom::Item(item, _) | Atom::Held(_, item, _) => self.kind(*item).completed,
             Atom::Made(_) => true,
             _ => false,
         }
+    }
+
+    /// Whether two terms change each other as little as an item changes a board. A champion and what
+    /// it holds go together as two champions do.
+    fn with_item(&self, a: &Atom, b: &Atom) -> bool {
+        let holds = |a: &Atom, b: &Atom| matches!((a, b), (Atom::Held(by, ..), Atom::Unit(u)) if *by == u.unit);
+        (self.is_item(a) || self.is_item(b)) && !holds(a, b) && !holds(b, a)
     }
 
     fn code_is_item(&self, code: usize) -> bool {
         matches!(self.explorer.thing(code), Thing::Item(i) if self.kind(i).completed)
     }
 
-    fn alone(&self, atom: &Atom) -> f64 {
+    fn alone(&self, levels: Levels, atom: &Atom) -> f64 {
         match self.code_of(atom) {
-            Some(code) => self.code_alone(usize::from(code)),
-            None => self.set(std::slice::from_ref(atom)).alone,
+            Some(code) => self.code_alone(levels, usize::from(code)),
+            None => self.set(levels, std::slice::from_ref(atom)).alone,
         }
     }
 
-    fn code_alone(&self, code: usize) -> f64 {
-        let on = self.every().with[code];
+    fn code_alone(&self, levels: Levels, code: usize) -> f64 {
+        let on = self.every(levels).with[code];
         on.own / (f64::from(on.n) + ALONE)
     }
 
-    fn pair(&self, a: &Atom, b: &Atom) -> f64 {
-        let item = self.is_item(a) || self.is_item(b);
+    fn pair(&self, levels: Levels, a: &Atom, b: &Atom) -> f64 {
+        let one = |atom: &Atom| self.set(levels, std::slice::from_ref(atom));
         let both = match (self.code_of(a), self.code_of(b)) {
-            (_, Some(code)) => self.set(std::slice::from_ref(a)).with[usize::from(code)],
-            (Some(code), None) => self.set(std::slice::from_ref(b)).with[usize::from(code)],
+            (_, Some(code)) => one(a).with[usize::from(code)],
+            (Some(code), None) => one(b).with[usize::from(code)],
             (None, None) => {
+                let from = self.explorer.baseline(levels);
                 let mut sum = Sum::default();
-                for on in self.with_all(&[a.clone(), b.clone()]) {
-                    let (comp, own) = self.parts(on);
+                for on in self.with_all(levels, &[a.clone(), b.clone()]) {
+                    let (comp, own) = self.explorer.parts(&from, on);
                     sum.add(comp, own);
                 }
                 sum
             }
         };
-        together(both, self.alone(a), self.alone(b), item)
+        let alone = |atom| self.alone(levels, atom);
+        together(both, alone(a), alone(b), self.with_item(a, b))
     }
 
     /// The average once this is added to the set's terms too, and over how many boards.
@@ -328,12 +365,12 @@ impl Boards {
             return (None, 0);
         }
         let item = self.code_is_item(code);
-        let alone = self.code_alone(code);
+        let alone = self.code_alone(set.levels, code);
         let (mut pairs, mut item_pairs) = (set.pairs, set.item_pairs);
         for atom in &set.atoms {
-            let both = self.set(std::slice::from_ref(atom)).with[code];
+            let both = self.set(set.levels, std::slice::from_ref(atom)).with[code];
             let with_item = item || self.is_item(atom);
-            let pair = together(both, self.alone(atom), alone, with_item);
+            let pair = together(both, self.alone(set.levels, atom), alone, with_item);
             if with_item {
                 item_pairs += pair;
             } else {

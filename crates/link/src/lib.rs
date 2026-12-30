@@ -13,12 +13,12 @@ pub mod stats;
 
 pub use boards::{
     BoardStore, Boards, CatalogRules, Champion, CompAsk, CompView, Emblem, EmblemSplit, Explored,
-    Recipe, Swap, Term, TooMany, Trait,
+    LevelCell, LevelGrid, Levels, Recipe, StarRow, Swap, Term, TooMany, Trait,
 };
 pub use builds::Builds;
 pub use cache::{Cache, Cached};
 pub use client::{Client, DEFAULT_SERVER_URL, LinkError};
 pub use files::{read_json, write_atomic, write_json};
-pub use sample::{Rank, Region, Sample};
+pub use sample::{Rank, RankedBy, Region, Sample};
 pub use setpack::*;
 pub use stats::{ExplorerFiles, SampleAverage, StatsPack};

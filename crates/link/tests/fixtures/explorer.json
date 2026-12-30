@@ -2,6 +2,28 @@
   {
     "boards": 1440,
     "average": 4.5,
+    "levels": {
+      "unit_id": null,
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 48
+        },
+        {
+          "average": 6.76,
+          "boards": 498
+        },
+        {
+          "average": 3.95,
+          "boards": 547
+        },
+        {
+          "average": 1.64,
+          "boards": 347
+        }
+      ],
+      "stars": []
+    },
     "without": [],
     "depths": [],
     "slams": [],
@@ -177,6 +199,28 @@
   {
     "boards": 1358,
     "average": 4.51,
+    "levels": {
+      "unit_id": null,
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 46
+        },
+        {
+          "average": 6.76,
+          "boards": 471
+        },
+        {
+          "average": 3.96,
+          "boards": 517
+        },
+        {
+          "average": 1.65,
+          "boards": 324
+        }
+      ],
+      "stars": []
+    },
     "without": [
       4.5,
       4.5,
@@ -375,6 +419,92 @@
   {
     "boards": 256,
     "average": 4.58,
+    "levels": {
+      "unit_id": "A1",
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 10
+        },
+        {
+          "average": 6.77,
+          "boards": 90
+        },
+        {
+          "average": 4.08,
+          "boards": 102
+        },
+        {
+          "average": 1.54,
+          "boards": 54
+        }
+      ],
+      "stars": [
+        {
+          "star": 3,
+          "cells": [
+            {
+              "average": null,
+              "boards": 3
+            },
+            {
+              "average": 6.84,
+              "boards": 37
+            },
+            {
+              "average": 4.0,
+              "boards": 30
+            },
+            {
+              "average": 1.57,
+              "boards": 14
+            }
+          ]
+        },
+        {
+          "star": 2,
+          "cells": [
+            {
+              "average": null,
+              "boards": 4
+            },
+            {
+              "average": 6.73,
+              "boards": 34
+            },
+            {
+              "average": 4.09,
+              "boards": 38
+            },
+            {
+              "average": 1.57,
+              "boards": 21
+            }
+          ]
+        },
+        {
+          "star": 1,
+          "cells": [
+            {
+              "average": null,
+              "boards": 3
+            },
+            {
+              "average": 6.7,
+              "boards": 19
+            },
+            {
+              "average": 4.07,
+              "boards": 34
+            },
+            {
+              "average": 1.44,
+              "boards": 19
+            }
+          ]
+        }
+      ]
+    },
     "without": [
       4.54,
       4.49
@@ -587,6 +717,28 @@
   {
     "boards": 0,
     "average": null,
+    "levels": {
+      "unit_id": "B1",
+      "all": [
+        {
+          "average": null,
+          "boards": 0
+        },
+        {
+          "average": null,
+          "boards": 0
+        },
+        {
+          "average": null,
+          "boards": 0
+        },
+        {
+          "average": null,
+          "boards": 0
+        }
+      ],
+      "stars": []
+    },
     "without": [
       4.4,
       4.49,
@@ -692,6 +844,28 @@
   {
     "boards": 810,
     "average": 4.5,
+    "levels": {
+      "unit_id": null,
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 28
+        },
+        {
+          "average": 6.7,
+          "boards": 272
+        },
+        {
+          "average": 3.97,
+          "boards": 315
+        },
+        {
+          "average": 1.67,
+          "boards": 195
+        }
+      ],
+      "stars": []
+    },
     "without": [
       4.5
     ],
@@ -929,6 +1103,28 @@
   {
     "boards": 647,
     "average": 4.45,
+    "levels": {
+      "unit_id": null,
+      "all": [
+        {
+          "average": 8.0,
+          "boards": 20
+        },
+        {
+          "average": 6.75,
+          "boards": 211
+        },
+        {
+          "average": 3.85,
+          "boards": 251
+        },
+        {
+          "average": 1.64,
+          "boards": 165
+        }
+      ],
+      "stars": []
+    },
     "without": [
       4.5
     ],

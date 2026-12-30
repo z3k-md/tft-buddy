@@ -5,11 +5,31 @@ fn unit(id: &str, star: u8) -> Term {
     Term::Unit {
         id: id.into(),
         star,
+        exact: false,
+    }
+}
+
+/// At just that star.
+fn exactly(id: &str, star: u8) -> Term {
+    Term::Unit {
+        id: id.into(),
+        star,
+        exact: true,
     }
 }
 
 fn item(id: &str) -> Term {
-    Term::Item { id: id.into() }
+    Term::Item {
+        id: id.into(),
+        on: None,
+    }
+}
+
+fn held(id: &str, on: &str) -> Term {
+    Term::Item {
+        id: id.into(),
+        on: Some(on.into()),
+    }
 }
 
 fn component(id: &str) -> Term {
@@ -34,8 +54,13 @@ fn rock(boards: &mut Sample, n: usize, places: &[u8], units: Fielded) {
     boards.add(n, "Rock carry", 8, places, units);
 }
 
+/// Whatever level they ended at.
+fn explore(boards: &Boards, terms: &[Term]) -> Explored {
+    boards.explore(terms, Levels::default()).unwrap()
+}
+
 fn count(boards: &Boards, terms: &[Term]) -> u32 {
-    boards.explore(terms).unwrap().boards
+    explore(boards, terms).boards
 }
 
 #[test]
@@ -57,8 +82,9 @@ fn it_counts_the_boards_that_have_every_term() {
     for term in [unit("gone", 1), item("gone"), step("Rock", 9)] {
         assert_eq!(count(&b, &[term]), 0);
     }
-    assert!(b.explore(&vec![unit("carry", 1); 6]).is_ok());
-    assert_eq!(b.explore(&vec![unit("carry", 1); 7]), Err(TooMany));
+    let many = |n| b.explore(&vec![unit("carry", 1); n], Levels::default());
+    assert!(many(6).is_ok());
+    assert_eq!(many(7), Err(TooMany));
 }
 
 #[test]
@@ -70,7 +96,7 @@ fn components_ask_for_what_they_make() {
     rock(&mut b, 80, ALL, &[("tank", &["jazz"])]);
     let b = b.boards();
     // Alone, anything it's part of but an emblem; a spatula only makes those.
-    let bow = b.explore(&[component("bow")]).unwrap();
+    let bow = explore(&b, &[component("bow")]);
     assert_eq!(bow.boards, 30);
     let made: Vec<_> = bow.slams.iter().map(|s| s.item_id.as_str()).collect();
     assert_eq!(made, ["blade", "slayer"]);
@@ -80,10 +106,10 @@ fn components_ask_for_what_they_make() {
     // Together, what they make of each other.
     assert_eq!(count(&b, &[component("bow"), component("rod")]), 10);
     let three = [component("bow"), component("rod"), component("glove")];
-    let three = b.explore(&three).unwrap();
+    let three = explore(&b, &three);
     assert_eq!(three.boards, 50);
     // They go together, so there is no board without just one of them.
-    assert_eq!(three.without, [b.explore(&[]).unwrap().average; 3]);
+    assert_eq!(three.without, [explore(&b, &[]).average; 3]);
     assert_eq!(count(&b, &[component("bow"), component("bow")]), 0);
 }
 
@@ -94,7 +120,7 @@ fn what_comes_late_gets_no_credit_for_it() {
     b.add(400, "c", 8, BOTTOM, &[("carry", FULL)]);
     b.add(200, "c", 9, TOP, &[("carry", FULL), ("legend", &[])]);
     b.add(200, "c", 9, TOP, &[("carry", FULL)]);
-    let legend = b.boards().explore(&[unit("legend", 1)]).unwrap();
+    let legend = explore(&b.boards(), &[unit("legend", 1)]);
     assert_eq!(legend.average, Some(4.5));
 }
 
@@ -108,7 +134,7 @@ fn a_traits_breakpoints_stand_side_by_side() {
     let emblem: Fielded = &[("carry", &["rock"]), ("cheap", &[])];
     rock(&mut b, 200, ALL, emblem);
     let b = b.boards();
-    let depths = |terms: &[Term]| b.explore(terms).unwrap().depths;
+    let depths = |terms: &[Term]| explore(&b, terms).depths;
 
     let [rock] = &depths(&[step("Rock", 3)])[..] else {
         panic!("one trait typed")
@@ -121,7 +147,7 @@ fn a_traits_breakpoints_stand_side_by_side() {
     assert!(averages.is_sorted_by(|a, b| a > b), "{averages:?}");
     // Flipping to a depth gives the average it was shown with.
     for at in &rock.steps {
-        let flipped = b.explore(&[step("Rock", at.count)]).unwrap();
+        let flipped = explore(&b, &[step("Rock", at.count)]);
         assert_eq!(flipped.average, at.average);
     }
     // With a champion, its own traits, but never the one nobody shares.
@@ -139,7 +165,7 @@ fn builds_compare_with_the_champions_other_builds() {
     rock(&mut b, 2000, &[3, 4, 5], &[("carry", OTHER)]);
     b.add(4000, "poor", 6, BOTTOM, &[("carry", &["blade"])]);
     let b = b.boards();
-    let explored = b.explore(&[unit("carry", 2)]).unwrap();
+    let explored = explore(&b, &[unit("carry", 2)]);
     let [builds] = &explored.builds[..] else {
         panic!("one champion typed")
     };
@@ -161,7 +187,7 @@ fn thiefs_gloves_are_a_build_of_their_own() {
     let mut b = Sample::default();
     rock(&mut b, 200, ALL, &[("carry", FULL)]);
     rock(&mut b, 100, TOP, &[("carry", &["DA_ThiefsGloves"])]);
-    let explored = b.boards().explore(&[unit("carry", 2)]).unwrap();
+    let explored = explore(&b.boards(), &[unit("carry", 2)]);
     let builds = &explored.builds[0].builds;
     let gloves = builds.iter().find(|b| b.item_ids == ["DA_ThiefsGloves"]);
     assert_eq!(gloves.unwrap().boards, 100);
@@ -183,7 +209,7 @@ fn who_holds_an_item_and_who_carries_a_trait() {
         let each = of.iter().map(|h| (h.unit_id.clone(), h.boards));
         each.collect()
     };
-    let slayer = b.explore(&[item("slayer")]).unwrap();
+    let slayer = explore(&b, &[item("slayer")]);
     assert_eq!(
         holders(&slayer.held[0].holders),
         [("carry".into(), 90), ("tank".into(), 30)]
@@ -191,7 +217,7 @@ fn who_holds_an_item_and_who_carries_a_trait() {
     // What was typed comes first.
     let build = &slayer.held[0].holders[0].item_ids;
     assert_eq!(build, &["slayer", "blade", "edge"]);
-    let carries = b.explore(&[step("Rock", 3)]).unwrap().carries;
+    let carries = explore(&b, &[step("Rock", 3)]).carries;
     assert_eq!(holders(&carries), [("carry".into(), 90)]);
 }
 
@@ -209,7 +235,7 @@ fn comps_come_best_first_at_the_depth_they_are_played_to() {
         &[("carry", &[]), ("tank", FULL)],
     );
     let b = b.boards();
-    let explored = b.explore(&[unit("carry", 2)]).unwrap();
+    let explored = explore(&b, &[unit("carry", 2)]);
     let [all] = &explored.comps[..] else {
         panic!("one group: {:?}", explored.comps)
     };
@@ -234,7 +260,7 @@ fn a_rare_mix_shows_the_comps_without_a_term() {
     rock(&mut b, 5, ALL, &[("carry", FULL), ("tank", &["jazz"])]);
     b.add(200, "Jazz tank", 8, ALL, &[("tank", &["jazz"])]);
     let terms = [unit("carry", 2), item("jazz")];
-    let explored = b.boards().explore(&terms).unwrap();
+    let explored = explore(&b.boards(), &terms);
     assert_eq!((explored.boards, explored.average), (5, None));
     let groups = explored.comps.iter();
     let groups: Vec<_> = groups
@@ -249,10 +275,120 @@ fn what_goes_with_the_terms_is_no_term_and_no_seven_cost() {
     let all: Fielded = &[("carry", FULL), ("cheap", &[]), ("baron*1", &[])];
     rock(&mut b, 100, TOP, all);
     rock(&mut b, 100, ALL, &[("carry", OTHER), ("tank", &[])]);
-    let with = b.boards().explore(&[unit("carry", 2)]).unwrap();
+    let with = explore(&b.boards(), &[unit("carry", 2)]);
     let units: Vec<_> = with.units.iter().map(|u| u.unit_id.as_str()).collect();
     assert_eq!(units, ["cheap", "tank"]);
     // On every board already, or only on those of the other comp.
     let items: Vec<_> = with.items.iter().map(|i| i.item_id.as_str()).collect();
     assert_eq!(items, ["slayer", "whisper"]);
+}
+
+const LATE: Fielded = &[("carry*3", FULL)];
+const SOON: Fielded = &[("carry", FULL)];
+
+/// One comp that rerolls and one that levels, as good as each other over all.
+fn two_comps() -> Boards {
+    let mut b = Sample::default();
+    b.add(400, "reroll", 8, &[3], LATE);
+    b.add(200, "reroll", 7, &[6], SOON);
+    b.add(200, "levels", 8, &[7], &[("tank", FULL)]);
+    b.add(400, "levels", 9, &[2, 3], &[("tank", FULL)]);
+    b.boards()
+}
+
+/// Only some levels: a comp is its boards there, so one that needs a level more drops behind.
+#[test]
+fn a_comp_averages_what_its_boards_at_the_levels_asked_for_do() {
+    let b = two_comps();
+    let comps = |from, to| -> Vec<(String, f64, u32)> {
+        let explored = b.explore(&[], Levels { from, to }).unwrap();
+        let rows = explored.comps.into_iter().flat_map(|g| g.rows);
+        rows.map(|r| (r.name, r.average, r.boards)).collect()
+    };
+    let reroll = |average, boards| ("reroll".to_owned(), average, boards);
+    let levels = |average, boards| ("levels".to_owned(), average, boards);
+    assert_eq!(comps(0, 255), [reroll(4.0, 600), levels(4.0, 600)]);
+    assert_eq!(comps(0, 8), [reroll(4.0, 600), levels(7.0, 200)]);
+    assert_eq!(comps(8, 8), [reroll(3.0, 400), levels(7.0, 200)]);
+    assert_eq!(comps(9, 9), [levels(2.5, 400)]);
+    assert!(comps(10, 255).is_empty());
+}
+
+/// Whatever the grid shows is what asking for that level and star answers.
+#[test]
+fn every_cell_of_the_grid_is_an_answer_of_its_own() {
+    let mut b = Sample::default();
+    for (level, places) in [(7, BOTTOM), (8, ALL), (9, TOP)] {
+        b.add(300, "c", level, places, &[("carry*3", FULL), ("tank", &[])]);
+        b.add(200, "c", level, BOTTOM, &[("carry", FULL)]);
+        b.add(100, "d", level, ALL, &[("carry", OTHER), ("tank", &[])]);
+    }
+    // Two stars beside one: its best is what counts.
+    b.add(50, "c", 8, ALL, &[("carry*1", &[]), ("carry", FULL)]);
+    let b = b.boards();
+    for others in [vec![], vec![unit("tank", 2)], vec![held("slayer", "carry")]] {
+        let mut terms = others.clone();
+        terms.push(unit("carry", 2));
+        let grid = explore(&b, &terms).levels;
+        assert_eq!(grid.unit_id.as_deref(), Some("carry"));
+        let stars: Vec<_> = grid.stars.iter().map(|r| r.star).collect();
+        assert_eq!(stars, [3, 2]);
+        let mut rows = vec![(unit("carry", 2), &grid.all)];
+        rows.extend(
+            grid.stars
+                .iter()
+                .map(|r| (exactly("carry", r.star), &r.cells)),
+        );
+        for (term, cells) in rows {
+            let mut terms = others.clone();
+            terms.push(term);
+            for (levels, cell) in Levels::EACH.iter().zip(cells) {
+                let asked = b.explore(&terms, *levels).unwrap();
+                assert_eq!((asked.average, asked.boards), (cell.average, cell.boards));
+                // The grid stays as it is, whichever of its levels are picked.
+                assert_eq!(asked.levels.all.len(), 4);
+            }
+        }
+        let boards = |cells: &[LevelCell]| cells.iter().map(|c| c.boards).sum::<u32>();
+        let by_star: u32 = grid.stars.iter().map(|r| boards(&r.cells)).sum();
+        assert_eq!(by_star, boards(&grid.all));
+    }
+    // No champion, no stars.
+    let all = explore(&b, &[]).levels;
+    assert_eq!((all.unit_id, all.stars.len()), (None, 0));
+    assert_eq!(all.all[3], LevelCell::default());
+}
+
+#[test]
+fn a_champion_can_be_asked_for_at_one_star_and_with_what_it_holds() {
+    let mut b = Sample::default();
+    rock(&mut b, 40, ALL, &[("carry*1", &[]), ("tank", &["edge"])]);
+    rock(
+        &mut b,
+        20,
+        ALL,
+        &[("carry", &["edge", "edge"]), ("tank", &[])],
+    );
+    rock(&mut b, 10, ALL, &[("carry*3", &["edge"])]);
+    rock(&mut b, 5, ALL, &[("carry*4", &[])]);
+    let b = b.boards();
+    let stars = [1, 2, 3].map(|star| count(&b, &[exactly("carry", star)]));
+    assert_eq!(stars, [40, 20, 15]);
+    assert_eq!(count(&b, &[item("edge")]), 70);
+    assert_eq!(count(&b, &[held("edge", "carry")]), 30);
+    assert_eq!(
+        count(&b, &[held("edge", "carry"), held("edge", "carry")]),
+        20
+    );
+    assert_eq!(count(&b, &[unit("carry", 3), held("edge", "carry")]), 10);
+    assert_eq!(count(&b, &[held("edge", "tank")]), 40);
+    assert_eq!(count(&b, &[held("edge", "gone")]), 0);
+}
+
+/// Terms saved or sent before stars could be exact and items could have a holder.
+#[test]
+fn a_term_says_only_what_it_needs_to() {
+    let terms = r#"[{"kind":"unit","id":"carry","star":2},{"kind":"item","id":"edge"}]"#;
+    let terms: Vec<Term> = serde_json::from_str(terms).unwrap();
+    assert_eq!(terms, [unit("carry", 2), item("edge")]);
 }

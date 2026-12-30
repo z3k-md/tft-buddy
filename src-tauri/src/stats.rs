@@ -18,8 +18,8 @@ use std::time::Duration;
 use buddy_link::stats::{CollabStep, StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
-    Emblem, EmblemSplit, Explored, ExplorerFiles, LinkError, Rank, Recipe, Sample, SampleAverage,
-    StatsPack, Term, Trait,
+    Emblem, EmblemSplit, Explored, ExplorerFiles, Levels, LinkError, Rank, RankedBy, Recipe,
+    Sample, SampleAverage, StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -67,8 +67,10 @@ pub struct OverviewPack {
     pub patch: String,
     pub platform: String,
     pub lobby_floor_score: u32,
-    /// The lowest rank of the players counted, when the server says.
+    /// The lowest rank counted, when the server says.
     pub rank: Option<Rank>,
+    /// Whose rank that is.
+    pub rank_by: RankedBy,
     /// How all of the pack's boards placed; `None` is an average player's.
     pub average: Option<SampleAverage>,
     pub sampled_boards: u32,
@@ -354,6 +356,7 @@ impl Stats {
                     platform: p.platform.clone(),
                     lobby_floor_score: p.lobby_floor_score,
                     rank: p.rank,
+                    rank_by: p.rank_by,
                     average: p.average,
                     sampled_boards: p.sampled_boards,
                     comps: p.comps.clone(),
@@ -469,15 +472,16 @@ async fn on_boards<R: Send + 'static>(
     .map_err(|e| e.to_string())
 }
 
-/// Everything about the past ranked boards with all the player typed. Runs on the boards in memory;
+/// Everything about the past ranked boards with all the player typed, at the final levels picked. Runs on the boards in memory;
 /// nothing is sent.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn stats_explore(
     stats: State<'_, Arc<Stats>>,
     terms: Vec<Term>,
+    levels: Option<Levels>,
 ) -> Result<Explored, String> {
     on_boards(&stats, "stats.explore", move |boards| {
-        boards.explore(&terms)
+        boards.explore(&terms, levels.unwrap_or_default())
     })
     .await?
     .map_err(|e| e.to_string())
@@ -526,6 +530,7 @@ mod tests {
             platform: "na1".into(),
             lobby_floor_score: 0,
             rank: None,
+            rank_by: RankedBy::default(),
             average: None,
             patch_start_ms: 0,
             newest_game_ms: 0,
@@ -689,6 +694,7 @@ mod tests {
                 platform: "na1".into(),
                 lobby_floor_score: 2000,
                 rank: Some(Rank::Master),
+                rank_by: RankedBy::Lobby,
                 average: Some(SampleAverage {
                     avg_place: 4.37,
                     top4_rate: 0.53,

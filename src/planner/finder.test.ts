@@ -8,6 +8,7 @@ import stats from '../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../testing';
 import { CatalogIndex } from './catalog';
 import { useFinder } from './finder';
+import { levelsText } from './levels';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { Explored, OverviewPack, Term } from './statsTypes';
 import { termName, unitTerm } from './terms';
@@ -25,8 +26,8 @@ function setup(from: OverviewPack | null = pack) {
       index: shallowRef(index),
       pack: shallowRef(from),
       bridge: {
-        explore: async (terms) => {
-          asked.push(names(terms));
+        explore: async (terms, levels) => {
+          asked.push([names(terms), levels && levelsText(levels)].filter(Boolean).join(', '));
           return answers[0] as unknown as Explored;
         },
       },
@@ -40,7 +41,8 @@ describe('useFinder', () => {
     const { finder, asked, terms } = setup();
     finder.text.value = 'kayle';
     await settled();
-    expect(asked).toEqual(['Kayle']);
+    // All the games first, for how they went by level.
+    expect(asked).toEqual(['', 'Kayle']);
     expect(finder.answer.value?.terms).toEqual([unitTerm(index, idOf('Kayle'))]);
     expect(terms()).toBe('');
 
@@ -49,7 +51,7 @@ describe('useFinder', () => {
     expect(terms()).toBe('Kayle');
     expect(finder.text.value).toBe('');
     // It's the same question.
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
   });
 
   test('↑/↓ stop at the ends, and typing starts from the first again', () => {
@@ -125,6 +127,57 @@ describe('useFinder', () => {
     expect(terms()).toBe('7 Pentakill');
     finder.turn(0);
     expect(terms()).toBe('3 Pentakill');
+  });
+
+  test('with nothing searched there are only the levels, until one is picked', async () => {
+    const { finder, asked } = setup();
+    await settled();
+    expect(finder.grid.value).not.toBeNull();
+    expect(finder.answer.value).toBeNull();
+    finder.pickLevel(0);
+    finder.pickLevel(1);
+    await settled();
+    expect(asked.at(-1)).toBe('level 8 or lower');
+    expect(finder.answer.value?.levels).toEqual({ from: 0, to: 8 });
+    // They stay while the champions change, and go with Esc.
+    finder.only(unitTerm(index, idOf('Kayle')), 'items');
+    await settled();
+    expect(asked.at(-1)).toBe('Kayle, level 8 or lower');
+    expect(finder.back()).toBe(true);
+    expect([finder.levels.value, finder.back()]).toEqual([null, false]);
+  });
+
+  test('a cell is one star at one level, and clicked again neither', () => {
+    const { finder } = setup();
+    const kayle = unitTerm(index, idOf('Kayle'));
+    finder.toggle(kayle);
+    finder.pickCell(kayle.id, 2, 2);
+    expect(finder.terms.value).toEqual([{ ...kayle, exact: true } as Term]);
+    expect(finder.levels.value).toEqual({ from: 9, to: 9 });
+    finder.pickCell(kayle.id, 3, 1);
+    expect(finder.terms.value).toMatchObject([{ star: 3, exact: false }]);
+    finder.pickCell(kayle.id, 3, 1);
+    expect([finder.terms.value, finder.levels.value]).toEqual([[kayle], null]);
+    // A star alone leaves the levels be.
+    finder.pickLevel(1);
+    finder.pickStar(kayle.id, 1);
+    expect(finder.terms.value).toMatchObject([{ star: 1, exact: true }]);
+    finder.pickStar(kayle.id, 1);
+    expect(finder.terms.value).toEqual([kayle]);
+    expect(finder.levels.value).toEqual({ from: 8, to: 8 });
+  });
+
+  test('an item goes round the champions that can hold it, and anyone', () => {
+    const { finder } = setup();
+    const [kayle, jinx] = [idOf('Kayle'), idOf('Jinx')];
+    finder.ask([unitTerm(index, kayle), unitTerm(index, jinx)], 'items');
+    finder.toggle({ kind: 'item', id: 'DA_InfinityEdge', on: null });
+    const on = () => finder.terms.value.map((t) => (t.kind === 'item' ? t.on : '')).at(-1);
+    const round = [0, 1, 2].map(() => (finder.turn(2), on()));
+    expect(round).toEqual([null, kayle, jinx]);
+    // Its champion gone, it's anyone's.
+    finder.drop(1);
+    expect(on()).toBeNull();
   });
 
   test('without the stats pack it finds what goes on a board, and asks nothing', async () => {

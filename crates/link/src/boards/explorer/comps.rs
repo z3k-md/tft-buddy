@@ -55,7 +55,8 @@ impl Boards {
     }
 
     /// Each comp is one depth of its own trait, the one most of its boards here go to, and its
-    /// numbers are those boards'. `every_depth`: the others enough of them go to as well.
+    /// numbers are those boards'. `every_depth`: the others enough of them go to as well. With
+    /// nothing typed a comp is all its boards, shown at that depth.
     pub(super) fn rows(
         &self,
         set: &Set,
@@ -76,6 +77,7 @@ impl Boards {
         }
         let n = set.len() as f64;
         let floor = (0.1 * n).min(40.0).max((0.01 * n).min(300.0)).max(8.0);
+        let whole = set.atoms.is_empty();
         let mut rows: Vec<Row> = Vec::new();
         for (at, (all, late)) in all.iter().zip(&late).enumerate() {
             if f64::from(all.iter().sum::<u32>()) < floor {
@@ -90,7 +92,7 @@ impl Boards {
                 let listed = if depth == usual {
                     boards as usize >= MIN_BOARDS
                 } else {
-                    every_depth && depth > 0 && f64::from(boards) >= floor
+                    every_depth && !whole && depth > 0 && f64::from(boards) >= floor
                 };
                 if listed {
                     rows.push(Row {
@@ -108,9 +110,9 @@ impl Boards {
             };
             let row = rows
                 .iter_mut()
-                .find(|r| r.comp == comp && r.depth == depth(b));
+                .find(|r| r.comp == comp && (whole || r.depth == depth(b)));
             if let Some(row) = row {
-                let (comp, own) = self.parts(b);
+                let (comp, own) = self.explorer.parts(&set.from, b);
                 row.boards.push(b);
                 row.sum.add(comp, own);
             }

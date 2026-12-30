@@ -67,12 +67,14 @@ fn a_stats_pack_is_kept_with_its_server() {
 fn part_of_the_sample_is_kept_with_where_it_came_from() {
     let cache = Cache::<StatsPack>::new(&temp_dir("sample"));
     let sample = Sample {
+        by: RankedBy::Lobby,
         rank: Rank::Master,
         regions: vec![Region::Na, Region::Kr],
     };
     let route = StatsPack::route(&sample);
     let mut pack: StatsPack = serde_json::from_str(&fixture("stats.json")).unwrap();
     pack.rank = Some(Rank::Master);
+    pack.rank_by = RankedBy::Lobby;
     pack.average = Some(SampleAverage {
         avg_place: 4.37,
         top4_rate: 0.53,
@@ -83,7 +85,7 @@ fn part_of_the_sample_is_kept_with_where_it_came_from() {
         &serde_json::to_string(&pack).unwrap(),
     )]);
     let (got, _) = cache.refresh_at(&route, &fake.client(), None).unwrap();
-    assert_eq!(fake.next().target, "/api/packs/master-na-kr");
+    assert_eq!(fake.next().target, "/api/packs/lobby-master-na-kr");
     assert_eq!(got.route.as_ref(), Some(&route));
     assert_eq!(got.pack, pack);
     assert_eq!(cache.load(), Some(got));
@@ -212,7 +214,7 @@ fn the_stats_packs_file_keeps_its_shape() {
     let (cache, path) = (Cache::<StatsPack>::new(&dir), dir.join("stats.json"));
     let rest = concat!(
         r#""etag":"\"abc\"","fetched_ms":1797000000000,"pack":{"schema":1,"set":19,"patch":"19.2","#,
-        r#""platform":"na1","lobby_floor_score":0,"patch_start_ms":1,"newest_game_ms":2,"#,
+        r#""platform":"na1","lobby_floor_score":0,"rank_by":"player","patch_start_ms":1,"newest_game_ms":2,"#,
         r#""generated_ms":3,"sampled_boards":4,"comps":[],"items":["DA_InfinityEdge"],"#,
         r#""builds":{"DA_Jinx19":[[0,0,0,5,20]]},"emblems":[],"#,
         r#""collab":[{"unit_ids":["DA_Gnar19"],"steps":[{"at":3,"count":10,"avg_place":4.5}]}],"#,

@@ -95,12 +95,22 @@ test('the lobby and the age read as a player says them', () => {
   expect(lobbyLabel('na1', 2000, null)).toBe('NA · Emerald+');
   expect(lobbyLabel('euw1', 2800, null)).toBe('EUW · Master+');
   expect(lobbyLabel('NA, KR', 2000, 'challenger')).toBe('NA, KR · Challenger');
+  expect(lobbyLabel('KR', 2000, 'master', 'lobby')).toBe('KR · Master+ lobbies');
   expect(ago(0, 30_000)).toBe('just now');
   expect(ago(0, 12 * 60_000)).toBe('12 min ago');
   expect(ago(0, 3 * 3600_000)).toBe('3 h ago');
   expect(ago(0, 72 * 3600_000)).toBe('3 d ago');
   const line = statsLine(
-    { ...pack, comps, emblems: [], items: [], explorer_boards: null, rank: null, average: null },
+    {
+      ...pack,
+      comps,
+      emblems: [],
+      items: [],
+      explorer_boards: null,
+      rank: null,
+      rank_by: 'player',
+      average: null,
+    },
     null,
     0
   );

@@ -62,6 +62,9 @@ struct SamplesHeader {
     /// Lowest first.
     ranks: Vec<String>,
     regions: Vec<String>,
+    /// The ranks a lobby can average, lowest first; none from a server that doesn't say.
+    #[serde(default)]
+    lobbies: Vec<String>,
     boards: usize,
 }
 
@@ -144,16 +147,32 @@ impl Columns {
 
     /// Drops the boards outside `sample`, by a samples file over the ones here.
     pub fn keep(&mut self, bytes: &[u8], sample: &Sample) -> Result<(), String> {
-        let (header, column) = split::<SamplesHeader>(bytes)?;
-        if header.boards != self.len() || column.len() != self.len() {
+        let (header, columns) = split::<SamplesHeader>(bytes)?;
+        if header.boards != self.len() {
             return Err(format!(
                 "it covers {} boards, not {}",
-                column.len(),
+                header.boards,
                 self.len()
             ));
         }
-        let lowest = header.ranks.iter().position(|r| r == sample.rank.id());
-        let lowest = lowest.ok_or_else(|| format!("it has no {}", sample.rank.id()))?;
+        let (players, lobbies) = columns
+            .split_at_checked(self.len())
+            .ok_or("it is cut short")?;
+        let wants_column = if header.lobbies.is_empty() {
+            0
+        } else {
+            self.len()
+        };
+        if lobbies.len() != wants_column {
+            return Err("it isn't as long as its header says".into());
+        }
+        let ranks = if sample.picks_lobbies() {
+            &header.lobbies
+        } else {
+            &header.ranks
+        };
+        let lowest = ranks.iter().position(|r| r == sample.rank.id());
+        let lowest = lowest.ok_or_else(|| format!("it has no {}", sample.name()))?;
         let regions: Vec<bool> = header
             .regions
             .iter()
@@ -162,11 +181,21 @@ impl Columns {
         let past = |&of: &u8| {
             usize::from(of & 15) >= header.ranks.len() || usize::from(of >> 4) >= regions.len()
         };
-        if column.iter().any(past) {
+        if players.iter().any(past)
+            || lobbies
+                .iter()
+                .any(|&l| usize::from(l) >= header.lobbies.len())
+        {
             return Err("it points past its ranks or regions".into());
         }
-        let wanted = |of: u8| usize::from(of & 15) >= lowest && regions[usize::from(of >> 4)];
-        self.retain(|b| wanted(column[b]));
+        let rank = |b: usize| {
+            if sample.picks_lobbies() {
+                lobbies[b]
+            } else {
+                players[b] & 15
+            }
+        };
+        self.retain(|b| usize::from(rank(b)) >= lowest && regions[usize::from(players[b] >> 4)]);
         Ok(())
     }
 
@@ -238,6 +267,7 @@ fn offset(n: usize) -> Result<u32, String> {
 mod tests {
     use super::super::{Boards, CatalogRules, UnitCopy};
     use super::*;
+    use crate::sample::{Rank, RankedBy};
 
     fn file(header: &str, columns: &[u8]) -> Vec<u8> {
         let mut bytes = b"TFTB".to_vec();
@@ -319,5 +349,32 @@ mod tests {
         assert!(b.set_comps(&file(comps, &[1])).is_err());
         assert!(b.set_comps(&file(comps, &[0, 0])).is_err());
         assert!(b.set_comps(&file(comps, &[NO_COMP])).is_ok());
+    }
+
+    #[test]
+    fn a_samples_file_that_knows_no_lobbies_still_has_the_players() {
+        let players = r#"{"ranks":["emerald","master"],"regions":["na"],"boards":1}"#;
+        let both = players.replace(r#""boards""#, r#""lobbies":["emerald","master"],"boards""#);
+        let kept = |header: &str, column: &[u8], by| {
+            let mut columns = Columns::default();
+            columns.push_file(&file(HEADER, &COLUMNS)).unwrap();
+            columns.comp = vec![None];
+            let sample = Sample {
+                by,
+                rank: Rank::Master,
+                ..Sample::default()
+            };
+            let kept = columns.keep(&file(header, column), &sample);
+            kept.map(|()| columns.len()).ok()
+        };
+        // A Master in an Emerald lobby.
+        assert_eq!(kept(players, &[1], RankedBy::Player), Some(1));
+        assert_eq!(kept(players, &[1], RankedBy::Lobby), None);
+        assert_eq!(kept(&both, &[1, 0], RankedBy::Player), Some(1));
+        assert_eq!(kept(&both, &[1, 0], RankedBy::Lobby), Some(0));
+        // A column short, one too many, and a lobby past the ranks.
+        assert_eq!(kept(&both, &[1], RankedBy::Player), None);
+        assert_eq!(kept(players, &[1, 0], RankedBy::Player), None);
+        assert_eq!(kept(&both, &[1, 2], RankedBy::Player), None);
     }
 }

@@ -17,6 +17,8 @@
     index: CatalogIndex;
     comps: CompList;
     question: readonly Term[];
+    /** What placing average means, when it's not the pack's average. */
+    par: number | null;
     inPlan: ReadonlyMap<string, number>;
     activeId: string;
     previewed: string | null;
@@ -45,9 +47,10 @@
   function lead(c: ListedComp): { text: string; class: string } {
     const by = sort.value === 'count' ? 'avg_place' : sort.value;
     const value = c[by] ?? c.avg_place;
+    const than = props.par === null ? props.overview?.pack?.average : { avg_place: props.par };
     return {
       text: by === 'avg_place' ? fmtAvg(value) : percent(value),
-      class: grade(by, value, props.overview?.pack?.average),
+      class: grade(by, value, than),
     };
   }
 

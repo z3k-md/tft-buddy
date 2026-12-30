@@ -107,4 +107,20 @@ describe('useItemList', () => {
     await settled();
     expect(asked).toEqual([]);
   });
+
+  test('so is one at some final levels, or with an item on anyone', async () => {
+    const { finder, asked } = setup();
+    finder.toggle(unit);
+    finder.pickLevel(1);
+    await settled();
+    expect(asked).toEqual([]);
+    finder.pickLevel(1);
+    finder.toggle(itemTerm(index, crafted[0]));
+    finder.turn(1);
+    await settled();
+    expect(asked).toEqual([]);
+    finder.turn(1);
+    await settled();
+    expect(asked).toEqual([[crafted[0]]]);
+  });
 });

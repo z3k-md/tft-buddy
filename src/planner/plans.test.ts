@@ -53,13 +53,13 @@ test('a search finds the saved boards with everything in it, or by the text', ()
   const three = plan('three', a, b, c);
   const spat = { ...plan('spat', a, b), bonus_traits: [pentakill.id] };
   const plans = [three, spat, plan('two', a, c)];
-  const kayle: Term = { kind: 'unit', id: b, star: 2 };
+  const kayle: Term = { kind: 'unit', id: b, star: 2, exact: false };
   const at3: Term = { kind: 'trait', id: pentakill.id, count: 3 };
   expect(shown(plans, '', kayle)).toEqual(['three', 'spat']);
   expect(shown(plans, '', at3)).toEqual(['three', 'spat']);
-  expect(shown(plans, '', kayle, { kind: 'item', id: emblem })).toEqual(['spat']);
+  expect(shown(plans, '', kayle, { kind: 'item', id: emblem, on: null })).toEqual(['spat']);
   // A board has no other items.
-  expect(shown(plans, '', { kind: 'item', id: 'DA_InfinityEdge' })).toEqual([]);
+  expect(shown(plans, '', { kind: 'item', id: 'DA_InfinityEdge', on: null })).toEqual([]);
   expect(shown(plans, 'two', kayle)).toEqual(['three', 'spat', 'two']);
 });
 

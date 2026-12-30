@@ -17,7 +17,7 @@
   "board_hotkey": "Alt+B",
   "server": {
     "server_url": "https://example.com/catalog",
-    "sample": { "rank": "master", "regions": ["na", "kr"] }
+    "sample": { "by": "lobby", "rank": "master", "regions": ["na", "kr"] }
   },
   "start_with_windows": false,
   "welcomed": false

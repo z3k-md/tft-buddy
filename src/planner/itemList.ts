@@ -8,7 +8,7 @@ import type { CatalogIndex } from './catalog';
 import type { Finder } from './finder';
 import { byComponents, holdItem } from './items';
 import type { Builds, OverviewPack, Term } from './statsTypes';
-import { itemTerm, less, usualStar } from './terms';
+import { itemTerm, less, unitsOf, usualStar } from './terms';
 
 export interface ListedBuild {
   item_ids: string[];
@@ -31,16 +31,19 @@ interface Holding {
   items: string[];
 }
 
-/** The pack's builds are of the champion at any star: one asked for has to be its usual one. */
+/** The pack's builds are of the champion at any star and level: one asked for has to be its usual
+ * star, at them all. */
 function holdingOf(
   index: CatalogIndex,
-  terms: readonly Term[],
+  { question, levels }: Pick<Finder, 'question' | 'levels'>,
   crafted: ReadonlySet<string>
 ): Holding | null {
-  const [unit, ...more] = terms.filter((t) => t.kind === 'unit');
-  const items = terms.filter((t) => t.kind !== 'unit');
-  const fits = items.length <= 3 && items.every((t) => t.kind === 'item' && crafted.has(t.id));
-  const usual = unit && unit.star === usualStar(index.unit(unit.id) ?? { cost: 1 });
+  if (levels.value) return null;
+  const [unit, ...more] = unitsOf(question.value);
+  const items = question.value.filter((t) => t.kind !== 'unit');
+  const its = (t: Term) => t.kind === 'item' && t.on === unit?.id && crafted.has(t.id);
+  const fits = items.length <= 3 && items.every(its);
+  const usual = unit && !unit.exact && unit.star === usualStar(index.unit(unit.id) ?? { cost: 1 });
   return usual && !more.length && fits ? { unit, items: items.map((t) => t.id) } : null;
 }
 
@@ -55,7 +58,7 @@ export function useItemList(opts: {
 }) {
   const { question, answer, ask, toggle, dropLast } = opts.finder;
   const crafted = computed(() => new Set(opts.pack.value?.items));
-  const holding = computed(() => holdingOf(opts.index(), question.value, crafted.value));
+  const holding = computed(() => holdingOf(opts.index(), opts.finder, crafted.value));
 
   const { result } = useAnswers<Holding | null, Builds | null>(
     async (h) => (h ? opts.bridge.statsBuilds(h.unit.id, h.items) : null),

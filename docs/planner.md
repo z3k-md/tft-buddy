@@ -24,15 +24,20 @@ One box searches for everything, and four tabs under it show what's known of it:
 - `Enter` adds the lit champion or emblem to the board and clears the box. `Shift+Enter` or a click keeps the text. `↑` and `↓` light another match.
 - `Tab`, `Ctrl+Enter` or a `Ctrl` click keeps the match as a term instead, up to six. `Enter` does too for one that doesn't go on the board.
 - With terms, every tab is about the ranked games that had all of them. Click a champion's stars or a trait's count to change it. A bare number changes the last trait's.
+- The `+` after a champion's stars is "or better"; click it for that star alone.
+- An item searched for after a champion is on that champion, whose face its chip shows. Click the face for the item on anyone.
+- **Final level** says how those games placed by the level they ended at, and by the last champion's stars. Click a level, a star or a cell and everything under it counts only those games. Levels side by side add up: `≤7` and `8` are the games that never reached 9. They stay picked while the search changes.
 - Click a champion on the board to search for its items, or a trait beside the board for its champions.
 - `←` and `→` change tabs while the box is empty.
-- `Backspace` in an empty box takes off the last term, then the last champion. `Esc` closes a comp being tried, then clears the text, then the terms, then closes the planner.
+- `Backspace` in an empty box takes off the last term, then the last champion. `Esc` closes a comp being tried, then clears the text, then the terms and levels, then closes the planner.
 
 ## Comps
 
 - Your saved boards come first, then the ranked comps. A search narrows both.
 - `↓` goes on from the matches into the comps, and a click picks one. A saved board opens. A ranked comp is tried on the board, and your plan is left as it is.
-- While it's tried, pick its level, an emblem, a swap or who joins, and the board and its average follow.
+- With no search, a final level ranks the comps by the games that ended there, coloured against all games that did.
+- While it's tried, a grid says how the comp placed by final level and by its main carry's stars.
+- Pick its level, an emblem, a swap or who joins, and the board and its average follow. The average is of games with exactly that board.
 - `Enter` opens it in a tab of its own. `Esc` goes back to your board.
 - Champions already on your board are underlined, and ones searched for are ringed.
 

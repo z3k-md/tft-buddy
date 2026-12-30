@@ -24,6 +24,8 @@ export function useAnswers<Q, A>(
     async ([id, , from, on], previous, onCleanup) => {
       if (previous[2] !== from) cache.clear();
       if (!on) return;
+      // As it is now: by its turn it may have changed.
+      const now = question();
       let current = true;
       onCleanup(() => (current = false));
       error.value = '';
@@ -36,7 +38,7 @@ export function useAnswers<Q, A>(
       try {
         await asked;
         if (!current) return;
-        const asking = ask(question());
+        const asking = ask(now);
         asked = asking.catch(() => undefined);
         const answer = await asking;
         // New boards may have come while it was on its way.

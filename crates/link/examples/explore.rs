@@ -3,8 +3,8 @@
 //!   cargo run --release -p buddy-link --example explore -- <app data folder> < questions
 //!
 //! The folder holds `stats.json`, `boards/` and the catalog, `setpack.json`. Each line of stdin is
-//! a question, a JSON list of terms: `[{"kind":"unit","id":"DA_Kayle19","star":2}]`. Each answer is
-//! a line of stdout.
+//! a question, a JSON list of terms: `[{"kind":"unit","id":"DA_Kayle19","star":2}]`, or that and
+//! some final levels: `[[…], {"from":8,"to":8}]`. Each answer is a line of stdout.
 
 mod common;
 
@@ -12,7 +12,15 @@ use std::io::BufRead;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use buddy_link::Term;
+use buddy_link::{Levels, Term};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Question {
+    There(Vec<Term>, Levels),
+    Anywhere(Vec<Term>),
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let folder = std::env::args().nth(1);
@@ -21,9 +29,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (_, boards, _) = common::load(&folder)?;
     eprintln!("{} boards loaded in {:?}", boards.len(), started.elapsed());
     for line in std::io::stdin().lock().lines() {
-        let terms: Vec<Term> = serde_json::from_str(&line?)?;
+        let (terms, levels) = match serde_json::from_str(&line?)? {
+            Question::There(terms, levels) => (terms, levels),
+            Question::Anywhere(terms) => (terms, Levels::default()),
+        };
         let started = Instant::now();
-        let answer = boards.explore(&terms)?;
+        let answer = boards.explore(&terms, levels)?;
         eprintln!("{} boards in {:?}", answer.boards, started.elapsed());
         println!("{}", serde_json::to_string(&answer)?);
     }

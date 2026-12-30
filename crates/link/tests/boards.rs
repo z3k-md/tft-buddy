@@ -73,12 +73,20 @@ fn typed(terms: &[&str]) -> Vec<Term> {
         let (kind, id) = term.split_once(':').unwrap();
         let id = id.to_owned();
         match kind {
-            "unit" => Term::Unit { id, star: 1 },
-            "item" => Term::Item { id },
+            "unit" => Term::Unit {
+                id,
+                star: 1,
+                exact: false,
+            },
+            "item" => Term::Item { id, on: None },
             _ => Term::Component { id },
         }
     };
     terms.iter().map(term).collect()
+}
+
+fn explore(boards: &Boards, terms: &[Term]) -> Explored {
+    boards.explore(terms, Levels::default()).unwrap()
 }
 
 fn rules() -> CatalogRules {
@@ -120,7 +128,7 @@ fn the_boards_hold_what_the_server_says() {
     assert!(boards.len() > 1000);
     for Selection { terms, answer } in expected().selections {
         let terms: Vec<&str> = terms.iter().map(String::as_str).collect();
-        let ours = boards.explore(&typed(&terms)).unwrap();
+        let ours = explore(boards, &typed(&terms));
         assert_eq!(ours.boards, answer["overall"]["games"], "{terms:?}");
         let theirs = answer["comps"].as_array().unwrap().iter();
         let theirs: BTreeMap<&str, u64> = theirs
@@ -145,11 +153,11 @@ fn each_sample_holds_the_boards_the_server_counts() {
         let boards = store.load(&files, &sample).unwrap();
         assert_eq!(boards.len(), games, "{sample:?}");
         assert!(games > 0 && games < BOARDS.len(), "{sample:?}");
-        let average = boards.explore(&[]).unwrap().average.unwrap();
+        let average = explore(&boards, &[]).average.unwrap();
         // Explorer gives it to two places.
         assert!((average - avg).abs() <= 0.005, "{sample:?}: {average}");
         // Each kept board still has its own champions.
-        let with = |boards: &Boards| boards.explore(&typed(&["unit:A1"])).unwrap().boards;
+        let with = |boards: &Boards| explore(boards, &typed(&["unit:A1"])).boards;
         assert!(with(&boards) > 0 && with(&boards) < with(&BOARDS));
     }
 }
@@ -206,7 +214,7 @@ fn the_explorer_fixture_is_what_explorer_answers() {
     let mut cases = cases.map(typed).to_vec();
     let (id, count) = ("Jazz".into(), 1);
     cases.push(vec![Term::Trait { id, count }]);
-    let now: Vec<_> = cases.iter().map(|c| boards.explore(c).unwrap()).collect();
+    let now: Vec<_> = cases.iter().map(|c| explore(boards, c)).collect();
     assert!(!now[1].slams.is_empty() && !now[3].comps[0].without.is_empty());
     assert!(!now[5].depths.is_empty() && !now[5].carries.is_empty());
     assert!(!now[4].held.is_empty());
@@ -218,7 +226,7 @@ fn the_explorer_fixture_is_what_explorer_answers() {
 #[test]
 fn the_comp_fixtures_are_what_the_boards_answer() {
     let boards = &*BOARDS;
-    let comp = &boards.explore(&[]).unwrap().comps[0].rows[0];
+    let comp = &explore(boards, &[]).comps[0].rows[0];
     let carriers = comp.carriers.iter().map(|c| &c.unit_id);
     let lineup: Vec<String> = carriers.chain(&comp.unit_ids).cloned().collect();
     let open = |emblem: Option<&str>, adds: Vec<String>| {

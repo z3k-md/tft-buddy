@@ -37,6 +37,7 @@ const viewOf = (ask: CompAsk): CompView => ({
   })),
   games: 1,
   avg_place: 1,
+  levels: { unit_id: null, all: [], stars: [] },
   emblems: [],
   swaps: [],
   adds: [],

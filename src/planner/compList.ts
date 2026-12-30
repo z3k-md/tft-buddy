@@ -87,18 +87,18 @@ export type CompListRow = { board: PlanSummary } | { comp: ListedComp };
 export type CompList = ReturnType<typeof useCompList>;
 
 export function useCompList({ index, bridge, pack, plans, finder }: CompListOptions) {
-  const { question, text, hit, answer, ranked } = finder;
+  const { question, levels, text, hit, answer, ranked } = finder;
   const sort = ref<CompSort>('avg_place');
   /** Which of a comp's boards count, with nothing searched. */
   const emblems = ref<EmblemFilter>('any');
   const split = useEmblemSplit(bridge, () => pack.value?.explorer_boards ?? null);
 
-  const searching = computed(() => question.value.length > 0 || !!text.value.trim());
+  /** The ranked boards have the comps, not the pack. */
+  const asked = computed(() => ranked.value && (question.value.length > 0 || !!levels.value));
+  const searching = computed(() => question.value.length > 0 || asked.value || !!text.value.trim());
   /** A search's comps have an average and a number of games, no more. */
   const sorts = computed<CompSort[]>(() =>
-    searching.value && ranked.value && question.value.length
-      ? ['avg_place', 'count']
-      : ['avg_place', 'top4_rate', 'win_rate', 'count']
+    asked.value ? ['avg_place', 'count'] : ['avg_place', 'top4_rate', 'win_rate', 'count']
   );
   const by = computed(() => (sorts.value.includes(sort.value) ? sort.value : 'avg_place'));
 

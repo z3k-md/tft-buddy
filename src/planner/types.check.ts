@@ -23,7 +23,7 @@ import {
   type Check,
   type Out,
 } from '../check';
-import { rank } from '../api.check';
+import { rank, rankedBy } from '../api.check';
 
 // ---------------------------------------------------------------------------------------------
 // Validators for types.ts
@@ -265,6 +265,7 @@ const overviewPack = object({
   platform: str,
   lobby_floor_score: uint,
   rank: nullable(rank),
+  rank_by: rankedBy,
   average: nullable(object({ avg_place: num, top4_rate: num, win_rate: num })),
   sampled_boards: uint,
   comps: array(statsComp),
@@ -307,9 +308,16 @@ const compRow = object({
   level: uint,
   reroll: nullable(str),
 });
+const levelCells = array(object({ average: nullable(num), boards: uint }));
+const levelGrid = object({
+  unit_id: nullable(str),
+  all: levelCells,
+  stars: array(object({ star: uint, cells: levelCells })),
+});
 export const explored = object({
   boards: uint,
   average: nullable(num),
+  levels: levelGrid,
   without: array(nullable(num)),
   depths: array(traitDepths),
   slams: array(slam),
@@ -333,6 +341,7 @@ export const compView = object({
   board: array(object({ unit_id: str, item_ids: array(str), new: bool })),
   games: uint,
   avg_place: nullable(num),
+  levels: levelGrid,
   emblems: array(
     object({
       item_id: str,

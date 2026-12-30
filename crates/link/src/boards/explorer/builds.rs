@@ -10,10 +10,11 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError};
 
 use super::super::items::{SLOTS, distinct};
-use super::super::numbers::{ItemNo, UnitNo};
+use super::super::numbers::ItemNo;
 use super::super::{Boards, UnitCopy};
 use super::index::ItemWorth;
-use super::sets::{Atom, PART, Set, pulled};
+use super::levels::Levels;
+use super::sets::{Atom, PART, Set, Starred, pulled};
 use super::{Build, ItemOn, UnitBuilds, rounded};
 
 /// How many boards an item's own effect, a build's items and all glove holders are weighed as.
@@ -132,7 +133,7 @@ fn worth(each: &[Made], usual: f64, from: &[f64]) -> Vec<f64> {
 }
 
 impl Boards {
-    fn fitted(&self, set: &Set, unit: UnitNo, star: u8, from: &[f64]) -> Option<Fitted> {
+    fn fitted(&self, set: &Set, asked: Starred, from: &[f64]) -> Option<Fitted> {
         let mut each: BTreeMap<[ItemNo; SLOTS], Made> = BTreeMap::new();
         let mut gloves: Option<Made> = None;
         let mut all = Made::new(Vec::new());
@@ -141,11 +142,12 @@ impl Boards {
         let shift = set.rest - set.sum.own / set.len() as f64;
         for &b in &set.boards {
             let copies = self.copies_of(b);
-            let theirs = |c: &UnitCopy| c.unit == unit && c.star >= star && self.finished(c.items);
+            let theirs =
+                |c: &UnitCopy| c.unit == asked.unit && asked.fits(c.star) && self.finished(c.items);
             for UnitCopy { star, items, .. } in copies.filter(theirs) {
                 let level = self.level(b).clamp(6, 9) - 6;
                 let cut = usize::from((star & 3) * 4 + level);
-                let (comp, own) = self.parts(b);
+                let (comp, own) = self.explorer.parts(&set.from, b);
                 let own = own + shift;
                 all.add(cut, comp, own);
                 comp_cuts[cut] += comp;
@@ -185,19 +187,19 @@ impl Boards {
     }
 
     /// What each item adds on a champion, whatever else is on the board.
-    fn item_worth(&self, unit: UnitNo, star: u8) -> ItemWorth {
+    fn item_worth(&self, asked: Starred) -> ItemWorth {
         let kept = || {
             let kept = self.explorer.item_worth.lock();
             kept.unwrap_or_else(PoisonError::into_inner)
         };
-        if let Some(worth) = kept().get(&(unit, star)) {
+        if let Some(worth) = kept().get(&asked) {
             return worth.clone();
         }
         let nothing = vec![0.0; self.columns.items.len()];
-        let set = self.set(&[Atom::Unit(unit, star)]);
-        let fitted = self.fitted(&set, unit, star, &nothing);
+        let set = self.set(Levels::default(), &[Atom::Unit(asked)]);
+        let fitted = self.fitted(&set, asked, &nothing);
         let worth = Arc::new(fitted.map_or(nothing, |f| f.worth));
-        kept().insert((unit, star), worth.clone());
+        kept().insert(asked, worth.clone());
         worth
     }
 
@@ -206,17 +208,16 @@ impl Boards {
     pub(super) fn builds_of(
         &self,
         set: &Set,
-        unit: UnitNo,
-        star: u8,
+        asked: Starred,
         with: &[ItemNo],
         top: usize,
     ) -> Option<UnitBuilds> {
-        let from = if set.atoms.len() > 1 {
-            self.item_worth(unit, star)
+        let from = if set.atoms.len() > 1 || set.levels != Levels::default() {
+            self.item_worth(asked)
         } else {
             Arc::new(vec![0.0; self.columns.items.len()])
         };
-        let fitted = self.fitted(set, unit, star, &from)?;
+        let fitted = self.fitted(set, asked, &from)?;
         if fitted.n < 8.0 {
             return None;
         }
@@ -294,7 +295,7 @@ impl Boards {
             .collect();
         items.sort_by(|a, b| a.average.total_cmp(&b.average));
         Some(UnitBuilds {
-            unit_id: self.unit_id(unit).to_owned(),
+            unit_id: self.unit_id(asked.unit).to_owned(),
             average: usual,
             builds,
             items,

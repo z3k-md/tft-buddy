@@ -12,6 +12,7 @@ import type {
   EmblemSplit,
   StatsOverview,
   Explored,
+  Levels,
   Term,
 } from './statsTypes';
 import type {
@@ -71,7 +72,8 @@ export interface PlannerBridge {
   /** Where each of these teams would stand as a new board, by its place in the list. */
   arrange(teams: string[][]): Promise<(Hex | null)[][]>;
   /** Everything about the ranked boards with all the player typed. */
-  explore(terms: Term[]): Promise<Explored>;
+  /** `levels` null for all. */
+  explore(terms: Term[], levels: Levels | null): Promise<Explored>;
   /** A comp's board with the player's picks, and what else changes it. */
   openComp(ask: CompAsk): Promise<CompView>;
   /** Every comp's numbers with an emblem on the board and without. */
@@ -124,7 +126,7 @@ export function tauriBridge(): PlannerBridge {
       }),
     stats: () => invoke<StatsOverview>(STATS_COMMANDS.overview),
     arrange: (teams) => invoke<(Hex | null)[][]>(COMMANDS.arrange, { teams }),
-    explore: (terms) => invoke<Explored>(STATS_COMMANDS.explore, { terms }),
+    explore: (terms, levels) => invoke<Explored>(STATS_COMMANDS.explore, { terms, levels }),
     openComp: (ask) => invoke<CompView>(STATS_COMMANDS.openComp, { ask }),
     emblemSplit: () => invoke<EmblemSplit[]>(STATS_COMMANDS.emblemSplit),
     statsBuilds: (unit_id, holding) =>

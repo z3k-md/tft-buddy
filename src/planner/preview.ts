@@ -6,7 +6,7 @@ import type { CatalogIndex } from './catalog';
 import { compAsk, NO_PICKS, useOpenComp, type CompBoard, type EmblemFilter } from './comp';
 import type { ListedComp } from './compList';
 import { byCarries } from './stats';
-import type { CompAsk, CompView, OverviewPack } from './statsTypes';
+import type { CompAsk, CompView, LevelGrid, OverviewPack } from './statsTypes';
 import type { PlanUnit } from './types';
 
 export interface PreviewOptions {
@@ -66,6 +66,13 @@ export function usePreview({ index, bridge, pack, emblems }: PreviewOptions) {
     const same = got && got.key === comp.value?.key && got.lineup.join() === lineup.value.join();
     return same ? got.view : null;
   });
+  /** How the comp's games went by level and its carry's star, whichever lineup is up: at its best
+   * two stars, which are the ones to choose between. */
+  const grid = computed<LevelGrid | null>(() => {
+    const got = result.value;
+    if (!got || got.key !== comp.value?.key) return null;
+    return { ...got.view.levels, stars: got.view.levels.stars.slice(0, 2) };
+  });
   const team = computed<Team>(() => {
     if (view.value) return teamOf(view.value);
     const on = new Set(lineup.value);
@@ -107,6 +114,7 @@ export function usePreview({ index, bridge, pack, emblems }: PreviewOptions) {
     },
     picks,
     view,
+    grid,
     error,
     busy,
     retry,

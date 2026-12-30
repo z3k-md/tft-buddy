@@ -12,7 +12,8 @@ Terms as TFT Buddy's code uses them.
 - **Tabs**: the four lists beside the board, each about whatever is searched: **Comps** (the saved boards, then the ranked comps), **Champions**, **Items** and **Traits**. The open plans over the board are tabs too: **board tabs**.
 - **Preview**: a ranked comp tried on the board before it's opened as a plan, with the best items on each champion and its **picks**: emblems (against its boards with none), swaps (against the board as it was) and who joins at the next team size (against the others who do). Every delta stays inside the comp, at the same final level and number of items (`crates/link/src/boards/comp`).
 - **Explorer**: what answers a search: what the ranked boards with all of the player's **terms** have in common. That's their average placement, the comps they are, the champions, items and traits that go with them, and the best builds. It searches the ranked boards the app downloads with the stats pack, on this PC (`crates/link/src/boards/explorer`).
-- **Term**: one thing in the search box: a champion at a star or better, an item, a component, or a trait at a breakpoint. Always typed or clicked by the player.
+- **Term**: one thing in the search box: a champion at a star, or at it or better; an item, on one champion or anyone; a component; or a trait at a breakpoint. Always typed or clicked by the player.
+- **Final level**: the level a board ended at. Boards that win live longer and level more, so later levels place better whatever they play: a comp at some levels is held against other boards at the same ones (`crates/link/src/boards/explorer/levels.rs`).
 - **Depth**: one of a trait's breakpoints, set beside the others in the Traits tab. A board counts for the one it reached, not for those under it.
 - **Slam**: an item the components searched for can make.
 - **Carrier**: a champion that usually holds items on a comp's boards, with the ones it holds most.
@@ -23,7 +24,7 @@ Terms as TFT Buddy's code uses them.
 ## Plans
 
 - **Catalog**: every unit, trait and item of the set the planner knows, built from the set pack.
-- **Sample**: whose ranked games the stats count: players of a rank and above, in a mix of regions, picked in Settings (`crates/link/src/sample.rs`). The server has a stats pack for each (`GET /api/packs/<sample>`), and the app leaves the other players' boards out of the ones it searches. The rank is the player's own, not the lobby's, so a high one averages better than 4.5, and averages are coloured against the sample's. A comp's lineups and the Collab numbers are always everyone's.
+- **Sample**: whose ranked games the stats count: players, or lobbies, of a rank and above, in a mix of regions, picked in Settings (`crates/link/src/sample.rs`). The server has a stats pack for each (`GET /api/packs/<sample>`), and the app leaves the other boards out of the ones it searches. By player, the rank is the board's own player's, so a high one averages better than 4.5, and averages are coloured against the sample's. By lobby, it is the average of the eight, so all their boards count and it averages 4.5; no lobby can be told to be Challenger's. A comp's lineups and the Collab numbers are always everyone's.
 - **Catalog server**: where the app gets a newer set pack, the stats pack and the ranked boards. It is TFT Buddy's own unless Settings names another or turns it off.
 - **Set pack**: the set data with Riot's ids, names, costs, traits, ranges and icons. It is bundled as `data/setpack.json`, and the catalog server can send a newer one.
 - **Game text**: the game's own tooltip text for the set: trait descriptions and tier effects, champion roles and unlock conditions. Bundled as `data/gamedata.json` and refreshed from the live patch.

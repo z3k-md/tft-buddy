@@ -10,6 +10,7 @@
       "platform": "na1",
       "lobby_floor_score": 2000,
       "rank": "master",
+      "rank_by": "lobby",
       "average": { "avg_place": 4.37, "top4_rate": 0.53, "win_rate": 0.14 },
       "sampled_boards": 215224,
       "comps": [],

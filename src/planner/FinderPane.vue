@@ -11,10 +11,12 @@
   import { FINDER_TABS, type Finder, type FinderTab } from './finder';
   import FinderHit from './FinderHit.vue';
   import ItemsTab from './ItemsTab.vue';
+  import LevelGrid from './LevelGrid.vue';
+  import { covers, LEVELS, levelsText } from './levels';
   import { plural } from './messages';
   import type { PlanView } from './planView';
   import { fmtCount, type Stats } from './stats';
-  import { termKey, termName } from './terms';
+  import { termKey, termText, unitsOf } from './terms';
   import { tips } from './tips';
   import TraitsTab from './TraitsTab.vue';
   import type { CollabStatus } from './types';
@@ -41,7 +43,8 @@
     /** The trait whose champions light up on the board. */
     light: [traitId: string | null];
   }>();
-  const { tab, text, hits, lit, question, answer, error, busy, retry } = props.finder;
+  const { tab, text, hits, lit, question, levels, grid, answer, error, busy, retry } = props.finder;
+  const { par, pickLevel, pickStar, pickCell } = props.finder;
   const { found } = props.comps;
   const { overview, pack } = props.stats;
 
@@ -51,9 +54,33 @@
     items: 'Items',
     traits: 'Traits',
   };
-  const about = computed(() =>
-    answer.value?.terms.map((t) => termName(props.index, t)).join(' + ')
+  const about = computed(() => {
+    const { terms = [], levels = null } = answer.value ?? {};
+    return {
+      what: terms.map((t) => termText(props.index, t)).join(' + '),
+      at: levels && levelsText(levels),
+    };
+  });
+
+  /** The lists that change with the levels: with nothing searched, two say what's on the board. */
+  const byLevel = computed(
+    () => question.value.length > 0 || tab.value === 'comps' || tab.value === 'items'
   );
+  const heads = computed(() =>
+    LEVELS.map((_, at) => ({ on: !!levels.value && covers(levels.value, at) }))
+  );
+  /** Whose stars the grid has, once it's for what's searched. */
+  const starred = computed(() => {
+    const id = grid.value?.unit_id;
+    return id ? unitsOf(question.value).find((u) => u.id === id) : undefined;
+  });
+  /** The cells the answer counts, when that isn't simply the champion. */
+  function counted(star: number, at: number): boolean {
+    const unit = starred.value;
+    if (!unit || !(levels.value || unit.exact || unit.star === 3)) return false;
+    const its = unit.exact ? star === unit.star : star >= unit.star;
+    return its && (!levels.value || covers(levels.value, at));
+  }
 
   function enter(at: number) {
     props.finder.light(at);
@@ -98,9 +125,22 @@
       />
     </div>
     <div v-else-if="text.trim() && !found" class="message">Nothing matches</div>
-    <div v-if="answer" class="about">
-      <span class="muted">Games with</span>
-      <b class="what" :title="about">{{ about }}</b>
+    <LevelGrid
+      v-if="grid && byLevel"
+      class="by-level"
+      :grid="grid"
+      :heads="heads"
+      :lit="counted"
+      @level="pickLevel"
+      @star="(star) => starred && pickStar(starred.id, star)"
+      @cell="(star, at) => starred && pickCell(starred.id, star, at)"
+    />
+    <div v-if="answer && byLevel" class="about">
+      <span v-if="!about.what || !about.at" class="muted">{{
+        about.what ? 'Games with' : 'Ended at'
+      }}</span>
+      <b v-if="about.what" class="what" :title="about.what">{{ about.what }}</b>
+      <b v-if="about.at" class="at">{{ about.at }}</b>
       <Average :of="answer.explored.average" />
       <span class="muted"
         >{{ fmtCount(answer.explored.boards) }} {{ plural(answer.explored.boards, 'game') }}</span
@@ -117,6 +157,7 @@
           :index="index"
           :comps="comps"
           :question="question"
+          :par="par"
           :in-plan="plan.copies"
           :active-id="plan.id"
           :previewed="previewed"
@@ -212,6 +253,10 @@
     border-bottom: 1px solid var(--line);
   }
 
+  .by-level {
+    margin-top: 4px;
+  }
+
   .about {
     flex: none;
     display: flex;
@@ -227,14 +272,22 @@
   }
 
   .what {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     font-size: var(--fs-small);
     text-overflow: ellipsis;
   }
 
+  .at {
+    font-size: var(--fs-small);
+  }
+
+  .what + .at {
+    color: var(--accent);
+  }
+
   .about .average {
+    margin-left: auto;
     font-size: 20px;
   }
 

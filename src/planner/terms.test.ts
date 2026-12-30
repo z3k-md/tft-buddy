@@ -6,11 +6,14 @@ import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { Term } from './statsTypes';
 import {
   itemTerm,
+  joinTerms,
   less,
+  letGo,
   MAX_TERMS,
   mergeTerms,
   stepTo,
   termName,
+  termText,
   toggleTerm,
   unitTerm,
 } from './terms';
@@ -43,14 +46,38 @@ test('a champion or trait is there once; items can be there twice, six terms in 
 
 test('a click on a trait’s own breakpoint takes it off, on another moves it there', () => {
   const three = trait(3, 'Pentakill');
-  expect(toggleTerm([three], three)).toEqual([]);
-  expect(names(toggleTerm([three], trait(5, 'Pentakill')))).toEqual(['5 Pentakill']);
+  expect(toggleTerm(index, [three], three)).toEqual([]);
+  expect(names(toggleTerm(index, [three], trait(5, 'Pentakill')))).toEqual(['5 Pentakill']);
 });
 
 test('an item clicked takes the place of the components', () => {
   const held = [unit('Kayle'), item('B.F. Sword'), item('Sparring Gloves')];
   expect(held[1].kind).toBe('component');
-  expect(names(toggleTerm(held, item('Infinity Edge')))).toEqual(['Kayle', 'Infinity Edge']);
+  expect(names(toggleTerm(index, held, item('Infinity Edge')))).toEqual(['Kayle', 'Infinity Edge']);
+});
+
+test('an item goes on the last champion, and the first champion takes the items before it', () => {
+  const [kayle, jinx] = [unit('Kayle'), unit('Jinx')];
+  const [ie, bow] = [item('Infinity Edge'), item('Recurve Bow')];
+  const emblem = itemTerm(index, index.emblems[0].item.id);
+  const holders = (terms: Term[]) => terms.map((t) => (t.kind === 'item' ? t.on : t.kind));
+  expect(holders(joinTerms(index, [kayle, jinx], [ie]))).toEqual(['unit', 'unit', jinx.id]);
+  expect(holders(joinTerms(index, [ie], [kayle, jinx]))).toEqual([kayle.id, 'unit', 'unit']);
+  expect(holders(joinTerms(index, [kayle], [emblem, bow]))).toEqual(['unit', null, 'component']);
+  // Put on anyone, it stays so.
+  expect(holders(joinTerms(index, [kayle, ie], [jinx]))).toEqual(['unit', null, 'unit']);
+  expect(holders(letGo([{ ...ie, on: kayle.id } as Term, jinx]))).toEqual([null, 'unit']);
+});
+
+test('a search says a star that isn’t the usual one', () => {
+  const kayle = unit('Kayle');
+  const text = (more: object) => termText(index, { ...kayle, ...more } as Term);
+  expect([text({}), text({ star: 3 }), text({ exact: true }), text({ star: 1 })]).toEqual([
+    'Kayle',
+    '3★ Kayle',
+    '2★ Kayle',
+    '1★+ Kayle',
+  ]);
 });
 
 test('a count is the breakpoint it reaches, or the first', () => {

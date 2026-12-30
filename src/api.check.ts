@@ -20,6 +20,7 @@ import {
 } from './check';
 
 export const rank = oneOf('emerald', 'diamond', 'master', 'grandmaster', 'challenger');
+export const rankedBy = oneOf('player', 'lobby');
 const region = oneOf('na', 'euw', 'kr');
 
 export const settings = object({
@@ -39,7 +40,10 @@ export const settings = object({
   collab_pos: nullable(object({ x: num, y: num })),
   hotkey: str,
   board_hotkey: str,
-  server: object({ server_url: str, sample: object({ rank, regions: array(region) }) }),
+  server: object({
+    server_url: str,
+    sample: object({ by: rankedBy, rank, regions: array(region) }),
+  }),
   start_with_windows: nullable(bool),
   welcomed: bool,
 });

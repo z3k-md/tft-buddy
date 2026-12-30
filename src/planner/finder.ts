@@ -2,12 +2,13 @@
 // and what is typed after them. While something is typed the tabs already answer for the match
 // that's lit. Rust works it out from the past ranked boards (crates/link/src/boards/explorer).
 // Only what the player types or clicks: no shop, capture or match state (docs/compliance.md).
-import { computed, ref, shallowRef, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { useAnswers } from './answers';
 import type { PlannerBridge } from './bridge';
 import { nameKey, type CatalogIndex } from './catalog';
-import type { Explored, OverviewPack, StatsComp, Term } from './statsTypes';
-import { mergeTerms, stepTo, toggleTerm } from './terms';
+import { averageAt, LEVELS, toggleLevel } from './levels';
+import type { Explored, LevelCell, Levels, OverviewPack, StatsComp, Term } from './statsTypes';
+import { joinTerms, letGo, stepTo, toggleTerm, unitsOf, unitTerm } from './terms';
 import { TermSearch, type Reading, type TermHit } from './termSearch';
 
 export const FINDER_TABS = ['comps', 'champions', 'items', 'traits'] as const;
@@ -20,9 +21,14 @@ export interface FinderOptions {
   pack: Readonly<Ref<OverviewPack | null>>;
 }
 
-/** An answer with the terms it's for. */
-export interface Answer {
+/** What the ranked boards are asked for. */
+interface Question {
   terms: Term[];
+  /** Null for all. */
+  levels: Levels | null;
+}
+/** An answer with what it's for. */
+export interface Answer extends Question {
   explored: Explored;
 }
 
@@ -45,6 +51,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   );
   const tab = ref<FinderTab>('comps');
   const terms = shallowRef<Term[]>([]);
+  /** The final levels picked: they stay while the terms change. */
+  const levels = shallowRef<Levels | null>(null);
   const typed = ref('');
   /** The lit match, and whether the player moved to it. */
   const lit = ref(0);
@@ -71,26 +79,44 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   const hits = computed(() => reading.value.hits);
   const hit = computed<TermHit | undefined>(() => hits.value[lit.value]);
 
-  const withHit = (h: TermHit) => mergeTerms(terms.value, [...reading.value.done, h.term]);
+  const join = (to: readonly Term[], more: readonly Term[]) =>
+    index.value ? joinTerms(index.value, to, more) : [...to];
+  const withHit = (h: TermHit) => join(terms.value, [...reading.value.done, h.term]);
   /** What the tabs answer for. */
   const question = computed(() => (hit.value ? withHit(hit.value) : terms.value));
 
   const boards = () => pack.value?.explorer_boards ?? null;
   /** The ranked boards are here to ask. */
   const ranked = computed(() => !!boards());
-  const asking = computed(() => ranked.value && question.value.length > 0);
-  const answers = useAnswers<Term[], Answer>(
-    async (asked) => ({ terms: asked, explored: await bridge.explore(asked) }),
-    () => question.value,
+  const filters = (q: Question) => q.terms.length > 0 || !!q.levels;
+  const asking = computed(
+    () => ranked.value && filters({ terms: question.value, levels: levels.value })
+  );
+  // With nothing searched too: how all the games went by final level.
+  const answers = useAnswers<Question, Answer>(
+    async (asked) => ({ ...asked, explored: await bridge.explore(asked.terms, asked.levels) }),
+    () => ({ terms: question.value, levels: levels.value }),
     JSON.stringify,
     boards,
-    asking
+    ranked
   );
-  /** Null for no terms, and until it's known. The last one stays up while the next is worked out. */
-  const answer = computed(() => (asking.value ? answers.result.value : null));
+  /** Null for nothing searched, and until it's known. The last one stays up while the next is
+   * worked out. */
+  const answer = computed(() => {
+    const last = answers.result.value;
+    return asking.value && last && filters(last) ? last : null;
+  });
+
+  /** How all the games went by level, whatever is searched since. */
+  const everyone = shallowRef<LevelCell[]>([]);
+  watch(answers.result, (last) => {
+    if (last && !last.terms.length) everyone.value = last.explored.levels.all;
+  });
+  // Other boards, other games.
+  watch(boards, () => (everyone.value = []), { flush: 'sync' });
 
   function change(next: Term[]) {
-    terms.value = next;
+    terms.value = letGo(next);
     text.value = '';
   }
   /** Keeps a match as a term. */
@@ -99,7 +125,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   }
   /** What the search is about, while it's typed too. */
   const settle = () => question.value;
-  const toggle = (term: Term) => change(toggleTerm(settle(), term));
+  const toggle = (term: Term) => index.value && change(toggleTerm(index.value, settle(), term));
   const drop = (at: number) => change(terms.value.filter((_, i) => i !== at));
   /** Takes the last term like this one off. */
   function dropLast(term: Term) {
@@ -109,7 +135,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   }
   /** The search becomes these terms. */
   function ask(next: Term[], to: FinderTab) {
-    change(mergeTerms([], next));
+    change(join([], next));
     tab.value = to;
   }
   /** Starts over with just this one; again, with nothing. */
@@ -119,14 +145,53 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     if (again) change([]);
     else ask([term], to);
   }
-  /** A term's own next one: a star more, or the trait's next breakpoint, round to the first. */
+  /** A champion of the search at `star`; three is the most there is, so it's never only that. */
+  const withStar = (id: string, star: number, exact: boolean) =>
+    settle().map((t) =>
+      t.kind === 'unit' && t.id === id ? { ...t, star, exact: exact && star < 3 } : t
+    );
+  const isExactly = (id: string, star: number) =>
+    unitsOf(question.value).some((u) => u.id === id && u.star === star && (u.exact || star === 3));
+  /** Its usual star or better again. */
+  function anyStar(id: string) {
+    const usual = index.value && unitTerm(index.value, id);
+    return usual?.kind === 'unit' ? withStar(id, usual.star, false) : settle();
+  }
+  /** One star of a champion's, or its usual one again. */
+  function pickStar(id: string, star: number) {
+    change(isExactly(id, star) ? anyStar(id) : withStar(id, star, true));
+  }
+  /** One of `LEVELS`, clicked. */
+  const pickLevel = (at: number) => (levels.value = toggleLevel(levels.value, at));
+  /** One star at one level, or neither again. */
+  function pickCell(id: string, star: number, at: number) {
+    const { from, to } = LEVELS[at];
+    const again = isExactly(id, star) && levels.value?.from === from && levels.value.to === to;
+    levels.value = again ? null : { from, to };
+    change(again ? anyStar(id) : withStar(id, star, true));
+  }
+
+  /** A term's own next one: a star more, the trait's next breakpoint or who holds the item, round
+   * to the first. */
   function turn(at: number) {
     const term = terms.value[at];
     const put = (next: Term) => change(terms.value.map((t, i) => (i === at ? next : t)));
-    if (term.kind === 'unit') return put({ ...term, star: (term.star % 3) + 1 });
+    if (term.kind === 'unit') {
+      const star = (term.star % 3) + 1;
+      return put({ ...term, star, exact: term.exact && star < 3 });
+    }
+    if (term.kind === 'item') {
+      const holders = [...new Set(unitsOf(terms.value).map((u) => u.id)), null];
+      return put({ ...term, on: holders[(holders.indexOf(term.on) + 1) % holders.length] });
+    }
     if (term.kind !== 'trait') return;
     const steps = index.value?.trait(term.id)?.breakpoints ?? [];
     put({ ...term, count: steps[(steps.indexOf(term.count) + 1) % steps.length] ?? term.count });
+  }
+  /** A champion at its star or better, or at exactly it. */
+  function turnExact(at: number) {
+    const term = terms.value[at];
+    if (term.kind === 'unit') change(withStar(term.id, term.star, !term.exact));
   }
   /** A trait clicked where the plan has `count` of it: the breakpoint that reaches. */
   function traitTerm(id: string, count: number): Term | null {
@@ -152,11 +217,13 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     const n = FINDER_TABS.length;
     tab.value = FINDER_TABS[(FINDER_TABS.indexOf(tab.value) + by + n) % n];
   }
-  /** Esc: the text goes, then the terms; false when there's neither. */
+  /** Esc: the text goes, then the terms and levels; false when there's none. */
   function back(): boolean {
     if (typed.value) text.value = '';
-    else if (terms.value.length) change([]);
-    else return false;
+    else if (terms.value.length || levels.value) {
+      levels.value = null;
+      change([]);
+    } else return false;
     return true;
   }
   /** The name two champions share ("Akali") while neither has been picked. */
@@ -179,8 +246,13 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     hit,
     lit,
     question,
+    levels,
     ranked,
     answer,
+    /** What any game at the levels picked averages; null for all of them. */
+    par: computed(() => levels.value && averageAt(everyone.value, levels.value)),
+    /** How the games searched for went by final level; null until it's known. */
+    grid: computed(() => (ranked.value ? (answers.result.value?.explored.levels ?? null) : null)),
     error: computed(() => (asking.value ? answers.error.value : '')),
     busy: answers.busy,
     retry: answers.retry,
@@ -191,6 +263,10 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     ask,
     only,
     turn,
+    turnExact,
+    pickStar,
+    pickLevel,
+    pickCell,
     traitTerm,
     move,
     light,

@@ -70,7 +70,7 @@ describe('TermSearch', () => {
     expect(hits('pentakill 5')[0]).toBe('5 Pentakill');
     // Six reaches five.
     expect(hits('6 pentakill')[0]).toBe('5 Pentakill');
-    expect(terms('kayle 3')).toEqual([{ kind: 'unit', id: 'DA_Kayle19', star: 3 }]);
+    expect(terms('kayle 3')).toEqual([{ kind: 'unit', id: 'DA_Kayle19', star: 3, exact: false }]);
   });
 
   test('a bare number is for the trait typed last, or one of the champions’', () => {

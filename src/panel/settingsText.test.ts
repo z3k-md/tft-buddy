@@ -12,6 +12,7 @@ const pack: OverviewPack = {
   platform: 'NA1',
   lobby_floor_score: 2000,
   rank: null,
+  rank_by: 'player',
   average: null,
   sampled_boards: 1234,
   comps: [],
@@ -42,9 +43,9 @@ test('the stats line says how the pack stands', () => {
 });
 
 test('regions mix freely, but one always stays', () => {
-  const masters = { rank: 'master', regions: ['kr'] } as const satisfies Sample;
+  const masters = { by: 'player', rank: 'master', regions: ['kr'] } as const satisfies Sample;
   const both = toggleRegion(masters, 'na');
-  expect(both).toEqual({ rank: 'master', regions: ['na', 'kr'] });
+  expect(both).toEqual({ by: 'player', rank: 'master', regions: ['na', 'kr'] });
   expect(toggleRegion(both, 'kr').regions).toEqual(['na']);
   expect(toggleRegion(masters, 'kr')).toEqual(masters);
 });

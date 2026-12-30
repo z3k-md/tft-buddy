@@ -19,7 +19,7 @@ use std::ops::Range;
 pub use comp::{CompAsk, CompView, Swap};
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
-pub use explorer::{Explored, Term, TooMany};
+pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};
 use file::{Columns, CompName};
 use items::ItemKind;
 pub(crate) use items::THIEFS_GLOVES;

@@ -210,6 +210,7 @@ mod tests {
             platform: "na1".into(),
             lobby_floor_score: 0,
             rank: None,
+            rank_by: Default::default(),
             average: None,
             patch_start_ms: 0,
             newest_game_ms: 0,

@@ -30,11 +30,13 @@ export interface Status {
   update: string | null;
 }
 
-/** The lowest rank whose games the stats count, and the regions they're from
- * (crates/link/src/sample.rs). */
+/** The lowest rank whose games the stats count, whether that is the player's own or their lobby's
+ * average, and the regions they're from (crates/link/src/sample.rs). */
 export type Rank = 'emerald' | 'diamond' | 'master' | 'grandmaster' | 'challenger';
+export type RankedBy = 'player' | 'lobby';
 export type Region = 'na' | 'euw' | 'kr';
 export interface Sample {
+  by: RankedBy;
   rank: Rank;
   /** At least one. */
   regions: Region[];

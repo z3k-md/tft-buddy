@@ -68,6 +68,17 @@ describe('useCompList', () => {
     expect(comps.sort.value).toBe('win_rate');
   });
 
+  test('final levels alone list the comps of the games that ended there', async () => {
+    const { finder, comps, names, saved } = setup();
+    finder.pickLevel(1);
+    await settled();
+    expect(names().sort()).toEqual(explored.comps.flatMap((g) => g.rows.map((r) => r.name)).sort());
+    expect(comps.sorts.value).toEqual(['avg_place', 'count']);
+    expect(saved()).toEqual(['Reroll', 'Late']);
+    finder.pickLevel(1);
+    expect(names()).toHaveLength(pack.comps.filter((c) => c.lineups.length).length);
+  });
+
   test('text that is no champion, item or trait finds a board by its name', () => {
     const { finder, comps, saved } = setup();
     finder.text.value = 'reroll';

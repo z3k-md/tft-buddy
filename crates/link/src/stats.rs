@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cache::{Cached, Payload};
-use crate::sample::{Rank, Sample};
+use crate::sample::{Rank, RankedBy, Sample};
 
 /// The variance of placements in a lobby (1 to 8, one each).
 pub(crate) const PLACEMENT_VARIANCE: f64 = 5.25;
@@ -143,10 +143,13 @@ pub struct StatsPack {
     pub patch: String,
     pub platform: String,
     pub lobby_floor_score: u32,
-    /// The lowest rank of the players counted; `None`, as with `average`, from a server that has
+    /// The lowest rank counted; `None`, as with `average`, from a server that has
     /// only the whole sample.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rank: Option<Rank>,
+    /// Whose rank that is.
+    #[serde(default)]
+    pub rank_by: RankedBy,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub average: Option<SampleAverage>,
     // Nothing reads these three, so a pack without them is as good.
@@ -181,7 +184,7 @@ pub struct ExplorerFiles {
     pub boards: Vec<String>,
     /// The comp of every board in them, in the same order.
     pub comps: String,
-    /// The rank and region of every board's player, the same way; `None` from a server that has only
+    /// The region of every board, and its player's and lobby's rank, the same way; `None` from a server that has only
     /// the whole sample.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub samples: Option<String>,

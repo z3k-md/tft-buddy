@@ -7,10 +7,11 @@
    "boards-3-2y246ugrgrswi.bin"
   ],
   "comps": "comps-q7pexinupmek.bin",
-  "samples": "samples-xxgudz0i29ui.bin"
+  "samples": "samples-2mun9w08c0oge.bin"
  },
  "samples": [
   {
+   "by": "player",
    "rank": "emerald",
    "regions": [
     "kr"
@@ -19,6 +20,7 @@
    "avg": 4.5
   },
   {
+   "by": "player",
    "rank": "master",
    "regions": [
     "na",
@@ -28,6 +30,7 @@
    "avg": 4.489051094890511
   },
   {
+   "by": "player",
    "rank": "challenger",
    "regions": [
     "na",
@@ -36,6 +39,26 @@
    ],
    "games": 205,
    "avg": 4.487804878048781
+  },
+  {
+   "by": "lobby",
+   "rank": "diamond",
+   "regions": [
+    "euw"
+   ],
+   "games": 312,
+   "avg": 4.5
+  },
+  {
+   "by": "lobby",
+   "rank": "grandmaster",
+   "regions": [
+    "na",
+    "euw",
+    "kr"
+   ],
+   "games": 312,
+   "avg": 4.5
   }
  ],
  "selections": [
