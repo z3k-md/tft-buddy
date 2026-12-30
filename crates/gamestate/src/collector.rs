@@ -37,8 +37,12 @@
 //! lock, so no lane writes into a folder being moved or picks up one half moved. Each cut is
 //! kept only in the hub's epoch it was captured in ([`crate::matches::Epoch`]): a read that
 //! finishes after a restart or a new match keeps nothing.
+//!
+//! The hub changes folders with its state locked, and every lane offers its cuts here, so what takes
+//! long is done on a thread of its own ([`Collector::catch_up`]): going through the pictures a match's
+//! folder already holds, and dropping old games. A region keeps nothing until its own are known.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -97,7 +101,7 @@ fn rejected_reason_in(json: &serde_json::Value) -> Option<String> {
 
 /// The dataset folder and the match being collected, shared by every lane.
 pub struct Collector {
-    store: Mutex<Store>,
+    store: Arc<Mutex<Store>>,
     bursts: Bursts,
     root: PathBuf,
 }
@@ -118,21 +122,40 @@ struct Store {
     after_ms: Option<u64>,
     /// When a value was last read off the HUD, by its cut's capture time.
     hud_ms: Option<u64>,
-    /// What each region has kept of the current match, loaded from its folder when first needed.
+    /// What each region has kept of the current match.
     logs: HashMap<Region, RegionLog>,
+    /// The regions whose folder holds cuts that aren't in `logs` yet: they keep nothing.
+    loading: HashSet<Region>,
+}
+
+impl Store {
+    /// Takes in what a region had kept, loaded for the epoch `generation`; says whether that's
+    /// still the one.
+    fn loaded(&mut self, generation: u64, region: Region, log: RegionLog) -> bool {
+        let current = self.generation == generation;
+        if current {
+            self.logs.insert(region, log);
+            self.loading.remove(&region);
+        }
+        current
+    }
+}
+
+fn locked(store: &Mutex<Store>) -> MutexGuard<'_, Store> {
+    store.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Collector {
     pub fn new(root: PathBuf) -> Self {
         Self {
-            store: Mutex::new(Store::default()),
+            store: Arc::default(),
             bursts: Bursts::new(root.clone()),
             root,
         }
     }
 
     fn store(&self) -> MutexGuard<'_, Store> {
-        self.store.lock().unwrap_or_else(PoisonError::into_inner)
+        locked(&self.store)
     }
 
     /// The match folder being filled, if any.
@@ -182,8 +205,43 @@ impl Collector {
             ..Store::default()
         };
         self.bursts.turn_to(generation, &game);
-        prune_games(&self.root, &game);
+        self.catch_up(&mut store, game);
         hurt_ms
+    }
+
+    /// On a thread of its own, loads what the regions have already kept in the match's folder
+    /// `game`, then drops the oldest unlabelled games. Cuts read meanwhile aren't kept, in the
+    /// regions still to be loaded; what is loaded for an epoch that is over is dropped.
+    fn catch_up(&self, store: &mut Store, game: String) {
+        let folder = self.root.join(&game);
+        let holds_any = |region: &Region| {
+            fs::read_dir(folder.join(region.name())).is_ok_and(|mut files| files.next().is_some())
+        };
+        let regions: Vec<Region> = Region::ALL
+            .into_iter()
+            .filter(|region| !store.logs.contains_key(region) && holds_any(region))
+            .collect();
+        store.loading = regions.iter().copied().collect();
+        let generation = store.generation;
+        let (store, root) = (self.store.clone(), self.root.clone());
+        let work = move || {
+            for region in regions {
+                let log = {
+                    let _span = buddy_perf::span_of("collect.load", region.name());
+                    RegionLog::load(&folder.join(region.name()))
+                };
+                // The epoch that followed goes through its own match's folder, and drops old games.
+                if !locked(&store).loaded(generation, region, log) {
+                    return;
+                }
+            }
+            let _span = buddy_perf::span("collect.prune");
+            prune_games(&root, &game);
+        };
+        let thread = std::thread::Builder::new().name("collector".into());
+        if let Err(e) = thread.spawn(work) {
+            eprintln!("no old games are dropped, nor cuts kept beside those of before: {e}");
+        }
     }
 
     /// A new match began in the same game process, as the hub's epoch `generation`: collects into
@@ -209,7 +267,7 @@ impl Collector {
             _ => Ok(()),
         };
         self.bursts.turn_to(generation, &game);
-        prune_games(&self.root, &game);
+        self.catch_up(&mut store, game);
         moved
     }
 
@@ -248,11 +306,11 @@ impl Collector {
         let Some(game) = store.game.clone() else {
             return Ok(false);
         };
+        if store.loading.contains(&cut.region()) {
+            return Ok(false);
+        }
         let dir = self.root.join(game).join(cut.region().name());
-        let log = store
-            .logs
-            .entry(cut.region())
-            .or_insert_with(|| RegionLog::load(&dir));
+        let log = store.logs.entry(cut.region()).or_default();
         let wanted = match rejected {
             Some(why) => log.wants_rejected(t, print, why),
             None => log.wants(t, print),
@@ -287,8 +345,18 @@ struct RegionLog {
     gap: u64,
 }
 
+impl Default for RegionLog {
+    fn default() -> Self {
+        Self {
+            kept: Vec::new(),
+            rejected: Vec::new(),
+            gap: MIN_GAP_MS,
+        }
+    }
+}
+
 impl RegionLog {
-    /// What a region's folder already holds: a new match's is empty, a restarted one's isn't.
+    /// What a region's folder already holds.
     fn load(dir: &Path) -> Self {
         let (mut kept, mut rejected) = (Vec::new(), Vec::new());
         for (t, print, why) in kept_cuts(dir) {
@@ -740,6 +808,58 @@ mod tests {
         names
     }
 
+    /// Waits for what a thread of the collector's does.
+    fn eventually(done: impl Fn() -> bool) {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !done() {
+            assert!(std::time::Instant::now() < until, "it never happened");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_restarted_app_keeps_no_cut_until_it_knows_the_ones_before() {
+        let root = temp_root("restarted");
+        let before = Collector::new(root.clone());
+        before.start_run(1, 7, LATE);
+        assert!(offer(&before, 1, gold(0, 10)));
+
+        let again = Collector::new(root.clone());
+        again.start_run(1, 7, LATE);
+        eventually(|| again.store().loading.is_empty());
+        assert!(!offer(&again, 1, gold(MIN_GAP_MS, 12)), "the same picture");
+        assert!(offer(&again, 1, gold(MIN_GAP_MS, 200)));
+
+        // While they load, its own region waits and the others don't.
+        again.store().loading.insert(Region::Gold);
+        assert!(!offer(&again, 1, gold(2 * MIN_GAP_MS, 100)));
+        let board = board_cut(2 * MIN_GAP_MS, 100);
+        let read = board_reading(Phase::Planning);
+        assert!(again.offer(1, &board, &board.fingerprint(), &read).unwrap());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn cuts_loaded_for_a_match_that_is_over_are_dropped() {
+        let root = temp_root("overtaken");
+        let collector = Collector::new(root.clone());
+        collector.start_run(1, 7, LATE);
+        assert!(offer(&collector, 1, gold(1_000, 10)));
+        let old = root.join(collector.game().expect("a game")).join("gold");
+        let m = NewMatch {
+            since_ms: 50_000,
+            at_ms: 60_000,
+        };
+        collector.new_match(2, m).unwrap();
+        // The old match's cuts, gone through for it, come in only now.
+        let log = RegionLog::load(&old);
+        assert_eq!(log.kept.len(), 1);
+        assert!(!collector.store().loaded(1, Region::Gold, log));
+        // The old match had this picture; the new one hasn't.
+        assert!(offer(&collector, 2, gold(70_000, 10)));
+        let _ = fs::remove_dir_all(root);
+    }
+
     #[test]
     fn a_new_match_gets_its_own_folder_and_the_cuts_after_the_old_one() {
         let root = temp_root("matches");
@@ -1129,6 +1249,7 @@ mod tests {
         ask(&root, &asked);
         fs::create_dir_all(root.join("notes")).unwrap();
         Collector::new(root.clone()).start_run(1, 99, LATE);
+        eventually(|| names(&root).len() == 6 + 2 + UNLABELLED_KEPT - 1);
         let left = names(&root);
         // The protected games, the job packets and a folder that isn't a game's stay. Of the
         // rest, room is left for the new game; the oldest go first.
