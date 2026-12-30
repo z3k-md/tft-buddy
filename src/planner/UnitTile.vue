@@ -122,7 +122,7 @@
        the page made every frame of a drag dearer. The size stands in for a tile not drawn yet;
        the margin leaves room for the outline and the hover lift. */
     content-visibility: auto;
-    contain-intrinsic-size: auto 73px auto 101px;
+    contain-intrinsic-size: auto 94px auto 123px;
     overflow-clip-margin: 4px;
   }
 
@@ -152,15 +152,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 5px;
     height: 21%;
     padding: 0 4px 2px;
     background: #0d1216;
   }
 
   .face-traits img {
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
     object-fit: contain;
     filter: brightness(0) invert(0.85);
     opacity: 0.75;
