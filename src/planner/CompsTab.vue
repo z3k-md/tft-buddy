@@ -7,6 +7,7 @@
   import type { CompList, ListedComp } from './compList';
   import CompRow from './CompRow.vue';
   import Glyph from './Glyph.vue';
+  import { firstRows, useGradual } from './gradual';
   import { plural } from './messages';
   import { planFaces } from './plans';
   import SectionHead from './SectionHead.vue';
@@ -63,8 +64,22 @@
   });
 
   const root = ref<HTMLElement | null>(null);
+  /** The rows built so far; the pane around the tab is what scrolls. */
+  const { limit, finish } = useGradual(
+    () => [
+      ...saved.value.map((p) => p.id),
+      ...sections.value.flatMap((s) => s.comps.map((c) => c.id)),
+    ],
+    () => !root.value?.parentElement?.scrollTop
+  );
+  const savedBuilt = computed(() => saved.value.slice(0, limit.value));
+  const sectionsBuilt = computed(() =>
+    firstRows(sections.value, limit.value - savedBuilt.value.length)
+  );
   watch(markedId, async (id) => {
     if (!id) return;
+    // The keyboard can be on a row that isn't there yet.
+    finish();
     await nextTick();
     root.value?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   });
@@ -95,10 +110,10 @@
 
 <template>
   <div ref="root">
-    <template v-if="saved.length">
+    <template v-if="savedBuilt.length">
       <SectionHead title="Saved" />
       <CompRow
-        v-for="p in saved"
+        v-for="p in savedBuilt"
         :key="p.id"
         :index="index"
         :name="p.name"
@@ -125,7 +140,7 @@
         </template>
       </CompRow>
     </template>
-    <template v-for="(s, i) in sections" :key="s.title">
+    <template v-for="(s, i) in sectionsBuilt" :key="s.title">
       <SectionHead v-if="s.comps.length || emblems !== null" :title="s.title">
         <span v-if="!i" class="sorts">
           <button
@@ -166,7 +181,7 @@
         <b :class="lead(c).class">{{ lead(c).text }}</b>
       </CompRow>
     </template>
-    <p v-if="source && !question.length" class="source">{{ source }}</p>
+    <p v-if="source && !question.length && limit === Infinity" class="source">{{ source }}</p>
   </div>
 </template>
 
