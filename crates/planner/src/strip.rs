@@ -25,6 +25,8 @@ pub const GONE_MS: u64 = 3_000;
 /// The same for boards with a unit that has no name. Long, but no unit that never gets a name may
 /// keep a sold champion on the strip for the match.
 pub const UNSURE_MS: u64 = 30_000;
+/// The same for one to be left out of a snapshot: whoever was sold isn't to be played.
+const SOLD_MS: u64 = 1_000;
 /// The most one gap between boards counts for: a longer one had the board out of sight.
 const MAX_GAP_MS: u64 = 1_000;
 
@@ -108,7 +110,7 @@ impl Holding {
         self.held.get(unit_id).map(|h| h.star)
     }
 
-    /// Every champion of the catalog's the player has, by id.
+    /// Every champion of the catalog's the player has now, by id.
     pub fn champions(&self, catalog: &Catalog) -> Vec<HeldChampion> {
         let held = |(id, held): (&String, &Held)| HeldChampion {
             unit_id: id.clone(),
@@ -117,7 +119,7 @@ impl Holding {
         let known = self
             .held
             .iter()
-            .filter(|(id, _)| catalog.unit(id).is_some());
+            .filter(|(id, held)| held.lacked_ms < SOLD_MS && catalog.unit(id).is_some());
         known.map(held).collect()
     }
 
@@ -278,6 +280,12 @@ mod tests {
         held.sort_by(|a, b| a.unit_id.cmp(&b.unit_id));
         let held: Vec<_> = held.iter().map(|h| (h.unit_id.as_str(), h.star)).collect();
         assert_eq!(held, [(JINX, 2), (LUX, 1)]);
+
+        // Sold: the strip gives a drag longer to end.
+        let t = watch(&mut holding, &[unit(LUX, 1)], 0, SOLD_MS);
+        assert_eq!(holding.star(JINX), Some(2));
+        let held = holding.champions(&catalog);
+        assert_eq!((held.len(), held[0].unit_id.as_str()), (1, LUX), "{t}");
     }
 
     #[test]

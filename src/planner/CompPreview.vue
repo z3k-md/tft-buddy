@@ -13,7 +13,7 @@
   import SectionHead from './SectionHead.vue';
   import { fmtCount, fmtDelta, fmtShare, tone } from './stats';
   import type { CompSwap } from './statsTypes';
-  import { tallyTraits } from './tally';
+  import { tallyTraits, type Stars } from './tally';
   import TraitColumn from './TraitColumn.vue';
 
   const props = defineProps<{
@@ -21,6 +21,8 @@
     preview: Preview;
     /** The champions on the player's own board. */
     mine: ReadonlyMap<string, number>;
+    /** The champions the player has. */
+    held: Stars;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
@@ -31,7 +33,9 @@
   const { comp, levels, level, pickLevel, picks, view, error, busy, retry, units, team, bonus } =
     props.preview;
 
-  const tallies = computed(() => tallyTraits(props.index, units.value, bonus.value, props.styleAt));
+  const tallies = computed(() =>
+    tallyTraits(props.index, units.value, bonus.value, props.styleAt, props.held)
+  );
   const hovered = ref<string | null>(null);
   const highlight = computed(
     () => tallies.value.find((t) => t.trait.id === hovered.value)?.contributors ?? null

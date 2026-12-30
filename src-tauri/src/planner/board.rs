@@ -87,6 +87,10 @@ fn board_now(state: &MatchState) -> BoardNow {
             let units = known.value.iter().filter_map(fielded).collect();
             (units, known.as_of_ms)
         }),
+        traits: state.traits.as_ref().map(|known| {
+            let listed = known.value.iter().map(|t| (t.trait_id.clone(), t.count));
+            (listed.collect(), known.as_of_ms)
+        }),
     }
 }
 
@@ -98,6 +102,7 @@ fn fielded(unit: &buddy_match::Unit) -> Option<FieldedUnit> {
     };
     Some(FieldedUnit {
         unit_id: unit.unit_id.clone(),
+        star: unit.star,
         hex: Hex { row, col: column },
     })
 }
@@ -149,6 +154,7 @@ impl Planner {
         let _span = buddy_perf::span("planner.snapshot");
         let ToCopy {
             units,
+            traits,
             round,
             changing,
         } = self.board.to_copy(STILL_WITHIN);
@@ -158,14 +164,15 @@ impl Planner {
                 "No board seen yet this match",
             ));
         }
+        let emblems = buddy_planner::emblems(&self.catalog, &units, &traits);
         let (copied, state, pending) = {
             let mut store = lock(&self.store);
-            let copied = store.snapshot(&units, now_ms())?;
+            let copied = store.snapshot(&units, emblems.clone().unwrap_or_default(), now_ms())?;
             (copied, store.state(), store.pending_write())
         };
         let held = lock(&self.strip).holding.champions(&self.catalog);
         log::info!(
-            "planner: snapshot of {}{}: {copied:?}",
+            "planner: snapshot of {}{}: {copied:?}, emblems {emblems:?}",
             round.as_deref().unwrap_or("?"),
             if changing { ", still changing" } else { "" }
         );
@@ -176,6 +183,7 @@ impl Planner {
             extra: copied.extra,
             round,
             changing,
+            emblems_read: emblems.is_some(),
             held,
         })
     }
@@ -239,10 +247,19 @@ mod tests {
                 value: vec![unit("DA_Olaf19", Spot::Bench(0)), unit("DA_Jinx19", d7)],
                 as_of_ms: 1_000,
             }),
+            traits: Some(Latest {
+                value: vec![buddy_match::TraitCount {
+                    trait_id: "DA_Encore19".into(),
+                    count: 2,
+                    active: true,
+                }],
+                as_of_ms: 1_200,
+            }),
             ..MatchState::default()
         };
         let jinx = FieldedUnit {
             unit_id: Some("DA_Jinx19".into()),
+            star: Some(1),
             hex: Hex { row: 3, col: 6 },
         };
         assert_eq!(
@@ -251,6 +268,7 @@ mod tests {
                 run: 4,
                 round: Some((3, 2)),
                 units: Some((vec![jinx], 1_000)),
+                traits: Some((vec![("DA_Encore19".into(), 2)], 1_200)),
             }
         );
         assert_eq!(board_now(&MatchState::default()), BoardNow::default());
@@ -264,10 +282,12 @@ mod tests {
             units: Some((
                 vec![FieldedUnit {
                     unit_id: Some("DA_Jinx19".into()),
+                    star: Some(1),
                     hex: Hex { row: 3, col: 6 },
                 }],
                 as_of_ms,
             )),
+            traits: None,
         };
         let board = Board::default();
         let long = Duration::from_secs(30);

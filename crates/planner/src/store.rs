@@ -392,7 +392,13 @@ impl PlanStore {
     /// that: each champion on its own hex, a summon its traits bring on the one it stands on.
     /// One undoable step; counts as an edit. Refused, changing nothing, when it knows no
     /// champion there.
-    pub fn snapshot(&mut self, board: &[FieldedUnit], now_ms: u64) -> Result<Copied, EditError> {
+    pub fn snapshot(
+        &mut self,
+        board: &[FieldedUnit],
+        mut emblems: Vec<String>,
+        now_ms: u64,
+    ) -> Result<Copied, EditError> {
+        tidy_bonus(&self.catalog, &mut emblems);
         let mut units: Vec<PlanUnit> = Vec::new();
         let mut summons = Vec::new();
         let mut copied = Copied::default();
@@ -441,7 +447,7 @@ impl PlanStore {
             *plan = Board {
                 units,
                 summons,
-                bonus: Vec::new(),
+                bonus: emblems,
             };
             Ok(())
         })?;

@@ -6,7 +6,6 @@
   import type { CatalogIndex } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';
   import Face from './Face.vue';
-  import { plural } from './messages';
   import { TRAITS_NEEDED, type Route } from './routes';
   import TraitHex from './TraitHex.vue';
   import type { RouteList } from './useRoutes';
@@ -21,37 +20,24 @@
     show: [route: Route | null];
     hold: [route: Route];
   }>();
-  const { slots, pinned, bench, missing, found, pin, resize } = props.routes;
+  const { slots, pinned, bench, missing, found, ready, verdict, pin, resize } = props.routes;
 
   const list = computed(() => found.value ?? []);
-  /** The board needs no change. */
-  const ready = computed(() => {
-    const [best] = list.value;
-    return !!best && !best.buys.length && !best.bench.length && !best.sits.length;
-  });
-  const verdict = computed(() => {
-    if (!found.value) return '';
-    const [best] = list.value;
-    if (!best) return 'No short route';
-    const n = best.buys.length;
-    if (ready.value) return missing.value.length ? 'Still to buy' : 'Ready';
-    if (!n) return 'No buys needed';
-    const buys = `${n} ${plural(n, 'buy')}`;
-    return list.value.length > 1 ? `${buys} each` : `Best route · ${buys}`;
-  });
-  /** Few enough champions to buy that their names fit. */
-  const named = (route: Route) => route.buys.reduce((n, b) => n + 1 + b.or.length, 0) <= 2;
+  /** Few enough champions that the names of those to buy fit. */
+  const named = (route: Route) =>
+    route.buys.reduce((n, b) => n + 1 + b.or.length, 0) <= 2 &&
+    route.bench.length + route.sits.length <= 4;
+  /** The match's Collab group isn't known, so Collab can't be counted on. */
+  const lobby = computed(() => props.index.traits.some((t) => t.lobby_dependent));
   const first = (id: string) => props.index.trait(id)?.breakpoints[0] ?? 1;
 </script>
 
 <template>
   <section class="routes" :aria-label="`Routes to ${TRAITS_NEEDED} traits`">
     <header>
-      <span class="verdict">
-        <b :class="{ good: list.length === 1 }">{{ verdict }}</b>
-        <span v-if="ready" class="group">
-          <Face v-for="id in missing" :id="id" :key="id" :index="index" />
-        </span>
+      <b class="verdict" :class="{ good: list.length === 1 }" role="status">{{ verdict }}</b>
+      <span v-if="missing.length" class="group" title="On this board, but not yours yet">
+        Not owned <Face v-for="id in missing" :id="id" :key="id" :index="index" />
       </span>
       <span v-if="pinned.size" class="group">
         Keep
@@ -59,7 +45,7 @@
           <Face :id="id" :index="index" />
         </button>
       </span>
-      <span v-if="bench.length" class="group bench">
+      <span v-if="bench.length" class="group">
         Bench <Face v-for="id in bench" :id="id" :key="id" :index="index" />
       </span>
       <span class="group" title="Team size at level 9">
@@ -75,6 +61,8 @@
         class="route"
         @pointerenter="emit('show', route)"
         @pointerleave="emit('show', null)"
+        @focusin="emit('show', route)"
+        @focusout="emit('show', null)"
       >
         <span class="faces">
           <span v-for="buy in route.buys" :key="buy.id" class="buy" :class="{ any: buy.or.length }">
@@ -92,8 +80,8 @@
         </span>
         <span class="faces">
           <button
-            v-for="id in route.sits"
-            :key="id"
+            v-for="(id, i) in route.sits"
+            :key="i"
             class="who out"
             :aria-label="`Keep ${index.nameOf(id)} on the board`"
             @click="pin(id)"
@@ -123,9 +111,16 @@
             icon
           />
         </span>
-        <button class="hold" @click="emit('hold', route)">Hold</button>
+        <button
+          class="hold"
+          :aria-label="`Hold the route with ${route.buys.map((b) => index.nameOf(b.id)).join(', ') || 'no buys'}`"
+          @click="emit('hold', route)"
+        >
+          Hold
+        </button>
       </div>
     </div>
+    <p v-if="lobby && list.length" class="lobby">Collab not known yet, so not counted</p>
   </section>
 </template>
 
@@ -139,18 +134,16 @@
   }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    height: 32px;
+    gap: 2px 16px;
+    min-height: 32px;
     color: var(--muted);
     font-size: var(--fs-caption);
     white-space: nowrap;
   }
   .verdict {
-    display: flex;
     flex: 1;
-    align-items: center;
-    gap: 8px;
     color: var(--text);
     font-size: var(--fs-small);
   }
@@ -163,10 +156,6 @@
     width: 24px;
     height: 24px;
   }
-  .bench {
-    min-width: 0;
-    overflow: hidden;
-  }
   .who {
     padding: 0;
     border: 0;
@@ -174,7 +163,10 @@
   }
   .list {
     display: grid;
-    grid-template-columns: max-content max-content max-content minmax(0, 1fr) max-content;
+    /* The bench and who sits out wrap before the traits get too narrow. */
+    grid-template-columns:
+      max-content minmax(56px, max-content) minmax(56px, max-content)
+      minmax(84px, 1fr) max-content;
     column-gap: 16px;
     row-gap: 4px;
   }
@@ -191,8 +183,8 @@
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: center;
-    height: 46px;
-    padding: 0 6px;
+    min-height: 46px;
+    padding: 4px 6px;
     border: 1px solid var(--line);
     background: var(--raised);
   }
@@ -202,9 +194,13 @@
   }
   .faces {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
+    gap: 4px 5px;
     min-width: 0;
+  }
+  .faces:first-child {
+    flex-wrap: nowrap;
   }
   /* No tooltips here: they'd cover the row, and the board shows who's who. */
   .faces .face {
@@ -244,11 +240,15 @@
     filter: none;
   }
   .traits {
-    flex-wrap: wrap;
     gap: 1px 3px;
   }
   .traits .hex {
     --s: 18px;
+  }
+  .lobby {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: var(--fs-caption);
   }
   .lost {
     opacity: 0.3;

@@ -574,6 +574,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         extra: 0,
         round: '3-2',
         changing: false,
+        emblems_read: true,
         held: [
           ...p.units.map((u) => ({ unit_id: u.unit_id, star: 1 })),
           ...['DA_Kayn19', 'DA_Neeko19'].map((unit_id) => ({ unit_id, star: 2 })),

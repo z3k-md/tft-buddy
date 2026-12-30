@@ -73,12 +73,18 @@
     held: toRef(props, 'held'),
   });
   const pointed = ref<Route | null>(null);
-  watch([routes.found, routes.open, comp], () => (pointed.value = null));
+  watch([routes.open, comp], () => (pointed.value = null));
+  // The row under the pointer stays when its route is in the next answer too.
+  watch(routes.found, (now) => {
+    const team = pointed.value?.team.join();
+    pointed.value = now?.find((r) => r.team.join() === team) ?? null;
+  });
 
   /** The route the pointer is on, as the board shows it. */
   interface Shown {
     units: PlanUnit[];
-    sits: ReadonlySet<string>;
+    /** Where in `units` those who sit out are. */
+    sits: ReadonlySet<number>;
     joins: ReadonlyMap<string, 'buy' | 'bench'>;
     tallies: ReturnType<typeof tallyTraits>;
   }
@@ -92,13 +98,18 @@
       ...route.bench.map((id) => [id, 'bench'] as const),
       ...route.buys.map((b) => [b.id, 'buy'] as const),
     ]);
-    const [hexes] = await props.bridge.arrange([[...joins.keys()]]);
+    // Without places the board shows only who sits out.
+    const [hexes] = await props.bridge.arrange([[...joins.keys()]]).catch(() => [[]]);
     if (!current) return;
-    const joining = [...joins.keys()].map((unit_id, i) => ({ unit_id, hex: hexes[i] }));
+    const joining = [...joins.keys()].map((unit_id, i) => ({ unit_id, hex: hexes[i] ?? null }));
+    // Of a champion's copies, the last go first.
+    const sits = new Set(units.flatMap((u, i) => (u.unit_id === SMEECH ? [i] : [])));
+    for (const id of route.sits)
+      sits.add(units.findLastIndex((u, i) => u.unit_id === id && !sits.has(i)));
     const team = route.team.map((unit_id) => ({ unit_id, hex: null }));
     shown.value = {
       units: withJoining(units, summons, joining),
-      sits: new Set([...route.sits, SMEECH]),
+      sits,
       joins,
       tallies: tallyTraits(props.index, team, bonus_traits, props.styleAt, props.held),
     };
@@ -128,6 +139,7 @@
       :index="index"
       :preview="preview"
       :mine="plan.copies"
+      :held="held"
       :style-at="styleAt"
       @ask="(id) => emit('ask', id)"
       @ask-trait="(id, count) => emit('askTrait', id, count)"

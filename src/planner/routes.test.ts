@@ -112,6 +112,27 @@ describe('findRoutes', () => {
     expect(active(route.team, held)).toBeGreaterThanOrEqual(TRAITS_NEEDED);
   });
 
+  test('who would do as well does so without the bench a route leaves out', () => {
+    const board = 'Yuumi, Neeko, Tibbers, Evelynn, Lux, Alune, Aurora';
+    const wide = ask(board, 'Twisted Fate, Dr. Mundo, Sona, Illaoi', { slots: 12 });
+    const held = new Map(wide.held).set(id('Evelynn'), 2);
+    for (const { team, buys } of findRoutes(index, { ...wide, held }))
+      for (const { id, or } of buys)
+        for (const other of or)
+          expect(active([...team.filter((u) => u !== id), other], held)).toBeGreaterThanOrEqual(
+            TRAITS_NEEDED
+          );
+  });
+
+  test('a second copy counts for nothing and gives up its place first', () => {
+    const alone = findRoutes(index, ask(SPARK, 'Kayn, Neeko'));
+    const twice = findRoutes(index, ask(`${SPARK}, Lux`, 'Kayn, Neeko'));
+    expect(twice[0].buys).toHaveLength(alone[0].buys.length);
+    expect(twice[0].sits).toContain(id('Lux'));
+    expect(twice[0].team.filter((u) => u === id('Lux')).length).toBeLessThanOrEqual(1);
+    expect(twice[0].team.length).toBeLessThanOrEqual(9);
+  });
+
   test('an emblem and another slot both count', () => {
     const few = (more: Partial<RouteAsk>) => findRoutes(index, ask(AHRI, '', more))[0].buys.length;
     const jazz = index.units.find((u) => u.id === SMEECH)!.traits[0];

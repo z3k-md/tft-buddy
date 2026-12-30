@@ -34,7 +34,7 @@ Terms as TFT Buddy's code uses them.
 - **Instrument**: what Beach Pop gives, one at three and a second at five: it stands on a hex, has no health bar and empowers the allies next to it. A plan has it as a summon.
 - **Team code**: the game's own Team Planner code. Pasting one loads a plan and copying writes one; it carries champions only ([team-codes.md](team-codes.md)).
 - **Training Dummy**: a unit an augment puts on the player's board (Piñata, Armor Stand, Sacrificial Dummy, Dummify; The Tower's is a giant one). The reader knows it, but it's nothing to plan: no team slot, no trait, and Snapshot leaves it out.
-- **Snapshot**: the player's board in the game copied over the active plan, or into a new one when that's saved, champions on their hexes. It waits a moment for a board that's changing to stand still. In a fight it copies the last board of the planning phase that stood still, and once the match is over there's none to copy. It notes the bench and everyone's stars too, for the routes.
+- **Snapshot**: the player's board in the game copied over the active plan, or into a new one when that's saved, champions on their hexes. It waits a moment for a board that's changing to stand still. In a fight it copies the last board of the planning phase that stood still, and once the match is over there's none to copy. It brings the board's emblems, and notes the bench and everyone's stars for the routes.
 - **Route**: a way from the board that's up to the 9 active traits that unlock Smeech: whom to buy, who comes off the bench and who sits out. *Holding* one opens it as a plan of its own.
 
 ## The shop

@@ -190,6 +190,7 @@ const snapshotOutcome = object({
   extra: uint,
   round: nullable(str),
   changing: bool,
+  emblems_read: bool,
   held: array(object({ unit_id: str, star: uint })),
 });
 

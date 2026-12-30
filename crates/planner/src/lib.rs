@@ -63,7 +63,8 @@ pub use shop::{
 };
 pub use shop_names::ShopNames;
 pub use snapshot::{
-    BoardNow, BoardSeen, Copied, FieldedUnit, HeldChampion, LastBoard, SnapshotOutcome, ToCopy,
+    BoardNow, BoardSeen, Copied, FieldedUnit, HeldChampion, LastBoard, Listed, SnapshotOutcome,
+    ToCopy, emblems,
 };
 pub use star_up::{Buy, StarUp, StarWatch, Stars};
 pub use store::{PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH};

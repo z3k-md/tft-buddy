@@ -20,7 +20,7 @@ async function setup(
   opts: {
     broadcasts?: boolean;
     state?: (mock: PlannerBridge) => Promise<PlanState>;
-  } & Partial<Pick<PlannerBridge, 'snapshot' | 'collab' | 'pickCollab'>> = {}
+  } & Partial<Pick<PlannerBridge, 'snapshot' | 'collab' | 'pickCollab' | 'onBoard'>> = {}
 ) {
   const mock = createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) });
   let push: ((s: PlanState) => void) | null = null;
@@ -287,4 +287,21 @@ describe('answers that come out of order', () => {
     expect([...p.done.value]).toEqual(['DA_Lux19']);
     expect(p.board.value).toEqual({ units: 3 });
   });
+});
+
+test('a snapshot says whom the player has, until the match is over', async () => {
+  let seen: ((b: BoardSeen) => void) | null = null;
+  const { p } = await setup({
+    onBoard: async (cb) => {
+      seen = cb;
+      return () => undefined;
+    },
+  });
+  const out = await p.snapshot();
+  expect([...p.held.value]).toEqual(out!.held.map((h) => [h.unit_id, h.star]));
+  expect(p.held.value.get('DA_Neeko19')).toBe(2);
+  seen!({ units: 8 });
+  expect(p.held.value.size).toBeGreaterThan(0);
+  seen!({ units: 0 });
+  expect(p.held.value.size).toBe(0);
 });

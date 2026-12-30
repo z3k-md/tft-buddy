@@ -22,7 +22,7 @@ const MAX_OTHERS = 2;
 const SHOP_ODDS: Record<number, number> = { 1: 15, 2: 20, 3: 32, 4: 30, 5: 3 };
 
 export interface RouteAsk {
-  /** The board's champions. */
+  /** The board's champions, copies too: one counts for nothing but takes a place. */
   board: readonly string[];
   /** The champions the player has, on the board or not. */
   held: Stars;
@@ -159,8 +159,14 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
     return tally;
   };
 
-  const board = pieces(ask.board);
-  const onBoard = new Set(board.map((p) => p.id));
+  const once = pieces(ask.board);
+  const onBoard = new Set(once.map((p) => p.id));
+  const copies = [...onBoard].flatMap((id) => {
+    const more = ask.board.filter((u) => u === id).length - 1;
+    const { slots } = index.unit(id)!;
+    return Array.from({ length: more }, (): Piece => ({ id, traits: [], adds: [], slots }));
+  });
+  const board = [...once, ...copies];
   const bench = pieces(ask.held.keys()).filter((p) => !onBoard.has(p.id) && p.traits.length);
   const pool = pieces(index.units.map((u) => u.id)).filter(
     (p) =>
@@ -175,11 +181,15 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
   const before = tallyOf(board);
 
   const cost = (p: Piece) => index.unit(p.id)!.cost;
+  // Those the player has are in the shop like any other.
   const rivals = new Map<number, number>();
-  for (const p of pool) rivals.set(cost(p), (rivals.get(cost(p)) ?? 0) + 1);
+  for (const u of index.units)
+    if (!index.unlockable.has(u.id) || ask.held.has(u.id))
+      rivals.set(u.cost, (rivals.get(u.cost) ?? 0) + 1);
   /** The shop slots it takes to see one, on average. */
   const wait = (p: Piece) => (100 * rivals.get(cost(p))!) / SHOP_ODDS[cost(p)];
-  const gold = (p: Piece) => cost(p) * 3 ** ((ask.held.get(p.id) ?? 1) - 1);
+  const gold = (p: Piece) =>
+    cost(p) * (copies.includes(p) ? 1 : 3 ** ((ask.held.get(p.id) ?? 1) - 1));
   const sum = (of: readonly Piece[], by: (p: Piece) => number) => of.reduce((n, p) => n + by(p), 0);
 
   /** Every way with this many buys and this many of the board sitting out. */
@@ -231,20 +241,18 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
     let team = [...kept, ...bought];
     for (const p of kept) {
       const without = team.filter((o) => o !== p);
-      if (!onBoard.has(p.id) && tallyOf(without).active >= TRAITS_NEEDED) team = without;
+      if (!board.includes(p) && tallyOf(without).active >= TRAITS_NEEDED) team = without;
     }
     return team;
   }
 
-  const key = (kept: readonly Piece[], bought: readonly Piece[]) =>
-    [kept, bought].map((ps) => ps.map((p) => p.id).sort()).join('|');
-
-  /** For the one buy that has the most who'd do as well, who they are. */
-  function others({ kept, bought }: Found, works: ReadonlySet<string>): Map<string, string[]> {
+  /** For the one buy that has the most who'd do as well in this team, who they are. */
+  function others(team: readonly Piece[], bought: readonly Piece[]): Map<string, string[]> {
     const instead = bought.map((p) => {
-      const rest = bought.filter((o) => o !== p);
+      const rest = tallyOf(team.filter((o) => o !== p));
+      const does = (o: Piece) => rest.active + rest.completes(o) >= TRAITS_NEEDED;
       return pool
-        .filter((o) => !bought.includes(o) && works.has(key(kept, [...rest, o])))
+        .filter((o) => !bought.includes(o) && o.slots <= p.slots && does(o))
         .sort((a, b) => wait(a) - wait(b));
     });
     const best = Math.max(0, ...instead.map((o) => o.length));
@@ -252,17 +260,16 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
     return new Map(at < 0 ? [] : [[bought[at].id, instead[at].map((p) => p.id)]]);
   }
 
-  function worded(way: Found, works: ReadonlySet<string>): Route {
+  function worded(way: Found): Route {
     const team = trimmed(way);
-    const fights = new Set(team.map((p) => p.id));
     const after = tallyOf(team);
-    const or = others(way, works);
+    const or = others(team, way.bought);
     const which = (test: (trait: number) => boolean) =>
       shared.filter((_, i) => test(i)).map((t) => t.id);
     return {
       buys: way.bought.map((p) => ({ id: p.id, or: (or.get(p.id) ?? []).slice(0, MAX_OTHERS) })),
-      bench: bench.filter((p) => fights.has(p.id)).map((p) => p.id),
-      sits: board.filter((p) => !fights.has(p.id)).map((p) => p.id),
+      bench: bench.filter((p) => team.includes(p)).map((p) => p.id),
+      sits: board.filter((p) => !team.includes(p)).map((p) => p.id),
       team: team.map((p) => p.id),
       gains: which((t) => after.isActive(t) && !before.isActive(t)),
       losses: which((t) => !after.isActive(t) && before.isActive(t)),
@@ -272,7 +279,6 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
   /** The best way, then each time the best of those that share the fewest buys with the ones
    * already in. */
   function pick(ways: readonly Found[]): Route[] {
-    const works = new Set(ways.map((w) => key(w.kept, w.bought)));
     const named = new Set<string>();
     const routes: Route[] = [];
     while (routes.length < MAX_ROUTES) {
@@ -283,7 +289,7 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
         if (again < fewest) [next, fewest] = [way, again];
       }
       if (!next) break;
-      const route = worded(next, works);
+      const route = worded(next);
       for (const { id, or } of route.buys) for (const n of [id, ...or]) named.add(n);
       routes.push(route);
     }

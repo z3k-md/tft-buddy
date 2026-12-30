@@ -53,7 +53,7 @@
     /** The champions the player's own board has: each wears a tick. */
     owned?: ReadonlyMap<string, unknown>;
     /** The champions who sit out, shown faint. */
-    sits?: ReadonlySet<string>;
+    sits?: ReadonlySet<number>;
     /** Who isn't on the plan's board yet, and where each comes from. */
     joins?: ReadonlyMap<string, 'buy' | 'bench'>;
     /** Nothing moves, comes or goes. */
@@ -414,7 +414,7 @@
         class="unit"
         :class="{
           prismatic: k.cost === 7,
-          dim: (lit && !lit.has(k.i)) || sits?.has(k.u.unit_id),
+          dim: (lit && !lit.has(k.i)) || sits?.has(k.i),
           lit: lit && lit.has(k.i),
           empowered: !lifted(k.key) && empowered(k),
           lifted: lifted(k.key),

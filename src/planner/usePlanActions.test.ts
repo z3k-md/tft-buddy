@@ -148,7 +148,16 @@ describe('usePlanActions', () => {
     expect(taken).not.toBeNull();
     expect(actions.takeSnapshot()).toBeNull();
     const state = planner.state.value!;
-    board.resolve({ state, added: 1, unread: 0, extra: 0, round: null, changing: true, held: [] });
+    board.resolve({
+      state,
+      added: 1,
+      unread: 0,
+      extra: 0,
+      round: null,
+      changing: true,
+      emblems_read: true,
+      held: [],
+    });
     await taken;
     expect(said).toEqual([['Copied 1 unit · board was still changing', 'info']]);
     expect(actions.takeSnapshot()).not.toBeNull();

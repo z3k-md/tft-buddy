@@ -461,6 +461,8 @@ export interface SnapshotOutcome {
   round: string | null;
   /** The board was still changing when it was copied. */
   changing: boolean;
+  /** The emblems on the board could be told: the plan has them. */
+  emblems_read: boolean;
   /** Every champion the player has, on the board or the bench, by id. */
   held: HeldChampion[];
 }

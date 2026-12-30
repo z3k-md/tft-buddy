@@ -61,7 +61,7 @@ One box searches for everything, and four tabs under it show what's known of it:
 - The open plans are tabs over the board. `＋` or `Ctrl+T` opens an empty one, and the button beside it a copy of the one that's up. `Ctrl+Tab` goes to the next.
 - `×` closes a tab. A saved plan stays under Comps; one that isn't is gone, so its `×` asks for a second click.
 - Each tab keeps its own undo.
-- **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
+- **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
 - `Ctrl+Shift+S` saves a copy.
 - Naming a plan saves it: the star on its tab, or a double-click on its name. The others last until the match is over.
 - Each match starts on one empty board, the other tabs closed. A comp built in the queue is kept for it.
@@ -72,13 +72,14 @@ One box searches for everything, and four tabs under it show what's known of it:
 
 Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button under the board counts the board's, and pressing it lists the shortest routes to 9: whom to buy, who comes off the bench, who sits out for the round, and the traits that brings.
 
-- They start from the board that's up, and the bench of the last Snapshot. The game isn't read again until the next one.
+- They start from the board that's up, its emblems, and the bench of the last Snapshot. The game isn't read again until the next one.
+- Champions on the board you didn't have at that Snapshot are listed as **Not owned**. They aren't among a route's buys.
 - Fewest buys come first, then fewest champions sitting out, then the ones a level 8 shop offers soonest. Up to three share the fewest buys. Past four buys there's no short route.
 - Champions joined by "or" fill the same place: buy either.
-- Point at a route to see it on the board. Click a champion who'd sit out to keep them on.
-- **Team** adds the slots an augment or item gives you.
+- Point at a route to see it on the board. Click a champion who'd sit out to keep them on, such as one who wears an emblem: the planner doesn't know who does.
+- **Team** adds the slots an augment or item gives you. A Snapshot of a bigger team sets it.
 - **Hold** opens the route in a tab of its own and highlights both it and the board you came from.
-- Champions who have to be unlocked themselves are never among the buys. Collab counts once its group is known.
+- Champions who have to be unlocked themselves are never among the buys. Collab counts once its group is known, and a line says when it isn't.
 
 ## Highlights
 
