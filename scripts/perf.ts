@@ -1,18 +1,22 @@
-// Sums up a performance log (src-tauri/src/perf.rs; what its lines hold: crates/perf/src/lib.rs):
-// where the CPU time went, by thread, by timed step and by what was on screen.
+// Sums up performance logs (src-tauri/src/perf.rs; what their lines hold: crates/perf/src/lib.rs):
+// how long after a frame of the game things happen, what each decision costs, and where the CPU
+// time went, by thread, by timed step and by what was on screen.
 //
-//   bun scripts/perf.ts [log] [--scene fight] [--against older-log] [--top 40]
+//   bun scripts/perf.ts [log or commit…] [--all] [--by match|commit|log|scene] [--scene fight]
+//                       [--against log-or-commit] [--top 40] [--json]
 //
-// `log` is a path, default the newest in `perf` in data-dir.ts's folder. `--scene` counts only
-// the windows with that scene ("off" for the lobby); `--against` puts another log's cost beside each
-// step's.
+// It takes paths of logs, and commits, each for every log of that build; by default the newest log
+// in `perf` in data-dir.ts's folder. `--all` takes every log there. Several are added up as one.
+// `--by` gives a row of the main numbers for each match, commit, log or scene. `--scene` counts only the
+// windows with that scene ("off" for the lobby); `--against` puts another's numbers beside these.
+// `--json` prints it all for other tools: the report, or with `--by` a list of them.
 //
 // CPU is in percent of one core: 100 is a core kept busy. A step's own cost leaves out the steps
-// inside it, so the own costs add up without counting anything twice. Percentiles are the calls'
-// average of each window's.
+// inside it, so the own costs add up without counting anything twice. Percentiles are of every call,
+// to within 7%. Logs from before 2026-12-30 have none.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 import { DATA_DIR } from './data-dir';
 import { parseJsonl } from './jsonl';
@@ -36,9 +40,9 @@ interface Sum {
   self_ms: number;
   cpu_ms?: number;
   self_cpu_ms?: number;
-  p50_ms: number;
-  p95_ms: number;
   max_ms: number;
+  /** Its histogram: slot, count, slot, count… */
+  h?: number[];
 }
 interface Slow {
   k: 'slow';
@@ -67,8 +71,256 @@ interface Cpu {
   threads: Record<string, number>;
   memory_mb: Record<string, number>;
 }
+/** The reader started over. */
+interface Epoch {
+  k: 'epoch';
+  t: number;
+  /** For a new match, which began up to `late_s` before this. */
+  new_match?: boolean;
+  late_s?: number;
+}
 type Session = { k: 'session' } & Record<string, unknown>;
-export type Line = Session | Window | Sum | Slow | Count | Cpu;
+/** The settings that costs hang on, changed while the log was open. */
+type Changed = { k: 'changed'; t: number } & Record<string, unknown>;
+export type Line = Session | Changed | Window | Sum | Slow | Count | Cpu | Epoch;
+
+export const parse = parseJsonl<Line>;
+
+const named = (name: string, tag?: string) => (tag ? `${name}:${tag}` : name);
+
+// ---------------------------------------------------------------------------------------------
+// Adding logs up
+
+/** Where a histogram's slot starts, ms (crates/perf/src/spread.rs). */
+export function slotStart(slot: number): number {
+  const us = slot < 8 ? slot : (8 + (slot % 8)) * 2 ** (Math.floor(slot / 8) - 1);
+  return us / 1000;
+}
+const slotMiddle = (slot: number) => (slotStart(slot) + slotStart(slot + 1)) / 2;
+
+/** Everything one step did. */
+interface Calls {
+  n: number;
+  wall: number;
+  /** Null when only the clock was read. */
+  cpu: number | null;
+  self: number;
+  max: number;
+  slots: Map<number, number>;
+}
+
+/** The time below which `share` of the calls took; null when their log had no histogram. */
+function percentile(c: Calls | undefined, share: number): number | null {
+  if (!c?.slots.size) return null;
+  const slots = [...c.slots].sort((a, b) => a[0] - b[0]);
+  let left = share * slots.reduce((a, [, n]) => a + n, 0);
+  for (const [slot, n] of slots) {
+    left -= n;
+    if (left <= 0) return Math.min(slotMiddle(slot), c.max);
+  }
+  return c.max;
+}
+
+/** The share of calls that took less than `ms`, percent. */
+function within(c: Calls | undefined, ms: number): number | null {
+  if (!c?.slots.size) return null;
+  let [all, under] = [0, 0];
+  for (const [slot, n] of c.slots) {
+    all += n;
+    if (slotMiddle(slot) < ms) under += n;
+  }
+  return (under / all) * 100;
+}
+
+/** How long something that comes at any time waits for the end of the gap it falls in, on average:
+ * it falls in a long one more often. */
+function untilNext(gaps: Calls | undefined): number | null {
+  if (!gaps?.slots.size) return null;
+  let [all, squares] = [0, 0];
+  for (const [slot, n] of gaps.slots) {
+    all += n * slotMiddle(slot);
+    squares += n * slotMiddle(slot) ** 2;
+  }
+  return squares / (2 * all);
+}
+
+/** Percentages by name, each times the seconds it held. */
+type Shares = Map<string, number>;
+const add = <K>(to: Map<K, number>, key: K, n: number) => to.set(key, (to.get(key) ?? 0) + n);
+
+/** What some windows of some logs held, added up. */
+export interface Tally {
+  sessions: Session[];
+  /** Of the logs' settings, those changed while they were open. */
+  changed: Set<string>;
+  s: number;
+  /** Seconds, sampled seconds and core seconds by scene. */
+  scenes: Map<string, { s: number; sampled: number; core: number }>;
+  /** By the step they ran in and their name. */
+  steps: Map<string, Calls>;
+  counts: Map<string, number>;
+  sampled: number;
+  processes: Shares;
+  threads: Shares;
+  memory: Shares;
+  /** What the logger's own spans took, ms: each costs the log's `span_ns`. */
+  spans: number;
+  slow: Slow[];
+}
+
+const empty = (): Tally => ({
+  sessions: [],
+  changed: new Set(),
+  s: 0,
+  scenes: new Map(),
+  steps: new Map(),
+  counts: new Map(),
+  sampled: 0,
+  processes: new Map(),
+  threads: new Map(),
+  memory: new Map(),
+  spans: 0,
+  slow: [],
+});
+
+/** Kept of the slowest calls. */
+const SLOWEST = 20;
+const slowest = (all: Slow[]) => all.sort((a, b) => b.wall_ms - a.wall_ms).slice(0, SLOWEST);
+
+function addCalls(to: Map<string, Calls>, key: string, c: Calls) {
+  const sum = to.get(key);
+  if (!sum) {
+    to.set(key, { ...c, slots: new Map(c.slots) });
+    return;
+  }
+  sum.n += c.n;
+  sum.wall += c.wall;
+  sum.cpu = c.cpu === null ? sum.cpu : (sum.cpu ?? 0) + c.cpu;
+  sum.self += c.self;
+  sum.max = Math.max(sum.max, c.max);
+  for (const [slot, n] of c.slots) add(sum.slots, slot, n);
+}
+
+function merge(all: Tally[]): Tally {
+  const out = empty();
+  for (const t of all) {
+    out.sessions.push(...t.sessions);
+    t.changed.forEach((c) => out.changed.add(c));
+    out.s += t.s;
+    out.sampled += t.sampled;
+    out.spans += t.spans;
+    for (const [scene, from] of t.scenes) {
+      const to = out.scenes.get(scene) ?? { s: 0, sampled: 0, core: 0 };
+      out.scenes.set(scene, {
+        s: to.s + from.s,
+        sampled: to.sampled + from.sampled,
+        core: to.core + from.core,
+      });
+    }
+    for (const [key, c] of t.steps) addCalls(out.steps, key, c);
+    for (const of of ['counts', 'processes', 'threads', 'memory'] as const)
+      for (const [name, n] of t[of]) add(out[of], name, n);
+    out.slow = slowest([...out.slow, ...t.slow]);
+  }
+  return out;
+}
+
+const sceneOf = (w: Window) => w.scene ?? 'unknown';
+
+/** Adds up one log's windows, those of `scene` if it's given, in a tally for each of its matches: a
+ * log lasts as long as the game's window, which TFT keeps from one match to the next. */
+export function matches(lines: Line[], scene?: string): Tally[] {
+  const session = lines.find((l): l is Session => l.k === 'session');
+  const starts = lines
+    .filter((l): l is Epoch => l.k === 'epoch' && !!l.new_match)
+    .map((l) => l.t - (l.late_s ?? 0));
+  const windows = lines.filter((l): l is Window => l.k === 'window');
+  const tallies = new Map<number, Tally>();
+  const tallyOf = (w: Window): Tally | undefined => {
+    if (scene && sceneOf(w) !== scene) return;
+    const match = starts.filter((t) => t <= w.t - w.s / 2).length;
+    let tally = tallies.get(match);
+    if (!tally) tallies.set(match, (tally = empty()));
+    return tally;
+  };
+  // A window's sums and counts carry its end; samples and slow calls fall somewhere in it.
+  const ends = new Map(windows.map((w) => [w.t, w]));
+  const around = (t: number) => {
+    let [from, to] = [0, windows.length];
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if (windows[middle].t < t) from = middle + 1;
+      else to = middle;
+    }
+    return windows.at(from);
+  };
+  const spanMs = Number(session?.span_ns ?? 0) / 1e6;
+
+  for (const l of lines) {
+    if (l.k === 'window') {
+      const tally = tallyOf(l);
+      if (!tally) continue;
+      tally.s += l.s;
+      const at = tally.scenes.get(sceneOf(l)) ?? { s: 0, sampled: 0, core: 0 };
+      tally.scenes.set(sceneOf(l), { ...at, s: at.s + l.s });
+    } else if (l.k === 'sum' || l.k === 'count') {
+      const w = ends.get(l.t);
+      const tally = w && tallyOf(w);
+      if (!tally) continue;
+      if (l.k === 'count') {
+        add(tally.counts, named(l.name, l.tag), l.n);
+        continue;
+      }
+      const slots = new Map<number, number>();
+      for (let i = 0; i < (l.h?.length ?? 0); i += 2) slots.set(l.h![i], l.h![i + 1]);
+      if (l.cpu_ms !== undefined) tally.spans += l.n * spanMs;
+      addCalls(tally.steps, `${l.in ?? ''}>${named(l.span, l.tag)}`, {
+        n: l.n,
+        wall: l.wall_ms,
+        cpu: l.cpu_ms ?? null,
+        self: l.self_cpu_ms ?? 0,
+        max: l.max_ms,
+        slots,
+      });
+    } else if (l.k === 'cpu') {
+      const w = around(l.t);
+      const tally = w && tallyOf(w);
+      if (!tally) continue;
+      tally.sampled += l.s;
+      const at = tally.scenes.get(sceneOf(w));
+      if (at) {
+        at.sampled += l.s;
+        at.core += l.core_pct * l.s;
+      } else {
+        tally.scenes.set(sceneOf(w), { s: 0, sampled: l.s, core: l.core_pct * l.s });
+      }
+      for (const [to, from] of [
+        [tally.processes, l.processes],
+        [tally.threads, l.threads],
+        [tally.memory, l.memory_mb],
+      ] as const)
+        for (const [name, v] of Object.entries(from)) add(to, name, v * l.s);
+    } else if (l.k === 'slow') {
+      const w = around(l.t);
+      const tally = w && tallyOf(w);
+      // Work, not waits and ages.
+      if (tally && (l.cpu_ms !== undefined || l.span.startsWith('ui.'))) tally.slow.push(l);
+    }
+  }
+  const changed = lines.filter((l): l is Changed => l.k === 'changed');
+  const all = [...tallies].sort((a, b) => a[0] - b[0]).map(([, tally]) => tally);
+  for (const tally of all) {
+    if (session) tally.sessions.push(session);
+    for (const { k: _, t: __, ...now } of changed)
+      for (const [name, v] of Object.entries(now))
+        if (JSON.stringify(v) !== JSON.stringify(session?.[name])) tally.changed.add(name);
+    tally.slow = slowest(tally.slow);
+  }
+  return all;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The report
 
 export interface Step {
   /** "lane.read:board", and the step it ran in. */
@@ -79,18 +331,61 @@ export interface Step {
   /** Percent of one core, without the steps inside it and with them; null when only timed. */
   own: number | null;
   all: number | null;
+  /** CPU time of one call, ms, with the steps inside it. */
+  each: number | null;
   /** Share of the time it was running, on average: over 100 runs on several threads at once. */
   busy: number;
-  p50: number;
-  p95: number;
+  p50: number | null;
+  p95: number | null;
   max: number;
 }
 
+/** A region of the screen, as the features get it. */
+export interface Region {
+  name: string;
+  /** Readings that reached the state a second, and looks that found it unchanged. */
+  read: number;
+  same: number;
+  /** Of the readings made because it looked different, how many gave the same value, percent. */
+  forNothing: number | null;
+  /** Cuts a newer one replaced before they were read, a second. */
+  overtaken: number;
+  /** From the capture of a frame to its reading in the state. */
+  toState: [number | null, number | null];
+  /** From the first frame that showed a new value to the features being told. */
+  toFeatures: [number | null, number | null];
+  /** How old it was each time the features were told: 5 times a second. */
+  age: [number | null, number | null];
+  /** Where the time from a change to the features goes, on average, ms. */
+  split: Split;
+  /** Readings not trusted at first, those a second one bore out, and how long after, ms. */
+  doubted: number;
+  seconded: number;
+  secondedMs: number | null;
+}
+
+/** Averages, as they add up where percentiles don't. */
+export interface Split {
+  /** From the change to the next look at the frame, if changes come at any time. */
+  look: number | null;
+  /** From the frame's capture to the cut in its lane: the copy, the gate and the cutting. */
+  cut: number | null;
+  /** In the lane, until it's free. */
+  lane: number | null;
+  read: number | null;
+  /** In the state, until the features next look at it. */
+  tick: number | null;
+}
+
 export interface Report {
-  session: Session | undefined;
+  sessions: Session[];
+  changed: string[];
   /** Seconds covered. */
   s: number;
   core: number;
+  /** The numbers to steer by; null for what a log hasn't got. */
+  main: Record<string, number | null>;
+  regions: Region[];
   processes: [string, number][];
   threads: [string, number][];
   memory: [string, number][];
@@ -100,99 +395,205 @@ export interface Report {
   slow: Slow[];
 }
 
-export const parse = parseJsonl<Line>;
+/** The main numbers: what each is called, and how many digits it's worth. */
+const MAIN: Record<string, [string, number]> = {
+  game_fps: ['Game frames a second (120 at most)', 0],
+  shop_fps: ['Shop reads a second', 1],
+  shop_on_time_pct: ['Shop reads done within a frame of their rate, %', 1],
+  shop_gap_p95_ms: ['Between two shop frames, p95 ms', 1],
+  shop_gap_after_look_p95_ms: ['… just after a look at the whole frame, p95 ms', 1],
+  shop_overtaken_pct: ['Shop frames a newer one replaced unread, %', 1],
+  look_p50_ms: ['A look at the whole frame, on the capture thread, p50 ms', 1],
+  look_p95_ms: ['A look at the whole frame, on the capture thread, p95 ms', 1],
+  outline_sent_p50_ms: ['Frame captured → outline sent, p50 ms', 1],
+  outline_sent_p95_ms: ['Frame captured → outline sent, p95 ms', 1],
+  outline_painted_p50_ms: ['Frame captured → outline painted, p50 ms', 1],
+  outline_painted_p95_ms: ['Frame captured → outline painted, p95 ms', 1],
+  change_to_outline_p50_ms: ['Cards start to change → outline sent, p50 ms', 0],
+  change_to_outline_p95_ms: ['Cards start to change → outline sent, p95 ms', 0],
+  roll_to_names_p50_ms: ['Roll starts → all names out, p50 ms', 0],
+  roll_to_names_p95_ms: ['Roll starts → all names out, p95 ms', 0],
+  board_age_p50_ms: ['Age of the board as features get it, p50 ms', 0],
+  board_age_p95_ms: ['Age of the board as features get it, p95 ms', 0],
+  core_pct: ['CPU, % of a core', 1],
+  shop_read_cpu_ms: ['A look at the shop, CPU ms', 3],
+  shop_names_cpu_ms: ['Reading its names, CPU ms without the OCR', 2],
+  ocr_cpu_ms: ['A piece of text through OCR, CPU ms at most', 2],
+  board_read_cpu_ms: ['A board read, CPU ms', 2],
+  unit_look_cpu_ms: ['A unit looked at by the network, CPU ms', 3],
+  unit_looks_per_s: ['Units looked at a second', 1],
+  unit_looks_reused_pct: ['Looks saved, as the unit was the same, %', 0],
+  unit_to_name_p50_ms: ['A unit comes → it has a name, p50 ms', 0],
+  unit_to_name_p95_ms: ['A unit comes → it has a name, p95 ms', 0],
+  units_named_at_once_pct: ['Units named by their first look, %', 0],
+  logger_pct: ['Logging itself, % of a core', 2],
+};
 
-const named = (name: string, tag?: string) => (tag ? `${name}:${tag}` : name);
+export function report(t: Tally): Report {
+  // Milliseconds of `s` seconds, as a percent.
+  const percent = (ms: number) => ms / (t.s * 10);
+  const averages = (of: Shares, over: number) =>
+    [...of]
+      .map(([name, v]): [string, number] => [name, v / (over || 1)])
+      .sort((a, b) => b[1] - a[1]);
+  /** A step wherever it ran. */
+  const anywhere = (...names: string[]): Calls | undefined => {
+    const one = new Map<string, Calls>();
+    for (const [key, c] of t.steps) {
+      const [parent, name] = split(key);
+      // Named both, one inside the other would count twice.
+      if (names.includes(name) && !names.includes(parent)) addCalls(one, '', c);
+    }
+    return one.get('');
+  };
+  const spread = (...names: string[]): [number | null, number | null] => {
+    const c = anywhere(...names);
+    return [percentile(c, 0.5), percentile(c, 0.95)];
+  };
+  const each = (...names: string[]) => {
+    const c = anywhere(...names);
+    return c && c.cpu !== null ? c.cpu / c.n : null;
+  };
+  const mean = (name: string) => {
+    const c = anywhere(name);
+    return c ? c.wall / c.n : null;
+  };
+  const share = (n: number, of: number) => (of ? (n / of) * 100 : null);
+  const perS = (n: number | undefined) => (n === undefined ? null : n / t.s);
+  const count = (name: string) => t.counts.get(name) ?? 0;
 
-/** Averages of samples' values by name, each sample weighed by its length; the largest first. */
-function averages(samples: Cpu[], of: (c: Cpu) => Record<string, number>): [string, number][] {
-  const s = samples.reduce((a, c) => a + c.s, 0);
-  const sums = new Map<string, number>();
-  for (const c of samples)
-    for (const [name, v] of Object.entries(of(c))) sums.set(name, (sums.get(name) ?? 0) + v * c.s);
-  return [...sums].map(([name, v]): [string, number] => [name, v / s]).sort((a, b) => b[1] - a[1]);
-}
-
-export function summarize(lines: Line[], scene?: string): Report {
-  const of = <K extends Line['k']>(k: K) =>
-    lines.filter((l): l is Extract<Line, { k: K }> => l.k === k);
-  const sceneOf = (w: Window) => w.scene ?? 'unknown';
-  const all = of('window');
-  const windows = all.filter((w) => !scene || sceneOf(w) === scene);
-  const s = windows.reduce((a, w) => a + w.s, 0);
-  // A window's sums and counts carry its end; samples and slow calls fall somewhere in it.
-  const ends = new Set(windows.map((w) => w.t));
-  const around = (t: number) => all.find((w) => t <= w.t && t > w.t - w.s);
-  const inside = (t: number) => {
-    const w = around(t);
-    return w ? ends.has(w.t) : !scene;
+  const core = [...t.scenes.values()].reduce((a, s) => a + s.core, 0) / (t.sampled || 1);
+  const [sent, painted, change, roll, board, look, toName] = [
+    spread('marks.capture_to_sent:shown'),
+    spread('ui.paint:overlay shown painted'),
+    spread('marks.change_to_shown'),
+    spread('shop.change_to_names:roll'),
+    spread('state.age:board'),
+    spread('capture.look'),
+    spread('unit.to_name:looks', 'unit.to_name:shop', 'unit.to_name:list'),
+  ];
+  const named = [...t.counts].filter(([name]) => name.startsWith('unit.looks_to_name:'));
+  const [overtaken, shopReads] = [count('shop.overtaken'), anywhere('shop')?.n ?? 0];
+  const looks = anywhere('sight.look')?.n ?? 0;
+  const looked = looks + count('sight.same');
+  const texts = anywhere('ocr')?.n;
+  const rates = new Set(t.sessions.map((s) => Number(s.shop_fps)));
+  const rate = rates.size === 1 && !t.changed.has('shop_fps') ? [...rates][0] : NaN;
+  const own = [...t.steps].filter(([key]) => split(key)[1].startsWith('perf.'));
+  const main: Report['main'] = {
+    game_fps: perS(t.counts.get('capture.callback:shop')),
+    shop_fps: perS(anywhere('shop')?.n),
+    shop_on_time_pct: rate ? within(anywhere('shop'), 1000 / rate) : null,
+    shop_gap_p95_ms: spread('capture.gap:alone', 'capture.gap:after a look')[1],
+    shop_gap_after_look_p95_ms: spread('capture.gap:after a look')[1],
+    shop_overtaken_pct: share(overtaken, overtaken + shopReads),
+    look_p50_ms: look[0],
+    look_p95_ms: look[1],
+    outline_sent_p50_ms: sent[0],
+    outline_sent_p95_ms: sent[1],
+    outline_painted_p50_ms: painted[0],
+    outline_painted_p95_ms: painted[1],
+    change_to_outline_p50_ms: change[0],
+    change_to_outline_p95_ms: change[1],
+    roll_to_names_p50_ms: roll[0],
+    roll_to_names_p95_ms: roll[1],
+    board_age_p50_ms: board[0],
+    board_age_p95_ms: board[1],
+    core_pct: t.sampled ? core : null,
+    shop_read_cpu_ms: each('shop.read'),
+    shop_names_cpu_ms: each('shop.names', 'shop.check'),
+    // The engine runs on the system's pool, whose threads have no name; so does a little else.
+    ocr_cpu_ms:
+      texts && t.sampled && t.threads.has('unnamed')
+        ? ((t.threads.get('unnamed') ?? 0) / t.sampled) * 10 * (t.s / texts)
+        : null,
+    board_read_cpu_ms: each('lane.read:board'),
+    unit_look_cpu_ms: each('sight.look'),
+    unit_looks_per_s: looks ? looks / t.s : null,
+    unit_looks_reused_pct: looks ? (count('sight.same') / looked) * 100 : null,
+    unit_to_name_p50_ms: toName[0],
+    unit_to_name_p95_ms: toName[1],
+    units_named_at_once_pct: share(
+      count('unit.looks_to_name:1'),
+      named.reduce((a, [, n]) => a + n, 0)
+    ),
+    logger_pct: t.spans ? percent(t.spans + own.reduce((a, [, c]) => a + c.self, 0)) : null,
   };
 
-  const steps = new Map<string, Step & { cpu: number; self: number; timed: boolean }>();
-  for (const l of of('sum').filter((l) => ends.has(l.t))) {
-    const [name, parent] = [named(l.span, l.tag), l.in ?? ''];
-    const key = `${parent}>${name}`;
-    let step = steps.get(key);
-    if (!step) {
-      const zero = { n: 0, perS: 0, own: null, all: null, busy: 0, p50: 0, p95: 0, max: 0 };
-      steps.set(key, (step = { name, in: parent, ...zero, cpu: 0, self: 0, timed: false }));
-    }
-    step.n += l.n;
-    step.busy += l.wall_ms;
-    step.p50 += l.p50_ms * l.n;
-    step.p95 += l.p95_ms * l.n;
-    step.max = Math.max(step.max, l.max_ms);
-    step.timed ||= l.cpu_ms !== undefined;
-    step.cpu += l.cpu_ms ?? 0;
-    step.self += l.self_cpu_ms ?? 0;
-  }
-  // Milliseconds of `s` seconds, as a percent.
-  const percent = (ms: number) => ms / (s * 10);
-  const counts = new Map<string, number>();
-  for (const l of of('count').filter((l) => ends.has(l.t)))
-    counts.set(named(l.name, l.tag), (counts.get(named(l.name, l.tag)) ?? 0) + l.n);
-
-  const samples = of('cpu').filter((c) => inside(c.t));
-  const mean = (cs: Cpu[]) =>
-    cs.reduce((a, c) => a + c.core_pct * c.s, 0) / (cs.reduce((a, c) => a + c.s, 0) || 1);
+  const regions = [...t.steps.keys()]
+    .map((key) => split(key)[1])
+    .filter((name) => name.startsWith('state.read:'))
+    .map((name) => name.slice('state.read:'.length));
   return {
-    session: of('session')[0],
-    s,
-    core: mean(samples),
-    processes: averages(samples, (c) => c.processes),
-    threads: averages(samples, (c) => c.threads),
-    memory: averages(samples, (c) => c.memory_mb),
-    scenes: [...new Set(windows.map(sceneOf))]
+    sessions: t.sessions,
+    changed: [...t.changed],
+    s: t.s,
+    core,
+    main,
+    regions: [...new Set(regions)]
       .map((name) => ({
-        scene: name,
-        s: windows.filter((w) => sceneOf(w) === name).reduce((a, w) => a + w.s, 0),
-        core: mean(
-          samples.filter((c) => {
-            const w = around(c.t);
-            return w && sceneOf(w) === name;
-          })
-        ),
+        name,
+        read: (anywhere(`state.read:${name}`)?.n ?? 0) / t.s,
+        same: count(`lane.unchanged:${name}`) / t.s,
+        forNothing: share(count(`lane.moved_for_nothing:${name}`), count(`lane.moved:${name}`)),
+        overtaken: count(`lane.overtaken:${name}`) / t.s,
+        toState: spread(`state.read:${name}`),
+        toFeatures: spread(`state.told:${name}`),
+        age: spread(`state.age:${name}`),
+        split: {
+          // The shop is read by its own thread, from its own frames.
+          look: name === 'shop' ? null : untilNext(anywhere('capture.look_gap')),
+          cut: mean(`lane.given:${name}`),
+          lane: mean(`lane.wait:${name}`),
+          read: mean(`lane.read:${name}`),
+          tick: mean(`state.waited:${name}`),
+        },
+        doubted: count(`state.doubted:${name}`),
+        seconded: anywhere(`state.seconded:${name}`)?.n ?? 0,
+        secondedMs: mean(`state.seconded:${name}`),
       }))
+      .sort((a, b) => b.read + b.same - a.read - a.same),
+    processes: averages(t.processes, t.sampled),
+    threads: averages(t.threads, t.sampled),
+    memory: averages(t.memory, t.sampled),
+    scenes: [...t.scenes]
+      .map(([scene, at]) => ({ scene, s: at.s, core: at.core / (at.sampled || 1) }))
       .sort((a, b) => b.s - a.s),
-    steps: [...steps.values()]
-      .map(({ cpu, self, timed, ...step }) => ({
-        ...step,
-        perS: step.n / s,
-        own: timed ? percent(self) : null,
-        all: timed ? percent(cpu) : null,
-        busy: percent(step.busy),
-        p50: step.p50 / step.n,
-        p95: step.p95 / step.n,
+    steps: [...t.steps]
+      .map(([key, c]) => ({
+        name: split(key)[1],
+        in: split(key)[0],
+        n: c.n,
+        perS: c.n / t.s,
+        own: c.cpu === null ? null : percent(c.self),
+        all: c.cpu === null ? null : percent(c.cpu),
+        each: c.cpu === null ? null : c.cpu / c.n,
+        busy: percent(c.wall),
+        p50: percentile(c, 0.5),
+        p95: percentile(c, 0.95),
+        max: c.max,
       }))
       .sort((a, b) => (b.own ?? -1) - (a.own ?? -1) || b.busy - a.busy),
-    counts: [...counts]
-      .map(([name, n]) => ({ name, n, perS: n / s }))
+    counts: [...t.counts]
+      .map(([name, n]) => ({ name, n, perS: n / t.s }))
       .sort((a, b) => a.name.localeCompare(b.name)),
-    slow: of('slow')
-      .filter((l) => inside(l.t))
-      .sort((a, b) => b.wall_ms - a.wall_ms),
+    slow: t.slow,
   };
 }
+
+/** A step's parent and its own name, from its key. */
+function split(key: string): [string, string] {
+  const at = key.indexOf('>');
+  return [key.slice(0, at), key.slice(at + 1)];
+}
+
+/** One log's report. */
+export const summarize = (lines: Line[], scene?: string) => report(merge(matches(lines, scene)));
+
+// ---------------------------------------------------------------------------------------------
+// On the terminal
+
+const f = (v: number | null | undefined, digits = 2) => (v == null ? '-' : v.toFixed(digits));
 
 /** Columns lined up, the first on the left and the rest on the right. */
 export function table(head: string[], rows: string[][]): string {
@@ -203,21 +604,74 @@ export function table(head: string[], rows: string[][]): string {
     .join('\n');
 }
 
+/** What the logs' first lines say, each value once. */
+function about(r: Report): string {
+  const values = new Map<string, Set<string>>();
+  for (const { k: _, ...session } of r.sessions)
+    for (const [name, v] of Object.entries(session)) {
+      const all = values.get(name) ?? new Set();
+      values.set(name, all.add(Array.isArray(v) ? v.join('x') : String(v)));
+    }
+  return [...values]
+    .map(([name, all]) => {
+      const some =
+        [...all].slice(0, 5).join(', ') + (all.size > 5 ? ` and ${all.size - 5} more` : '');
+      return `${name} ${some}${r.changed.includes(name) ? ' (changed since)' : ''}`;
+    })
+    .join(' · ');
+}
+
 export function render(r: Report, top: number, against?: Report): string {
-  const f = (v: number | null, digits = 2) => (v === null ? '-' : v.toFixed(digits));
-  const out: string[] = [];
+  const out: string[] = [about(r)];
   const section = (title: string, head: string[], rows: string[][]) => {
     if (rows.length) out.push(`\n${title}\n${table(head, rows)}`);
   };
-  const { k: _, ...about } = r.session ?? { k: 'session' };
-  out.push(
-    Object.entries(about)
-      .map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('x') : v}`)
-      .join(' · ')
-  );
   out.push(
     `${(r.s / 60).toFixed(1)} min; ${f(r.core, 1)}% of one core on average` +
       (against ? ` (was ${f(against.core, 1)}%)` : '')
+  );
+  section(
+    'The main numbers',
+    ['', 'now', ...(against ? ['was'] : [])],
+    Object.entries(MAIN)
+      .filter(([name]) => r.main[name] != null || against?.main[name] != null)
+      .map(([name, [title, digits]]) => [
+        title,
+        f(r.main[name], digits),
+        ...(against ? [f(against.main[name], digits)] : []),
+      ])
+  );
+  const pair = (of: [number | null, number | null]) => [f(of[0], 0), f(of[1], 0)];
+  section(
+    'Parts of the screen, ms at p50 and p95: capture → state, change → features, and age as features get it',
+    ['part', 'read/s', 'same/s', 'late/s', 'in vain %'].concat(
+      ['state', 'p95', 'told', 'p95', 'age', 'p95'] //
+    ),
+    r.regions.map((p) => [
+      p.name,
+      f(p.read, 1),
+      f(p.same, 1),
+      f(p.overtaken, 1),
+      f(p.forNothing, 0),
+      ...pair(p.toState),
+      ...pair(p.toFeatures),
+      ...pair(p.age),
+    ])
+  );
+  section(
+    'Where the time from a change to the features goes, ms on average; and readings doubted at first',
+    ['part', 'next look', 'copy, cut', 'in lane', 'read', 'tick', 'in all'].concat(
+      ['doubted', 'borne out', 'after ms'] //
+    ),
+    r.regions
+      .filter((p) => p.split.read !== null)
+      .map((p) => {
+        const parts = [p.split.look, p.split.cut, p.split.lane, p.split.read, p.split.tick];
+        const all = parts.reduce<number>((a, ms) => a + (ms ?? 0), 0);
+        return [p.name, ...[...parts, all].map((ms) => f(ms, 0))].concat(
+          [String(p.doubted), String(p.seconded), f(p.secondedMs, 0)] //
+        );
+      })
   );
   section(
     'By scene',
@@ -242,21 +696,22 @@ export function render(r: Report, top: number, against?: Report): string {
   section(
     `Steps by their own CPU (${f(explained, 1)}% of a core in all; OCR's engine runs on unnamed threads)`,
     ['step', 'in', 'calls/s', 'own %', ...(against ? ['was %'] : []), 'all %'].concat(
+      'CPU ms',
       'p50 ms',
       'p95 ms',
       'max ms'
     ),
     cost.slice(0, top).map((s) => {
-      const was = before.get(`${s.in}>${s.name}`)?.own ?? null;
+      const was = before.get(`${s.in}>${s.name}`)?.own;
       const row = [s.name, s.in, f(s.perS, 1), f(s.own), ...(against ? [f(was)] : []), f(s.all)];
-      return row.concat(f(s.p50), f(s.p95), f(s.max, 1));
+      return row.concat(f(s.each, 3), f(s.p50), f(s.p95), f(s.max, 1));
     })
   );
   section(
     'Waits, and what the windows timed (clock time only)',
     ['step', 'calls/s', 'busy %', 'p50 ms', 'p95 ms', 'max ms'],
     r.steps
-      .filter((s) => s.own === null)
+      .filter((s) => s.own === null && !s.name.startsWith('state.'))
       .slice(0, top)
       .map((s) => [s.name, f(s.perS, 1), f(s.busy), f(s.p50), f(s.p95), f(s.max, 1)])
   );
@@ -268,47 +723,159 @@ export function render(r: Report, top: number, against?: Report): string {
   section(
     'Slowest calls',
     ['step', 'in', 'at s', 'ms', 'CPU ms', 'pixels', 'thread'],
-    r.slow
-      .slice(0, 20)
-      .map((s) => [
-        named(s.span, s.tag),
-        s.in ?? '',
-        f(s.t, 1),
-        f(s.wall_ms, 1),
-        f(s.cpu_ms ?? null, 1),
-        s.px?.join('x') ?? '',
-        s.thread,
-      ])
+    r.slow.map((s) => [
+      named(s.span, s.tag),
+      s.in ?? '',
+      f(s.t, 1),
+      f(s.wall_ms, 1),
+      f(s.cpu_ms, 1),
+      s.px?.join('x') ?? '',
+      s.thread,
+    ])
   );
   return out.join('\n');
 }
 
-if (import.meta.main) {
+/** The main numbers that `--by` has a column for. */
+const COLUMNS: Record<string, string> = {
+  game_fps: 'game fps',
+  shop_fps: 'shop/s',
+  shop_on_time_pct: 'on time %',
+  outline_sent_p95_ms: 'sent p95',
+  outline_painted_p95_ms: 'painted p95',
+  change_to_outline_p95_ms: 'change p95',
+  roll_to_names_p95_ms: 'roll p95',
+  board_age_p95_ms: 'board age p95',
+  shop_read_cpu_ms: 'shop CPU ms',
+  board_read_cpu_ms: 'board CPU ms',
+  core_pct: 'core %',
+};
+
+/** How often each part of the screen is read, of how often it's looked at, a second. */
+export function reads(by: string, groups: [string, Report][]): string {
+  const parts = [...new Set(groups.flatMap(([, r]) => r.regions.map((p) => p.name)))];
+  return table(
+    [by, ...parts],
+    groups.map(([name, r]) => [
+      name,
+      ...parts.map((part) => {
+        const p = r.regions.find((p) => p.name === part);
+        return p ? `${f(p.read, 1)}/${f(p.read + p.same, 1)}` : '-';
+      }),
+    ])
+  );
+}
+
+/** A row for each of `groups`, oldest first. */
+export function trend(by: string, groups: [string, Report][]): string {
+  const columns = Object.entries(COLUMNS);
+  const digits = (name: string) => MAIN[name][1];
+  return table(
+    [by, 'min', ...columns.map(([, head]) => head)],
+    groups.map(([name, r]) => [
+      name,
+      f(r.s / 60, 0),
+      ...columns.map(([column]) => f(r.main[column], digits(column))),
+    ])
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+
+const BY = ['match', 'commit', 'log', 'scene'];
+
+/** A log's first line, which says what ran: the rest is megabytes. */
+function firstLine(path: string): string {
+  const file = openSync(path, 'r');
+  const start = Buffer.alloc(4096);
+  const n = readSync(file, start);
+  closeSync(file);
+  return start.toString('utf8', 0, n).split('\n', 1)[0];
+}
+
+function main() {
   const args = process.argv.slice(2);
   const option = (name: string) => {
     const at = args.indexOf(`--${name}`);
     return at < 0 ? undefined : args.splice(at, 2)[1];
   };
-  const [scene, against, top] = [option('scene'), option('against'), option('top')];
-  const dir = join(DATA_DIR, 'perf');
-  const newest = () => {
-    const logs = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.jsonl')) : [];
-    const last = logs.sort().at(-1);
-    return last && join(dir, last);
+  const flag = (name: string) => {
+    const at = args.indexOf(`--${name}`);
+    return at >= 0 && !!args.splice(at, 1);
   };
-  const file = args[0] ?? newest();
-  if (!file || !existsSync(file)) {
-    console.error(
-      `No log at ${file ?? dir}: turn on Enable performance logging in Settings and play a game.`
-    );
+  const fail = (why: string): never => {
+    console.error(why);
     process.exit(1);
+  };
+  const [scene, against, top, by] = ['scene', 'against', 'top', 'by'].map(option);
+  const [all, json] = [flag('all'), flag('json')];
+  if (by && !BY.includes(by)) fail(`--by takes ${BY.join(', ')}`);
+
+  const dir = join(DATA_DIR, 'perf');
+  const names = existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.jsonl')) : [];
+  const logs = names.sort().map((n) => join(dir, n));
+  const load = (path: string) => parse(readFileSync(path, 'utf8'));
+  const commitOf = (lines: Line[]) => {
+    const commit = lines.find((l): l is Session => l.k === 'session')?.commit;
+    return typeof commit === 'string' ? commit : 'unknown';
+  };
+  /** The logs an argument stands for. */
+  const find = (what: string): string[] => {
+    if (existsSync(what)) return [what];
+    const built = logs.filter((path) => commitOf(parse(firstLine(path))).startsWith(what));
+    return built.length ? built : fail(`No log at ${what}, nor of a commit called that.`);
+  };
+  /** Each log's matches, one log in memory at a time. */
+  const read = (paths: string[]) =>
+    paths.flatMap((path) => {
+      const lines = load(path);
+      const found = lines.filter((l): l is Window => l.k === 'window').map(sceneOf);
+      const scenes = by === 'scene' && !scene ? [...new Set(found)] : [scene];
+      return scenes.flatMap((scene) =>
+        matches(lines, scene).map((tally, i) => ({
+          log: basename(path, '.jsonl'),
+          commit: commitOf(lines),
+          match: `${basename(path, '.jsonl')} #${i + 1}`,
+          scene: scene ?? '',
+          tally,
+        }))
+      );
+    });
+
+  const paths = all ? logs : args.length ? [...new Set(args.flatMap(find))] : logs.slice(-1);
+  if (!paths.length)
+    fail(`No log in ${dir}: turn on Enable performance logging in Settings and play a game.`);
+  const parts = read(paths);
+  if (!parts.some((p) => p.tally.s))
+    fail(`${paths.join(', ')}: no ${scene ? `"${scene}" ` : ''}windows.`);
+
+  if (by) {
+    const groups = new Map<string, Tally[]>();
+    for (const part of parts) {
+      // A lobby isn't a match, nor is what came before the reader's first look.
+      const played = [...part.tally.scenes.keys()].some((s) => s !== 'off' && s !== 'unknown');
+      if (by === 'match' && !played) continue;
+      const name = part[by as 'match' | 'commit' | 'log' | 'scene'];
+      groups.set(name, [...(groups.get(name) ?? []), part.tally]);
+    }
+    const reports = [...groups].map(([name, t]): [string, Report] => [name, report(merge(t))]);
+    if (json) console.log(JSON.stringify(reports.map(([name, r]) => ({ [by]: name, ...r }))));
+    else {
+      console.log(trend(by, reports));
+      console.log(`\nReads of looks a second\n${reads(by, reports)}`);
+    }
+    return;
   }
-  const load = (path: string) => summarize(parse(readFileSync(path, 'utf8')), scene);
-  const report = load(file);
-  if (!report.s) {
-    console.error(`${file} has no ${scene ? `"${scene}" ` : ''}windows.`);
-    process.exit(1);
+  const now = report(merge(parts.map((p) => p.tally)));
+  const was = against ? report(merge(read(find(against)).map((p) => p.tally))) : undefined;
+  if (json) {
+    console.log(JSON.stringify(was ? { now, was } : now));
+    return;
   }
-  console.log(file);
-  console.log(render(report, Number(top ?? 40), against ? load(against) : undefined));
+  console.log(
+    paths.length > 3 ? `${paths.length} logs, ${paths[0]} to ${paths.at(-1)}` : paths.join('\n')
+  );
+  console.log(render(now, Number(top ?? 40), was));
 }
+
+if (import.meta.main) main();
