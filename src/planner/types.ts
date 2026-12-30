@@ -58,6 +58,8 @@ export const EVENTS = {
   strip: 'planner://strip',
   /** Nothing, to the panel each time it opens: focus and select the search box. */
   opened: 'planner://opened',
+  /** Nothing, to the panel each time it closes: its page goes on behind the hidden window. */
+  closed: 'planner://closed',
   /** Nothing, to the panel when the board chord opens it: take a snapshot. */
   snapshot: 'planner://snapshot',
 } as const;

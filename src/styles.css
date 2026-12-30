@@ -208,6 +208,13 @@ h2 {
   --prism-motion: prism-turn 7s linear infinite;
 }
 
+/* The panel's window is hidden (PanelView.vue): the rims stop, or they'd go on costing a steady share
+   of a core over the game. Not paused: a roster tile's, once played by hand (UnitTile.vue), no longer
+   listens to that. */
+:root[data-closed] {
+  --prism-motion: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --prism-motion: none;

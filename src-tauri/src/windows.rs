@@ -311,6 +311,7 @@ pub fn close_panel(app: &AppHandle, refocus: bool) {
     if let Some(window) = app.get_webview_window(PANEL) {
         let _ = window.hide();
     }
+    let _ = app.emit_to(PANEL, events::CLOSED, ());
     if refocus && let Some(game) = shared(app).and_then(|s| s.window()) {
         native_window::focus(&game);
     }

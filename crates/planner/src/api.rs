@@ -41,5 +41,6 @@ pub mod events {
     pub const BOARD: &str = "planner://board";
     pub const STRIP: &str = "planner://strip";
     pub const OPENED: &str = "planner://opened";
+    pub const CLOSED: &str = "planner://closed";
     pub const SNAPSHOT: &str = "planner://snapshot";
 }

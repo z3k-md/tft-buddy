@@ -514,6 +514,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       openedListeners.add(cb);
       return () => openedListeners.delete(cb);
     },
+    async onClosed() {
+      return () => undefined;
+    },
     async onSnapshot() {
       return () => undefined;
     },

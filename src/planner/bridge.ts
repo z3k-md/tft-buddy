@@ -46,6 +46,7 @@ export interface PlannerBridge {
   close(): Promise<void>;
   onState(cb: (s: PlanState) => void): Promise<() => void>;
   onOpened(cb: () => void): Promise<() => void>;
+  onClosed(cb: () => void): Promise<() => void>;
   /** Called when the board chord opens the panel. */
   onSnapshot(cb: () => void): Promise<() => void>;
   /** The game's tooltip text for the catalog's set; null when there is none. */
@@ -103,6 +104,7 @@ export function tauriBridge(): PlannerBridge {
     close: () => invoke<void>(COMMANDS.close),
     onState: (cb) => listen<PlanState>(EVENTS.state, (e) => cb(e.payload)),
     onOpened: (cb) => listen(EVENTS.opened, () => cb()),
+    onClosed: (cb) => listen(EVENTS.closed, () => cb()),
     onSnapshot: (cb) => listen(EVENTS.snapshot, () => cb()),
     gamedata: () => invoke<GameData | null>(GAMEDATA_COMMAND),
     onGamedata: (cb) => listen(GAMEDATA_EVENT, () => cb()),

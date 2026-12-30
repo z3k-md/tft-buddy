@@ -26,6 +26,7 @@
   } from '../api';
   import { chordRecording } from '../chord';
   import { useSubscriptions } from '../lifecycle';
+  import { followClosed } from './closed';
   import { DESIGN_H } from './design';
 
   const bridge = tauriBridge();
@@ -77,8 +78,14 @@
       settingsOpen.value = false;
     }
   }
+  /** Stops what never ends by itself while the panel is closed (styles.css). */
+  function setClosed(closed: boolean) {
+    document.documentElement.toggleAttribute('data-closed', closed);
+  }
   const keep = useSubscriptions();
   onMounted(() => {
+    if (HAS_BACKEND)
+      void followClosed(bridge, keep, () => getCurrentWindow().isVisible(), setClosed);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
     // Each opening starts at the planner, even if Settings were open when it last closed.

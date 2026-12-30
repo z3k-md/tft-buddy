@@ -301,6 +301,7 @@ fn the_ui_listens_on_the_events_rust_sends() {
         ("board", events::BOARD),
         ("strip", events::STRIP),
         ("opened", events::OPENED),
+        ("closed", events::CLOSED),
         ("snapshot", events::SNAPSHOT),
     ] {
         let line = format!("{key}: '{event}'");
