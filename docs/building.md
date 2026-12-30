@@ -7,7 +7,6 @@ You need Windows 10 1903 or later and:
 - the MSVC C++ build tools
 - [rustup](https://rustup.rs) (`rust-toolchain.toml` picks the version)
 - [Bun](https://bun.sh)
-- Node 22.14 or later, which the typecheck needs
 
 ```sh
 bun install
@@ -25,7 +24,7 @@ Without TFT running, open the planner from the tray. The shop highlights need th
 
 The Mac build compiles, but nobody has run it on a Mac yet. It needs Apple silicon and macOS 14.
 
-1. Install Xcode's command line tools, rustup, Bun and Node.
+1. Install Xcode's command line tools, rustup and Bun.
 2. Run `bun install`, then `bun run dev`.
 3. Allow Screen Recording when macOS asks, then start the app again.
 
