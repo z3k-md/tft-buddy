@@ -27,6 +27,9 @@
   const named = (route: Route) =>
     route.buys.reduce((n, b) => n + 1 + b.or.length, 0) <= 2 &&
     route.bench.length + route.sits.length <= 4;
+  /** The buys only one champion will do for, and those there's a choice for. */
+  const certain = (route: Route) => route.buys.filter((b) => !b.or.length);
+  const choices = (route: Route) => route.buys.filter((b) => b.or.length);
   /** The match's Collab group isn't known, so Collab can't be counted on. */
   const lobby = computed(() => props.index.traits.some((t) => t.lobby_dependent));
   const first = (id: string) => props.index.trait(id)?.breakpoints[0] ?? 1;
@@ -65,12 +68,21 @@
         @focusout="emit('show', null)"
       >
         <span class="faces">
-          <span v-for="buy in route.buys" :key="buy.id" class="buy" :class="{ any: buy.or.length }">
-            <template v-for="(id, i) in [buy.id, ...buy.or]" :key="id">
-              <span v-if="i" class="or">or</span>
+          <span v-if="certain(route).length" class="buy">
+            <template v-for="{ id } in certain(route)" :key="id">
               <Face :id="id" :index="index" />
               <span v-if="named(route)" class="name">{{ index.nameOf(id) }}</span>
             </template>
+          </span>
+          <span v-for="buy in choices(route)" :key="buy.id" class="buy">
+            <span v-if="certain(route).length" class="word">+</span>
+            <span class="buy any">
+              <span class="word">one of</span>
+              <template v-for="id in [buy.id, ...buy.or]" :key="id">
+                <Face :id="id" :index="index" />
+                <span v-if="named(route)" class="name">{{ index.nameOf(id) }}</span>
+              </template>
+            </span>
           </span>
           <span v-if="!route.buys.length" class="none">–</span>
         </span>
@@ -163,11 +175,11 @@
   }
   .list {
     display: grid;
-    /* The bench and who sits out wrap before the traits get too narrow. */
+    /* These wrap before the traits get too narrow. */
     grid-template-columns:
-      max-content minmax(56px, max-content) minmax(56px, max-content)
+      minmax(min-content, max-content) minmax(40px, max-content) minmax(56px, max-content)
       minmax(84px, 1fr) max-content;
-    column-gap: 16px;
+    column-gap: 12px;
     row-gap: 4px;
   }
   .head {
@@ -199,9 +211,6 @@
     gap: 4px 5px;
     min-width: 0;
   }
-  .faces:first-child {
-    flex-wrap: nowrap;
-  }
   /* No tooltips here: they'd cover the row, and the board shows who's who. */
   .faces .face {
     width: 32px;
@@ -212,19 +221,20 @@
     display: flex;
     align-items: center;
     gap: 5px;
+    white-space: nowrap;
   }
   /* One buy, whichever of them the shop has. */
   .any {
-    padding: 2px 3px;
+    gap: 3px;
+    padding: 2px 3px 2px 6px;
     background: var(--line);
   }
   .name {
     margin-right: 5px;
     font-size: var(--fs-small);
     font-weight: 600;
-    white-space: nowrap;
   }
-  .or,
+  .word,
   .none {
     color: var(--muted);
     font-size: var(--fs-caption);
