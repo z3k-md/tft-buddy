@@ -7,7 +7,7 @@
 ## Features
 
 - Highlight two plans in the shop at once, each in its own color
-- Stop highlighting a champion once it's 2★
+- Turn off a champion's highlight once it's 2★
 - Search champions, items, traits, and comps in one place
 - Try any ranked comp on your board, with its items, emblems, and swaps
 - See how champions, items, traits, and comps place by final level and stars

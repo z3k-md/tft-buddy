@@ -308,8 +308,6 @@ footer a:hover {
   height: 100%;
   aspect-ratio: 16 / 9;
   transform: translateX(-50%);
-  container-type: size;
-  --u: calc(100cqw / 2560);
 }
 
 .stage img {
