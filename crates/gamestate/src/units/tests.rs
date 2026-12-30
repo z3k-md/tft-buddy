@@ -104,6 +104,22 @@ fn looks_name_a_unit_together() {
 }
 
 #[test]
+fn a_unit_is_newly_named_once() {
+    let mut u = Units::default();
+    let seen = [unit(BENCH, 1, 0, is(JINX))];
+    let mut named = Vec::new();
+    for t in (0..2_000).step_by(100) {
+        u.board(&mut board(t, &seen));
+        named.extend(u.newly_named(t).into_iter().map(|n| (t, n)));
+    }
+    let [(t, (how, took, looks))] = named[..] else {
+        panic!("{named:?}");
+    };
+    assert_eq!((how, took), ("looks", Duration::from_millis(t)));
+    assert_eq!(u64::from(looks), t / 100 + 1);
+}
+
+#[test]
 fn the_units_followed_tell_what_each_way_says() {
     let mut u = Units::default();
     names(&mut u, 0, 1_000, &[]);

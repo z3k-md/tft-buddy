@@ -44,7 +44,7 @@ use crate::pace::due;
 use crate::points::{
     Display, Points, client, client_top, display_of, frame_size, on_display, title_bar_height,
 };
-use crate::watch::Watching;
+use crate::watch::{Gaps, Watching};
 use crate::{CaptureConfig, CaptureError, CapturedFrame, GameWindow, MAC_GAME_NAMES, RawFrame};
 
 /// How often a running capture looks at the window itself: its size, and its title bar.
@@ -246,6 +246,7 @@ struct Handler {
     buffers: Buffers,
     next: Option<Instant>,
     seq: u64,
+    gaps: Gaps,
     watching: Option<Watching>,
     /// The watcher's copies: ScreenCaptureKit's pixels are blue first, and it takes them red first.
     whole: Buffers,
@@ -297,9 +298,11 @@ impl Handler {
             return Ok(());
         };
         if wanted {
+            self.gaps.handed_on(now);
             self.hand_on(&picture, captured_at)?;
         }
         if watched {
+            self.gaps.looked();
             self.show(&picture, captured_at);
         }
         Ok(())
@@ -343,6 +346,7 @@ impl Handler {
         let Some(watching) = &mut self.watching else {
             return;
         };
+        let _span = buddy_perf::span("capture.look");
         let (width, height) = (self.size.0, self.size.1.saturating_sub(self.top));
         let copy = buddy_perf::span_of("capture.copy", "whole").size((width, height));
         let image = with_rows(picture, self.size, self.top, height, |raw, pitch| {
@@ -583,6 +587,7 @@ fn start(id: CGWindowID, config: CaptureConfig) -> Result<CaptureHandle, Capture
         buffers: Buffers::new(),
         next: None,
         seq: 0,
+        gaps: Gaps::default(),
         watching,
         whole: Buffers::new(),
         size,

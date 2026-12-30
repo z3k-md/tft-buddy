@@ -12,6 +12,8 @@ use crate::{RawFrame, Watcher};
 pub(crate) struct Watching {
     watcher: Arc<dyn Watcher>,
     next: Option<Instant>,
+    /// When it was last due one.
+    last: Option<Instant>,
     /// A panic of its was reported: once is enough.
     warned: bool,
 }
@@ -21,13 +23,18 @@ impl Watching {
         Self {
             watcher,
             next: None,
+            last: None,
             warned: false,
         }
     }
 
     /// Whether to show it the frame that has come at `now`.
     pub fn due(&mut self, now: Instant) -> bool {
-        due(&mut self.next, now, self.watcher.interval())
+        let due = due(&mut self.next, now, self.watcher.interval());
+        if due && let Some(last) = self.last.replace(now) {
+            buddy_perf::took("capture.look_gap", "", now.saturating_duration_since(last));
+        }
+        due
     }
 
     pub fn show(&mut self, frame: RawFrame<'_>) {
@@ -35,6 +42,31 @@ impl Watching {
         if seen.is_err() && !std::mem::replace(&mut self.warned, true) {
             log::warn!("what watches the capture panicked on a frame");
         }
+    }
+}
+
+/// How far apart the frames handed to the consumer are, for the performance log: those after a look
+/// of the watcher's, which holds the capture up, apart from the rest.
+#[derive(Default)]
+pub(crate) struct Gaps {
+    last: Option<Instant>,
+    looked: bool,
+}
+
+impl Gaps {
+    pub fn handed_on(&mut self, now: Instant) {
+        let after = if std::mem::take(&mut self.looked) {
+            "after a look"
+        } else {
+            "alone"
+        };
+        if let Some(last) = self.last.replace(now) {
+            buddy_perf::took("capture.gap", after, now.saturating_duration_since(last));
+        }
+    }
+
+    pub fn looked(&mut self) {
+        self.looked = true;
     }
 }
 

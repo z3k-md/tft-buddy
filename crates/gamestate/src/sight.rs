@@ -174,6 +174,9 @@ pub struct Sight {
     names: Vec<String>,
 }
 
+/// The network the app ships.
+const SHIPPED: &[u8] = include_bytes!("sight.bin");
+
 static SHARED: OnceLock<Sight> = OnceLock::new();
 
 /// Looks at every unit from here on with the network in `file`, for the benchmark: one that never
@@ -185,8 +188,18 @@ pub fn use_network(file: &[u8]) -> Result<bool, String> {
 impl Sight {
     /// The network the app ships, unless [`use_network`] gave another.
     pub fn shared() -> &'static Sight {
-        SHARED
-            .get_or_init(|| Sight::parse(include_bytes!("sight.bin")).expect("sight.bin is whole"))
+        SHARED.get_or_init(|| Sight::parse(SHIPPED).expect("sight.bin is whole"))
+    }
+
+    /// Tells the network the app ships from any other: performance logs are told apart by it.
+    pub fn shipped() -> String {
+        // FNV-1a.
+        let hash = SHIPPED
+            .iter()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+                (hash ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3)
+            });
+        format!("{:08x}", hash >> 32)
     }
 
     /// How near a look toward one champion, or no one, is to each direction, for tests.
@@ -423,8 +436,11 @@ impl Glances {
             buddy_perf::count("sight.same", "");
             return g.look.clone();
         }
-        let sight = Sight::shared();
-        let look = sight.judge(&run(sight, picture));
+        let look = {
+            let _span = buddy_perf::span("sight.look");
+            let sight = Sight::shared();
+            sight.judge(&run(sight, picture))
+        };
         self.0.retain(|g| g.bar != bar);
         if look.champion().is_some() {
             self.0.push(Glance {
@@ -639,9 +655,9 @@ mod tests {
 
     #[test]
     fn a_file_cut_short_or_too_long_is_refused() {
-        let whole = include_bytes!("sight.bin");
+        let whole = SHIPPED;
         assert!(Sight::parse(&whole[..whole.len() - 2]).is_err());
-        assert!(Sight::parse(&[&whole[..], &[0, 0]].concat()).is_err());
+        assert!(Sight::parse(&[whole, &[0, 0]].concat()).is_err());
         assert!(Sight::parse(&whole[..3]).is_err());
     }
 

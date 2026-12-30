@@ -9,18 +9,20 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use buddy_gamestate::GameState;
+use buddy_gamestate::matches::Cause;
+use buddy_gamestate::{GameState, Region};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 #[cfg(windows)]
 use tauri::Manager;
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
-use crate::status::Shared;
+use crate::settings::Settings;
+use crate::status::{GameStatus, Shared};
 use crate::{threads, usage};
 
 /// Only dev builds time themselves.
@@ -28,17 +30,19 @@ pub const ENABLED: bool = crate::gamestate::DEV;
 /// To every window: `true` every window of the log, for what it timed since the last; `false`
 /// when the log closes.
 pub const EVENT: &str = "perf://beat";
-/// Logs kept.
-const KEEP: usize = 10;
+/// Logs kept: months of games, at about 15 MB an hour.
+const KEEP: usize = 300;
 /// How often the setting and the game are looked at.
 const TICK: Duration = Duration::from_secs(1);
-/// How often CPU time and memory are sampled.
-const SAMPLE_EVERY: Duration = Duration::from_secs(2);
+/// How often CPU time and memory are sampled: each takes 15 ms of CPU, most of what logging costs.
+const SAMPLE_EVERY: Duration = Duration::from_secs(5);
 /// How long the log sums calls up for, and the least before a change of round or scene ends that.
 const WINDOW: Duration = Duration::from_secs(10);
 const LEAST_WINDOW_S: f64 = 3.0;
 
 static MAIN_THREAD: AtomicU32 = AtomicU32::new(0);
+/// The commit the app was built from: the source's when it started, as dev starts what it builds.
+static COMMIT: OnceLock<Option<String>> = OnceLock::new();
 /// The epoch of the last state seen, to tell when it changes.
 static EPOCH: AtomicU64 = AtomicU64::new(u64::MAX);
 
@@ -64,9 +68,11 @@ struct Running {
     pid: u32,
     flushed: Instant,
     sampler: Sampler,
+    conditions: Value,
 }
 
 fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
+    COMMIT.get_or_init(commit);
     let mut running: Option<Running> = None;
     let mut refused = None;
     loop {
@@ -86,7 +92,8 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
             if let Some(game) = &game
                 && refused != pid
             {
-                match open(shared, dir, (game.client.width, game.client.height)) {
+                let conditions = conditions(&shared.settings(), game);
+                match open(dir, &conditions) {
                     Ok(path) => {
                         log::info!("logging performance to {}", path.display());
                         let _ = app.emit(EVENT, true);
@@ -94,6 +101,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
                             pid: game.pid,
                             flushed: Instant::now(),
                             sampler: Sampler::new(app),
+                            conditions,
                         });
                     }
                     Err(e) => {
@@ -105,6 +113,15 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
             }
         }
         let Some(r) = &mut running else { continue };
+        if let Some(game) = &game {
+            let now = conditions(&shared.settings(), game);
+            if now != r.conditions {
+                // What ran under the old ones goes before the line that says so.
+                let _ = buddy_perf::flush();
+                let _ = buddy_perf::write("changed", &now);
+                r.conditions = now;
+            }
+        }
         if r.sampler.at.elapsed() >= SAMPLE_EVERY {
             r.sampler.sample(app);
         }
@@ -119,24 +136,33 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
     }
 }
 
-fn open(shared: &Shared, dir: &Path, frame: (u32, u32)) -> std::io::Result<PathBuf> {
-    let settings = shared.settings();
-    let mut now = flexi_logger::DeferredNow::new();
-    let about = json!({
-        "started": now.format("%Y-%m-%d %H:%M:%S").to_string(),
-        "version": env!("CARGO_PKG_VERSION"),
-        "commit": commit(),
-        "profile": if cfg!(debug_assertions) { "dev" } else { "release" },
-        "frame": frame,
-        "cores": std::thread::available_parallelism().map_or(1, usize::from),
-        "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
+/// What the player can change while a log is open, and costs hang on.
+fn conditions(settings: &Settings, game: &GameStatus) -> Value {
+    json!({
+        "frame": (game.client.width, game.client.height),
         "shop_fps": settings.shop_fps,
-        "reader_fps": crate::gamestate::FPS,
-        "reader_fight_fps": crate::gamestate::FIGHT_FPS,
         "read_extras": settings.read_extras,
         "shop_marks": settings.shop_marks,
         "stats_window": settings.show_stats_window,
+    })
+}
+
+fn open(dir: &Path, conditions: &Value) -> std::io::Result<PathBuf> {
+    let mut now = flexi_logger::DeferredNow::new();
+    let mut about = json!({
+        "started": now.format("%Y-%m-%d %H:%M:%S").to_string(),
+        "version": env!("CARGO_PKG_VERSION"),
+        "commit": COMMIT.get_or_init(commit),
+        "network": buddy_gamestate::sight::Sight::shipped(),
+        "profile": if cfg!(debug_assertions) { "dev" } else { "release" },
+        "cores": std::thread::available_parallelism().map_or(1, usize::from),
+        "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
+        "reader_fps": crate::gamestate::FPS,
+        "reader_fight_fps": crate::gamestate::FIGHT_FPS,
     });
+    if let (Some(about), Some(conditions)) = (about.as_object_mut(), conditions.as_object()) {
+        about.extend(conditions.clone());
+    }
     EPOCH.store(u64::MAX, Ordering::Relaxed);
     let name = now.format("%Y-%m-%dT%H-%M-%S").to_string();
     buddy_perf::start(dir, &name, KEEP, &about)
@@ -175,10 +201,53 @@ pub fn saw(state: &GameState) {
     let _ = buddy_perf::context(now, LEAST_WINDOW_S);
     let epoch = state.epoch.generation;
     if EPOCH.swap(epoch, Ordering::Relaxed) != epoch {
+        // A new match is only told from the old a while into it.
+        let late_s = match state.epoch.cause {
+            Cause::NewMatch(m) => m.at_ms.saturating_sub(m.since_ms) as f64 / 1000.0,
+            Cause::Start | Cause::Restart => 0.0,
+        };
         let _ = buddy_perf::write(
             "epoch",
-            &json!({ "cause": format!("{:?}", state.epoch.cause) }),
+            &json!({
+                "new_match": matches!(state.epoch.cause, Cause::NewMatch(_)),
+                "late_s": late_s,
+            }),
         );
+    }
+}
+
+/// Times how long what changed on screen takes to reach the features.
+#[derive(Default)]
+pub struct News {
+    /// When each region's value last changed, as the features were last told; none while no log is
+    /// open.
+    last: HashMap<Region, u64>,
+}
+
+impl News {
+    /// The features have just been told `state`.
+    pub fn told(&mut self, state: &GameState) {
+        if !buddy_perf::on() {
+            return self.last.clear();
+        }
+        for region in Region::ALL {
+            let changed_ms = state.since(region).iter().map(|f| f.changed_ms).max();
+            if !changed_ms.is_some_and(|at| self.is_new(region, at)) {
+                continue;
+            }
+            buddy_perf::took_since("state.told", region.name(), changed_ms.unwrap_or(0));
+            // Of that, how long it lay in the state before they looked.
+            let landed = state.lanes.get(region.name()).and_then(|l| l.landed);
+            if let Some(landed) = landed {
+                buddy_perf::took("state.waited", region.name(), landed.elapsed());
+            }
+        }
+    }
+
+    /// Whether they hadn't heard of it. What was there before the log is no news.
+    fn is_new(&mut self, region: Region, changed_ms: u64) -> bool {
+        let last = self.last.insert(region, changed_ms);
+        changed_ms > 0 && last.is_some_and(|last| last != changed_ms)
     }
 }
 
@@ -383,6 +452,8 @@ pub enum UiKind {
     SlowFrame,
     Input,
     Call,
+    /// Something Rust sent, from the frame of the game it's for.
+    Paint,
 }
 
 impl UiKind {
@@ -392,6 +463,7 @@ impl UiKind {
             UiKind::SlowFrame => "ui.slow_frame",
             UiKind::Input => "ui.input",
             UiKind::Call => "ui.call",
+            UiKind::Paint => "ui.paint",
         }
     }
 }
@@ -420,6 +492,18 @@ mod tests {
         assert_eq!(since(&before, 1, 150), 50);
         assert_eq!(since(&before, 2, 40), 40, "another with an old id");
         assert_eq!(since(&before, 3, 70), 70);
+    }
+
+    #[test]
+    fn a_value_is_news_once_and_not_when_the_log_opens() {
+        let mut news = News::default();
+        let mut hears = |at| news.is_new(Region::Level, at);
+        assert!(!hears(500), "there before the log");
+        assert!(!hears(500));
+        assert!(hears(900));
+        assert!(!hears(900));
+        assert!(!hears(0), "forgotten");
+        assert!(hears(1_200));
     }
 
     #[test]

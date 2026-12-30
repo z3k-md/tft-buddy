@@ -20,6 +20,8 @@
 mod follow;
 mod naming;
 
+use std::time::Duration;
+
 use buddy_planner::{Buy, SHOP_SLOTS, ShopFrame, StarWatch, TOWER, is_dummy};
 
 use crate::layout::Px;
@@ -132,6 +134,9 @@ struct Held {
     moved: bool,
     /// When it was first missed, if it's off the board, Unix ms.
     gone_ms: Option<u64>,
+    /// How many looks have shown it, and whether its first name is in the performance log.
+    looked: u32,
+    logged: bool,
 }
 
 /// What the looks at one unit have said, the ones that couldn't name it too.
@@ -250,6 +255,7 @@ impl Held {
     }
 
     fn look(&mut self, look: &Look, t_ms: u64) {
+        self.looked += 1;
         self.sign = Some(look.sign.clone());
         self.seen.add(look, t_ms);
         self.odd = Seen::default();
@@ -307,6 +313,40 @@ impl Units {
             unit.star = unit.star.or(held.star);
         }
         self.held.iter().any(Held::unsettled) || !self.buys.is_empty()
+    }
+
+    /// Logs the units named since it was last called: how long after they came, and after how many
+    /// looks. `t_ms` is when the board that did it was captured.
+    pub(crate) fn log_names(&mut self, t_ms: u64) {
+        for (how, took, looks) in self.newly_named(t_ms) {
+            buddy_perf::took("unit.to_name", how, took);
+            let looks = match looks {
+                0 => "0",
+                1 => "1",
+                2 => "2",
+                3 => "3",
+                4..=9 => "4 to 9",
+                _ => "10 or more",
+            };
+            buddy_perf::count("unit.looks_to_name", looks);
+        }
+    }
+
+    /// Each unit once, as it has a name: what gave it, how long that took, and how many looks.
+    fn newly_named(&mut self, t_ms: u64) -> Vec<(&'static str, Duration, u32)> {
+        let mut new = Vec::new();
+        for held in self.held.iter_mut().filter(|h| !h.logged) {
+            let how = match held.name() {
+                None => continue,
+                id if id == held.pictured() => "looks",
+                id if id == held.bought.as_deref() => "shop",
+                Some(_) => "list",
+            };
+            held.logged = true;
+            let took = Duration::from_millis(t_ms.saturating_sub(held.since_ms));
+            new.push((how, took, held.looked));
+        }
+        new
     }
 
     /// The units of the last board, in no order.

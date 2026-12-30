@@ -6,11 +6,12 @@
 //! window hears of as `planner://done`.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use buddy_planner::api::events;
 use buddy_planner::{MarkHold, ShopFrame, ShopMarks, ShopMatcher, ShopNames, Wanted};
 use buddy_vision::shop::ShopRead;
+use serde::Serialize;
 use tauri::Emitter;
 
 use super::{Notify, Planner, wanted};
@@ -29,6 +30,40 @@ pub(super) struct Marks {
     matcher: ShopMatcher,
     hold: MarkHold,
     sent: Option<ShopMarks>,
+    /// When the first frame of the cards changing now was captured, for the performance log.
+    changing: Option<SystemTime>,
+}
+
+/// The marks as the overlay gets them.
+#[derive(Serialize)]
+struct Sent<'a> {
+    #[serde(flatten)]
+    marks: &'a ShopMarks,
+    /// Only while the performance log is open, and only on marks that changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    timing: Option<Timing>,
+}
+
+/// What the overlay times the painting of marks from (src/perf.ts).
+#[derive(Serialize)]
+struct Timing {
+    /// "shown" when they have a mark the last ones hadn't, or else "cleared".
+    what: &'static str,
+    /// When the frame they're for was captured, Unix ms.
+    captured_ms: f64,
+}
+
+/// Times marks that are about to be sent in answer to a frame captured at `captured_at`.
+fn timing(before: Option<&ShopMarks>, next: &ShopMarks, captured_at: SystemTime) -> Option<Timing> {
+    let before = before.map_or(&[][..], |b| &b.marks);
+    if !buddy_perf::on() || before == next.marks {
+        return None;
+    }
+    let shown = next.marks.iter().any(|m| !before.contains(m));
+    Some(Timing {
+        what: if shown { "shown" } else { "cleared" },
+        captured_ms: captured_at.duration_since(UNIX_EPOCH).ok()?.as_secs_f64() * 1000.0,
+    })
 }
 
 impl Marks {
@@ -97,30 +132,36 @@ impl Planner {
             let mut marks = lock(&self.marks);
             let next = marks.for_frame(frame, &wanted, marks_on, info.superseded, now_ms());
             if let Some(next) = next {
-                self.send_marks(&mut marks, next, Some(frame.t_ms));
+                self.send_marks(&mut marks, next, Some(info.captured_at));
+                // Still, and answered: the next change is another.
+                if !frame.slots.iter().any(|s| s.changed) {
+                    marks.changing = None;
+                }
             }
         }
         self.follow_match();
     }
 
-    fn send_marks(&self, marks: &mut Marks, next: ShopMarks, captured: Option<u64>) {
+    fn send_marks(&self, marks: &mut Marks, next: ShopMarks, captured_at: Option<SystemTime>) {
         if !marks.needs_send(&next) {
             return;
         }
         let _span = buddy_perf::span("marks.send");
+        let sent = Sent {
+            marks: &next,
+            timing: captured_at.and_then(|at| timing(marks.sent.as_ref(), &next, at)),
+        };
         let _ = self
             .app
-            .emit_to(crate::overlay::LABEL, events::MARKS, &next);
-        if let Some(at) = captured
-            && marks.sent.as_ref().is_none_or(|s| s.marks != next.marks)
-        {
-            let took = Duration::from_millis(now_ms().saturating_sub(at));
-            buddy_perf::took("marks.capture_to_sent", "", took);
-            log::debug!(
-                "shop: capture to marks sent {} ms ({} marks)",
-                now_ms().saturating_sub(at),
-                next.marks.len()
-            );
+            .emit_to(crate::overlay::LABEL, events::MARKS, &sent);
+        if let (Some(at), Some(timing)) = (captured_at, &sent.timing) {
+            let since = |at: SystemTime| at.elapsed().unwrap_or_default();
+            buddy_perf::took("marks.capture_to_sent", timing.what, since(at));
+            if timing.what == "shown"
+                && let Some(began) = marks.changing
+            {
+                buddy_perf::took("marks.change_to_shown", "", since(began));
+            }
         }
         crate::ticks::marks(&self.app, &next);
         marks.sent = (!next.marks.is_empty()).then_some(next);
@@ -130,6 +171,7 @@ impl Planner {
     pub fn clear_marks(&self) {
         let mut marks = lock(&self.marks);
         marks.hold.clear();
+        marks.changing = None;
         self.send_marks(&mut marks, ShopMarks::none(now_ms()), None);
     }
 
@@ -203,10 +245,16 @@ impl MarksFeed {
 }
 
 impl ShopSink for MarksFeed {
-    fn changed(&mut self, changed: [bool; buddy_planner::SHOP_SLOTS], t_ms: u64) {
+    fn changed(
+        &mut self,
+        changed: [bool; buddy_planner::SHOP_SLOTS],
+        t_ms: u64,
+        captured_at: SystemTime,
+    ) {
         let mut marks = lock(&self.planner.marks);
+        marks.changing.get_or_insert(captured_at);
         if let Some(next) = marks.hold.invalidate(changed, t_ms) {
-            self.planner.send_marks(&mut marks, next, Some(t_ms));
+            self.planner.send_marks(&mut marks, next, Some(captured_at));
         }
     }
 
@@ -323,6 +371,7 @@ mod tests {
         let info = |generation: u64, size: (u32, u32)| FrameInfo {
             run: crate::service::Run { generation, pid: 7 },
             t_ms: 0,
+            captured_at: UNIX_EPOCH,
             size,
             superseded: false,
         };

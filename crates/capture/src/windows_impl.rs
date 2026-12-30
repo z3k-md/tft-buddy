@@ -5,7 +5,7 @@ use std::time::{Instant, SystemTime};
 use crate::buffers::Buffers;
 use crate::pace::due;
 use crate::session::{GpuFrame, Next, Session};
-use crate::watch::{Watching, quick_to_read};
+use crate::watch::{Gaps, Watching, quick_to_read};
 use crate::{
     CaptureConfig, CaptureError, CapturedFrame, GAME_EXE, GAME_WINDOW_CLASS, GAME_WINDOW_TITLE,
     GameWindow, RawFrame, Rect,
@@ -176,6 +176,7 @@ struct Handler {
     buffers: Buffers,
     next: Option<Instant>,
     seq: u64,
+    gaps: Gaps,
     watching: Option<Watching>,
     /// Whether the watcher can look at frames where they are mapped; told by the first.
     in_place: Option<bool>,
@@ -201,10 +202,14 @@ impl Handler {
         let Some(client) = client_crop(hwnd, frame.width, frame.height) else {
             return Ok(Next::Go);
         };
-        if wanted && let Next::Stop = self.hand_on(&mut frame, client, captured_at)? {
-            return Ok(Next::Stop);
+        if wanted {
+            self.gaps.handed_on(now);
+            if let Next::Stop = self.hand_on(&mut frame, client, captured_at)? {
+                return Ok(Next::Stop);
+            }
         }
         if watched {
+            self.gaps.looked();
             self.show(&mut frame, client, captured_at)?;
         }
         Ok(Next::Go)
@@ -262,6 +267,7 @@ impl Handler {
         let Some(watching) = &mut self.watching else {
             return Ok(());
         };
+        let _span = buddy_perf::span("capture.look");
         let (width, height) = (area.2 - area.0, area.3 - area.1);
         let copy = buddy_perf::span_of("capture.copy", "whole").size((width, height));
         frame
@@ -333,6 +339,7 @@ pub fn start_capture(
         buffers: Buffers::new(),
         next: None,
         seq: 0,
+        gaps: Gaps::default(),
         watching,
         in_place: None,
         whole: Buffers::new(),

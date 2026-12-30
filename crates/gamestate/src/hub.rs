@@ -41,7 +41,7 @@ use crate::ingress::Ingress;
 use crate::matches::{Cause, Epoch, MatchWatch, NewMatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
-use crate::state::{GameState, Reading, ShopSlot};
+use crate::state::{GameState, Outcome, Reading, ShopSlot};
 
 /// How long a lane trusts a cut that hasn't changed before it reads it again.
 pub const REREAD_AFTER: Duration = Duration::from_secs(3);
@@ -130,6 +130,62 @@ impl Live {
         let at = Region::ALL.iter().position(|&r| r == region);
         let closed = at.and_then(|i| self.closed_ms[i]);
         self.state.epoch.generation == generation && closed.is_none_or(|closed| t_ms > closed)
+    }
+
+    /// Takes in a reading of a cut captured at `t_ms`, and logs what came of it. `moved` says that
+    /// the region looked unlike when it was last read. Says whether a field was left in doubt.
+    fn apply(&mut self, reading: Reading, t_ms: u64, moved: bool) -> bool {
+        if !buddy_perf::on() {
+            return self.state.apply(reading, t_ms);
+        }
+        let region = reading.region();
+        let before = self.state.since(region);
+        let doubt = self.state.apply(reading, t_ms);
+        buddy_perf::took_since("state.read", region.name(), t_ms);
+        let after = self.state.since(region);
+        let outcomes: Vec<_> = before
+            .iter()
+            .zip(&after)
+            .map(|(was, is)| is.after(was))
+            .collect();
+        for outcome in &outcomes {
+            match *outcome {
+                Outcome::Doubted => buddy_perf::count("state.doubted", region.name()),
+                Outcome::Seconded(first) => {
+                    let took = Duration::from_millis(t_ms.saturating_sub(first));
+                    buddy_perf::took("state.seconded", region.name(), took);
+                }
+                Outcome::Same | Outcome::Changed => {}
+            }
+        }
+        if outcomes
+            .iter()
+            .any(|s| matches!(s, Outcome::Changed | Outcome::Seconded(_)))
+        {
+            let lane = self.state.lanes.entry(region.name()).or_default();
+            lane.landed = Some(Instant::now());
+        }
+        if moved && !outcomes.is_empty() {
+            buddy_perf::count("lane.moved", region.name());
+            if outcomes.iter().all(|s| *s == Outcome::Same) {
+                buddy_perf::count("lane.moved_for_nothing", region.name());
+            }
+        }
+        doubt
+    }
+
+    /// The regions on screen that were seen since they came, and when each last was, Unix ms. The
+    /// passing ones are left out: they go without the gate closing them.
+    fn on_screen(&self) -> Vec<(Region, u64)> {
+        let all = Region::ALL.into_iter().zip(self.closed_ms);
+        all.filter(|(region, _)| !Region::PASSING.contains(region))
+            .filter_map(|(region, closed)| {
+                let seen_ms = self.state.lanes.get(region.name())?.seen_ms;
+                closed
+                    .is_none_or(|closed| seen_ms > closed)
+                    .then_some((region, seen_ms))
+            })
+            .collect()
     }
 }
 
@@ -300,6 +356,7 @@ impl Hub {
             generation,
             at: Instant::now(),
         };
+        buddy_perf::took_since("lane.given", region.name(), t_ms);
         if lock(&slot.inbox).cut.replace(put).is_some() {
             buddy_perf::count("lane.overtaken", region.name());
         }
@@ -324,16 +381,26 @@ impl Hub {
             lane.seen_ms = t_ms;
             lane.skipped += 1;
             live.state.still(Region::Shop, t_ms);
+            buddy_perf::count("lane.unchanged", Region::Shop.name());
             return;
         }
         lane.took(t_ms, ms);
-        let doubt = live.state.apply(
-            Reading::Shop {
-                shop: cards.clone(),
-            },
-            t_ms,
-        );
+        let last = live.shop_read.as_ref();
+        let moved = last.is_some_and(|(_, at)| at.elapsed() < REREAD_AFTER);
+        let shop = cards.clone();
+        let doubt = live.apply(Reading::Shop { shop }, t_ms, moved);
         live.shop_read = cards.filter(|_| !doubt).map(|c| (c, Instant::now()));
+    }
+
+    /// Logs how long ago each region on screen was last seen as the state has it: what whoever
+    /// takes the state now gets.
+    pub fn log_ages(&self) {
+        if !buddy_perf::on() {
+            return;
+        }
+        for (region, seen_ms) in lock(&self.shared.live).on_screen() {
+            buddy_perf::took_since("state.age", region.name(), seen_ms);
+        }
     }
 
     /// The game state as it stands.
@@ -413,9 +480,9 @@ impl Shared {
 
     /// Applies a lane's reading of a cut from epoch `generation`, if it still counts. A player list
     /// may settle a new match: the new epoch begins here, and the list is its first reading. Says
-    /// whether the reading left a field in doubt.
-    fn commit(&self, generation: u64, cut: &Cut, reading: Reading, ms: f32) -> bool {
-        let mut live = lock(&self.live);
+    /// whether the reading left a field in doubt. `moved` is for [`Live::apply`].
+    fn commit(&self, generation: u64, cut: &Cut, reading: Reading, ms: f32, moved: bool) -> bool {
+        let live = &mut *lock(&self.live);
         let t_ms = cut.meta.t_ms;
         if !live.counts(generation, cut.region(), t_ms) {
             return false;
@@ -423,9 +490,9 @@ impl Shared {
         if let Reading::Players { players } = &reading
             && let Some(m) = live.watch.observe(players.as_deref(), t_ms)
         {
-            self.new_match(&mut live, m);
+            self.new_match(live, m);
         }
-        let doubt = live.state.apply(reading, t_ms);
+        let doubt = live.apply(reading, t_ms, moved);
         let lane = live.state.lanes.entry(cut.region().name()).or_default();
         lane.took(t_ms, ms);
         lane.error = None;
@@ -575,6 +642,9 @@ impl Worker {
             shared.skipped(generation, self.region, cut.meta.t_ms);
             return;
         }
+        // Not read again only because it was time to.
+        let moved =
+            last.is_some_and(|l| l.generation == generation && l.at.elapsed() < REREAD_AFTER);
 
         let region = self.region;
         let make = &self.make;
@@ -600,7 +670,7 @@ impl Worker {
         drop(collect);
         let doubt = {
             let _span = buddy_perf::span("lane.commit");
-            shared.commit(generation, cut, reading, ms)
+            shared.commit(generation, cut, reading, ms, moved)
         };
         // In doubt, the next cut is read whatever it looks like.
         self.last = (!doubt).then(|| Last {
@@ -687,6 +757,26 @@ mod tests {
         assert!(hub.state().lanes.is_empty());
         assert_eq!(hub.epoch().generation, 1);
         assert_eq!(hub.epoch().cause, Cause::Restart);
+    }
+
+    #[test]
+    fn only_what_is_on_screen_has_an_age() {
+        let mut live = Live::default();
+        assert!(live.on_screen().is_empty(), "nothing seen yet");
+        for (region, seen_ms) in [
+            (Region::Board, 70),
+            (Region::Level, 90),
+            (Region::UnitTip, 90),
+        ] {
+            let lane = live.state.lanes.entry(region.name()).or_default();
+            lane.seen_ms = seen_ms;
+        }
+        // The board was covered at 80, and hasn't been read since.
+        let board = Region::ALL.iter().position(|r| *r == Region::Board);
+        live.closed_ms[board.unwrap()] = Some(80);
+        assert_eq!(live.on_screen(), [(Region::Level, 90)]);
+        live.state.lanes.entry("board").or_default().seen_ms = 95;
+        assert_eq!(live.on_screen(), [(Region::Level, 90), (Region::Board, 95)]);
     }
 
     #[test]

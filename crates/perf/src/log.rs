@@ -111,14 +111,19 @@ pub fn start(dir: &Path, name: &str, keep: usize, about: &Value) -> io::Result<P
 
 /// What timing one span costs: part of every span around it.
 fn span_ns() -> u64 {
-    const SPANS: u32 = 1000;
+    const TRIES: u32 = 20;
+    const SPANS: u32 = 50;
     *lock(&STATS) = Some(Stats::default());
     ON.store(true, Ordering::Relaxed);
-    let started = Instant::now();
-    for _ in 0..SPANS {
-        drop(span("perf.probe"));
-    }
-    let each = started.elapsed() / SPANS;
+    let tries = (0..TRIES).map(|_| {
+        let started = Instant::now();
+        for _ in 0..SPANS {
+            drop(span("perf.probe"));
+        }
+        started.elapsed() / SPANS
+    });
+    // The quickest: another thread may take the core during any of them.
+    let each = tries.min().unwrap_or_default();
     ON.store(false, Ordering::Relaxed);
     each.as_nanos() as u64
 }
@@ -196,7 +201,7 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{count, span_of, took};
+    use crate::{count, span_of, took, took_since};
     use std::time::Duration;
 
     /// The one test that opens a log: there is only one at a time.
@@ -221,6 +226,7 @@ mod tests {
             }
         }
         took("wait", "gold", Duration::from_millis(3));
+        took_since("age", "gold", 0);
         count("skipped", "gold");
         // A span left open by a panic isn't its next sibling's parent.
         let _ = std::panic::catch_unwind(|| {
@@ -270,6 +276,8 @@ mod tests {
         assert!(outer["wall_ms"].as_f64() >= inner["wall_ms"].as_f64());
         assert!(outer["self_ms"].as_f64() < outer["wall_ms"].as_f64());
         assert!(named("wait").unwrap()["cpu_ms"].is_null());
+        // Since 1970.
+        assert!(named("age").unwrap()["max_ms"].as_f64() > Some(1.7e12));
         let slow = of("slow");
         assert!(
             slow.iter()

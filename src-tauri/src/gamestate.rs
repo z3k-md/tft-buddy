@@ -262,6 +262,7 @@ impl MatchSource for ScreenSource {
     fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
         let mut run = 0;
         let mut presence = Presence::default();
+        let mut news = crate::perf::News::default();
         loop {
             let watched = self.reader.watched();
             if watched.run != run {
@@ -289,7 +290,9 @@ impl MatchSource for ScreenSource {
                     self.shared.saw_game(game.pid, in_match || loading);
                 }
                 if in_match {
+                    self.reader.hub.log_ages();
                     update(Sight::Match(&state.match_state()));
+                    news.told(&state);
                 } else if loading {
                     update(Sight::Loading);
                 } else {

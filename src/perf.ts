@@ -1,12 +1,20 @@
 // What a window times itself while performance logging is on (src-tauri/src/perf.rs): how long
 // components take to render, frames that ran long and the script behind them, how long an input
-// took to show, and round trips to Rust. Rust asks for them every few seconds (`perf://beat`);
-// before the first ask and after the log closes, nothing is watched.
+// took to show, how long after a frame of the game what answers it was painted, and round trips to
+// Rust. Rust asks for them every few seconds (`perf://beat`); before the first ask and after the log
+// closes, nothing is watched.
 import { invoke as send, type InvokeArgs } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { App } from 'vue';
 
-type Kind = 'render' | 'slow_frame' | 'input' | 'call';
+type Kind = 'render' | 'slow_frame' | 'input' | 'call' | 'paint';
+
+/** On what Rust sends in answer to a frame of the game, while the log is open. */
+export interface Timing {
+  what: string;
+  /** When the game's frame was captured, Unix ms. */
+  captured_ms: number;
+}
 
 interface Span {
   kind: Kind;
@@ -77,6 +85,24 @@ export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> 
   } finally {
     timings?.add('call', command, performance.now() - began, began);
   }
+}
+
+/** Times how long after its frame of the game this came, and was painted: the page's part of it, as
+ * the screen shows it a frame or two later. Call it once what came is in the page's state. */
+export function timePaint(timing?: Timing) {
+  if (!timing) return;
+  const note = (when: string) => {
+    const took = Date.now() - timing.captured_ms;
+    timings?.add('paint', `${timing.what} ${when}`, took, performance.now() - took);
+  };
+  note('came');
+  const painted = new MessageChannel();
+  painted.port1.onmessage = () => {
+    note('painted');
+    painted.port1.close();
+  };
+  // A message sent before a paint comes in after it.
+  requestAnimationFrame(() => painted.port2.postMessage(null));
 }
 
 /** Times this window whenever a log is open. */

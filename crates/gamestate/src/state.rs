@@ -1,6 +1,7 @@
 //! What the pipelines read ([`Reading`]), and the game state made of it ([`GameState`]).
 
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 // What every source of match state has in common with this one.
 pub use buddy_match::{Place, Spot, Stage, Xp};
@@ -449,6 +450,52 @@ pub struct Lane {
     pub panics: u32,
     /// Why the lane last failed, if it has; it stops reading once it keeps failing.
     pub error: Option<String>,
+    /// When its value last became another here, for the performance log.
+    #[serde(skip)]
+    pub landed: Option<Instant>,
+}
+
+/// When a field last changed, and since when it has been read as something not trusted yet, if it
+/// has: by capture time, Unix ms, the first 0 without a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Since {
+    pub changed_ms: u64,
+    pub doubt_ms: Option<u64>,
+}
+
+/// What a reading did to a field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Same,
+    /// It has another value.
+    Changed,
+    /// It was read as something not trusted yet.
+    Doubted,
+    /// What was doubted is trusted now: it was first read from the frame of then, Unix ms.
+    Seconded(u64),
+}
+
+impl Since {
+    /// What happened since it was `was`.
+    pub fn after(&self, was: &Self) -> Outcome {
+        let changed = self.changed_ms > 0 && self.changed_ms != was.changed_ms;
+        // A value taken at its second reading counts from the first.
+        match was.doubt_ms {
+            Some(first) if changed && self.changed_ms == first => Outcome::Seconded(first),
+            _ if changed => Outcome::Changed,
+            _ if self.doubt_ms.is_some() && self.doubt_ms != was.doubt_ms => Outcome::Doubted,
+            _ => Outcome::Same,
+        }
+    }
+}
+
+impl<T> From<&Known<T>> for Since {
+    fn from(field: &Known<T>) -> Self {
+        Self {
+            changed_ms: field.changed_ms,
+            doubt_ms: field.doubt.as_ref().map(|d| d.t_ms),
+        }
+    }
 }
 
 impl Lane {
@@ -535,6 +582,25 @@ impl GameState {
     /// The units of the last planning board, with what the shop and their pictures say of each.
     pub fn followed(&self) -> impl Iterator<Item = Followed> {
         self.units.followed()
+    }
+
+    /// Since when each field `region` gives has been as it is: one for each place in the player
+    /// list, and none for what's kept as something else (the loading screen, the tooltips).
+    pub fn since(&self, region: Region) -> Vec<Since> {
+        match region {
+            Region::Stage => vec![(&self.stage).into()],
+            Region::Timer => vec![(&self.timer).into()],
+            Region::Level => vec![(&self.level).into()],
+            Region::Xp => vec![(&self.xp).into()],
+            Region::Gold => vec![(&self.gold).into()],
+            Region::Streak => vec![(&self.streak).into()],
+            Region::Shop => vec![(&self.shop).into()],
+            Region::Players => self.players.iter().map(Since::from).collect(),
+            Region::Board => vec![(&self.board).into()],
+            Region::Traits => vec![(&self.traits).into()],
+            Region::Augments => vec![(&self.augments).into()],
+            Region::Loading | Region::TraitTip | Region::UnitTip | Region::UnitPanel => vec![],
+        }
     }
 
     /// Whether the screen showed a match less than `within_ms` ago: by its scene
@@ -692,6 +758,7 @@ impl GameState {
             changed_ms: self.traits.changed_ms,
         });
         unsettled |= self.units.fit(&mut board, list, self.level.value);
+        self.units.log_names(t_ms);
         unsettled |= self.instruments.see(board.instruments.as_deref(), t_ms);
         let board = Some(Field::new("", Some(board)));
         self.board.read(board, t_ms, &rules::BOARD) || unsettled
@@ -780,6 +847,25 @@ mod tests {
         s.lanes.entry(loading).or_default().seen_ms = 5_000;
         assert!(s.loading_shown(6_999, 2_000));
         assert!(!s.loading_shown(7_000, 2_000));
+    }
+
+    #[test]
+    fn a_reading_leaves_a_field_the_same_changed_doubted_or_settled() {
+        let mut s = GameState::default();
+        let mut read = |level, t_ms| {
+            let was = s.since(Region::Level)[0];
+            let level = Some(Field::new("", Some(level)));
+            s.apply(Reading::Level { level }, t_ms);
+            s.since(Region::Level)[0].after(&was)
+        };
+        assert_eq!(read(4, 1_000), Outcome::Changed);
+        assert_eq!(read(4, 1_100), Outcome::Same);
+        // Three levels up at once.
+        assert_eq!(read(7, 2_000), Outcome::Doubted);
+        assert_eq!(read(7, 2_100), Outcome::Seconded(2_000));
+        assert_eq!(read(7, 2_200), Outcome::Same);
+        assert_eq!(read(4, 3_000), Outcome::Doubted);
+        assert_eq!(read(7, 3_100), Outcome::Same);
     }
 
     #[test]

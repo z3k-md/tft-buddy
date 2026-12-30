@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use crate::Tag;
+use crate::spread::Spread;
 
 /// A call is worth a line of its own past this, and past [`STANDS_OUT`] times the usual.
 const SLOW: Duration = Duration::from_millis(5);
@@ -32,7 +33,8 @@ pub struct Call {
 
 /// One key's calls.
 struct Calls {
-    walls: Vec<Duration>,
+    wall: Duration,
+    spread: Spread,
     self_wall: Duration,
     cycles: Option<(u64, u64)>,
     worst: Call,
@@ -62,9 +64,9 @@ pub struct Sum {
     cpu_ms: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     self_cpu_ms: Option<f64>,
-    p50_ms: f64,
-    p95_ms: f64,
     max_ms: f64,
+    /// How the clock times are spread ([`Spread::pairs`]).
+    h: Vec<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -114,13 +116,15 @@ impl Stats {
                 .to_owned()
         };
         let calls = self.calls.entry(key).or_insert_with(|| Calls {
-            walls: Vec::new(),
+            wall: Duration::ZERO,
+            spread: Spread::default(),
             self_wall: Duration::ZERO,
             cycles: None,
             worst: call,
             thread: thread(),
         });
-        calls.walls.push(call.wall);
+        calls.wall += call.wall;
+        calls.spread.add(call.wall);
         calls.self_wall += call.self_wall;
         if let Some((all, own)) = call.cycles {
             let sum = calls.cycles.get_or_insert((0, 0));
@@ -141,16 +145,14 @@ impl Stats {
     pub fn summary(self, t: f64, began: Instant, cycles_per_ms: Option<f64>) -> Summary {
         let cpu = |cycles: u64| cycles_per_ms.map(|per| round(cycles as f64 / per));
         let mut out = Summary::default();
-        for (key, mut c) in self.calls {
-            c.walls.sort_unstable();
-            let at = |p: f64| c.walls[((c.walls.len() - 1) as f64 * p).round() as usize];
-            let p50 = at(0.5);
+        for (key, c) in self.calls {
+            let n = c.spread.n();
             let parent = key.parent.map(|(name, tag)| match tag.as_ref() {
                 "" => name.to_owned(),
                 tag => format!("{name}:{tag}"),
             });
             let w = c.worst;
-            if w.wall >= SLOW && (c.walls.len() == 1 || w.wall >= p50 * STANDS_OUT) {
+            if w.wall >= SLOW && (n == 1 || w.wall >= c.spread.median() * STANDS_OUT) {
                 out.slow.push(Slow {
                     k: "slow",
                     t: round(w.started.saturating_duration_since(began).as_secs_f64()),
@@ -170,14 +172,13 @@ impl Stats {
                 span: key.name,
                 tag: key.tag,
                 parent,
-                n: c.walls.len(),
-                wall_ms: ms(c.walls.iter().sum()),
+                n,
+                wall_ms: ms(c.wall),
                 self_ms: ms(c.self_wall),
                 cpu_ms: c.cycles.and_then(|(all, _)| cpu(all)),
                 self_cpu_ms: c.cycles.and_then(|(_, own)| cpu(own)),
-                p50_ms: ms(p50),
-                p95_ms: ms(at(0.95)),
                 max_ms: ms(w.wall),
+                h: c.spread.pairs(),
             });
         }
         out.sums.sort_by(|a, b| {
@@ -253,7 +254,7 @@ mod tests {
         let read = &out.sums[1];
         assert_eq!((read.n, read.wall_ms, read.self_ms), (4, 26.0, 4.0));
         assert_eq!((read.cpu_ms, read.self_cpu_ms), (Some(26.0), Some(4.0)));
-        assert_eq!((read.p50_ms, read.max_ms), (2.0, 20.0));
+        assert_eq!((read.max_ms, &read.h[..]), (20.0, &[71, 3, 97, 1][..]));
         assert_eq!(read.parent.as_deref(), Some("frame"));
         assert_eq!(out.slow.len(), 1);
         assert_eq!((out.slow[0].span, out.slow[0].t), ("read", 1.0));
@@ -280,7 +281,7 @@ mod tests {
         let out = stats.summary(10.0, began, Some(10.0));
         assert_eq!(
             serde_json::to_string(&out.sums[0]).unwrap(),
-            r#"{"k":"sum","t":10.0,"span":"wait","n":1,"wall_ms":1.0,"self_ms":1.0,"p50_ms":1.0,"p95_ms":1.0,"max_ms":1.0}"#
+            r#"{"k":"sum","t":10.0,"span":"wait","n":1,"wall_ms":1.0,"self_ms":1.0,"max_ms":1.0,"h":[63,1]}"#
         );
     }
 }

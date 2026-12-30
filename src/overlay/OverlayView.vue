@@ -8,6 +8,7 @@
   import CollabCard from '../collab/CollabCard.vue';
   import { CARD_EVENT, type CollabCard as Card } from '../collab/types';
   import { useSubscriptions } from '../lifecycle';
+  import { timePaint, type Timing } from '../perf';
   import ShopMarks from './ShopMarks.vue';
   import { EVENTS, type ShopMarks as Marks } from '../planner/types';
 
@@ -17,7 +18,12 @@
   const keep = useSubscriptions();
 
   onMounted(() => {
-    void keep(listen<Marks>(EVENTS.marks, (e) => (marks.value = e.payload)));
+    void keep(
+      listen<Marks & { timing?: Timing }>(EVENTS.marks, ({ payload }) => {
+        marks.value = payload;
+        timePaint(payload.timing);
+      })
+    );
     void keep(listen<Card | null>(CARD_EVENT, (e) => (card.value = e.payload)));
   });
 </script>

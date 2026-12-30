@@ -21,12 +21,13 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use buddy_capture::{
     CaptureConfig, CaptureError, CaptureHandle, CapturedFrame, GameWindow, RowPicker,
     find_game_window, find_game_window_again, start_capture,
 };
+use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::shop::{ShopRead, ShopReader};
 use crossbeam_channel::{Receiver, Sender, TrySendError, select};
 
@@ -36,8 +37,9 @@ use crate::status::Shared;
 
 /// Where the shop worker sends its reads.
 pub trait ShopSink: Send + 'static {
-    /// Slots whose old marks must come down before the new names are read.
-    fn changed(&mut self, changed: [bool; buddy_vision::layout::SHOP_SLOTS], t_ms: u64);
+    /// Slots whose old marks must come down before the new names are read, in a frame
+    /// captured at `captured_at`.
+    fn changed(&mut self, changed: [bool; SHOP_SLOTS], t_ms: u64, captured_at: SystemTime);
     /// One read of a frame, and where it came from.
     fn read(&mut self, read: &ShopRead, frame: FrameInfo);
     /// Whether the cards' trait lines are of use now.
@@ -61,6 +63,8 @@ pub struct FrameInfo {
     pub run: Run,
     /// When the frame was captured, Unix ms.
     pub t_ms: u64,
+    /// The same, whole.
+    pub captured_at: SystemTime,
     /// The client area's width and height.
     pub size: (u32, u32),
     /// A newer frame was already waiting when this read finished.
@@ -467,6 +471,7 @@ fn worker_main(
         reader,
         sink,
         screen,
+        turnover: Turnover::default(),
         warned_panic: false,
     };
     for msg in rx {
@@ -478,6 +483,7 @@ fn worker_main(
         };
         if restart {
             worker.reader.reset();
+            worker.turnover = Turnover::default();
             worker.sink.call("restart", |sink| sink.restart());
         }
     }
@@ -509,6 +515,7 @@ struct Worker<S> {
     reader: ShopReader,
     sink: Guarded<S>,
     screen: Option<Arc<ScreenReader>>,
+    turnover: Turnover,
     /// A panic of the reader's was reported: once is enough.
     warned_panic: bool,
 }
@@ -524,7 +531,7 @@ impl<S: ShopSink> Worker<S> {
             // A frame of a run that has ended.
             return true;
         }
-        let t_ms = frame.t_ms();
+        let (t_ms, captured_at) = (frame.t_ms(), frame.captured_at);
         let _span = buddy_perf::span("shop");
         if let Ok(waited) = frame.captured_at.elapsed() {
             buddy_perf::took("shop.wait", "", waited);
@@ -538,7 +545,8 @@ impl<S: ShopSink> Worker<S> {
                 Instant::now(),
                 |changed| {
                     self.gate.if_current(run.generation, || {
-                        self.sink.call("change", |sink| sink.changed(changed, t_ms));
+                        self.sink
+                            .call("change", |sink| sink.changed(changed, t_ms, captured_at));
                     });
                 },
             )
@@ -546,11 +554,13 @@ impl<S: ShopSink> Worker<S> {
         match read {
             Ok(Ok(read)) => {
                 self.shared.frame_read(read.ms);
+                self.turnover.log(&read, captured_at);
                 // Only while the run is current: a read that outlived it is dropped.
                 self.gate.if_current(run.generation, || {
                     let info = FrameInfo {
                         run,
                         t_ms,
+                        captured_at,
                         size: (frame.image.width(), frame.full_height),
                         superseded: self.slot.lock().is_some(),
                     };
@@ -582,6 +592,92 @@ impl<S: ShopSink> Worker<S> {
             }
         }
     }
+}
+
+/// Times how long after a change in the shop its names are out, for the performance log.
+#[derive(Default)]
+struct Turnover {
+    names: [String; SHOP_SLOTS],
+    turning: Option<Turning>,
+}
+
+/// Cards changing, until they've been still for [`Turnover::STILL`] reads.
+struct Turning {
+    /// The first frame of it was captured then.
+    began: SystemTime,
+    cards: [bool; SHOP_SLOTS],
+    /// When the last name to change was out.
+    named: Option<SystemTime>,
+    still: u32,
+}
+
+impl Turnover {
+    const STILL: u32 = 3;
+
+    fn log(&mut self, read: &ShopRead, captured_at: SystemTime) {
+        if !buddy_perf::on() {
+            *self = Self::default();
+            return;
+        }
+        if let Some((cards, took)) = self.see(read, captured_at, SystemTime::now()) {
+            // A roll changes them all, and a card bought only its own.
+            let tag = if cards > 1 { "roll" } else { "card" };
+            buddy_perf::took("shop.change_to_names", tag, took);
+        }
+    }
+
+    /// Takes in a read that was done at `now`. How many cards changed, and how long it took to name
+    /// them, once that's over.
+    fn see(
+        &mut self,
+        read: &ShopRead,
+        captured_at: SystemTime,
+        now: SystemTime,
+    ) -> Option<(usize, Duration)> {
+        if !read.visible {
+            self.turning = None;
+            self.names = Default::default();
+            return None;
+        }
+        let changed = read.cards.each_ref().map(|c| c.changed);
+        if changed.contains(&true) {
+            let turning = self.turning.get_or_insert(Turning {
+                began: captured_at,
+                cards: changed,
+                named: None,
+                still: 0,
+            });
+            turning.still = 0;
+            for (all, new) in turning.cards.iter_mut().zip(changed) {
+                *all |= new;
+            }
+        }
+        let mut new_names = false;
+        for (name, card) in self.names.iter_mut().zip(&read.cards) {
+            if *name != card.name {
+                name.clone_from(&card.name);
+                new_names = true;
+            }
+        }
+        let turning = self.turning.as_mut()?;
+        if new_names {
+            turning.named = Some(now);
+        }
+        if !changed.contains(&true) {
+            turning.still += 1;
+        }
+        if turning.still < Self::STILL {
+            return None;
+        }
+        let over = self.turning.take()?;
+        let cards = over.cards.iter().filter(|c| **c).count();
+        Some((cards, between(over.began, over.named?)))
+    }
+}
+
+/// Nothing when the system's clock was set back between them.
+fn between(from: SystemTime, to: SystemTime) -> Duration {
+    to.duration_since(from).unwrap_or_default()
 }
 
 /// The shop reader with the OS's English OCR, or `None` (with a notice) without one.
@@ -651,7 +747,7 @@ mod tests {
     struct Sink(Arc<Mutex<Vec<FrameInfo>>>);
 
     impl ShopSink for Sink {
-        fn changed(&mut self, _: [bool; 5], _: u64) {}
+        fn changed(&mut self, _: [bool; SHOP_SLOTS], _: u64, _: SystemTime) {}
         fn read(&mut self, _: &ShopRead, frame: FrameInfo) {
             lock(&self.0).push(frame);
         }
@@ -671,6 +767,43 @@ mod tests {
                 full_height: 100,
             },
             run: Run { generation, pid },
+        }
+    }
+
+    /// A roll is timed from its first frame to its last new name, and a card that only lit up isn't.
+    #[test]
+    fn a_roll_is_timed_to_its_last_name() {
+        let at = |ms| SystemTime::UNIX_EPOCH + Duration::from_millis(ms);
+        let shop = |names: [&str; SHOP_SLOTS], changed: [bool; SHOP_SLOTS]| ShopRead {
+            visible: true,
+            cards: std::array::from_fn(|i| buddy_vision::shop::CardRead {
+                name: names[i].into(),
+                changed: changed[i],
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let (old, new) = (["Jinx"; SHOP_SLOTS], ["Lux"; SHOP_SLOTS]);
+        let (all, none) = ([true; SHOP_SLOTS], [false; SHOP_SLOTS]);
+        let mut half = new;
+        half[4] = "";
+        let mut turnover = Turnover::default();
+        let mut see = |names, changed, ms| turnover.see(&shop(names, changed), at(ms), at(ms + 5));
+        for (names, changed, ms) in [
+            (old, none, 0),
+            (old, all, 100),
+            (half, all, 116),
+            (new, none, 133),
+            (new, none, 150),
+        ] {
+            assert_eq!(see(names, changed, ms), None, "at {ms}");
+        }
+        // Captured at 100, and the last name out 5 ms after 133.
+        let took = Duration::from_millis(38);
+        assert_eq!(see(new, none, 166), Some((SHOP_SLOTS, took)));
+        assert_eq!(see(new, all, 200), None);
+        for ms in [216, 233, 250] {
+            assert_eq!(see(new, none, ms), None, "the same names");
         }
     }
 

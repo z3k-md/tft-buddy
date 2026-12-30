@@ -11,8 +11,9 @@
 //! - `session`: the first line; what ran, and on what.
 //! - `window`: a stretch: its length `s`, and what was on screen through it ([`context`]).
 //! - `sum`: every call of one span in that window: how many, the clock and CPU time they took
-//!   (`self_*`: less their children's), and the spread of the clock times. `in` is the span they
-//!   ran inside, `tag` which of several (a region, a capture).
+//!   (`self_*`: less their children's), and the spread of the clock times as a histogram, `h`,
+//!   that adds up across windows and logs (spread.rs). `in` is the span they ran inside, `tag`
+//!   which of several (a region, a capture).
 //! - `slow`: that span's slowest call of the window, when it stood out.
 //! - `count`: how often something counted happened in the window.
 //! - Whatever else the app [`write`]s: `cpu` samples, the starts of matches.
@@ -22,6 +23,7 @@
 
 mod cpu;
 mod log;
+mod spread;
 mod stats;
 
 use std::borrow::Cow;
@@ -29,7 +31,7 @@ use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub use cpu::{ThreadCpu, cycles_per_ms, process_cycles, threads};
 pub use log::{Context, context, flush, start, stop, write};
@@ -188,6 +190,19 @@ pub fn took_from(name: &'static str, tag: impl Into<Tag>, started: Instant, wall
             size: None,
         },
     );
+}
+
+/// [`took`], for something that began at `t_ms`, Unix ms, as frames are dated: up to a millisecond
+/// too long, as that's rounded down.
+pub fn took_since(name: &'static str, tag: impl Into<Tag>, t_ms: u64) {
+    if !on() {
+        return;
+    }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let wall = now
+        .unwrap_or_default()
+        .saturating_sub(Duration::from_millis(t_ms));
+    took(name, tag, wall);
 }
 
 /// Counts something that happened.

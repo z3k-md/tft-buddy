@@ -231,6 +231,8 @@ impl Units {
                 alone,
                 moved: pairing.may_have_moved(&units[at]),
                 gone_ms: None,
+                looked: 0,
+                logged: false,
             })
             .collect();
         let Pairing { who, free, .. } = pairing;
