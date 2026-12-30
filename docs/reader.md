@@ -6,8 +6,10 @@
 
 The app has one capture. The shop service (`src-tauri/src/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 30 times a second, or 10 in a fight (`src-tauri/src/gamestate.rs`).
 
+Every 100 ms a frame is looked at whole. In the frames between, a board that looks as it did when it was last read is the end of it; one that changed goes through the same steps:
+
 1. **Gate** (`gate.rs`) tells what the frame shows and closes what isn't worth reading. The board opens only while planning on your own board with nothing over it. The trait list and augments open whenever you're on your own board. The rest opens in fights too.
-2. **Ingress** finds the open parts' regions (`cut.rs`, positions in `layout.rs`): the board in every frame, the rest every 100 ms. One that looks as it did when it was last read is skipped where it is; only the others are copied out of the frame.
+2. **Ingress** finds the open parts' regions (`cut.rs`, positions in `layout.rs`). One that looks as it did when it was last read is skipped where it is; only the others are copied out of the frame.
 3. **Pipelines** (`pipelines/`) read one region each, on a thread of its own (`hub.rs`).
 4. **State** (`state.rs`) keeps each value's last trusted reading (`known.rs`) while it's covered or unreadable, with when it was last seen.
 5. **Out** (`match_state.rs`): features get a `MatchState` (`crates/match`), with nothing in it of pixels or pipelines, as soon as the state knows something new and every 200 ms besides.
@@ -31,6 +33,8 @@ A change the game couldn't have made (`rules.rs`) needs a second reading that ag
 When they disagree and the trait list can't settle it, the unit gets no name. A wrong name is worse than none.
 
 A named unit keeps its name while it stays put, through looks that show no one in particular, and while another is held over it, as long as its health bar stays where it was. The one held over it is known by having left its own spot.
+
+An arena can have its bench up to half a slot and more to a side of the usual place, so the bars over it say where it is (`pipelines/board/bench.rs`).
 
 A Training Dummy is known by its picture like a champion. The Tower's grows with its health, so one dummy may stand taller than any champion does, and by that it's named the Tower.
 

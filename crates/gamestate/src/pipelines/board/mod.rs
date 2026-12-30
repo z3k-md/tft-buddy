@@ -50,6 +50,7 @@
 //! then ([`plate`]). The unit is read as still there, but isn't looked at: only its bar is known.
 
 pub mod bars;
+mod bench;
 pub mod instruments;
 pub mod panel;
 pub mod plate;
@@ -66,6 +67,7 @@ use crate::rules::LAST_ROUND;
 use crate::sight::{Glances, Sight};
 use crate::state::{BoardRead, BoardUnit, GameState, Place, Reading, RoundSeen, Spot, Stage};
 use bars::{BarColor, BarFill, FillFinder};
+use bench::Bench;
 
 /// Where things stand, in reference units: y from the window's top, x from its centre. Fitted to
 /// the bars of ~3,000 units on planning boards in four 3440×1440 Set 19 recordings.
@@ -90,7 +92,7 @@ mod geometry {
     /// Feet y of the bench, as its units' bars put them.
     pub const BENCH_Y: f32 = 1080.0;
     /// The bench's slots, and the x of the first (leftmost) and the pitch between them, as
-    /// benched units' bars put them.
+    /// benched units' bars put them in most arenas ([`super::bench`] knows the others).
     pub const BENCH_SLOTS: usize = 9;
     pub const BENCH_X0: f32 = -748.0;
     pub const BENCH_PITCH: f32 = 163.0;
@@ -358,6 +360,7 @@ pub struct BoardPipeline {
     /// When the player's units were first seen this match, Unix ms.
     units_since: Option<u64>,
     finder: FillFinder,
+    bench: Bench,
     glances: Glances,
 }
 
@@ -375,7 +378,7 @@ impl BoardPipeline {
     /// only a planning board changes what the pipeline remembers.
     pub fn read_in(&mut self, cut: &Cut, round: RoundKind) -> (Option<BoardRead>, Phase) {
         let t_ms = cut.meta.t_ms;
-        let observed = observe(cut, &mut self.finder);
+        let mut observed = observe(cut, &mut self.finder, &self.bench);
         if observed.evidence.ours > 0 {
             self.units_since.get_or_insert(t_ms);
         }
@@ -387,6 +390,11 @@ impl BoardPipeline {
                 return (None, phase);
             }
             _ => return (None, phase),
+        }
+        if self.bench.seen(std::mem::take(&mut observed.benched), t_ms) {
+            // The last board's slots were told by the bench's old place.
+            self.last.clear();
+            observed = observe(cut, &mut self.finder, &self.bench);
         }
         let hidden = self.under_a_plate(cut, &observed.units);
         let fielded = observed
@@ -500,6 +508,8 @@ struct Observed {
     covered: bool,
     /// Board first, then bench; each top to bottom, left to right.
     units: Vec<BoardUnit>,
+    /// Where the benched ones' bars are across, reference units.
+    benched: Vec<f32>,
     /// The bar of the one unit taller than any champion, and how many times its usual size it is.
     tall: Option<(Px, f32)>,
 }
@@ -532,7 +542,7 @@ fn ours(all: &[Seen]) -> impl Iterator<Item = (usize, &Seen)> {
 }
 
 /// Looks a cut over: every bar in it placed, and what the frame says by itself.
-fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
+fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
     let s = cut.screen().scale;
     if mean_luma(&cut.image) < geometry::DARK_LUMA {
         return Observed {
@@ -542,6 +552,7 @@ fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
             },
             covered: false,
             units: Vec::new(),
+            benched: Vec::new(),
             tall: None,
         };
     }
@@ -555,7 +566,7 @@ fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
         .map(|f| seen(cut, f, s))
         .collect();
     let tall = ours(&all).find_map(|(i, b)| {
-        let under = under_a_tall_one(b.feet).filter(|_| !spot(b.feet).1)?;
+        let under = under_a_tall_one(b.feet).filter(|_| !spot(b.feet, bench).1)?;
         let bar = bar_box(cut, &b.fill, s);
         Some((i, under, bar, dummy_of(cut, bar)?))
     });
@@ -565,8 +576,9 @@ fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
         ..Evidence::default()
     };
     let mut units: Vec<BoardUnit> = Vec::new();
+    let mut benched = Vec::new();
     for (i, b) in ours(&all) {
-        let (mut spot, mut on) = spot(b.feet);
+        let (mut spot, mut on) = spot(b.feet, bench);
         if let Some((_, under, ..)) = tall.filter(|(at, ..)| *at == i) {
             (spot, on) = (under, true);
         }
@@ -577,7 +589,10 @@ fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
                 e.off_hex |= !on;
                 e.hurt |= bars::is_hurt(&cut.image, &b.fill, s);
             }
-            Place::Bench => e.bench_bars += 1,
+            Place::Bench => {
+                e.bench_bars += 1;
+                benched.push(b.feet.0);
+            }
         }
         units.push(BoardUnit {
             place,
@@ -591,7 +606,7 @@ fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
     }
     e.ours = units.len();
     if e.bench_bars == 0 && e.ours > 0 {
-        e.busy_bench = busy_bench_slots(cut, s);
+        e.busy_bench = busy_bench_slots(cut, s, bench);
     }
     in_order(&mut units);
     Observed {
@@ -601,6 +616,7 @@ fn observe(cut: &Cut, finder: &mut FillFinder) -> Observed {
             panel::covers(&cut.image, s)
         },
         units,
+        benched,
         tall: tall.map(|(.., bar, times)| (bar, times)),
     }
 }
@@ -613,7 +629,7 @@ fn in_order(units: &mut [BoardUnit]) {
 /// The planning board in a cut, or the phase it shows instead, in a round of this kind: one cut
 /// alone, nothing remembered from the cuts before it.
 pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
-    let observed = observe(cut, &mut FillFinder::default());
+    let observed = observe(cut, &mut FillFinder::default(), &Bench::default());
     match classify(&observed.evidence, round) {
         Phase::Planning => Ok(observed.board(cut, &mut Glances::default())),
         phase => Err(phase),
@@ -623,7 +639,7 @@ pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
 /// The player's units in a cut, whatever else it shows: for taking pictures of units, where the reader
 /// itself would leave the board alone.
 pub fn units_in(cut: &Cut) -> Vec<BoardUnit> {
-    let observed = observe(cut, &mut FillFinder::default());
+    let observed = observe(cut, &mut FillFinder::default(), &Bench::default());
     observed.board(cut, &mut Glances::default()).units
 }
 
@@ -652,7 +668,7 @@ fn crossed(all: &[Seen], tall: Option<usize>) -> bool {
 /// [`geometry::BENCH_HIDDEN_SLOTS`]: a model is busy with edges where an empty slot's floor is plain
 /// ([`geometry::BUSY_EDGES`]), and sight knows a champion's from a little legend's or an item
 /// anvil's, which have no bar at any time. Slots under a panel say nothing.
-fn busy_bench_slots(cut: &Cut, s: f32) -> usize {
+fn busy_bench_slots(cut: &Cut, s: f32, bench: &Bench) -> usize {
     use geometry::*;
     let sight = Sight::shared();
     let cx = cut.meta.frame_width as f32 / 2.0;
@@ -660,22 +676,22 @@ fn busy_bench_slots(cut: &Cut, s: f32) -> usize {
     let py = |y: f32| (y * s - cut.meta.y as f32).max(0.0) as u32;
     (0..BENCH_SLOTS)
         .filter(|&k| {
-            let x = bench_x(k);
+            let x = bench.x(k);
             let (x0, x1) = (px(x - BENCH_BODY_HALF_W), px(x + BENCH_BODY_HALF_W));
             let (y0, y1) = (py(BENCH_BODY_TOP), py(BENCH_BODY_BOTTOM));
             // Edges grow denser per pixel as the frame shrinks.
             edge_strength(&cut.image, x0, y0, x1, y1) * s >= BUSY_EDGES
                 && panel::share((&cut.image).into(), x0, y0, x1, y1) < SLOT_COVERED
-                && sight.shows_a_champion(&sight.look(cut, bench_bar(k, cut, s)))
+                && sight.shows_a_champion(&sight.look(cut, bench_bar(x, cut, s)))
         })
         .take(BENCH_HIDDEN_SLOTS)
         .count()
 }
 
-/// Where the bar of a unit on bench slot `k` would be, in frame pixels.
-fn bench_bar(k: usize, cut: &Cut, s: f32) -> Px {
+/// Where the bar of a unit on the bench slot at `x` would be, in frame pixels.
+fn bench_bar(x: f32, cut: &Cut, s: f32) -> Px {
     use geometry::*;
-    let left = bench_x(k) - BAR_WIDTH / 2.0;
+    let left = x - BAR_WIDTH / 2.0;
     Px {
         x: (cut.meta.frame_width as f32 / 2.0 + left * s) as u32,
         y: ((BENCH_Y - BAR_TO_FEET) * s) as u32,
@@ -702,7 +718,7 @@ fn edge_strength(img: &RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) -> f32 {
 /// The spot nearest where a unit stands, and whether it stands on it (a benched one always does).
 /// Neighbouring rows' hexes sit half a hex apart sideways, so how far across a unit is off tells
 /// its row where a tall or short model's bar would not.
-fn spot((x, y): (f32, f32)) -> (Spot, bool) {
+fn spot((x, y): (f32, f32), bench: &Bench) -> (Spot, bool) {
     use geometry::*;
     let near = |n: usize, d: &dyn Fn(usize) -> f32| {
         (0..n)
@@ -710,8 +726,7 @@ fn spot((x, y): (f32, f32)) -> (Spot, bool) {
             .unwrap_or_default()
     };
     if y >= BENCH_FROM {
-        let slot = near(BENCH_SLOTS, &|k| (x - bench_x(k)).abs());
-        return (Spot::Bench(slot as u8), true);
+        return (Spot::Bench(bench.slot(x)), true);
     }
     // Rows a unit's feet could be in come first, then the hex nearest across.
     let off = |i: usize| {
@@ -879,7 +894,8 @@ mod tests {
 
     /// Puts what a picture in `sight` (`buddy_cases`) shows below its bar on bench slot `k`, with no bar.
     fn model_on_bench(cut: &mut Cut, k: usize, sight: &std::path::Path, who: &str) {
-        model_under(cut, bench_bar(k, cut, 1.0), sight, who, 1.0);
+        let bar = bench_bar(geometry::bench_x(k), cut, 1.0);
+        model_under(cut, bar, sight, who, 1.0);
     }
 
     /// Puts what a picture in `sight` shows below its bar under this one, this many times its size.
@@ -924,6 +940,11 @@ mod tests {
             stage: stage.map(|(stage, round)| Stage { stage, round }),
             t_ms,
         })
+    }
+
+    /// [`super::spot`], in an arena with its bench in the usual place.
+    fn spot(feet: (f32, f32)) -> (Spot, bool) {
+        super::spot(feet, &Bench::default())
     }
 
     #[test]
