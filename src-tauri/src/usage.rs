@@ -7,9 +7,14 @@
 //! names and ids from a snapshot, and nothing not named [`WEBVIEW`] is taken for a child.
 
 use std::collections::HashMap;
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+
+use crate::locks::lock;
+use crate::threads;
 
 /// The executable WebView2 runs its processes from.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -17,7 +22,7 @@ const WEBVIEW: &str = "msedgewebview2.exe";
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Usage {
-    /// Percent of the whole machine's CPU since the sample before; null for the first.
+    /// Percent of the whole machine's CPU since the sample before; null for the first in a while.
     pub cpu: Option<f32>,
     /// Bytes.
     pub memory: u64,
@@ -39,15 +44,50 @@ struct Reading {
     memory: u64,
 }
 
-/// Samples the app's usage; CPU is counted from one sample to the next.
+/// Samples further apart than this don't make a CPU figure: nobody was looking in between.
+const TOO_FAR_APART: Duration = Duration::from_secs(5);
+
+/// Samples the app's usage when asked, on a thread of its own: each takes some 15 ms.
+pub struct Sampler {
+    ask: SyncSender<()>,
+    latest: Arc<Mutex<Option<Usage>>>,
+}
+
+impl Sampler {
+    pub fn start() -> Self {
+        let (ask, asked) = sync_channel(1);
+        let latest = Arc::new(Mutex::new(None));
+        let to = latest.clone();
+        threads::spawn("buddy-usage", "the usage meter", move || {
+            let mut meter = Meter::default();
+            for () in asked {
+                let _span = buddy_perf::span("usage.sample");
+                let usage = meter.sample();
+                *lock(&to) = usage;
+            }
+        });
+        Self { ask, latest }
+    }
+
+    /// Has a sample taken, unless one is asked for already.
+    pub fn ask(&self) {
+        let _ = self.ask.try_send(());
+    }
+
+    pub fn latest(&self) -> Option<Usage> {
+        *lock(&self.latest)
+    }
+}
+
+/// CPU is counted from one sample to the next.
 #[derive(Default)]
-pub struct Meter {
+struct Meter {
     last: Option<(Instant, HashMap<u32, Reading>)>,
 }
 
 impl Meter {
     /// The usage now, or `None` when the system won't say.
-    pub fn sample(&mut self) -> Option<Usage> {
+    fn sample(&mut self) -> Option<Usage> {
         let own = std::process::id();
         let now = family(own, &sys::processes()?, sys::read);
         if !now.contains_key(&own) {
@@ -58,6 +98,7 @@ impl Meter {
         let cpu = self
             .last
             .as_ref()
+            .filter(|(then, _)| at - *then <= TOO_FAR_APART)
             .map(|(then, before)| cpu_percent(before, &now, at - *then, cores));
         let memory = now.values().map(|r| r.memory).sum();
         self.last = Some((at, now));

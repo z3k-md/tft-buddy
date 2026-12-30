@@ -20,7 +20,7 @@ use crate::locks::lock;
 use crate::native_window::{self, Rect};
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
-use crate::usage::{Meter, Usage};
+use crate::usage::{Sampler, Usage};
 
 pub const LABEL: &str = "stats";
 /// The latest state, to the stats window.
@@ -77,20 +77,16 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 /// What the reader shows its states with.
 pub struct StatsWindow {
     app: AppHandle,
-    meter: Meter,
-    usage: Option<Usage>,
-    sampled: Instant,
+    usage: Sampler,
+    asked: Instant,
 }
 
 impl StatsWindow {
     pub fn new(app: AppHandle) -> Self {
-        let mut meter = Meter::default();
-        let usage = meter.sample();
         Self {
             app,
-            meter,
-            usage,
-            sampled: Instant::now(),
+            usage: Sampler::start(),
+            asked: Instant::now(),
         }
     }
 
@@ -100,13 +96,13 @@ impl StatsWindow {
         let Some(game) = game else {
             return self.hide();
         };
-        if self.sampled.elapsed() >= USAGE_EVERY {
-            self.sampled = Instant::now();
-            let _span = buddy_perf::span("usage.sample");
-            self.usage = self.meter.sample();
-        }
         let settings = self.app.state::<Arc<Shared>>().settings();
         let shown = settings.show_stats_window && in_front(game);
+        // Collapsed, it doesn't say what the app uses.
+        if shown && !settings.stats_collapsed && self.asked.elapsed() >= USAGE_EVERY {
+            self.asked = Instant::now();
+            self.usage.ask();
+        }
         place(&self.app, shown.then(|| (game.client.into(), &settings)));
         let _span = buddy_perf::span("reader.emit");
         let _ = self.app.emit_to(
@@ -114,7 +110,7 @@ impl StatsWindow {
             EVENT,
             Payload {
                 state,
-                usage: self.usage,
+                usage: self.usage.latest(),
                 now_ms: now_ms(),
                 collapsed: settings.stats_collapsed,
             },
