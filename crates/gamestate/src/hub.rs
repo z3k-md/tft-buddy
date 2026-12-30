@@ -1249,9 +1249,10 @@ mod tests {
                 at_ms: 4_000
             })
         );
-        // The list that settled it is the new match's first reading; the old board is gone.
+        // The list that settled it is the new match's first reading; the old board is gone, though that
+        // frame's own may be in already.
         assert!(s.players.iter().all(|p| p.now().is_some()));
-        assert!(s.board.value.as_ref().is_none_or(|b| b.t_ms > 4_000));
+        assert!(s.board.value.as_ref().is_none_or(|b| b.t_ms >= 4_000));
         assert!(!s.lanes.is_empty(), "lane counts carry over");
         assert_eq!(collector.game(), Some(format!("{base}-m4")));
         // Every pipeline starts the new match when its next cut comes.
