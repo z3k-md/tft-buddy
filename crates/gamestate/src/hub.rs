@@ -227,7 +227,7 @@ struct Inbox {
 
 /// A cut in an inbox.
 struct Put {
-    cut: Cut,
+    cut: Arc<Cut>,
     print: Vec<u8>,
     /// The epoch it was captured in.
     generation: u64,
@@ -395,7 +395,7 @@ impl Hub {
             seen.cut_in(room)
         };
         let put = Put {
-            cut,
+            cut: Arc::new(cut),
             print,
             generation,
             at: Instant::now(),
@@ -576,6 +576,16 @@ impl Shared {
         }
     }
 
+    /// Shows the collector a board cut with its units as they were just named.
+    fn show_collector(&self, generation: u64, cut: &Arc<Cut>) {
+        let Some(collector) = &self.collector else {
+            return;
+        };
+        let _span = buddy_perf::span("lane.burst");
+        let live = lock(&self.live).state.board.value.clone();
+        collector.saw_board(generation, cut, live.filter(|b| b.t_ms == cut.meta.t_ms));
+    }
+
     /// Notes a cut skipped as unchanged.
     fn skipped(&self, generation: u64, region: Region, t_ms: u64) {
         let mut live = lock(&self.live);
@@ -655,7 +665,10 @@ fn run_lane(region: Region, index: usize, shared: &Shared, make: MakePipeline) {
         if let Err(panic) = handled {
             worker.failed(shared, put.cut.meta.t_ms, panic_message(panic.as_ref()));
         }
-        lock(&slot.inbox).room = put.cut.image.into_raw();
+        // Unless the collector holds on to it.
+        if let Some(cut) = Arc::into_inner(put.cut) {
+            lock(&slot.inbox).room = cut.image.into_raw();
+        }
     }
 }
 
@@ -743,6 +756,9 @@ impl Worker {
             let _span = buddy_perf::span("lane.commit");
             shared.commit(generation, cut, reading, ms, moved)
         };
+        if region == Region::Board {
+            shared.show_collector(generation, cut);
+        }
         self.last = Some(Last {
             print: print.clone(),
             generation,
@@ -1247,6 +1263,41 @@ mod tests {
             .collect();
         want.sort();
         assert_eq!(calls, want);
+        drop(hub);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_collector_sees_each_board_as_it_was_named() {
+        let root = temp_root("bursts");
+        let collector = Arc::new(Collector::new(root.clone()));
+        let (hub, _) = fake_hub_reading(Some(collector.clone()), |region, t_ms| {
+            let mut reading = fake_reading(region, t_ms.min(2_000));
+            if let Reading::Board { board: Some(b), .. } = &mut reading {
+                b.t_ms = t_ms;
+                let spots = if t_ms < 2_000 { 1 } else { 2 };
+                let spot = crate::state::Spot::Bench(1);
+                let unit = crate::state::BoardUnit {
+                    place: spot.place(),
+                    spot,
+                    star: Some(1),
+                    unit_id: None,
+                    look: None,
+                    bar: crate::layout::Px::default(),
+                    body: crate::layout::Px::default(),
+                };
+                b.units = vec![unit; spots];
+            }
+            reading
+        });
+        hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
+        submit_and_wait(&hub, 10, 1_900);
+        assert!(collector.bursts_taken().is_empty());
+        // A second unit is held over the first.
+        submit_and_wait(&hub, 60, 2_000);
+        wait_for("the burst", || {
+            collector.bursts_taken() == [(2_000, crate::burst::Why::Held)]
+        });
         drop(hub);
         let _ = std::fs::remove_dir_all(root);
     }

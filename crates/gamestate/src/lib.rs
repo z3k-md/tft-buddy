@@ -47,6 +47,7 @@
 
 pub mod augments;
 pub mod bench;
+pub mod burst;
 pub mod collector;
 pub mod cut;
 pub mod digits;

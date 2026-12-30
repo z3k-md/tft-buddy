@@ -28,7 +28,10 @@
 //!
 //! Labelling adds votes (`label`) and the true answer (`expect`) to each cut's JSON, and
 //! marks the game labelled ([`LABELLED_MARK`]). The newest [`UNLABELLED_KEPT`] unlabelled games
-//! are kept and older ones dropped; a game with the mark, or any label or vote in it, never is.
+//! are kept and older ones dropped; a game with the mark, or any label or vote in it, never is, nor
+//! one that is held out ([`HELD_OUT_MARK`]) or has an empty file named [`KEEP_MARK`].
+//!
+//! The moments that are over too fast for these cuts are kept as bursts ([`crate::burst`]).
 //!
 //! The collector is one writer: every lane's cuts, and every change of folder, go through one
 //! lock, so no lane writes into a folder being moved or picks up one half moved. Each cut is
@@ -38,12 +41,13 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::bench::{being_labelled, cut_id};
+use crate::bench::{HELD_OUT_MARK, being_labelled, cut_id};
+use crate::burst::{self, Bursts};
 use crate::cut::{Cut, Region, difference};
 use crate::matches::{NewMatch, shows_hurt};
-use crate::state::Reading;
+use crate::state::{BoardRead, Reading};
 
 /// The least time between two kept cuts of a region at the start of a game.
 pub const MIN_GAP_MS: u64 = 25_000;
@@ -56,6 +60,8 @@ pub const DUPLICATE_BELOW: u8 = 12;
 pub const UNLABELLED_KEPT: usize = 20;
 /// The file labelling leaves in a game's folder once any of its cuts is labelled.
 pub const LABELLED_MARK: &str = ".labelled";
+/// The file that keeps a game from being dropped, whatever is in it.
+pub const KEEP_MARK: &str = ".keep";
 
 /// The most board cuts not read as a planning board kept from one game for each reason, and in
 /// all.
@@ -91,8 +97,9 @@ fn rejected_reason_in(json: &serde_json::Value) -> Option<String> {
 
 /// The dataset folder and the match being collected, shared by every lane.
 pub struct Collector {
-    root: PathBuf,
     store: Mutex<Store>,
+    bursts: Bursts,
+    root: PathBuf,
 }
 
 const DAY_MS: u64 = 86_400_000;
@@ -118,8 +125,9 @@ struct Store {
 impl Collector {
     pub fn new(root: PathBuf) -> Self {
         Self {
-            root,
             store: Mutex::new(Store::default()),
+            bursts: Bursts::new(root.clone()),
+            root,
         }
     }
 
@@ -173,6 +181,7 @@ impl Collector {
             logs: logs.unwrap_or_default(),
             ..Store::default()
         };
+        self.bursts.turn_to(generation, &game);
         prune_games(&self.root, &game);
         hurt_ms
     }
@@ -193,12 +202,26 @@ impl Collector {
         store.after_ms = Some(m.since_ms);
         let moved = match old {
             Some(old) if old != game => {
-                move_cuts_after(&self.root.join(old), &self.root.join(&game), m.since_ms)
+                let (old, new) = (self.root.join(old), self.root.join(&game));
+                let bursts = burst::move_after(&old, &new, m.since_ms).map_err(|e| e.to_string());
+                move_cuts_after(&old, &new, m.since_ms).and(bursts)
             }
             _ => Ok(()),
         };
+        self.bursts.turn_to(generation, &game);
         prune_games(&self.root, &game);
         moved
+    }
+
+    /// Takes note of a board cut read in the hub's epoch `generation`, its units named as in `live`,
+    /// for the bursts ([`crate::burst`]). It writes nothing itself and waits for no other lane.
+    pub fn saw_board(&self, generation: u64, cut: &Arc<Cut>, live: Option<BoardRead>) {
+        self.bursts.saw(generation, cut, live);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bursts_taken(&self) -> Vec<(u64, burst::Why)> {
+        self.bursts.taken()
     }
 
     /// Keeps the cut, read as `reading` in the hub's epoch `generation`, if it's new enough;
@@ -557,8 +580,14 @@ fn is_match_folder(name: &str) -> bool {
     date_ok && pid_ok
 }
 
+/// Whether a game's folder is marked as one never to be dropped.
+pub(crate) fn is_spared(game: &Path) -> bool {
+    let marks = [LABELLED_MARK, HELD_OUT_MARK, KEEP_MARK];
+    marks.iter().any(|mark| game.join(mark).exists())
+}
+
 /// Deletes the oldest unlabelled games past [`UNLABELLED_KEPT`]: only match folders
-/// ([`is_match_folder`]), never `current`, one marked labelled, or one that holds a label, a
+/// ([`is_match_folder`]), never `current`, one marked to be kept ([`is_spared`]), or one that holds a label, a
 /// vote or a cut out to be labelled. Labelling keeps its job packets beside them, in
 /// `.jobs`.
 fn prune_games(root: &Path, current: &str) {
@@ -573,7 +602,7 @@ fn prune_games(root: &Path, current: &str) {
             let name = name.to_string_lossy();
             name != current && is_match_folder(&name)
         })
-        .filter(|e| !e.path().join(LABELLED_MARK).exists())
+        .filter(|e| !is_spared(&e.path()))
         .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
         .collect();
     games.sort();
@@ -1077,16 +1106,18 @@ mod tests {
         let root = temp_root("prune");
         let game = |i: usize| format!("2026-12-01-p{i:02}");
         let asked = root.join(game(3)).join("gold").join("6.json");
-        for i in 0..UNLABELLED_KEPT + 5 {
+        for i in 0..UNLABELLED_KEPT + 7 {
             fs::create_dir_all(root.join(game(i))).unwrap();
             // Marked labelled; holding a vote with no mark; holding an unreadable JSON; holding a
-            // cut out to be labelled. Written before the next game's folder is made: writing in
+            // cut out to be labelled; marked to be kept; held out. Written before the next game's folder is made: writing in
             // one makes it the newest.
             let cut = match i {
                 0 => Some((root.join(game(0)).join(LABELLED_MARK), "")),
                 1 => Some((root.join(game(1)).join("gold/5.json"), r#"{"label":{}}"#)),
                 2 => Some((root.join(game(2)).join("gold/5.json"), "{")),
                 3 => Some((asked.clone(), "{}")),
+                4 => Some((root.join(game(4)).join(KEEP_MARK), "")),
+                5 => Some((root.join(game(5)).join(HELD_OUT_MARK), "")),
                 _ => None,
             };
             if let Some((path, text)) = cut {
@@ -1101,15 +1132,15 @@ mod tests {
         let left = names(&root);
         // The protected games, the job packets and a folder that isn't a game's stay. Of the
         // rest, room is left for the new game; the oldest go first.
-        for kept in [0, 1, 2, 3]
+        for kept in [0, 1, 2, 3, 4, 5]
             .map(game)
             .into_iter()
             .chain([".jobs".into(), "notes".into()])
         {
             assert!(left.contains(&kept), "{kept} was pruned");
         }
-        assert!(!left.contains(&game(4)) && !left.contains(&game(5)));
-        let unprotected = (4..UNLABELLED_KEPT + 5)
+        assert!(!left.contains(&game(6)) && !left.contains(&game(7)));
+        let unprotected = (6..UNLABELLED_KEPT + 7)
             .filter(|&i| left.contains(&game(i)))
             .count();
         assert_eq!(unprotected, UNLABELLED_KEPT - 1);

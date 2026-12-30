@@ -4,7 +4,7 @@
 //! What was read at each [`Moment`] can be saved, the units' pictures too. Then another way to name
 //! or follow units, or another network, is tried on it in seconds, without the frames.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,6 +14,7 @@ use image::{RgbImage, RgbaImage};
 use serde::{Deserialize, Serialize};
 
 use crate::bench;
+use crate::burst;
 use crate::cut::{Cut, Region, Seen};
 use crate::gate::Scene;
 use crate::ingress::Ingress;
@@ -243,6 +244,19 @@ impl Replay {
         let mut cuts: Vec<(u64, PathBuf)> = cuts.into_iter().filter_map(timed).collect();
         cuts.sort();
         Ok(cuts)
+    }
+
+    /// [`Self::files`] of a collected match, with those of its bursts ([`crate::burst`]) among them.
+    pub fn files_with_bursts(game: &Path) -> Result<Vec<(u64, PathBuf)>, String> {
+        let mut files = Self::files(game)?;
+        let of_board = |(_, p): &&(u64, PathBuf)| p.parent().is_some_and(|d| d.ends_with("board"));
+        let own: BTreeSet<u64> = files.iter().filter(of_board).map(|(t, _)| *t).collect();
+        for burst in burst::bursts_in(game) {
+            let cuts = Self::files(&burst)?.into_iter();
+            files.extend(cuts.filter(|(t, _)| !own.contains(t)));
+        }
+        files.sort();
+        Ok(files)
     }
 
     /// Reads the files, in order, and gives `take` what each showed. One that isn't an image is

@@ -20,7 +20,7 @@ Frames of the game's window, through Windows Graphics Capture, or ScreenCaptureK
 - **What the player opens:** the champions in a trait's tooltip and the traits in a unit's panel, for the same group. TFT Buddy opens neither itself.
 - **The match,** with the [screen reader](reader.md): the round, level, shop and traits, the player's own board and bench, and the player list. Only the player's own board, bench and traits are used, by the plan strip and Snapshot. The rest isn't shown. It can read the timer, XP, gold, streak and the player's augments too, but nothing uses them, so that's off unless a developer turns it on.
 
-Nothing read is saved or uploaded. Dev builds save crops of single parts of the screen on the developer's own machine, to test the reader with.
+Nothing read is saved or uploaded. Dev builds save crops of single parts of the screen on the developer's own machine, and a few seconds of the board where units are hard to follow, to test the reader with.
 
 Units are named by a custom convolutional net, bundled with the app and run on the player's computer.
 
