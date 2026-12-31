@@ -1,19 +1,14 @@
-//! What the player has in the live match (`crate::live::live_match`), beside the lit plans.
-//!
-//! The units go beside the plans as the plan strip (`buddy_planner::strip`), sent to its window
-//! (`crate::windows::strip`) as `planner://strip`, and the last board they stood on this match is what
-//! Snapshot copies into a plan (`buddy_planner::snapshot`), once it stands still;
-//! `planner://board` says whether there is one.
+//! The board Snapshot copies into a plan (`buddy_planner::snapshot`): the last one seen this match,
+//! once it stands still. `planner://board` says whether there is one.
 
-use std::collections::BTreeSet;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use buddy_match::{MatchState, Spot};
 use buddy_planner::api::events;
 use buddy_planner::{
-    BoardNow, BoardSeen, EditError, EditErrorCode, FieldedUnit, FlagColor, HeldUnit, Hex, Holding,
-    LastBoard, Plan, PlanStrip, SnapshotOutcome, ToCopy,
+    BoardNow, BoardSeen, EditError, EditErrorCode, FieldedUnit, Hex, LastBoard, SnapshotOutcome,
+    ToCopy,
 };
 use tauri::Emitter;
 
@@ -21,34 +16,12 @@ use super::Planner;
 use crate::locks::{lock, wait};
 use crate::status::now_ms;
 
-/// How often an unchanged strip is sent again, so an overlay page that loaded late catches up.
-const STRIP_REFRESH_MS: u64 = 2_000;
-/// How recently the board must have been seen to say what the player has.
-const BOARD_FRESH_MS: u64 = 1_000;
-
 /// How long Snapshot waits for a board that's changing to stand still.
 const STILL_WITHIN: Duration = Duration::from_secs(2);
-
-/// What the player has, and the strip last sent.
-#[derive(Default)]
-pub(super) struct Strip {
-    pub(super) holding: Holding,
-    sent: PlanStrip,
-    sent_ms: u64,
-}
-
-impl Strip {
-    /// Whether `next` should go out now: it changed, or the one showing is due again.
-    fn needs_send(&self, next: &PlanStrip, now: u64) -> bool {
-        *next != self.sent
-            || !next.rows.is_empty() && now.saturating_sub(self.sent_ms) >= STRIP_REFRESH_MS
-    }
-}
 
 /// The board Snapshot copies.
 #[derive(Default)]
 pub(super) struct Board {
-    /// Taken after the match's lock, and none is taken under it.
     last: Mutex<LastBoard>,
     /// The live match was heard from.
     heard: Condvar,
@@ -116,33 +89,6 @@ impl Planner {
         }
     }
 
-    /// Notes the units on the player's board, and shows the lit plans beside them or hides the strip.
-    pub(super) fn sync_strip(&self, state: &MatchState, show: bool) {
-        let _span = buddy_perf::span("strip.sync");
-        let now = now_ms();
-        let lit: Vec<(Plan, FlagColor)> = if show {
-            let store = lock(&self.store);
-            let lit = store.lit().into_iter();
-            lit.map(|(plan, color)| (plan.clone(), color)).collect()
-        } else {
-            Vec::new()
-        };
-        // Held until the strip is out, so one with old ticks never lands after a newer.
-        let this_match = lock(&self.this_match);
-        let mut strip = lock(&self.strip);
-        if let Some(known) = &state.units
-            && let Some(units) = known.since(now.saturating_sub(BOARD_FRESH_MS))
-        {
-            let units = units.iter().map(|u| HeldUnit {
-                unit_id: u.unit_id.as_deref(),
-                star: u.star,
-            });
-            strip.holding.board(units, known.as_of_ms);
-        }
-        let next = PlanStrip::of(&lit, &self.catalog, &strip.holding, this_match.known.done());
-        self.send_strip(&mut strip, next, now);
-    }
-
     /// Keeps the board Snapshot copies up to date, and tells the windows when its size changes.
     pub(super) fn sync_board(&self, state: &MatchState) {
         if let Some(seen) = self.board.see(board_now(state)) {
@@ -172,11 +118,9 @@ impl Planner {
             ));
         }
         let emblems = buddy_planner::emblems(&self.catalog, &units, &traits);
-        let (copied, state, pending) = {
-            let mut store = lock(&self.store);
-            let copied = store.snapshot(&units, emblems.clone().unwrap_or_default(), now_ms())?;
-            (copied, store.state(), store.pending_write())
-        };
+        let (copied, state) = self.change(|store| {
+            store.snapshot(&units, emblems.clone().unwrap_or_default(), now_ms())
+        })?;
         let held = lock(&self.strip).holding.champions(&self.catalog);
         log::info!(
             "planner: snapshot of {}{}: {copied:?}, emblems {emblems:?}",
@@ -184,7 +128,7 @@ impl Planner {
             if changing { ", still changing" } else { "" }
         );
         Ok(SnapshotOutcome {
-            state: self.publish(state, pending),
+            state,
             added: copied.added,
             unread: copied.unread,
             extra: copied.extra,
@@ -194,62 +138,11 @@ impl Planner {
             held,
         })
     }
-
-    /// Shows a tick on the strip at once, not at the next sight of the match. Called with the
-    /// match's lock held.
-    pub(super) fn tick_strip(&self, done: &BTreeSet<String>) {
-        let mut strip = lock(&self.strip);
-        let next = strip.sent.clone().ticked(done);
-        self.send_strip(&mut strip, next, now_ms());
-    }
-
-    pub fn hide_strip(&self) {
-        self.send_strip(&mut lock(&self.strip), PlanStrip::default(), now_ms());
-    }
-
-    fn send_strip(&self, strip: &mut Strip, next: PlanStrip, now: u64) {
-        if !strip.needs_send(&next, now) {
-            return;
-        }
-        let _ = self
-            .app
-            .emit_to(crate::windows::strip::LABEL, events::STRIP, &next);
-        crate::windows::strip::shows(&next);
-        strip.sent = next;
-        strip.sent_ms = now;
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use buddy_planner::{StripRow, StripUnit};
-
     use super::*;
-
-    #[test]
-    fn the_strip_goes_out_when_it_changes_and_now_and_then_while_it_shows() {
-        let shown = PlanStrip {
-            rows: vec![StripRow {
-                flag: None,
-                units: vec![StripUnit {
-                    unit_id: "DA_Jinx19".into(),
-                    name: "Jinx".into(),
-                    cost: 1,
-                    star: None,
-                    done: false,
-                }],
-            }],
-        };
-        let hidden = PlanStrip::default();
-        let mut strip = Strip::default();
-        assert!(!strip.needs_send(&hidden, 10_000), "hidden from the start");
-        assert!(strip.needs_send(&shown, 10_000));
-        strip.sent = shown.clone();
-        strip.sent_ms = 10_000;
-        assert!(!strip.needs_send(&shown, 10_200));
-        assert!(strip.needs_send(&shown, 10_000 + STRIP_REFRESH_MS));
-        assert!(strip.needs_send(&hidden, 10_200));
-    }
 
     #[test]
     fn snapshot_follows_the_units_on_their_hexes_and_not_the_bench() {

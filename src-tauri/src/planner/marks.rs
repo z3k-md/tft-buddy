@@ -1,25 +1,20 @@
-//! The shop marks: each shop read matched against the plan and sent to the overlay, and a watchdog
-//! that clears them when reads stop arriving.
-//!
-//! Each frame marks the champions the plan wants (`buddy_planner::Wanted`): every one in it, less
-//! those the player ticked off this match (a marked card's tick box, `crate::windows::ticks`), which every
-//! window hears of as `planner://done`.
+//! The shop marks: each shop read matched against the lit plans and sent to the overlay, and a
+//! watchdog that clears them when reads stop arriving.
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use buddy_planner::api::events;
-use buddy_planner::{MarkHold, ShopFrame, ShopMarks, ShopMatcher, Wanted};
-use buddy_set::ShopNames;
-use buddy_vision::shop::ShopRead;
+use buddy_planner::{MarkHold, SHOP_SLOTS, ShopFrame, ShopMarks, ShopMatcher, Wanted};
 use serde::Serialize;
 use tauri::Emitter;
 
-use super::{Notify, Planner, wanted};
-use crate::live::shop_worker::{FrameInfo, ShopSink};
+use super::Planner;
+use crate::live::shop_worker::FrameInfo;
 use crate::locks::lock;
-use crate::status::{Shared, now_ms};
+use crate::status::now_ms;
 use crate::threads;
+use crate::windows::{overlay, ticks};
 
 /// Refresh unchanged marks well within their 250 ms lifetime without waking the webview on
 /// every capture. Changes always go out immediately.
@@ -99,36 +94,11 @@ impl Marks {
 }
 
 impl Planner {
-    /// Matches one shop frame against the active plan's marked champions, and sends the marks
-    /// to the overlay.
-    fn shop_frame(&self, frame: &ShopFrame, marks_on: bool, info: FrameInfo) {
-        let wanted = {
-            let store = lock(&self.store);
-            let mut this_match = lock(&self.this_match);
-            let new_game = this_match.known.new_game(Some(info.run.pid));
-            let away_ms = this_match.known.shop_read(frame);
-            if let Some(ms) = away_ms {
-                log::info!("planner: a new match (the shop was away {}s)", ms / 1000);
-            }
-            if new_game || away_ms.is_some() {
-                // The cleared status first, so the windows see the new match start empty.
-                self.match_began(&mut this_match, frame.t_ms);
-            }
-            // The status is worked out again only when the evidence changed.
-            if let Some(groups) = &self.collab_groups
-                && this_match.known.note_collab(groups, &self.catalog, frame)
-            {
-                self.sync_collab(&mut this_match, Notify::IfChanged);
-            }
-            let wanted = wanted(&store, &this_match.known);
-            drop(this_match);
-            if let Some(log) = &self.star_log {
-                let _span = buddy_perf::span("star_log.shop");
-                lock(log).shop(frame);
-            }
-            wanted
-        };
-        // The match and star log above need even a read overtaken by a newer frame.
+    /// Marks one shop frame's cards on the overlay, once the match has heard of it.
+    pub(super) fn shop_frame(&self, frame: &ShopFrame, marks_on: bool, info: FrameInfo) {
+        // Even a read overtaken by a newer frame counts here.
+        self.note_shop(frame, info.run.pid);
+        let wanted = self.wanted();
         {
             let mut marks = lock(&self.marks);
             let next = marks.for_frame(frame, &wanted, marks_on, info.superseded, now_ms());
@@ -143,6 +113,20 @@ impl Planner {
         self.follow_match();
     }
 
+    /// Takes down the marks of cards that changed, before their new names are read.
+    pub(super) fn cards_changed(
+        &self,
+        changed: [bool; SHOP_SLOTS],
+        t_ms: u64,
+        captured_at: SystemTime,
+    ) {
+        let mut marks = lock(&self.marks);
+        marks.changing.get_or_insert(captured_at);
+        if let Some(next) = marks.hold.invalidate(changed, t_ms) {
+            self.send_marks(&mut marks, next, Some(captured_at));
+        }
+    }
+
     fn send_marks(&self, marks: &mut Marks, next: ShopMarks, captured_at: Option<SystemTime>) {
         if !marks.needs_send(&next) {
             return;
@@ -152,9 +136,7 @@ impl Planner {
             marks: &next,
             timing: captured_at.and_then(|at| timing(marks.sent.as_ref(), &next, at)),
         };
-        let _ = self
-            .app
-            .emit_to(crate::windows::overlay::LABEL, events::MARKS, &sent);
+        let _ = self.app.emit_to(overlay::LABEL, events::MARKS, &sent);
         if let (Some(at), Some(timing)) = (captured_at, &sent.timing) {
             let since = |at: SystemTime| at.elapsed().unwrap_or_default();
             buddy_perf::took("marks.capture_to_sent", timing.what, since(at));
@@ -164,7 +146,7 @@ impl Planner {
                 buddy_perf::took("marks.change_to_shown", "", since(began));
             }
         }
-        crate::windows::ticks::marks(&self.app, &next);
+        ticks::marks(&self.app, &next);
         marks.sent = (!next.marks.is_empty()).then_some(next);
     }
 
@@ -192,104 +174,6 @@ impl Planner {
                 }
             }
         });
-    }
-}
-
-/// The capture service's sink: shop reads become frames, ordered by epoch and seq.
-pub struct MarksFeed {
-    planner: Arc<Planner>,
-    shared: Arc<Shared>,
-    names: ShopNames,
-    keys: FrameKeys,
-}
-
-/// The `(epoch, seq)` of each frame the feed sends: each run of capture, and each client size
-/// within one, is a new epoch, its reads counted from 0, so the [`ShopMatcher`] takes a run that
-/// follows a restart or a resize.
-#[derive(Debug, Default)]
-struct FrameKeys {
-    epoch: u64,
-    seq: u64,
-    /// The run under way, and its frames' size: the next read of the same continues it.
-    running: Option<(u64, (u32, u32))>,
-}
-
-impl FrameKeys {
-    fn next(&mut self, frame: &FrameInfo) -> (u64, u64) {
-        let run = (frame.run.generation, frame.size);
-        if self.running == Some(run) {
-            self.seq += 1;
-        } else {
-            self.epoch += 1;
-            self.seq = 0;
-            self.running = Some(run);
-        }
-        (self.epoch, self.seq)
-    }
-
-    /// Capture stopped or restarted: the next read starts a new run.
-    fn restart(&mut self) {
-        self.running = None;
-    }
-}
-
-impl MarksFeed {
-    pub fn new(planner: Arc<Planner>, shared: Arc<Shared>) -> Self {
-        let names = ShopNames::new(planner.catalog());
-        Self {
-            planner,
-            shared,
-            names,
-            keys: FrameKeys::default(),
-        }
-    }
-}
-
-impl ShopSink for MarksFeed {
-    fn changed(
-        &mut self,
-        changed: [bool; buddy_planner::SHOP_SLOTS],
-        t_ms: u64,
-        captured_at: SystemTime,
-    ) {
-        let mut marks = lock(&self.planner.marks);
-        marks.changing.get_or_insert(captured_at);
-        if let Some(next) = marks.hold.invalidate(changed, t_ms) {
-            self.planner.send_marks(&mut marks, next, Some(captured_at));
-        }
-    }
-
-    fn read(&mut self, read: &ShopRead, info: FrameInfo) {
-        let _span = buddy_perf::span("marks");
-        let (epoch, seq) = self.keys.next(&info);
-        let frame = {
-            let _span = buddy_perf::span("marks.names");
-            crate::live::shop::frame(&self.names, read, epoch, seq, info.t_ms)
-        };
-        if frame.visible {
-            crate::windows::collab_badge::dock_seen(frame.t_ms);
-        }
-        let settings = self.shared.settings();
-        // Marks while the game is in front or the planner panel is open over it; none while
-        // alt-tabbed. The window as it is now; the game the frame came from, as it was then.
-        let game_seen = self.shared.game().is_some_and(|g| {
-            g.pid == info.run.pid
-                && !g.minimized
-                && (g.foreground || crate::windows::panel::is_over_game())
-        });
-        self.planner
-            .shop_frame(&frame, settings.shop_marks && game_seen, info);
-    }
-
-    /// Only the Collab group comes from the trait lines, and once it's known it stays.
-    fn wants_traits(&self) -> bool {
-        self.planner.collab_groups.is_some()
-            && !lock(&self.planner.this_match).known.collab_settled()
-    }
-
-    fn restart(&mut self) {
-        self.keys.restart();
-        self.planner.clear_marks();
     }
 }
 
@@ -362,35 +246,5 @@ mod tests {
         next.marks.pop();
         assert!(marks.needs_send(&next));
         assert!(marks.needs_send(&ShopMarks::none(1034)));
-    }
-
-    #[test]
-    fn a_capture_restart_starts_a_run_the_matcher_takes() {
-        let wanted = wants_jinx();
-        let mut matcher = ShopMatcher::new();
-        let mut keys = FrameKeys::default();
-        let info = |generation: u64, size: (u32, u32)| FrameInfo {
-            run: crate::live::Run { generation, pid: 7 },
-            t_ms: 0,
-            captured_at: UNIX_EPOCH,
-            size,
-            superseded: false,
-        };
-        let mut send = |keys: &mut FrameKeys, at: FrameInfo| {
-            let key = keys.next(&at);
-            let taken = matcher.accept(&wanted, &jinx_shop(key, 0), 0);
-            (key, taken.is_some())
-        };
-        let big = (3440, 1440);
-        assert_eq!(send(&mut keys, info(1, big)), ((1, 0), true));
-        assert_eq!(send(&mut keys, info(1, big)), ((1, 1), true));
-        // Without a new epoch the next run's frames would be older than these, and dropped.
-        keys.restart();
-        assert_eq!(send(&mut keys, info(1, big)), ((2, 0), true));
-        assert_eq!(send(&mut keys, info(1, big)), ((2, 1), true));
-        // A new run, even with no restart between (a late one), or a resize: a new epoch.
-        assert_eq!(send(&mut keys, info(2, big)), ((3, 0), true));
-        assert_eq!(send(&mut keys, info(2, (1920, 1080))), ((4, 0), true));
-        assert_eq!(send(&mut keys, info(2, (1920, 1080))), ((4, 1), true));
     }
 }

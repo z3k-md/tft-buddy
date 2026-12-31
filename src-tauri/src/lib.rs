@@ -35,7 +35,7 @@ use crate::dev::{panel_shots, perf, star_log};
 use crate::live::gamestate::ScreenReader;
 use crate::live::service::Service;
 use crate::live::{gamestate, live_match};
-use crate::planner::{MarksFeed, Planner};
+use crate::planner::{Planner, ShopFeed};
 use crate::settings::{SETTINGS_FILE, Settings};
 use crate::status::{STATUS_EVENT, Shared};
 use crate::windows::{collab_badge, follow, hotkey, panel, stats_window, strip};
@@ -74,19 +74,19 @@ pub fn run() {
             hotkey::planner_chord_recording,
             setpack::art_manifest,
             gamedata::planner_gamedata,
-            planner::planner_state,
-            planner::planner_edit,
-            planner::planner_catalog,
-            planner::planner_arrange,
-            planner::planner_close,
-            planner::planner_toggle,
-            planner::planner_reset_spot,
-            planner::planner_collab,
-            planner::planner_collab_pick,
-            planner::planner_done_list,
-            planner::planner_done,
-            planner::planner_board,
-            planner::planner_snapshot,
+            planner::commands::planner_state,
+            planner::commands::planner_edit,
+            planner::commands::planner_catalog,
+            planner::commands::planner_arrange,
+            planner::commands::planner_close,
+            planner::commands::planner_toggle,
+            planner::commands::planner_reset_spot,
+            planner::commands::planner_collab,
+            planner::commands::planner_collab_pick,
+            planner::commands::planner_done_list,
+            planner::commands::planner_done,
+            planner::commands::planner_board,
+            planner::commands::planner_snapshot,
             stats::stats_overview,
             stats::stats_builds,
             stats::stats_finishes,
@@ -184,9 +184,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     );
     app.manage(stats.clone());
 
-    let plans = planner::plans_path(app)?;
     let star_log = gamestate::DEV.then(|| bench::collected().join(star_log::FILE));
-    let planner = Planner::start(app.clone(), catalog, stats, plans, star_log);
+    let planner = Planner::start(app.clone(), catalog, stats, &config_dir, star_log);
     app.manage(planner.clone());
 
     windows::create(app);
@@ -201,8 +200,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .map(Arc::new)
         .inspect_err(|e| shared.error(format!("couldn't start the game-state reader: {e}")))
         .ok();
-    let marks = MarksFeed::new(planner, shared.clone());
-    match Service::start(shared.clone(), marks, reader.clone()) {
+    let feed = ShopFeed::new(planner, shared.clone());
+    match Service::start(shared.clone(), feed, reader.clone()) {
         Ok(service) => {
             app.manage(service);
         }
