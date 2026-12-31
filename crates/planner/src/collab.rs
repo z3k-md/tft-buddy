@@ -1,33 +1,14 @@
 //! Which champions have Collab this game.
 //!
-//! Set 19's Collab is a lobby trait: each game picks one of 40 fixed groups of five or six
-//! champions and gives them Collab, and Sona always has it. The groups are known
-//! (`data/collab.json`, [`CollabGroups`]); which one this game uses is not, until the game shows
-//! it: all at once in the trait's own tooltip, or a champion at a time in the shop and in the panel
-//! a right-click opens.
+//! The set's groups are known ([`CollabGroups`]); which one this game uses is not, until the game
+//! shows it: all at once in the trait's own tooltip, which settles it whatever else was said
+//! ([`CollabGroups::shown_by`]), or a champion at a time in the shop and in the panel a right-click
+//! opens ([`CollabGroups::says`]).
 //!
-//! # The tooltip
-//!
-//! It has the portrait of everyone with Collab this game, which is one group and no other
-//! ([`CollabGroups::shown_by`]). So it settles the group at once, whatever the shop has said.
-//!
-//! # What the shop says
-//!
-//! A shop card lists its champion's traits above the name, and Collab is one of them when the
-//! champion has it this game. [`card_says`] reads a card's trait lines (the shop reader's OCR):
-//!
-//! - a line that reads as Collab says the champion **is** Collab;
-//! - every one of the champion's own traits read, and no other line that could be a mangled
-//!   Collab, says it **isn't**;
-//! - anything less (a line missed, one too garbled to place) says nothing.
-//!
-//! Both answers count. A champion shown with Collab keeps only the groups holding it; one shown
-//! without rules out every group holding it, so a few ordinary shops settle the game's group
-//! (simulated on the set's shop odds: half the games by the fifth shop, nine in ten by the
-//! ninth).
-//!
-//! A champion's panel lists its traits the same way, and says the same of its champion: one
-//! sighting a game, which stands with Collab once it was read with it.
+//! A champion shown with Collab keeps only the groups holding it; one shown without rules out
+//! every group holding it, so a few ordinary shops settle the game's group (simulated on the set's
+//! shop odds: half the games by the fifth shop, nine in ten by the ninth). A champion's panel is
+//! one sighting a game, which stands with Collab once it was read with it.
 //!
 //! # Settling on a group
 //!
@@ -50,16 +31,12 @@
 //! The player can pick the group outright, over what the game has shown. The host keeps all of
 //! it per game and clears it when the next one starts.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use crate::names::name_key;
+use buddy_set::{Catalog, CollabGroups};
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::Catalog;
 use crate::shop::{MIN_CONFIDENCE, SHOP_SLOTS, ShopFrame, SlotKind};
-
-/// The bundled groups' text, compiled in.
-const BUNDLED_JSON: &str = include_str!("../../../data/collab.json");
 
 /// What a sighting of a champion with Collab outside a group costs that group, against one per
 /// sighting of a group's champion without it.
@@ -67,185 +44,6 @@ const COLLAB_WEIGHT: u32 = 3;
 /// How far ahead of the next group the best one is once it's settled for good: one more misread, at
 /// its worst, couldn't put another beside it.
 const SETTLED_BY: u32 = COLLAB_WEIGHT + 1;
-
-/// A set's Collab groups: one of `groups` gets the trait each game, `always` always has it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CollabGroups {
-    pub set: u32,
-    /// The lobby trait's id (`DA_Collab19`).
-    #[serde(rename = "trait")]
-    pub trait_id: String,
-    /// Units that have it every game (Sona), in no group.
-    pub always: Vec<String>,
-    /// Where the list came from.
-    pub source: String,
-    /// Unit ids, each group distinct.
-    pub groups: Vec<Vec<String>>,
-    /// The groups each unit is in, by index: built from `groups` ([`CollabGroups::bundled`]).
-    #[serde(skip)]
-    members: BTreeMap<String, Vec<usize>>,
-}
-
-impl CollabGroups {
-    /// The bundled groups (`data/collab.json`). Panics only if the file compiled into the
-    /// binary doesn't parse, which a test rules out.
-    pub fn bundled() -> Self {
-        let mut g: Self =
-            serde_json::from_str(BUNDLED_JSON).expect("the bundled data/collab.json parses");
-        for (i, group) in g.groups.iter().enumerate() {
-            for u in group {
-                g.members.entry(u.clone()).or_default().push(i);
-            }
-        }
-        g
-    }
-
-    /// The groups a unit is in, by index.
-    fn groups_of(&self, unit_id: &str) -> &[usize] {
-        self.members.get(unit_id).map_or(&[], Vec::as_slice)
-    }
-
-    /// The bundled groups when they fit this catalog: its set, its trait, and every unit in
-    /// it. `None` for any other catalog: Collab then stays lobby-dependent.
-    pub fn for_catalog(catalog: &Catalog) -> Option<Self> {
-        let g = Self::bundled();
-        let fits = g.set == catalog.set
-            && catalog.trait_(&g.trait_id).is_some()
-            && g.groups
-                .iter()
-                .flatten()
-                .chain(&g.always)
-                .all(|id| catalog.unit(id).is_some());
-        fits.then_some(g)
-    }
-
-    fn in_any(&self, unit_id: &str) -> bool {
-        !self.groups_of(unit_id).is_empty()
-    }
-
-    /// Everyone who can have it, each once, by id.
-    pub fn everyone(&self) -> Vec<String> {
-        let mut ids: Vec<String> = self.members.keys().chain(&self.always).cloned().collect();
-        ids.sort();
-        ids
-    }
-
-    /// The group whose tooltip has these portraits: it and [`CollabGroups::always`], no more and
-    /// no fewer. One may be unknown (`None`); no two groups are that alike.
-    pub fn shown_by(&self, portraits: &[Option<String>]) -> Option<usize> {
-        let known: BTreeSet<&String> = portraits.iter().flatten().collect();
-        let shows = |group: &Vec<String>| {
-            let has_it = |id: &&String| group.contains(id) || self.always.contains(id);
-            portraits.len() == group.len() + self.always.len()
-                && known.len() + 1 >= portraits.len()
-                && known.iter().all(has_it)
-        };
-        self.groups.iter().position(shows)
-    }
-
-    /// What a champion's trait lines, as read, say about it and Collab: see the module docs.
-    pub fn says(&self, catalog: &Catalog, unit_id: &str, lines: &[String]) -> Option<bool> {
-        card_says(catalog, &self.trait_id, unit_id, lines)
-    }
-}
-
-/// The length of the longest run two strings share.
-fn common_run(a: &str, b: &str) -> usize {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let mut best = 0;
-    let mut prev = vec![0usize; b.len() + 1];
-    for &ca in &a {
-        let mut cur = vec![0usize; b.len() + 1];
-        for (j, &cb) in b.iter().enumerate() {
-            if ca == cb {
-                cur[j + 1] = prev[j] + 1;
-                best = best.max(cur[j + 1]);
-            }
-        }
-        prev = cur;
-    }
-    best
-}
-
-/// Edit distance, for short words.
-fn distance(a: &str, b: &str) -> usize {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    for (i, &ca) in a.iter().enumerate() {
-        let mut cur = vec![i + 1; b.len() + 1];
-        for (j, &cb) in b.iter().enumerate() {
-            cur[j + 1] = (prev[j] + usize::from(ca != cb))
-                .min(prev[j + 1] + 1)
-                .min(cur[j] + 1);
-        }
-        prev = cur;
-    }
-    prev[b.len()]
-}
-
-/// A trait line reads as this trait name ([`name_key`]): it shares a run of the name's first five
-/// letters or more ("Bodyguar", "JUggernau"), or, for a short name, holds a word one edit from
-/// it ("KIDA" for K/DA).
-fn line_is(line: &str, name: &str) -> bool {
-    let n = name.chars().count();
-    if n == 0 {
-        return false;
-    }
-    if common_run(&name_key(line), name) >= n.min(5) {
-        return true;
-    }
-    n <= 5
-        && line.split_whitespace().map(name_key).any(|w| {
-            let len = w.chars().count();
-            len >= 3 && len.abs_diff(n) <= 1 && distance(&w, name) <= 1
-        })
-}
-
-/// A line too short to be a trait: an icon read as a letter or two.
-fn is_noise(line: &str) -> bool {
-    name_key(line).chars().filter(|c| c.is_alphabetic()).count() <= 2
-}
-
-/// What a card's trait lines say about its champion and the lobby trait: `Some(true)` it has
-/// it, `Some(false)` it doesn't, `None` the lines can't tell. See the module docs.
-fn card_says(
-    catalog: &Catalog,
-    lobby_trait: &str,
-    unit_id: &str,
-    lines: &[String],
-) -> Option<bool> {
-    let unit = catalog.unit(unit_id)?;
-    let lobby = catalog.trait_(lobby_trait)?;
-    let lobby_name = name_key(&lobby.name);
-    // "Collab" read as "Colla", "collag", "Q Collab": most of the name in one run.
-    let lobby_run = lobby_name.chars().count().saturating_sub(1).max(4);
-    if lines
-        .iter()
-        .any(|l| common_run(&name_key(l), &lobby_name) >= lobby_run)
-    {
-        return Some(true);
-    }
-    let own: Vec<String> = unit
-        .traits
-        .iter()
-        .filter(|t| *t != lobby_trait)
-        .filter_map(|t| catalog.trait_(t))
-        .map(|t| name_key(&t.name))
-        .collect();
-    let mut placed = vec![false; lines.len()];
-    for name in &own {
-        let hit = lines
-            .iter()
-            .enumerate()
-            .find(|(i, l)| !placed[*i] && line_is(l, name));
-        match hit {
-            Some((i, _)) => placed[i] = true,
-            None => return None,
-        }
-    }
-    let stray = lines.iter().zip(&placed).any(|(l, &p)| !p && !is_noise(l));
-    (!stray).then_some(false)
-}
 
 /// Where the game's Collab group stands, for the planner UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -363,7 +161,7 @@ impl Collab {
             }
             let Some(lines) = &slot.traits else { continue };
             let id = &slot.candidate_ids[0];
-            if groups.always.contains(id) || !groups.in_any(id) {
+            if !groups.in_any(id) {
                 continue;
             }
             // A read with Collab stands, and lines already judged say nothing new.
@@ -371,7 +169,7 @@ impl Collab {
                 continue;
             }
             card.judged = Some(lines.clone());
-            let Some(says) = card_says(catalog, &groups.trait_id, id, lines) else {
+            let Some(says) = groups.says(catalog, id, lines) else {
                 continue;
             };
             if card.counted == Some(says) {
@@ -404,11 +202,7 @@ impl Collab {
     /// Counts what a unit's panel said. Returns whether the evidence changed.
     pub fn note_panel(&mut self, groups: &CollabGroups, unit_id: &str, has: bool) -> bool {
         let known = self.panels.get(unit_id).copied();
-        if groups.always.iter().any(|a| a == unit_id)
-            || !groups.in_any(unit_id)
-            || known == Some(true)
-            || known == Some(has)
-        {
+        if !groups.in_any(unit_id) || known == Some(true) || known == Some(has) {
             return false;
         }
         self.panels.insert(unit_id.to_owned(), has);
@@ -461,12 +255,12 @@ impl Collab {
         let all: u32 = with.values().map(|n| n * COLLAB_WEIGHT).sum();
         let mut out = vec![all; groups.groups.len()];
         for (u, n) in with {
-            for &g in groups.groups_of(u) {
+            for g in groups.with(u) {
                 out[g] -= n * COLLAB_WEIGHT;
             }
         }
         for (u, n) in self.sightings(false) {
-            for &g in groups.groups_of(u) {
+            for g in groups.with(u) {
                 out[g] += n;
             }
         }
@@ -510,8 +304,6 @@ mod tests {
     use super::*;
     use crate::shop::{NormRect, ShopSlot};
 
-    const COLLAB: &str = "DA_Collab19";
-
     fn set19() -> Catalog {
         let pack = include_str!("../tests/fixtures/setpack.set19.json");
         Catalog::from_setpack(&serde_json::from_str(pack).unwrap())
@@ -519,90 +311,6 @@ mod tests {
 
     fn lines(s: &str) -> Vec<String> {
         s.split(" / ").map(str::to_owned).collect()
-    }
-
-    fn says(c: &Catalog, unit: &str, read: &str) -> Option<bool> {
-        card_says(c, COLLAB, unit, &lines(read))
-    }
-
-    #[test]
-    fn the_bundled_groups_fit_the_set19_catalog() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).expect("fits");
-        assert_eq!(g.groups.len(), 40);
-        assert!(g.groups.iter().all(|x| x.len() == 5 || x.len() == 6));
-        assert_eq!(g.always, ["DA_Sona19"]);
-        let mut distinct: Vec<Vec<String>> = g
-            .groups
-            .iter()
-            .map(|x| {
-                let mut x = x.clone();
-                x.sort();
-                x
-            })
-            .collect();
-        distinct.sort();
-        distinct.dedup();
-        assert_eq!(distinct.len(), 40);
-    }
-
-    /// Reads of real Set 19 shop cards (the dataset), as the reader's OCR gave them.
-    #[test]
-    fn real_card_reads_say_collab_not_collab_or_nothing() {
-        let c = set19();
-        // Collab, however it reads.
-        assert_eq!(
-            says(&c, "DA_Nasus19", "Classical / Bodyguar* / Q Collab"),
-            Some(true)
-        );
-        assert_eq!(
-            says(&c, "DA_Nasus19", "Classical / Bodyguar , / Q collag"),
-            Some(true)
-        );
-        assert_eq!(
-            says(&c, "DA_Yuumi19", "Illbeats / Encore / Q Colla"),
-            Some(true)
-        );
-        assert_eq!(
-            says(&c, "DA_Shyvana19", "Ionic 'p rl<— / Frontman / Q Collab"),
-            Some(true)
-        );
-        // Every own trait read, nothing else: not Collab.
-        assert_eq!(
-            says(&c, "DA_Karthus19", "Pentakill / Arcanist"),
-            Some(false)
-        );
-        assert_eq!(says(&c, "DA_Kayn19", "Heartstee / Slayer,"), Some(false));
-        assert_eq!(
-            says(&c, "DA_Braum19", "e Illbeats / Juggernaut"),
-            Some(false)
-        );
-        assert_eq!(says(&c, "DA_Lillia19", "KIDA / Bodyguar"), Some(false));
-        assert_eq!(
-            says(&c, "DA_Ahri19", "WDA / Choreograffer"),
-            None,
-            "not in the catalog"
-        );
-        assert_eq!(says(&c, "DA_19_Ahri", "WDA / Choreograffer"), Some(false));
-        assert_eq!(says(&c, "DA_Amumu19", "Emo"), Some(false));
-        assert_eq!(
-            says(&c, "DA_Yunara19", "Ionic Spar / Swiftstrike / O"),
-            Some(false)
-        );
-        assert_eq!(
-            says(&c, "DA_Malzahar19", "Composer:: / Prodigy"),
-            Some(false)
-        );
-        // A line missed or too garbled: nothing.
-        assert_eq!(says(&c, "DA_Draven19", "Trickshot"), None);
-        assert_eq!(says(&c, "DA_Ezreal19", "å*éel"), None);
-        assert_eq!(says(&c, "DA_Qiyana19", "Tru&Däm gets / Renegad"), None);
-        // An unplaced line that could be a mangled Collab: nothing.
-        assert_eq!(
-            says(&c, "DA_Karthus19", "Pentakill / Arcanist / Q Co"),
-            None
-        );
-        assert_eq!(says(&c, "DA_Karthus19", ""), None);
     }
 
     fn slot(id: &str, traits: Option<&str>) -> ShopSlot {
@@ -790,22 +498,6 @@ mod tests {
         assert_eq!(collab.status(&g, &c).against, 0);
     }
 
-    #[test]
-    fn no_other_set19_trait_reads_as_collab() {
-        let c = set19();
-        for t in c.traits.iter().filter(|t| t.id != COLLAB) {
-            let line = format!("Q {}", t.name);
-            for u in c.units.iter().filter(|u| u.traits.contains(&t.id)) {
-                assert_ne!(
-                    card_says(&c, COLLAB, &u.id, std::slice::from_ref(&line)),
-                    Some(true),
-                    "{} reads as Collab",
-                    t.name
-                );
-            }
-        }
-    }
-
     /// One card's say settles nothing for good, however few groups it leaves; the tooltip does.
     #[test]
     fn the_group_is_settled_once_no_misread_could_change_it() {
@@ -822,8 +514,8 @@ mod tests {
                 settled_after.get_or_insert(n + 1);
                 for other in g.everyone() {
                     let mut wrong = collab.clone();
-                    let sure = members.contains(&other);
-                    wrong.panels.insert(other, !sure);
+                    let sure = members.iter().any(|id| id == other);
+                    wrong.panels.insert(other.to_owned(), !sure);
                     assert_eq!(wrong.status(&g, &c).group, Some(1));
                 }
             }
@@ -852,31 +544,6 @@ mod tests {
         let s = collab.status(&g, &c);
         assert_eq!(s.group, Some(1));
         assert_eq!(s.against, 1, "the misread still stands against it");
-    }
-
-    fn portraits(ids: &[String]) -> Vec<Option<String>> {
-        ids.iter().cloned().map(Some).collect()
-    }
-
-    #[test]
-    fn a_tooltip_shows_a_group_only_with_exactly_its_portraits() {
-        let g = CollabGroups::for_catalog(&set19()).unwrap();
-        for (i, group) in g.groups.iter().enumerate() {
-            let shown = portraits(&[group.as_slice(), &g.always].concat());
-            assert_eq!(g.shown_by(&shown), Some(i));
-            for hidden in 0..shown.len() {
-                let mut shown = shown.clone();
-                shown[hidden] = None;
-                assert_eq!(g.shown_by(&shown), Some(i), "one unknown");
-                shown[(hidden + 1) % group.len()] = None;
-                assert_eq!(g.shown_by(&shown), None, "two unknown");
-            }
-            assert_eq!(g.shown_by(&shown[1..]), None);
-            assert_eq!(g.shown_by(&portraits(group)), None, "without Sona");
-            let stranger = [shown, portraits(&["DA_Jax19".into()])].concat();
-            assert_eq!(g.shown_by(&stranger), None);
-        }
-        assert_eq!(g.shown_by(&[]), None);
     }
 
     #[test]

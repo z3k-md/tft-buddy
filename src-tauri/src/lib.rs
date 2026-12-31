@@ -25,6 +25,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use buddy_gamestate::bench;
+use buddy_set::{Catalog, SetPack};
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 use crate::data::art::{ART_EVENT, ArtCache};
@@ -151,12 +152,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let art = Arc::new(ArtCache::new(cache_dir.join("art"), move || {
         let _ = art_app.emit(ART_EVENT, ());
     }));
-    let setpacks = SetPacks::load(&cache_dir, buddy_planner::Catalog::bundled_pack(), art);
+    let setpacks = SetPacks::load(&cache_dir, SetPack::bundled(), art);
     app.manage(setpacks.clone());
     setpack::refresh_from(&setpacks, &shared.settings().server);
 
     // The planner: its catalog is the pack in use at start (a newer one applies next start).
-    let catalog = buddy_planner::Catalog::from_setpack(&setpacks.pack());
+    let catalog = Arc::new(Catalog::from_setpack(&setpacks.pack()));
     // The game's tooltip text for the catalog's set: cached or bundled now, the live patch's
     // when it downloads.
     let gamedata = gamedata::GameDataStore::load(

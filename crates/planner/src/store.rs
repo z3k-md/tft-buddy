@@ -42,7 +42,6 @@ use crate::arrange::{Team, arrange};
 use crate::board::{
     Occupancy, Repair, auto_place, edit_name, place_unplaced, repair_plan, sync_summons, tidy_bonus,
 };
-use crate::catalog::{Catalog, CatalogUnit, is_dummy};
 use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit};
 use crate::plan::{
     Hex, MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
@@ -50,6 +49,7 @@ use crate::plan::{
 use crate::snapshot::{Copied, FieldedUnit};
 use crate::tabs::{FlagColor, MAX_TABS, Tab, Tabs};
 use crate::team_code;
+use buddy_set::{Catalog, CatalogUnit, is_dummy};
 
 /// The plans file's name, in the app's data folder.
 pub const PLANS_FILE: &str = "plans.json";

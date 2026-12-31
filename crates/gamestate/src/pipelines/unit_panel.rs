@@ -3,13 +3,12 @@
 //! items and ability, which aren't read.
 //!
 //! The traits say whether the champion has Collab this game, as a shop card's do
-//! ([`buddy_planner::collab`]). They are white letters over art, so what's read is how white each
+//! ([`buddy_set::CollabGroups::says`]). They are white letters over art, so what's read is how white each
 //! pixel is. There are up to three, the last always on the same line, and Collab after a champion's
 //! own.
 
 use std::sync::Arc;
 
-use buddy_planner::{ShopNames, SlotKind};
 use buddy_vision::ocr::TextReader;
 use image::{Rgba, RgbaImage};
 
@@ -99,9 +98,8 @@ fn line(words: &[Word], y: f32) -> String {
 
 /// The champion that goes by a name, if only one does.
 fn named(name: &str) -> Option<String> {
-    let names = ShopNames::new(set::catalog());
-    match names.classify(name, true) {
-        (SlotKind::Resolved, mut ids, _) => ids.pop(),
+    match set::shop_names().units(name) {
+        [only] => Some(only.clone()),
         _ => None,
     }
 }

@@ -19,8 +19,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::str::FromStr;
 
-use crate::catalog::Catalog;
-use crate::collab::{Collab, CollabGroups, CollabStatus};
+use buddy_set::{Catalog, CollabGroups};
+
+use crate::collab::{Collab, CollabStatus};
 use crate::shop::{DoneArgs, ShopFrame, ShopSlot};
 
 /// How long the shop must have been away, in captured time, for its return to start a new match:

@@ -3,6 +3,7 @@
 mod common;
 
 use buddy_link::*;
+use buddy_set::SetPack;
 use common::*;
 
 const ETAG: &str = "\"3pg3uonzz5731\"";

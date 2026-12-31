@@ -24,10 +24,11 @@ use std::sync::{Arc, Mutex};
 use buddy_match::{CollabSign, Latest, Sight};
 use buddy_planner::api::events;
 use buddy_planner::{
-    BoardSeen, Catalog, CollabGroups, CollabPickArgs, CollabStatus, DoneArgs, EditError,
-    EditErrorCode, EditOutcome, Hex, LastGame, Match, PLANS_FILE, PendingWrite, PlanState,
-    PlanStore, PlannerEditArgs, Said, SnapshotOutcome, Wanted,
+    BoardSeen, CollabPickArgs, CollabStatus, DoneArgs, EditError, EditErrorCode, EditOutcome, Hex,
+    LastGame, Match, PLANS_FILE, PendingWrite, PlanState, PlanStore, PlannerEditArgs, Said,
+    SnapshotOutcome, Wanted,
 };
+use buddy_set::{Catalog, CollabGroups};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::data::stats::Stats;
@@ -85,11 +86,10 @@ impl Planner {
     /// `star_log`: where to write the star log, if at all.
     pub fn start(
         app: AppHandle,
-        catalog: Catalog,
+        catalog: Arc<Catalog>,
         plans_path: PathBuf,
         star_log: Option<PathBuf>,
     ) -> Arc<Self> {
-        let catalog = Arc::new(catalog);
         let match_path = plans_path.with_file_name(MATCH_FILE);
         let on_disk = std::fs::read_to_string(&match_path)
             .ok()

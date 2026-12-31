@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use buddy_planner::api::events;
-use buddy_planner::{MarkHold, ShopFrame, ShopMarks, ShopMatcher, ShopNames, Wanted};
+use buddy_planner::{MarkHold, ShopFrame, ShopMarks, ShopMatcher, Wanted};
+use buddy_set::ShopNames;
 use buddy_vision::shop::ShopRead;
 use serde::Serialize;
 use tauri::Emitter;

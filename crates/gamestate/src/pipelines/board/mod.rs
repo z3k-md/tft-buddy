@@ -57,7 +57,7 @@ pub mod instruments;
 pub mod panel;
 pub mod plate;
 
-use buddy_planner::is_dummy;
+use buddy_set::is_dummy;
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};
 

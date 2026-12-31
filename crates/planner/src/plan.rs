@@ -25,7 +25,7 @@
 //! # Summons
 //!
 //! A trait that summons a unit (Rock's Infernal Idol at 3, Beach Pop's Maracas at 3 and Pan Flute
-//! at 5, [`crate::CatalogSummon`]) puts it in [`Plan::summons`] by itself after every change,
+//! at 5, [`buddy_set::CatalogSummon`]) puts it in [`Plan::summons`] by itself after every change,
 //! and takes it away when the count drops. Units come first: a summon stands on a hex no unit
 //! covers, and when a unit lands on its hex it moves. A summon that empowers its neighbours (an
 //! instrument) goes to the free hex next to the most units with its trait; any other, or one with
@@ -59,7 +59,7 @@ pub const BACK_FILL: [u8; 7] = [0, 6, 1, 5, 2, 4, 3];
 /// and 3 are drawn half a hex to the right of rows 0 and 2.
 ///
 /// Invariants: `row < BOARD_ROWS`, `col < BOARD_COLS`. Every unit stands on one hex, Baron
-/// Nashor too (he takes two team slots, [`crate::CatalogUnit::slots`], not two hexes).
+/// Nashor too (he takes two team slots, [`buddy_set::CatalogUnit::slots`], not two hexes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Hex {
     pub row: u8,
@@ -72,7 +72,7 @@ pub struct Hex {
 /// Older plans.json files may carry a unit's `marks`, `stars` or shop `goal`; they're ignored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanUnit {
-    /// A [`crate::CatalogUnit`] id.
+    /// A [`buddy_set::CatalogUnit`] id.
     pub unit_id: String,
     /// Where it stands; `None` while the board has no free hex (there is no bench): every board edit
     /// places such a unit as soon as one frees up. Placed units never share a hex.
@@ -91,7 +91,7 @@ impl PlanUnit {
 /// A summon on the board (see the [module docs](self#summons)).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanSummon {
-    /// A [`crate::CatalogSummon`] id.
+    /// A [`buddy_set::CatalogSummon`] id.
     pub summon_id: String,
     /// Its hex, free of units and other summons; `None` only when the board has no free hex.
     pub hex: Option<Hex>,
@@ -127,9 +127,9 @@ pub struct Plan {
     /// by Rust (see the [module docs](self#summons)); empty in plans written before summons.
     #[serde(default)]
     pub summons: Vec<PlanSummon>,
-    /// "+1" traits: [`crate::CatalogTrait`] ids in catalog order, one per emblem. Each adds one to
+    /// "+1" traits: [`buddy_set::CatalogTrait`] ids in catalog order, one per emblem. Each adds one to
     /// its trait's count, as an emblem the player holds would; only traits that have an emblem
-    /// ([`crate::Catalog::has_emblem`]). Part of the board: undo and `clear` cover it.
+    /// ([`buddy_set::Catalog::has_emblem`]). Part of the board: undo and `clear` cover it.
     #[serde(default)]
     pub bonus_traits: Vec<String>,
     /// When the plan last changed (units, +1 traits or name), Unix ms.

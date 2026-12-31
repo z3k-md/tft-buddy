@@ -164,7 +164,7 @@ pub struct ShopMark {
 /// its marks stop for the rest of the match), or takes the tick back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoneArgs {
-    /// A [`crate::CatalogUnit`] id.
+    /// A [`buddy_set::CatalogUnit`] id.
     pub unit_id: String,
     pub done: bool,
 }

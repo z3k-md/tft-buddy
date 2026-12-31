@@ -611,13 +611,13 @@ mod tests {
 
     #[test]
     fn the_shipped_network_names_champions_of_the_catalog() {
-        let catalog = buddy_planner::Catalog::bundled();
+        let catalog = buddy_set::Catalog::bundled();
         let known: Vec<&str> = Sight::shared().knows().collect();
         assert!(known.len() > 50);
         for id in known {
             let named = catalog.units.iter().any(|u| u.id == id)
                 || catalog.summons.iter().any(|s| s.id == id)
-                || buddy_planner::is_dummy(id);
+                || buddy_set::is_dummy(id);
             assert!(named, "{id} is no one in the catalog");
         }
     }

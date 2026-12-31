@@ -6,7 +6,7 @@
 use std::time::{Duration, Instant};
 
 use buddy_gamestate::Cut;
-use buddy_planner::{Catalog, ShopNames};
+use buddy_set::{Catalog, ShopNames};
 use buddy_vision::ocr::OsOcr;
 use buddy_vision::shop::{CardRead, ShopReader};
 
@@ -80,7 +80,7 @@ fn a_still_shops_cards_are_confirmed_and_their_trait_lines_read() {
     let catalog = Catalog::bundled();
     let shop_names = ShopNames::new(&catalog);
     let traits_of = |name: &str| -> Vec<&str> {
-        let (_, ids, _) = shop_names.classify(name, true);
+        let ids = shop_names.units(name);
         assert!(!ids.is_empty(), "{name} is a champion's name");
         let units = catalog.units.iter().filter(|u| ids.contains(&u.id));
         let ids: Vec<&String> = units.flat_map(|u| &u.traits).collect();

@@ -18,7 +18,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use buddy_link::{Finish, Late};
-use buddy_planner::{Catalog, CollabStatus};
+use buddy_planner::CollabStatus;
+use buddy_set::Catalog;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -301,7 +302,7 @@ fn card(badge: &Badge, client: ClientRect, (x, y, w, h): Rect) -> Card<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use buddy_planner::CollabGroups;
+    use buddy_set::CollabGroups;
 
     const CLIENT: ClientRect = ClientRect {
         x: 100,

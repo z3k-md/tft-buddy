@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use buddy_match::{Buy, ShopSlot as Card, StarUp};
-use buddy_planner::{ShopNames, is_dummy};
+use buddy_set::is_dummy;
 
 use super::{ALIKE, Beside, Due, Held, LANDS_MS, MAX_GAP_MS, Units, has_one_more, shown};
 use crate::lineup::{self, Lineup, Member};
@@ -31,8 +31,6 @@ const DRAG_MS: u64 = 8_000;
 /// The least time between two looks at the list for the same board.
 const FIT_EVERY_MS: u64 = 500;
 
-/// The names of the catalog in use: a card of a champion it hasn't got names no one.
-static NAMES: LazyLock<ShopNames> = LazyLock::new(|| ShopNames::new(set::catalog()));
 /// Units a trait puts on the board, one of each at most, by unit id.
 static SUMMONS: LazyLock<Vec<String>> = LazyLock::new(|| {
     let summons = &set::catalog().summons;
@@ -307,6 +305,7 @@ pub(crate) fn card(slot: &ShopSlot) -> Card {
         return Card::Empty;
     }
     let name = slot.name.as_deref().unwrap_or_default();
-    let (_, unit_ids, _) = NAMES.classify(name, true);
-    Card::Card { unit_ids }
+    Card::Card {
+        unit_ids: set::shop_names().units(name).to_vec(),
+    }
 }

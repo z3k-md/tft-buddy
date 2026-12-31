@@ -476,7 +476,7 @@ struct Listed {
 }
 
 static TRAIT_LIST: LazyLock<Vec<Listed>> = LazyLock::new(|| {
-    let listed = |t: &buddy_planner::CatalogTrait| Listed {
+    let listed = |t: &buddy_set::CatalogTrait| Listed {
         key: folded(&t.name),
         first: set::first_tier(t),
         name: t.name.clone(),

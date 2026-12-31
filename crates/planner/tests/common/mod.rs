@@ -6,8 +6,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use buddy_link::SetPack;
-use buddy_planner::{Catalog, PlanStore, ShopFrame, ShopMarks};
+use buddy_planner::{PlanStore, ShopFrame, ShopMarks};
+use buddy_set::{Catalog, SetPack};
 use serde::{Deserialize, Serialize};
 
 /// A fresh, empty folder under the system temp dir, removed when dropped.

@@ -22,7 +22,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use buddy_planner::{Catalog, CollabGroups};
+use buddy_set::{Catalog, CollabGroups, STAR_COUNTED};
 
 use crate::set;
 use crate::state::{TraitRow, TraitsRead};
@@ -153,7 +153,7 @@ impl Facts {
                 .collect()
         });
         Facts {
-            stars: catalog.traits.iter().position(|t| t.name == "K/DA"),
+            stars: catalog.traits.iter().position(|t| t.id == STAR_COUNTED),
             collab: collab.and_then(|c| at.get(c.trait_id.as_str()).copied()),
             groups,
             by_id,

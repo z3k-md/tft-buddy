@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use buddy_planner::CollabGroups;
+use buddy_set::CollabGroups;
 use image::RgbaImage;
 
 use crate::augments::Picture;
@@ -64,7 +64,8 @@ impl Faces {
     }
 
     fn parse(pictures: &[u8]) -> Result<Self, String> {
-        let ids = CollabGroups::bundled().everyone();
+        let groups = CollabGroups::bundled();
+        let ids = groups.everyone();
         let size = cells().count();
         if pictures.len() != ids.len() * size {
             return Err(format!("not {} pictures of {size}", ids.len()));
@@ -73,7 +74,7 @@ impl Faces {
             Picture::new(p.iter().map(|&l| f32::from(l))).ok_or("a picture of nothing".to_string())
         });
         let faces = ids.into_iter().zip(pictures);
-        let faces = faces.map(|(id, picture)| Ok((id, picture?)));
+        let faces = faces.map(|(id, picture)| Ok((id.to_owned(), picture?)));
         faces.collect::<Result<_, String>>().map(Self)
     }
 
@@ -81,7 +82,7 @@ impl Faces {
     pub fn build(art: impl Fn(&str) -> Result<RgbaImage, String>) -> Result<Vec<u8>, String> {
         let mut pictures = Vec::new();
         for id in CollabGroups::bundled().everyone() {
-            let art = art(&id)?;
+            let art = art(id)?;
             let ([x, y], side) = SHOWN;
             let whole = art.width() as f32;
             let lumas = lumas(&art, x * whole, y * whole, side * whole)

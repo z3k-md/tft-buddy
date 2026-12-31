@@ -26,7 +26,7 @@ mod places;
 use std::time::Duration;
 
 use buddy_match::{Buy, SHOP_SLOTS, StarWatch};
-use buddy_planner::{TOWER, is_dummy};
+use buddy_set::{TOWER, is_dummy};
 
 use crate::layout::Px;
 use crate::sight::{ENOUGH, Look, Says, Sight, Sign};

@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use buddy_planner::{Catalog, CatalogTrait, CollabGroups};
+use buddy_set::{Catalog, CatalogTrait, CollabGroups, ShopNames};
 
 static CATALOG: OnceLock<Arc<Catalog>> = OnceLock::new();
 
@@ -22,6 +22,12 @@ pub(crate) fn collab() -> Option<&'static CollabGroups> {
     static GROUPS: OnceLock<Option<CollabGroups>> = OnceLock::new();
     let groups = GROUPS.get_or_init(|| CollabGroups::for_catalog(catalog()));
     groups.as_ref()
+}
+
+/// The champions a card's or a panel's name can mean: none for one the catalog hasn't got.
+pub(crate) fn shop_names() -> &'static ShopNames {
+    static NAMES: OnceLock<ShopNames> = OnceLock::new();
+    NAMES.get_or_init(|| ShopNames::new(catalog()))
 }
 
 /// How many champions a trait's first tier takes.

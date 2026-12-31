@@ -16,10 +16,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::Catalog;
 use crate::plan::Plan;
 use crate::snapshot::HeldChampion;
 use crate::tabs::FlagColor;
+use buddy_set::Catalog;
 
 /// How long boards with every unit named must lack a champion: a drag takes its unit off the board.
 pub const GONE_MS: u64 = 3_000;
@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn a_snapshot_tells_the_champions_of_the_set_the_player_has() {
-        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let catalog = Catalog::bundled();
         let mut holding = Holding::default();
         holding.board(
             [unit(LUX, 1), unit(JINX, 1), unit("Dummy", 1), unit(JINX, 2)],
@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn each_champion_is_on_the_strip_once_by_cost_then_name() {
-        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let catalog = Catalog::bundled();
         let of_cost = |cost: u8, n: usize| {
             let mut units = catalog.units.iter().filter(|u| u.cost == cost);
             units.nth(n).unwrap().id.clone()
@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn two_lit_plans_have_a_row_each_under_their_flags() {
-        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let catalog = Catalog::bundled();
         let mut holding = Holding::default();
         holding.board([unit(JINX, 2)], 0);
         let rows = |lit: &[(Plan, FlagColor)]| -> Vec<_> {
@@ -400,7 +400,7 @@ mod tests {
 
     #[test]
     fn a_champion_ticked_off_is_so_on_every_row_until_its_tick_is_taken_back() {
-        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let catalog = Catalog::bundled();
         let done = |strip: &PlanStrip| -> Vec<_> {
             let units = strip.rows.iter().flat_map(|r| &r.units);
             units.map(|u| (u.unit_id.clone(), u.done)).collect()

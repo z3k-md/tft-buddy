@@ -40,7 +40,7 @@ use buddy_gamestate::pipelines::loading;
 use buddy_gamestate::state::ShopSlot;
 use buddy_gamestate::{GameProcess, Hub, Lanes};
 use buddy_match::{MatchSource, Sight};
-use buddy_planner::Catalog;
+use buddy_set::Catalog;
 use buddy_vision::Frame;
 use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::ocr::TextReader;

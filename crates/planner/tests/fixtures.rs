@@ -1,5 +1,5 @@
-//! Every shared fixture parses into the contract's types and writes back to the same JSON, and
-//! the bundled data keeps the invariants the types document. The TS side parses the same files
+//! Every shared fixture parses into the contract's types and writes back to the same JSON.
+//! The TS side parses the same files
 //! (src/planner/contract/types.test.ts).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -7,6 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use buddy_planner::*;
+use buddy_set::Catalog;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -85,123 +86,6 @@ fn every_fixture_round_trips() {
             other => panic!("{file}: no Rust type for shape {other}"),
         }
     }
-}
-
-/// The invariants the catalog types document: unique ids and names, references that resolve,
-/// the documented orders, and the derived flags.
-fn check_catalog(c: &Catalog) {
-    let unit_ids: HashSet<&str> = c.units.iter().map(|u| u.id.as_str()).collect();
-    let trait_ids: HashSet<&str> = c.traits.iter().map(|t| t.id.as_str()).collect();
-    let item_ids: HashSet<&str> = c.items.iter().map(|i| i.id.as_str()).collect();
-    assert_eq!(unit_ids.len(), c.units.len());
-    assert_eq!(trait_ids.len(), c.traits.len());
-    assert_eq!(item_ids.len(), c.items.len());
-
-    let names: HashSet<&str> = c.units.iter().map(|u| u.name.as_str()).collect();
-    assert_eq!(names.len(), c.units.len(), "unit names are unique");
-    let mut planner_ids = HashSet::new();
-    for u in &c.units {
-        assert!((1..=7).contains(&u.cost), "{}", u.id);
-        assert!(u.slots >= 1, "{}", u.id);
-        assert!(
-            u.traits.iter().all(|t| trait_ids.contains(t.as_str())),
-            "{}",
-            u.id
-        );
-        if let Some(id) = u.planner_id {
-            assert!(
-                (1..=0xfff).contains(&id) && planner_ids.insert(id),
-                "{}",
-                u.id
-            );
-        }
-    }
-    assert!(
-        c.units
-            .windows(2)
-            .all(|w| (w[0].cost, &w[0].name) <= (w[1].cost, &w[1].name))
-    );
-    assert!(c.traits.windows(2).all(|w| w[0].name <= w[1].name));
-    for t in &c.traits {
-        assert!(!t.breakpoints.is_empty() && t.breakpoints.windows(2).all(|w| w[0] < w[1]));
-        assert!(t.breakpoints[0] > 0);
-        let carriers = c.units.iter().filter(|u| u.traits.contains(&t.id)).count();
-        assert_eq!(t.unique, carriers == 1 && t.breakpoints == [1], "{}", t.id);
-        assert_eq!(t.lobby_dependent, LOBBY_DEPENDENT.contains(&t.id.as_str()));
-        let one_unit = carriers <= 1 && t.breakpoints == [1];
-        assert_eq!(t.kind, TraitKind::of(&t.id, one_unit), "{}", t.id);
-    }
-    for i in &c.items {
-        assert_eq!(
-            i.grants_trait.is_some(),
-            i.kind == ItemKind::Emblem,
-            "{}",
-            i.id
-        );
-        if let Some(t) = &i.grants_trait {
-            assert!(trait_ids.contains(t.as_str()), "{}", i.id);
-        }
-        for part in i.components.iter().flatten() {
-            assert!(item_ids.contains(part.as_str()), "{}", i.id);
-        }
-    }
-}
-
-// The bundled data (`data/`) is refreshed from the live patch, so it has these two tests and no
-// more, with no counts or names. Every other test runs on the frozen copies
-// (`setpack.set19.json`, `gamedata.set19.json`).
-
-/// `data/setpack.json` reads without losing a field and builds a catalog that keeps the
-/// documented invariants, with what the board and team codes need on every unit.
-#[test]
-fn the_bundled_set_pack_builds_a_sound_catalog() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/setpack.json");
-    let raw: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    let pack = Catalog::bundled_pack();
-    assert_eq!(
-        serde_json::to_value(&pack).unwrap(),
-        raw,
-        "the Rust types read data/setpack.json losslessly"
-    );
-    // The app puts it to use as it is, so it speaks the contract version a cached pack must.
-    assert_eq!(pack.schema, buddy_link::SCHEMA);
-    let c = Catalog::from_setpack(&pack);
-    check_catalog(&c);
-    for u in &c.units {
-        assert_ne!(u.role, Role::Unknown, "{} has a role", u.id);
-        assert!(u.range.is_some_and(|r| r >= 1), "{} has a range", u.id);
-        assert!(u.planner_id.is_some(), "{} has a planner id", u.id);
-    }
-}
-
-/// `data/gamedata.json` parses, is the bundled catalog's set, has text for each of its units and
-/// traits, and locks only units of it, each with a condition to show.
-#[test]
-fn the_bundled_game_text_covers_the_bundled_catalog() {
-    let text: buddy_link::gamedata::GameData = serde_json::from_str(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../data/gamedata.json"
-    )))
-    .unwrap();
-    let c = Catalog::bundled();
-    assert_eq!(text.set, c.set);
-    for u in &c.units {
-        assert!(text.unit(&u.id).is_some(), "{} has no text", u.id);
-    }
-    for t in &c.traits {
-        assert!(text.trait_(&t.id).is_some(), "{} has no text", t.id);
-    }
-    for u in &text.units {
-        if let Some(unlock) = &u.unlock {
-            assert!(c.unit(&u.id).is_some(), "{} isn't in the catalog", u.id);
-            assert!(!unlock.text.trim().is_empty(), "{}", u.id);
-        }
-    }
-}
-
-#[test]
-fn the_fixture_catalog_keeps_its_invariants() {
-    check_catalog(&load("catalog.json"));
 }
 
 #[test]

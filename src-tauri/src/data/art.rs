@@ -13,7 +13,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use buddy_link::{ItemCategory, SetPack, SetPackItem, write_atomic};
+use buddy_link::write_atomic;
+use buddy_set::{ItemKind, SetPack, SetPackItem};
 use serde::Serialize;
 
 use crate::latest::Latest;
@@ -57,7 +58,7 @@ fn safe_part(part: &str) -> bool {
 /// Every unit, trait, emblem, component and completed item icon URL in the pack, each once. Other
 /// items' icons (radiants, artifacts) load when a search shows them.
 fn icon_urls(pack: &SetPack) -> Vec<&str> {
-    use ItemCategory::{Completed, Component, Emblem};
+    use ItemKind::{Completed, Component, Emblem};
     let units = pack.units.iter().map(|u| &u.icon);
     let traits = pack.traits.iter().map(|t| &t.icon);
     let items = [Emblem, Component, Completed]
@@ -72,7 +73,7 @@ fn icon_urls(pack: &SetPack) -> Vec<&str> {
 }
 
 /// The pack's items of one category. The planner always shows the art of three.
-fn items(pack: &SetPack, category: ItemCategory) -> impl Iterator<Item = &SetPackItem> {
+fn items(pack: &SetPack, category: ItemKind) -> impl Iterator<Item = &SetPackItem> {
     pack.items.iter().filter(move |i| i.category == category)
 }
 
@@ -164,8 +165,8 @@ impl ArtCache {
                 .iter()
                 .map(|t| icon(&t.id, t.icon.as_deref()))
                 .collect(),
-            emblems: icons(ItemCategory::Emblem),
-            items: [ItemCategory::Component, ItemCategory::Completed]
+            emblems: icons(ItemKind::Emblem),
+            items: [ItemKind::Component, ItemKind::Completed]
                 .into_iter()
                 .flat_map(icons)
                 .collect(),
@@ -286,7 +287,7 @@ fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use buddy_link::{SetPackTrait, SetPackUnit};
+    use buddy_set::{SetPackTrait, SetPackUnit};
 
     const ASHE: &str =
         "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Ashe19.png";
@@ -326,7 +327,7 @@ mod tests {
             items: vec![SetPackItem {
                 id: "DA_Component_RecurveBow".into(),
                 name: "Recurve Bow".into(),
-                category: ItemCategory::Component,
+                category: ItemKind::Component,
                 components: None,
                 r#trait: None,
                 icon: Some(BOW.into()),
@@ -388,7 +389,7 @@ mod tests {
         pack.items.push(SetPackItem {
             id: "DA_KDA19_Emblem".into(),
             name: "K/DA Emblem".into(),
-            category: ItemCategory::Emblem,
+            category: ItemKind::Emblem,
             components: None,
             r#trait: Some("DA_KDA19".into()),
             icon: Some(EMBLEM.into()),
@@ -410,7 +411,7 @@ mod tests {
         pack.items.push(SetPackItem {
             id: "DA_Item_GuinsoosRageblade".into(),
             name: "Guinsoo's Rageblade".into(),
-            category: ItemCategory::Completed,
+            category: ItemKind::Completed,
             components: None,
             r#trait: None,
             icon: Some(BLADE.into()),

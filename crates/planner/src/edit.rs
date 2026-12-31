@@ -39,7 +39,7 @@ pub enum PlanEdit {
     /// on rows 0 then 1 in [`crate::FRONT_FILL`] order, the rest on rows 3 then 2 in
     /// [`crate::BACK_FILL`] order, at the first free hex. A full side spills into the
     /// other side's rows; the unit is off the board only when the board is full. Who counts
-    /// as a front-liner is [`crate::CatalogUnit::front_liner`]: tanks, melee fighters and
+    /// as a front-liner is [`buddy_set::CatalogUnit::front_liner`]: tanks, melee fighters and
     /// assassins, and melee units of other or unknown roles.
     Add { unit_id: String, hex: Option<Hex> },
     /// Removes the unit at `index`; later units move up one.

@@ -4,12 +4,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::catalog::{Catalog, CatalogUnit};
 use crate::edit::EditErrorCode;
 use crate::plan::{
     BACK_FILL, BOARD_COLS, BOARD_ROWS, FRONT_FILL, Hex, MAX_COPIES, MAX_NAME_CHARS, PLAN_SCHEMA,
     Plan, PlanSummon, PlanUnit,
 };
+use buddy_set::{Catalog, CatalogUnit};
 
 /// Which hexes of the board are taken.
 #[derive(Debug, Clone, Default)]

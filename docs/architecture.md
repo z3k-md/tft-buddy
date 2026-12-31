@@ -5,7 +5,9 @@ A [Tauri](https://tauri.app) app: Rust does the work and Vue draws it.
 ```
 game window ─▶ capture ─▶ vision (the shop) ─▶ planner ─▶ highlights over the shop
                       └─▶ gamestate (the match) ─▶ match ─▶ plan strip, Snapshot
-catalog server ─▶ link (set data, stats) ─▶ planner ◀─▶ the panel
+catalog server ─▶ link (set data, stats) ─▶ the panel ◀─▶ planner
+
+set: the champions, traits and items they all name
 ```
 
 ## Rust
@@ -20,7 +22,8 @@ catalog server ─▶ link (set data, stats) ─▶ planner ◀─▶ the panel
 | `src-tauri/src/dev` | What dev builds record |
 | `crates/capture` | Captures the game window |
 | `crates/vision` | Reads the shop, with the OS's text recognition |
-| `crates/planner` | The planner core: catalog, plans, edits, highlights, team codes |
+| `crates/set` | The set being played: its catalog, the names on shop cards, the Collab groups. All that a new set changes, with `data` |
+| `crates/planner` | The planner core: plans, edits, highlights, team codes |
 | `crates/link` | Set data, ranked stats and boards: downloads, cache and ranking |
 | `crates/match` | What the app knows of the match, whatever found it out |
 | `crates/gamestate` | The [screen reader](reader.md), the only source of match state so far |

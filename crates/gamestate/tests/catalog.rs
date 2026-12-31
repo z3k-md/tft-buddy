@@ -6,7 +6,7 @@ use std::sync::Arc;
 use buddy_gamestate::lineup::{Member, solve};
 use buddy_gamestate::set::use_catalog;
 use buddy_gamestate::state::{TraitRow, TraitsRead};
-use buddy_planner::Catalog;
+use buddy_set::Catalog;
 
 #[test]
 fn a_champion_only_the_loaded_catalog_has_is_named() {

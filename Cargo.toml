@@ -9,6 +9,7 @@ members = [
   "crates/match",
   "crates/perf",
   "crates/planner",
+  "crates/set",
   "src-tauri",
 ]
 

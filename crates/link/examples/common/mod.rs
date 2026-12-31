@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use buddy_link::*;
+use buddy_set::{ItemKind, SetPack, SetPackItem, SetPackTrait, SetPackUnit};
 
 /// The folder's stats pack, boards and catalog.
 pub fn load(folder: &Path) -> Result<(StatsPack, Boards, SetPack), Box<dyn std::error::Error>> {
@@ -25,17 +26,17 @@ pub fn load(folder: &Path) -> Result<(StatsPack, Boards, SetPack), Box<dyn std::
 
 fn rules(pack: &SetPack) -> CatalogRules {
     let recipe = |i: &SetPackItem| {
-        let (a, b) = i.components.clone()?;
+        let components = i.components.clone()?;
         Some(Recipe {
             item: i.id.clone(),
-            components: [a, b],
-            completed: i.category == ItemCategory::Completed,
+            components,
+            completed: i.category == ItemKind::Completed,
         })
     };
     let emblem = |i: &SetPackItem| {
         let trait_id = i.r#trait.clone()?;
         let item = i.id.clone();
-        (i.category == ItemCategory::Emblem).then_some(Emblem { item, trait_id })
+        (i.category == ItemKind::Emblem).then_some(Emblem { item, trait_id })
     };
     let champion = |u: &SetPackUnit| Champion {
         id: u.id.clone(),
@@ -58,8 +59,8 @@ fn rules(pack: &SetPack) -> CatalogRules {
     CatalogRules {
         recipes: pack.items.iter().filter_map(recipe).collect(),
         emblems: pack.items.iter().filter_map(emblem).collect(),
-        artifacts: of(ItemCategory::Artifact),
-        radiants: of(ItemCategory::Radiant),
+        artifacts: of(ItemKind::Artifact),
+        radiants: of(ItemKind::Radiant),
         champions: pack.units.iter().map(champion).collect(),
         traits: pack.traits.iter().map(trait_).collect(),
     }

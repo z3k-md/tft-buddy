@@ -14,7 +14,7 @@ workspace = true
 buddy-match = { path = "../match" }
 buddy-perf = { path = "../perf" }
 # The catalog's names and the buy and star-up logic, for naming units.
-buddy-planner = { path = "../planner" }
+buddy-set = { path = "../set" }
 buddy-vision = { path = "../vision" }
 # Cuts are saved and loaded as PNG.
 image = { workspace = true, features = ["png"] }

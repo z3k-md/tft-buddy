@@ -1,14 +1,15 @@
 //! The set pack in use: every unit, trait and item with its Riot id, name and icon.
 //!
 //! At startup the pack comes from the newer of the cache (the last pack the server sent, if any)
-//! and the bundled `data/setpack.json`, compiled into the planner (`Catalog::bundled_pack`); the
-//! server is then asked for a newer one, and when it can't be reached the app
-//! keeps what it has. Each pack put to use has its icons fetched into the [`ArtCache`].
+//! and the bundled `data/setpack.json`, compiled into the app
+//! ([`SetPack::bundled`]). The server is then asked for a newer one, and when it can't be reached
+//! the app keeps what it has. Each pack put to use has its icons fetched into the [`ArtCache`].
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use buddy_link::{Cache, Cached, Client, LinkError, SetPack};
+use buddy_link::{Cache, Cached, Client, LinkError};
+use buddy_set::SetPack;
 
 use crate::data::art::{ArtCache, ArtManifest};
 use crate::latest::Latest;

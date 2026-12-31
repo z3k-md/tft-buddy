@@ -6,8 +6,8 @@
 use std::cmp::Reverse;
 
 use crate::board::{Occupancy, trait_count};
-use crate::catalog::{Catalog, CatalogUnit, Role};
 use crate::plan::{BACK_FILL, BOARD_COLS, FRONT_FILL, Hex};
+use buddy_set::{Catalog, CatalogUnit, Role};
 
 /// How many the front row has before every melee unit who is no tank stands behind it.
 const FRONT_LINE: usize = 5;

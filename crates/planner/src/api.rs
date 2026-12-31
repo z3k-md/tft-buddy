@@ -11,7 +11,7 @@
 //! |---|---|---|
 //! | `planner_state` | none | [`crate::PlanState`] |
 //! | `planner_edit` | [`crate::PlannerEditArgs`] | [`crate::EditOutcome`], or rejects with [`crate::EditError`] |
-//! | `planner_catalog` | none | [`crate::Catalog`] |
+//! | `planner_catalog` | none | [`buddy_set::Catalog`] |
 //! | `planner_close` | none | nothing: hides the panel and gives TFT the focus back |
 //! | `planner_toggle` | none | nothing: opens the panel, or closes it when it's open |
 //! | `planner_reset_spot` | none | nothing: puts the panel back over the board, forgetting where it was dragged |

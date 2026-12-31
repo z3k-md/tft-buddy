@@ -23,9 +23,7 @@ use buddy_link::{
     EmblemSplit, Explored, ExplorerFiles, Filter, Finish, Fit, Holders, Late, Levels, LinkError,
     Rank, RankedBy, Recipe, Sample, SampleAverage, StatsPack, Table, Term, Trait, holders,
 };
-use buddy_planner::Catalog;
-use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
-use buddy_planner::snapshot::STAR_COUNTED;
+use buddy_set::{Catalog, CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role, STAR_COUNTED};
 use serde::Serialize;
 use tauri::State;
 

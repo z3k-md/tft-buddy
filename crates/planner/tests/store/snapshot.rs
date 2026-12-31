@@ -108,7 +108,7 @@ fn a_snapshot_places_what_shares_a_hex_and_leaves_a_third_copy_out() {
 fn a_training_dummy_is_left_out_without_a_word() {
     let dir = TempDir::new("snapshot-dummy");
     let mut s = open(&dir);
-    let dummies = DUMMIES.map(|(id, _)| on(Some(id), 0, 5));
+    let dummies = DUMMIES.map(|id| on(Some(id), 0, 5));
     let [dummy, tower, egg] = dummies.clone();
     // One dragged over a champion doesn't take its hex.
     let board = [dummy, on(Some("DA_Olaf19"), 0, 5), tower, egg];

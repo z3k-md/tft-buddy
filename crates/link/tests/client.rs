@@ -6,6 +6,7 @@ mod common;
 use std::path::Path;
 
 use buddy_link::*;
+use buddy_set::SetPack;
 use common::*;
 
 /// What asking for a set pack fails with.

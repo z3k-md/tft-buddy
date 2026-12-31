@@ -33,6 +33,7 @@ buddy-link = { path = "../crates/link" }
 buddy-match = { path = "../crates/match" }
 buddy-perf = { path = "../crates/perf" }
 buddy-planner = { path = "../crates/planner" }
+buddy-set = { path = "../crates/set" }
 buddy-vision = { path = "../crates/vision" }
 log.workspace = true
 serde = { workspace = true, features = ["derive"] }

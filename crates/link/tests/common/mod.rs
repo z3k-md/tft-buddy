@@ -11,6 +11,7 @@ use std::thread;
 use std::time::Duration;
 
 use buddy_link::*;
+use buddy_set::SetPack;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;

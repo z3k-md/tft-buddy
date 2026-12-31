@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::Catalog;
 use crate::plan::{Hex, PlanState};
+use buddy_set::{Catalog, STAR_COUNTED};
 
 /// A unit on the player's board, bench left out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldedUnit {
-    /// A [`crate::CatalogUnit`] or [`crate::CatalogSummon`] id; `None` when it couldn't be told.
+    /// A [`buddy_set::CatalogUnit`] or [`buddy_set::CatalogSummon`] id; `None` when it couldn't be told.
     pub unit_id: Option<String>,
     /// 1 to 3; `None` when it couldn't be told.
     pub star: Option<u8>,
@@ -183,8 +183,6 @@ fn stand_still(before: &[FieldedUnit], now: &[FieldedUnit]) -> bool {
     before.len() == now.len() && now.iter().all(|n| before.iter().any(|b| was(b, n)))
 }
 
-/// The trait that counts its champions' stars, not the champions.
-pub const STAR_COUNTED: &str = "DA_KDA19";
 /// The rows the game's trait list shows: with more traits than that, some aren't on it.
 const LISTED_AT_MOST: usize = 9;
 
@@ -377,7 +375,7 @@ mod tests {
 
     #[test]
     fn emblems_are_what_the_list_counts_past_the_champions() {
-        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let catalog = Catalog::bundled();
         let of = |id: &str| catalog.unit(id).unwrap().traits.clone();
         let mut fielded = units(&[JINX, LUX, LUX]);
         // The game's list for one of each, a copy counting for nothing.

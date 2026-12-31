@@ -353,7 +353,7 @@ dependencies = [
  "buddy-cases",
  "buddy-match",
  "buddy-perf",
- "buddy-planner",
+ "buddy-set",
  "buddy-vision",
  "image",
  "serde",
@@ -365,6 +365,7 @@ name = "buddy-link"
 version = "0.3.1"
 dependencies = [
  "buddy-perf",
+ "buddy-set",
  "log",
  "serde",
  "serde_json",
@@ -392,7 +393,15 @@ dependencies = [
 name = "buddy-planner"
 version = "0.3.1"
 dependencies = [
- "buddy-link",
+ "buddy-set",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "buddy-set"
+version = "0.3.1"
+dependencies = [
  "serde",
  "serde_json",
 ]
@@ -4120,6 +4129,7 @@ dependencies = [
  "buddy-match",
  "buddy-perf",
  "buddy-planner",
+ "buddy-set",
  "buddy-vision",
  "crossbeam-channel",
  "flexi_logger",

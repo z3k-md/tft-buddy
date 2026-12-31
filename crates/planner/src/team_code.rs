@@ -1,5 +1,5 @@
 //! The game's Team Planner codes, in and out (docs/team-codes.md has the format): `"02"` + ten
-//! 3-hex-digit slots of [`crate::CatalogUnit::planner_id`]s + the set name (`"TFTSet19"`). A code
+//! 3-hex-digit slots of [`buddy_set::CatalogUnit::planner_id`]s + the set name (`"TFTSet19"`). A code
 //! holds champions only, no hexes. [`decode`] and [`encode`] read and write the text; [`import`] and
 //! [`export`] do it against the catalog. Paste and copy go through the clipboard only.
 //!
@@ -12,9 +12,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::Catalog;
 use crate::edit::{EditError, EditErrorCode};
 use crate::plan::Plan;
+use buddy_set::Catalog;
 
 /// The most champions a code holds.
 pub const CODE_SLOTS: usize = 10;
