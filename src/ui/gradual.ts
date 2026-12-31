@@ -48,18 +48,3 @@ export function useGradual(
 
   return { limit: computed(() => limit.value), finish };
 }
-
-/** The first `limit` rows of several lists in a row, without the lists there's no room for. */
-export function firstRows<L extends { comps: readonly unknown[] }>(
-  lists: readonly L[],
-  limit: number
-): readonly L[] {
-  if (limit === Infinity) return lists;
-  let left = limit;
-  return lists.flatMap((list) => {
-    if (left <= 0) return [];
-    const comps = list.comps.slice(0, left);
-    left -= comps.length;
-    return [{ ...list, comps }];
-  });
-}

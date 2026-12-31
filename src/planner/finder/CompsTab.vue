@@ -3,14 +3,11 @@
   // opens with a click.
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import type { EmblemFilter } from './comp';
-  import type { CompList, ListedComp } from './compList';
-  import CompRow from './CompRow.vue';
-  import Glyph from '../../ui/Glyph.vue';
-  import { firstRows, useGradual } from '../../ui/gradual';
-  import { plural } from '../messages';
-  import { planFaces } from '../plans';
+  import { firstRows, type CompList, type ListedComp } from './compList';
+  import type { EmblemFilter } from './emblemSplit';
+  import { useGradual } from '../../ui/gradual';
   import RankedComp from './RankedComp.vue';
+  import SavedComp from './SavedComp.vue';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
   import { statsLine, useNow, type CompSort } from '../stats';
@@ -31,7 +28,7 @@
     openComp: [comp: ListedComp];
     remove: [planId: string];
   }>();
-  const { saved, sections, sort, sorts, sortBy, emblems, filterEmblems, marked } = props.comps;
+  const { saved, sections, sort, sorts, sortBy, emblems, filterEmblems, markedId } = props.comps;
 
   const SORTS: Record<CompSort, [label: string, title: string]> = {
     avg_place: ['Avg', 'Average placement'],
@@ -48,11 +45,6 @@
   const searched = computed(
     () => new Set(props.question.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
   );
-  const markedId = computed(() => {
-    const row = marked.value;
-    return row && ('board' in row ? row.board.id : row.comp.id);
-  });
-
   const root = ref<HTMLElement | null>(null);
   /** The rows built so far; the pane around the tab is what scrolls. */
   const { limit, finish } = useGradual(
@@ -102,21 +94,17 @@
   <div ref="root">
     <template v-if="savedBuilt.length">
       <SectionHead title="Saved" />
-      <CompRow
+      <SavedComp
         v-for="p in savedBuilt"
         :key="p.id"
         :index="index"
-        :name="p.name"
-        :unit-ids="planFaces(index, p)"
+        :board="p"
         :searched="searched"
         :in-plan="inPlan"
-        :note="
-          p.id === activeId ? 'Open' : `${p.unit_ids.length} ${plural(p.unit_ids.length, 'unit')}`
-        "
+        :active-id="activeId"
         :aria-current="markedId === p.id"
         @open="emit('open', p.id)"
       >
-        <Glyph name="star" class="star" />
         <template #end>
           <button
             class="remove"
@@ -128,7 +116,7 @@
             {{ deleting === p.id ? 'Delete?' : '×' }}
           </button>
         </template>
-      </CompRow>
+      </SavedComp>
     </template>
     <template v-for="(s, i) in sectionsBuilt" :key="s.title">
       <SectionHead v-if="s.comps.length || emblems !== null" :title="s.title">
@@ -173,11 +161,6 @@
 </template>
 
 <style scoped>
-  .star {
-    width: 17px;
-    height: 17px;
-    color: var(--accent);
-  }
   .sorts {
     display: flex;
     gap: 11px;

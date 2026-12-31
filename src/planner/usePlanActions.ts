@@ -3,7 +3,7 @@
 import { ref } from 'vue';
 import { errorText } from '../errors';
 import type { MarksSwitch } from '../marks';
-import type { CompBoard } from './finder/comp';
+import type { CompBoard } from './finder/compList';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith } from './plans';

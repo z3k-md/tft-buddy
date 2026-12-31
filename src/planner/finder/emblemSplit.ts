@@ -1,5 +1,6 @@
-// The ranked comps' boards: which of them count, and one to open as a plan.
+// The ranked comps by their boards with an emblem, or without.
 import { shallowRef, watch } from 'vue';
+import { latest } from '../../ui/latest';
 import type { PlannerBridge } from '../bridge';
 import type { EmblemSplit, StatsComp } from '../../contract';
 
@@ -23,12 +24,6 @@ export function filterComps(
   });
 }
 
-/** A board to open as a plan: its champions, and its emblems' traits. */
-export interface CompBoard {
-  unit_ids: string[];
-  bonus_traits: string[];
-}
-
 /** Every comp split by emblem, asked for once the ranked boards are here and again on new ones.
  * Null until then, or when it can't be had. */
 export function useEmblemSplit(
@@ -36,24 +31,11 @@ export function useEmblemSplit(
   boards: () => string | null
 ) {
   const split = shallowRef<EmblemSplit[] | null>(null);
-  watch(
-    boards,
-    async (from, _, onCleanup) => {
-      let current = true;
-      onCleanup(() => (current = false));
-      if (!from) {
-        split.value = null;
-        return;
-      }
-      try {
-        const answer = await bridge.emblemSplit();
-        if (current) split.value = answer;
-      } catch {
-        // The list works without it.
-        if (current) split.value = null;
-      }
-    },
-    { immediate: true }
+  const { load, accept } = latest<EmblemSplit[] | null>(
+    // The list works without it.
+    () => bridge.emblemSplit().catch(() => null),
+    (answer) => (split.value = answer)
   );
+  watch(boards, (from) => (from ? load() : accept(null)), { immediate: true });
   return split;
 }

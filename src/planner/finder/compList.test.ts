@@ -6,7 +6,14 @@ import stats from '../../../crates/link/tests/fixtures/stats.json';
 import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import { boardOf, packCompsWith, topComps, useCompList, type ListedComp } from './compList';
+import {
+  boardOf,
+  firstRows,
+  packCompsWith,
+  topComps,
+  useCompList,
+  type ListedComp,
+} from './compList';
 import { useFinder } from './finder';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import type { Explored, OverviewPack, PlanSummary } from '../../contract';
@@ -182,4 +189,18 @@ test('a comp opens with the emblems searched for that it holds', () => {
   expect(boardOf(index, comp, [kayle, itemTerm(index, emblem.id)]).bonus_traits).toEqual([
     emblem.grants_trait!,
   ]);
+});
+
+test('the first rows are taken over the sections in turn', () => {
+  const comps = (...ids: string[]) => ids.map((id) => ({ id }) as ListedComp);
+  const sections = [
+    { title: 'a', comps: comps('1', '2', '3') },
+    { title: 'b', comps: comps('4', '5', '6') },
+    { title: 'c', comps: comps('7') },
+  ];
+  const built = (limit: number) =>
+    firstRows(sections, limit).map((s) => [s.title, ...s.comps.map((c) => c.id)].join(' '));
+  expect(built(5)).toEqual(['a 1 2 3', 'b 4 5']);
+  expect(built(0)).toEqual([]);
+  expect(built(Infinity)).toEqual(['a 1 2 3', 'b 4 5 6', 'c 7']);
 });

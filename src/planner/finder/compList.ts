@@ -3,7 +3,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import type { PlannerBridge } from '../bridge';
 import { nameKey, type CatalogIndex } from '../catalog';
-import { filterComps, useEmblemSplit, type CompBoard, type EmblemFilter } from './comp';
+import { filterComps, useEmblemSplit, type EmblemFilter } from './emblemSplit';
 import type { Finder } from './finder';
 import { savedBoards } from '../plans';
 import { byCarries, findComps, pickLineup, sortComps, type CompSort } from '../stats';
@@ -18,13 +18,15 @@ import {
 import { termName } from '../terms';
 
 /** A ranked comp as the list shows it. */
-export interface ListedComp extends Record<Exclude<CompSort, 'top4_rate' | 'win_rate'>, number> {
+export interface ListedComp {
   /** Its own in the list: a comp can be there at two depths of its trait. */
   id: string;
   key: string;
   name: string;
   /** On too few of the sample's boards to say much: dimmed, after the rest. */
   thin: boolean;
+  avg_place: number;
+  count: number;
   /** Null for comps found by a search. */
   top4_rate: number | null;
   win_rate: number | null;
@@ -37,6 +39,17 @@ export interface ListedComp extends Record<Exclude<CompSort, 'top4_rate' | 'win_
 export interface CompSection {
   title: string;
   comps: ListedComp[];
+}
+
+/** The first `limit` rows of several sections, without the sections there's no room for. */
+export function firstRows(sections: readonly CompSection[], limit: number): CompSection[] {
+  let left = limit;
+  return sections.flatMap((section) => {
+    if (left <= 0) return [];
+    const comps = section.comps.slice(0, left);
+    left -= comps.length;
+    return [{ ...section, comps }];
+  });
 }
 
 /** A comp of the pack on its most played late board; null for one with no board. */
@@ -63,6 +76,12 @@ function fromAnswer(row: CompRow): ListedComp {
     unit_ids: [...row.carriers.map((c) => c.unit_id), ...row.unit_ids],
     items: new Map(row.carriers.map((c) => [c.unit_id, c.item_ids])),
   };
+}
+
+/** A board to open as a plan: its champions, and its emblems' traits. */
+export interface CompBoard {
+  unit_ids: string[];
+  bonus_traits: string[];
 }
 
 /** A comp's board, with the emblems searched for that it holds. */
@@ -210,6 +229,7 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
     emblems: computed(() => (split.value && !searching.value ? emblems.value : null)),
     filterEmblems: (to: EmblemFilter) => (emblems.value = to),
     marked,
+    markedId: computed(() => marked.value && idOf(marked.value)),
     /** There is something in the list. */
     found: computed(() => rows.value.length > 0),
     /** ↑/↓: on to the next row; up from the first leaves the list. */

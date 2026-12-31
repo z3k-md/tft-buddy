@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { effectScope, nextTick, ref } from 'vue';
-import { firstRows, STEP, useGradual } from './gradual';
+import { STEP, useGradual } from './gradual';
 
 const rows = (from: number, n: number) => Array.from({ length: n }, (_, i) => `${from + i}`);
 
@@ -67,18 +67,4 @@ test('finished early, or started over, an old run adds nothing', async () => {
   // Two runs wait for this paint, and only the last one's counts.
   paint();
   expect(list.limit.value).toBe(2 * STEP);
-});
-
-test('the first rows are taken over the sections in turn', () => {
-  const sections = [
-    { title: 'a', comps: [1, 2, 3] },
-    { title: 'b', comps: [4, 5, 6] },
-    { title: 'c', comps: [7] },
-  ];
-  expect(firstRows(sections, 5)).toEqual([
-    { title: 'a', comps: [1, 2, 3] },
-    { title: 'b', comps: [4, 5] },
-  ]);
-  expect(firstRows(sections, 0)).toEqual([]);
-  expect(firstRows(sections, Infinity)).toEqual(sections);
 });
