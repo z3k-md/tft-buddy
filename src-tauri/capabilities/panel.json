@@ -34,6 +34,7 @@
     "allow-stats-builds",
     "allow-stats-finishes",
     "allow-stats-explore",
+    "allow-stats-table",
     "allow-stats-fit",
     "allow-stats-breakdown",
     "allow-stats-emblem-split"

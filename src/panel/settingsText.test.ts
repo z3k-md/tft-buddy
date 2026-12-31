@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import statuses from '../../src-tauri/tests/fixtures/statuses.json';
 import type { Sample, Status } from '../api';
 import type { OverviewPack, StatsStatus } from '../planner/statsTypes';
-import { readText, statsText, toggleRegion } from './settingsText';
+import { readText, sampleText, statsText, toggleRegion } from './settingsText';
 
 const NOW = 100 * 60_000;
 const pack: OverviewPack = {
@@ -49,6 +49,8 @@ test('regions mix freely, but one always stays', () => {
   expect(both).toEqual({ by: 'player', rank: 'master', regions: ['na', 'kr'] });
   expect(toggleRegion(both, 'kr').regions).toEqual(['na']);
   expect(toggleRegion(masters, 'kr')).toEqual(masters);
+  expect(sampleText(both)).toBe('Master+ · NA, KR');
+  expect(sampleText({ ...masters, by: 'lobby' })).toBe('Master+ lobbies · KR');
 });
 
 test('the shop read says what it waits for, then how fast it goes', () => {

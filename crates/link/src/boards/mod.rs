@@ -21,6 +21,7 @@ pub use breakdown::Breakdown;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};
+pub use explorer::{Filter, Finishes, HeldRows, Table, TableRow, TooManyFilters};
 use file::{Columns, CompName};
 pub use fit::{Change, Fit, Replaced};
 use items::ItemKind;

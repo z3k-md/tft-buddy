@@ -356,6 +356,27 @@ export const explored = object({
   traits: array(object({ trait_id: str, count: uint, average: nullable(num), boards: uint })),
 });
 
+const finishes = {
+  boards: uint,
+  average: nullable(num),
+  adjusted: nullable(num),
+  top4: num,
+  win: num,
+};
+const tableRows = array(
+  object({ id: str, at: nullable(uint), holder: nullable(str), ...finishes })
+);
+export const table = object({
+  total: object(finishes),
+  levels: levelCells,
+  units: tableRows,
+  stars: tableRows,
+  items: tableRows,
+  held: array(object({ unit_id: str, rows: tableRows })),
+  traits: tableRows,
+  comps: tableRows,
+});
+
 const levelBoard = object({ average: nullable(num), boards: uint, unit_ids: array(str) });
 export const breakdown = object({
   games: uint,
@@ -441,6 +462,7 @@ export const typesMatch = [
   same<Out<typeof overviewPack>, S.OverviewPack>(true),
   same<Out<typeof statsOverview>, S.StatsOverview>(true),
   same<Out<typeof explored>, S.Explored>(true),
+  same<Out<typeof table>, S.Table>(true),
   same<Out<typeof fit>, S.Fit>(true),
   same<Out<typeof breakdown>, S.Breakdown>(true),
   same<Out<typeof emblemSplit>, S.EmblemSplit>(true),

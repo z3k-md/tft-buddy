@@ -6,7 +6,9 @@
   import pack from '../../data/setpack.json';
   import scenarios from '../../crates/planner/tests/fixtures/shop_scenarios.json';
   import PlannerView from './PlannerView.vue';
+  import type { Sample } from '../api';
   import { DESIGN_H } from '../panel/design';
+  import SampleMenu from '../panel/SampleMenu.vue';
   import finishes from '../../crates/link/tests/fixtures/stats_finishes.json';
   import statsPack from '../../crates/link/tests/fixtures/stats.json';
   import strips from '../../crates/planner/tests/fixtures/plan_strips.json';
@@ -42,6 +44,7 @@
     },
   };
   const stats = useStats(bridge);
+  const sample = ref<Sample>({ by: 'player', rank: 'emerald', regions: ['na', 'euw', 'kr'] });
   const highlights = createMarksSwitch(async (on) => on);
   const highlighting = highlights.on;
   function onKey(e: KeyboardEvent) {
@@ -165,7 +168,9 @@
         <div v-for="n in 5" :key="n" class="fake-card" aria-hidden="true" />
       </div>
       <div v-if="panelOpen" class="frame" :style="panelFit">
-        <PlannerView :bridge="bridge" :stats="stats" :highlights="highlights" />
+        <PlannerView :bridge="bridge" :stats="stats" :highlights="highlights">
+          <template #sample><SampleMenu :sample="sample" @set="(s) => (sample = s)" /></template>
+        </PlannerView>
       </div>
       <div v-else class="closed">Panel closed · <kbd>Ctrl+H</kbd></div>
     </div>

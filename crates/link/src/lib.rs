@@ -14,7 +14,8 @@ pub mod stats;
 
 pub use boards::{
     BoardStore, Boards, Breakdown, CatalogRules, Champion, Change, Emblem, EmblemSplit, Explored,
-    Fit, LevelCell, LevelGrid, Levels, Recipe, Replaced, StarRow, Term, TooMany, Trait,
+    Filter, Finishes, Fit, HeldRows, LevelCell, LevelGrid, Levels, Recipe, Replaced, StarRow,
+    Table, TableRow, Term, TooMany, TooManyFilters, Trait,
 };
 pub use builds::Builds;
 pub use cache::{Cache, Cached};

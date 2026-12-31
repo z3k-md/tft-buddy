@@ -13,6 +13,7 @@ use super::super::units::Units;
 use super::super::{Boards, UnitCopy, items, run};
 use super::levels::Levels;
 use super::sets::{Atom, Set, Starred};
+use super::table::KeptCounts;
 
 /// A trait's place in the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -115,6 +116,7 @@ pub(in super::super) struct Index {
     /// Everything on it, each once, numbered as [`Index::code`] does.
     pub(super) things: Vec<u16>,
     pub(super) kept: Mutex<Kept>,
+    pub(super) counts: KeptCounts,
     /// What each item adds on a champion, over all the boards.
     pub(super) item_worth: Mutex<HashMap<Starred, ItemWorth>>,
 }

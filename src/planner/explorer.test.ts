@@ -1,0 +1,224 @@
+// `bun test`. Explorer over the frozen Set 19 set pack: its filters, what they ask the ranked
+// boards, and the rows of the answer.
+import { describe, expect, test } from 'bun:test';
+import { shallowRef } from 'vue';
+import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import stats from '../../crates/link/tests/fixtures/stats.json';
+import { mountSetup, settled } from '../testing';
+import { CatalogIndex } from './catalog';
+import {
+  anyStar,
+  dropTerm,
+  fewestFor,
+  MAX_FILTERS,
+  orTerm,
+  rowsOf,
+  sortRows,
+  useExplorer,
+  withFilter,
+  type TableView,
+} from './explorer';
+import { catalogFromSetpack, type SetPackJson } from './setpack';
+import type { Filter, OverviewPack, Table, TableRow, Term } from './statsTypes';
+import { termName } from './terms';
+import { TermSearch } from './termSearch';
+
+const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const unitId = (name: string) => index.units.find((u) => u.name === name)!.id;
+const itemId = (name: string) => index.catalog.items.find((i) => i.name === name)!.id;
+const [KAYLE, SMEECH, YORICK] = ['Kayle', 'Smeech', 'Yorick'].map(unitId);
+const RAGEBLADE = itemId("Guinsoo's Rageblade");
+const pack = { ...stats, items: [], explorer_boards: 'boards' } as unknown as OverviewPack;
+
+const row = (id: string, boards: number, adjusted: number, more: Partial<TableRow> = {}) => ({
+  ...{ id, at: null, holder: null, boards, average: adjusted, adjusted, top4: 0.5, win: 0.1 },
+  ...more,
+});
+const table: Table = {
+  total: { boards: 1000, average: 4.4, adjusted: 4.3, top4: 0.5, win: 0.1 },
+  levels: [0, 0, 0, 0].map(() => ({ average: null, boards: 0 })),
+  units: [row(KAYLE, 1000, 4.3), row(SMEECH, 300, 4.1), row(YORICK, 9, 2), row('gone', 500, 1)],
+  stars: [1, 2, 3].map((at) => row(KAYLE, 300, 5 - at / 2, { at })),
+  items: [row(RAGEBLADE, 600, 4.2, { holder: KAYLE }), row(itemId('Recurve Bow'), 600, 4)],
+  held: [{ unit_id: KAYLE, rows: [row(RAGEBLADE, 500, 4.25)] }],
+  traits: [],
+  comps: [row(pack.comps[0].key, 700, 4.2), row('unknown', 700, 4)],
+};
+const view: TableView = { tab: 'champions', split: false, on: null, kind: 'all' };
+const wants = (...any: Term[]): Filter => ({ any, without: false });
+const kayle = anyStar(KAYLE);
+
+/** "Kayle 1+", "not Smeech 1+ | Yorick 1+". */
+const said = (filters: readonly Filter[]) =>
+  filters.map(({ any, without }) => {
+    const each = any.map((t) => {
+      if (t.kind === 'unit') return `${index.nameOf(t.id)} ${t.star}${t.exact ? '' : '+'}`;
+      return t.kind === 'item' && t.on
+        ? `${termName(index, t)} on ${index.nameOf(t.on)}`
+        : termName(index, t);
+    });
+    return `${without ? 'not ' : ''}${each.join(' | ')}`;
+  });
+
+describe('filters', () => {
+  test('what is wanted already changes instead of being there twice', () => {
+    let all = withFilter([wants(kayle)], { ...kayle, star: 2, exact: true } as Term);
+    expect(said(all)).toEqual(['Kayle 2']);
+    all = withFilter(all, { ...kayle, star: 2, exact: true } as Term, true);
+    expect(said(all)).toEqual(['not Kayle 2']);
+    // Another star of it can be wanted with that.
+    expect(said(withFilter(all, kayle))).toEqual(['not Kayle 2', 'Kayle 1+']);
+    // The same item twice is two of it.
+    const blade: Term = { kind: 'item', id: RAGEBLADE, on: null };
+    expect(withFilter([wants(blade)], blade)).toHaveLength(2);
+    expect(withFilter(withFilter([], blade, true), blade, true)).toHaveLength(1);
+  });
+
+  test('there are only so many', () => {
+    const many = index.units.reduce((all, u) => withFilter(all, anyStar(u.id)), [] as Filter[]);
+    expect(many).toHaveLength(MAX_FILTERS);
+  });
+
+  test('one takes any of its terms, and goes with the last', () => {
+    const either = orTerm([wants(kayle)], 0, anyStar(SMEECH));
+    expect(said(either)).toEqual(['Kayle 1+ | Smeech 1+']);
+    expect(orTerm(either, 0, kayle)).toEqual(either);
+    expect(said(dropTerm(either, 0, 0))).toEqual(['Smeech 1+']);
+    expect(dropTerm(dropTerm(either, 0, 0), 0, 0)).toEqual([]);
+  });
+});
+
+describe('rows', () => {
+  const names = (filters: Filter[], v: Partial<TableView> = {}) =>
+    rowsOf(index, pack, filters, table, { ...view, ...v }).map((r) => r.name);
+
+  test('every champion is listed but the ones a filter gives every game', () => {
+    expect(names([])).toEqual(['Kayle', 'Smeech', 'Yorick']);
+    expect(names([wants(kayle)])).toEqual(['Smeech', 'Yorick']);
+    // Either of two isn't on every board, nor is one left out.
+    expect(names([wants(kayle, anyStar(SMEECH))])).toHaveLength(3);
+    // Its stars still tell its games apart.
+    const [one, , three] = rowsOf(index, pack, [wants(kayle)], table, { ...view, split: true });
+    expect(one.term).toEqual({ ...kayle, exact: true } as Term);
+    expect(three.term).toEqual({ ...kayle, star: 3, exact: false } as Term);
+  });
+
+  test('items are anyone’s, or those on one champion', () => {
+    expect(names([], { tab: 'items' })).toEqual(["Guinsoo's Rageblade"]);
+    expect(names([], { tab: 'items', kind: 'radiant' })).toEqual([]);
+    const [on] = rowsOf(index, pack, [wants(kayle)], table, { ...view, tab: 'items', on: KAYLE });
+    expect(on).toMatchObject({ boards: 500, term: { on: KAYLE } });
+    const held = wants({ kind: 'item', id: RAGEBLADE, on: KAYLE });
+    expect(names([held], { tab: 'items', on: KAYLE })).toEqual([]);
+    expect(names([held], { tab: 'items' })).toHaveLength(1);
+  });
+
+  test('a delta is the adjusted average against that of all the games', () => {
+    const [, smeech] = rowsOf(index, pack, [], table, view);
+    expect(smeech).toMatchObject({ play: 0.3, delta: -0.2 });
+    expect(names([], { tab: 'comps' })).toEqual([pack.comps[0].name]);
+  });
+
+  test('they sort either way, with what has no number last', () => {
+    const rows = rowsOf(index, pack, [], table, view);
+    rows[0] = { ...rows[0], delta: null };
+    const by = (up: boolean) => sortRows(rows, { by: 'delta', up }).map((r) => r.name);
+    expect(by(true)).toEqual(['Yorick', 'Smeech', 'Kayle']);
+    expect(by(false)).toEqual(['Smeech', 'Yorick', 'Kayle']);
+    const named = sortRows(rows, { by: 'name', up: false }).map((r) => r.name);
+    expect(named).toEqual(['Yorick', 'Smeech', 'Kayle']);
+  });
+
+  test('more games ask for more of them behind each row', () => {
+    expect([0, 1000, 7000, 46_000, 480_000].map(fewestFor)).toEqual([10, 10, 30, 100, 100]);
+  });
+});
+
+function setup() {
+  const asked: Filter[][] = [];
+  const explorer = mountSetup(() =>
+    useExplorer({
+      index: shallowRef(index),
+      pack: shallowRef(pack),
+      search: shallowRef(new TermSearch(index)),
+      bridge: {
+        table: async (filters) => {
+          asked.push(filters);
+          return table;
+        },
+      },
+    })
+  ).result;
+  const type = (text: string) => {
+    explorer.text.value = text;
+    explorer.take();
+  };
+  return { explorer, asked, type, filters: () => said(explorer.filters.value) };
+}
+
+describe('useExplorer', () => {
+  test('it asks nothing until it is open', async () => {
+    const { explorer, asked } = setup();
+    await settled();
+    expect(asked).toHaveLength(0);
+    explorer.enter([], null);
+    await settled();
+    expect(asked).toEqual([[]]);
+    // Yorick is on too few games.
+    expect(explorer.rows.value.map((r) => r.name)).toEqual(['Smeech', 'Kayle']);
+    expect(explorer.hidden.value).toBe(1);
+  });
+
+  test('what is typed becomes filters, a champion at any star unless one is typed', () => {
+    const { explorer, type, filters } = setup();
+    type('kayle guinsoo');
+    expect(filters()).toEqual(['Kayle 1+', "Guinsoo's Rageblade on Kayle"]);
+    type('kayle 2');
+    expect(filters()[0]).toBe('Kayle 2+');
+    explorer.turn(1, 0);
+    expect(filters()[1]).toBe("Guinsoo's Rageblade");
+    explorer.erase();
+    explorer.flip(0);
+    expect(filters()).toEqual(['not Kayle 2+']);
+  });
+
+  test('an "or" takes the next term, once', () => {
+    const { explorer, type, filters } = setup();
+    type('smeech');
+    explorer.into.value = 0;
+    type('yorick');
+    type('kayle');
+    expect(filters()).toEqual(['Smeech 1+ | Yorick 1+', 'Kayle 1+']);
+    explorer.into.value = 0;
+    expect(explorer.back()).toBe(true);
+    expect(explorer.back()).toBe(false);
+  });
+
+  test('a search comes along once, and the board one champion at a time', () => {
+    const { explorer, filters } = setup();
+    explorer.enter([kayle], null);
+    explorer.toggleUnit(SMEECH);
+    expect(filters()).toEqual(['Kayle 1+', 'Smeech 1+']);
+    // The same search again leaves what was made of it.
+    explorer.enter([kayle], null);
+    expect(filters()).toHaveLength(2);
+    explorer.addUnits([KAYLE, YORICK]);
+    explorer.toggleUnit(KAYLE);
+    expect(filters()).toEqual(['Smeech 1+', 'Yorick 1+']);
+    explorer.enter([anyStar(YORICK)], { from: 9, to: 9 });
+    expect(filters()).toEqual(['Yorick 1+']);
+    explorer.clear();
+    expect([filters(), explorer.levels.value]).toEqual([[], null]);
+  });
+
+  test('items are listed on the first champion wanted, until another is picked', async () => {
+    const { explorer } = setup();
+    explorer.enter([kayle], null);
+    await settled();
+    expect(explorer.on.value).toBe(KAYLE);
+    explorer.on.value = null;
+    explorer.toggleUnit(SMEECH);
+    await settled();
+    expect(explorer.on.value).toBeNull();
+  });
+});

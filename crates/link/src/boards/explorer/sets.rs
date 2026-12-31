@@ -23,8 +23,9 @@ const MORE_ITEM: f64 = 1600.0;
 pub(super) const PART: f64 = 60.0;
 /// How much of the pairs still counts with so many champions and traits: they overlap.
 const SHARE: [f64; 7] = [1.0, 1.0, 1.0, 0.69, 0.37, 0.3, 0.3];
-/// Sets kept to answer the next question faster.
+/// Sets kept to answer the next question faster, and the boards in all of them: four bytes each.
 const KEPT: usize = 200;
+const KEPT_BOARDS: usize = 15_000_000;
 
 /// A term as a set of boards.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -37,6 +38,10 @@ pub(super) enum Atom {
     Step(Step),
     /// Any of what the components make.
     Made(Vec<ItemNo>),
+    /// Any of these.
+    Any(Vec<Self>),
+    /// Without it.
+    Not(Box<Self>),
     /// Nothing the ranked boards have.
     Unknown,
 }
@@ -160,7 +165,8 @@ impl Boards {
         }
         let set = Arc::new(self.count(levels, asked.1.clone()));
         let mut all = self.lock_kept();
-        if all.len() >= KEPT {
+        let boards: usize = all.values().map(|set| set.len()).sum();
+        if all.len() >= KEPT || boards >= KEPT_BOARDS {
             all.retain(|_, set| Self::keeps(set));
         }
         all.insert(asked, set.clone());
@@ -169,7 +175,12 @@ impl Boards {
 
     /// Whether a set outlasts the rest: every other is worked out from those of a single term.
     fn keeps(set: &Set) -> bool {
-        set.atoms.is_empty() || (set.atoms.len() == 1 && set.levels == Levels::default())
+        match &set.atoms[..] {
+            [] => true,
+            [Atom::Any(_) | Atom::Not(_)] => false,
+            [_] => set.levels == Levels::default(),
+            _ => false,
+        }
     }
 
     fn lock_kept(&self) -> std::sync::MutexGuard<'_, Kept> {
@@ -284,6 +295,8 @@ impl Boards {
                 copies.any(|c| times(c.items, item) >= usize::from(n))
             }
             Atom::Made(ref items) => self.items_of(b).iter().any(|i| items.contains(i)),
+            Atom::Any(ref any) => any.iter().any(|atom| self.has(b, atom)),
+            Atom::Not(ref atom) => !self.has(b, atom),
             Atom::Step(_) | Atom::Unknown => false,
         }
     }
@@ -308,6 +321,8 @@ impl Boards {
         match atom {
             Atom::Item(item, _) | Atom::Held(_, item, _) => self.kind(*item).completed,
             Atom::Made(_) => true,
+            Atom::Any(any) => any.iter().all(|a| self.is_item(a)),
+            Atom::Not(atom) => self.is_item(atom),
             _ => false,
         }
     }
@@ -317,10 +332,6 @@ impl Boards {
     fn with_item(&self, a: &Atom, b: &Atom) -> bool {
         let holds = |a: &Atom, b: &Atom| matches!((a, b), (Atom::Held(by, ..), Atom::Unit(u)) if *by == u.unit);
         (self.is_item(a) || self.is_item(b)) && !holds(a, b) && !holds(b, a)
-    }
-
-    fn code_is_item(&self, code: usize) -> bool {
-        matches!(self.explorer.thing(code), Thing::Item(i) if self.kind(i).completed)
     }
 
     fn alone(&self, levels: Levels, atom: &Atom) -> f64 {
@@ -364,12 +375,39 @@ impl Boards {
         if on.n == 0 {
             return (None, 0);
         }
-        let item = self.code_is_item(code);
-        let alone = self.code_alone(set.levels, code);
+        let each = set
+            .atoms
+            .iter()
+            .map(|atom| self.set(set.levels, std::slice::from_ref(atom)).with[code]);
+        let every = self.every(set.levels).with[code];
+        let thing = match thing {
+            Thing::Unit(unit) => Atom::Unit(Starred {
+                unit,
+                star: self.explorer.unit_info(unit).usual_star(),
+                exact: false,
+            }),
+            Thing::Item(item) => Atom::Item(item, 1),
+            Thing::Step(step) => Atom::Step(step),
+        };
+        let average = self.with_more(set, &thing, on, every, each);
+        (Some(average), on.n)
+    }
+
+    /// The average of the set's boards `on` which there is `more` too, from all the boards there
+    /// that have it, `every`, and those of `each` of the set's terms.
+    pub(super) fn with_more(
+        &self,
+        set: &Set,
+        more: &Atom,
+        on: Sum,
+        every: Sum,
+        each: impl Iterator<Item = Sum>,
+    ) -> f64 {
+        let item = self.is_item(more);
+        let alone = every.own / (f64::from(every.n) + ALONE);
         let (mut pairs, mut item_pairs) = (set.pairs, set.item_pairs);
-        for atom in &set.atoms {
-            let both = self.set(set.levels, std::slice::from_ref(atom)).with[code];
-            let with_item = item || self.is_item(atom);
+        for (atom, both) in set.atoms.iter().zip(each) {
+            let with_item = self.with_item(atom, more);
             let pair = together(both, self.alone(set.levels, atom), alone, with_item);
             if with_item {
                 item_pairs += pair;
@@ -385,8 +423,7 @@ impl Boards {
             champions: set.champions + usize::from(!item),
             has_item: set.has_item || item,
         };
-        let average = on.comp / f64::from(on.n) + parts.estimate(on);
-        (Some(average), on.n)
+        on.comp / f64::from(on.n) + parts.estimate(on)
     }
 
     /// The average of some of a set's boards, measured against the whole set as it was counted, so

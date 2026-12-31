@@ -4,7 +4,9 @@
 //!
 //! The folder holds `stats.json`, `boards/` and the catalog, `setpack.json`. Each line of stdin is
 //! a question, a JSON list of terms: `[{"kind":"unit","id":"DA_Kayle19","star":2}]`, or that and
-//! some final levels: `[[…], {"from":8,"to":8}]`. Each answer is a line of stdout.
+//! some final levels: `[[…], {"from":8,"to":8}]`. Filters ask for Explorer's table instead:
+//! `{"filters":[{"any":[…],"without":true}],"levels":{"from":9,"to":9}}`. Each answer is a line of
+//! stdout.
 
 mod common;
 
@@ -12,12 +14,17 @@ use std::io::BufRead;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use buddy_link::{Levels, Term};
+use buddy_link::{Filter, Levels, Term};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Question {
+    Table {
+        filters: Vec<Filter>,
+        #[serde(default)]
+        levels: Levels,
+    },
     There(Vec<Term>, Levels),
     Anywhere(Vec<Term>),
 }
@@ -32,6 +39,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (terms, levels) = match serde_json::from_str(&line?)? {
             Question::There(terms, levels) => (terms, levels),
             Question::Anywhere(terms) => (terms, Levels::default()),
+            Question::Table { filters, levels } => {
+                let started = Instant::now();
+                let table = boards.table(&filters, levels)?;
+                eprintln!("{} boards in {:?}", table.total.boards, started.elapsed());
+                println!("{}", serde_json::to_string(&table)?);
+                continue;
+            }
         };
         let started = Instant::now();
         let answer = boards.explore(&terms, levels)?;

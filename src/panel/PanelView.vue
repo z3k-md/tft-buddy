@@ -4,9 +4,10 @@
   // and close on a click anywhere else.
   // The page is laid out for DESIGN_H pixels of height and zoomed to the window, which Rust sizes
   // as a share of the game's (windows.rs), so it looks the same over any game window.
-  import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+  import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import Glyph from '../planner/Glyph.vue';
   import PlannerView from '../planner/PlannerView.vue';
+  import SampleMenu from './SampleMenu.vue';
   import SettingsView from './SettingsView.vue';
   import WelcomeCard from './WelcomeCard.vue';
   import { tauriBridge } from '../planner/bridge';
@@ -22,6 +23,7 @@
     shopMarks,
     toggleMarks,
     watchStatus,
+    type Sample,
     type Status,
   } from '../api';
   import { chordRecording } from '../chord';
@@ -46,6 +48,23 @@
     getSettings()
       .then((s) => setSettings({ ...s, welcomed: true }))
       .catch(() => undefined);
+  }
+
+  /** Whose games are counted, for Explorer to change too: asked again after Settings might have. */
+  const sample = ref<Sample | null>(null);
+  function readSample() {
+    if (!HAS_BACKEND) return;
+    getSettings()
+      .then((s) => (sample.value = s.server.sample))
+      .catch(() => undefined);
+  }
+  watch(settingsOpen, (open) => open || readSample());
+  function setSample(next: Sample) {
+    sample.value = next;
+    getSettings()
+      .then((s) => setSettings({ ...s, server: { ...s.server, sample: next } }))
+      .catch(() => undefined)
+      .finally(readSample);
   }
 
   // The header drags the panel; Rust remembers where over the game it was left.
@@ -86,6 +105,7 @@
   onMounted(() => {
     if (HAS_BACKEND)
       void followClosed(bridge, keep, () => getCurrentWindow().isVisible(), setClosed);
+    readSample();
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
     // Each opening starts at the planner, even if Settings were open when it last closed.
@@ -117,6 +137,9 @@
       @drag="dragPanel"
       @reset-spot="resetSpot"
     >
+      <template #sample>
+        <SampleMenu v-if="sample" :sample="sample" @set="setSample" />
+      </template>
       <template #actions>
         <button
           class="marks"

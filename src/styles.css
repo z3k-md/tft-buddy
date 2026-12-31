@@ -338,6 +338,50 @@ button.dismiss:hover {
   color: var(--text);
 }
 
+/* One of a few, side by side. */
+.segments {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--bg);
+}
+.segments button {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.segments button:hover {
+  color: var(--text);
+}
+.segments .on {
+  background: #2a3442;
+  color: var(--text);
+}
+
+/* What a list is narrowed to. */
+.pill {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill:hover {
+  color: var(--text);
+}
+.pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--gold-bright);
+}
+
 /* stats.ts `tone`. */
 .good {
   color: var(--gain);

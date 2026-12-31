@@ -34,7 +34,7 @@ export interface CompSection {
 }
 
 /** A comp of the pack on its most played late board; null for one with no board. */
-function fromPack(index: CatalogIndex, comp: StatsComp): ListedComp | null {
+export function fromPack(index: CatalogIndex, comp: StatsComp): ListedComp | null {
   const lineup = pickLineup(comp);
   if (!lineup) return null;
   const { key, name, avg_place, top4_rate, win_rate, count, carries } = comp;

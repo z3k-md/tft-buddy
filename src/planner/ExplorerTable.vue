@@ -1,0 +1,277 @@
+<script setup lang="ts">
+  // Explorer's rows, sorted by whichever heading was clicked last. Each can become a filter, be left
+  // out, or go on the player's board; a comp opens as one.
+  import { computed } from 'vue';
+  import Average from './Average.vue';
+  import type { CatalogIndex } from './catalog';
+  import type { Column, Explorer, ExplorerRow } from './explorer';
+  import Face from './Face.vue';
+  import type { PlanView } from './planView';
+  import { byCarries, fmtCount, fmtDelta, fmtShare, pickLineup, tone } from './stats';
+  import type { OverviewPack } from './statsTypes';
+  import TraitHex from './TraitHex.vue';
+  import type { PlanActions } from './usePlanActions';
+
+  const props = defineProps<{
+    index: CatalogIndex;
+    explorer: Explorer;
+    pack: OverviewPack | null;
+    plan: PlanView;
+    actions: PlanActions;
+    styleAt: (traitId: string, count: number) => number | null;
+  }>();
+  const emit = defineEmits<{
+    /** A comp, by its key. */
+    openComp: [key: string];
+  }>();
+  const { rows, tab, sort, on, sortBy, add } = props.explorer;
+
+  const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
+  const COLUMNS: { by: Column; label: string; title: string }[] = [
+    { by: 'boards', label: 'Games', title: 'Ranked games with it' },
+    { by: 'play', label: 'Play rate', title: 'Share of these games' },
+    { by: 'average', label: 'Avg', title: 'Average placement' },
+    { by: 'top4', label: 'Top 4', title: 'Share of games placing 1st to 4th' },
+    { by: 'win', label: 'Win', title: 'Share of games placing 1st' },
+    {
+      by: 'adjusted',
+      label: 'Adjusted',
+      title: 'Average against boards of the same comp, level and number of items',
+    },
+    { by: 'delta', label: 'Delta', title: 'What it adds: Adjusted against all of these games' },
+  ];
+  /** What stands between the name and the numbers. */
+  const between = computed(() => {
+    if (tab.value === 'comps') return 'Board';
+    return tab.value === 'items' && !on.value ? 'On' : null;
+  });
+  const arrow = (by: Column) => (sort.value.by === by ? (sort.value.up ? '↑' : '↓') : '');
+
+  const FACES = 6;
+  function team(key: string): string[] {
+    const comp = props.pack?.comps.find((c) => c.key === key);
+    const lineup = comp && pickLineup(comp);
+    return lineup ? byCarries(props.index, lineup.unit_ids, comp.carries).slice(0, FACES) : [];
+  }
+
+  /** What a row puts on the board; null when it's nothing that goes there. */
+  function placing(row: ExplorerRow) {
+    if (row.term?.kind === 'unit') {
+      const there = props.plan.copies.has(row.id);
+      const { addUnit, removeCopy } = props.actions;
+      return { there, toggle: () => (there ? removeCopy(row.id) : addUnit(row.id)) };
+    }
+    const trait = props.index.item(row.id)?.grants_trait;
+    if (!trait) return null;
+    return { there: false, toggle: () => props.actions.adjustEmblem(trait, true) };
+  }
+</script>
+
+<template>
+  <table :class="tab">
+    <thead>
+      <tr>
+        <th class="name" :aria-sort="sort.by === 'name' ? 'other' : undefined">
+          <button @click="sortBy('name')">{{ NAMES[tab] }} {{ arrow('name') }}</button>
+        </th>
+        <th v-if="between" class="between">{{ between }}</th>
+        <th
+          v-for="c in COLUMNS"
+          :key="c.by"
+          :aria-sort="sort.by === c.by ? (sort.up ? 'ascending' : 'descending') : undefined"
+        >
+          <button :title="c.title" @click="sortBy(c.by)">{{ arrow(c.by) }} {{ c.label }}</button>
+        </th>
+        <th class="does" />
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="row in rows" :key="row.key">
+        <td class="name">
+          <div>
+            <TraitHex
+              v-if="row.term?.kind === 'trait'"
+              :id="row.id"
+              :index="index"
+              :count="row.term.count"
+              :style-at="styleAt"
+              icon
+            />
+            <Face v-else-if="row.term" :id="row.id" :index="index" />
+            <span class="text" :title="row.name">{{ row.name }}</span>
+            <span v-if="row.term?.kind === 'unit' && row.at" class="star">{{
+              '★'.repeat(row.at)
+            }}</span>
+          </div>
+        </td>
+        <td v-if="between" class="between">
+          <div>
+            <template v-if="tab === 'comps'">
+              <Face v-for="id in team(row.id)" :id="id" :key="id" :index="index" />
+            </template>
+            <Face v-else-if="row.holder" :id="row.holder" :index="index" />
+          </div>
+        </td>
+        <td class="muted">{{ fmtCount(row.boards) }}</td>
+        <td>{{ fmtShare(row.play) }}</td>
+        <td><Average :of="row.average" /></td>
+        <td>{{ fmtShare(row.top4) }}</td>
+        <td>{{ fmtShare(row.win) }}</td>
+        <td><Average :of="row.adjusted" /></td>
+        <td>
+          <b v-if="row.delta !== null" :class="tone(row.delta)">{{ fmtDelta(row.delta) }}</b>
+        </td>
+        <td class="does">
+          <div v-if="row.term">
+            <button title="Only games with it" @click="add(row.term)">With</button>
+            <button class="no" title="Only games without it" @click="add(row.term, true)">
+              Without
+            </button>
+            <template v-for="put in [placing(row)]" :key="0">
+              <button
+                v-if="put"
+                class="put"
+                :class="{ there: put.there }"
+                :title="put.there ? 'Take off your board' : 'Add to your board'"
+                :aria-label="put.there ? 'Take off your board' : 'Add to your board'"
+                @click="put.toggle"
+              >
+                {{ put.there ? '✓' : '＋' }}
+              </button>
+              <span v-else class="put" />
+            </template>
+          </div>
+          <div v-else>
+            <button title="Open it as a board" @click="emit('openComp', row.id)">Open</button>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</template>
+
+<style scoped>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 32px;
+    padding: 0;
+    background: #111821;
+    box-shadow: inset 0 -1px 0 var(--line);
+    text-align: right;
+  }
+  th,
+  th button {
+    color: var(--muted);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+  th button {
+    height: 100%;
+    padding: 0 9px;
+    border: 0;
+    background: none;
+  }
+  th button:hover {
+    color: var(--text);
+  }
+  th[aria-sort] button {
+    color: var(--gold-bright);
+  }
+  td {
+    height: 37px;
+    padding: 0 9px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+    text-align: right;
+  }
+  tbody tr:hover {
+    background: var(--hover);
+  }
+  th.name,
+  td.name,
+  .between {
+    text-align: left;
+  }
+  th.between {
+    padding: 0 9px;
+  }
+  td.name {
+    width: 100%;
+    max-width: 0;
+    padding-left: 6px;
+  }
+  th.name button {
+    padding-left: 6px;
+  }
+  td > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .between > div {
+    gap: 3px;
+  }
+  .text {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+  .star {
+    color: var(--gold-bright);
+    font-size: 12px;
+    letter-spacing: -1px;
+  }
+  .hex {
+    --s: 23px;
+    margin: 0 2px;
+  }
+  .between .face {
+    width: 25px;
+    height: 25px;
+  }
+  .average {
+    font-size: 15px;
+  }
+  .does {
+    padding-right: 4px;
+  }
+  .does > div {
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .does button {
+    height: 24px;
+    padding: 0 6px;
+    border: 0;
+    background: none;
+    color: var(--faint);
+    font-size: var(--fs-caption);
+  }
+  tr:hover .does button {
+    color: var(--muted);
+  }
+  tr:hover .does button:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--gold-bright);
+  }
+  tr:hover .does .no:hover {
+    color: var(--loss);
+  }
+  .does .put {
+    width: 26px;
+    padding: 0;
+    font-size: 15px;
+  }
+  .does .put.there {
+    color: var(--picked);
+  }
+</style>

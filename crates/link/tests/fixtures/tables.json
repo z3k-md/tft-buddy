@@ -1,0 +1,1524 @@
+[
+  {
+    "total": {
+      "boards": 1440,
+      "average": 4.5,
+      "adjusted": 4.5,
+      "top4": 0.5,
+      "win": 0.125
+    },
+    "levels": [
+      {
+        "average": 8.0,
+        "boards": 48
+      },
+      {
+        "average": 6.76,
+        "boards": 498
+      },
+      {
+        "average": 3.95,
+        "boards": 547
+      },
+      {
+        "average": 1.64,
+        "boards": 347
+      }
+    ],
+    "units": [
+      {
+        "id": "A1",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      },
+      {
+        "id": "A2",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      },
+      {
+        "id": "A3",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      },
+      {
+        "id": "A4",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      },
+      {
+        "id": "A5",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      },
+      {
+        "id": "A6",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      },
+      {
+        "id": "Flex2",
+        "at": null,
+        "holder": null,
+        "boards": 961,
+        "average": 4.13,
+        "adjusted": 4.48,
+        "top4": 0.5681581685744017,
+        "win": 0.15088449531737774
+      },
+      {
+        "id": "Flex3",
+        "at": null,
+        "holder": null,
+        "boards": 958,
+        "average": 4.22,
+        "adjusted": 4.53,
+        "top4": 0.55741127348643,
+        "win": 0.151356993736952
+      },
+      {
+        "id": "Flex1",
+        "at": null,
+        "holder": null,
+        "boards": 983,
+        "average": 4.13,
+        "adjusted": 4.5,
+        "top4": 0.5747711088504578,
+        "win": 0.14954221770091555
+      },
+      {
+        "id": "B1",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "B2",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "B3",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "B4",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "B5",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "B6",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "C1",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      },
+      {
+        "id": "C2",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      },
+      {
+        "id": "C3",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      },
+      {
+        "id": "C4",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      },
+      {
+        "id": "C5",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      },
+      {
+        "id": "C6",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      }
+    ],
+    "stars": [
+      {
+        "id": "A1",
+        "at": 1,
+        "holder": null,
+        "boards": 135,
+        "average": 4.0,
+        "adjusted": 4.43,
+        "top4": 0.5851851851851851,
+        "win": 0.2074074074074074
+      },
+      {
+        "id": "A1",
+        "at": 2,
+        "holder": null,
+        "boards": 181,
+        "average": 4.56,
+        "adjusted": 4.52,
+        "top4": 0.49171270718232046,
+        "win": 0.11049723756906077
+      },
+      {
+        "id": "A1",
+        "at": 3,
+        "holder": null,
+        "boards": 152,
+        "average": 4.85,
+        "adjusted": 4.52,
+        "top4": 0.4276315789473684,
+        "win": 0.09868421052631579
+      },
+      {
+        "id": "A2",
+        "at": 1,
+        "holder": null,
+        "boards": 169,
+        "average": 4.32,
+        "adjusted": 4.49,
+        "top4": 0.5443786982248521,
+        "win": 0.15384615384615385
+      },
+      {
+        "id": "A2",
+        "at": 2,
+        "holder": null,
+        "boards": 162,
+        "average": 4.51,
+        "adjusted": 4.5,
+        "top4": 0.4876543209876543,
+        "win": 0.12345679012345678
+      },
+      {
+        "id": "A2",
+        "at": 3,
+        "holder": null,
+        "boards": 137,
+        "average": 4.69,
+        "adjusted": 4.49,
+        "top4": 0.45255474452554745,
+        "win": 0.12408759124087591
+      },
+      {
+        "id": "A3",
+        "at": 1,
+        "holder": null,
+        "boards": 160,
+        "average": 4.52,
+        "adjusted": 4.55,
+        "top4": 0.5,
+        "win": 0.11875
+      },
+      {
+        "id": "A3",
+        "at": 2,
+        "holder": null,
+        "boards": 163,
+        "average": 4.65,
+        "adjusted": 4.51,
+        "top4": 0.4662576687116564,
+        "win": 0.12269938650306748
+      },
+      {
+        "id": "A3",
+        "at": 3,
+        "holder": null,
+        "boards": 145,
+        "average": 4.29,
+        "adjusted": 4.42,
+        "top4": 0.5310344827586206,
+        "win": 0.16551724137931034
+      },
+      {
+        "id": "A4",
+        "at": 1,
+        "holder": null,
+        "boards": 151,
+        "average": 4.7,
+        "adjusted": 4.49,
+        "top4": 0.4768211920529801,
+        "win": 0.10596026490066225
+      },
+      {
+        "id": "A4",
+        "at": 2,
+        "holder": null,
+        "boards": 165,
+        "average": 4.27,
+        "adjusted": 4.47,
+        "top4": 0.5515151515151515,
+        "win": 0.1696969696969697
+      },
+      {
+        "id": "A4",
+        "at": 3,
+        "holder": null,
+        "boards": 152,
+        "average": 4.53,
+        "adjusted": 4.52,
+        "top4": 0.4605263157894737,
+        "win": 0.125
+      },
+      {
+        "id": "A5",
+        "at": 1,
+        "holder": null,
+        "boards": 147,
+        "average": 4.58,
+        "adjusted": 4.54,
+        "top4": 0.46938775510204084,
+        "win": 0.11564625850340136
+      },
+      {
+        "id": "A5",
+        "at": 2,
+        "holder": null,
+        "boards": 156,
+        "average": 4.56,
+        "adjusted": 4.49,
+        "top4": 0.48717948717948717,
+        "win": 0.16666666666666666
+      },
+      {
+        "id": "A5",
+        "at": 3,
+        "holder": null,
+        "boards": 165,
+        "average": 4.35,
+        "adjusted": 4.45,
+        "top4": 0.5333333333333333,
+        "win": 0.12121212121212122
+      },
+      {
+        "id": "A6",
+        "at": 1,
+        "holder": null,
+        "boards": 153,
+        "average": 4.32,
+        "adjusted": 4.55,
+        "top4": 0.5359477124183006,
+        "win": 0.1437908496732026
+      },
+      {
+        "id": "A6",
+        "at": 2,
+        "holder": null,
+        "boards": 161,
+        "average": 4.52,
+        "adjusted": 4.39,
+        "top4": 0.4968944099378882,
+        "win": 0.11801242236024845
+      },
+      {
+        "id": "A6",
+        "at": 3,
+        "holder": null,
+        "boards": 154,
+        "average": 4.64,
+        "adjusted": 4.54,
+        "top4": 0.461038961038961,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "Flex2",
+        "at": 1,
+        "holder": null,
+        "boards": 242,
+        "average": 4.41,
+        "adjusted": 4.47,
+        "top4": 0.512396694214876,
+        "win": 0.07851239669421488
+      },
+      {
+        "id": "Flex2",
+        "at": 2,
+        "holder": null,
+        "boards": 308,
+        "average": 4.27,
+        "adjusted": 4.49,
+        "top4": 0.5487012987012987,
+        "win": 0.14935064935064934
+      },
+      {
+        "id": "Flex2",
+        "at": 3,
+        "holder": null,
+        "boards": 411,
+        "average": 3.87,
+        "adjusted": 4.49,
+        "top4": 0.6155717761557178,
+        "win": 0.19464720194647203
+      },
+      {
+        "id": "Flex3",
+        "at": 1,
+        "holder": null,
+        "boards": 266,
+        "average": 4.66,
+        "adjusted": 4.51,
+        "top4": 0.48120300751879697,
+        "win": 0.10150375939849623
+      },
+      {
+        "id": "Flex3",
+        "at": 2,
+        "holder": null,
+        "boards": 296,
+        "average": 4.19,
+        "adjusted": 4.53,
+        "top4": 0.5574324324324325,
+        "win": 0.14527027027027026
+      },
+      {
+        "id": "Flex3",
+        "at": 3,
+        "holder": null,
+        "boards": 396,
+        "average": 3.94,
+        "adjusted": 4.53,
+        "top4": 0.6085858585858586,
+        "win": 0.1893939393939394
+      },
+      {
+        "id": "Flex1",
+        "at": 1,
+        "holder": null,
+        "boards": 240,
+        "average": 4.54,
+        "adjusted": 4.48,
+        "top4": 0.49583333333333335,
+        "win": 0.11666666666666667
+      },
+      {
+        "id": "Flex1",
+        "at": 2,
+        "holder": null,
+        "boards": 344,
+        "average": 4.15,
+        "adjusted": 4.54,
+        "top4": 0.5668604651162791,
+        "win": 0.18023255813953487
+      },
+      {
+        "id": "Flex1",
+        "at": 3,
+        "holder": null,
+        "boards": 399,
+        "average": 3.87,
+        "adjusted": 4.48,
+        "top4": 0.6290726817042607,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "B1",
+        "at": 1,
+        "holder": null,
+        "boards": 170,
+        "average": 4.45,
+        "adjusted": 4.42,
+        "top4": 0.5117647058823529,
+        "win": 0.15294117647058825
+      },
+      {
+        "id": "B1",
+        "at": 2,
+        "holder": null,
+        "boards": 160,
+        "average": 4.57,
+        "adjusted": 4.41,
+        "top4": 0.5,
+        "win": 0.10625
+      },
+      {
+        "id": "B1",
+        "at": 3,
+        "holder": null,
+        "boards": 166,
+        "average": 4.17,
+        "adjusted": 4.36,
+        "top4": 0.5542168674698795,
+        "win": 0.14457831325301204
+      },
+      {
+        "id": "B2",
+        "at": 1,
+        "holder": null,
+        "boards": 161,
+        "average": 4.5,
+        "adjusted": 4.42,
+        "top4": 0.5217391304347826,
+        "win": 0.14906832298136646
+      },
+      {
+        "id": "B2",
+        "at": 2,
+        "holder": null,
+        "boards": 160,
+        "average": 4.48,
+        "adjusted": 4.39,
+        "top4": 0.48125,
+        "win": 0.1
+      },
+      {
+        "id": "B2",
+        "at": 3,
+        "holder": null,
+        "boards": 175,
+        "average": 4.23,
+        "adjusted": 4.38,
+        "top4": 0.56,
+        "win": 0.15428571428571428
+      },
+      {
+        "id": "B3",
+        "at": 1,
+        "holder": null,
+        "boards": 153,
+        "average": 4.36,
+        "adjusted": 4.38,
+        "top4": 0.5620915032679739,
+        "win": 0.1111111111111111
+      },
+      {
+        "id": "B3",
+        "at": 2,
+        "holder": null,
+        "boards": 176,
+        "average": 4.61,
+        "adjusted": 4.38,
+        "top4": 0.4659090909090909,
+        "win": 0.125
+      },
+      {
+        "id": "B3",
+        "at": 3,
+        "holder": null,
+        "boards": 167,
+        "average": 4.21,
+        "adjusted": 4.44,
+        "top4": 0.5449101796407185,
+        "win": 0.16766467065868262
+      },
+      {
+        "id": "B4",
+        "at": 1,
+        "holder": null,
+        "boards": 168,
+        "average": 4.57,
+        "adjusted": 4.41,
+        "top4": 0.5,
+        "win": 0.1130952380952381
+      },
+      {
+        "id": "B4",
+        "at": 2,
+        "holder": null,
+        "boards": 168,
+        "average": 4.3,
+        "adjusted": 4.38,
+        "top4": 0.5357142857142857,
+        "win": 0.13690476190476192
+      },
+      {
+        "id": "B4",
+        "at": 3,
+        "holder": null,
+        "boards": 160,
+        "average": 4.33,
+        "adjusted": 4.4,
+        "top4": 0.53125,
+        "win": 0.15625
+      },
+      {
+        "id": "B5",
+        "at": 1,
+        "holder": null,
+        "boards": 157,
+        "average": 4.11,
+        "adjusted": 4.4,
+        "top4": 0.5668789808917197,
+        "win": 0.12101910828025478
+      },
+      {
+        "id": "B5",
+        "at": 2,
+        "holder": null,
+        "boards": 178,
+        "average": 4.47,
+        "adjusted": 4.4,
+        "top4": 0.5224719101123596,
+        "win": 0.1348314606741573
+      },
+      {
+        "id": "B5",
+        "at": 3,
+        "holder": null,
+        "boards": 161,
+        "average": 4.6,
+        "adjusted": 4.39,
+        "top4": 0.4782608695652174,
+        "win": 0.14906832298136646
+      },
+      {
+        "id": "B6",
+        "at": 1,
+        "holder": null,
+        "boards": 162,
+        "average": 4.2,
+        "adjusted": 4.37,
+        "top4": 0.5617283950617284,
+        "win": 0.16049382716049382
+      },
+      {
+        "id": "B6",
+        "at": 2,
+        "holder": null,
+        "boards": 155,
+        "average": 4.43,
+        "adjusted": 4.4,
+        "top4": 0.5225806451612903,
+        "win": 0.09032258064516129
+      },
+      {
+        "id": "B6",
+        "at": 3,
+        "holder": null,
+        "boards": 179,
+        "average": 4.55,
+        "adjusted": 4.41,
+        "top4": 0.4860335195530726,
+        "win": 0.15083798882681565
+      },
+      {
+        "id": "C1",
+        "at": 1,
+        "holder": null,
+        "boards": 139,
+        "average": 4.7,
+        "adjusted": 4.62,
+        "top4": 0.4676258992805755,
+        "win": 0.09352517985611511
+      },
+      {
+        "id": "C1",
+        "at": 2,
+        "holder": null,
+        "boards": 162,
+        "average": 4.41,
+        "adjusted": 4.63,
+        "top4": 0.5123456790123457,
+        "win": 0.1111111111111111
+      },
+      {
+        "id": "C1",
+        "at": 3,
+        "holder": null,
+        "boards": 175,
+        "average": 4.73,
+        "adjusted": 4.59,
+        "top4": 0.45714285714285713,
+        "win": 0.10857142857142857
+      },
+      {
+        "id": "C2",
+        "at": 1,
+        "holder": null,
+        "boards": 138,
+        "average": 4.64,
+        "adjusted": 4.64,
+        "top4": 0.47101449275362317,
+        "win": 0.10144927536231885
+      },
+      {
+        "id": "C2",
+        "at": 2,
+        "holder": null,
+        "boards": 150,
+        "average": 4.49,
+        "adjusted": 4.58,
+        "top4": 0.5066666666666667,
+        "win": 0.11333333333333333
+      },
+      {
+        "id": "C2",
+        "at": 3,
+        "holder": null,
+        "boards": 188,
+        "average": 4.69,
+        "adjusted": 4.62,
+        "top4": 0.4627659574468085,
+        "win": 0.10106382978723404
+      },
+      {
+        "id": "C3",
+        "at": 1,
+        "holder": null,
+        "boards": 162,
+        "average": 4.58,
+        "adjusted": 4.66,
+        "top4": 0.4876543209876543,
+        "win": 0.08641975308641975
+      },
+      {
+        "id": "C3",
+        "at": 2,
+        "holder": null,
+        "boards": 152,
+        "average": 4.6,
+        "adjusted": 4.56,
+        "top4": 0.4605263157894737,
+        "win": 0.13157894736842105
+      },
+      {
+        "id": "C3",
+        "at": 3,
+        "holder": null,
+        "boards": 162,
+        "average": 4.66,
+        "adjusted": 4.62,
+        "top4": 0.4876543209876543,
+        "win": 0.09876543209876543
+      },
+      {
+        "id": "C4",
+        "at": 1,
+        "holder": null,
+        "boards": 145,
+        "average": 4.84,
+        "adjusted": 4.64,
+        "top4": 0.4413793103448276,
+        "win": 0.09655172413793103
+      },
+      {
+        "id": "C4",
+        "at": 2,
+        "holder": null,
+        "boards": 188,
+        "average": 4.54,
+        "adjusted": 4.59,
+        "top4": 0.4734042553191489,
+        "win": 0.11170212765957446
+      },
+      {
+        "id": "C4",
+        "at": 3,
+        "holder": null,
+        "boards": 143,
+        "average": 4.48,
+        "adjusted": 4.61,
+        "top4": 0.5244755244755245,
+        "win": 0.1048951048951049
+      },
+      {
+        "id": "C5",
+        "at": 1,
+        "holder": null,
+        "boards": 149,
+        "average": 4.56,
+        "adjusted": 4.67,
+        "top4": 0.46308724832214765,
+        "win": 0.1342281879194631
+      },
+      {
+        "id": "C5",
+        "at": 2,
+        "holder": null,
+        "boards": 157,
+        "average": 4.5,
+        "adjusted": 4.54,
+        "top4": 0.5159235668789809,
+        "win": 0.08917197452229299
+      },
+      {
+        "id": "C5",
+        "at": 3,
+        "holder": null,
+        "boards": 170,
+        "average": 4.76,
+        "adjusted": 4.63,
+        "top4": 0.4588235294117647,
+        "win": 0.09411764705882353
+      },
+      {
+        "id": "C6",
+        "at": 1,
+        "holder": null,
+        "boards": 161,
+        "average": 4.49,
+        "adjusted": 4.66,
+        "top4": 0.484472049689441,
+        "win": 0.09937888198757763
+      },
+      {
+        "id": "C6",
+        "at": 2,
+        "holder": null,
+        "boards": 153,
+        "average": 4.76,
+        "adjusted": 4.62,
+        "top4": 0.45098039215686275,
+        "win": 0.1111111111111111
+      },
+      {
+        "id": "C6",
+        "at": 3,
+        "holder": null,
+        "boards": 162,
+        "average": 4.6,
+        "adjusted": 4.55,
+        "top4": 0.5,
+        "win": 0.10493827160493827
+      }
+    ],
+    "items": [
+      {
+        "id": "Tear",
+        "at": null,
+        "holder": "A1",
+        "boards": 812,
+        "average": 4.46,
+        "adjusted": 4.52,
+        "top4": 0.5061576354679803,
+        "win": 0.13423645320197045
+      },
+      {
+        "id": "Belt",
+        "at": null,
+        "holder": "B1",
+        "boards": 780,
+        "average": 4.5,
+        "adjusted": 4.49,
+        "top4": 0.5064102564102564,
+        "win": 0.12307692307692308
+      },
+      {
+        "id": "Jazz_Emblem",
+        "at": null,
+        "holder": "B1",
+        "boards": 793,
+        "average": 4.62,
+        "adjusted": 4.54,
+        "top4": 0.46532156368221944,
+        "win": 0.11727616645649433
+      },
+      {
+        "id": "Bow",
+        "at": null,
+        "holder": "C1",
+        "boards": 807,
+        "average": 4.41,
+        "adjusted": 4.47,
+        "top4": 0.5229244114002478,
+        "win": 0.13011152416356878
+      },
+      {
+        "id": "Sword",
+        "at": null,
+        "holder": "B1",
+        "boards": 810,
+        "average": 4.46,
+        "adjusted": 4.5,
+        "top4": 0.5,
+        "win": 0.12098765432098765
+      },
+      {
+        "id": "Rod",
+        "at": null,
+        "holder": "B1",
+        "boards": 777,
+        "average": 4.48,
+        "adjusted": 4.47,
+        "top4": 0.49935649935649934,
+        "win": 0.11969111969111969
+      }
+    ],
+    "held": [],
+    "traits": [
+      {
+        "id": "Jazz",
+        "at": 1,
+        "holder": null,
+        "boards": 647,
+        "average": 4.36,
+        "adjusted": 4.45,
+        "top4": 0.5425038639876353,
+        "win": 0.13446676970633695
+      },
+      {
+        "id": "Jazz",
+        "at": 2,
+        "holder": null,
+        "boards": 793,
+        "average": 4.62,
+        "adjusted": 4.54,
+        "top4": 0.46532156368221944,
+        "win": 0.11727616645649433
+      }
+    ],
+    "comps": [
+      {
+        "id": "1jncwghr",
+        "at": null,
+        "holder": null,
+        "boards": 496,
+        "average": 4.4,
+        "adjusted": 4.4,
+        "top4": 0.5221774193548387,
+        "win": 0.1350806451612903
+      },
+      {
+        "id": "27nd2goq",
+        "at": null,
+        "holder": null,
+        "boards": 476,
+        "average": 4.61,
+        "adjusted": 4.61,
+        "top4": 0.4789915966386555,
+        "win": 0.10504201680672269
+      },
+      {
+        "id": "2eyefolu",
+        "at": null,
+        "holder": null,
+        "boards": 468,
+        "average": 4.49,
+        "adjusted": 4.49,
+        "top4": 0.49786324786324787,
+        "win": 0.1346153846153846
+      }
+    ]
+  },
+  {
+    "total": {
+      "boards": 203,
+      "average": 4.44,
+      "adjusted": 4.5,
+      "top4": 0.5270935960591133,
+      "win": 0.14285714285714285
+    },
+    "levels": [
+      {
+        "average": 8.0,
+        "boards": 8
+      },
+      {
+        "average": 6.91,
+        "boards": 65
+      },
+      {
+        "average": 3.87,
+        "boards": 82
+      },
+      {
+        "average": 1.5,
+        "boards": 48
+      }
+    ],
+    "units": [
+      {
+        "id": "A1",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "A2",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "A3",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "A4",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "A5",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "A6",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "Flex2",
+        "at": null,
+        "holder": null,
+        "boards": 150,
+        "average": 4.21,
+        "adjusted": 4.49,
+        "top4": 0.56,
+        "win": 0.16666666666666666
+      },
+      {
+        "id": "Flex3",
+        "at": null,
+        "holder": null,
+        "boards": 132,
+        "average": 4.05,
+        "adjusted": 4.51,
+        "top4": 0.6060606060606061,
+        "win": 0.17424242424242425
+      },
+      {
+        "id": "Flex1",
+        "at": null,
+        "holder": null,
+        "boards": 131,
+        "average": 3.9,
+        "adjusted": 4.45,
+        "top4": 0.648854961832061,
+        "win": 0.16793893129770993
+      }
+    ],
+    "stars": [
+      {
+        "id": "A1",
+        "at": 1,
+        "holder": null,
+        "boards": 65,
+        "average": 3.88,
+        "adjusted": 4.48,
+        "top4": 0.6,
+        "win": 0.24615384615384617
+      },
+      {
+        "id": "A1",
+        "at": 2,
+        "holder": null,
+        "boards": 70,
+        "average": 4.81,
+        "adjusted": 4.53,
+        "top4": 0.4714285714285714,
+        "win": 0.08571428571428572
+      },
+      {
+        "id": "A1",
+        "at": 3,
+        "holder": null,
+        "boards": 68,
+        "average": 4.6,
+        "adjusted": 4.48,
+        "top4": 0.5147058823529411,
+        "win": 0.10294117647058823
+      },
+      {
+        "id": "A2",
+        "at": 1,
+        "holder": null,
+        "boards": 70,
+        "average": 4.34,
+        "adjusted": 4.48,
+        "top4": 0.5285714285714286,
+        "win": 0.17142857142857143
+      },
+      {
+        "id": "A2",
+        "at": 2,
+        "holder": null,
+        "boards": 77,
+        "average": 4.45,
+        "adjusted": 4.52,
+        "top4": 0.5324675324675324,
+        "win": 0.14285714285714285
+      },
+      {
+        "id": "A2",
+        "at": 3,
+        "holder": null,
+        "boards": 56,
+        "average": 4.55,
+        "adjusted": 4.49,
+        "top4": 0.5178571428571429,
+        "win": 0.10714285714285714
+      },
+      {
+        "id": "A3",
+        "at": 1,
+        "holder": null,
+        "boards": 64,
+        "average": 4.16,
+        "adjusted": 4.57,
+        "top4": 0.546875,
+        "win": 0.1875
+      },
+      {
+        "id": "A3",
+        "at": 2,
+        "holder": null,
+        "boards": 73,
+        "average": 4.66,
+        "adjusted": 4.52,
+        "top4": 0.5342465753424658,
+        "win": 0.1095890410958904
+      },
+      {
+        "id": "A3",
+        "at": 3,
+        "holder": null,
+        "boards": 66,
+        "average": 4.48,
+        "adjusted": 4.4,
+        "top4": 0.5,
+        "win": 0.13636363636363635
+      },
+      {
+        "id": "A4",
+        "at": 1,
+        "holder": null,
+        "boards": 63,
+        "average": 4.68,
+        "adjusted": 4.49,
+        "top4": 0.47619047619047616,
+        "win": 0.12698412698412698
+      },
+      {
+        "id": "A4",
+        "at": 2,
+        "holder": null,
+        "boards": 64,
+        "average": 4.31,
+        "adjusted": 4.47,
+        "top4": 0.5625,
+        "win": 0.1875
+      },
+      {
+        "id": "A4",
+        "at": 3,
+        "holder": null,
+        "boards": 76,
+        "average": 4.36,
+        "adjusted": 4.54,
+        "top4": 0.5394736842105263,
+        "win": 0.11842105263157894
+      },
+      {
+        "id": "A5",
+        "at": 1,
+        "holder": null,
+        "boards": 65,
+        "average": 4.89,
+        "adjusted": 4.57,
+        "top4": 0.4,
+        "win": 0.09230769230769231
+      },
+      {
+        "id": "A5",
+        "at": 2,
+        "holder": null,
+        "boards": 63,
+        "average": 4.48,
+        "adjusted": 4.49,
+        "top4": 0.5396825396825397,
+        "win": 0.20634920634920634
+      },
+      {
+        "id": "A5",
+        "at": 3,
+        "holder": null,
+        "boards": 75,
+        "average": 4.03,
+        "adjusted": 4.44,
+        "top4": 0.6266666666666667,
+        "win": 0.13333333333333333
+      },
+      {
+        "id": "A6",
+        "at": 1,
+        "holder": null,
+        "boards": 76,
+        "average": 4.25,
+        "adjusted": 4.57,
+        "top4": 0.5657894736842105,
+        "win": 0.17105263157894737
+      },
+      {
+        "id": "A6",
+        "at": 2,
+        "holder": null,
+        "boards": 65,
+        "average": 4.45,
+        "adjusted": 4.36,
+        "top4": 0.5230769230769231,
+        "win": 0.15384615384615385
+      },
+      {
+        "id": "A6",
+        "at": 3,
+        "holder": null,
+        "boards": 62,
+        "average": 4.68,
+        "adjusted": 4.56,
+        "top4": 0.4838709677419355,
+        "win": 0.0967741935483871
+      },
+      {
+        "id": "Flex2",
+        "at": 1,
+        "holder": null,
+        "boards": 33,
+        "average": 4.76,
+        "adjusted": 4.52,
+        "top4": 0.5151515151515151,
+        "win": 0.06060606060606061
+      },
+      {
+        "id": "Flex2",
+        "at": 2,
+        "holder": null,
+        "boards": 49,
+        "average": 4.49,
+        "adjusted": 4.45,
+        "top4": 0.4897959183673469,
+        "win": 0.16326530612244897
+      },
+      {
+        "id": "Flex2",
+        "at": 3,
+        "holder": null,
+        "boards": 68,
+        "average": 3.75,
+        "adjusted": 4.48,
+        "top4": 0.6323529411764706,
+        "win": 0.22058823529411764
+      },
+      {
+        "id": "Flex3",
+        "at": 1,
+        "holder": null,
+        "boards": 37,
+        "average": 4.57,
+        "adjusted": 4.5,
+        "top4": 0.5135135135135135,
+        "win": 0.13513513513513514
+      },
+      {
+        "id": "Flex3",
+        "at": 2,
+        "holder": null,
+        "boards": 36,
+        "average": 4.22,
+        "adjusted": 4.5,
+        "top4": 0.5555555555555556,
+        "win": 0.1388888888888889
+      },
+      {
+        "id": "Flex3",
+        "at": 3,
+        "holder": null,
+        "boards": 59,
+        "average": 3.61,
+        "adjusted": 4.54,
+        "top4": 0.6949152542372882,
+        "win": 0.22033898305084745
+      },
+      {
+        "id": "Flex1",
+        "at": 1,
+        "holder": null,
+        "boards": 26,
+        "average": 4.19,
+        "adjusted": 4.44,
+        "top4": 0.5769230769230769,
+        "win": 0.15384615384615385
+      },
+      {
+        "id": "Flex1",
+        "at": 2,
+        "holder": null,
+        "boards": 51,
+        "average": 4.16,
+        "adjusted": 4.52,
+        "top4": 0.6274509803921569,
+        "win": 0.1568627450980392
+      },
+      {
+        "id": "Flex1",
+        "at": 3,
+        "holder": null,
+        "boards": 54,
+        "average": 3.52,
+        "adjusted": 4.44,
+        "top4": 0.7037037037037037,
+        "win": 0.18518518518518517
+      }
+    ],
+    "items": [
+      {
+        "id": "Tear",
+        "at": null,
+        "holder": "A1",
+        "boards": 126,
+        "average": 4.33,
+        "adjusted": 4.47,
+        "top4": 0.5238095238095238,
+        "win": 0.16666666666666666
+      },
+      {
+        "id": "Belt",
+        "at": null,
+        "holder": "A1",
+        "boards": 125,
+        "average": 4.3,
+        "adjusted": 4.48,
+        "top4": 0.56,
+        "win": 0.152
+      },
+      {
+        "id": "Jazz_Emblem",
+        "at": null,
+        "holder": "A1",
+        "boards": 106,
+        "average": 4.7,
+        "adjusted": 4.59,
+        "top4": 0.46226415094339623,
+        "win": 0.11320754716981132
+      },
+      {
+        "id": "Bow",
+        "at": null,
+        "holder": "A1",
+        "boards": 125,
+        "average": 4.44,
+        "adjusted": 4.48,
+        "top4": 0.536,
+        "win": 0.136
+      },
+      {
+        "id": "Rod",
+        "at": null,
+        "holder": "A1",
+        "boards": 121,
+        "average": 4.59,
+        "adjusted": 4.48,
+        "top4": 0.49586776859504134,
+        "win": 0.12396694214876033
+      }
+    ],
+    "held": [
+      {
+        "unit_id": "A1",
+        "rows": [
+          {
+            "id": "Tear",
+            "at": null,
+            "holder": null,
+            "boards": 104,
+            "average": 4.31,
+            "adjusted": 4.46,
+            "top4": 0.5288461538461539,
+            "win": 0.15384615384615385
+          },
+          {
+            "id": "Belt",
+            "at": null,
+            "holder": null,
+            "boards": 96,
+            "average": 4.35,
+            "adjusted": 4.46,
+            "top4": 0.5625,
+            "win": 0.15625
+          },
+          {
+            "id": "Jazz_Emblem",
+            "at": null,
+            "holder": null,
+            "boards": 88,
+            "average": 4.63,
+            "adjusted": 4.54,
+            "top4": 0.4772727272727273,
+            "win": 0.125
+          },
+          {
+            "id": "Bow",
+            "at": null,
+            "holder": null,
+            "boards": 103,
+            "average": 4.47,
+            "adjusted": 4.52,
+            "top4": 0.5436893203883495,
+            "win": 0.13592233009708737
+          },
+          {
+            "id": "Rod",
+            "at": null,
+            "holder": null,
+            "boards": 97,
+            "average": 4.53,
+            "adjusted": 4.46,
+            "top4": 0.5051546391752577,
+            "win": 0.15463917525773196
+          }
+        ]
+      }
+    ],
+    "traits": [
+      {
+        "id": "Jazz",
+        "at": 1,
+        "holder": null,
+        "boards": 97,
+        "average": 4.16,
+        "adjusted": 4.39,
+        "top4": 0.5979381443298969,
+        "win": 0.17525773195876287
+      },
+      {
+        "id": "Jazz",
+        "at": 2,
+        "holder": null,
+        "boards": 106,
+        "average": 4.7,
+        "adjusted": 4.59,
+        "top4": 0.46226415094339623,
+        "win": 0.11320754716981132
+      }
+    ],
+    "comps": [
+      {
+        "id": "2eyefolu",
+        "at": null,
+        "holder": null,
+        "boards": 203,
+        "average": 4.44,
+        "adjusted": 4.5,
+        "top4": 0.5270935960591133,
+        "win": 0.14285714285714285
+      }
+    ]
+  }
+]

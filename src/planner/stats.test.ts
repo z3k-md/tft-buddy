@@ -9,6 +9,7 @@ import fits from '../../crates/link/tests/fixtures/board_fits.json';
 import breakdowns from '../../crates/link/tests/fixtures/breakdowns.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import answers from '../../crates/link/tests/fixtures/explorer.json';
+import tables from '../../crates/link/tests/fixtures/tables.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
 import finishes from '../../crates/link/tests/fixtures/stats_finishes.json';
 import overviews from '../../src-tauri/tests/fixtures/stats_overviews.json';
@@ -24,6 +25,7 @@ import {
   statsComp,
   statsEmblem,
   statsOverview,
+  table,
 } from './types.check';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
@@ -61,6 +63,7 @@ test('the overviews Rust sends match statsTypes.ts', () => {
 
 test("the ranked boards' answers match statsTypes.ts", () => {
   array(explored)(answers, 'explorer.json');
+  array(table)(tables, 'tables.json');
   array(fit)(fits, 'board_fits.json');
   array(breakdown)(breakdowns, 'breakdowns.json');
   array(emblemSplit)(split, 'emblem_split.json');

@@ -23,9 +23,12 @@ import type {
   Breakdown,
   Builds,
   Explored,
+  Filter,
+  Finishes,
   LevelGrid,
   Levels,
   StatsOverview,
+  Table,
   Term,
 } from './statsTypes';
 import type {
@@ -662,6 +665,10 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       await wait();
       return madeUp(index, terms, levels);
     },
+    async table(filters, levels) {
+      await wait();
+      return madeUpTable(index, filters, levels);
+    },
     async fit(team, unit_id) {
       await wait();
       // Made up from the names' lengths.
@@ -925,6 +932,46 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
         boards: boards >> 3,
       }))
     ),
+  };
+}
+
+/** A table whose numbers come from the names, and change with the filters. */
+function madeUpTable(
+  index: CatalogIndex,
+  filters: readonly Filter[],
+  levels: Levels | null
+): Table {
+  const seed = (text: string) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
+  const wanted = filters.flatMap((f) => (f.without ? [] : f.any));
+  const every = Math.round(464_120 / 4 ** Math.min(filters.length, 5) / (levels ? 3 : 1));
+  const base = round(4.5 - Math.min(filters.length, 5) * 0.09);
+  const finishes = (boards: number, average: number, adjusted: number): Finishes => {
+    const top4 = Math.min(1, Math.max(0, 0.5 + (4.5 - average) * 0.21));
+    return { boards, average, adjusted, top4, win: top4 ** 3 };
+  };
+  const row = (id: string, at: number | null = null) => {
+    const n = seed(`${id} ${at ?? ''} ${filters.length}`);
+    const off = (n % 211) / 100 - 1.05;
+    const boards = Math.round(every / (1 + (n % 37)));
+    const holder = index.units[n % 40].id;
+    return { id, at, holder, ...finishes(boards, round(base + off), round(base + off / 2)) };
+  };
+  const items = index.catalog.items.filter((i) => i.kind !== 'component').map((i) => i.id);
+  const held = [...new Set(wanted.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))];
+  return {
+    total: finishes(every, base, base),
+    levels: madeUpGrid(base, every, null).all,
+    units: index.units.map((u) => row(u.id)),
+    stars: index.units.flatMap((u) => [1, 2, 3].map((star) => row(u.id, star))),
+    items: items.map((id) => row(id)),
+    held: held.map((unit_id, n) => ({
+      unit_id,
+      rows: items.filter((_, i) => i % 3 !== n % 3).map((id) => row(id)),
+    })),
+    traits: index.traits
+      .filter((t) => !t.unique)
+      .flatMap((t) => t.breakpoints.map((at) => row(t.id, at))),
+    comps: statsPack.comps.map((c) => row(c.key)),
   };
 }
 

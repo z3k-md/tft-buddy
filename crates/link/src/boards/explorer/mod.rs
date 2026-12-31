@@ -11,6 +11,7 @@ mod holders;
 mod index;
 mod levels;
 mod sets;
+mod table;
 #[cfg(test)]
 mod tests;
 
@@ -24,6 +25,7 @@ pub(super) use index::Index;
 use index::{Step, Thing, TraitNo};
 pub use levels::{LevelCell, LevelGrid, Levels, StarRow};
 use sets::{Atom, Set, Starred};
+pub use table::{Filter, Finishes, HeldRows, Table, TableRow, TooManyFilters};
 
 /// The most terms at once.
 const MAX_TERMS: usize = 6;
@@ -329,19 +331,35 @@ impl Boards {
             })
             .collect();
         let atom = |term: &Term| {
+            let same = terms.iter().filter(|t| *t == term).count() as u8;
+            self.atom(term, same, &components)
+        };
+        let mut atoms = Atoms {
+            all: Vec::new(),
+            of: Vec::new(),
+        };
+        for term in terms {
+            let atom = atom(term);
+            let at = atoms.all.iter().position(|a| *a == atom);
+            atoms.of.push(at.unwrap_or_else(|| {
+                atoms.all.push(atom);
+                atoms.all.len() - 1
+            }));
+        }
+        Ok(atoms)
+    }
+
+    /// `same`: how many of an item. `components`: every one typed, or none for this one alone.
+    fn atom(&self, term: &Term, same: u8, components: &[&str]) -> Atom {
+        let known = || {
             Some(match term {
                 Term::Unit { id, star, exact } => Atom::Unit(Starred {
                     unit: self.unit(id)?,
                     star: *star,
                     exact: *exact,
                 }),
-                Term::Item { id, on } => {
-                    let same = terms.iter().filter(|t| *t == term).count() as u8;
-                    match on {
-                        Some(on) => Atom::Held(self.unit(on)?, self.item(id)?, same),
-                        None => Atom::Item(self.item(id)?, same),
-                    }
-                }
+                Term::Item { id, on: Some(on) } => Atom::Held(self.unit(on)?, self.item(id)?, same),
+                Term::Item { id, on: None } => Atom::Item(self.item(id)?, same),
                 Term::Trait { id, count } => {
                     let at = self.rules.traits.iter().position(|t| t.id == *id)?;
                     let of = TraitNo(at as u8);
@@ -352,22 +370,13 @@ impl Boards {
                         .contains(&step)
                         .then_some(Atom::Step(step))?
                 }
-                Term::Component { .. } => Atom::Made(self.makes(&components)),
+                Term::Component { id } if components.is_empty() => {
+                    Atom::Made(self.makes(&[id.as_str()]))
+                }
+                Term::Component { .. } => Atom::Made(self.makes(components)),
             })
         };
-        let mut atoms = Atoms {
-            all: Vec::new(),
-            of: Vec::new(),
-        };
-        for term in terms {
-            let atom = atom(term).unwrap_or(Atom::Unknown);
-            let at = atoms.all.iter().position(|a| *a == atom);
-            atoms.of.push(at.unwrap_or_else(|| {
-                atoms.all.push(atom);
-                atoms.all.len() - 1
-            }));
-        }
-        Ok(atoms)
+        known().unwrap_or(Atom::Unknown)
     }
 
     /// What the components make: with one, everything it is part of.

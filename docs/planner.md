@@ -35,6 +35,23 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - `←` and `→` change tabs while the box is empty.
 - `Backspace` in an empty box takes off the last term, then the last champion. `Esc` clears the text, then the terms and levels, then closes the planner.
 
+## Explorer
+
+**Explorer**, beside the search box, puts a table of everything on the ranked boards in place of the board, to narrow down and sort. What's searched for comes along as its filters, and **Board** or `Esc` goes back.
+
+- What's typed becomes a filter. A game counts when every filter holds. `Enter`, `Tab` or a click adds the lit match, and `Backspace` in an empty box takes the last one off. There can be 16.
+- **Without** turns a filter round: only the games that don't have it.
+- **or…** adds another choice to a filter: Smeech or Rakan.
+- A champion is at any star. Click a star for that one or better, and the `+` for that one alone. An item is on the last champion there, whose face it shows; click the face for someone else, or anyone.
+- **Final level** counts only the games that ended there, as in the search.
+- **Your board** has the planner's champions. Click one to filter by it, or **Add all**. Nothing of the board counts until then.
+- **Champions**, **Items**, **Traits** and **Comps** list everything there is, 7-costs too. **By star** splits the champions. Items are the ones on a champion filtered by, or on anyone.
+- Click a heading to sort by it, and again to turn it round.
+- **Avg**, **Top 4** and **Win** are how those games really placed. **Adjusted** is the average a search shows: against boards of the same comp at the same final level with as many items, moved towards what's usual when there are few games. So a champion only winning boards can afford gets no credit for that. **Delta** is Adjusted against that of all the games the filters leave: what adding the row does.
+- Rows on few games are left out, and the foot of the table says how many. The fewest to be listed can be picked.
+- On a row, **With** and **Without** make it a filter, `＋` puts it on the board and `✓` takes it off. **Open** opens a comp in a tab, as a click on it does under Comps.
+- The ranks and regions are the ones in Settings, and changing them in either place changes both.
+
 ## Comps
 
 - Your saved boards come first, then the ranked comps. A search narrows both.

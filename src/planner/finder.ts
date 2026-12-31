@@ -277,6 +277,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   }
 
   return {
+    search,
     tab,
     tabs,
     step,

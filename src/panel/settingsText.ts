@@ -1,6 +1,6 @@
 // What Settings says about the shop read and the stats server.
 import type { Region, Sample, Status } from '../api';
-import { ago, statsLine } from '../planner/stats';
+import { ago, RANKS, statsLine } from '../planner/stats';
 import type { StatsOverview } from '../planner/statsTypes';
 
 /** How the stats pack stands; null with nothing to say. */
@@ -21,6 +21,14 @@ export function statsText(stats: StatsOverview | null, now: number): string | nu
     case 'other_set':
       return `The server only has stats for Set ${status.set}`;
   }
+}
+
+export const REGIONS: Record<Region, string> = { na: 'NA', euw: 'EUW', kr: 'KR' };
+
+/** "Emerald+ · NA, EUW, KR", "Master+ lobbies · KR". */
+export function sampleText({ by, rank, regions }: Sample): string {
+  const whose = `${RANKS[rank]}${by === 'lobby' ? ' lobbies' : ''}`;
+  return `${whose} · ${regions.map((r) => REGIONS[r]).join(', ')}`;
 }
 
 /** The sample with a region added, or taken out unless it's the last. In the server's order. */

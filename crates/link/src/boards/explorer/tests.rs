@@ -435,3 +435,138 @@ fn a_term_says_only_what_it_needs_to() {
     let terms: Vec<Term> = serde_json::from_str(terms).unwrap();
     assert_eq!(terms, [unit("carry", 2), item("edge")]);
 }
+
+fn only(any: &[Term]) -> Filter {
+    Filter {
+        any: any.to_vec(),
+        without: false,
+    }
+}
+
+fn without(any: &[Term]) -> Filter {
+    Filter {
+        any: any.to_vec(),
+        without: true,
+    }
+}
+
+fn table(boards: &Boards, filters: &[Filter]) -> Table {
+    boards.table(filters, Levels::default()).unwrap()
+}
+
+fn find<'a>(rows: &'a [TableRow], id: &str, at: Option<u8>) -> Option<&'a TableRow> {
+    rows.iter().find(|r| r.id == id && r.at == at)
+}
+
+#[test]
+fn filters_go_together_and_each_takes_any_of_its_terms_or_none() {
+    let mut b = Sample::default();
+    rock(&mut b, 10, ALL, &[("carry", &["edge"]), ("tank", &[])]);
+    rock(&mut b, 20, ALL, &[("carry", &["blade"]), ("bass", &[])]);
+    rock(&mut b, 40, ALL, &[("carry*1", &[]), ("legend*1", &[])]);
+    rock(&mut b, 80, ALL, &[("tank", &["edge", "edge"])]);
+    let b = b.boards();
+    let count = |filters: &[Filter]| table(&b, filters).total.boards;
+    let carry = only(&[unit("carry", 1)]);
+    assert_eq!(count(&[]), 150);
+    assert_eq!(count(std::slice::from_ref(&carry)), 70);
+    let either = only(&[unit("bass", 1), unit("legend", 1)]);
+    assert_eq!(count(std::slice::from_ref(&either)), 60);
+    assert_eq!(count(&[either, without(&[unit("legend", 1)])]), 20);
+    let neither = without(&[unit("tank", 1), item("blade")]);
+    assert_eq!(count(&[carry.clone(), neither]), 40);
+    assert_eq!(count(&[carry, without(&[held("edge", "carry")])]), 60);
+    // Twice is two of it, and what no board has leaves none, or all of them.
+    assert_eq!(count(&[only(&[item("edge")]), only(&[item("edge")])]), 80);
+    assert_eq!(count(&[only(&[unit("gone", 1)])]), 0);
+    assert_eq!(count(&[without(&[unit("gone", 1)])]), 150);
+    // One with nothing in it asks nothing.
+    assert_eq!(count(&[only(&[])]), 150);
+    let many = vec![only(&[item("edge")]); 17];
+    assert_eq!(b.table(&many, Levels::default()), Err(TooManyFilters));
+}
+
+#[test]
+fn a_table_says_how_everything_really_placed() {
+    let mut b = Sample::default();
+    rock(
+        &mut b,
+        20,
+        &[1, 3],
+        &[("carry*3", &["blade"]), ("tank", &[])],
+    );
+    rock(
+        &mut b,
+        20,
+        &[4, 8],
+        &[("carry*1", &["edge"]), ("tank", &[])],
+    );
+    // A 7-cost is listed as any other is.
+    b.add(
+        20,
+        "late",
+        9,
+        &[1],
+        &[("carry", &[]), ("baron*1", &["edge"])],
+    );
+    b.add(4, "late", 9, &[1], &[("carry", &[]), ("bass", &[])]);
+    let b = b.boards();
+    let all = table(&b, &[only(&[unit("carry", 1)])]);
+    assert_eq!(all.total.boards, 64);
+    let tank = find(&all.units, "tank", None).unwrap().finishes;
+    assert_eq!((tank.boards, tank.average), (40, Some(4.0)));
+    assert_eq!((tank.top4, tank.win), (0.75, 0.25));
+    let baron = find(&all.units, "baron", None).unwrap().finishes;
+    assert_eq!((baron.boards, baron.average), (20, Some(1.0)));
+    assert_eq!(find(&all.units, "bass", None), None);
+    let stars = [1, 2, 3].map(|s| find(&all.stars, "carry", Some(s)).unwrap().finishes.average);
+    assert_eq!(stars, [Some(6.0), Some(1.0), Some(2.0)]);
+    let edge = find(&all.items, "edge", None).unwrap();
+    assert_eq!(
+        (edge.finishes.boards, edge.finishes.average),
+        (40, Some(3.5))
+    );
+    assert!(edge.holder.is_some());
+    // On the champion asked for alone.
+    let [on] = &all.held[..] else {
+        panic!("{:?}", all.held)
+    };
+    assert_eq!(on.unit_id, "carry");
+    assert_eq!(find(&on.rows, "edge", None).unwrap().finishes.boards, 20);
+    let comps: Vec<_> = all.comps.iter().map(|c| c.finishes.boards).collect();
+    assert_eq!(comps, [40, 24]);
+    let levels: Vec<_> = all.levels.iter().map(|l| l.boards).collect();
+    assert_eq!(levels, [0, 40, 24, 0]);
+    // The levels stay whole when one is picked.
+    let late = b.table(&[], Levels { from: 9, to: 9 }).unwrap();
+    assert_eq!(late.total.boards, 24);
+    assert_eq!(late.levels, all.levels);
+}
+
+/// The same boards are the same estimate whichever way they're asked for.
+#[test]
+fn a_table_and_a_search_agree() {
+    let mut b = Sample::default();
+    rock(&mut b, 60, TOP, &[("carry", FULL), ("tank", &["edge"])]);
+    rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass", &["edge"])]);
+    rock(&mut b, 90, BOTTOM, &[("tank", OTHER), ("bass", &[])]);
+    b.add(70, "late", 9, TOP, &[("carry", FULL), ("legend*1", &[])]);
+    let b = b.boards();
+    let asked = [unit("carry", 1)];
+    let all = table(&b, &[only(&asked)]);
+    assert_eq!(all.total.adjusted, explore(&b, &asked).average);
+    let also = |more: Term| explore(&b, &[asked[0].clone(), more]).average;
+    let adjusted = |rows: &[TableRow], id: &str, at| find(rows, id, at).unwrap().finishes.adjusted;
+    assert_eq!(adjusted(&all.units, "bass", None), also(unit("bass", 1)));
+    assert_eq!(
+        adjusted(&all.units, "legend", None),
+        also(unit("legend", 1))
+    );
+    assert_eq!(adjusted(&all.items, "slayer", None), also(item("slayer")));
+    let on = &all.held[0].rows;
+    assert_eq!(adjusted(on, "slayer", None), also(held("slayer", "carry")));
+    assert_eq!(
+        adjusted(&all.traits, "Rock", Some(2)),
+        also(step("Rock", 2))
+    );
+}

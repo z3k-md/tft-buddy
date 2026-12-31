@@ -1,14 +1,17 @@
 <script setup lang="ts">
   // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
-  // right. Every change is an edit through
+  // right, or Explorer over both. Every change is an edit through
   // `bridge`, and the screen renders the state Rust sends back. The search box keeps the keyboard
   // (keys.ts).
   import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './BoardArea.vue';
   import { openBoards, tabBeside } from './boardTabs';
   import type { PlannerBridge } from './bridge';
-  import { useCompList, type ListedComp } from './compList';
+  import { fromPack, useCompList, type ListedComp } from './compList';
   import DragGhost from './DragGhost.vue';
+  import { useExplorer } from './explorer';
+  import ExplorerBar from './ExplorerBar.vue';
+  import ExplorerView from './ExplorerView.vue';
   import { useFinder } from './finder';
   import FinderBar from './FinderBar.vue';
   import FinderPane from './FinderPane.vue';
@@ -84,11 +87,28 @@
     plans: computed(() => state.value?.saved ?? []),
     finder,
   });
+  const explorer = useExplorer({ index, bridge, pack, search: finder.search });
+  const exploring = explorer.open;
   /** The trait the pointer is on, whose champions light up on the board. */
   const light = ref<string | null>(null);
 
   // Another search began: Enter is for what it finds.
   watch(finder.text, (typed) => typed && comps.mark(null));
+
+  function showExplorer(on: boolean) {
+    tips.close();
+    if (on) explorer.enter(finder.question.value, finder.levels.value);
+    else exploring.value = false;
+    focusSearch();
+  }
+  /** Opens a comp in Explorer's table as a board. */
+  function openNamed(key: string) {
+    const comp = pack.value?.comps.find((c) => c.key === key);
+    const listed = comp && index.value && fromPack(index.value, comp);
+    if (!listed) return;
+    showExplorer(false);
+    void openComp(listed);
+  }
 
   /** Opens a comp as a board to have a look at, with the emblems searched for that it holds. */
   async function openComp(comp: ListedComp) {
@@ -159,15 +179,21 @@
     focusSearch();
   }
 
+  /** A team code pasted over Explorer. */
+  async function importCode(code: string) {
+    if (await actions.importCode(code)) showExplorer(false);
+  }
+
   async function takeSnapshot() {
     const taken = actions.takeSnapshot();
     if (!taken) return;
     naming.value = null;
+    exploring.value = false;
     await taken;
     focusSearch();
   }
 
-  const searchBox = ref<InstanceType<typeof FinderBar> | null>(null);
+  const searchBox = ref<InstanceType<typeof FinderBar | typeof ExplorerBar> | null>(null);
   watch(searchBox, () => focusSearch());
   function focusSearch() {
     void nextTick(() => searchBox.value?.input?.focus());
@@ -208,15 +234,35 @@
       if (!finder.back()) void bridge.close();
     },
   };
+  /** The same keys, over Explorer; the rest do as they do over the boards. */
+  const exploringKeys: Partial<Record<KeyAction, () => void>> = {
+    up: () => explorer.move(-1),
+    down: () => explorer.move(1),
+    previousTab: () => explorer.step(-1),
+    nextTab: () => explorer.step(1),
+    enter: () => explorer.take(),
+    enterMore: () => explorer.take(),
+    filter: () => explorer.take(),
+    erase: explorer.erase,
+    back: () => {
+      if (!explorer.back()) showExplorer(false);
+    },
+  };
+  /** What a board key or a pasted code changes is to be seen. */
+  const onBoard = new Set<KeyAction>(['newBoard', 'nextBoard', 'previousBoard']);
   function onKey(e: KeyboardEvent) {
     // Not the active element: a field that ends on this press is already gone.
     if (props.paused || isOtherField(e.target as Element)) return;
     searchBox.value?.input?.focus();
-    const typed = !!finder.text.value;
-    const action = keyAction(e, { typed, matches: !!finder.hit.value });
+    const [typed, matches] = exploring.value
+      ? [!!explorer.text.value, explorer.hits.value.length > 0]
+      : [!!finder.text.value, !!finder.hit.value];
+    const action = keyAction(e, { typed, matches });
     if (!action) return;
     e.preventDefault();
-    keys[action]();
+    const act = (exploring.value && exploringKeys[action]) || keys[action];
+    if (exploring.value && onBoard.has(action)) showExplorer(false);
+    act();
   }
 
   watch(
@@ -231,6 +277,7 @@
       bridge.onOpened(() => {
         comps.mark(null);
         finder.text.value = '';
+        explorer.text.value = '';
         focusSearch();
       })
     );
@@ -248,8 +295,18 @@
       @drag="emit('drag')"
       @reset-spot="emit('resetSpot')"
     >
+      <ExplorerBar
+        v-if="index && exploring"
+        ref="searchBox"
+        :index="index"
+        :explorer="explorer"
+        :naming="naming"
+        :style-at="styleAt"
+        @code="importCode"
+        @named="finishNaming"
+      />
       <FinderBar
-        v-if="index"
+        v-else-if="index"
         ref="searchBox"
         :index="index"
         :finder="finder"
@@ -258,13 +315,39 @@
         @code="actions.importCode"
         @named="finishNaming"
       />
+      <div v-if="pack" class="segments screens" role="tablist">
+        <button
+          v-for="on in [false, true]"
+          :key="String(on)"
+          role="tab"
+          :aria-selected="exploring === on"
+          :class="{ on: exploring === on }"
+          @click="showExplorer(on)"
+        >
+          {{ on ? 'Explorer' : 'Board' }}
+        </button>
+      </div>
       <template #actions><slot name="actions" /></template>
     </PlannerHeader>
 
     <div v-if="loadError" class="load-error">Couldn't load the planner: {{ loadError }}</div>
 
     <template v-else-if="index && state && plan">
+      <ExplorerView
+        v-if="exploring"
+        :index="index"
+        :explorer="explorer"
+        :plan="plan"
+        :overview="stats.overview.value"
+        :actions="actions"
+        :style-at="styleAt"
+        @open-comp="openNamed"
+        @search="focusSearch()"
+      >
+        <template #sample><slot name="sample" /></template>
+      </ExplorerView>
       <FinderPane
+        v-show="!exploring"
         :index="index"
         :plan="plan"
         :finder="finder"
@@ -280,6 +363,7 @@
         @light="(id) => (light = id)"
       />
       <BoardArea
+        v-show="!exploring"
         :index="index"
         :plan="plan"
         :boards="boards"
@@ -355,6 +439,18 @@
     z-index: 40;
     border: 3px solid var(--gold-dark);
     pointer-events: none;
+  }
+
+  .screens {
+    flex: none;
+    height: 40px;
+  }
+
+  .screens button {
+    height: 34px;
+    padding: 0 13px;
+    font-size: var(--fs-small);
+    font-weight: 600;
   }
 
   .loading,

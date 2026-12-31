@@ -4,13 +4,12 @@
   import { computed } from 'vue';
   import type { Rank, RankedBy, Region, Sample } from '../api';
   import { lobbyRank, RANKS } from '../planner/stats';
-  import { toggleRegion } from './settingsText';
+  import { REGIONS, toggleRegion } from './settingsText';
 
   const props = defineProps<{ sample: Sample }>();
   const emit = defineEmits<{ set: [sample: Sample] }>();
 
   const BY: Record<RankedBy, string> = { player: 'Player', lobby: 'Lobby' };
-  const REGIONS: Record<Region, string> = { na: 'NA', euw: 'EUW', kr: 'KR' };
   /** The one region picked, which stays. */
   const only = (r: Region) => props.sample.regions.length === 1 && props.sample.regions[0] === r;
 

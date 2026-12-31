@@ -13,7 +13,9 @@ import type {
   Fit,
   StatsOverview,
   Explored,
+  Filter,
   Levels,
+  Table,
   Term,
 } from './statsTypes';
 import type {
@@ -76,6 +78,8 @@ export interface PlannerBridge {
   /** Everything about the ranked boards with all the player typed. */
   /** `levels` null for all. */
   explore(terms: Term[], levels: Levels | null): Promise<Explored>;
+  /** What is on the ranked boards the filters leave; `levels` null for all. */
+  table(filters: Filter[], levels: Levels | null): Promise<Table>;
   /** What a champion would change on a board. */
   fit(team: string[], unit_id: string, levels: Levels | null): Promise<Fit>;
   /** How a board placed, the best items on it and what would change it; null when hardly anyone
@@ -136,6 +140,7 @@ export function tauriBridge(): PlannerBridge {
     stats: () => invoke<StatsOverview>(STATS_COMMANDS.overview),
     arrange: (teams) => invoke<(Hex | null)[][]>(COMMANDS.arrange, { teams }),
     explore: (terms, levels) => invoke<Explored>(STATS_COMMANDS.explore, { terms, levels }),
+    table: (filters, levels) => invoke<Table>(STATS_COMMANDS.table, { filters, levels }),
     fit: (team, unit_id, levels) => invoke<Fit>(STATS_COMMANDS.fit, { team, unit_id, levels }),
     breakdown: (unit_ids, bonus_traits) =>
       invoke<Breakdown | null>(STATS_COMMANDS.breakdown, { unit_ids, bonus_traits }),

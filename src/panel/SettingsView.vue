@@ -395,28 +395,6 @@
   .read.live::before {
     background: var(--cost-2);
   }
-  main :deep(.segments) {
-    display: flex;
-    padding: 2px;
-    border: 1px solid var(--border);
-    border-radius: 2px;
-    background: var(--bg);
-  }
-  main :deep(.segments button) {
-    height: 26px;
-    padding: 0 11px;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    font-size: 13px;
-  }
-  main :deep(.segments button:hover) {
-    color: var(--text);
-  }
-  main :deep(.segments .on) {
-    background: #2a3442;
-    color: var(--text);
-  }
   .strip {
     flex: none;
     margin: 0;

@@ -12,6 +12,8 @@ export const STATS_COMMANDS = {
   finishes: 'stats_finishes',
   /** ({ terms, levels }) => Explored; refused with text while the boards aren't here. */
   explore: 'stats_explore',
+  /** ({ filters, levels }) => Table; refused as `explore` is. */
+  table: 'stats_table',
   /** ({ team, unit_id, levels }) => Fit; refused as `explore` is. */
   fit: 'stats_fit',
   /** ({ unit_ids, bonus_traits }) => Breakdown | null; refused as `explore` is. */
@@ -71,6 +73,46 @@ export interface Explored {
   units: WithUnit[];
   items: Slam[];
   traits: WithTrait[];
+}
+/** Boards with any of these terms, or for `without`, with none of them
+ * (crates/link/src/boards/explorer/table.rs). */
+export interface Filter {
+  any: Term[];
+  without: boolean;
+}
+/** The boards every filter leaves, and everything on them. The rows are in no order. */
+export interface Table {
+  total: Finishes;
+  /** Really placed, at every level, whichever were picked. */
+  levels: LevelCell[];
+  /** Champions at any star, and at each. */
+  units: TableRow[];
+  stars: TableRow[];
+  /** Items on anyone. */
+  items: TableRow[];
+  /** Items on each champion a filter asks for. */
+  held: { unit_id: string; rows: TableRow[] }[];
+  /** Traits at a breakpoint, and no further. */
+  traits: TableRow[];
+  /** By the comp's key. */
+  comps: TableRow[];
+}
+export interface Finishes {
+  boards: number;
+  /** How they really placed; null on too few boards. */
+  average: number | null;
+  /** The estimate a search shows: against boards alike in comp, level and items. */
+  adjusted: number | null;
+  /** Shares of the boards. */
+  top4: number;
+  win: number;
+}
+export interface TableRow extends Finishes {
+  id: string;
+  /** A champion's star, or a trait's breakpoint. */
+  at: number | null;
+  /** Who holds the item most. */
+  holder: string | null;
 }
 /** A trait's breakpoints side by side. */
 export interface TraitDepths {

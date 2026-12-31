@@ -20,8 +20,8 @@ use std::time::Duration;
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Breakdown, Builds, Cache, Cached, CatalogRules, Champion, Client, Emblem,
-    EmblemSplit, Explored, ExplorerFiles, Finish, Fit, Late, Levels, LinkError, Rank, RankedBy,
-    Recipe, Sample, SampleAverage, StatsPack, Term, Trait,
+    EmblemSplit, Explored, ExplorerFiles, Filter, Finish, Fit, Late, Levels, LinkError, Rank,
+    RankedBy, Recipe, Sample, SampleAverage, StatsPack, Table, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -514,6 +514,21 @@ pub async fn stats_explore(
 ) -> Result<Explored, String> {
     on_boards(&stats, "stats.explore", move |boards| {
         boards.explore(&terms, levels.unwrap_or_default())
+    })
+    .await?
+    .map_err(|e| e.to_string())
+}
+
+/// Everything on the past ranked boards the player's filters leave, at the final levels picked, for
+/// Explorer to list. Runs on the boards in memory; nothing is sent.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stats_table(
+    stats: State<'_, Arc<Stats>>,
+    filters: Vec<Filter>,
+    levels: Option<Levels>,
+) -> Result<Table, String> {
+    on_boards(&stats, "stats.table", move |boards| {
+        boards.table(&filters, levels.unwrap_or_default())
     })
     .await?
     .map_err(|e| e.to_string())

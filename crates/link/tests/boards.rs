@@ -223,6 +223,25 @@ fn the_explorer_fixture_is_what_explorer_answers() {
     kept("explorer.json", &now);
 }
 
+/// Explorer's table for a few filters, kept in `tables.json` as `explorer.json` is.
+#[test]
+fn the_table_fixture_is_what_the_boards_answer() {
+    let filter = |terms: &[&str], without| Filter {
+        any: typed(terms),
+        without,
+    };
+    let cases = [
+        vec![],
+        vec![filter(&["unit:A1"], false), filter(&["item:Sword"], true)],
+    ];
+    let table = |filters: &Vec<Filter>| BOARDS.table(filters, Levels::default()).unwrap();
+    let tables: Vec<Table> = cases.iter().map(table).collect();
+    assert_eq!(tables[0].total.boards as usize, BOARDS.len());
+    assert!(!tables[1].held[0].rows.is_empty() && !tables[1].comps.is_empty());
+    assert!(tables[1].items.iter().all(|row| row.id != "Sword"));
+    kept("tables.json", &tables);
+}
+
 /// The boards broken down, one with an emblem, and the emblem split, kept in `breakdowns.json` and
 /// `emblem_split.json` as `explorer.json` is.
 #[test]
