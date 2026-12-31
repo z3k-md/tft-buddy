@@ -1,0 +1,6 @@
+//! The game as it's played: the capture, and what is read from it.
+
+pub mod gamestate;
+pub mod live_match;
+pub mod service;
+pub mod shop;

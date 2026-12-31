@@ -1,4 +1,4 @@
-// Sums up performance logs (src-tauri/src/perf.rs; what their lines hold: crates/perf/src/lib.rs):
+// Sums up performance logs (src-tauri/src/dev/perf.rs; what their lines hold: crates/perf/src/lib.rs):
 // how long after a frame of the game things happen, what each decision costs, and where the CPU
 // time went, by thread, by timed step and by what was on screen.
 //

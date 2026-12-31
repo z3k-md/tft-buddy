@@ -5,7 +5,7 @@
 //!
 //! No mark the player sees uses it. The game-state reader names units by it (`buddy_gamestate`'s
 //! `units`), and dev builds log what it says beside the champions the player ticks off by hand
-//! (`src-tauri/src/star_log.rs`), to learn whether it could ever be trusted to tick them off
+//! (`src-tauri/src/dev/star_log.rs`), to learn whether it could ever be trusted to tick them off
 //! itself. So it says nothing unless sure: a change with two champions bought in
 //! it, a unit sold or a gap in the reads is [`StarUp::Unclear`].
 //!

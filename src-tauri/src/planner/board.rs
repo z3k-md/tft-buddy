@@ -1,7 +1,7 @@
-//! What the player has in the live match (`crate::live_match`), beside the lit plans.
+//! What the player has in the live match (`crate::live::live_match`), beside the lit plans.
 //!
 //! The units go beside the plans as the plan strip (`buddy_planner::strip`), sent to its window
-//! (`crate::strip`) as `planner://strip`, and the last board they stood on this match is what
+//! (`crate::windows::strip`) as `planner://strip`, and the last board they stood on this match is what
 //! Snapshot copies into a plan (`buddy_planner::snapshot`), once it stands still;
 //! `planner://board` says whether there is one.
 
@@ -211,8 +211,10 @@ impl Planner {
         if !strip.needs_send(&next, now) {
             return;
         }
-        let _ = self.app.emit_to(crate::strip::LABEL, events::STRIP, &next);
-        crate::strip::shows(&next);
+        let _ = self
+            .app
+            .emit_to(crate::windows::strip::LABEL, events::STRIP, &next);
+        crate::windows::strip::shows(&next);
         strip.sent = next;
         strip.sent_ms = now;
     }

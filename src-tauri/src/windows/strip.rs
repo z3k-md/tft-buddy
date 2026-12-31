@@ -16,9 +16,9 @@ use buddy_planner::PlanStrip;
 use tauri::{AppHandle, Manager, State};
 
 use crate::locks::lock;
-use crate::native_window::{self, Placed, Rect};
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared};
+use crate::windows::native_window::{self, Placed, Rect};
 
 pub const LABEL: &str = "strip";
 

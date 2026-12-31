@@ -1,4 +1,4 @@
-// What the game-state reader sends the stats window (src-tauri/src/stats_window.rs,
+// What the game-state reader sends the stats window (src-tauri/src/windows/stats_window.rs,
 // crates/gamestate/src/state.rs).
 
 export const STATE_EVENT = 'gamestate://state';
@@ -120,7 +120,7 @@ export interface GameState {
   augments: Known<Augment[]>;
 }
 
-/** The app's own cost, its WebView2 processes included (src-tauri/src/usage.rs). */
+/** The app's own cost, its WebView2 processes included (src-tauri/src/dev/usage.rs). */
 export interface Usage {
   /** Percent of the whole machine's CPU since the sample before; null for the first. */
   cpu: number | null;

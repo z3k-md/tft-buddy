@@ -6,7 +6,7 @@
   // (crates/planner/src/strip.rs), and sends an empty strip while the planner is open or no match is
   // on.
   //
-  // Mount it in a container as wide as src-tauri/src/strip.rs makes its window for the plans.
+  // Mount it in a container as wide as src-tauri/src/windows/strip.rs makes its window for the plans.
   import { computed } from 'vue';
   import { useIcons } from '../art';
   import Art from '../ui/Art.vue';
@@ -63,7 +63,7 @@
     container-type: size;
   }
 
-  /* Its sizes add up to ROW, GAP, TILE, FLAG and ENDS in src-tauri/src/strip.rs. */
+  /* Its sizes add up to ROW, GAP, TILE, FLAG and ENDS in src-tauri/src/windows/strip.rs. */
   .row {
     --u: calc(100cqh / (110 * var(--rows) - 4));
     /* Room for the outline. */

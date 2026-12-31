@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // The tick boxes on marked shop cards: an empty box beside "2★" on each mark's frame. A click
   // ticks the champion off, and the shop stops marking it for the rest of the match. Rust places
-  // the window and cuts it down to the boxes (src-tauri/src/ticks.rs); its window is never
+  // the window and cuts it down to the boxes (src-tauri/src/windows/ticks.rs); its window is never
   // activated, so a click leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
   import { invoke } from '../perf';

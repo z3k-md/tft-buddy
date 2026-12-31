@@ -28,6 +28,15 @@
 //! With no game the panel opens on the desk, centred on the primary monitor at its design size, and
 //! stays open until the player closes it.
 
+pub mod collab_badge;
+pub mod hotkey;
+pub mod native_window;
+pub mod overlay;
+pub mod stats_window;
+pub mod strip;
+pub mod ticks;
+pub mod update_toast;
+
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -36,11 +45,11 @@ use buddy_planner::api::events;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::hotkey::{Hotkey, Opens};
 use crate::locks::lock;
-use crate::native_window::{self, Placed, Rect};
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
+use hotkey::{Hotkey, Opens};
+use native_window::{Placed, Rect};
 
 pub const BUTTON: &str = "button";
 pub const PANEL: &str = "panel";
@@ -449,7 +458,7 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 let game_front = game.is_some() && shared.game().is_some_and(|g| g.foreground);
                 // Asked once: a panel opening on another thread meanwhile hasn't had the focus yet.
                 let open = panel_open();
-                let on_strip = open && crate::strip::has_keyboard();
+                let on_strip = open && strip::has_keyboard();
                 let mut seen = Seen {
                     game,
                     game_front,
@@ -466,18 +475,18 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 seen.panel_open = panel_open();
                 seen.panel_on_desk = PANEL_ON_DESK.load(Ordering::SeqCst);
                 if on_strip
-                    && !crate::strip::dragging()
+                    && !strip::dragging()
                     && let Some(panel) = open_panel_handle()
                 {
                     native_window::give_keyboard(panel);
                 }
                 let shown = seen.shown();
-                crate::overlay::update(&app, shown.overlay);
+                overlay::update(&app, shown.overlay);
                 place_button(&app, &settings, shown.button);
-                crate::ticks::follow(&app, shown.ticks);
-                crate::strip::follow(&app, &shared, shown.overlay);
-                crate::collab_badge::follow(&app, &settings, shown.ticks);
-                crate::stats_window::follow_pointer(&app);
+                ticks::follow(&app, shown.ticks);
+                strip::follow(&app, &shared, shown.overlay);
+                collab_badge::follow(&app, &settings, shown.ticks);
+                stats_window::follow_pointer(&app);
                 save_spots(&shared);
 
                 // A new game process is a new match, read or no read.

@@ -2,7 +2,7 @@
   // The plan strip's window. A click on a champion ticks it off, so the shop stops marking it, or
   // takes its tick back. A press that moves drags the strip, wherever it began, and the bottom-right
   // corner is a grip that resizes it. Rust sizes it to the plans and remembers where it was left and
-  // how large (src-tauri/src/strip.rs). It's never activated, so a press leaves TFT the keyboard.
+  // how large (src-tauri/src/windows/strip.rs). It's never activated, so a press leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';

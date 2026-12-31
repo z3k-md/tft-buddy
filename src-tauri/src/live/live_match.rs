@@ -3,14 +3,14 @@
 //! This is the only place that says which source that is. The features (the plan strip, Snapshot and
 //! the star log, through the planner) take a `buddy_match` state and know nothing of where it came from. The
 //! shop marks don't come this way: the shop service reads the shop on every frame, for marks
-//! that are never late, and hands the planner its own `ShopFrame` (`crate::service`).
+//! that are never late, and hands the planner its own `ShopFrame` (`crate::live::service`).
 
 use std::sync::Arc;
 
 use buddy_match::MatchSource;
 use tauri::{AppHandle, Manager};
 
-use crate::gamestate::{ScreenReader, ScreenSource};
+use crate::live::gamestate::{ScreenReader, ScreenSource};
 use crate::planner::Planner;
 use crate::status::Shared;
 use crate::threads;

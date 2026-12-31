@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::service::Service;
+use crate::live::service::Service;
 use crate::settings::Settings;
 use crate::status::{STATUS_EVENT, Shared, Status};
 
@@ -35,10 +35,10 @@ pub fn set_settings(
     log::info!("settings changed: {settings:?}");
     send_status(&app, &shared);
     service.settings_changed();
-    if let Some(packs) = app.try_state::<Arc<crate::setpack::SetPacks>>() {
-        crate::setpack::settings_changed(&packs, &old.server, &settings.server);
+    if let Some(packs) = app.try_state::<Arc<crate::data::setpack::SetPacks>>() {
+        crate::data::setpack::settings_changed(&packs, &old.server, &settings.server);
     }
-    if let Some(stats) = app.try_state::<Arc<crate::stats::Stats>>() {
+    if let Some(stats) = app.try_state::<Arc<crate::data::stats::Stats>>() {
         stats.settings_changed(&old.server, &settings.server);
     }
     Ok(settings)

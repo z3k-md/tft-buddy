@@ -32,7 +32,7 @@ use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::shop::{ShopRead, ShopReader};
 use crossbeam_channel::{Receiver, Sender, TrySendError, select};
 
-use crate::gamestate::ScreenReader;
+use crate::live::gamestate::ScreenReader;
 use crate::locks::lock;
 use crate::status::Shared;
 

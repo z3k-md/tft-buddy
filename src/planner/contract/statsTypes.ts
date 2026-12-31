@@ -1,4 +1,4 @@
-// Stats (src-tauri/src/stats.rs, crates/link/src/stats.rs): the server's stats pack, shown only for
+// Stats (src-tauri/src/data/stats.rs, crates/link/src/stats.rs): the server's stats pack, shown only for
 // what the player picks by hand. Placements are final boards; a delta below 0 placed better.
 
 import type { Rank, RankedBy } from '../../api';

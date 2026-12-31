@@ -4,7 +4,7 @@
 //! [`GameState`] and not the `buddy_match` one every feature gets. It sits in the game's
 //! bottom-right corner until it's dragged elsewhere by its header, whose minus collapses it to that
 //! header. Clicks pass through all but the header ([`follow_pointer`]). The app's own CPU and memory
-//! use (`crate::usage`) is on it too.
+//! use (`crate::dev::usage`) is on it too.
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -16,11 +16,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::{CommandResult, save_settings};
+use crate::dev::usage::{Sampler, Usage};
 use crate::locks::lock;
-use crate::native_window::{self, Rect};
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
-use crate::usage::{Sampler, Usage};
+use crate::windows::native_window::{self, Rect};
 
 pub const LABEL: &str = "stats";
 /// The latest state, to the stats window.
@@ -59,7 +59,7 @@ struct Payload<'a> {
 
 /// Builds the stats window, hidden; the reader shows it over the game.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    if !crate::gamestate::DEV {
+    if !crate::live::gamestate::DEV {
         return Ok(());
     }
     let window = native_window::floating(app, LABEL, "stats", "TFT Buddy stats")

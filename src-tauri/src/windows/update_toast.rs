@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Monitor};
 
-use crate::native_window::{self, Rect};
 use crate::status::Shared;
 use crate::windows;
+use crate::windows::native_window::{self, Rect};
 
 pub const LABEL: &str = "update";
 /// What the card says, to its window.

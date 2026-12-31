@@ -24,12 +24,13 @@ use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
+use crate::dev::usage;
 use crate::settings::Settings;
 use crate::status::{GameStatus, Shared};
-use crate::{threads, usage};
+use crate::threads;
 
 /// Only dev builds time themselves.
-pub const ENABLED: bool = crate::gamestate::DEV;
+pub const ENABLED: bool = crate::live::gamestate::DEV;
 pub const FOLDER: &str = "perf";
 /// To every window: `true` every window of the log, for what it timed since the last; `false`
 /// when the log closes.
@@ -171,8 +172,8 @@ fn open(dir: &Path, conditions: &Value) -> std::io::Result<PathBuf> {
         "profile": if cfg!(debug_assertions) { "dev" } else { "release" },
         "cores": std::thread::available_parallelism().map_or(1, usize::from),
         "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
-        "reader_fps": crate::gamestate::FPS,
-        "reader_fight_fps": crate::gamestate::FIGHT_FPS,
+        "reader_fps": crate::live::gamestate::FPS,
+        "reader_fight_fps": crate::live::gamestate::FIGHT_FPS,
     });
     if let (Some(about), Some(conditions)) = (about.as_object_mut(), conditions.as_object()) {
         about.extend(conditions.clone());

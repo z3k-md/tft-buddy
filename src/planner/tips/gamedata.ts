@@ -1,4 +1,4 @@
-// The game's tooltip text (`planner_gamedata`, src-tauri/src/gamedata.rs; trimmed by
+// The game's tooltip text (`planner_gamedata`, src-tauri/src/data/gamedata.rs; trimmed by
 // crates/link/src/gamedata.rs): trait descriptions and tier effects, champion roles and unlock
 // conditions, what items give and do, kept current with the live patch. The text is the game's own templates; `render`
 // fills them in for the planner, where no game is running: every value as its tier sets it, and

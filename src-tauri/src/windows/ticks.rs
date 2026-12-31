@@ -23,8 +23,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::locks::lock;
-use crate::native_window::{self, Placed, Rect};
 use crate::status::ClientRect;
+use crate::windows::native_window::{self, Placed, Rect};
 
 pub const LABEL: &str = "ticks";
 /// The boxes to draw, to the ticks window.

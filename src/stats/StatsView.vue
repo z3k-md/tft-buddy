@@ -221,7 +221,7 @@
 </template>
 
 <style scoped>
-  /* The part that takes clicks: its height is HEADER in src-tauri/src/stats_window.rs. */
+  /* The part that takes clicks: its height is HEADER in src-tauri/src/windows/stats_window.rs. */
   header {
     position: absolute;
     inset: 0 0 auto;

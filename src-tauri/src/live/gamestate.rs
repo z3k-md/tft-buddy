@@ -1,6 +1,6 @@
 //! The screen reader as the app's source of match state ([`ScreenSource`]).
 //!
-//! [`ScreenReader`] sees whole frames of the game in the shop service's capture (`crate::service`),
+//! [`ScreenReader`] sees whole frames of the game in the shop service's capture (`crate::live::service`),
 //! up to [`FPS`] a second, or [`FIGHT_FPS`] in a fight, where little of use changes. It hands each to
 //! `buddy_gamestate`'s hub, which looks at it where the capture has it, copies out the regions that
 //! have changed and reads each on a thread of its own. The shop comes to it read, by the shop
@@ -9,8 +9,8 @@
 //!
 //! As soon as it knows something new of the match, and every [`UPDATE_EVERY`] besides, what it knows
 //! goes out as a `buddy_match` state, which is all the app's features see of it
-//! (`crate::live_match`), and whole to dev builds' stats window every [`UPDATE_EVERY`]
-//! (`crate::stats_window`).
+//! (`crate::live::live_match`), and whole to dev builds' stats window every [`UPDATE_EVERY`]
+//! (`crate::windows::stats_window`).
 //!
 //! A match is on while a round or the player list was seen in a cut the lanes took in the last
 //! [`FRESH_MS`], and for [`MATCH_HOLD`] after. TFT keeps its window between matches, so the lobby
@@ -48,8 +48,8 @@ use buddy_vision::shop::{CardRead, ShopRead, hud_offset};
 use tauri::AppHandle;
 
 use crate::locks::lock;
-use crate::stats_window::StatsWindow;
 use crate::status::Shared;
+use crate::windows::stats_window::StatsWindow;
 
 /// Every build reads the game state. Only dev builds also save cuts of it, log it, and show it in
 /// the stats window.
@@ -320,7 +320,7 @@ impl MatchSource for ScreenSource {
     fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
         let mut run = 0;
         let mut presence = Presence::default();
-        let mut told = crate::perf::News::default();
+        let mut told = crate::dev::perf::News::default();
         let mut news = 0;
         let mut stats_due = Instant::now();
         loop {
@@ -341,7 +341,7 @@ impl MatchSource for ScreenSource {
             {
                 let _span = buddy_perf::span("reader.publish");
                 let state = self.reader.hub.state();
-                crate::perf::saw(&state);
+                crate::dev::perf::saw(&state);
                 let (now, now_ms) = (Instant::now(), crate::status::now_ms());
                 let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
                 let loading = presence.live(now) && state.loading_shown(now_ms, FRESH_MS);
@@ -396,7 +396,7 @@ mod tests {
         let dir = std::env::temp_dir().join("tft-buddy-reader-test");
         let settings = crate::settings::Settings::default();
         let shared = Arc::new(Shared::new(settings, dir.join("settings.json")));
-        let pack = include_str!("../../crates/planner/tests/fixtures/setpack.set19.json");
+        let pack = include_str!("../../../crates/planner/tests/fixtures/setpack.set19.json");
         let catalog = Catalog::from_setpack(&serde_json::from_str(pack).expect("the pack"));
         let match_on = Arc::new(AtomicBool::new(false));
         let planner = match_on.clone();

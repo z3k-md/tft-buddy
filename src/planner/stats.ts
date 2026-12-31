@@ -1,4 +1,4 @@
-// The stats pack on screen (src-tauri/src/stats.rs): the overview Rust sends, kept current by its
+// The stats pack on screen (src-tauri/src/data/stats.rs): the overview Rust sends, kept current by its
 // `stats` event, and the small rules its lists share. Placements are final boards; a delta below 0
 // placed better. Nothing here is keyed to a match: the panel shows it for what the player picks
 // (docs/compliance.md).

@@ -1,5 +1,5 @@
 // Game art for every screen: the icon of each unit, trait, emblem and completed item of the set
-// pack in use, by id (`art_manifest`, src-tauri/src/art.rs). Icons come from files the app keeps
+// pack in use, by id (`art_manifest`, src-tauri/src/data/art.rs). Icons come from files the app keeps
 // on disk, or from Data Dragon while they download; a few ship with the app (BUNDLED).
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { invoke } from '../perf';

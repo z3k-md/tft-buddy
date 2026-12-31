@@ -23,11 +23,11 @@ use buddy_planner::{Catalog, CollabStatus};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::data::stats::Stats;
 use crate::locks::lock;
-use crate::native_window::{self, Placed, Rect};
 use crate::settings::{Settings, Spot};
-use crate::stats::Stats;
 use crate::status::{ClientRect, Shared, now_ms};
+use crate::windows::native_window::{self, Placed, Rect};
 use crate::windows::{centred_at, spot_of};
 
 pub const LABEL: &str = "collab";
@@ -305,7 +305,7 @@ fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
 }
 
 fn send_card(app: &AppHandle, known: &Known) {
-    let _ = app.emit_to(crate::overlay::LABEL, CARD_EVENT, known.card());
+    let _ = app.emit_to(crate::windows::overlay::LABEL, CARD_EVENT, known.card());
 }
 
 impl Known {

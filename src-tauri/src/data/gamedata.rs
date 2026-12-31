@@ -93,7 +93,7 @@ impl GameDataStore {
     pub fn refresh_in_background(self: &Arc<Self>, app: AppHandle) {
         let store = self.clone();
         threads::spawn("buddy-gamedata", "the game text refresh", move || {
-            let agent = crate::http::agent();
+            let agent = crate::data::http::agent();
             loop {
                 match store.refresh(&agent) {
                     Ok(true) => {
@@ -131,7 +131,7 @@ impl GameDataStore {
             .get("etag")
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
-        let body = crate::http::read_capped(response, MAX_BYTES, "game data")?;
+        let body = crate::data::http::read_capped(response, MAX_BYTES, "game data")?;
         let body =
             String::from_utf8(body).map_err(|_| "stream did not contain valid UTF-8".to_owned())?;
         let data = GameData::from_metatft(&body, self.set, now_ms())?;

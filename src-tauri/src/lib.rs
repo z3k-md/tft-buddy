@@ -3,39 +3,21 @@
 //! in the tray, whose menu opens the planner on the desk. docs/compliance.md lists the rules it
 //! keeps.
 
-mod art;
-mod collab_badge;
 mod commands;
-mod gamedata;
-mod gamestate;
-mod hotkey;
-mod http;
+mod data;
+mod dev;
 mod latest;
-mod live_match;
+mod live;
 mod locks;
 mod logger;
-mod native_window;
-mod overlay;
-mod panel_shots;
-mod perf;
 mod planner;
 mod playing;
-mod service;
-mod setpack;
 mod settings;
-mod shop;
-mod star_log;
 mod startup;
-mod stats;
-mod stats_window;
 mod status;
-mod strip;
 mod threads;
-mod ticks;
 mod tray;
-mod update_toast;
 mod updates;
-mod usage;
 mod windows;
 
 use std::path::PathBuf;
@@ -45,13 +27,19 @@ use std::time::Duration;
 use buddy_gamestate::bench;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
-use crate::art::{ART_EVENT, ArtCache};
-use crate::gamestate::ScreenReader;
+use crate::data::art::{ART_EVENT, ArtCache};
+use crate::data::setpack::SetPacks;
+use crate::data::{gamedata, setpack, stats};
+use crate::dev::{panel_shots, perf, star_log};
+use crate::live::gamestate::ScreenReader;
+use crate::live::service::Service;
+use crate::live::{gamestate, live_match};
 use crate::planner::{MarksFeed, Planner};
-use crate::service::Service;
-use crate::setpack::SetPacks;
 use crate::settings::{SETTINGS_FILE, Settings};
 use crate::status::{STATUS_EVENT, Shared};
+use crate::windows::{
+    collab_badge, hotkey, native_window, overlay, stats_window, strip, ticks, update_toast,
+};
 
 /// How often the status goes out to the windows.
 const STATUS_TICK: Duration = Duration::from_secs(1);

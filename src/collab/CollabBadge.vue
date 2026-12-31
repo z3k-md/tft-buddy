@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The Collab badge: the trait's icon, and how many of the boards that got late with this match's
-  // group came first or second. Mount it in a container the size src-tauri/src/collab_badge.rs makes
+  // group came first or second. Mount it in a container the size src-tauri/src/windows/collab_badge.rs makes
   // its window.
   import TraitIcon from '../ui/TraitIcon.vue';
   import { fmtShare } from '../planner/stats';

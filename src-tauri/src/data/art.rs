@@ -197,7 +197,7 @@ impl ArtCache {
                 missing.len(),
                 pack.version
             );
-            let agent = crate::http::agent();
+            let agent = crate::data::http::agent();
             let failed = Mutex::new(Vec::new());
             let chunk = missing.len().div_ceil(DOWNLOAD_THREADS);
             std::thread::scope(|scope| {
@@ -276,7 +276,7 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
 /// An icon at `url`; without TLS (on Linux) every one fails, and the icons stay on their URLs.
 fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
     let response = agent.get(url).call().map_err(|e| e.to_string())?;
-    let bytes = crate::http::read_capped(response, MAX_ICON_BYTES, "an icon")?;
+    let bytes = crate::data::http::read_capped(response, MAX_ICON_BYTES, "an icon")?;
     if !bytes.starts_with(PNG_MAGIC) {
         return Err("not a PNG".into());
     }

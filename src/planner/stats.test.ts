@@ -1,6 +1,6 @@
 // `bun test`. The stats types in statsTypes.ts against what Rust sends (the comps and emblems of a real
 // pack, crates/link/tests/fixtures/stats.json, and the builds Rust ranks from it, stats_builds.json,
-// kept current by crates/link/tests/stats.rs; the overview, src-tauri/src/stats.rs; and the
+// kept current by crates/link/tests/stats.rs; the overview, src-tauri/src/data/stats.rs; and the
 // answers from the ranked boards, kept current by crates/link/tests/boards.rs), and the rules stats.ts shares between
 // the screens.
 import { expect, test } from 'bun:test';

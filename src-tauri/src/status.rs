@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use buddy_capture::GameWindow;
 use serde::Serialize;
 
-use crate::hotkey::Opens;
 use crate::locks::{lock, read, write};
 use crate::playing::Playing;
 use crate::settings::Settings;
+use crate::windows::hotkey::Opens;
 
 /// Sent to every window with the [`Status`]: once a second, and at once when a setting changes.
 pub const STATUS_EVENT: &str = "status";
@@ -287,7 +287,7 @@ impl Shared {
             notice: live.notice.clone(),
             last_error: live.last_error.clone(),
             shop_marks: settings.shop_marks,
-            stats_window_available: crate::gamestate::DEV,
+            stats_window_available: crate::live::gamestate::DEV,
             hotkey: settings.hotkey,
             board_hotkey: settings.board_hotkey,
             hotkey_problem: live.hotkey_problem.clone(),

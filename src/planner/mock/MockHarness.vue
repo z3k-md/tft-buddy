@@ -66,7 +66,7 @@
 
   // ---- Shop marks demo ------------------------------------------------------------------------
 
-  /** The strip's fixture, and its window's size at scale 1 (src-tauri/src/strip.rs). */
+  /** The strip's fixture, and its window's size at scale 1 (src-tauri/src/windows/strip.rs). */
   const strip = computed(() => strips[two.value ? 2 : 1].value as PlanStrip);
   const stripSize = computed(() => {
     const { rows } = strip.value;
@@ -120,7 +120,7 @@
     const all = places.reduce((sum, n) => sum + n, 0);
     return places.map((n) => n / all);
   };
-  /** The Collab badge at its first spot (src-tauri/src/collab_badge.rs), its card open under the pointer. */
+  /** The Collab badge at its first spot (src-tauri/src/windows/collab_badge.rs), its card open under the pointer. */
   const collab: CollabBadge = {
     trait_id: 'DA_Collab19',
     units: badgeUnits([...group.unit_ids, 'DA_Sona19']),
@@ -330,7 +330,7 @@
       linear-gradient(160deg, #1d2a3a, #2b2620 60%, #191a1d);
   }
 
-  /* The plan strip's window at its first spot (src-tauri/src/strip.rs). */
+  /* The plan strip's window at its first spot (src-tauri/src/windows/strip.rs). */
   .plan-strip {
     position: absolute;
     left: 0.5%;

@@ -1,4 +1,4 @@
-// Sums up dev builds' star log (src-tauri/src/star_log.rs): what the readers would have ticked off
+// Sums up dev builds' star log (src-tauri/src/dev/star_log.rs): what the readers would have ticked off
 // by themselves, against what was ticked off by hand.
 //
 //   bun scripts/star-log.ts [file]     default: star-log.jsonl in data-dir.ts's folder

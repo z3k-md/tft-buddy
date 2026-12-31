@@ -23,7 +23,8 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::planner::Planner;
 use crate::status::{Shared, now_ms};
 use crate::windows::PanelOn;
-use crate::{threads, update_toast, windows};
+use crate::windows::update_toast;
+use crate::{threads, windows};
 
 /// Dev builds never update: they'd replace themselves with a release. When asked to check, they
 /// rehearse an update to their own version, which goes the same way and installs nothing.

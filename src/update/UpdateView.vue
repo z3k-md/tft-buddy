@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The card in the screen's corner that counts down to an update. Rust shows it and says how long
-  // is left (src-tauri/src/update_toast.rs); it closes with the app.
+  // is left (src-tauri/src/windows/update_toast.rs); it closes with the app.
   import { computed, onMounted, shallowRef } from 'vue';
   import { listen } from '@tauri-apps/api/event';
   import BuddyHex from '../button/BuddyHex.vue';

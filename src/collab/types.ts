@@ -1,4 +1,4 @@
-// What Rust sends of the Collab badge (src-tauri/src/collab_badge.rs), and how its numbers read.
+// What Rust sends of the Collab badge (src-tauri/src/windows/collab_badge.rs), and how its numbers read.
 import { shadeOf } from '../planner/stats';
 
 /** The badge, or null while the match's Collab group isn't known: to its own window. */

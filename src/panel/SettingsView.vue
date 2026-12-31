@@ -19,7 +19,7 @@
   const props = defineProps<{
     /** The app's status, once a second; null until the first. */
     status: Status | null;
-    /** How the stats pack from the same server stands (src-tauri/src/stats.rs). */
+    /** How the stats pack from the same server stands (src-tauri/src/data/stats.rs). */
     stats: StatsOverview | null;
   }>();
   defineEmits<{ close: [] }>();

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use buddy_link::{Cache, Cached, Client, LinkError, SetPack};
 
-use crate::art::{ArtCache, ArtManifest};
+use crate::data::art::{ArtCache, ArtManifest};
 use crate::latest::Latest;
 use crate::locks::lock;
 

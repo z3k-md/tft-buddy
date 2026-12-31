@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The Collab badge's window. The pointer over it opens the card, which the overlay draws, and a
-  // press drags it. Rust places it and remembers where it was left (src-tauri/src/collab_badge.rs).
+  // press drags it. Rust places it and remembers where it was left (src-tauri/src/windows/collab_badge.rs).
   // It's never activated, so a press leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
   import { listen } from '@tauri-apps/api/event';

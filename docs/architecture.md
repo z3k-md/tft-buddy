@@ -12,7 +12,12 @@ catalog server ─▶ link (set data, stats) ─▶ planner ◀─▶ the panel
 
 | | |
 | --- | --- |
-| `src-tauri` | The app: windows, tray, hotkey, settings, updates, and the commands the UI calls |
+| `src-tauri` | The app: tray, settings, updates, and the commands the UI calls |
+| `src-tauri/src/windows` | The windows over the game, what they share, and the hotkeys |
+| `src-tauri/src/live` | The game as it's played: the capture and the readers on it |
+| `src-tauri/src/planner` | The plans, the shop marks and the player's board, for the windows |
+| `src-tauri/src/data` | Set data, icons, game text and stats, kept on disk |
+| `src-tauri/src/dev` | What dev builds record |
 | `crates/capture` | Captures the game window |
 | `crates/vision` | Reads the shop, with the OS's text recognition |
 | `crates/planner` | The planner core: catalog, plans, edits, highlights, team codes |
@@ -27,7 +32,8 @@ catalog server ─▶ link (set data, stats) ─▶ planner ◀─▶ the panel
 | | |
 | --- | --- |
 | `src/panel` | The panel window and Settings |
-| `src/planner` | The planner |
+| `src/planner` | The planner: `board`, the `finder`'s tabs, the `explorer`, `tips`, the `parts` they share, the `contract` with Rust, and the browser's `mock` of it |
+| `src/ui` | What any window can use |
 | `src/overlay` | The frames over the shop, and the Collab badge's card |
 | `src/ticks` | The 2★ boxes on them |
 | `src/button` | The floating hex |

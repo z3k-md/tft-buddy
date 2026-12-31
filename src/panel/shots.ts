@@ -1,5 +1,5 @@
 // Dev builds: tells Rust when the panel's page may look different, so its screenshots
-// (src-tauri/src/panel_shots.rs) aren't taken of a page that stands still.
+// (src-tauri/src/dev/panel_shots.rs) aren't taken of a page that stands still.
 import { invoke } from '@tauri-apps/api/core';
 
 /** How long changes are gathered before they're told, ms. */

@@ -1,4 +1,4 @@
-// The tick boxes on marked shop cards (src-tauri/src/ticks.rs): what Rust sends, and which clicks
+// The tick boxes on marked shop cards (src-tauri/src/windows/ticks.rs): what Rust sends, and which clicks
 // on them count.
 
 import type { FlagColor } from '../planner/contract/types';

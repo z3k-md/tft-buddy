@@ -2,7 +2,7 @@
 //! that clears them when reads stop arriving.
 //!
 //! Each frame marks the champions the plan wants (`buddy_planner::Wanted`): every one in it, less
-//! those the player ticked off this match (a marked card's tick box, `crate::ticks`), which every
+//! those the player ticked off this match (a marked card's tick box, `crate::windows::ticks`), which every
 //! window hears of as `planner://done`.
 
 use std::sync::Arc;
@@ -15,8 +15,8 @@ use serde::Serialize;
 use tauri::Emitter;
 
 use super::{Notify, Planner, wanted};
+use crate::live::service::{FrameInfo, ShopSink};
 use crate::locks::lock;
-use crate::service::{FrameInfo, ShopSink};
 use crate::status::{Shared, now_ms};
 use crate::threads;
 
@@ -153,7 +153,7 @@ impl Planner {
         };
         let _ = self
             .app
-            .emit_to(crate::overlay::LABEL, events::MARKS, &sent);
+            .emit_to(crate::windows::overlay::LABEL, events::MARKS, &sent);
         if let (Some(at), Some(timing)) = (captured_at, &sent.timing) {
             let since = |at: SystemTime| at.elapsed().unwrap_or_default();
             buddy_perf::took("marks.capture_to_sent", timing.what, since(at));
@@ -163,7 +163,7 @@ impl Planner {
                 buddy_perf::took("marks.change_to_shown", "", since(began));
             }
         }
-        crate::ticks::marks(&self.app, &next);
+        crate::windows::ticks::marks(&self.app, &next);
         marks.sent = (!next.marks.is_empty()).then_some(next);
     }
 
@@ -263,10 +263,10 @@ impl ShopSink for MarksFeed {
         let (epoch, seq) = self.keys.next(&info);
         let frame = {
             let _span = buddy_perf::span("marks.names");
-            crate::shop::frame(&self.names, read, epoch, seq, info.t_ms)
+            crate::live::shop::frame(&self.names, read, epoch, seq, info.t_ms)
         };
         if frame.visible {
-            crate::collab_badge::dock_seen(frame.t_ms);
+            crate::windows::collab_badge::dock_seen(frame.t_ms);
         }
         let settings = self.shared.settings();
         // Marks while the game is in front or the planner panel is open over it; none while
@@ -369,7 +369,7 @@ mod tests {
         let mut matcher = ShopMatcher::new();
         let mut keys = FrameKeys::default();
         let info = |generation: u64, size: (u32, u32)| FrameInfo {
-            run: crate::service::Run { generation, pid: 7 },
+            run: crate::live::service::Run { generation, pid: 7 },
             t_ms: 0,
             captured_at: UNIX_EPOCH,
             size,

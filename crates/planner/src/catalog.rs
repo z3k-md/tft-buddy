@@ -5,7 +5,7 @@
 //! # How it's built
 //!
 //! The source is a [`SetPack`] (`buddy_link::setpack`). The app picks the pack, the cached
-//! server pack or the bundled `data/setpack.json`, in `src-tauri/src/setpack.rs`, and builds the
+//! server pack or the bundled `data/setpack.json`, in `src-tauri/src/data/setpack.rs`, and builds the
 //! catalog with [`Catalog::from_setpack`]. [`Catalog::bundled_pack`] is the bundled pack,
 //! compiled in with `include_str!`, so the planner works with no server at all.
 //!

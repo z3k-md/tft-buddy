@@ -13,7 +13,7 @@
 //! when the next one starts, and an empty plan becomes active when the last one is over and when a
 //! new game process opens; the last game seen is kept in `MATCH_FILE` for the app's next
 //! start. Frames come tagged with the game process they were captured from, and a read of an ended
-//! capture never arrives (`crate::service`), so the last game's reads can't land in the next one's.
+//! capture never arrives (`crate::live::service`), so the last game's reads can't land in the next one's.
 
 mod board;
 mod marks;
@@ -30,9 +30,9 @@ use buddy_planner::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::data::stats::Stats;
+use crate::dev::star_log::StarLog;
 use crate::locks::lock;
-use crate::star_log::StarLog;
-use crate::stats::Stats;
 use crate::status::now_ms;
 use board::{Board, Strip};
 use marks::Marks;
@@ -298,7 +298,7 @@ impl Planner {
     /// What's seen of the live match, for the plan strip, Snapshot, the Collab badge and the star log.
     /// `show_strip`: the strip may show now.
     pub fn sight(&self, sight: Sight<'_>, show_strip: bool) {
-        crate::collab_badge::match_on(matches!(sight, Sight::Match(_)));
+        crate::windows::collab_badge::match_on(matches!(sight, Sight::Match(_)));
         let state = match sight {
             Sight::Match(state) => state,
             Sight::Loading => {
@@ -308,7 +308,7 @@ impl Planner {
             Sight::Nothing => return self.hide_strip(),
         };
         if let Some(level) = &state.level {
-            crate::collab_badge::dock_seen(level.as_of_ms);
+            crate::windows::collab_badge::dock_seen(level.as_of_ms);
         }
         self.sync_strip(state, show_strip);
         self.sync_board(state);
@@ -416,7 +416,7 @@ impl Planner {
         );
         this_match.collab_sent = Some(status.clone());
         let _ = self.app.emit(events::COLLAB, &status);
-        crate::collab_badge::group(&self.app, &status, &self.catalog);
+        crate::windows::collab_badge::group(&self.app, &status, &self.catalog);
         Some(status)
     }
 

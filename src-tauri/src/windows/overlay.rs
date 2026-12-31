@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 use crate::locks::lock;
-use crate::native_window;
 use crate::status::ClientRect;
+use crate::windows::native_window;
 
 pub const LABEL: &str = "overlay";
 

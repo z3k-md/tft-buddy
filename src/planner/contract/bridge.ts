@@ -36,7 +36,7 @@ import { STATS_COMMANDS, STATS_EVENT } from './statsTypes';
 import { COMMANDS, EVENTS } from './types';
 import type { GameData } from '../tips/gamedata';
 
-/** The game's tooltip text (src-tauri/src/gamedata.rs), and the event that says it changed. */
+/** The game's tooltip text (src-tauri/src/data/gamedata.rs), and the event that says it changed. */
 const GAMEDATA_COMMAND = 'planner_gamedata';
 const GAMEDATA_EVENT = 'gamedata';
 
@@ -71,7 +71,7 @@ export interface PlannerBridge {
   /** Copies it over the active plan, or into a new one when that's saved. Rejects with an
    * EditError. */
   snapshot(): Promise<SnapshotOutcome>;
-  /** The stats pack's status, comps and emblems (src-tauri/src/stats.rs). */
+  /** The stats pack's status, comps and emblems (src-tauri/src/data/stats.rs). */
   stats(): Promise<StatsOverview>;
   /** Where each of these teams would stand as a new board, by its place in the list. */
   arrange(teams: string[][]): Promise<(Hex | null)[][]>;
