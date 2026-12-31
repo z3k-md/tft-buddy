@@ -27,11 +27,10 @@ fn shop_scenarios_give_the_expected_marks() {
     assert!(steps > 10);
 }
 
-fn slot(kind: SlotKind, ids: &[&str], confidence: f32, x: f32) -> ShopSlot {
+fn slot(kind: SlotKind, ids: &[&str], x: f32) -> ShopSlot {
     ShopSlot {
         kind,
         candidate_ids: ids.iter().map(|s| s.to_string()).collect(),
-        confidence,
         changed: false,
         rect: NormRect {
             x,
@@ -51,16 +50,15 @@ fn frame(epoch: u64, seq: u64, t_ms: u64) -> ShopFrame {
         t_ms,
         visible: true,
         slots: [
-            slot(SlotKind::Resolved, &["DA_Jinx19"], 0.97, 0.1),
+            slot(SlotKind::Resolved, &["DA_Jinx19"], 0.1),
             slot(
                 SlotKind::Ambiguous,
                 &["DA_AkaliKDA19", "DA_Akali_TrueDamage19"],
-                0.95,
                 0.25,
             ),
-            slot(SlotKind::Resolved, &["DA_Jinx19"], 0.79, 0.4),
-            slot(SlotKind::Unknown, &[], 0.5, 0.55),
-            slot(SlotKind::Empty, &[], 1.0, 0.7),
+            slot(SlotKind::Unknown, &[], 0.4),
+            slot(SlotKind::Unknown, &[], 0.55),
+            slot(SlotKind::Empty, &[], 0.7),
         ],
     }
 }
@@ -88,7 +86,7 @@ fn marks_follow_the_rules() {
     let plan = plan_of(&["DA_Jinx19", "DA_AkaliKDA19"]);
     let f = frame(1, 0, 1000);
     let m = match_shop(&Wanted::all(&plan, 7), &f, 1000);
-    // Slot 2 is under the confidence gate; the Akali card is marked with a "?".
+    // The Akali card is marked with a "?".
     assert_eq!(marked(&m), [(0, false), (1, true)]);
     assert_eq!(m.expires_ms, 1000 + MARK_TTL_MS);
     assert_eq!(m.marks[0].rect, f.slots[0].rect);
@@ -157,7 +155,7 @@ fn a_champion_ticked_off_is_marked_no_more() {
     let (mut m, mut hold) = (ShopMatcher::new(), MarkHold::new());
     assert_eq!(held(&mut m, &mut hold, &plan, 0, &f).len(), 2);
     let mut shaky = frame(1, 1, 1100);
-    shaky.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
+    shaky.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
     let fresh = m.accept(&left, &shaky, 1100).unwrap();
     assert_eq!(marked(&hold.apply(&left, &shaky, fresh, 1100)), [(1, true)]);
 
@@ -264,7 +262,7 @@ fn held_marks_ride_out_shaky_reads() {
     let mut f = frame(1, 1, 1100);
     f.slots[0].changed = true;
     assert_eq!(held(&mut m, &mut hold, &plan, 0, &f), steady);
-    let unknown = slot(SlotKind::Unknown, &[], 0.0, 0.1);
+    let unknown = slot(SlotKind::Unknown, &[], 0.1);
     let mut f = frame(1, 2, 1200);
     f.slots[0] = unknown.clone();
     assert_eq!(held(&mut m, &mut hold, &plan, 0, &f), steady);
@@ -315,7 +313,7 @@ fn a_partial_reroll_drops_only_changed_marks_before_the_names_arrive() {
     assert_eq!(marked(&hold.invalidate(moved, 1017).unwrap()), [(1, true)]);
     assert!(hold.invalidate(moved, 1017).is_none());
     let mut f = frame(1, 1, 1017);
-    f.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
+    f.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
     f.slots[0].changed = true;
     assert_eq!(held(&mut m, &mut hold, &plan, 0, &f), [(1, true)]);
     for (seq, ms) in [0, 17, 34, 50].into_iter().enumerate() {
@@ -336,13 +334,13 @@ fn held_marks_drop_when_the_card_is_gone() {
     let (mut m, mut hold) = (ShopMatcher::new(), MarkHold::new());
     start(&mut hold, &mut m);
     let mut f = frame(1, 1, 1100);
-    f.slots[0] = slot(SlotKind::Empty, &[], 1.0, 0.1);
+    f.slots[0] = slot(SlotKind::Empty, &[], 0.1);
     assert_eq!(held(&mut m, &mut hold, &plan, 0, &f), [(1, true)]);
 
     // A settled, confident read of an unplanned unit drops it too.
     let mut f = frame(1, 2, 1200);
-    f.slots[0] = slot(SlotKind::Empty, &[], 1.0, 0.1);
-    f.slots[1] = slot(SlotKind::Resolved, &["DA_Vi19"], 1.0, 0.25);
+    f.slots[0] = slot(SlotKind::Empty, &[], 0.1);
+    f.slots[1] = slot(SlotKind::Resolved, &["DA_Vi19"], 0.25);
     assert!(held(&mut m, &mut hold, &plan, 0, &f).is_empty());
 
     // A reroll: every card changes at once in an open shop. The old marks go, and a new card
@@ -351,11 +349,12 @@ fn held_marks_drop_when_the_card_is_gone() {
     start(&mut hold, &mut m);
     let mut f = frame(1, 1, 1100);
     f.slots.iter_mut().for_each(|s| s.changed = true);
-    f.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
+    f.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
     f.slots[0].changed = true;
-    f.slots[1] = slot(SlotKind::Resolved, &["DA_Vi19"], 1.0, 0.25);
+    f.slots[1] = slot(SlotKind::Resolved, &["DA_Vi19"], 0.25);
     f.slots[1].changed = true;
-    f.slots[2].confidence = 1.0;
+    f.slots[2] = slot(SlotKind::Resolved, &["DA_Jinx19"], 0.4);
+    f.slots[2].changed = true;
     assert_eq!(held(&mut m, &mut hold, &plan, 0, &f), [(2, false)]);
     let mut f = frame(1, 2, 1200);
     f.slots.iter_mut().for_each(|s| s.changed = true);
@@ -390,7 +389,7 @@ fn held_marks_drop_when_the_card_is_gone() {
     let (mut m, mut hold) = (ShopMatcher::new(), MarkHold::new());
     start(&mut hold, &mut m);
     let mut f = frame(1, 1, 1100);
-    f.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
+    f.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
     assert_eq!(held(&mut m, &mut hold, &plan, 1, &f), [(1, true)]);
 }
 
@@ -474,8 +473,8 @@ fn a_held_mark_expires_from_its_own_last_good_read() {
     );
     // Unread at 1500: still held, but only until 1600, not 2100.
     let mut f = frame(1, 1, 1500);
-    f.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
-    f.slots[2] = slot(SlotKind::Unknown, &[], 0.0, 0.4);
+    f.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
+    f.slots[2] = slot(SlotKind::Unknown, &[], 0.4);
     let out = hold.apply(&wanted, &f, m.accept(&wanted, &f, 1500).unwrap(), 1500);
     assert_eq!(
         (marked(&out), out.expires_ms),
@@ -483,15 +482,15 @@ fn a_held_mark_expires_from_its_own_last_good_read() {
     );
     // A second mark read well later: the earliest expiry goes out.
     let mut f = frame(1, 2, 1550);
-    f.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
-    f.slots[2] = slot(SlotKind::Resolved, &["DA_Jinx19"], 1.0, 0.4);
+    f.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
+    f.slots[2] = slot(SlotKind::Resolved, &["DA_Jinx19"], 0.4);
     let out = hold.apply(&wanted, &f, m.accept(&wanted, &f, 1550).unwrap(), 1550);
     assert_eq!(marked(&out), [(0, false), (2, false)]);
     assert_eq!(out.expires_ms, 1000 + HOLD_MS);
     // Once the first is gone, the shorter of the second's hold and the feed's TTL.
     let mut f = frame(1, 3, 1601);
-    f.slots[0] = slot(SlotKind::Unknown, &[], 0.0, 0.1);
-    f.slots[2] = slot(SlotKind::Unknown, &[], 0.0, 0.4);
+    f.slots[0] = slot(SlotKind::Unknown, &[], 0.1);
+    f.slots[2] = slot(SlotKind::Unknown, &[], 0.4);
     let out = hold.apply(&wanted, &f, m.accept(&wanted, &f, 1601).unwrap(), 1601);
     assert_eq!(
         (marked(&out), out.expires_ms),

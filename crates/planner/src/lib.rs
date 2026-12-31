@@ -44,8 +44,8 @@ pub use plan::{
     Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 pub use shop::{
-    DoneArgs, FRESH_MS, HOLD_MS, MARK_TTL_MS, MIN_CONFIDENCE, MarkHold, NormRect, SHOP_SLOTS,
-    ShopFrame, ShopMark, ShopMarks, ShopMatcher, ShopSlot, SlotKind, Wanted, match_shop,
+    DoneArgs, FRESH_MS, HOLD_MS, MARK_TTL_MS, MarkHold, NormRect, SHOP_SLOTS, ShopFrame, ShopMark,
+    ShopMarks, ShopMatcher, ShopSlot, SlotKind, Wanted, match_shop,
 };
 pub use snapshot::{
     BoardNow, BoardSeen, Copied, FieldedUnit, HeldChampion, LastBoard, Listed, SnapshotOutcome,

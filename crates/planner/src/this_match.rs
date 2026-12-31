@@ -412,7 +412,6 @@ mod tests {
                 } else {
                     vec![]
                 },
-                confidence: if kind == SlotKind::Unknown { 0.0 } else { 1.0 },
                 changed: false,
                 rect: NormRect {
                     x: x + i as f32 * 0.1,

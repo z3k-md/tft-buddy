@@ -420,7 +420,6 @@ fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
         let card = ShopSlot {
             kind,
             candidate_ids: ids.iter().map(|id| id.to_string()).collect(),
-            confidence: 1.0,
             changed: false,
             rect: NormRect {
                 x: 0.1,

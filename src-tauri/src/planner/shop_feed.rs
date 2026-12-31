@@ -117,8 +117,6 @@ fn slot(names: &ShopNames, card: &CardRead, visible: bool) -> ShopSlot {
     ShopSlot {
         kind,
         candidate_ids: candidate_ids.to_vec(),
-        // A name is a champion's or no one's: nothing in between comes out of the reader.
-        confidence: if kind == SlotKind::Unknown { 0.0 } else { 1.0 },
         changed: card.changed,
         rect: NormRect { x, y, w, h },
         traits: visible.then(|| card.traits.clone()).flatten(),
@@ -165,24 +163,24 @@ mod tests {
     fn a_slot_is_what_its_name_stands_for() {
         let names = ShopNames::new(&catalog());
         let akalis = ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"];
-        for (name, occupied, kind, ids, confidence) in [
-            ("JINX", true, SlotKind::Resolved, &["DA_Jinx19"][..], 1.0),
+        for (name, occupied, kind, ids) in [
+            ("JINX", true, SlotKind::Resolved, &["DA_Jinx19"][..]),
             // A name read counts even where no card was seen.
-            ("Jinx", false, SlotKind::Resolved, &["DA_Jinx19"], 1.0),
-            ("Akali", true, SlotKind::Ambiguous, &akalis, 1.0),
+            ("Jinx", false, SlotKind::Resolved, &["DA_Jinx19"]),
+            ("Akali", true, SlotKind::Ambiguous, &akalis),
             // The Vi case: a card whose name doesn't read is no bought slot, so it can't contradict
             // a held mark.
-            ("Yi", true, SlotKind::Unknown, &[], 0.0),
-            ("", true, SlotKind::Unknown, &[], 0.0),
-            ("", false, SlotKind::Empty, &[], 1.0),
-            ("-", false, SlotKind::Empty, &[], 1.0),
+            ("Yi", true, SlotKind::Unknown, &[]),
+            ("", true, SlotKind::Unknown, &[]),
+            ("", false, SlotKind::Empty, &[]),
+            ("-", false, SlotKind::Empty, &[]),
         ] {
             let read = CardRead {
                 occupied,
                 ..card(name)
             };
             let slot = slot(&names, &read, true);
-            assert_eq!((slot.kind, slot.confidence), (kind, confidence), "{name:?}");
+            assert_eq!(slot.kind, kind, "{name:?}");
             assert_eq!(slot.candidate_ids, ids, "{name:?}");
         }
     }
@@ -207,7 +205,6 @@ mod tests {
         for (i, slot) in hidden.slots.iter().enumerate() {
             assert_eq!(slot.kind, SlotKind::Unknown);
             assert!(slot.candidate_ids.is_empty());
-            assert_eq!(slot.confidence, 0.0);
             assert_eq!(slot.changed, i == 2);
             assert_eq!(slot.rect.x, 0.1 * i as f32);
         }

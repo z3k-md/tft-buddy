@@ -18,7 +18,7 @@
 //! 1. the frame is `visible`;
 //! 2. the frame is fresh: `now_ms <= t_ms + FRESH_MS`;
 //! 3. the slot isn't `changed`;
-//! 4. the slot is `resolved` or `ambiguous`, with `confidence >= MIN_CONFIDENCE`;
+//! 4. the slot is `resolved` or `ambiguous`;
 //! 5. at least one of its `candidate_ids` is a champion a lit plan ([`crate::tabs`])
 //!    still wants ([`Wanted`]: every champion in them, less those the player ticked off this match).
 //!
@@ -57,8 +57,6 @@ pub const SHOP_SLOTS: usize = 5;
 pub const FRESH_MS: u64 = 250;
 /// How long after its frame's capture a mark may be drawn.
 pub const MARK_TTL_MS: u64 = 250;
-/// The read confidence a card needs to be marked.
-pub const MIN_CONFIDENCE: f32 = 0.8;
 /// How long [`MarkHold`] keeps a card's mark through reads that neither confirm nor contradict
 /// it, from the capture of its last good read.
 pub const HOLD_MS: u64 = 600;
@@ -99,8 +97,6 @@ pub struct ShopSlot {
     pub kind: SlotKind,
     /// Catalog unit ids, distinct; how many depends on `kind`.
     pub candidate_ids: Vec<String>,
-    /// 0-1: how sure the reader is of `kind` and `candidate_ids`.
-    pub confidence: f32,
     /// The card's pixels differ from the previous frame's (a reroll, a buy, an animation). The
     /// matcher leaves moving cards to the hold, which drops the previous mark before it
     /// considers a fresh name.
@@ -120,10 +116,9 @@ pub struct ShopSlot {
 }
 
 impl ShopSlot {
-    /// The card reads as a champion, surely enough to mark.
+    /// The card reads as a champion.
     pub fn named(&self) -> bool {
         matches!(self.kind, SlotKind::Resolved | SlotKind::Ambiguous)
-            && self.confidence >= MIN_CONFIDENCE
     }
 }
 
@@ -266,7 +261,7 @@ fn live(frame: &ShopFrame, now_ms: u64) -> bool {
     frame.visible && now_ms <= frame.t_ms.saturating_add(FRESH_MS)
 }
 
-/// Slot `i`'s mark when its read names a planned unit with enough confidence, whether or not
+/// Slot `i`'s mark when its read names a planned unit, whether or not
 /// the card is still moving.
 fn slot_mark(wanted: &Wanted, i: usize, s: &ShopSlot) -> Option<ShopMark> {
     if !s.named() {

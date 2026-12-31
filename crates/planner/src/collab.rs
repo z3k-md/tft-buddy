@@ -37,7 +37,7 @@ use buddy_set::{Catalog, CollabGroups};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::shop::{MIN_CONFIDENCE, SHOP_SLOTS, ShopFrame, SlotKind};
+use crate::shop::{SHOP_SLOTS, ShopFrame, SlotKind};
 
 /// What a sighting of a champion with Collab outside a group costs that group, against one per
 /// sighting of a group's champion without it.
@@ -140,14 +140,12 @@ impl Collab {
             if slot.changed {
                 continue;
             }
-            let trusted = slot.confidence >= MIN_CONFIDENCE;
             let id = match slot.kind {
                 SlotKind::Empty => {
                     self.cards[i] = None;
                     continue;
                 }
                 SlotKind::Unknown => continue,
-                _ if !trusted => continue,
                 _ => slot.candidate_ids.join("|"),
             };
             let card = match &mut self.cards[i] {
@@ -319,7 +317,6 @@ mod tests {
         ShopSlot {
             kind: SlotKind::Resolved,
             candidate_ids: vec![id.to_owned()],
-            confidence: 1.0,
             changed: false,
             rect: NormRect {
                 x: 0.3,

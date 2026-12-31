@@ -194,7 +194,6 @@ mod tests {
             slots: std::array::from_fn(|i| ShopSlot {
                 kind: SlotKind::Resolved,
                 candidate_ids: vec!["DA_Jinx19".into()],
-                confidence: 1.0,
                 changed: false,
                 rect: NormRect {
                     x: 0.25 + i as f32 * 0.1,

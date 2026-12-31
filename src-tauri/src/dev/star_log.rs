@@ -185,7 +185,6 @@ mod tests {
         let card = |kind, ids: &[&str]| buddy_planner::ShopSlot {
             kind,
             candidate_ids: ids.iter().map(|id| id.to_string()).collect(),
-            confidence: 1.0,
             changed: false,
             rect: buddy_planner::NormRect {
                 x: 0.0,
