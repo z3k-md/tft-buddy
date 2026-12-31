@@ -1,12 +1,12 @@
 //! Dev builds screenshot the planner panel while it's open, about once a second as long as it
 //! changes, so a change to the UI can be discussed against what was just on it. The page says when it
 //! may look different (src/panel/shots.ts): one that stands still costs nothing. A capture holds up
-//! the panel's mouse input (about 90 ms on Windows, 30 on a Mac), so each one waits until the player's hands are still
-//! ([`QUIET`]): never mid-drag.
+//! the panel's mouse input (about 90 ms on Windows, 30 on a Mac), so each one waits until the
+//! player's hands are still ([`QUIET`]): never mid-drag.
+//!
 //! The panel's own page is captured (WebView2's CapturePreview, or WKWebView's snapshot on a Mac):
-//! never the game or another window.
-//! A frame the same as the last one is skipped, and only the newest [`KEEP`] stay, as
-//! `<unix ms>.png` in [`FOLDER`] beside the other things dev builds collect.
+//! never the game or another window. A frame the same as the last one is skipped, and only the newest
+//! [`KEEP`] stay, as `<unix ms>.png` in [`FOLDER`].
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,11 +20,9 @@ use tauri::Manager;
 use crate::status::now_ms;
 use crate::threads;
 
-/// Only dev builds record the panel.
-pub const ENABLED: bool = cfg!(debug_assertions);
 pub const FOLDER: &str = "panel-shots";
 /// How many screenshots are kept; older ones are deleted.
-pub const KEEP: usize = 300;
+const KEEP: usize = 300;
 const EVERY: Duration = Duration::from_secs(1);
 /// How long the mouse and keyboard must have been still before a screenshot.
 const QUIET: Duration = Duration::from_millis(400);
@@ -42,9 +40,6 @@ pub fn panel_changed() {
 
 /// Screenshots the panel, [`EVERY`] at most, while it's open and changes, for the life of the app.
 pub fn start(app: AppHandle, dir: PathBuf) {
-    if !ENABLED {
-        return;
-    }
     let shown = dir.display().to_string();
     let started = threads::spawn("buddy-panel-shots", "the panel screenshots", move || {
         let mut last: Option<Vec<u8>> = None;

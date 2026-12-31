@@ -1,17 +1,19 @@
-//! Logging to `%LOCALAPPDATA%\TFT Buddy\logs` (`~/Library/Logs/TFT Buddy` on a Mac), rotated by size. Dev builds log to a folder of
-//! their own and also to stderr.
+//! Logging to `%LOCALAPPDATA%\TFT Buddy\logs` (`~/Library/Logs/TFT Buddy` on a Mac), rotated by
+//! size. Dev builds log to a folder of their own and also to stderr.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use flexi_logger::{Cleanup, Criterion, FileSpec, Logger, LoggerHandle, Naming, WriteMode};
 
+use crate::DEV;
+
 static LOGGER: OnceLock<LoggerHandle> = OnceLock::new();
 
 const MAX_LOG_BYTES: u64 = 1024 * 1024;
 const KEPT_LOG_FILES: usize = 4;
 
-const LEVELS: &str = if cfg!(debug_assertions) {
+const LEVELS: &str = if DEV {
     "info, tft_buddy_lib=debug"
 } else {
     "info"
@@ -41,7 +43,7 @@ pub fn init() {
     .append()
     .format_for_files(timestamped)
     .write_mode(WriteMode::Direct);
-    if cfg!(debug_assertions) {
+    if DEV {
         logger = logger.duplicate_to_stderr(flexi_logger::Duplicate::Info);
     }
     match logger.start() {
@@ -62,11 +64,7 @@ pub fn init() {
     log::info!(
         "TFT Buddy {} ({}) starting, pid {}",
         env!("CARGO_PKG_VERSION"),
-        if cfg!(debug_assertions) {
-            "dev"
-        } else {
-            "release"
-        },
+        if DEV { "dev" } else { "release" },
         std::process::id()
     );
 }
@@ -87,16 +85,12 @@ fn timestamped(
 }
 
 /// Logging starts before Tauri, so this can't use Tauri's path resolver.
-pub fn log_dir() -> PathBuf {
+fn log_dir() -> PathBuf {
     let dir = if cfg!(target_os = "macos") {
         std::env::home_dir().map(|home| home.join("Library/Logs/TFT Buddy"))
     } else {
         std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("TFT Buddy/logs"))
     };
     let dir = dir.unwrap_or_else(|| std::env::temp_dir().join("TFT Buddy/logs"));
-    if cfg!(debug_assertions) {
-        dir.join("dev")
-    } else {
-        dir
-    }
+    if DEV { dir.join("dev") } else { dir }
 }

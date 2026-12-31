@@ -32,12 +32,10 @@ use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::ocr::TextReader;
 use buddy_vision::shop::{CardRead, ShopRead, hud_offset};
 
+use crate::DEV;
 use crate::locks::lock;
 use crate::status::Shared;
 
-/// Every build reads the game state. Only dev builds also save cuts of it, log it, and show it in
-/// the stats window.
-pub const DEV: bool = cfg!(debug_assertions);
 /// Frames read a second, at most: of the board, as the rest is looked at less often
 /// (`buddy_gamestate::ingress`).
 pub const FPS: f64 = 30.0;

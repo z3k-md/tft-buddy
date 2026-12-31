@@ -285,7 +285,7 @@ impl Shared {
             notice: live.notice.clone(),
             last_error: live.last_error.clone(),
             shop_marks: settings.shop_marks,
-            stats_window_available: crate::live::gamestate::DEV,
+            stats_window_available: crate::DEV,
             hotkey: settings.hotkey,
             board_hotkey: settings.board_hotkey,
             hotkey_problem: live.hotkey_problem.clone(),

@@ -28,7 +28,7 @@ use crate::windows::update_toast;
 
 /// Dev builds never update: they'd replace themselves with a release. When asked to check, they
 /// rehearse an update to their own version, which goes the same way and installs nothing.
-const ENABLED: bool = !cfg!(debug_assertions);
+const ENABLED: bool = !crate::DEV;
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const CHECK_EVERY: Duration = Duration::from_secs(15 * 60);
 /// After a failed check: Windows starts the app before the network is up.

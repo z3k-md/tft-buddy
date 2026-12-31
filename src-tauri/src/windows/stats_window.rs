@@ -58,7 +58,7 @@ pub struct StatePayload<'a> {
 
 /// Builds the stats window, hidden; the reader shows it over the game.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    if !crate::live::gamestate::DEV {
+    if !crate::DEV {
         return Ok(());
     }
     POPUP.create(app, SIZE)

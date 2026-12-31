@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 use buddy_match::{MatchSource, Sight};
 use tauri::{AppHandle, Manager};
 
-use crate::live::gamestate::{DEV, ScreenReader};
+use crate::DEV;
+use crate::live::gamestate::ScreenReader;
 use crate::planner::Planner;
 use crate::status::{Shared, now_ms};
 use crate::threads;

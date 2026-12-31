@@ -31,8 +31,6 @@ use crate::settings::Settings;
 use crate::status::{GameStatus, Shared};
 use crate::threads;
 
-/// Only dev builds time themselves.
-pub const ENABLED: bool = crate::live::gamestate::DEV;
 pub const FOLDER: &str = "perf";
 /// Logs kept: months of games, at about 15 MB an hour.
 const KEEP: usize = 300;
@@ -55,9 +53,6 @@ static ENDED: AtomicBool = AtomicBool::new(false);
 
 /// Starts the logger's thread for the life of the app. Called on the main thread.
 pub fn start(app: AppHandle, shared: Arc<Shared>, dir: PathBuf) {
-    if !ENABLED {
-        return;
-    }
     MAIN_THREAD.store(current_thread(), Ordering::Relaxed);
     threads::spawn("buddy-perf", "the performance log", move || {
         run(&app, &shared, &dir)
@@ -168,7 +163,7 @@ fn open(dir: &Path, conditions: &Value) -> std::io::Result<PathBuf> {
         "version": env!("CARGO_PKG_VERSION"),
         "commit": COMMIT.get_or_init(commit),
         "network": buddy_gamestate::sight::Sight::shipped(),
-        "profile": if cfg!(debug_assertions) { "dev" } else { "release" },
+        "profile": "dev",
         "cores": std::thread::available_parallelism().map_or(1, usize::from),
         "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
         "reader_fps": crate::live::gamestate::FPS,

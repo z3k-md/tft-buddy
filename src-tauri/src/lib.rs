@@ -38,12 +38,15 @@ use crate::data::setpack::SetPacks;
 use crate::data::{gamedata, setpack, stats};
 use crate::dev::{panel_shots, perf, star_log};
 use crate::live::gamestate::ScreenReader;
+use crate::live::live_match;
 use crate::live::service::Service;
-use crate::live::{gamestate, live_match};
 use crate::planner::{Planner, ShopFeed, commands as planner_commands};
 use crate::settings::{SETTINGS_FILE, Settings};
 use crate::status::Shared;
 use crate::windows::{collab_badge, follow, hotkey, panel, stats_window, strip};
+
+/// Dev builds record what they do (`dev`) and leave the player's install alone.
+const DEV: bool = cfg!(debug_assertions);
 
 /// How often the status goes out to the windows.
 const STATUS_TICK: Duration = Duration::from_secs(1);
@@ -105,7 +108,6 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let settings = Settings::load(&settings_path);
     log::info!("settings from {}: {settings:?}", settings_path.display());
 
-    let data_dir = data_dir(app);
     let shared = Arc::new(Shared::new(settings, settings_path));
     app.manage(shared.clone());
     // Early, so trouble further on doesn't keep a fix from arriving.
@@ -130,9 +132,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let gamedata = gamedata::GameDataStore::load(
         catalog.set,
         &cache_dir,
-        data_dir
-            .as_ref()
-            .map(|d| d.join(gamedata::BUNDLED_FILE))
+        bundled_data(app)
+            .map(|data| data.join(gamedata::BUNDLED_FILE))
             .as_deref(),
     );
     gamedata.refresh_in_background(app.clone());
@@ -151,7 +152,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     );
     app.manage(stats.clone());
 
-    let star_log = gamestate::DEV.then(|| bench::collected().join(star_log::FILE));
+    let star_log = DEV.then(|| bench::collected().join(star_log::FILE));
     let planner = Planner::start(app.clone(), catalog, stats, &config_dir, star_log);
     app.manage(planner.clone());
 
@@ -175,15 +176,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => shared.error(format!("couldn't start the capture service: {e}")),
     }
     follow::start(app.clone(), shared.clone())?;
-    panel_shots::start(app.clone(), bench::collected().join(panel_shots::FOLDER));
     if let Some(reader) = reader {
         live_match::start(app, reader);
     }
-    perf::start(
-        app.clone(),
-        shared.clone(),
-        bench::collected().join(perf::FOLDER),
-    );
+    if DEV {
+        dev::start(app, &shared);
+    }
     start_status_ticker(app.clone(), shared.clone())?;
     // A new install shows itself: with TFT closed there's only the tray icon to find.
     if !shared.settings().welcomed {
@@ -194,8 +192,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
 /// The bundled data. Dev builds read the repo's `data` folder; installed builds read the
 /// bundled resources. A missing folder is fine.
-fn data_dir(app: &AppHandle) -> Option<PathBuf> {
-    if cfg!(debug_assertions) {
+fn bundled_data(app: &AppHandle) -> Option<PathBuf> {
+    if DEV {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .map(|repo| repo.join("data"))
