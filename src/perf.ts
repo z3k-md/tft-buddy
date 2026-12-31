@@ -1,7 +1,7 @@
-// What a window times itself while performance logging is on (src-tauri/src/dev/perf.rs): how long
-// components take to render, frames that ran long and the script behind them, how long an input
-// took to show, how long after a frame of the game what answers it was painted, and round trips to
-// Rust. Rust asks for them as each window of the log ends (`perf://beat`); before the first ask and
+// What a window times itself while performance logging is on (src-tauri/src/dev/perf/page_times.rs):
+// how long components take to render, frames that ran long and the script behind them, how long an
+// input took to show, how long after a frame of the game what answers it was painted, and round trips
+// to Rust. Rust asks for them as each window of the log ends (`perf://beat`); before the first ask and
 // after the log closes, nothing is watched.
 import type { App } from 'vue';
 import type { Commands, Timing, UiKind, UiSpan } from './contract';

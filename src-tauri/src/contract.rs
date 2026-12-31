@@ -23,7 +23,7 @@ use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::data::art::ArtManifest;
 use crate::data::stats::StatsOverview;
-use crate::dev::perf::UiSpan;
+use crate::dev::perf::page_times::UiSpan;
 use crate::events;
 use crate::settings::{ServerSettings, Settings};
 

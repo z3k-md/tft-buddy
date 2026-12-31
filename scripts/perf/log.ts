@@ -1,5 +1,5 @@
-// The lines of a performance log. What they hold: crates/perf/src/lib.rs, and src-tauri/src/dev/perf.rs
-// for the samples.
+// The lines of a performance log. What they hold: crates/perf/src/lib.rs, and
+// src-tauri/src/dev/perf/samples.rs for the samples.
 
 import { parseJsonl } from '../jsonl';
 

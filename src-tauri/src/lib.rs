@@ -36,7 +36,8 @@ use tauri::{AppHandle, Manager, RunEvent};
 use crate::data::art::ArtCache;
 use crate::data::setpack::SetPacks;
 use crate::data::{gamedata, setpack, stats};
-use crate::dev::{panel_shots, perf, star_log};
+use crate::dev::perf::page_times;
+use crate::dev::{panel_shots, star_log};
 use crate::live::gamestate::ScreenReader;
 use crate::live::live_match;
 use crate::live::service::Service;
@@ -96,7 +97,7 @@ pub fn run() {
             if let Some(service) = app.try_state::<Service>() {
                 service.shutdown(Duration::from_secs(5));
             }
-            perf::stop();
+            buddy_perf::stop();
             log::info!("TFT Buddy stopped");
         }
     });

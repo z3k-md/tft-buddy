@@ -37,7 +37,7 @@ macro_rules! with_commands {
             collab_badge::collab_badge,
             collab_badge::collab_card,
             panel_shots::panel_changed,
-            perf::perf_ui,
+            page_times::perf_ui,
             updates::update_check,
             updates::update_install,
         ]
