@@ -19,8 +19,6 @@ import { latest } from './latest';
 import { nicknames } from './search';
 import type {
   OverviewPack,
-  BuildRow,
-  Builds,
   SampleAverage,
   StatsComp,
   StatsLineup,
@@ -30,17 +28,8 @@ import type { PlanSummary } from './types';
 import type { Rank, RankedBy } from '../api';
 import { useSubscriptions } from '../lifecycle';
 
-/** Rows on fewer boards than this aren't shown (Rust's MIN_COPIES). */
-const MIN = 25;
 /** Rows on fewer boards than this are shown dimmed after the rest (Rust's THIN_COPIES). */
 export const THIN = 100;
-
-/** The build a champion does best with: the first of its ranked ones, unless even that one is on
- * too few boards to say. */
-export function preferredBuild(builds: Builds | null): BuildRow | null {
-  const best = builds?.builds[0];
-  return best && best.count >= MIN ? best : null;
-}
 
 /** The time, ticking once a minute, for "5 min ago" lines. Call in setup. */
 export function useNow() {

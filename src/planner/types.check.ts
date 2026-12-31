@@ -16,6 +16,7 @@ import {
   object,
   oneOf,
   pair,
+  record,
   same,
   str,
   tagged,
@@ -278,6 +279,7 @@ const overviewPack = object({
   sampled_boards: uint,
   comps: array(statsComp),
   items: array(str),
+  preferred: record(array(str)),
   emblems: array(statsEmblem),
   explorer_boards: nullable(str),
 });

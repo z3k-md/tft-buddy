@@ -82,6 +82,12 @@ function statsOverview(): StatsOverview {
       sampled_boards: p.sampled_boards,
       comps: clone(p.comps),
       items: [...p.items],
+      preferred: Object.fromEntries(
+        (statsBuilds as Builds[]).flatMap((b) => {
+          const three = b.builds.find((r) => r.item_ids.length === 3);
+          return !b.holding.length && three ? [[b.unit_id, three.item_ids]] : [];
+        })
+      ),
       emblems: clone(p.emblems),
       explorer_boards: 'mock',
     },

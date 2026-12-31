@@ -106,6 +106,18 @@ impl Builds {
         answer.builds.truncate(solid.clamp(FEW_BUILDS, MAX_BUILDS));
         answer
     }
+
+    /// The three items each unit does best with, by unit id: its first build but for Thief's
+    /// Gloves, which are what a unit gets when there is nothing better to give it. A unit rarely
+    /// built gets the three it was given most.
+    pub fn preferred(pack: &StatsPack) -> BTreeMap<String, Vec<String>> {
+        let best = |unit_id: &String| {
+            let ranked = Builds::of(pack, unit_id, &[]).builds.into_iter();
+            let three = ranked.map(|b| b.item_ids).find(|ids| ids.len() == 3)?;
+            Some((unit_id.clone(), three))
+        };
+        pack.builds.keys().filter_map(best).collect()
+    }
 }
 
 /// `ids` as the pack numbers its items; `None` when it lacks one.
@@ -349,6 +361,26 @@ mod tests {
         let b = Builds::of(&p, "U", &held(&[THIEFS_GLOVES[0]]));
         assert_eq!((b.held.unwrap().count, b.items.len()), (300, 0));
         assert_eq!(Builds::of(&p, "U", &held(&["D"])).held, None);
+    }
+
+    #[test]
+    fn the_preferred_items_are_the_best_three_and_never_thiefs_gloves() {
+        let preferred = |rows| {
+            let mut p = pack(rows);
+            p.items[4] = THIEFS_GLOVES[0].into();
+            Builds::preferred(&p).remove("U").map(|ids| ids.join(""))
+        };
+        // The gloves place best, then B,C,D.
+        let rows = vec![
+            [0, 1, 4, 900, 900],
+            [0, 1, 2, 400, 1800],
+            [1, 2, 3, 400, 1600],
+        ];
+        assert_eq!(preferred(rows).as_deref(), Some("BCD"));
+        // On a handful of copies, the most played.
+        let few = vec![[0, 1, 4, 900, 900], [0, 1, 2, 3, 3], [1, 2, 3, 9, 45]];
+        assert_eq!(preferred(few).as_deref(), Some("BCD"));
+        assert_eq!(preferred(vec![[0, 1, 4, 900, 900]]), None);
     }
 
     #[test]

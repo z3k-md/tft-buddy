@@ -1,7 +1,7 @@
 //! Dev builds screenshot the planner panel while it's open, about once a second as long as it
 //! changes, so a change to the UI can be discussed against what was just on it. The page says when it
 //! may look different (src/panel/shots.ts): one that stands still costs nothing. A capture holds up
-//! the panel's mouse input for about 90 ms, so each one waits until the player's hands are still
+//! the panel's mouse input (about 90 ms on Windows, 30 on a Mac), so each one waits until the player's hands are still
 //! ([`QUIET`]): never mid-drag.
 //! The panel's own page is captured (WebView2's CapturePreview, or WKWebView's snapshot on a Mac):
 //! never the game or another window.
@@ -223,11 +223,11 @@ fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
 
     use block2::RcBlock;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-    use objc2_foundation::{NSDictionary, NSError};
+    use objc2_foundation::{NSData, NSDictionary, NSError};
     use objc2_web_kit::WKWebView;
 
-    fn png(image: &NSImage) -> Option<Vec<u8>> {
-        let bitmap = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
+    fn png(tiff: Vec<u8>) -> Option<Vec<u8>> {
+        let bitmap = NSBitmapImageRep::imageRepWithData(&NSData::from_vec(tiff))?;
         // SAFETY: no properties, so none of the wrong type.
         let png = unsafe {
             bitmap.representationUsingType_properties(
@@ -248,7 +248,10 @@ fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
             let done = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
                 // SAFETY: each is null or an object that lives through this call.
                 let shot = match unsafe { (image.as_ref(), error.as_ref()) } {
-                    (Some(image), _) => png(image).ok_or("no picture in it".to_owned()),
+                    (Some(image), _) => image
+                        .TIFFRepresentation()
+                        .map(|tiff| tiff.to_vec())
+                        .ok_or("no picture in it".to_owned()),
                     (_, Some(error)) => Err(error.localizedDescription().to_string()),
                     _ => Err("no answer".to_owned()),
                 };
@@ -263,8 +266,11 @@ fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
             }
         })
         .map_err(|e| e.to_string())?;
-    rx.recv_timeout(Duration::from_secs(3))
-        .map_err(|_| "the capture didn't finish".to_owned())?
+    let tiff = rx
+        .recv_timeout(Duration::from_secs(3))
+        .map_err(|_| "the capture didn't finish".to_owned())??;
+    // On this thread: it takes about 70 ms, and the main one brings the panel its mouse.
+    objc2::rc::autoreleasepool(|_| png(tiff)).ok_or("no picture in it".to_owned())
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]

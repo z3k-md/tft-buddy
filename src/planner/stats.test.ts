@@ -37,13 +37,12 @@ import {
   grade,
   lobbyLabel,
   pickLineup,
-  preferredBuild,
   sortComps,
   statsLine,
   useStats,
 } from './stats';
 import type { PlannerBridge } from './bridge';
-import type { Builds, StatsComp, StatsOverview } from './statsTypes';
+import type { StatsComp, StatsOverview } from './statsTypes';
 import type { PlanSummary } from './types';
 
 test("a real pack's comps and emblems match statsTypes.ts", () => {
@@ -80,15 +79,6 @@ test("Rust's ranked builds match statsTypes.ts", () => {
   }
 });
 
-test("the preferred items are the pack's first build, if enough boards had it", () => {
-  const all = (kept as Builds[]).find((b) => !b.holding.length)!;
-  expect(preferredBuild(all)).toBe(all.builds[0]);
-  const few = { ...all, builds: [{ ...all.builds[0], count: 24, thin: true }] };
-  expect(preferredBuild(few)).toBeNull();
-  expect(preferredBuild({ ...all, builds: [] })).toBeNull();
-  expect(preferredBuild(null)).toBeNull();
-});
-
 const comps = pack.comps as StatsComp[];
 const kayle = comps.find((c) => c.name === 'Swiftstriker Kayle')!;
 
@@ -115,6 +105,7 @@ test('the lobby and the age read as a player says them', () => {
       comps,
       emblems: [],
       items: [],
+      preferred: {},
       explorer_boards: null,
       rank: null,
       rank_by: 'player',

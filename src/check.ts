@@ -30,6 +30,14 @@ export const array =
   (x, p) =>
     Array.isArray(x) ? x.map((v, i) => c(v, `${p}[${i}]`)) : fail(p, 'an array', x);
 
+/** Of one kind of value, by id. */
+export const record =
+  <V>(c: Check<V>): Check<Record<string, V>> =>
+  (x, p) => {
+    if (typeof x !== 'object' || x === null || Array.isArray(x)) return fail(p, 'an object', x);
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, c(v, `${p}.${k}`)]));
+  };
+
 export const oneOf =
   <const L extends readonly string[]>(...values: L): Check<L[number]> =>
   (x, p) =>

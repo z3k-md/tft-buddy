@@ -11,6 +11,7 @@
 //! The player can have only some of the games counted, by rank and region ([`Sample`]): the server
 //! has a pack for each choice, and the boards of the others are left out as they load.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -52,8 +53,8 @@ pub enum StatsStatus {
     OtherSet { set: u32 },
 }
 
-/// What the panel shows of the stats: everything but the builds, which it asks for one unit at a
-/// time ([`stats_builds`]).
+/// What the panel shows of the stats: everything but the ranked builds, which it asks for one unit at
+/// a time ([`stats_builds`]).
 #[derive(Debug, Clone, Serialize)]
 pub struct StatsOverview {
     pub status: StatsStatus,
@@ -78,6 +79,8 @@ pub struct OverviewPack {
     pub comps: Vec<StatsComp>,
     /// The craftable completed items the builds count: the Items tab's.
     pub items: Vec<String>,
+    /// The three items each champion does best with, by unit id: the tooltips'.
+    pub preferred: BTreeMap<String, Vec<String>>,
     pub emblems: Vec<StatsEmblem>,
     /// Which ranked boards a search and an opened comp have to work with, as a name that changes
     /// when they do; `None` until they are here.
@@ -114,10 +117,23 @@ struct Inner {
     last: Option<Arc<Cached<StatsPack>>>,
     /// The pack shown: `last` when it is for the catalog's set.
     current: Option<Arc<Cached<StatsPack>>>,
+    /// [`Builds::preferred`] of `current`.
+    preferred: BTreeMap<String, Vec<String>>,
     /// The boards for `current`, or for the pack before it while the new ones download.
     boards: Option<Arc<Loaded>>,
     /// Why the last ones couldn't be fetched, until some are.
     boards_error: Option<String>,
+}
+
+impl Inner {
+    /// Shows this pack, or none.
+    fn show(&mut self, pack: Option<Arc<Cached<StatsPack>>>) {
+        self.preferred = pack
+            .as_ref()
+            .map(|c| Builds::preferred(&c.pack))
+            .unwrap_or_default();
+        self.current = pack;
+    }
 }
 
 pub struct Stats {
@@ -153,6 +169,7 @@ impl Stats {
                 generation: 0,
                 last: None,
                 current: None,
+                preferred: BTreeMap::new(),
                 boards: None,
                 boards_error: None,
             }),
@@ -198,7 +215,7 @@ impl Stats {
             inner.generation += 1;
             inner.client = client;
             inner.sample = settings.sample.clone();
-            inner.current = last.clone().filter(|c| self.fits(c));
+            inner.show(last.clone().filter(|c| self.fits(c)));
             inner.last = last;
             inner.boards = None;
             inner.boards_error = None;
@@ -305,7 +322,7 @@ impl Stats {
                             cached.pack.set,
                             self.catalog_set
                         );
-                        inner.current = None;
+                        inner.show(None);
                         inner.status = StatsStatus::OtherSet {
                             set: cached.pack.set,
                         };
@@ -319,7 +336,7 @@ impl Stats {
                                 cached.pack.builds.len()
                             );
                         }
-                        inner.current = Some(cached.clone());
+                        inner.show(Some(cached.clone()));
                         inner.status = StatsStatus::Ready;
                     }
                     inner.last = Some(cached);
@@ -362,6 +379,7 @@ impl Stats {
                     sampled_boards: p.sampled_boards,
                     comps: p.comps.clone(),
                     items: p.items.clone(),
+                    preferred: inner.preferred.clone(),
                     emblems: p.emblems.clone(),
                     explorer_boards: inner.boards.as_ref().map(|b| b.name()),
                 }
@@ -539,7 +557,6 @@ pub async fn stats_emblem_split(stats: State<'_, Arc<Stats>>) -> Result<Vec<Embl
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
-    use std::collections::BTreeMap;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
@@ -733,6 +750,12 @@ mod tests {
                 sampled_boards: 215_224,
                 comps: vec![],
                 items: vec!["DA_InfinityEdge".into()],
+                preferred: BTreeMap::from([(
+                    "DA_Jhin19".into(),
+                    ["DA_InfinityEdge", "DA_InfinityEdge", "DA_LastWhisper"]
+                        .map(String::from)
+                        .to_vec(),
+                )]),
                 emblems: vec![],
                 explorer_boards: Some("comps-1.bin".into()),
             }),

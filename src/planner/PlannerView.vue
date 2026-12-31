@@ -69,6 +69,12 @@
   watch(index, (idx) => {
     if (idx) preloadImages(idx.units.map((u) => icons.unit(u.id, u.icon)));
   });
+  // The tooltips' items: a tooltip comes up whole.
+  watch([index, pack], ([idx, p]) => {
+    if (!idx || !p) return;
+    const ids = new Set(Object.values(p.preferred).flat());
+    preloadImages([...ids].map((id) => icons.item(id, idx.item(id)?.icon ?? null)));
+  });
 
   const { bridge } = props;
   const finder = useFinder({ index, bridge, pack });
@@ -351,7 +357,7 @@
       :text="text"
       :tallies="plan?.tallies ?? []"
       :in-plan="plan?.copies ?? new Map()"
-      :bridge="bridge"
+      :preferred="pack?.preferred ?? {}"
       @add="actions.addUnit"
       @remove="actions.removeCopy"
     />

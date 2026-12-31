@@ -287,6 +287,9 @@ export interface OverviewPack {
   comps: StatsComp[];
   /** The craftable completed items the builds count. */
   items: string[];
+  /** The three items each champion does best with, by unit id; one nobody finished three on has
+   * none. */
+  preferred: Record<string, string[]>;
   emblems: StatsEmblem[];
   /** Which ranked boards there are to search, as a name that changes when they do; null
    * until they're downloaded. */

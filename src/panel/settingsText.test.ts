@@ -17,6 +17,7 @@ const pack: OverviewPack = {
   sampled_boards: 1234,
   comps: [],
   items: [],
+  preferred: {},
   emblems: [],
   explorer_boards: null,
 };

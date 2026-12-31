@@ -6,16 +6,14 @@
   // the game's, the champions are buttons: a click adds one to the plan, a right-click takes one
   // off, and hovering one shows a small card with its name and every trait it has. A champion's:
   // name, role, traits, for a champion the game unlocks the level and condition, and on the board
-  // and in the roster the finished items it does best with (its first build in the stats pack).
+  // and in the roster the three finished items it does best with.
   // Without the game text (none bundled for the set) both still show names, traits and tiers.
   // A control's is a line under it, saying what it does.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import Art from './Art.vue';
-  import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
   import { costVar } from './catalog';
   import type { GameText } from './gamedata';
-  import { preferredBuild } from './stats';
   import type { TraitTally } from './tally';
   import TipText from './TipText.vue';
   import type { CatalogUnit } from './types';
@@ -29,7 +27,8 @@
     tallies: readonly TraitTally[];
     /** Copies in the plan by unit id. */
     inPlan: ReadonlyMap<string, number>;
-    bridge: PlannerBridge;
+    /** The items each champion does best with, by unit id. */
+    preferred: Readonly<Record<string, readonly string[]>>;
   }>();
   const emit = defineEmits<{
     add: [unitId: string];
@@ -114,6 +113,8 @@
       role: text?.role ?? null,
       unlock: text?.unlock ?? null,
       traits: traitsOf(unit),
+      /** Empty without stats. */
+      items: o.target.build ? (props.preferred[unit.id] ?? []).map(itemOf) : [],
     };
   });
 
@@ -121,21 +122,6 @@
     const target = open.value?.target;
     return target?.kind === 'label' ? target.text : null;
   });
-
-  /** The preferred items of the champion whose tooltip is open; empty until Rust answers,
-   * and without stats. */
-  const preferred = shallowRef<{ name: string; src: string | null }[]>([]);
-  async function loadPreferred() {
-    preferred.value = [];
-    const o = open.value;
-    if (o?.target.kind !== 'unit' || !o.target.build) return;
-    const builds = await props.bridge.statsBuilds(o.target.id, []).catch(() => null);
-    const best = preferredBuild(builds);
-    if (open.value !== o || !best) return;
-    preferred.value = best.item_ids.map(itemOf);
-    // Taller now, so it may no longer fit where it was.
-    void place();
-  }
 
   // Rects are client pixels; the planner may be zoomed (the panel zooms to the game's size).
   const box = ref<HTMLElement | null>(null);
@@ -161,10 +147,7 @@
         ? placeLabel(anchor, el.offsetWidth, room)
         : placeTip(anchor, { w: el.offsetWidth, h: el.offsetHeight }, room);
   }
-  watch(open, () => {
-    void loadPreferred();
-    void place();
-  });
+  watch(open, place);
   // The plan changing under an open trait tooltip (a champion added) can change its height.
   watch(
     () => props.inPlan,
@@ -317,11 +300,11 @@
         </div>
         <p v-if="unitTip.unlock.text" class="desc">{{ unitTip.unlock.text }}</p>
       </template>
-      <template v-if="preferred.length">
+      <template v-if="unitTip.items.length">
         <div class="rule" />
         <span class="label">Preferred items</span>
         <div class="items">
-          <span v-for="(i, k) in preferred" :key="k" class="item" :title="i.name">
+          <span v-for="(i, k) in unitTip.items" :key="k" class="item" :title="i.name">
             <Art :src="i.src" :label="i.name" />
           </span>
         </div>
