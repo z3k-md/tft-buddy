@@ -24,7 +24,7 @@ pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{
     Choice, Explored, Filter, Finishes, HeldRows, HolderRow, LevelCell, LevelGrid, Levels,
-    MAX_FILTERS, Part, StarRow, Table, TableRow, Term, TooMany, TooManyFilters,
+    MAX_FILTERS, MAX_TERMS, Part, StarRow, Table, TableRow, Term, TooMany, TooManyFilters,
 };
 use file::{Columns, CompName};
 pub use fit::{Change, Fit, Replaced};

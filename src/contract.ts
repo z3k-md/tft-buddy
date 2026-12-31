@@ -171,8 +171,10 @@ export const MAX_NAME_CHARS = 60 as const;
 export const MAX_TABS = 5 as const;
 export const CODE_SLOTS = 10 as const;
 export const MAX_FILTERS = 16 as const;
+export const MAX_TERMS = 6 as const;
 export const MIN_TEAM = 6 as const;
 export const THIN_COPIES = 100 as const;
+export const STAR_COUNTED = 'DA_KDA19' as const;
 export const FLAG_COLORS = ['green', 'blue', 'red', 'purple', 'orange'] as const;
 export const LEVEL_BANDS = [
   { from: 0, to: 7 },

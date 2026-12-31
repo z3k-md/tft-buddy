@@ -40,7 +40,7 @@ pub use table::{
 };
 
 /// The most terms at once.
-const MAX_TERMS: usize = 6;
+pub const MAX_TERMS: usize = 6;
 /// Fewest boards for an average to say anything, and for what goes with the terms.
 const MIN_BOARDS: u32 = 8;
 const MIN_WITH: usize = 30;

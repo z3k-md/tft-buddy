@@ -2,12 +2,11 @@
 import { expect, test } from 'bun:test';
 import { CatalogIndex } from './catalog';
 import { set19 } from './mock/set19';
-import type { Term } from '../contract';
+import { MAX_TERMS, type Term } from '../contract';
 import {
   itemTerm,
   joinTerms,
   letGo,
-  MAX_TERMS,
   mergeTerms,
   stepTo,
   termName,

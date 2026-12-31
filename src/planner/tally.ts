@@ -3,15 +3,13 @@
 // its champions' stars where Snapshot has read them, and one for any other. Lobby-dependent traits
 // (Collab) count only these fixed contributions and are marked.
 import type { CatalogIndex } from './catalog';
-import type { CatalogTrait, PlanUnit } from '../contract';
+import { STAR_COUNTED, type CatalogTrait, type PlanUnit } from '../contract';
 
-/** Counts its champions' stars, not the champions. */
-const STAR_COUNTED = 'DA_KDA19';
 /** The player's champions with their best star. */
 export type Stars = ReadonlyMap<string, number>;
 const NO_STARS: Stars = new Map();
 
-/** What a champion adds to a trait of theirs. */
+/** What a champion adds to a trait of theirs: K/DA counts its champions' stars. */
 export function adds(unitId: string, traitId: string, stars: Stars): number {
   return traitId === STAR_COUNTED ? (stars.get(unitId) ?? 1) : 1;
 }

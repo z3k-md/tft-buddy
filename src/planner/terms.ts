@@ -1,19 +1,18 @@
 // What the search is about: the terms in its bar. Pure rules, shared by the bar, its matches and
 // the tabs. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
 import type { CatalogIndex } from './catalog';
-import type { CatalogUnit, Term } from '../contract';
-
-// crates/link/src/boards/explorer
-export const MAX_TERMS = 6;
+import { MAX_TERMS, type CatalogUnit, type Term } from '../contract';
 
 /** The star a champion is mostly played at. */
 export const usualStar = (unit: Pick<CatalogUnit, 'cost'>) => (unit.cost >= 5 ? 1 : 2);
+
+const usualStarOf = (index: CatalogIndex, id: string) => usualStar(index.unit(id) ?? { cost: 1 });
 
 /** A champion as a term. */
 export const unitTerm = (index: CatalogIndex, id: string): Term => ({
   kind: 'unit',
   id,
-  star: usualStar(index.unit(id) ?? { cost: 1 }),
+  star: usualStarOf(index, id),
   exact: false,
 });
 
@@ -22,19 +21,17 @@ export const itemTerm = (index: CatalogIndex, id: string): Term =>
   index.item(id)?.kind === 'component' ? { kind: 'component', id } : { kind: 'item', id, on: null };
 
 /** "Kayle", "Infinity Edge", "5 Pentakill". */
-/** What a search calls it: a term's name, with a star it isn't usually searched at. */
+export function termName(index: CatalogIndex, term: Term): string {
+  if (term.kind !== 'trait') return index.nameOf(term.id);
+  return `${term.count} ${index.trait(term.id)?.name ?? term.id}`;
+}
+
+/** The same, with a star it isn't usually searched at: "3★ Kayle", "1★+ Kayle". */
 export function termText(index: CatalogIndex, term: Term): string {
   const name = termName(index, term);
   if (term.kind !== 'unit') return name;
   if (term.exact || term.star === 3) return `${term.star}★ ${name}`;
-  return term.star === usualStar(index.unit(term.id) ?? { cost: 1 })
-    ? name
-    : `${term.star}★+ ${name}`;
-}
-
-export function termName(index: CatalogIndex, term: Term): string {
-  if (term.kind !== 'trait') return index.nameOf(term.id);
-  return `${term.count} ${index.trait(term.id)?.name ?? term.id}`;
+  return term.star === usualStarOf(index, term.id) ? name : `${term.star}★+ ${name}`;
 }
 
 export const termKey = (term: Term): string => Object.values(term).join(' ');

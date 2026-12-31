@@ -8,15 +8,15 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use buddy_link::{
-    Breakdown, Builds, EmblemSplit, Explored, Filter, Finish, Fit, Levels, MAX_FILTERS, MIN_TEAM,
-    THIN_COPIES, Table, Term, gamedata::GameData,
+    Breakdown, Builds, EmblemSplit, Explored, Filter, Finish, Fit, Levels, MAX_FILTERS, MAX_TERMS,
+    MIN_TEAM, THIN_COPIES, Table, Term, gamedata::GameData,
 };
 use buddy_planner::{
     BACK_FILL, BOARD_COLS, BOARD_ROWS, CODE_SLOTS, CollabPickArgs, DoneArgs, EditError,
     EditOutcome, FRONT_FILL, FlagColor, Hex, MAX_COPIES, MAX_NAME_CHARS, MAX_TABS, PLAN_SCHEMA,
     PlannerEditArgs, SnapshotOutcome,
 };
-use buddy_set::Catalog;
+use buddy_set::{Catalog, STAR_COUNTED};
 use serde_json::{Value, json};
 use syn::{Attribute, Expr, FnArg, GenericArgument, Item, ItemFn, Lit, Meta, PathArguments, Type};
 use ts_rs::{Config, TS, TypeVisitor};
@@ -65,8 +65,10 @@ fn the_ui_has_the_contract_as_it_is() {
         MAX_TABS,
         CODE_SLOTS,
         MAX_FILTERS,
+        MAX_TERMS,
         MIN_TEAM,
         THIN_COPIES,
+        STAR_COUNTED,
     ] {
         contract.constant(name, value);
     }
