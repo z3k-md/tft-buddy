@@ -1,13 +1,13 @@
 <script setup lang="ts">
   // This game's Collab champions, at the top of the Traits tab. While the game hasn't settled the
   // group, it says how many of the set's are still possible, and once those are few, shows their
-  // champions: solid when every group left has them, dimmed when only some do. "Pick" opens the
-  // groups, those still possible first, filtered by a champion's name; picking one overrides what
-  // the game shows for this match, and "Drop pick" goes back to that.
-  import { computed, nextTick, ref } from 'vue';
+  // champions: solid when every group left has them, dimmed when only some do. A group picked
+  // overrides what the game shows for this match, and "Drop pick" goes back to that.
+  import { computed, ref } from 'vue';
   import Face from '../parts/Face.vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { collabFaces } from './collab';
+  import CollabPicker from './CollabPicker.vue';
   import type { CatalogIndex } from '../catalog';
   import type { CollabStatus } from '../../contract';
 
@@ -21,43 +21,15 @@
   }>();
 
   const open = ref(false);
-  const filter = ref('');
-  const input = ref<HTMLInputElement | null>(null);
 
   const trait = computed(() => props.index.trait(props.status.trait_id));
-  const name = (id: string) => props.index.nameOf(id);
-  const names = (ids: readonly string[]) => ids.map(name);
-  const total = computed(() => props.status.groups.length);
   const known = computed(() => props.status.group !== null);
   const faces = computed(() => collabFaces(props.status));
 
   /** At most three names, then "+n". */
   function few(ids: readonly string[]): string {
-    const n = names(ids);
-    return n.length > 3 ? `${n.slice(0, 3).join(', ')} +${n.length - 3}` : n.join(', ');
-  }
-
-  const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-  /** Groups for the picker: those still possible, then the rest, each keeping the filter. */
-  const rows = computed(() => {
-    const q = fold(filter.value);
-    const left = new Set(props.status.left);
-    const all = props.status.groups.map((units, i) => ({
-      i,
-      units,
-      left: left.has(i),
-    }));
-    const shown = q ? all.filter((g) => g.units.some((u) => fold(name(u)).startsWith(q))) : all;
-    return [...shown.filter((g) => g.left), ...shown.filter((g) => !g.left)];
-  });
-
-  async function toggle() {
-    open.value = !open.value;
-    filter.value = '';
-    if (open.value) {
-      await nextTick();
-      input.value?.focus();
-    }
+    const names = ids.slice(0, 3).map((id) => props.index.nameOf(id));
+    return names.join(', ') + (ids.length > 3 ? ` +${ids.length - 3}` : '');
   }
 
   function choose(i: number | null) {
@@ -77,7 +49,9 @@
           {{ trait?.name ?? 'Collab' }}
           <span v-if="status.picked !== null" class="src">your pick</span>
           <span v-else-if="known" class="src">from the game</span>
-          <span v-else class="src"> {{ status.left.length }} of {{ total }} groups left </span>
+          <span v-else class="src">
+            {{ status.left.length }} of {{ status.groups.length }} groups left
+          </span>
         </span>
         <span v-if="!known && (status.seen.length || status.ruled_out.length)" class="units">
           <template v-if="status.seen.length">with {{ few(status.seen) }}</template>
@@ -95,7 +69,7 @@
         >
           Drop pick
         </button>
-        <button class="btn" :aria-expanded="open" @click="toggle">
+        <button class="btn" :aria-expanded="open" @click="open = !open">
           {{ open ? 'Close' : known ? 'Change' : 'Pick' }}
         </button>
       </span>
@@ -106,32 +80,13 @@
       <Face v-for="id in faces.maybe" :id="id" :key="id" class="maybe" :index="index" />
     </div>
 
-    <div v-if="open" class="picker">
-      <input
-        ref="input"
-        v-model="filter"
-        class="filter"
-        type="text"
-        spellcheck="false"
-        placeholder="Filter by a champion"
-        @keydown.esc.stop="toggle"
-        @keydown.enter="rows.length && choose(rows[0].i)"
-      />
-      <div class="groups">
-        <button
-          v-for="g in rows"
-          :key="g.i"
-          class="group"
-          :class="{ out: !g.left, on: status.group === g.i }"
-          :title="g.left ? 'Use this group this game' : 'The game has ruled this group out'"
-          @click="choose(g.i)"
-        >
-          <span class="n">{{ g.i + 1 }}</span>
-          <span>{{ names(g.units).join(' · ') }}</span>
-        </button>
-        <div v-if="!rows.length" class="none">No group has that champion.</div>
-      </div>
-    </div>
+    <CollabPicker
+      v-if="open"
+      :status="status"
+      :index="index"
+      @pick="choose"
+      @close="open = false"
+    />
   </div>
 </template>
 
@@ -249,76 +204,5 @@
   .btn:hover {
     border-color: var(--accent);
     color: var(--accent);
-  }
-
-  .picker {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
-  }
-
-  .filter {
-    height: 26px;
-    padding: 0 8px;
-    border: 1px solid var(--outline);
-    border-radius: 2px;
-    background: rgba(0, 0, 0, 0.25);
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-small);
-  }
-
-  .filter:focus {
-    outline: none;
-    border-color: var(--accent);
-  }
-
-  .groups {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    max-height: 260px;
-    overflow-y: auto;
-  }
-
-  .group {
-    display: grid;
-    grid-template-columns: 20px 1fr;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 6px;
-    border: 1px solid transparent;
-    border-radius: 2px;
-    background: transparent;
-    color: var(--text);
-    font-size: var(--fs-caption);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .group:hover {
-    background: rgba(255, 255, 255, 0.045);
-  }
-
-  .group.on {
-    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-
-  .group.out {
-    color: var(--faint);
-  }
-
-  .group .n {
-    color: var(--faint);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
-  .none {
-    padding: 6px;
-    color: var(--faint);
-    font-size: var(--fs-caption);
   }
 </style>
