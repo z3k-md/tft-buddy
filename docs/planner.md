@@ -95,11 +95,11 @@ From six champions on, the planner says how the board that's up did in ranked ga
 
 ## Plans
 
-- The open plans are tabs over the board, up to five. `＋` or `Ctrl+T` opens an empty one. `Ctrl+Tab` goes to the next. When they don't all fit, the wheel scrolls them.
+- The open plans are tabs over the board, up to five. `＋` or `Ctrl+T` opens an empty one, unless the one that's up is empty already: then there's no `＋`. `Ctrl+Tab` goes to the next. When they don't all fit, the wheel scrolls them.
 - `×` or a middle click closes a tab. A saved plan stays under Comps. One that isn't saved is gone, and so is a saved one that was cleared, so their `×` turns into **Close?** and waits for a second click. A comp you only looked at closes at once.
 - Each tab keeps its own undo. A saved plan that was cleared stays until its tab closes, so undo can bring it back.
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
-- A right-click on a tab, or the `▾` on the one that's up, saves or renames its board, duplicates it, or copies its team code.
+- A right-click on a tab, or the `▾` on the one that's up once it has a champion, saves or renames its board, duplicates it, or copies its team code.
 - `Ctrl+Shift+S` saves a copy.
 - Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others last until the match is over.
 - Each match starts on one empty board, the other tabs closed. A comp built in the queue is kept for it, and a blank board left up beside it closes as the match loads, unless the planner is open.

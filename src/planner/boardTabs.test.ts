@@ -64,6 +64,12 @@ test('each has its own team code, and says when it has no champions', () => {
   ]);
 });
 
+test('one is blank when it is empty and not saved', () => {
+  expect(openBoards(state, true).map((b) => b.blank)).toEqual([false, false, true]);
+  const saved = state.saved.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
+  expect(openBoards({ ...state, saved }, true).map((b) => b.blank)).toEqual([false, false, true]);
+});
+
 test('stepping past the last tab starts over', () => {
   expect(tabBeside(state, 1)).toBe('b');
   expect(tabBeside(state, -1)).toBe('a');

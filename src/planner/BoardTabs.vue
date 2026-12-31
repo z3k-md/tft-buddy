@@ -4,7 +4,8 @@
   // flag keeps the board's colour and is filled while the shop marks the board; a click lights it or
   // puts it out, whichever board is up. A tab is as wide as its name needs; when they don't all fit
   // they narrow to a least width, then scroll. A comp only browsed has its name in italics: the next one
-  // takes its tab.
+  // takes its tab. While the board that's up is blank there's no ▾ and no ＋: a new one would only take
+  // its place.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
@@ -30,6 +31,7 @@
   const { edit, flipFlag, loadPlan, newPlan } = props.actions;
 
   const full = computed(() => props.boards.length >= MAX_TABS);
+  const blank = computed(() => props.boards.some((b) => b.active && b.blank));
   const FLAG_TIP = { kind: 'label', text: 'Toggle tracking of this comp' } as const;
 
   function rename(board: OpenBoard, typed: string | null, entered: boolean) {
@@ -47,8 +49,8 @@
     closing.value = null;
   }
   onBeforeUnmount(letGo);
-  /** The last board, with nothing on it, has nothing to close. */
-  const closes = (b: OpenBoard) => props.boards.length > 1 || b.loses || b.saved;
+  /** The last board, when it's blank, has nothing to close. */
+  const closes = (b: OpenBoard) => props.boards.length > 1 || !b.blank;
   function close(b: OpenBoard) {
     if (!closes(b)) return;
     const sure = !b.loses || closing.value === b.plan_id;
@@ -129,7 +131,7 @@
         v-for="b in boards"
         :key="b.plan_id"
         class="tab"
-        :class="{ on: b.active, asked: b === asked, browsed: b.browsed }"
+        :class="{ on: b.active, blank: b.blank, asked: b === asked, browsed: b.browsed }"
         :style="{ '--flag': `var(--flag-${b.color})` }"
         @auxclick.middle="close(b)"
         @mouseleave="letGo"
@@ -167,7 +169,7 @@
             <span>{{ b.name }}</span>
           </button>
           <button
-            v-if="b.active && closing !== b.plan_id"
+            v-if="b.active && !b.blank && closing !== b.plan_id"
             class="more"
             :class="{ on: b === asked }"
             aria-haspopup="menu"
@@ -193,6 +195,7 @@
       </div>
     </div>
     <button
+      v-if="!blank"
       class="add"
       :disabled="full"
       :title="full ? `${MAX_TABS} boards at most` : `New board (${CTRL}+T)`"
@@ -287,7 +290,7 @@
   }
 
   /* Room for its ▾ when five share the row. */
-  .tab.on {
+  .tab.on:not(.blank) {
     min-width: 140px;
   }
 
