@@ -9,10 +9,11 @@ use std::sync::Arc;
 use super::super::items::ItemFacts;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::{Boards, UnitCopy};
+use super::atom::{Atom, Starred};
 use super::holders::{BUILDS_FROM, thin};
 use super::levels::Levels;
-use super::sets::{Atom, Set, Starred};
-use super::{HeldItem, Holder, ItemOn, ItemsOn, UnitSpecial, as_item, as_unit};
+use super::sets::Set;
+use super::{HeldItem, Holder, ItemOn, ItemsOn, UnitSpecial};
 use crate::held_by::{HeldBy, Holders, MOST};
 
 /// Fewest builds with one to list it. On fewer, how they rank in one region's games says little
@@ -22,13 +23,13 @@ const MIN_BUILDS: f64 = 50.0;
 impl Boards {
     /// What they do on the champion among `atoms`, when there's just one.
     pub(super) fn special_on(&self, levels: Levels, atoms: &[Atom]) -> Option<UnitSpecial> {
-        let mut units = atoms.iter().filter_map(as_unit);
+        let mut units = atoms.iter().filter_map(Atom::unit);
         let asked = units.next().filter(|_| units.next().is_none())?;
-        let no_item = |a: &&Atom| as_item(a).is_none();
+        let no_item = |a: &&Atom| a.item().is_none();
         let others: Vec<Atom> = atoms.iter().filter(no_item).cloned().collect();
         let mut special = (*self.special_of(levels, atoms, asked)).clone();
         if others.len() < atoms.len() {
-            let typed = atoms.iter().filter_map(as_item);
+            let typed = atoms.iter().filter_map(Atom::item);
             let typed: Vec<&str> = typed.map(|i| self.item_id(i)).collect();
             let more = |i: &ItemOn| !typed.contains(&&i.item_id[..]);
             special.artifacts.items.retain(more);
@@ -41,10 +42,10 @@ impl Boards {
     fn special_of(&self, levels: Levels, atoms: &[Atom], asked: Starred) -> Arc<UnitSpecial> {
         let work_out = || {
             let set = self.set(levels, atoms);
-            let fitted = self.fitted(&set, asked, &self.prior(&set, asked));
+            let fitted = self.fitted(&set, asked);
             let those = |listed: fn(ItemFacts) -> bool| {
                 fitted.as_ref().map_or_else(ItemsOn::default, |f| ItemsOn {
-                    average: f.all(),
+                    average: Some(f.average()),
                     items: self.items_on(f, |i, n| listed(self.about(i)) && n >= MIN_BUILDS),
                 })
             };
@@ -65,7 +66,7 @@ impl Boards {
     /// builds to say, who holds it most.
     pub(super) fn held_special(&self, levels: Levels, atoms: &[Atom], top: usize) -> Vec<HeldItem> {
         let special = |i: &ItemNo| self.about(*i).special();
-        let items = atoms.iter().filter_map(as_item).filter(special);
+        let items = atoms.iter().filter_map(Atom::item).filter(special);
         let each = items.flat_map(|item| {
             let set = self.set(levels, atoms);
             let holders = self.best_with(&set, item, top);
@@ -74,8 +75,8 @@ impl Boards {
             }
             vec![HeldItem {
                 item_id: self.item_id(item).to_owned(),
-                boards: set.len() as u32,
-                average: self.average(&set),
+                boards: set.sum.n,
+                average: set.shown_average(),
                 holders,
             }]
         });
@@ -93,7 +94,7 @@ impl Boards {
         }
         let enough = (0u8..).map(UnitNo).zip(builds);
         let enough = enough.filter(|&(_, n)| f64::from(n) >= MIN_BUILDS);
-        let others = set.atoms.iter().filter(|a| as_item(a) != Some(item));
+        let others = set.atoms.iter().filter(|a| a.item() != Some(item));
         let others: Vec<Atom> = others.cloned().collect();
         let mut best: Vec<(UnitNo, Holder)> = enough
             .filter_map(|(unit, _)| {
@@ -158,14 +159,5 @@ impl Boards {
             on.truncate(MOST);
         }
         all
-    }
-
-    /// The champion as it's mostly played.
-    fn usual(&self, unit: UnitNo) -> Starred {
-        Starred {
-            unit,
-            star: self.explorer.unit_info(unit).usual_star(),
-            exact: false,
-        }
     }
 }

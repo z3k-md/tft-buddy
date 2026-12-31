@@ -13,16 +13,17 @@ use thiserror::Error;
 use super::super::Boards;
 use super::super::items::distinct;
 use super::super::numbers::{ItemNo, UnitNo};
+use super::super::tally::Placed;
+use super::atom::{Atom, Starred};
 use super::index::{STARS, starred};
 use super::levels::{LevelCell, Levels};
-use super::sets::{Atom, Set, Starred, Sum};
+use super::score::{Score, Sum};
+use super::sets::{More, Set};
 use super::{MIN_BOARDS, Term, rounded};
 
 /// The most filters at once, and the most terms in one: all that a search's components can make.
 const MAX_FILTERS: usize = 16;
 const MAX_ANY: usize = 16;
-/// Item numbers are a byte.
-const ITEMS: usize = 255;
 
 /// Boards that any of these is true of.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,8 +104,8 @@ pub(super) struct Count {
 }
 
 impl Count {
-    fn add(&mut self, place: u8, (comp, own): (f64, f64)) {
-        self.sum.add(comp, own);
+    fn add(&mut self, place: u8, score: Score) {
+        self.sum.add(score);
         self.places += u32::from(place);
         self.top4 += u32::from(place <= 4);
         self.wins += u32::from(place == 1);
@@ -116,49 +117,25 @@ impl Count {
         let enough = boards >= MIN_BOARDS;
         Finishes {
             boards,
-            average: rounded(enough.then(|| share(self.places))),
-            adjusted: rounded(adjusted).filter(|_| enough),
+            average: enough.then(|| rounded(share(self.places))),
+            adjusted: adjusted.filter(|_| enough).map(rounded),
             top4: share(self.top4),
             win: share(self.wins),
         }
     }
 }
 
-type Counts = Arc<Vec<Count>>;
-/// The set they're counted on, by its levels and terms, and whose items for what one champion holds.
+/// The set a table is counted on, by its levels and terms, and whose items for what one champion
+/// holds.
 pub(super) type CountsOf = (Levels, Vec<Atom>, Option<UnitNo>);
-
-/// Where each thing's count is: champions at each star, items, then trait steps.
-struct Places {
-    units: usize,
-    steps: usize,
-}
-
-impl Places {
-    fn star(&self, unit: UnitNo, star: u8) -> usize {
-        starred(unit, star)
-    }
-
-    fn item(&self, item: ItemNo) -> usize {
-        self.units * STARS + usize::from(item.0)
-    }
-
-    fn step(&self, at: usize) -> usize {
-        self.units * STARS + ITEMS + at
-    }
-
-    fn all(&self) -> usize {
-        self.step(self.steps)
-    }
-}
 
 /// The boards the filters leave, and what counting something more of them starts from.
 struct Asked<'a> {
     set: &'a Set,
-    /// By [`Places`], of the set, of every board there, and of each of its terms alone.
-    here: Counts,
-    every: Counts,
-    each: Vec<Counts>,
+    /// By [`Boards::place`], of the set, of every board there, and of each of its terms alone.
+    here: Arc<Vec<Count>>,
+    every: Arc<Vec<Count>>,
+    each: Vec<Arc<Vec<Count>>>,
 }
 
 /// `atoms` in order, each once, less any that is `needless` beside another.
@@ -194,62 +171,45 @@ impl Boards {
         let atoms = self.filter_atoms(filters)?;
         let set = self.set(levels, &atoms);
         let mut whole = Count::default();
-        for &b in &set.boards {
-            whole.add(self.finish(b).place, self.explorer.parts(&set.from, b));
+        for (b, score) in self.scored(&set) {
+            whole.add(self.finish(b).place, score);
         }
-        let mut table = Table {
-            total: whole.finishes(set.average),
-            overall: rounded(self.every(Levels::default()).average),
+        let table = Table {
+            total: whole.finishes(set.average()),
+            overall: self.every(Levels::default()).average().map(rounded),
             levels: self.levels_placed(&atoms),
             ..Table::default()
         };
-        if set.len() < MIN_BOARDS as usize {
+        if set.sum.n < MIN_BOARDS {
             return Ok(table);
         }
         let asked = self.asked(&set, None);
-        let places = self.places();
-        let units = (0..places.units).map(|at| UnitNo(at as u8));
-        for unit in units {
-            for star in 1..=STARS as u8 {
-                let exact = true;
-                let thing = Atom::Unit(Starred { unit, star, exact });
-                let named = (self.unit_id(unit), Some(star));
-                let row = self.row(&asked, places.star(unit, star), &thing, named);
-                table.stars.extend(row);
-            }
-        }
-        for (at, step) in self.explorer.steps.iter().enumerate() {
-            let named = (self.trait_id(step.of), Some(step.count));
-            let row = self.row(&asked, places.step(at), &Atom::Step(*step), named);
-            table.traits.extend(row);
-        }
-        let items: Vec<ItemNo> = self
-            .item_numbers()
-            .filter(|&i| asked.here[places.item(i)].sum.n >= MIN_BOARDS)
-            .collect();
-        let holders = self.usual_holders(&set, &items);
-        for (&item, holder) in items.iter().zip(holders) {
-            let named = (self.item_id(item), None);
-            let row = self.row(&asked, places.item(item), &Atom::Item(item, 1), named);
-            table.items.extend(row.map(|row| TableRow {
-                holder: holder.map(|u| self.unit_id(u).to_owned()),
-                ..row
-            }));
-        }
-        for unit in self.asked_for(&atoms) {
+        let row = |thing: Atom| self.row(&asked, &thing);
+        let units = (0..self.columns.units.len()).map(|at| UnitNo(at as u8));
+        let stars = units.flat_map(|u| (1..=STARS).map(move |star| Starred::exactly(u, star)));
+        let steps = self.explorer.steps.iter();
+        let items = self.item_numbers().filter_map(|item| {
+            Some(TableRow {
+                holder: self.usual_holder(&set, item),
+                ..row(Atom::Item(item, 1))?
+            })
+        });
+        let held = self.asked_for(&atoms).into_iter().map(|unit| {
             let asked = self.asked(&set, Some(unit));
-            let row = |item: ItemNo| {
-                let held = Atom::Held(unit, item, 1);
-                let named = (self.item_id(item), None);
-                self.row(&asked, usize::from(item.0), &held, named)
-            };
-            table.held.push(HeldRows {
+            let row = |item| self.row(&asked, &Atom::Held(unit, item, 1));
+            HeldRows {
                 unit_id: self.unit_id(unit).to_owned(),
                 rows: self.item_numbers().filter_map(row).collect(),
-            });
-        }
-        table.comps = self.comps_placed(&set);
-        Ok(table)
+            }
+        });
+        Ok(Table {
+            stars: stars.map(Atom::Unit).filter_map(row).collect(),
+            items: items.collect(),
+            held: held.collect(),
+            traits: steps.map(|s| Atom::Step(*s)).filter_map(row).collect(),
+            comps: self.comps_placed(&set),
+            ..table
+        })
     }
 
     fn filter_atoms(&self, filters: &[Filter]) -> Result<Vec<Atom>, TooManyFilters> {
@@ -291,13 +251,6 @@ impl Boards {
         (0..self.columns.items.len()).map(|at| ItemNo(at as u8))
     }
 
-    fn places(&self) -> Places {
-        Places {
-            units: self.columns.units.len(),
-            steps: self.explorer.steps.len(),
-        }
-    }
-
     /// The champions the terms ask to be there.
     fn asked_for(&self, atoms: &[Atom]) -> Vec<UnitNo> {
         fn units(atom: &Atom) -> Vec<UnitNo> {
@@ -328,33 +281,44 @@ impl Boards {
         }
     }
 
-    /// Everything on the set's boards by [`Places`], or by number the items `on` one champion.
-    fn counts(&self, set: &Set, on: Option<UnitNo>) -> Counts {
+    /// Where the count of `thing` is: champions at each star, then items and trait steps as every
+    /// set numbers them. What a champion holds is by item.
+    fn place(&self, thing: &Atom) -> Option<usize> {
+        Some(match thing {
+            Atom::Unit(u) => starred(u.unit, u.star),
+            Atom::Held(_, item, _) => usize::from(item.0),
+            _ => self.stars() + usize::from(self.code_of(thing)?),
+        })
+    }
+
+    fn stars(&self) -> usize {
+        self.columns.units.len() * usize::from(STARS)
+    }
+
+    /// Everything on the set's boards by [`Boards::place`], or the items `on` one champion.
+    fn counts(&self, set: &Set, on: Option<UnitNo>) -> Arc<Vec<Count>> {
         // What a champion holds is the same whether or not it's asked for.
-        let there = |a: &Atom| matches!(a, Atom::Unit(u) if Some(u.unit) == on && u.is_any());
+        let there = |a: &Atom| a.unit().is_some_and(|u| Some(u.unit) == on && u.is_any());
         let atoms = set.atoms.iter().filter(|a| !there(a)).cloned().collect();
-        let key = (set.levels, atoms, on);
-        self.explorer.counts.get(key, |_| match on {
+        let counts = &self.explorer.counts;
+        counts.get((set.levels, atoms, on), |_| match on {
             Some(unit) => self.count_held(set, unit),
             None => self.count_all(set),
         })
     }
 
     fn count_all(&self, set: &Set) -> Vec<Count> {
-        let index = &self.explorer;
-        let places = self.places();
-        let mut counts = vec![Count::default(); places.all()];
-        for &b in &set.boards {
+        let units = self.columns.units.len();
+        let mut counts = vec![Count::default(); self.stars() + self.explorer.codes()];
+        for (b, score) in self.scored(set) {
             let place = self.finish(b).place;
-            let parts = index.parts(&set.from, b);
-            let (things, stars) = index.things_and_stars_on(b);
-            for star in stars.iter().map(|at| usize::from(*at)) {
-                counts[star].add(place, parts);
+            let (things, stars) = self.explorer.on.with_stars(b);
+            for star in stars {
+                counts[usize::from(*star)].add(place, score);
             }
-            // Items and steps are numbered here as they are there, after the champions.
             for thing in things.iter().map(|at| usize::from(*at)) {
-                if let Some(at) = thing.checked_sub(places.units) {
-                    counts[places.item(ItemNo(0)) + at].add(place, parts);
+                if thing >= units {
+                    counts[self.stars() + thing].add(place, score);
                 }
             }
         }
@@ -362,18 +326,17 @@ impl Boards {
     }
 
     fn count_held(&self, set: &Set, unit: UnitNo) -> Vec<Count> {
-        let mut counts = vec![Count::default(); ITEMS];
+        let mut counts = vec![Count::default(); self.columns.items.len()];
         let mut held: Vec<ItemNo> = Vec::new();
-        let holding = &self.explorer.holding[usize::from(unit.0)];
+        let holding = &self.explorer.on.holding[usize::from(unit.0)];
         let count = |b| {
             held.clear();
             for copy in self.copies_of(b).filter(|c| c.unit == unit) {
                 held.extend(copy.items);
             }
-            let place = self.finish(b).place;
-            let parts = self.explorer.parts(&set.from, b);
+            let (place, score) = (self.finish(b).place, self.score(set, b));
             for item in distinct(&held) {
-                counts[usize::from(item.0)].add(place, parts);
+                counts[usize::from(item.0)].add(place, score);
             }
         };
         if set.is_many(self.len()) {
@@ -387,29 +350,31 @@ impl Boards {
 
     /// `None` on too few boards. Its estimate is what a filter for it would make of all of them, so
     /// a filter that `thing` is a closer look at doesn't count beside it.
-    fn row(
-        &self,
-        asked: &Asked,
-        at: usize,
-        thing: &Atom,
-        (id, step): (&str, Option<u8>),
-    ) -> Option<TableRow> {
+    fn row(&self, asked: &Asked, thing: &Atom) -> Option<TableRow> {
+        let at = self.place(thing)?;
         let on = &asked.here[at];
         if on.sum.n < MIN_BOARDS {
             return None;
         }
         let set = asked.set;
         let adjusted = if set.atoms.iter().any(|a| a.implies(thing)) {
-            set.average
+            set.average()
         } else {
-            let each = asked.each.iter().map(|counts| counts[at].sum);
-            let every = asked.every[at].sum;
-            let beside = |a: &Atom| !thing.implies(a);
-            Some(self.with_more(set, beside, thing, on.sum, every, each))
+            let more = More {
+                here: on.sum,
+                every: asked.every[at].sum,
+                each: asked.each.iter().map(|counts| counts[at].sum),
+            };
+            Some(self.with_more(set, thing, more, |a| !thing.implies(a)))
+        };
+        let (id, at) = match *thing {
+            Atom::Unit(u) => (self.unit_id(u.unit), Some(u.star)),
+            Atom::Step(step) => (self.trait_id(step.of), Some(step.count)),
+            _ => (self.item_id(thing.item()?), None),
         };
         Some(TableRow {
             id: id.to_owned(),
-            at: step,
+            at,
             holder: None,
             finishes: on.finishes(adjusted),
         })
@@ -417,7 +382,7 @@ impl Boards {
 
     fn levels_placed(&self, atoms: &[Atom]) -> Vec<LevelCell> {
         let anywhere = self.set(Levels::default(), atoms);
-        let mut placed = [super::super::tally::Placed::default(); Levels::EACH.len()];
+        let mut placed = [Placed::default(); Levels::EACH.len()];
         for &b in &anywhere.boards {
             let level = self.level(b);
             if let Some(at) = Levels::EACH.iter().position(|l| l.has(level)) {
@@ -430,21 +395,19 @@ impl Boards {
     fn comps_placed(&self, set: &Set) -> Vec<TableRow> {
         // The last is of those with none.
         let mut counts = vec![Count::default(); self.comps.len() + 1];
-        for &b in &set.boards {
+        for (b, score) in self.scored(set) {
             let comp = self.comp_of(b);
             let at = comp.map_or(self.comps.len(), |c| usize::from(c.0));
-            let parts = self.explorer.parts(&set.from, b);
-            counts[at].add(self.finish(b).place, parts);
+            counts[at].add(self.finish(b).place, score);
         }
         let keys = self.comps.iter().map(|c| c.name.key.as_str()).chain([""]);
-        let rows = keys.zip(&counts);
-        rows.filter(|(_, on)| on.sum.n >= MIN_BOARDS)
-            .map(|(key, on)| TableRow {
-                id: key.to_owned(),
-                at: None,
-                holder: None,
-                finishes: on.finishes(self.some_of(set, on.sum)),
-            })
-            .collect()
+        let rows = keys.zip(&counts).filter(|(_, on)| on.sum.n >= MIN_BOARDS);
+        rows.map(|(key, on)| TableRow {
+            id: key.to_owned(),
+            at: None,
+            holder: None,
+            finishes: on.finishes(Some(set.average_of(on.sum))),
+        })
+        .collect()
     }
 }

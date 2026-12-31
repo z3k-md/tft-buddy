@@ -2,15 +2,29 @@
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use super::super::Boards;
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::super::units::Units;
+use super::atom::Atom;
 use super::holders::thin;
-use super::index::{Step, TraitNo};
-use super::sets::{Set, Sum};
-use super::{CompCarrier, CompRow, TraitStep, rounded};
+use super::index::{Step, TraitNo, most};
+use super::levels::Levels;
+use super::score::Sum;
+use super::sets::Set;
+use super::terms::Atoms;
+use super::{CompCarrier, CompGroup, CompRow, MIN_WITH, TraitStep, rounded};
 
+/// Rows of a search, of one with nothing typed, and of each group with a term less.
+const ROWS: usize = 12;
+const ALL_ROWS: usize = 60;
+const ROWS_WITHOUT: usize = 2;
+/// Fewer boards than this with everything, and hardly a comp among them, also show what the comps
+/// are with a term less.
+const FEW_BOARDS: usize = 300;
+/// The most groups with as many terms less.
+const WAYS: usize = 2;
 /// Boards read to picture a comp.
 const PICTURED: usize = 2000;
 /// Fewest boards of a comp at one depth to picture it.
@@ -21,7 +35,6 @@ const FEW_ROWS: usize = 3;
 const DEPTHS: usize = 32;
 
 /// What the player asked for, as a comp's picture must show it.
-#[derive(Default)]
 pub(super) struct Asked {
     pub steps: Vec<Step>,
     pub items: Vec<ItemNo>,
@@ -35,17 +48,75 @@ struct Row {
     sum: Sum,
 }
 
-/// The place of the first of the largest.
-fn most(counts: &[u32]) -> usize {
-    (0..counts.len())
-        .rev()
-        .max_by_key(|&at| counts[at])
-        .unwrap_or(0)
-}
-
 impl Boards {
+    /// The comps with all of the terms, and when those are hardly any, with fewer of them.
+    pub(super) fn comp_groups(&self, set: &Set, atoms: &Atoms) -> Vec<CompGroup> {
+        let mut asked = Asked {
+            steps: atoms.steps(),
+            items: atoms.items(),
+            units: atoms.units().iter().map(|u| u.unit).collect(),
+        };
+        // Components that can only make one item are as good as that item.
+        if let ([only], true) = (atoms.made(), asked.items.is_empty()) {
+            asked.items.push(*only);
+        }
+        let typed = atoms.all.len();
+        let mut groups = Vec::new();
+        let rows = self.comp_rows(set, &asked, if typed == 0 { ALL_ROWS } else { ROWS });
+        let hardly_any = rows.len() < 2 && set.len() < FEW_BOARDS && typed > 1;
+        if !rows.is_empty() {
+            groups.push(CompGroup {
+                without: vec![],
+                average: set.average().map(rounded),
+                rows,
+            });
+        }
+        if hardly_any {
+            let most = if groups.is_empty() { typed - 1 } else { 1 };
+            let mut less = (1..=most).map(|n| self.groups_without(set.levels, atoms, n, &asked));
+            groups.extend(less.find(|g| !g.is_empty()).unwrap_or_default());
+        }
+        groups
+    }
+
+    /// The comps with `n` terms left out, in the ways to that keep the most boards.
+    fn groups_without(
+        &self,
+        levels: Levels,
+        atoms: &Atoms,
+        n: usize,
+        asked: &Asked,
+    ) -> Vec<CompGroup> {
+        let all = atoms.all.len();
+        let mut ways: Vec<(Vec<usize>, Arc<Set>)> = (1u32..1 << all)
+            .filter(|bits| bits.count_ones() as usize == n)
+            .map(|bits| {
+                let gone: Vec<usize> = (0..all).filter(|at| bits >> at & 1 == 1).collect();
+                let set = self.set(levels, &atoms.without(&gone));
+                (gone, set)
+            })
+            .filter(|(_, set)| set.len() >= MIN_WITH)
+            .collect();
+        ways.sort_by_key(|(_, set)| Reverse(set.len()));
+        ways.truncate(WAYS);
+        let groups = ways.iter().map(|(gone, set)| {
+            let asked = Asked {
+                steps: set.atoms.iter().filter_map(Atom::step).collect(),
+                items: set.atoms.iter().filter_map(Atom::item).collect(),
+                units: asked.units.clone(),
+            };
+            let term = |at: &usize| atoms.of.iter().position(|a| a == at);
+            CompGroup {
+                without: gone.iter().filter_map(term).collect(),
+                average: set.average().map(rounded),
+                rows: self.rows(set, &asked, ROWS_WITHOUT, false),
+            }
+        });
+        groups.filter(|g| !g.rows.is_empty()).collect()
+    }
+
     /// The comps on the set's boards, best first, at most `top`.
-    pub(super) fn comp_rows(&self, set: &Set, asked: &Asked, top: usize) -> Vec<CompRow> {
+    fn comp_rows(&self, set: &Set, asked: &Asked, top: usize) -> Vec<CompRow> {
         let rows = self.rows(set, asked, top, false);
         if rows.len() < FEW_ROWS {
             self.rows(set, asked, top, true)
@@ -57,17 +128,10 @@ impl Boards {
     /// Each comp is one depth of its own trait, the one most of its boards here go to, and its
     /// numbers are those boards'. `every_depth`: the others enough of them go to as well. With
     /// nothing typed a comp is all its boards, shown at that depth.
-    pub(super) fn rows(
-        &self,
-        set: &Set,
-        asked: &Asked,
-        top: usize,
-        every_depth: bool,
-    ) -> Vec<CompRow> {
-        let index = &self.explorer;
+    fn rows(&self, set: &Set, asked: &Asked, top: usize, every_depth: bool) -> Vec<CompRow> {
         let mut all = vec![[0u32; DEPTHS]; self.comps.len()];
         let mut late = all.clone();
-        let depth = |b: BoardNo| index.depth[b.0 as usize];
+        let depth = |b: BoardNo| self.explorer.on.depth(b);
         for &b in &set.boards {
             if let Some(comp) = self.comp_of(b) {
                 let (comp, depth) = (usize::from(comp.0), usize::from(depth(b)));
@@ -104,7 +168,7 @@ impl Boards {
                 }
             }
         }
-        for &b in &set.boards {
+        for (b, score) in self.scored(set) {
             let Some(comp) = self.comp_of(b) else {
                 continue;
             };
@@ -112,20 +176,19 @@ impl Boards {
                 .iter_mut()
                 .find(|r| r.comp == comp && (whole || r.depth == depth(b)));
             if let Some(row) = row {
-                let (comp, own) = self.explorer.parts(&set.from, b);
                 row.boards.push(b);
-                row.sum.add(comp, own);
+                row.sum.add(score);
             }
         }
-        let average = |r: &Row| self.some_of(set, r.sum).unwrap_or(f64::MAX);
+        let average = |r: &Row| set.average_of(r.sum);
         rows.sort_by(|a, b| average(a).total_cmp(&average(b)));
         rows.truncate(top);
         rows.iter()
-            .map(|r| self.pictured(r, rounded(self.some_of(set, r.sum)), asked))
+            .map(|r| self.pictured(r, rounded(set.average_of(r.sum)), asked))
             .collect()
     }
 
-    fn pictured(&self, row: &Row, average: Option<f64>, asked: &Asked) -> CompRow {
+    fn pictured(&self, row: &Row, average: f64, asked: &Asked) -> CompRow {
         let info = self.explorer.comp_info(row.comp);
         let own = info.own.filter(|_| row.depth > 0);
         let own = own.map(|of| Step {
@@ -139,7 +202,7 @@ impl Boards {
         CompRow {
             key: name.key.clone(),
             name: name.name.clone(),
-            average: average.unwrap_or_default(),
+            average,
             boards: row.sum.n,
             depth: own.map(|step| self.trait_step(step)),
             carriers,
@@ -149,7 +212,7 @@ impl Boards {
         }
     }
 
-    pub(super) fn trait_step(&self, step: Step) -> TraitStep {
+    fn trait_step(&self, step: Step) -> TraitStep {
         TraitStep {
             trait_id: self.trait_id(step.of).to_owned(),
             count: step.count.into(),

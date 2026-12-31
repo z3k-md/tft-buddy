@@ -6,9 +6,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::Boards;
-use super::super::numbers::{BoardNo, UnitNo};
+use super::super::numbers::UnitNo;
 use super::super::tally::Placed;
-use super::sets::{Atom, Set, Starred};
+use super::atom::{Atom, Starred};
+use super::index::STARS;
 use super::{MIN_BOARDS, rounded};
 
 /// Final levels, from the first to the last.
@@ -70,30 +71,14 @@ pub struct LevelCell {
     pub boards: u32,
 }
 
-/// The rows, in order.
-const STARS: [u8; 3] = [3, 2, 1];
 /// The share of the boards a star needs for a row.
 const MIN_STAR: f64 = 0.01;
 
-impl LevelGrid {
-    fn new(unit_id: Option<String>, all: Vec<LevelCell>, mut stars: Vec<StarRow>) -> Self {
-        let sum = |cells: &[LevelCell]| cells.iter().map(|c| c.boards).sum::<u32>();
-        let every: u32 = stars.iter().map(|row| sum(&row.cells)).sum();
-        let floor = f64::from(MIN_BOARDS).max(MIN_STAR * f64::from(every));
-        stars.retain(|row| f64::from(sum(&row.cells)) >= floor);
-        Self {
-            unit_id,
-            all,
-            stars,
-        }
-    }
-}
-
 impl From<Placed> for LevelCell {
     fn from(placed: Placed) -> Self {
-        let enough = placed.boards >= MIN_BOARDS;
+        let average = placed.average().filter(|_| placed.boards >= MIN_BOARDS);
         Self {
-            average: rounded(placed.average()).filter(|_| enough),
+            average: average.map(rounded),
             boards: placed.boards,
         }
     }
@@ -104,36 +89,34 @@ impl Boards {
     /// asking for just its level and star does.
     pub(super) fn level_grid(&self, atoms: &[Atom], unit: Option<UnitNo>) -> LevelGrid {
         let cells = |atoms: &[Atom]| -> Vec<LevelCell> {
-            let cell = |levels: &Levels| {
-                let set: &Set = &self.set(*levels, atoms);
+            let cell = |&levels: &Levels| {
+                let set = self.set(levels, atoms);
                 LevelCell {
-                    average: self.average(set),
-                    boards: set.len() as u32,
+                    average: set.shown_average(),
+                    boards: set.sum.n,
                 }
             };
             Levels::EACH.iter().map(cell).collect()
         };
-        let theirs = |atom: &Atom| matches!(atom, Atom::Unit(u) if Some(u.unit) == unit);
-        let stars = unit.map(|unit| {
-            let others: Vec<Atom> = atoms.iter().filter(|a| !theirs(a)).cloned().collect();
-            let row = |star: u8| {
-                let exact = true;
-                let mut atoms = others.clone();
-                atoms.push(Atom::Unit(Starred { unit, star, exact }));
-                StarRow {
-                    star,
-                    cells: cells(&atoms),
-                }
-            };
-            STARS.map(row).to_vec()
-        });
-        let unit_id = unit.map(|u| self.unit_id(u).to_owned());
-        LevelGrid::new(unit_id, cells(atoms), stars.unwrap_or_default())
-    }
-
-    /// The star of its best copy there.
-    pub(super) fn best_star(&self, b: BoardNo, unit: UnitNo) -> Option<u8> {
-        let copies = self.copies_of(b).filter(|c| c.unit == unit);
-        copies.map(|c| c.star).max()
+        let row = |unit, star| {
+            let theirs = |atom: &&Atom| atom.unit().is_some_and(|u| u.unit == unit);
+            let others = atoms.iter().filter(|a| !theirs(a)).cloned();
+            let exactly = Atom::Unit(Starred::exactly(unit, star));
+            StarRow {
+                star,
+                cells: cells(&others.chain([exactly]).collect::<Vec<_>>()),
+            }
+        };
+        let stars = unit.into_iter();
+        let stars = stars.flat_map(|unit| (1..=STARS).rev().map(move |star| (unit, star)));
+        let mut stars: Vec<StarRow> = stars.map(|(unit, star)| row(unit, star)).collect();
+        let boards = |row: &StarRow| f64::from(row.cells.iter().map(|c| c.boards).sum::<u32>());
+        let floor = MIN_STAR * stars.iter().map(boards).sum::<f64>();
+        stars.retain(|row| boards(row) >= floor.max(MIN_BOARDS.into()));
+        LevelGrid {
+            unit_id: unit.map(|u| self.unit_id(u).to_owned()),
+            all: cells(atoms),
+            stars,
+        }
     }
 }

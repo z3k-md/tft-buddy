@@ -1,21 +1,17 @@
 //! What every question to Explorer starts from, worked out once when the boards load.
-//!
-//! A board counts as its comp's average placement, plus how it did against that comp's boards at
-//! the same level with as many items. So what only late boards reach gets no credit for being late.
-//! Asked about some final levels only, a comp's average is that of its boards there ([`Baseline`]).
-
-use std::sync::Arc;
 
 use buddy_set::{Catalog, Role, STAR_COUNTED};
 
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
-use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
-use super::super::{Boards, items, run};
+use super::super::{Boards, Comp, items, run};
 use super::UnitSpecial;
+use super::atom::{Atom, Starred};
 use super::kept::Kept;
 use super::levels::Levels;
-use super::sets::{Atom, Mask, Set, Starred};
+use super::mask::Mask;
+use super::score::Scores;
+use super::sets::Set;
 use super::table::{Count, CountsOf};
 
 /// A trait's place in the catalog.
@@ -58,6 +54,11 @@ impl UnitInfo {
     pub fn usual_star(&self) -> u8 {
         if self.cost >= 5 { 1 } else { 2 }
     }
+
+    /// Cheap enough for a comp to be built on its third star.
+    pub fn is_cheap(&self) -> bool {
+        (1..=3).contains(&self.cost)
+    }
 }
 
 #[derive(Debug)]
@@ -66,7 +67,7 @@ pub(super) struct TraitInfo {
     /// One champion's own: it has no depths to compare.
     pub unique: bool,
     /// Counts its champions' stars, not the champions.
-    pub counts_stars: bool,
+    counts_stars: bool,
     pub members: Units,
 }
 
@@ -79,7 +80,7 @@ impl TraitInfo {
 }
 
 /// What a comp is known by, from all its boards.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct CompInfo {
     /// The trait it's named after.
     pub own: Option<TraitNo>,
@@ -87,45 +88,61 @@ pub(super) struct CompInfo {
     pub level: u8,
     /// The cheap carry most of its top fours have at three stars.
     pub reroll: Option<UnitNo>,
-    /// That one, or else who has three items most often, a tank only when nobody else does.
-    pub carry: Option<UnitNo>,
 }
 
-/// What the boards of some final levels start from.
-#[derive(Debug)]
-pub(super) struct Baseline {
-    /// Of all of them.
-    pub average: f64,
-    /// By [`Index::group`], its comp's average.
-    comps: Vec<f64>,
+impl CompInfo {
+    fn of(boards: &Boards, units: &[UnitInfo], comp: &Comp) -> Self {
+        let mut levels = [0u32; 256];
+        let mut three = vec![0u32; units.len()];
+        let mut carries = vec![0u32; units.len()];
+        let mut top = 0u32;
+        for &b in &comp.boards {
+            let top_four = boards.finish(b).place <= 4;
+            if top_four {
+                top += 1;
+                levels[usize::from(boards.level(b))] += 1;
+            }
+            for copy in boards.copies_of(b) {
+                let unit = usize::from(copy.unit.0);
+                three[unit] += u32::from(top_four && copy.star >= 3);
+                carries[unit] += u32::from(copy.items.len() == items::SLOTS);
+            }
+        }
+        let share = |u: usize| f64::from(three[u]) / f64::from(top.max(1));
+        let reroll = (0..units.len())
+            .filter(|&u| units[u].is_cheap() && share(u) >= 0.6)
+            .map(|u| (u, f64::from(carries[u]) * share(u)))
+            .filter(|&(_, weight)| weight > 0.0)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(u, _)| UnitNo(u as u8));
+        let traits = (0u8..).map(TraitNo).zip(&boards.catalog.traits);
+        let named = traits.filter(|(_, t)| comp.name.name.starts_with(&t.name));
+        Self {
+            own: named.max_by_key(|(_, t)| t.name.len()).map(|(t, _)| t),
+            level: most(&levels) as u8,
+            reroll,
+        }
+    }
+}
+
+/// The place of the first of the largest.
+pub(super) fn most(counts: &[u32]) -> usize {
+    let places = (0..counts.len()).rev();
+    places.max_by_key(|&at| counts[at]).unwrap_or(0)
 }
 
 #[derive(Debug, Default)]
 pub(in super::super) struct Index {
     pub(super) units: Vec<UnitInfo>,
-    pub(super) traits: Vec<TraitInfo>,
-    pub(super) comps: Vec<CompInfo>,
+    traits: Vec<TraitInfo>,
+    comps: Vec<CompInfo>,
     /// Every step of the traits that aren't one champion's own.
     pub(super) steps: Vec<Step>,
-    /// By group and final level, how its boards placed.
-    placed: Vec<[Placed; LEVELS]>,
-    baselines: Kept<Levels, Baseline>,
-    // By board.
-    /// Its comp, twice over, and one more for the side of it that rerolls.
-    group: Vec<u16>,
-    /// How it did against its comp's boards alike in level and items.
-    own_part: Vec<f32>,
-    /// The step its comp's own trait is at; 0 for none.
-    pub(super) depth: Vec<u8>,
-    /// Where its things end in `things`.
-    pub(super) things_end: Vec<u32>,
-    /// Everything on it, each once, numbered as [`Index::code`] does.
-    pub(super) things: Vec<u16>,
-    /// How many champions are on it. Their best stars come after its things, as [`starred`] counts.
-    champions: Vec<u8>,
-    /// By champion, the boards with it, and those where it holds something.
-    pub(super) with: Vec<Mask>,
-    pub(super) holding: Vec<Mask>,
+    /// How many different items there are.
+    items: usize,
+    pub(super) on: Things,
+    pub(super) scores: Scores,
+
     pub(super) sets: Kept<(Levels, Vec<Atom>), Set>,
     pub(super) counts: Kept<CountsOf, Vec<Count>>,
     /// By item number, what each adds on a champion, over all the boards.
@@ -134,34 +151,178 @@ pub(in super::super) struct Index {
     pub(super) special: Kept<Starred, UnitSpecial>,
 }
 
+/// What is on the boards.
+#[derive(Debug, Default)]
+pub(super) struct Things {
+    /// Everything on each board, each once, numbered as [`Index::code`] does, then its champions'
+    /// best stars, as [`starred`] does.
+    all: Vec<u16>,
+    /// By board, where its run in `all` ends, and how many champions are on it.
+    ends: Vec<u32>,
+    champions: Vec<u8>,
+    /// By board, the step its comp's own trait is at; 0 for none.
+    depth: Vec<u8>,
+    /// By champion, the boards with it, and those where it holds something.
+    pub with: Vec<Mask>,
+    pub holding: Vec<Mask>,
+}
+
 /// Three is four too.
-pub(super) const STARS: usize = 3;
+pub(super) const STARS: u8 = 3;
 
 /// A champion at a star, by one number.
 pub(super) fn starred(unit: UnitNo, star: u8) -> usize {
-    usize::from(unit.0) * STARS + usize::from(star.clamp(1, 3)) - 1
+    usize::from(unit.0) * usize::from(STARS) + usize::from(star.clamp(1, STARS)) - 1
 }
 
-/// Every board's placement, on average, where there are none to ask.
-const AVERAGE: f64 = 4.5;
-/// Final levels are below this; the few past it count as the last.
-const LEVELS: usize = 13;
+impl Things {
+    pub fn of(&self, b: BoardNo) -> &[u16] {
+        self.with_stars(b).0
+    }
+
+    /// Everything on it, and its champions' best stars.
+    pub fn with_stars(&self, b: BoardNo) -> (&[u16], &[u16]) {
+        let all = &self.all[run(&self.ends, b)];
+        all.split_at(all.len() - usize::from(self.champions[b.0 as usize]))
+    }
+
+    pub fn depth(&self, b: BoardNo) -> u8 {
+        self.depth[b.0 as usize]
+    }
+
+    fn read(boards: &Boards, index: &Index) -> Self {
+        let catalog = &boards.catalog;
+        let gives = |id: &String| TraitNo::of(catalog, catalog.item(id)?.grants_trait.as_ref()?);
+        let gives: Vec<Option<TraitNo>> = boards.columns.items.iter().map(gives).collect();
+        // Where each step's code is, to look up once a board.
+        let step_codes = (0u8..).map(TraitNo).zip(&index.traits).map(|(of, t)| {
+            let coded = |&count| Some((count, index.code(Thing::Step(Step { of, count }))?));
+            t.breakpoints.iter().rev().filter_map(coded).collect()
+        });
+        let step_codes: Vec<Vec<(u8, u16)>> = step_codes.collect();
+        let first_item = index.units.len() as u16;
+
+        let nobody = vec![Mask::new(boards.len()); index.units.len()];
+        let mut on = Self {
+            all: Vec::with_capacity(boards.columns.unit.len() * 3),
+            with: nobody.clone(),
+            holding: nobody,
+            ..Self::default()
+        };
+        // Of the board at hand: by champion, its best star, and by trait, how many count for it.
+        let mut best = [0u8; 256];
+        let mut counts = vec![0u8; index.traits.len()];
+        for b in boards.all() {
+            for copy in boards.copies_of(b) {
+                let at = usize::from(copy.unit.0);
+                best[at] = best[at].max(copy.star);
+                on.with[at].insert(b);
+                if !copy.items.is_empty() {
+                    on.holding[at].insert(b);
+                }
+            }
+            let units = Units::of(boards.units_of(b));
+            counts.fill(0);
+            for unit in units.iter() {
+                let (info, star) = (index.unit_info(unit), best[usize::from(unit.0)]);
+                for &t in &info.traits {
+                    let stars = index.trait_info(t).counts_stars;
+                    counts[usize::from(t.0)] += if stars { star } else { 1 };
+                }
+                if star >= info.usual_star() {
+                    on.all.push(unit.0.into());
+                }
+            }
+            for item in boards.items_of(b) {
+                if let Some(t) = gives[usize::from(item.0)] {
+                    counts[usize::from(t.0)] += 1;
+                }
+            }
+            let items = items::distinct(boards.items_of(b));
+            on.all.extend(items.map(|i| first_item + u16::from(i.0)));
+            for (codes, &n) in step_codes.iter().zip(&counts).filter(|(_, n)| **n > 0) {
+                let reached = codes.iter().find(|(step, _)| *step <= n);
+                on.all.extend(reached.map(|(_, code)| code));
+            }
+            for unit in units.iter() {
+                let star = std::mem::take(&mut best[usize::from(unit.0)]);
+                on.all.push(starred(unit, star) as u16);
+            }
+            on.champions.push(units.len() as u8);
+            on.ends.push(on.all.len() as u32);
+            let own = boards.comp_of(b).and_then(|c| index.comp_info(c).own);
+            let depth = own.map(|t| index.trait_info(t).reached(counts[usize::from(t.0)]));
+            on.depth.push(depth.unwrap_or(0));
+        }
+        on
+    }
+}
 
 impl Index {
+    pub fn of(boards: &Boards) -> Self {
+        /// Bytes: the last few dozen questions about most of the boards, or hundreds about fewer.
+        const SETS: usize = 64 << 20;
+        const COUNTS: usize = 6 << 20;
+        let catalog = &boards.catalog;
+        let unit = |id: &String| {
+            catalog.unit(id).map_or_else(UnitInfo::default, |u| {
+                let traits = u.traits.iter();
+                UnitInfo {
+                    cost: u.cost,
+                    tank: u.role == Role::Tank,
+                    traits: traits.filter_map(|id| TraitNo::of(catalog, id)).collect(),
+                }
+            })
+        };
+        let units: Vec<UnitInfo> = boards.columns.units.iter().map(unit).collect();
+        let traits: Vec<TraitInfo> = (0u8..)
+            .map(TraitNo)
+            .zip(&catalog.traits)
+            .map(|(at, t)| {
+                let numbered = (0u8..).map(UnitNo).zip(&units);
+                let members = numbered.filter(|(_, u)| u.traits.contains(&at));
+                TraitInfo {
+                    breakpoints: t.breakpoints.iter().map(|&n| n as u8).collect(),
+                    unique: t.unique,
+                    counts_stars: t.id == STAR_COUNTED,
+                    members: Units::of(&members.map(|(u, _)| u).collect::<Vec<_>>()),
+                }
+            })
+            .collect();
+        let shared = (0u8..).map(TraitNo).zip(&traits).filter(|(_, t)| !t.unique);
+        let steps = shared.flat_map(|(of, t)| {
+            let counts = t.breakpoints.iter();
+            counts.map(move |&count| Step { of, count })
+        });
+        let comps = boards.comps.iter();
+        let mut index = Self {
+            comps: comps.map(|c| CompInfo::of(boards, &units, c)).collect(),
+            steps: steps.collect(),
+            items: boards.columns.items.len(),
+            scores: Scores::new(boards, &units),
+            sets: Kept::within(SETS, Set::size),
+            counts: Kept::within(COUNTS, |counts| size_of_val(&counts[..])),
+            units,
+            traits,
+            ..Self::default()
+        };
+        index.on = Things::read(boards, &index);
+        index
+    }
+
+    /// `None` for a step of one champion's own trait.
     pub(super) fn code(&self, thing: Thing) -> Option<u16> {
         let units = self.units.len();
         let at = match thing {
             Thing::Unit(u) => usize::from(u.0),
             Thing::Item(i) => units + usize::from(i.0),
-            Thing::Step(step) => {
-                units + self.items() + self.steps.iter().position(|s| *s == step)?
-            }
+            Thing::Step(step) => units + self.items + self.steps.iter().position(|s| *s == step)?,
         };
         Some(at as u16)
     }
 
     pub(super) fn thing(&self, code: usize) -> Thing {
-        let (units, items) = (self.units.len(), self.items());
+        let (units, items) = (self.units.len(), self.items);
         if code < units {
             Thing::Unit(UnitNo(code as u8))
         } else if code < units + items {
@@ -173,12 +334,7 @@ impl Index {
 
     /// How many different things there are.
     pub(super) fn codes(&self) -> usize {
-        self.units.len() + self.items() + self.steps.len()
-    }
-
-    /// Item numbers are a byte, so all of them have a code.
-    fn items(&self) -> usize {
-        usize::from(u8::MAX)
+        self.units.len() + self.items + self.steps.len()
     }
 
     pub(super) fn trait_info(&self, t: TraitNo) -> &TraitInfo {
@@ -187,280 +343,6 @@ impl Index {
 
     pub(super) fn unit_info(&self, u: UnitNo) -> &UnitInfo {
         &self.units[usize::from(u.0)]
-    }
-
-    pub(super) fn things_on(&self, b: BoardNo) -> &[u16] {
-        self.things_and_stars_on(b).0
-    }
-
-    /// Everything on it, and by [`starred`], its champions' best stars.
-    pub(super) fn things_and_stars_on(&self, b: BoardNo) -> (&[u16], &[u16]) {
-        let all = &self.things[run(&self.things_end, b)];
-        all.split_at(all.len() - usize::from(self.champions[b.0 as usize]))
-    }
-
-    pub fn of(boards: &Boards) -> Self {
-        let mut index = Self::catalog(boards);
-        index.count_things(boards);
-        index.place(boards);
-        index.sum_up_comps(boards);
-        index
-    }
-
-    fn catalog(boards: &Boards) -> Self {
-        /// Bytes kept of the sets and of what a table counts on them: the last few dozen questions
-        /// about most of the boards, or hundreds about fewer.
-        const SETS: usize = 64 << 20;
-        const COUNTS: usize = 6 << 20;
-        let catalog = &boards.catalog;
-        let number = |id: &String| TraitNo::of(catalog, id);
-        let units: Vec<UnitInfo> = boards
-            .columns
-            .units
-            .iter()
-            .map(|id| {
-                let known = catalog.unit(id);
-                known.map_or_else(UnitInfo::default, |u| UnitInfo {
-                    cost: u.cost,
-                    tank: u.role == Role::Tank,
-                    traits: u.traits.iter().filter_map(number).collect(),
-                })
-            })
-            .collect();
-        let traits: Vec<TraitInfo> = (0u8..)
-            .zip(&catalog.traits)
-            .map(|(at, t)| {
-                let with = (0u8..)
-                    .zip(&units)
-                    .filter(|(_, u)| u.traits.contains(&TraitNo(at)));
-                let members: Vec<UnitNo> = with.map(|(u, _)| UnitNo(u)).collect();
-                TraitInfo {
-                    breakpoints: t.breakpoints.iter().map(|&n| n as u8).collect(),
-                    unique: t.unique,
-                    counts_stars: t.id == STAR_COUNTED,
-                    members: Units::of(&members),
-                }
-            })
-            .collect();
-        let steps = (0u8..).zip(&traits).filter(|(_, t)| !t.unique);
-        let steps = steps
-            .flat_map(|(at, t)| {
-                let of = TraitNo(at);
-                t.breakpoints.iter().map(move |&count| Step { of, count })
-            })
-            .collect();
-        let comps = boards.comps.iter().map(|comp| {
-            let named = (0u8..).zip(&catalog.traits);
-            let named = named.filter(|(_, t)| comp.name.name.starts_with(&t.name));
-            CompInfo {
-                own: named
-                    .max_by_key(|(_, t)| t.name.len())
-                    .map(|(at, _)| TraitNo(at)),
-                ..CompInfo::default()
-            }
-        });
-        Self {
-            comps: comps.collect(),
-            units,
-            traits,
-            steps,
-            sets: Kept::within(SETS, Set::size),
-            counts: Kept::within(COUNTS, |counts| size_of_val(&counts[..])),
-            ..Self::default()
-        }
-    }
-
-    /// What is on each board.
-    fn count_things(&mut self, boards: &Boards) {
-        let gives: Vec<Option<TraitNo>> = boards
-            .columns
-            .items
-            .iter()
-            .map(|id| {
-                let gives = boards.catalog.item(id)?.grants_trait.as_ref()?;
-                TraitNo::of(&boards.catalog, gives)
-            })
-            .collect();
-        // Where each step's code is, to look up once a board.
-        let step_codes: Vec<Vec<(u8, u16)>> = (0u8..)
-            .zip(&self.traits)
-            .map(|(at, t)| {
-                let of = TraitNo(at);
-                let coded = t.breakpoints.iter().filter_map(|&count| {
-                    Some((count, self.code(Thing::Step(Step { of, count }))?))
-                });
-                coded.collect()
-            })
-            .collect();
-        let first_item = self.units.len() as u16;
-        let mut counts = vec![0u8; self.traits.len()];
-        self.things.reserve(boards.columns.unit.len() * 3);
-        self.with = vec![Mask::new(boards.len()); self.units.len()];
-        self.holding = self.with.clone();
-        // By champion, its best star on the board at hand.
-        let mut best = [0u8; 256];
-        for b in boards.all() {
-            counts.fill(0);
-            let units = Units::of(boards.units_of(b));
-            for copy in boards.copies_of(b) {
-                let at = usize::from(copy.unit.0);
-                self.with[at].insert(b);
-                if !copy.items.is_empty() {
-                    self.holding[at].insert(b);
-                }
-                best[at] = best[at].max(copy.star);
-            }
-            for unit in units.iter() {
-                let at = usize::from(unit.0);
-                for t in &self.units[at].traits {
-                    counts[usize::from(t.0)] += if self.trait_info(*t).counts_stars {
-                        best[at]
-                    } else {
-                        1
-                    };
-                }
-                if best[at] >= self.units[at].usual_star() {
-                    self.things.push(u16::from(unit.0));
-                }
-            }
-            for item in items::distinct(boards.items_of(b)) {
-                self.things.push(first_item + u16::from(item.0));
-            }
-            for item in boards.items_of(b) {
-                if let Some(t) = gives[usize::from(item.0)] {
-                    counts[usize::from(t.0)] += 1;
-                }
-            }
-            for (codes, &n) in step_codes.iter().zip(&counts) {
-                if n > 0
-                    && let Some(&(_, code)) = codes.iter().rev().find(|(step, _)| *step <= n)
-                {
-                    self.things.push(code);
-                }
-            }
-            self.champions.push(units.len() as u8);
-            for unit in units.iter() {
-                let star = std::mem::take(&mut best[usize::from(unit.0)]);
-                self.things.push(starred(unit, star) as u16);
-            }
-            self.things_end.push(self.things.len() as u32);
-            let own = boards
-                .comp_of(b)
-                .and_then(|c| self.comps[usize::from(c.0)].own);
-            let depth = own.map_or(0, |t| self.trait_info(t).reached(counts[usize::from(t.0)]));
-            self.depth.push(depth);
-        }
-    }
-
-    /// What each board counts as. Where a comp doesn't usually reroll, its boards with a cheap
-    /// three-star carry are compared among themselves: they stay at level 7 on purpose, and the
-    /// comp's others at that level are there because they lost.
-    fn place(&mut self, boards: &Boards) {
-        const CELLS: usize = super::super::tally::Cell::COUNT;
-        let no_comp = boards.comps.len();
-        let comp = |b| boards.comp_of(b).map_or(no_comp, |c| usize::from(c.0));
-        let rerolls = |b| {
-            boards.copies_of(b).any(|c| {
-                let cheap = (1..=3).contains(&self.unit_info(c.unit).cost);
-                cheap && c.star >= 3 && boards.finished(c.items)
-            })
-        };
-        // Per comp, the boards that don't and those that do.
-        let mut sides: Vec<(usize, bool)> = boards.all().map(|b| (comp(b), rerolls(b))).collect();
-        let mut many = vec![[0u32; 2]; no_comp + 1];
-        for &(comp, side) in &sides {
-            many[comp][usize::from(side)] += 1;
-        }
-        for (comp, side) in &mut sides {
-            let [without, with] = many[*comp];
-            *side &= with <= without;
-        }
-        let mut cells = vec![Placed::default(); (no_comp + 1) * 2 * CELLS];
-        self.placed = vec![[Placed::default(); LEVELS]; (no_comp + 1) * 2];
-        let level = |b| usize::from(boards.level(b)).min(LEVELS - 1);
-        for (b, (comp, side)) in boards.all().zip(sides) {
-            let group = comp * 2 + usize::from(side);
-            self.group.push(group as u16);
-            let Finish { cell, place } = boards.finish(b);
-            cells[group * CELLS + cell.index()].add(place);
-            self.placed[group][level(b)].add(place);
-        }
-        for (b, &group) in boards.all().zip(&self.group) {
-            let Finish { cell, place } = boards.finish(b);
-            let alike = cells[usize::from(group) * CELLS + cell.index()].average();
-            let own = f64::from(place) - alike.unwrap_or(AVERAGE);
-            self.own_part.push(own as f32);
-        }
-    }
-
-    /// What boards that ended at `levels` start from.
-    pub(super) fn baseline(&self, levels: Levels) -> Arc<Baseline> {
-        /// Boards of the whole comp's average that a side of it is moved towards that by.
-        const SIDE: f64 = 100.0;
-        self.baselines.get(levels, |levels| {
-            let placed: Vec<Placed> = self
-                .placed
-                .iter()
-                .map(|by_level| {
-                    let there = (0u8..).zip(by_level).filter(|(l, _)| levels.has(*l));
-                    there.map(|(_, placed)| *placed).sum()
-                })
-                .collect();
-            let average = |placed: Placed| placed.average().unwrap_or(AVERAGE);
-            let comps = placed.as_chunks::<2>().0.iter().flat_map(|comp| {
-                let (main, side) = (comp[0], comp[1]);
-                let all = average(comp.iter().copied().sum());
-                let theirs = f64::from(side.places) + SIDE * all;
-                [average(main), theirs / (f64::from(side.boards) + SIDE)]
-            });
-            Baseline {
-                average: average(placed.iter().copied().sum()),
-                comps: comps.collect(),
-            }
-        })
-    }
-
-    /// A board's two parts: what its comp averages, and how it did against that comp's boards alike.
-    pub(super) fn parts(&self, from: &Baseline, b: BoardNo) -> (f64, f64) {
-        let at = b.0 as usize;
-        let comp = from.comps[usize::from(self.group[at])];
-        (comp, self.own_part[at].into())
-    }
-
-    fn sum_up_comps(&mut self, boards: &Boards) {
-        for (at, comp) in boards.comps.iter().enumerate() {
-            let mut levels = [0u32; 256];
-            let mut three = vec![0u32; self.units.len()];
-            let mut carries = vec![0u32; self.units.len()];
-            let mut top = 0u32;
-            for &b in &comp.boards {
-                let top_four = boards.finish(b).place <= 4;
-                if top_four {
-                    top += 1;
-                    levels[usize::from(boards.level(b))] += 1;
-                }
-                for copy in boards.copies_of(b) {
-                    let unit = usize::from(copy.unit.0);
-                    three[unit] += u32::from(top_four && copy.star >= 3);
-                    carries[unit] += u32::from(copy.items.len() == items::SLOTS);
-                }
-            }
-            let share = |u: usize| f64::from(three[u]) / f64::from(top.max(1));
-            let reroll = (0..self.units.len())
-                .filter(|&u| (1..=3).contains(&self.units[u].cost) && share(u) >= 0.6)
-                .map(|u| (u, f64::from(carries[u]) * share(u)))
-                .filter(|&(_, weight)| weight > 0.0)
-                .max_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(u, _)| UnitNo(u as u8));
-            let level = (0..=u8::MAX).rev().max_by_key(|&l| levels[usize::from(l)]);
-            let usual = (0..self.units.len())
-                .filter(|&u| carries[u] > 0)
-                .max_by_key(|&u| (!self.units[u].tank, carries[u]));
-            let info = &mut self.comps[at];
-            info.reroll = reroll;
-            info.carry = reroll.or(usual.map(|u| UnitNo(u as u8)));
-            info.level = level.unwrap_or_default();
-        }
     }
 
     pub(super) fn comp_info(&self, comp: CompNo) -> &CompInfo {
