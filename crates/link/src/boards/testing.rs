@@ -47,6 +47,8 @@ pub fn rules() -> CatalogRules {
             recipe("jazz", "spatula", "sword"),
         ],
         emblems: vec![emblem("jazz", "Jazz"), emblem("rock", "Rock")],
+        artifacts: strings(&["fishbones", "hydra"]),
+        radiants: strings(&["blade radiant", "edge radiant"]),
         champions: vec![
             champion("carry", 4, &["Rock"]),
             champion("tank", 4, &["Jazz"]),

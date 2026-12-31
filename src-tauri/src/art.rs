@@ -71,7 +71,7 @@ fn icon_urls(pack: &SetPack) -> Vec<&str> {
     urls
 }
 
-/// The pack's items of one category. The planner's Items tab shows the art of three.
+/// The pack's items of one category. The planner always shows the art of three.
 fn items(pack: &SetPack, category: ItemCategory) -> impl Iterator<Item = &SetPackItem> {
     pack.items.iter().filter(move |i| i.category == category)
 }

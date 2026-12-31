@@ -8,7 +8,7 @@ import type { CatalogIndex } from './catalog';
 import type { Finder } from './finder';
 import { byComponents, holdItem } from './items';
 import type { Shown } from './shown';
-import type { Builds, OverviewPack, Term } from './statsTypes';
+import type { Builds, ItemOn, OverviewPack, Term } from './statsTypes';
 import { itemTerm, less, unitsOf, usualStar } from './terms';
 
 export interface ListedBuild {
@@ -25,6 +25,9 @@ export interface ListedItem {
   /** Copies searched for. */
   held: number;
 }
+
+/** What a radiant is made of: their ids differ by the word. */
+const plainOf = (radiant: string) => radiant.replace(/_?Radiant$/, '');
 
 /** A champion and the finished items it holds. */
 interface Holding {
@@ -109,6 +112,34 @@ export function useItemList(opts: {
         out.set(item_id, { delta: less(i.average, average), games: boards, holder });
     return out;
   });
+  const only = computed(() => {
+    const [its, ...more] = answer.value?.explored.builds ?? [];
+    return its && !more.length ? its : null;
+  });
+  const onIt = (rows: readonly ItemOn[], average: number | null) =>
+    sorted(
+      rows.map((i): ListedItem => ({
+        id: i.item_id,
+        delta: less(i.average, average),
+        games: i.boards,
+        holder: null,
+        held: held(i.item_id),
+      }))
+    );
+  /** What the artifacts do for a champion searched alone. */
+  const artifacts = computed(() =>
+    only.value ? onIt(only.value.artifacts, only.value.average) : []
+  );
+  /** And the radiants: with items it holds, what those can be made into. */
+  const radiants = computed(() => {
+    if (!only.value) return [];
+    const { items, average } = only.value.radiants;
+    const plain = question.value.flatMap((t) =>
+      t.kind === 'item' && crafted.value.has(t.id) ? [t.id] : []
+    );
+    const rows = items.filter((i) => !plain.length || plain.includes(plainOf(i.item_id)));
+    return onIt(rows, average);
+  });
   const held = (id: string) => question.value.filter((t) => t.id === id).length;
 
   const listed = (id: string): ListedItem => ({
@@ -144,7 +175,7 @@ export function useItemList(opts: {
   }
   const letGo = (id: string) => dropLast(itemTerm(opts.index(), id));
 
-  return { builds, items, slams, known, held, pick, letGo };
+  return { builds, items, artifacts, radiants, slams, known, held, pick, letGo };
 }
 
 export interface ListedEmblem {

@@ -183,6 +183,49 @@ fn builds_compare_with_the_champions_other_builds() {
 }
 
 #[test]
+fn artifacts_and_radiants_are_listed_apart_best_first() {
+    let mut b = Sample::default();
+    let with = |item: &'static str| ["blade", "edge", item];
+    rock(&mut b, 1000, ALL, &[("carry", FULL)]);
+    rock(&mut b, 400, TOP, &[("carry", &with("fishbones"))]);
+    rock(&mut b, 400, BOTTOM, &[("carry", &with("hydra"))]);
+    rock(
+        &mut b,
+        400,
+        TOP,
+        &[("carry", &["edge", "slayer", "blade radiant"])],
+    );
+    // Too few to say.
+    rock(
+        &mut b,
+        40,
+        TOP,
+        &[("carry", &["blade", "slayer", "edge radiant"])],
+    );
+    let b = b.boards();
+    let ids = |on: &[ItemOn]| -> Vec<String> { on.iter().map(|i| i.item_id.clone()).collect() };
+
+    let builds = &explore(&b, &[unit("carry", 2)]).builds[0];
+    assert_eq!(ids(&builds.artifacts), ["fishbones", "hydra"]);
+    assert_eq!(builds.artifacts[0].boards, 400);
+    let usual = builds.average.unwrap();
+    assert!(builds.artifacts[0].average < usual && usual < builds.artifacts[1].average);
+    assert_eq!(ids(&builds.radiants.items), ["blade radiant"]);
+    assert_eq!(builds.radiants.average, builds.average);
+    let crafted = ids(&builds.items);
+    assert!(
+        crafted
+            .iter()
+            .all(|i| ["blade", "edge", "slayer"].contains(&&i[..]))
+    );
+
+    // No board has the item and what it was made into: the radiants are of them all.
+    let held = &explore(&b, &[unit("carry", 2), item("blade")]).builds[0];
+    assert_eq!(held.radiants, builds.radiants);
+    assert_eq!(ids(&held.artifacts), ["fishbones", "hydra"]);
+}
+
+#[test]
 fn thiefs_gloves_are_a_build_of_their_own() {
     let mut b = Sample::default();
     rock(&mut b, 200, ALL, &[("carry", FULL)]);

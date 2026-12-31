@@ -20,14 +20,14 @@ const pack = { ...stats, items: crafted, explorer_boards: 'boards' } as unknown 
 const slams = (answers as unknown as Explored[]).find((a) => a.slams.length)!;
 const unit = unitTerm(index, all.unit_id);
 
-function setup() {
+function setup(explored = slams) {
   const asked: string[][] = [];
   const { finder, list } = mountSetup(() => {
     const pk = shallowRef(pack);
     const finder = useFinder({
       index: shallowRef(index),
       pack: pk,
-      bridge: { explore: async () => slams },
+      bridge: { explore: async () => explored },
     });
     const list = useItemList({
       index: () => index,
@@ -99,6 +99,36 @@ describe('useItemList', () => {
     const ids = slams.slams.map((s) => s.item_id).sort();
     expect(list.slams.value.map((s) => s.id).sort()).toEqual(ids);
     expect(list.slams.value.map((s) => s.holder)).toContain(slams.slams[0].holder);
+  });
+
+  test('its artifacts and radiants, and with items held only what those become', async () => {
+    const plain = index.catalog.items.find((i) => i.name === "Guinsoo's Rageblade")!;
+    const [of, other] = ["Radiant Guinsoo's Rageblade", 'Radiant Bloodthirster'].map(
+      (name) => index.catalog.items.find((i) => i.name === name)!.id
+    );
+    const on = (item_id: string, average: number) => ({ item_id, average, boards: 200 });
+    const its = {
+      unit_id: all.unit_id,
+      average: 4,
+      builds: [],
+      items: [],
+      artifacts: [on('worse', 4.2), on('better', 3.8)],
+      radiants: { average: 4.1, items: [on(other, 3.9), on(of, 4)] },
+    };
+    const { finder, list } = setup({ ...slams, builds: [its] });
+    finder.toggle(unit);
+    await settled();
+    expect(list.artifacts.value.map((i) => [i.id, i.delta])).toEqual([
+      ['better', -0.2],
+      ['worse', 0.2],
+    ]);
+    expect(list.radiants.value.map((i) => [i.id, i.delta])).toEqual([
+      [other, -0.2],
+      [of, -0.1],
+    ]);
+    list.pick(plain.id);
+    await settled();
+    expect(list.radiants.value.map((i) => i.id)).toEqual([of]);
   });
 
   test('a champion at another star is a question for the ranked boards', async () => {

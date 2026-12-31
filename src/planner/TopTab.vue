@@ -1,7 +1,8 @@
 <script setup lang="ts">
   // The Top tab, up while something is searched: the first few of what each of the others has on
   // it. What a champion would change on the player's board comes first, then the comps; then, by what is searched, who holds what in the comp named, a
-  // trait's champions, what components make, who holds an item, and a champion's items and emblems.
+  // trait's champions, what components make, who holds an item, and a champion's items, artifacts,
+  // radiants and emblems.
   import { computed, toRef } from 'vue';
   import type { PlannerBridge } from './bridge';
   import BuildRow from './BuildRow.vue';
@@ -51,7 +52,7 @@
   }>();
   const { question, hit, par, toggle } = props.finder;
   const { top, marked } = props.comps;
-  const { builds, items, slams, known, pick, letGo } = useItemList({
+  const { builds, items, artifacts, radiants, slams, known, pick, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
@@ -107,6 +108,12 @@
       }))
       .filter((u) => u.rows.length || u.best.length);
   });
+  const special = computed(() =>
+    [
+      { title: 'Artifacts', rows: artifacts.value.slice(0, ITEMS) },
+      { title: 'Radiants', rows: radiants.value.slice(0, ITEMS) },
+    ].filter((g) => g.rows.length)
+  );
   const held = computed(() => question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
   const emblems = computed(() => {
     const [unit, ...more] = units.value;
@@ -224,6 +231,12 @@
         @pick="pick"
         @let-go="letGo"
       />
+    </template>
+    <template v-for="g in special" :key="g.title">
+      <SectionHead :title="g.title">
+        <button class="all" @click="emit('go', 'items')">All ›</button>
+      </SectionHead>
+      <ItemGrid :index="index" :rows="g.rows" compares @pick="pick" @let-go="letGo" />
     </template>
     <template v-if="emblems.length">
       <SectionHead title="Emblems" />

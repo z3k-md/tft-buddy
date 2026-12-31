@@ -15,7 +15,7 @@ use super::super::{Boards, UnitCopy};
 use super::index::ItemWorth;
 use super::levels::Levels;
 use super::sets::{Atom, PART, Set, Starred, pulled};
-use super::{Build, ItemOn, UnitBuilds, rounded};
+use super::{Build, ItemOn, Radiants, UnitBuilds, rounded};
 
 /// How many boards an item's own effect, a build's items and all glove holders are weighed as.
 /// Measured on half the ranked boards against the other half.
@@ -30,6 +30,9 @@ const CUTS: usize = 16;
 const MIN_BUILD: f64 = 0.015;
 const MIN_ITEM: f64 = 0.04;
 const MIN_GLOVES: f64 = 0.05;
+/// Fewest builds with an artifact or a radiant to list it. On fewer, how they rank in one region's
+/// games says little about another's.
+const MIN_SPECIAL: f64 = 50.0;
 
 /// Boards with a build, their parts added up, and how many at each star and level.
 #[derive(Clone)]
@@ -92,6 +95,11 @@ impl Fitted {
         let items = build.items.iter().map(|i| self.worth[usize::from(i.0)]);
         let prior = self.usual + items.sum::<f64>();
         build.comp / build.n + pulled(build.own / build.n, prior, build.n, BUILD)
+    }
+
+    /// What they all average, as shown.
+    fn all(&self) -> Option<f64> {
+        rounded(Some(self.comp + self.usual))
     }
 }
 
@@ -212,12 +220,7 @@ impl Boards {
         with: &[ItemNo],
         top: usize,
     ) -> Option<UnitBuilds> {
-        let from = if set.atoms.len() > 1 || set.levels != Levels::default() {
-            self.item_worth(asked)
-        } else {
-            Arc::new(vec![0.0; self.columns.items.len()])
-        };
-        let fitted = self.fitted(set, asked, &from)?;
+        let fitted = self.fitted(set, asked, &self.prior(set, asked))?;
         if fitted.n < 8.0 {
             return None;
         }
@@ -270,8 +273,47 @@ impl Boards {
             return None;
         }
 
-        // An item averages what every build with it does.
-        let mut on = vec![(0.0, 0.0); from.len()];
+        let floor = (MIN_ITEM * built).max(20.0);
+        let items = self.items_on(&fitted, |i, n| {
+            completed(i) && !with.contains(&i) && n >= floor
+        });
+        let artifacts = self.items_on(&fitted, |i, n| {
+            self.kind(i).artifact && !with.contains(&i) && n >= MIN_SPECIAL
+        });
+        Some(UnitBuilds {
+            unit_id: self.unit_id(asked.unit).to_owned(),
+            average: fitted.all(),
+            builds,
+            items,
+            artifacts,
+            radiants: self.radiants_of(&fitted),
+        })
+    }
+
+    pub(super) fn radiants_on(&self, set: &Set, asked: Starred) -> Radiants {
+        let fitted = self.fitted(set, asked, &self.prior(set, asked));
+        fitted.map_or_else(Radiants::default, |f| self.radiants_of(&f))
+    }
+
+    fn radiants_of(&self, fitted: &Fitted) -> Radiants {
+        Radiants {
+            average: fitted.all(),
+            items: self.items_on(fitted, |i, n| self.kind(i).radiant && n >= MIN_SPECIAL),
+        }
+    }
+
+    /// What the items there are weighed from: how each does on the champion anywhere.
+    fn prior(&self, set: &Set, asked: Starred) -> ItemWorth {
+        if set.atoms.len() > 1 || set.levels != Levels::default() {
+            self.item_worth(asked)
+        } else {
+            Arc::new(vec![0.0; self.columns.items.len()])
+        }
+    }
+
+    /// What every build with an item averages, best first, for those `listed` by how many there are.
+    fn items_on(&self, fitted: &Fitted, listed: impl Fn(ItemNo, f64) -> bool) -> Vec<ItemOn> {
+        let mut on = vec![(0.0, 0.0); fitted.worth.len()];
         for m in &fitted.each {
             let average = fitted.average(m);
             for item in distinct(&m.items) {
@@ -280,13 +322,10 @@ impl Boards {
                 *sum += m.n * average;
             }
         }
-        let usual = rounded(Some(fitted.comp + fitted.usual));
         let mut items: Vec<ItemOn> = (0u8..)
+            .map(ItemNo)
             .zip(on)
-            .map(|(item, on)| (ItemNo(item), on))
-            .filter(|&(i, (n, _))| {
-                completed(i) && !with.contains(&i) && n >= (MIN_ITEM * built).max(20.0)
-            })
+            .filter(|&(i, (n, _))| listed(i, n))
             .map(|(i, (n, sum))| ItemOn {
                 item_id: self.item_id(i).to_owned(),
                 average: (sum / n * 100.0).round() / 100.0,
@@ -294,11 +333,6 @@ impl Boards {
             })
             .collect();
         items.sort_by(|a, b| a.average.total_cmp(&b.average));
-        Some(UnitBuilds {
-            unit_id: self.unit_id(asked.unit).to_owned(),
-            average: usual,
-            builds,
-            items,
-        })
+        items
     }
 }

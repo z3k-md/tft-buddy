@@ -322,6 +322,7 @@ const levelGrid = object({
   all: levelCells,
   stars: array(object({ star: uint, cells: levelCells })),
 });
+const itemOn = object({ item_id: str, average: num, boards: uint });
 export const explored = object({
   boards: uint,
   average: nullable(num),
@@ -336,7 +337,9 @@ export const explored = object({
       unit_id: str,
       average: nullable(num),
       builds: array(object({ item_ids: array(str), average: num, boards: uint })),
-      items: array(object({ item_id: str, average: num, boards: uint })),
+      items: array(itemOn),
+      artifacts: array(itemOn),
+      radiants: object({ average: nullable(num), items: array(itemOn) }),
     })
   ),
   comps: array(object({ without: array(uint), average: nullable(num), rows: array(compRow) })),

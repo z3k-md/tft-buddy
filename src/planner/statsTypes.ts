@@ -102,7 +102,15 @@ export interface UnitBuilds {
   /** Thief's Gloves are alone in one. */
   builds: { item_ids: string[]; average: number; boards: number }[];
   /** What its builds with each item average. */
-  items: { item_id: string; average: number; boards: number }[];
+  items: ItemOn[];
+  artifacts: ItemOn[];
+  /** Whatever items are typed, with what all its builds there average. */
+  radiants: { average: number | null; items: ItemOn[] };
+}
+export interface ItemOn {
+  item_id: string;
+  average: number;
+  boards: number;
 }
 export interface CompGroup {
   /** The terms left out, by their place. */

@@ -143,6 +143,17 @@ pub struct UnitBuilds {
     pub builds: Vec<Build>,
     /// What its builds with each item average.
     pub items: Vec<ItemOn>,
+    pub artifacts: Vec<ItemOn>,
+    pub radiants: Radiants,
+}
+
+/// The radiants on a champion, whatever items are typed: one is made of an item it holds, so boards
+/// that still have the plain one say nothing of it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Radiants {
+    /// All its finished builds there: what these compare with.
+    pub average: Option<f64>,
+    pub items: Vec<ItemOn>,
 }
 
 /// Thief's Gloves are alone in one.
@@ -271,9 +282,17 @@ impl Boards {
         if set.len() < MIN_BOARDS as usize {
             return Ok(explored);
         }
-        let builds = units
-            .iter()
-            .filter_map(|&asked| self.builds_of(&set, asked, &items, BUILDS));
+        let typed: Vec<usize> = (0..atoms.all.len())
+            .filter(|&at| as_item(&atoms.all[at]).is_some())
+            .collect();
+        let any_items = (!typed.is_empty()).then(|| self.set(levels, &atoms.without(&typed)));
+        let builds = units.iter().filter_map(|&asked| {
+            let mut builds = self.builds_of(&set, asked, &items, BUILDS)?;
+            if let Some(set) = &any_items {
+                builds.radiants = self.radiants_on(set, asked);
+            }
+            Some(builds)
+        });
         explored.builds = builds.collect();
         if !units.is_empty() {
             // Their builds say who holds what.

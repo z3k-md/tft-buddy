@@ -30,6 +30,7 @@ import type {
   Hex,
   ImportReport,
   EditReport,
+  ItemKind,
   Plan,
   PlanEdit,
   PlanState,
@@ -844,6 +845,15 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
     boards: boards >> 2,
     holder: index.units[20 + (i % 12)].id,
   });
+  const some = (kind: ItemKind, n: number) =>
+    index.catalog.items
+      .filter((i) => i.kind === kind)
+      .slice(n * 3, n * 3 + 12)
+      .map((i, k) => ({
+        item_id: i.id,
+        average: round(base - 0.27 + k * 0.05),
+        boards: 640 - k * 53,
+      }));
   const counted = grid.all.filter((_, at) => !levels || covers(levels, at));
   return {
     boards: counted.reduce((sum, c) => sum + c.boards, 0),
@@ -872,6 +882,8 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
         average: round(base - 0.15 + k * 0.03),
         boards: 5100 >> k,
       })),
+      artifacts: some('artifact', n),
+      radiants: { average: base, items: some('radiant', n) },
     })),
     comps: comps.length ? [{ without: [], average: base, rows: comps.slice(0, 12) }] : [],
     units: byAverage(

@@ -19,7 +19,7 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 One box searches for everything, and the tabs under it show what's known of it: **Champions**, **Comps**, **Items** and **Traits**. The tabs answer while you type.
 
-- While something is searched, a **Top** tab comes first with the best of the others: what a champion would change on your board, up to three comps, then a champion's builds, items and emblems, who holds an item, a trait's champions, or what components make. Clear the search and it goes, back to the tab you were on.
+- While something is searched, a **Top** tab comes first with the best of the others: what a champion would change on your board, up to three comps, then a champion's builds, items, artifacts, radiants and emblems, who holds an item, a trait's champions, or what components make. Clear the search and it goes, back to the tab you were on.
 - **On your board** is for a champion you don't have there: the best ones to put it in for, then adding it as one more. The change in placement is against ranked boards with the board as it is, at the same final level with as many items. They needn't be exactly your board, only have the rest of it. A click makes the change and `Ctrl+Z` takes it back. It's the same for any board, a Snapshot too. A change seen on fewer than 25 boards is left out.
 - The start of a comp's name (`jazz jinx`) finds the comp. `Enter` tries it on the board, `Shift+Enter` opens it.
 
@@ -50,6 +50,7 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - With nothing searched, **Champions** is the whole roster. Otherwise it lists who goes with the search, and who carries.
 - The traits beside a champion light up with the count it would bring them to on your board.
 - For a champion, **Items** has its best builds and what each item does for it. Click items it holds to rank the rest around them; a right-click lets go of one.
+- **Artifacts** and **Radiants** have the ones found on at least 50 of its builds, against its usual build. With items held, the radiants are only what those can be made into.
 - For components, **Items** has what they make. Emblems are added to the board there too.
 - **Traits** has your board's traits and Collab, and for a trait searched, how each of its counts placed.
 - Rows rank by how much better they placed, less for few games.

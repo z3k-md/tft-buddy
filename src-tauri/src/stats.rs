@@ -449,9 +449,15 @@ fn catalog_rules(catalog: &Catalog) -> CatalogRules {
         breakpoints: t.breakpoints.clone(),
         unique: t.unique,
     };
+    let of = |kind| {
+        let its = catalog.items.iter().filter(move |i| i.kind == kind);
+        its.map(|i| i.id.clone()).collect()
+    };
     CatalogRules {
         recipes: catalog.items.iter().filter_map(recipe).collect(),
         emblems: catalog.items.iter().filter_map(emblem).collect(),
+        artifacts: of(ItemKind::Artifact),
+        radiants: of(ItemKind::Radiant),
         champions: catalog.units.iter().map(champion).collect(),
         traits: catalog.traits.iter().map(trait_).collect(),
     }

@@ -112,6 +112,8 @@ fn rules() -> CatalogRules {
             item: "Jazz_Emblem".into(),
             trait_id: "Jazz".into(),
         }],
+        artifacts: vec![],
+        radiants: vec![],
         champions: ["A1", "B1", "C1"].map(champion).into(),
         traits: vec![Trait {
             id: "Jazz".into(),

@@ -50,9 +50,15 @@ fn rules(pack: &SetPack) -> CatalogRules {
         breakpoints: t.breakpoints.clone(),
         unique: t.breakpoints == [1] && carriers(&t.id) <= 1,
     };
+    let of = |category| {
+        let its = pack.items.iter().filter(move |i| i.category == category);
+        its.map(|i| i.id.clone()).collect()
+    };
     CatalogRules {
         recipes: pack.items.iter().filter_map(recipe).collect(),
         emblems: pack.items.iter().filter_map(emblem).collect(),
+        artifacts: of(ItemCategory::Artifact),
+        radiants: of(ItemCategory::Radiant),
         champions: pack.units.iter().map(champion).collect(),
         traits: pack.traits.iter().map(trait_).collect(),
     }

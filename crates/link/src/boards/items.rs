@@ -13,6 +13,9 @@ pub(crate) const THIEFS_GLOVES: [&str; 2] = ["DA_ThiefsGloves", "DA_ThiefsGloves
 pub struct CatalogRules {
     pub recipes: Vec<Recipe>,
     pub emblems: Vec<Emblem>,
+    /// Item ids.
+    pub artifacts: Vec<String>,
+    pub radiants: Vec<String>,
     pub champions: Vec<Champion>,
     pub traits: Vec<Trait>,
 }
@@ -56,6 +59,8 @@ pub(super) struct ItemKind {
     pub emblem: bool,
     /// [`Recipe::completed`].
     pub completed: bool,
+    pub artifact: bool,
+    pub radiant: bool,
     pub thiefs_gloves: bool,
 }
 
@@ -64,6 +69,8 @@ impl CatalogRules {
         ItemKind {
             emblem: self.emblems.iter().any(|e| e.item == id),
             completed: self.recipes.iter().any(|r| r.completed && r.item == id),
+            artifact: self.artifacts.iter().any(|a| a == id),
+            radiant: self.radiants.iter().any(|r| r == id),
             thiefs_gloves: THIEFS_GLOVES.contains(&id),
         }
     }
