@@ -79,6 +79,16 @@ fn line(out: &mut Vec<u8>, value: &impl Serialize) -> io::Result<()> {
     Ok(())
 }
 
+/// One line: `first`, then the fields of `more`.
+fn line_with(mut first: Value, more: &Value) -> io::Result<Vec<u8>> {
+    if let (Some(first), Some(more)) = (first.as_object_mut(), more.as_object()) {
+        first.extend(more.clone());
+    }
+    let mut text = Vec::new();
+    line(&mut text, &first)?;
+    Ok(text)
+}
+
 /// Opens a log named `name` in `dir`, keeping it and the newest others there, `keep` in all.
 /// `about` goes on its first line. A log already open is closed first.
 pub fn start(dir: &Path, name: &str, keep: usize, about: &Value) -> io::Result<PathBuf> {
@@ -87,17 +97,12 @@ pub fn start(dir: &Path, name: &str, keep: usize, about: &Value) -> io::Result<P
     let path = dir.join(format!("{name}.jsonl"));
     let mut file = File::create(&path)?;
     prune(dir, keep);
-    let mut first = json!({
+    let session = json!({
         "k": "session",
         "cycles_per_ms": cycles_per_ms().map(f64::round),
         "span_ns": span_ns(),
     });
-    if let (Some(first), Some(about)) = (first.as_object_mut(), about.as_object()) {
-        first.extend(about.clone());
-    }
-    let mut text = Vec::new();
-    line(&mut text, &first)?;
-    file.write_all(&text)?;
+    file.write_all(&line_with(session, about)?)?;
     *lock(&LOG) = Some(Log {
         file,
         began: Instant::now(),
@@ -181,13 +186,8 @@ pub fn write(kind: &str, value: &Value) -> io::Result<()> {
     let Some(log) = log.as_mut() else {
         return Ok(());
     };
-    let mut all = json!({ "k": kind, "t": log.now() });
-    if let (Some(all), Some(value)) = (all.as_object_mut(), value.as_object()) {
-        all.extend(value.clone());
-    }
-    let mut text = Vec::new();
-    line(&mut text, &all)?;
-    log.file.write_all(&text)
+    let head = json!({ "k": kind, "t": log.now() });
+    log.file.write_all(&line_with(head, value)?)
 }
 
 /// Writes out the window under way and closes the log.
