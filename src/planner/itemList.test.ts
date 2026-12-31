@@ -118,17 +118,47 @@ describe('useItemList', () => {
     const { finder, list } = setup({ ...slams, builds: [its] });
     finder.toggle(unit);
     await settled();
-    expect(list.artifacts.value.map((i) => [i.id, i.delta])).toEqual([
+    const listed = () => list.items.value.map((i) => [i.id, i.delta]);
+    expect(list.kinds.value.map((k) => k.none)).toEqual([false, false, false]);
+    expect(listed()).toHaveLength(crafted.length);
+    finder.showItems('artifacts');
+    expect(listed()).toEqual([
       ['better', -0.2],
       ['worse', 0.2],
     ]);
-    expect(list.radiants.value.map((i) => [i.id, i.delta])).toEqual([
+    finder.showItems('radiants');
+    expect(listed()).toEqual([
       [other, -0.2],
       [of, -0.1],
     ]);
     list.pick(plain.id);
     await settled();
-    expect(list.radiants.value.map((i) => i.id)).toEqual([of]);
+    expect(list.items.value.map((i) => i.id)).toEqual([of]);
+  });
+
+  test('a kind there is none of falls back to the craftable items, and a new search starts there', async () => {
+    const its = {
+      unit_id: all.unit_id,
+      average: 4,
+      builds: [],
+      items: [],
+      artifacts: [{ item_id: 'some', average: 3.9, boards: 200 }],
+      radiants: { average: 4, items: [] },
+    };
+    const { finder, list } = setup({ ...slams, builds: [its] });
+    expect(list.kinds.value).toEqual([]);
+    finder.toggle(unit);
+    await settled();
+    finder.showItems('radiants');
+    expect(list.kinds.value.filter((k) => k.none).map((k) => k.kind)).toEqual(['radiants']);
+    expect(list.kind.value).toBe('craftable');
+    finder.showItems('artifacts');
+    expect(list.kind.value).toBe('artifacts');
+    finder.back();
+    finder.toggle(unit);
+    await settled();
+    expect(list.kinds.value).toHaveLength(3);
+    expect(list.kind.value).toBe('craftable');
   });
 
   test('a champion at another star is a question for the ranked boards', async () => {

@@ -16,6 +16,10 @@ const BROWSE_TABS = ['champions', 'comps', 'items', 'traits'] as const;
 type BrowseTab = (typeof BROWSE_TABS)[number];
 export type FinderTab = 'top' | BrowseTab;
 
+/** Which of a champion's items are listed. */
+export const ITEM_KINDS = ['craftable', 'artifacts', 'radiants'] as const;
+export type ItemKinds = (typeof ITEM_KINDS)[number];
+
 export interface FinderOptions {
   index: Readonly<Ref<CatalogIndex | null>>;
   bridge: Pick<PlannerBridge, 'explore'>;
@@ -86,11 +90,15 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   const tabs = computed<readonly FinderTab[]>(() =>
     searching.value ? ['top', ...BROWSE_TABS] : BROWSE_TABS
   );
+  /** The same in every tab, and from one champion to the next. */
+  const itemKind = ref<ItemKinds>('craftable');
   // Typing starts at the top; something clicked in a tab is about that tab.
   watch(
     searching,
     (on) => {
-      if (on) found.value = typed.value.trim() ? 'top' : browsed.value;
+      if (!on) return;
+      found.value = typed.value.trim() ? 'top' : browsed.value;
+      itemKind.value = 'craftable';
     },
     { flush: 'sync' }
   );
@@ -272,6 +280,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     tab,
     tabs,
     step,
+    itemKind,
+    showItems: (kind: ItemKinds) => (itemKind.value = kind),
     terms,
     text,
     hits,

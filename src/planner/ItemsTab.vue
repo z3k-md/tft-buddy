@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The Items tab: the components, the champion's best builds, every craftable item with what it
-  // changes, the artifacts and radiants known on it, and the emblems. An item clicked is one the
+  // changes, or the artifacts or radiants known on it, and the emblems. An item clicked is one the
   // player holds; an emblem goes on the board.
   import { computed, toRef } from 'vue';
   import type { PlannerBridge } from './bridge';
@@ -11,6 +11,7 @@
   import type { Finder } from './finder';
   import { useItemList } from './itemList';
   import ItemGrid from './ItemGrid.vue';
+  import ItemKindSwitch from './ItemKindSwitch.vue';
   import { inComponentOrder } from './items';
   import type { PlanView } from './planView';
   import SectionHead from './SectionHead.vue';
@@ -28,8 +29,8 @@
     bridge: PlannerBridge;
   }>();
   const emit = defineEmits<{ light: [traitId: string | null] }>();
-  const { question, ranked, toggle } = props.finder;
-  const { builds, items, artifacts, radiants, slams, known, held, pick, letGo } = useItemList({
+  const { question, ranked, toggle, showItems } = props.finder;
+  const { builds, items, kinds, kind, slams, known, held, pick, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
@@ -41,16 +42,14 @@
 
   const components = computed(() => inComponentOrder(props.index.catalog.items));
   const searched = computed(() => question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
-  /** Something is known of the items: those with no number say so. */
-  const compares = computed(() => known.value.size > 0);
   const grids = computed(() =>
     [
-      { title: 'Makes', rows: slams.value, compares: compares.value },
-      { title: 'Items', rows: items.value, compares: compares.value },
-      { title: 'Artifacts', rows: artifacts.value, compares: true },
-      { title: 'Radiants', rows: radiants.value, compares: true },
+      { title: 'Makes', rows: slams.value, kinds: [] },
+      { title: 'Items', rows: items.value, kinds: kinds.value },
     ].filter((g) => g.rows.length)
   );
+  /** Something is known of the items: those with no number say so. */
+  const compares = computed(() => known.value.size > 0 || kind.value !== 'craftable');
   const search = (id: string) => toggle(itemTerm(props.index, id));
 </script>
 
@@ -84,8 +83,10 @@
       />
     </template>
     <template v-for="g in grids" :key="g.title">
-      <SectionHead :title="g.title" />
-      <ItemGrid :index="index" :rows="g.rows" :compares="g.compares" @pick="pick" @let-go="letGo" />
+      <SectionHead :title="g.title">
+        <ItemKindSwitch v-if="g.kinds.length" :kinds="g.kinds" :kind="kind" @pick="showItems" />
+      </SectionHead>
+      <ItemGrid :index="index" :rows="g.rows" :compares="compares" @pick="pick" @let-go="letGo" />
     </template>
     <SectionHead title="Emblems" />
     <EmblemGrid

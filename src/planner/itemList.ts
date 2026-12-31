@@ -5,7 +5,7 @@ import { computed, type Ref } from 'vue';
 import { useAnswers } from './answers';
 import type { PlannerBridge } from './bridge';
 import type { CatalogIndex } from './catalog';
-import type { Finder } from './finder';
+import { ITEM_KINDS, type Finder, type ItemKinds } from './finder';
 import { byComponents, holdItem } from './items';
 import type { Shown } from './shown';
 import type { Builds, ItemOn, OverviewPack, Term } from './statsTypes';
@@ -60,7 +60,7 @@ export function useItemList(opts: {
   bridge: Pick<PlannerBridge, 'statsBuilds'>;
   finder: Shown<Finder>;
 }) {
-  const { question, answer, ask, toggle, dropLast } = opts.finder;
+  const { question, answer, itemKind, ask, toggle, dropLast } = opts.finder;
   const crafted = computed(() => new Set(opts.pack.value?.items));
   const holding = computed(() => holdingOf(opts.index(), opts.finder, crafted.value));
 
@@ -157,13 +157,26 @@ export function useItemList(opts: {
       : []
   );
   /** Every craftable item, best first; one nobody holds goes last, by its components. */
-  const items = computed(() =>
+  const craftable = computed(() =>
     sorted(
       byComponents([...crafted.value].flatMap((id) => opts.index().item(id) ?? [])).map((i) =>
         listed(i.id)
       )
     )
   );
+
+  const lists = { craftable, artifacts, radiants };
+  /** The kinds to switch between, `none` with nothing known of them. Empty when there's only
+   * craftable items to list. */
+  const kinds = computed(() => {
+    const all = ITEM_KINDS.map((kind) => ({ kind, none: !lists[kind].value.length }));
+    return artifacts.value.length || radiants.value.length ? all : [];
+  });
+  /** The kind picked, while there's any of it. */
+  const kind = computed((): ItemKinds =>
+    lists[itemKind.value].value.length ? itemKind.value : 'craftable'
+  );
+  const items = computed(() => lists[kind.value].value);
 
   /** An item clicked: the champion holds one more of it. With none, it's searched for, or let go. */
   function pick(id: string) {
@@ -175,7 +188,7 @@ export function useItemList(opts: {
   }
   const letGo = (id: string) => dropLast(itemTerm(opts.index(), id));
 
-  return { builds, items, artifacts, radiants, slams, known, held, pick, letGo };
+  return { builds, items, kinds, kind, slams, known, held, pick, letGo };
 }
 
 export interface ListedEmblem {

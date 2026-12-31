@@ -1,8 +1,8 @@
 <script setup lang="ts">
   // The Top tab, up while something is searched: the first few of what each of the others has on
-  // it. What a champion would change on the player's board comes first, then the comps; then, by what is searched, who holds what in the comp named, a
-  // trait's champions, what components make, who holds an item, and a champion's items, artifacts,
-  // radiants and emblems.
+  // it. What a champion would change on the player's board comes first, then the comps; then, by
+  // what is searched, who holds what in the comp named, a trait's champions, what components make,
+  // who holds an item, and a champion's items and emblems.
   import { computed, toRef } from 'vue';
   import type { PlannerBridge } from './bridge';
   import BuildRow from './BuildRow.vue';
@@ -15,7 +15,8 @@
   import { useFit, type BoardChange } from './fit';
   import Glyph from './Glyph.vue';
   import ItemGrid from './ItemGrid.vue';
-  import { emblemsOn, useItemList } from './itemList';
+  import ItemKindSwitch from './ItemKindSwitch.vue';
+  import { emblemsOn, useItemList, type ListedItem } from './itemList';
   import ItemRow from './ItemRow.vue';
   import { plural } from './messages';
   import { planFaces } from './plans';
@@ -50,9 +51,9 @@
     openComp: [comp: ListedComp];
     light: [traitId: string | null];
   }>();
-  const { question, hit, par, toggle } = props.finder;
+  const { question, hit, par, toggle, showItems } = props.finder;
   const { top, marked } = props.comps;
-  const { builds, items, artifacts, radiants, slams, known, pick, letGo } = useItemList({
+  const { builds, items, kinds, kind, slams, known, pick, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
@@ -94,26 +95,24 @@
   const traits = computed(() =>
     question.value.flatMap((t) => (t.kind === 'trait' ? (props.index.trait(t.id) ?? []) : []))
   );
-  /** Each champion's builds, and for one alone the items that do most for it. */
+  /** Each champion's builds, and for one alone the items that do most for it. Its artifacts and
+   * radiants are there in place of them both. */
   const its = computed(() => {
     const alone = units.value.length === 1;
-    const best = items.value.filter((i) => i.delta !== null && i.games >= THIN).slice(0, ITEMS);
+    const crafted = kind.value === 'craftable';
+    const sure = (i: ListedItem) => i.delta !== null && i.games >= THIN;
+    const best = (crafted ? items.value.filter(sure) : items.value).slice(0, ITEMS);
     const plain = question.value.length === 1 && !hit.value?.comp;
     return units.value
       .map((id) => ({
         id,
         title: plain ? 'Items' : `${props.index.nameOf(id)} items`,
-        rows: builds.value.find((b) => b.unit_id === id)?.rows.slice(0, BUILDS) ?? [],
+        rows: builds.value.find((b) => crafted && b.unit_id === id)?.rows.slice(0, BUILDS) ?? [],
         best: alone ? best : [],
+        kinds: alone ? kinds.value : [],
       }))
-      .filter((u) => u.rows.length || u.best.length);
+      .filter((u) => u.rows.length || u.best.length || u.kinds.length);
   });
-  const special = computed(() =>
-    [
-      { title: 'Artifacts', rows: artifacts.value.slice(0, ITEMS) },
-      { title: 'Radiants', rows: radiants.value.slice(0, ITEMS) },
-    ].filter((g) => g.rows.length)
-  );
   const held = computed(() => question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
   const emblems = computed(() => {
     const [unit, ...more] = units.value;
@@ -220,6 +219,7 @@
     <ChampionLists :index="index" :plan="plan" :finder="finder" :actions="actions" brief />
     <template v-for="u in its" :key="u.id">
       <SectionHead :title="u.title">
+        <ItemKindSwitch v-if="u.kinds.length" :kinds="u.kinds" :kind="kind" @pick="showItems" />
         <button class="all" @click="emit('go', 'items')">All ›</button>
       </SectionHead>
       <BuildRow v-for="(r, i) in u.rows" :key="i" :index="index" :build="r" :own="held" />
@@ -231,12 +231,6 @@
         @pick="pick"
         @let-go="letGo"
       />
-    </template>
-    <template v-for="g in special" :key="g.title">
-      <SectionHead :title="g.title">
-        <button class="all" @click="emit('go', 'items')">All ›</button>
-      </SectionHead>
-      <ItemGrid :index="index" :rows="g.rows" compares @pick="pick" @let-go="letGo" />
     </template>
     <template v-if="emblems.length">
       <SectionHead title="Emblems" />
