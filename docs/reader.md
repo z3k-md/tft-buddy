@@ -46,7 +46,7 @@ Beach Pop's instruments have no health bar. `pipelines/board/instruments.rs` fin
 
 ## Augments
 
-`pipelines/augments.rs` finds the strip of icons over the item bench and names each by its colour and picture, from `augments.json` and `augments.bin`. Run `bun scripts/augments.ts` when a patch adds some. Augments that share an icon are told apart by the round they were picked in.
+`pipelines/augments` finds the strip of icons over the item bench and names each by its colour and picture, from `augments.json` and `augments.bin`. Run `bun scripts/augments.ts` when a patch adds some. Augments that share an icon are told apart by the round they were picked in.
 
 ## Tooltips and panels
 

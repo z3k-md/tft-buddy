@@ -1,5 +1,5 @@
 //! The set's augments and their icons, as the pipeline that reads them knows them
-//! (`pipelines/augments.rs`): `augments.json` lists them and `augments.bin` holds the icons' pictures,
+//! ([`crate::pipelines::augments`]): `augments.json` lists them and `augments.bin` holds the icons' pictures,
 //! both written by `bun scripts/augments.ts` ([`Pack::build`] draws the pictures).
 //!
 //! Many augments share an icon with their stronger version ("The Trait Tree" and "The Trait
@@ -8,12 +8,12 @@
 
 use std::sync::LazyLock;
 
-use buddy_vision::wide;
 use image::imageops::{self, FilterType};
 use image::{Rgba, RgbaImage};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::correlation::Picture;
 use crate::pixel::luma;
 use crate::state::Stage;
 
@@ -86,149 +86,6 @@ impl Icon {
     }
 }
 
-/// The brightness of [`SIDE`]² pixels, less its mean and scaled to length 1, so two pictures'
-/// product says how alike they are, 1 for the same.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Picture(Vec<f32>);
-
-impl Picture {
-    /// `None` when it's all one shade.
-    pub fn new(lumas: impl IntoIterator<Item = f32>) -> Option<Self> {
-        let mut v: Vec<f32> = lumas.into_iter().collect();
-        let mean = v.iter().sum::<f32>() / v.len().max(1) as f32;
-        v.iter_mut().for_each(|x| *x -= mean);
-        let length = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-        (length > 1.0).then(|| Self(v.into_iter().map(|x| x / length).collect()))
-    }
-
-    /// The picture at a corner of an image, if it's all inside.
-    pub fn at(image: &RgbaImage, x: i32, y: i32) -> Option<Self> {
-        let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
-        if x + SIDE > image.width() || y + SIDE > image.height() {
-            return None;
-        }
-        let rows = (y..y + SIDE).flat_map(|y| (x..x + SIDE).map(move |x| (x, y)));
-        Self::new(rows.map(|(x, y)| luma(image.get_pixel(x, y))))
-    }
-
-    #[cfg(test)]
-    pub fn values(&self) -> impl Iterator<Item = f32> {
-        self.0.iter().copied()
-    }
-
-    pub fn likeness(&self, other: &Self) -> f32 {
-        self.0.iter().zip(&other.0).map(|(a, b)| a * b).sum()
-    }
-
-    /// The best likeness to each of `others` of the pictures in `image` with their corner up to
-    /// [`REACH`] from `(x, y)`, or `f32::MIN` where there are none.
-    pub fn best_near(image: &RgbaImage, x: i32, y: i32, others: &[&Self]) -> Vec<f32> {
-        let mut best = vec![f32::MIN; others.len()];
-        let side = SIDE as i32;
-        let (w, h) = (image.width() as i32, image.height() as i32);
-        let inside = x >= REACH && x + REACH + side <= w;
-        for dy in (-REACH..=REACH).filter(|dy| y + dy >= 0 && y + dy + side <= h) {
-            if inside {
-                raise_row(
-                    image,
-                    (x - REACH) as u32,
-                    (y + dy) as u32,
-                    &mut best,
-                    others,
-                );
-                continue;
-            }
-            for moved in (-REACH..=REACH).filter_map(|dx| Self::at(image, x + dx, y + dy)) {
-                for (best, other) in best.iter_mut().zip(others) {
-                    *best = best.max(moved.likeness(other));
-                }
-            }
-        }
-        best
-    }
-}
-
-/// How far from its place a picture is looked for, pixels, and how many places that is across.
-const REACH: i32 = 3;
-const ACROSS: usize = 2 * REACH as usize + 1;
-/// One number for each picture of a [`Row`], and one to spare: the compiler works on four at a
-/// time.
-type Across = [f32; ACROSS + 1];
-
-/// Pictures a pixel apart, side by side, worked out together: each as [`Picture::new`] does it.
-struct Row {
-    /// Each pixel of the pictures.
-    pixels: Vec<Across>,
-    /// Their lengths before they were scaled: one too short is no picture.
-    length: Across,
-}
-
-wide! {
-    /// Raises each of `best` to the best likeness to its one of `others` of the pictures whose
-    /// corners are at `(x, y)` and right of it.
-    fn raise_row(image: &RgbaImage, x: u32, y: u32, best: &mut [f32], others: &[&Picture]) {
-        let row = Row::at(image, x, y);
-        for (best, others) in best.chunks_mut(4).zip(others.chunks(4)) {
-            row.raise(best, others);
-        }
-    }
-}
-
-impl Row {
-    /// The pictures with their corners at `(x, y)` and the [`ACROSS`] - 1 pixels right of it.
-    #[inline(always)]
-    fn at(image: &RgbaImage, x: u32, y: u32) -> Self {
-        let side = SIDE as usize;
-        // The last of eight isn't a picture: it only fills up a register, and may be off the image.
-        let wide = side + ACROSS;
-        let mut lumas = Vec::with_capacity(side * wide);
-        for y in y..y + SIDE {
-            lumas.extend((x..x + wide as u32 - 1).map(|x| luma(image.get_pixel(x, y))));
-            lumas.push(0.0);
-        }
-        let rows = lumas.chunks_exact(wide);
-        let mut pixels: Vec<Across> = rows
-            .flat_map(|row| row.array_windows::<8>().take(side).copied())
-            .collect();
-        let mut mean = Across::default();
-        for p in &pixels {
-            (0..8).for_each(|i| mean[i] += p[i]);
-        }
-        mean = mean.map(|sum| sum / pixels.len() as f32);
-        let mut length = Across::default();
-        for p in &mut pixels {
-            for i in 0..8 {
-                p[i] -= mean[i];
-                length[i] += p[i] * p[i];
-            }
-        }
-        length = length.map(f32::sqrt);
-        for p in &mut pixels {
-            (0..8).for_each(|i| p[i] /= length[i]);
-        }
-        Self { pixels, length }
-    }
-
-    /// Raises each of `best` to the best likeness of these pictures to its one of `others`, up to
-    /// four of them.
-    #[inline(always)]
-    fn raise(&self, best: &mut [f32], others: &[&Picture]) {
-        let mut like = [Across::default(); 4];
-        let other = |k: usize| &others[k.min(others.len() - 1)].0[..self.pixels.len()];
-        let (a, b, c, d) = (other(0), other(1), other(2), other(3));
-        for (n, p) in self.pixels.iter().enumerate() {
-            for (like, v) in like.iter_mut().zip([a[n], b[n], c[n], d[n]]) {
-                (0..8).for_each(|i| like[i] += p[i] * v);
-            }
-        }
-        for (best, like) in best.iter_mut().zip(like) {
-            let pictures = like.iter().zip(&self.length).take(ACROSS);
-            let likes = pictures.filter(|(_, length)| **length > 1.0);
-            *best = likes.fold(*best, |best, (like, _)| best.max(*like));
-        }
-    }
-}
-
 /// The colour of an icon's ink, or `None` when there's too little ink for an icon. By how much
 /// green stands over red and blue: gold's is yellow, prismatic's pink, and silver's between.
 pub fn colour<'a>(pixels: impl IntoIterator<Item = &'a Rgba<u8>>) -> Option<Tier> {
@@ -253,7 +110,7 @@ pub fn colour<'a>(pixels: impl IntoIterator<Item = &'a Rgba<u8>>) -> Option<Tier
 pub struct Pack {
     pub icons: Vec<Icon>,
     /// Theirs, in the same order.
-    pub pictures: Vec<Picture>,
+    pub(crate) pictures: Vec<Picture>,
 }
 
 /// An augment to put in a [`Pack`].

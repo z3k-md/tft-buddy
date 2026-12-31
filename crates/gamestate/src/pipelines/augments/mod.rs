@@ -12,14 +12,23 @@
 //! A cut can't tell augments that share an icon apart, so its reading, and a case's, has the name of
 //! the icon's first ([`crate::augments::Icon::name`]). The game state goes by the round.
 
+mod near;
+
+use image::imageops::crop_imm;
 use image::{Rgba, RgbaImage};
 
-use crate::augments::{PLATE, Pack, Picture, SIDE, colour};
+use crate::augments::{PLATE, Pack, SIDE, colour};
+use crate::correlation::Picture;
 use crate::cut::{Cut, Region};
 use crate::layout::{AUGMENT_CELL, AUGMENT_MIDDLE, AUGMENT_TOP, AUGMENTS, MAX_AUGMENTS};
 use crate::pipeline::Pipeline;
+use crate::pixel::luma;
 use crate::state::{Augment, Reading};
 
+/// Where the plate hangs in the cut: its middle, its top, and its rim's first and last rows.
+const MIDDLE: f32 = AUGMENT_MIDDLE - AUGMENTS.x;
+const TOP: i32 = (AUGMENT_TOP - AUGMENTS.y) as i32;
+const ROWS: [i32; 2] = [TOP + 1, TOP + AUGMENT_CELL as i32 - 2];
 /// How far a channel may be from the plate's shade.
 const SHADE: u8 = 12;
 /// The least share of the plate's rim in its shade: an icon or two reach it.
@@ -57,95 +66,106 @@ impl Pipeline for AugmentsPipeline {
 
 /// The strip's augments, left to right, or `None` when it isn't there or something covers it.
 fn read(image: &RgbaImage) -> Option<Vec<Augment>> {
-    let (left, count) = plate(image)?;
-    (0..count)
-        .map(|i| {
-            let middle = left + (i as f32 + 0.5) * AUGMENT_CELL;
-            cell(image, (middle - SIDE as f32 / 2.0).round() as i32)
+    let plate = Plate::find(image)?;
+    (0..plate.cells)
+        .map(|cell| {
+            let (x, y) = plate.icon(cell);
+            augment(image, x.try_into().ok()?, y.try_into().ok()?)
         })
         .collect()
 }
 
-/// The plate's top, from the cut's.
-fn top() -> i32 {
-    (AUGMENT_TOP - AUGMENTS.y) as i32
+/// The plate behind a strip: its left edge, and how many cells it has.
+struct Plate {
+    left: f32,
+    cells: usize,
 }
 
-/// The plate's left edge, and how many cells it has.
-fn plate(image: &RgbaImage) -> Option<(f32, usize)> {
-    let shaded = |x: i32, y: i32| {
+impl Plate {
+    fn find(image: &RgbaImage) -> Option<Self> {
+        (1..=MAX_AUGMENTS).rev().find_map(|cells| {
+            // The nearest to its place of those that fit best.
+            let places = (0..=SLACK).flat_map(|off| [off, -off]);
+            let plates = places.map(|off| {
+                let left = MIDDLE - cells as f32 * AUGMENT_CELL / 2.0 + off as f32;
+                let plate = Self { left, cells };
+                (shaded(image, plate.rim()), plate)
+            });
+            let (rim, plate) = plates.reduce(|a, b| if b.0 > a.0 { b } else { a })?;
+            (rim >= RIM && plate.is_whole(image)).then_some(plate)
+        })
+    }
+
+    /// Its first and last columns.
+    fn columns(&self) -> [i32; 2] {
+        let right = self.left + self.cells as f32 * AUGMENT_CELL;
+        [self.left.round() as i32, right.round() as i32 - 1]
+    }
+
+    fn rim(&self) -> impl Iterator<Item = (i32, i32)> {
+        let [left, right] = self.columns();
+        let rows = (left..=right).flat_map(|x| ROWS.map(|y| (x, y)));
+        rows.chain(column(left + 1)).chain(column(right - 1))
+    }
+
+    /// Whether it ends where it should, on both sides.
+    fn is_whole(&self, image: &RgbaImage) -> bool {
+        let [left, right] = self.columns();
+        [(left, -1), (right, 1)].into_iter().all(|(edge, way)| {
+            let along = (2..=ALONG).flat_map(|by| ROWS.map(|y| (edge + way * by, y)));
+            let beside = BESIDE.map(|by| column(edge + way * by));
+            shaded(image, along) < MORE && beside.into_iter().all(|c| shaded(image, c) < MORE)
+        })
+    }
+
+    /// The corner of a cell's picture.
+    fn icon(&self, cell: usize) -> (i32, i32) {
+        let middle = self.left + (cell as f32 + 0.5) * AUGMENT_CELL;
+        let x = (middle - SIDE as f32 / 2.0).round() as i32;
+        (x, TOP + (AUGMENT_CELL as i32 - SIDE as i32) / 2)
+    }
+}
+
+fn column(x: i32) -> impl Iterator<Item = (i32, i32)> {
+    (ROWS[0]..=ROWS[1]).map(move |y| (x, y))
+}
+
+/// The share of these places in the plate's shade; none past the image's edge is.
+fn shaded(image: &RgbaImage, places: impl Iterator<Item = (i32, i32)>) -> f32 {
+    let (mut all, mut plate) = (0, 0);
+    places.for_each(|(x, y)| {
+        all += 1;
         let at = u32::try_from(x).ok().zip(u32::try_from(y).ok());
-        at.and_then(|(x, y)| image.get_pixel_checked(x, y))
-            .is_some_and(is_plate)
-    };
-    let share = |of: &mut dyn Iterator<Item = (i32, i32)>| {
-        let (mut all, mut plate) = (0, 0);
-        of.for_each(|(x, y)| {
-            all += 1;
-            plate += i32::from(shaded(x, y));
-        });
-        plate as f32 / all as f32
-    };
-    let (top, bottom) = (top() + 1, top() + AUGMENT_CELL as i32 - 2);
-    let column = |x: i32| (top..=bottom).map(move |y| (x, y));
-    let middle = AUGMENT_MIDDLE - AUGMENTS.x;
-    (1..=MAX_AUGMENTS).rev().find_map(|count| {
-        let wide = count as f32 * AUGMENT_CELL;
-        let edges = |off: i32| {
-            let left = middle - wide / 2.0 + off as f32;
-            (left.round() as i32, (left + wide).round() as i32 - 1)
-        };
-        let rim = |off: i32| {
-            let (left, right) = edges(off);
-            let rows = (left..=right).flat_map(|x| [(x, top), (x, bottom)]);
-            let mut rim = rows.chain(column(left + 1)).chain(column(right - 1));
-            share(&mut rim)
-        };
-        // The nearest to the middle of those that fit best.
-        let near = (0..=SLACK).flat_map(|off| [off, -off]);
-        let (best, off) = near.fold((0.0, 0), |best, off| {
-            let rim = rim(off);
-            if rim > best.0 { (rim, off) } else { best }
-        });
-        let (left, right) = edges(off);
-        let more = |edge: i32, way: i32| {
-            let mut rows = (2..=ALONG).flat_map(|by| [top, bottom].map(|y| (edge + way * by, y)));
-            share(&mut rows) >= MORE
-                || BESIDE
-                    .iter()
-                    .any(|by| share(&mut column(edge + way * by)) >= MORE)
-        };
-        let whole = best >= RIM && !more(left, -1) && !more(right, 1);
-        whole.then_some((middle - wide / 2.0 + off as f32, count))
-    })
+        let pixel = at.and_then(|(x, y)| image.get_pixel_checked(x, y));
+        plate += i32::from(pixel.is_some_and(is_plate));
+    });
+    plate as f32 / all as f32
 }
 
 fn is_plate(p: &Rgba<u8>) -> bool {
     (0..3).all(|c| p[c].abs_diff(PLATE[c]) <= SHADE)
 }
 
-/// The augment in the cell whose picture starts at `x`; `None` when there's no icon in it, so it's
+/// The augment whose picture has its corner at `(x, y)`; `None` when there's no icon there, so it's
 /// no strip.
-fn cell(image: &RgbaImage, x: i32) -> Option<Augment> {
-    let y = top() + (AUGMENT_CELL as i32 - SIDE as i32) / 2;
-    let seen = Picture::at(image, x, y)?;
-    let square = (0..SIDE).flat_map(|dy| (0..SIDE).map(move |dx| (dx, dy)));
-    let inside = square.map(|(dx, dy)| image.get_pixel(x as u32 + dx, y as u32 + dy));
-    let colour = colour(inside)?;
+fn augment(image: &RgbaImage, x: u32, y: u32) -> Option<Augment> {
+    let square = crop_imm(image, x, y, SIDE, SIDE).to_image();
+    let colour = colour(square.pixels())?;
+    let seen = Picture::new(square.pixels().map(luma))?;
 
     let pack = Pack::bundled();
-    let mut icons: Vec<(f32, usize)> = (0..pack.icons.len())
-        .filter(|&i| pack.icons[i].colour == colour)
-        .map(|i| (seen.likeness(&pack.pictures[i]), i))
-        .collect();
-    icons.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let of_colour = (0..pack.icons.len()).filter(|&i| pack.icons[i].colour == colour);
+    let likeness = |i| (seen.likeness(&pack.pictures[i]), i);
+    let mut icons: Vec<(f32, usize)> = of_colour.map(likeness).collect();
+    let likest_first = |a: &(f32, usize), b: &(f32, usize)| b.0.total_cmp(&a.0);
+    icons.sort_by(likest_first);
     icons.truncate(CLOSE);
-    let close: Vec<&Picture> = icons.iter().map(|&(_, i)| &pack.pictures[i]).collect();
-    let near = Picture::best_near(image, x, y, &close);
-    for ((best, _), near) in icons.iter_mut().zip(near) {
-        *best = best.max(near);
+    let pictures: Vec<&Picture> = icons.iter().map(|&(_, i)| &pack.pictures[i]).collect();
+    let best = near::best(image, x, y, &pictures)?;
+    for ((like, _), best) in icons.iter_mut().zip(best) {
+        *like = best;
     }
-    icons.sort_by(|a, b| b.0.total_cmp(&a.0));
+    icons.sort_by(likest_first);
     let next = icons.get(1).map_or(0.0, |i| i.0);
     let named = icons
         .first()
@@ -163,7 +183,7 @@ mod tests {
     /// An icon's brightness, as bundled.
     fn brightness(icon: usize) -> &'static [u8] {
         let side = (SIDE * SIDE) as usize;
-        &include_bytes!("../augments.bin")[icon * side..][..side]
+        &include_bytes!("../../augments.bin")[icon * side..][..side]
     }
 
     /// A strip of the pack's icons, drawn by their pictures in their colours.
@@ -175,13 +195,13 @@ mod tests {
         let [r, g, b] = PLATE;
         for y in 0..AUGMENT_CELL as u32 {
             for x in 0..wide {
-                let at = (left.round() as u32 + x, top() as u32 + y);
+                let at = (left.round() as u32 + x, TOP as u32 + y);
                 image.put_pixel(at.0, at.1, Rgba([r, g, b, 255]));
             }
         }
         for (n, &i) in icons.iter().enumerate() {
             let x0 = left + (n as f32 + 0.5) * AUGMENT_CELL - SIDE as f32 / 2.0;
-            let y0 = top() + (AUGMENT_CELL as i32 - SIDE as i32) / 2;
+            let y0 = TOP + (AUGMENT_CELL as i32 - SIDE as i32) / 2;
             let ink = match pack.icons[i].colour {
                 Tier::Gold => [1.05, 1.0, 0.3],
                 Tier::Silver => [0.8, 1.05, 1.1],
@@ -251,7 +271,7 @@ mod tests {
         assert_eq!(names(&away), None, "another board's");
         // A plate with nothing in it.
         let mut image = strip(&[1]);
-        let (y0, side) = (top() as u32, AUGMENT_CELL as u32);
+        let (y0, side) = (TOP as u32, AUGMENT_CELL as u32);
         for y in y0..y0 + side {
             for x in 136..186 {
                 image.put_pixel(x, y, Rgba([r, g, b, 255]));
@@ -264,7 +284,7 @@ mod tests {
     fn an_icon_the_pack_lacks_has_no_name() {
         let mut image = strip(&[4, 5]);
         // A gold block where the second icon was.
-        for y in top() + 12..top() + 34 {
+        for y in TOP + 12..TOP + 34 {
             for x in 172..200 {
                 image.put_pixel(x, y as u32, Rgba([230, 200, 60, 255]));
             }

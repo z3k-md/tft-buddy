@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use buddy_set::CollabGroups;
 use image::RgbaImage;
 
-use crate::augments::Picture;
+use crate::correlation::Picture;
 use crate::pixel::{self, luma};
 
 /// The side of a portrait's art inside its frame, reference units.
@@ -110,7 +110,7 @@ impl Faces {
     pub fn drawn(&self, id: &str) -> RgbaImage {
         let picture = &self.0.iter().find(|(of, _)| of == id).expect(id).1;
         let mut image = RgbaImage::from_pixel(SIDE as u32, SIDE as u32, image::Rgba([90; 4]));
-        for ((column, row), v) in cells().zip(picture.values()) {
+        for ((column, row), v) in cells().zip(picture.pixels()) {
             let grey = (110.0 + v * 900.0).clamp(0.0, 255.0) as u8;
             let (x, y) = (column as u32 * 2, row as u32 * 2);
             crate::testing::fill(&mut image, x, y, 2, 2, [grey; 3]);

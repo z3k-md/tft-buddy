@@ -26,3 +26,28 @@ impl Sums {
         (self.ab - self.a * self.b / self.n) / (va * vb).sqrt()
     }
 }
+
+/// A picture to lay against others of its size: its pixels less their mean and scaled to length 1,
+/// so that two pictures' product is their correlation.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Picture(Vec<f32>);
+
+impl Picture {
+    /// `None` when it's all one shade.
+    pub fn new(pixels: impl IntoIterator<Item = f32>) -> Option<Self> {
+        let mut v: Vec<f32> = pixels.into_iter().collect();
+        let mean = v.iter().sum::<f32>() / v.len().max(1) as f32;
+        v.iter_mut().for_each(|x| *x -= mean);
+        let length = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        (length > 1.0).then(|| Self(v.into_iter().map(|x| x / length).collect()))
+    }
+
+    pub fn pixels(&self) -> &[f32] {
+        &self.0
+    }
+
+    /// How alike two pictures are: 1 for the same one, whatever its brightness and contrast.
+    pub fn likeness(&self, other: &Self) -> f32 {
+        self.0.iter().zip(&other.0).map(|(a, b)| a * b).sum()
+    }
+}
