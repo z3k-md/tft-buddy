@@ -197,6 +197,8 @@ describe('useExplorer', () => {
     const { explorer } = setup();
     explorer.text.value = 'collab';
     expect(explorer.hits.value.filter((h) => h.term.kind === 'trait')).toEqual([]);
+    explorer.text.value = '3 collab kayle';
+    expect(explorer.hits.value).toEqual([]);
     const collab = index.traits.find((t) => t.lobby_dependent)!;
     explorer.enter([kayle, { kind: 'trait', id: collab.id, count: 3 }], null);
     expect(said(explorer.filters.value)).toEqual(['Kayle 1+']);
@@ -211,6 +213,10 @@ describe('useExplorer', () => {
     expect(filters()).toEqual(['Infinity Edge']);
     explorer.enter([part('B.F. Sword'), kayle, part('B.F. Sword')], null);
     expect(filters()).toEqual(['Kayle 1+', 'Deathblade']);
+    // They are of the one asked for by name, not of another.
+    const edge: Term = { kind: 'item', id: itemId('Infinity Edge'), on: null };
+    explorer.enter([edge, part('B.F. Sword'), part('Sparring Gloves')], null);
+    expect(filters()).toEqual(['Infinity Edge']);
     explorer.enter([part('B.F. Sword')], null);
     expect(filters()).toEqual(['B.F. Sword']);
   });

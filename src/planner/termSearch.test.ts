@@ -4,7 +4,7 @@ import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { StatsComp, Term } from './statsTypes';
-import { mergeTerms, termName } from './terms';
+import { mergeTerms, termName, termText } from './terms';
 import { TermSearch } from './termSearch';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
@@ -86,6 +86,36 @@ describe('TermSearch', () => {
     expect(line('kayle 5 pentakill')).toBe('Kayle + 5 Pentakill');
     expect(line('kayle pentakill 7')).toBe('Kayle + 7 Pentakill');
     expect(line('kayle infinity edge gunb')).toBe('Kayle + Infinity Edge + Hextech Gunblade');
+  });
+
+  test('every word of a line is of something', () => {
+    const asks = (text: string) => terms(text).map((t) => termText(index, t));
+    for (const [typed, ...found] of [
+      ['kayle yone 3', 'Kayle', '3★ Yone'],
+      ['kayle 3 yone', '3★ Kayle', 'Yone'],
+      ['3 kayle 1 yone', '3★ Kayle', '1★+ Yone'],
+      ['kayle 3★', '3★ Kayle'],
+      ['3* kayle', '3★ Kayle'],
+      ['kayle 3star ie', '3★ Kayle', 'Infinity Edge'],
+      ['kayle 3 ie yone 3', '3★ Kayle', 'Infinity Edge', '3★ Yone'],
+      ['kayle 3 pentakill', 'Kayle', '3 Pentakill'],
+      ['7 pentakill 4 slayer', '7 Pentakill', '4 Slayer'],
+      ['ie ie', 'Infinity Edge', 'Infinity Edge'],
+      ['viego vi 3', 'Viego', '3★ Vi'],
+      ['rell morellonomicon', 'Rell', 'Morellonomicon'],
+      ['yone ie ie', 'Yone', 'Infinity Edge', 'Infinity Edge'],
+      ['elise ionic spark 5', 'Elise', '5 Ionic Spark'],
+      ['k/da akali k/da 5', 'K/DA Akali', '5 K/DA'],
+      ['kayle 5', 'Kayle', '5 Pentakill'],
+      // An item has no number, so this is nothing yet.
+      ['zz ie 3'],
+      ['ie 3'],
+    ])
+      expect([typed, ...asks(typed)]).toEqual([typed, ...found]);
+  });
+
+  test('a trait no champion brings is on no ranked board', () => {
+    expect(hits('superstar')).toEqual([]);
   });
 
   test('a champion already there is found, and not added twice', () => {

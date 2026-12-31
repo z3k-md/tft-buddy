@@ -46,6 +46,8 @@ const ORDER = ['Champion', 'Item', 'Component', 'Trait', 'Emblem', 'Radiant', 'A
 /** The most hits offered, and how many of them comps. */
 const HITS = 5;
 const COMPS = 3;
+/** The most words read; longer text was pasted by mistake. */
+const WORDS = 30;
 
 export interface TermHit {
   term: Term;
@@ -77,6 +79,9 @@ interface Entry extends TermHit {
 const Rank = { Exact: 0, Nickname: 1, Initials: 2, Prefix: 3, Word: 4, Substring: 5 } as const;
 
 const COUNT = /^\d{1,2}$/;
+/** "3★", "3*+" and "3star", which only a champion can be. */
+const STAR = /^([1-3])(?:[★*]|-?stars?)\+?$/i;
+const isNumber = (word: string) => COUNT.test(word) || STAR.test(word);
 
 export class TermSearch {
   private entries: Entry[];
@@ -118,7 +123,8 @@ export class TermSearch {
         entry(itemTerm(index, id), name, ITEM_KINDS[kind])
       ),
       ...index.traits
-        .filter((t) => !t.unique && t.breakpoints.length)
+        // Nobody brings the ones only an augment gives, so no ranked board can be found by them.
+        .filter((t) => !t.unique && t.breakpoints.length && index.membersOf(t.id).length)
         .map((t) =>
           entry(
             { kind: 'trait', id: t.id, count: t.breakpoints[1] ?? t.breakpoints[0] },
@@ -137,8 +143,8 @@ export class TermSearch {
     if (COUNT.test(text.trim())) return { done: [], hits: this.steps(Number(text), terms) };
     const typed = text.trim().split(/\s+/).filter(Boolean);
     // Typos are forgiven only when the line is nothing as typed: "kayle ie" isn't a "Kayle".
-    const exact = this.line(typed, false);
-    const { done, hits } = exact.hits.length ? exact : this.line(typed, true);
+    const exact = this.line(typed, terms, false);
+    const { done, hits } = exact.hits.length ? exact : this.line(typed, terms, true);
     const there = (h: TermHit) =>
       h.term.kind === 'unit' && mergeTerms(terms, [h.term]).every((t, i) => same(t, terms[i]));
     const fresh = hits.filter((h) => !there(h));
@@ -197,46 +203,52 @@ export class TermSearch {
     return { term, name: termName(this.index, term), kind: 'Trait' };
   }
 
-  private line(typed: readonly string[], forgive: boolean): Reading {
-    if (!typed.length) return NOTHING;
-    const last = typed.length - 1;
-    const text = (from: number, to?: number) => this.find(typed.slice(from, to), forgive);
-    const traits = (hits: TermHit[], n: string) =>
-      hits.flatMap((h) => (h.term.kind === 'trait' ? [this.trait(h.term.id, Number(n))] : []));
-    if (last && COUNT.test(typed[0])) {
-      const hits = traits(text(1), typed[0]);
-      if (hits.length) return { done: [], hits };
+  /** The names in a line, each with the number beside it. Every word has to be of something: what
+   * can't be read in full is nothing, rather than a part of what was typed. */
+  private line(typed: readonly string[], terms: readonly Term[], forgive: boolean): Reading {
+    if (typed.length > WORDS) return NOTHING;
+    // "3 kayle 2 yone": a number is for the name after it only when the line starts with one.
+    const leads = isNumber(typed[0] ?? '');
+    /** What the first so many words mean. */
+    const upTo: Reading[] = [NOTHING];
+    for (let to = 1; to <= typed.length; to++) {
+      const part = (from: number) => this.numbered(typed.slice(from, to), leads, forgive);
+      let reading: Reading = { done: [], hits: part(0) };
+      // The longest name at the end first: "kayle infinity edge" ends in two words.
+      for (let from = 1; from < to && !reading.hits.length; from++) {
+        const [first] = upTo[from].hits;
+        if (!first) continue;
+        const done = [...upTo[from].done, first.term];
+        const bare = from === to - 1 && COUNT.test(typed[from]);
+        const hits = bare ? this.steps(Number(typed[from]), [...terms, ...done]) : part(from);
+        if (hits.length) reading = { done, hits };
+      }
+      upTo.push(reading);
     }
-    if (last && COUNT.test(typed[last])) {
-      const n = Number(typed[last]);
-      const hits = text(0, last).map((h): TermHit => {
-        if (h.term.kind === 'trait') return this.trait(h.term.id, n);
-        if (h.term.kind !== 'unit' || n < 1 || n > 3) return h;
-        const term: Term = { ...h.term, star: n };
-        this.starred.add(term);
-        return { ...h, term };
-      });
-      if (hits.length) return { done: [], hits };
-    }
-    // "kayle 5 pentakill", "kayle pentakill 5": the number goes with the trait beside it.
-    for (let k = 1; k <= last; k++) {
-      if (!COUNT.test(typed[k])) continue;
-      const left = this.line(typed.slice(0, k), forgive);
-      const after = traits(text(k + 1), typed[k]);
-      if (after.length && left.hits.length)
-        return { done: [...left.done, left.hits[0].term], hits: after };
-      const before = traits(left.hits.slice(0, 1), typed[k]);
-      if (k === last && left.done.length && before.length) return { done: left.done, hits: before };
-    }
-    const whole = text(0);
-    if (whole.length) return { done: [], hits: whole };
-    // The longest name at the end first: "kayle infinity edge" ends in two words.
-    for (let k = 1; k <= last; k++) {
-      const right = text(k);
-      const left = right.length ? this.line(typed.slice(0, k), forgive) : NOTHING;
-      if (left.hits.length) return { done: [...left.done, left.hits[0].term], hits: right };
-    }
-    return NOTHING;
+    return upTo[typed.length];
+  }
+
+  /** What a name can mean with the number before or after it, if it has one: a trait's breakpoint, or
+   * a champion's star. */
+  private numbered(typed: readonly string[], leads: boolean, forgive: boolean): TermHit[] {
+    const numbers = typed.filter(isNumber);
+    if (!numbers.length) return this.find(typed, forgive);
+    const after = isNumber(typed[typed.length - 1]);
+    if (numbers.length > 1 || typed.length < 2 || !(after || isNumber(typed[0]))) return [];
+    const [number] = numbers;
+    const star = STAR.exec(number);
+    const n = Number(star?.[1] ?? number);
+    const name = after ? typed.slice(0, -1) : typed.slice(1);
+    const hits = this.find(name, forgive).flatMap(({ term, ...hit }): TermHit[] => {
+      if (term.kind === 'trait') return star ? [] : [this.trait(term.id, n)];
+      if (term.kind !== 'unit' || n < 1 || n > 3 || !(after || leads)) return [];
+      const at: Term = { ...term, star: n };
+      this.starred.add(at);
+      return [{ ...hit, term: at }];
+    });
+    // "5 pentakill" is the trait, not five of its champions.
+    const traits = hits.filter((h) => h.term.kind === 'trait');
+    return after || !traits.length ? hits : traits;
   }
 
   /** Everything one name can mean, best first. */
@@ -246,7 +258,7 @@ export class TermSearch {
     const whole = each.join('');
     let found = this.ranked((e) => {
       const ranks = each.map((w) => wordRank(e, w));
-      const all = ranks.includes(null) ? null : Math.max(...(ranks as number[]));
+      const all = ranks.includes(null) || !apart(e, each) ? null : Math.max(...(ranks as number[]));
       const one = wordRank(e, whole);
       return one === null ? all : all === null ? one : Math.min(one, all);
     });
@@ -295,6 +307,23 @@ function wordRank(e: Entry, w: string): number | null {
   if (e.words.some((x) => x.startsWith(w))) return Rank.Word;
   if (w.length > 2 && e.key.includes(w)) return Rank.Substring;
   return null;
+}
+
+/** Whether each word typed is of a word of the name's own: "ie ie" is two of it, and "viego vi" two
+ * champions. */
+function apart(e: Entry, typed: readonly string[]): boolean {
+  const left = [...e.words];
+  let short = e.nicks.length > 0 || e.initials.length > 0;
+  return [...typed]
+    .sort((a, b) => b.length - a.length)
+    .every((w) => {
+      const starts = left.findIndex((x) => x.startsWith(w));
+      const at = starts >= 0 ? starts : left.findIndex((x) => x.includes(w));
+      if (at >= 0) left.splice(at, 1);
+      else if (short && (e.initials === w || e.nicks.includes(w))) short = false;
+      else return false;
+      return true;
+    });
 }
 
 /** How many letters `typed` is off from the start of `name`: added, missed, wrong or swapped.

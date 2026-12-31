@@ -114,7 +114,9 @@ export function filtersFor(index: CatalogIndex, terms: readonly Term[]): Filter[
   });
   const rest = made.length ? terms.filter((t) => t.kind !== 'component') : terms;
   const each = rest.map((term) => ({ any: [term], without: false }));
-  return made.length ? [...each, { any: made, without: false }] : each;
+  // One that's asked for by name is already an item they make.
+  const there = made.some((m) => rest.some((t) => t.kind === 'item' && t.id === m.id));
+  return made.length && !there ? [...each, { any: made, without: false }] : each;
 }
 
 /** The fewest games to be listed, to choose from. */
@@ -247,9 +249,11 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   const reading = computed(() => {
     const wanted = filters.value.flatMap((f) => alone(f) ?? []);
     const read = typed.value.trim() ? search.value?.read(typed.value, wanted) : null;
-    const hits = (read?.hits ?? []).filter((h) => !h.comp && known(h.term));
+    // A line that asks for what can't be answered isn't answered without it.
+    const all = read && read.done.every(known) ? read.hits : [];
+    const hits = all.filter((h) => !h.comp && known(h.term));
     return {
-      done: (read?.done ?? []).filter(known).map(loose),
+      done: (read?.done ?? []).map(loose),
       hits: hits.map((h): TermHit => ({ ...h, term: loose(h.term) })),
     };
   });
