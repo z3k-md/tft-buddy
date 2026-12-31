@@ -83,7 +83,7 @@
     --edge: color-mix(in srgb, var(--gold-dark) 75%, transparent);
     position: relative;
     isolation: isolate;
-    flex: 0 1 660px;
+    flex: 0 1 var(--search-w);
     display: flex;
     align-items: center;
     gap: 9px;

@@ -418,6 +418,7 @@
     --raised: rgba(255, 255, 255, 0.03);
     --line: rgba(200, 170, 110, 0.15);
     --head-h: 60px;
+    --search-w: 580px;
     position: relative;
     display: grid;
     width: 100%;

@@ -64,7 +64,7 @@
   .bar {
     position: relative;
     display: flex;
-    flex: 0 1 660px;
+    flex: 0 1 var(--search-w);
     min-width: 0;
   }
   .bar :deep(.search) {
