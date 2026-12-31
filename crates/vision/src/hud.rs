@@ -8,24 +8,20 @@ use crate::band::Band;
 use crate::frame::Frame;
 use crate::layout::{self, Area, Px, SHOP_SLOTS, Screen};
 use crate::light::{level, level_at};
-use crate::{Bbox, wide};
+use crate::wide;
 
 /// Where the bottom HUD sits in a whole frame: reference units right of the window's centre, or
 /// `None` when no shop is on screen. Cheap: one pass of edge sums along the shop row.
 pub fn hud_offset<'a>(frame: impl Into<Frame<'a>>) -> Option<f32> {
     let frame = frame.into();
     let _span = buddy_perf::span("shop.hud_offset");
-    hud_offset_in(Band {
-        img: frame,
-        top: 0,
-        height: frame.height(),
-    })
+    hud_offset_in(Band::new(frame, 0, frame.height())?)
 }
 
 /// How far the bottom HUD is drawn from where the layout puts it, in reference units, or `None`
 /// when no shop is on screen.
 fn hud_offset_in(img: Band<'_>) -> Option<f32> {
-    let screen = Screen::new(img.width(), img.height);
+    let screen = img.screen();
     let px = EdgeColumns::of(&screen)?.measure(img).find(img)?;
     Some(px / screen.scale)
 }
@@ -203,7 +199,7 @@ const HUD_MOVE_FINDS: u32 = 3;
 impl HudLock {
     /// Looks for the shop in a frame: whether it is on screen at [`HudLock::px`].
     pub fn see(&mut self, img: Band<'_>, now: Instant) -> bool {
-        let screen = Screen::new(img.width(), img.height);
+        let screen = img.screen();
         let Some(columns) = EdgeColumns::of(&screen) else {
             return false;
         };
@@ -264,13 +260,13 @@ const BUTTON_FLAT_TOL: u8 = 6;
 /// unit dragged across the shop.
 fn shop_at(img: Band<'_>, screen: &Screen, dx: f32) -> bool {
     let screen = screen.with_hud(dx / screen.scale);
-    let (_, button_flat) = flatness(img, screen.bbox(reroll_text()), BUTTON_FLAT_TOL);
+    let (_, button_flat) = flatness(img, screen.pixels(reroll_text()), BUTTON_FLAT_TOL);
     if button_flat > BUTTON_MAX_FLAT {
         return false;
     }
     let panel_gaps = (0..SHOP_SLOTS - 1)
         .filter(|&i| {
-            let (median, flat) = flatness(img, screen.bbox(gap(i)), GAP_FLAT_TOL);
+            let (median, flat) = flatness(img, screen.pixels(gap(i)), GAP_FLAT_TOL);
             median <= GAP_MAX_LUMA && flat >= GAP_MIN_FLAT
         })
         .count();
@@ -309,10 +305,8 @@ fn gap(i: usize) -> Area {
     )
 }
 
-/// The median luminance inside `b` (clipped to the frame), and the share of its pixels within
-/// `tol` of it.
-fn flatness(img: Band<'_>, b: Bbox, tol: u8) -> (u8, f32) {
-    let Px { x, y, w, h } = b.floored(img.width(), img.height);
+/// The median luminance there, and the share of the pixels within `tol` of it.
+fn flatness(img: Band<'_>, Px { x, y, w, h }: Px, tol: u8) -> (u8, f32) {
     if w == 0 || h == 0 {
         return (u8::MAX, 0.0);
     }
@@ -350,11 +344,7 @@ mod tests {
                 let [_, r, g, b] = seed.to_le_bytes();
                 Rgba([r, g, b, 255])
             });
-            let band = Band {
-                img: (&img).into(),
-                top: 0,
-                height,
-            };
+            let band = Band::new((&img).into(), 0, height).unwrap();
             let columns = || EdgeColumns::of(&Screen::new(width, height)).unwrap();
             let edges = columns().measure(band);
             let far = width as f32;

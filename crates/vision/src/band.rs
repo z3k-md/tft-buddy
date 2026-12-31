@@ -5,7 +5,7 @@ use std::ops::Range;
 use image::RgbaImage;
 
 use crate::frame::Frame;
-use crate::layout::Px;
+use crate::layout::{Px, Screen};
 use crate::light::luma;
 use crate::wide;
 
@@ -13,14 +13,22 @@ use crate::wide;
 /// whole frame's coordinates. Pixels outside the band read as black.
 #[derive(Clone, Copy)]
 pub struct Band<'a> {
-    pub img: Frame<'a>,
-    pub top: u32,
-    pub height: u32,
+    img: Frame<'a>,
+    top: u32,
+    height: u32,
 }
 
-impl Band<'_> {
-    pub fn width(&self) -> u32 {
-        self.img.width()
+impl<'a> Band<'a> {
+    /// `None` when it's empty or runs past the frame's bottom.
+    pub fn new(img: Frame<'a>, top: u32, height: u32) -> Option<Self> {
+        let bottom = top.checked_add(img.height())?;
+        let fits = img.width() > 0 && img.height() > 0 && bottom <= height;
+        fits.then_some(Self { img, top, height })
+    }
+
+    /// The whole frame's geometry.
+    pub fn screen(&self) -> Screen {
+        Screen::new(self.img.width(), self.height)
     }
 
     /// The pixels of a run of a row that are in the band: those past it, right of them, read as

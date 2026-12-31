@@ -576,7 +576,7 @@ impl<S: ShopSink> Worker<S> {
                 });
                 let mut traits = true;
                 self.sink.call("traits", |s| traits = s.wants_traits());
-                self.reader.with_traits(traits);
+                self.reader.set_traits(traits);
                 true
             }
             Ok(Err(e)) => {
