@@ -223,25 +223,28 @@ impl Boards {
         each.collect()
     }
 
-    /// The champion who holds each of the items on the most boards.
+    /// The champion who holds each of the items most.
     pub(super) fn usual_holders(&self, set: &Set, items: &[ItemNo]) -> Vec<Option<UnitNo>> {
+        let all = set.holders.get_or_init(|| self.every_holder(set));
+        items.iter().map(|i| all[usize::from(i.0)]).collect()
+    }
+
+    /// By item, who holds it most on the set's boards.
+    fn every_holder(&self, set: &Set) -> Vec<Option<UnitNo>> {
         let units = self.columns.units.len();
         let mut counts = vec![0u32; ITEMS * units];
-        // Two copies with the same item are one board with it.
-        let mut last = vec![u32::MAX; ITEMS * units];
         for &b in &set.boards {
-            for copy in self.copies_of(b) {
-                for &item in copy.items {
-                    let at = usize::from(item.0) * units + usize::from(copy.unit.0);
-                    if last[at] != b.0 {
-                        last[at] = b.0;
-                        counts[at] += 1;
+            for UnitCopy { unit, items, .. } in self.copies_of(b) {
+                for (at, item) in items.iter().enumerate() {
+                    // Twice on one of them is once.
+                    if !items[..at].contains(item) {
+                        counts[usize::from(item.0) * units + usize::from(unit.0)] += 1;
                     }
                 }
             }
         }
-        let most = items.iter().map(|item| {
-            let counts = &counts[usize::from(item.0) * units..][..units];
+        let most = (0..ITEMS).map(|item| {
+            let counts = &counts[item * units..][..units];
             let most = (0..units).rev().max_by_key(|&u| counts[u])?;
             (counts[most] > 0).then_some(UnitNo(most as u8))
         });

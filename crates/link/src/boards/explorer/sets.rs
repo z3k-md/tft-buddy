@@ -6,7 +6,7 @@
 //! look good by luck, measured on halves of the ranked boards held against each other.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use super::super::Boards;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
@@ -123,6 +123,8 @@ pub(super) struct Set {
     pub rest: f64,
     /// `None` without boards.
     pub average: Option<f64>,
+    /// By item, who holds it most, once that's asked.
+    pub holders: OnceLock<Vec<Option<UnitNo>>>,
 }
 
 /// One of a set's terms by itself: what it does, and by code the boards with it that have more.
@@ -285,6 +287,7 @@ impl Boards {
             has_item: atoms.iter().any(|a| self.is_item(a)),
             rest: 0.0,
             average: None,
+            holders: OnceLock::new(),
             atoms,
         };
         let mut with = vec![Sum::default(); index.codes()];
