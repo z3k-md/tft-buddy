@@ -1,12 +1,8 @@
 {
+  "extends": "./tsconfig.json",
   "compilerOptions": {
-    "skipLibCheck": true,
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "types": ["node", "bun"],
-    "strict": true,
-    "noEmit": true
+    "types": ["node", "bun"]
   },
-  "include": ["vite.config.ts", "scripts/**/*.ts"]
+  "include": ["vite.config.ts", "scripts/**/*.ts"],
+  "exclude": []
 }

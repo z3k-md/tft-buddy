@@ -1,12 +1,6 @@
 src-tauri
 crates
-target
 data
 bun.lock
-Cargo.lock
-dist
-node_modules
-logs
-site
 # Markdown is wrapped by hand.
 *.md
