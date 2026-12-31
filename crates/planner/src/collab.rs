@@ -33,11 +33,12 @@
 
 use std::collections::BTreeMap;
 
+use buddy_match::SHOP_SLOTS;
 use buddy_set::{Catalog, CollabGroups};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::shop::{SHOP_SLOTS, ShopFrame, SlotKind};
+use crate::shop::{ShopFrame, SlotKind};
 
 /// What a sighting of a champion with Collab outside a group costs that group, against one per
 /// sighting of a group's champion without it.

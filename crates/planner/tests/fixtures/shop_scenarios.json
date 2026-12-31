@@ -548,7 +548,7 @@
   },
   {
     "name": "hidden",
-    "note": "The shop row isn't on screen (an augment choice): no marks, whatever the slots say.",
+    "note": "The shop row isn't on screen (an augment choice): the marks stay through one such read, which can be a blip, and go with the next.",
     "value": {
       "plan": "ionic_spark",
       "plan_revision": 42,
@@ -705,6 +705,89 @@
           },
           "expect": {
             "expires_ms": 1797650300375,
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19",
+                "flags": []
+              }
+            ]
+          }
+        },
+        {
+          "now_ms": 1797650300290,
+          "frame": {
+            "epoch": 1,
+            "seq": 2,
+            "t_ms": 1797650300250,
+            "visible": false,
+            "slots": [
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "changed": false,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "changed": false,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "changed": false,
+                "rect": {
+                  "x": 0.4965,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "changed": false,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              },
+              {
+                "kind": "unknown",
+                "candidate_ids": [],
+                "changed": false,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                }
+              }
+            ]
+          },
+          "expect": {
+            "expires_ms": 1797650300500,
             "marks": []
           }
         }
@@ -713,7 +796,7 @@
   },
   {
     "name": "stale",
-    "note": "A frame exactly FRESH_MS old still marks; one a millisecond older clears.",
+    "note": "A frame exactly FRESH_MS old still marks; one a millisecond older marks nothing new, and the marks there stay.",
     "value": {
       "plan": "ionic_spark",
       "plan_revision": 42,
@@ -888,7 +971,32 @@
           },
           "expect": {
             "expires_ms": 1797650300375,
-            "marks": []
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Jinx19",
+                "flags": []
+              },
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Lux19",
+                "flags": []
+              }
+            ]
           }
         }
       ]
@@ -1505,7 +1613,7 @@
   },
   {
     "name": "reroll",
-    "note": "Unknown and changed slots never mark; a reroll clears every mark at once and they return on the next steady read.",
+    "note": "A card is marked as soon as its name reads, still moving or not; one whose name doesn't read isn't.",
     "value": {
       "plan": "ionic_spark",
       "plan_revision": 42,
@@ -1594,6 +1702,18 @@
                 },
                 "ambiguous": false,
                 "unit_id": "DA_Jinx19",
+                "flags": []
+              },
+              {
+                "index": 3,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Elise19",
                 "flags": []
               },
               {
@@ -1686,7 +1806,56 @@
           },
           "expect": {
             "expires_ms": 1797650300375,
-            "marks": []
+            "marks": [
+              {
+                "index": 0,
+                "rect": {
+                  "x": 0.3395,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Shyvana19",
+                "flags": []
+              },
+              {
+                "index": 1,
+                "rect": {
+                  "x": 0.418,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Annie19",
+                "flags": []
+              },
+              {
+                "index": 3,
+                "rect": {
+                  "x": 0.575,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Aurora19",
+                "flags": []
+              },
+              {
+                "index": 4,
+                "rect": {
+                  "x": 0.6535,
+                  "y": 0.8583,
+                  "w": 0.075,
+                  "h": 0.1417
+                },
+                "ambiguous": false,
+                "unit_id": "DA_Gwen19",
+                "flags": []
+              }
+            ]
           }
         },
         {

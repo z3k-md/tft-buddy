@@ -5,7 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use buddy_link::now_ms;
-use buddy_planner::{MarkHold, SHOP_SLOTS, ShopFrame, ShopMarks, ShopMatcher, Wanted};
+use buddy_match::SHOP_SLOTS;
+use buddy_planner::{ShopFrame, ShopMarker, ShopMarks, Wanted};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -23,8 +24,7 @@ const REFRESH_MS: u64 = 100;
 /// The reader, watchdog and Settings send under the same lock, in decision order.
 #[derive(Default)]
 pub(super) struct Marks {
-    matcher: ShopMatcher,
-    hold: MarkHold,
+    marker: ShopMarker,
     sent: Option<ShopMarks>,
     /// When the first frame of the cards changing now was captured, for the performance log.
     changing: Option<SystemTime>,
@@ -73,15 +73,14 @@ impl Marks {
         now: u64,
     ) -> Option<ShopMarks> {
         if !marks_on {
-            self.hold.clear();
+            self.marker.clear();
             return Some(ShopMarks::none(now));
         }
         // A newer capture is waiting. Let its signatures verify the names first.
         if superseded {
             return None;
         }
-        let fresh = self.matcher.accept(wanted, frame, now)?;
-        Some(self.hold.apply(wanted, frame, fresh, now))
+        self.marker.read(wanted, frame, now)
     }
 
     fn needs_send(&self, next: &ShopMarks) -> bool {
@@ -123,7 +122,7 @@ impl Planner {
     ) {
         let mut marks = lock(&self.marks);
         marks.changing.get_or_insert(captured_at);
-        if let Some(next) = marks.hold.invalidate(changed, t_ms) {
+        if let Some(next) = marks.marker.cards_changed(changed, t_ms) {
             self.send_marks(&mut marks, next, Some(captured_at));
         }
     }
@@ -154,7 +153,7 @@ impl Planner {
     /// Clears the overlay's marks now (marks turned off, reads stopped).
     pub fn clear_marks(&self) {
         let mut marks = lock(&self.marks);
-        marks.hold.clear();
+        marks.marker.clear();
         marks.changing = None;
         self.send_marks(&mut marks, ShopMarks::none(now_ms()), None);
     }
@@ -170,7 +169,7 @@ impl Planner {
                 let mut marks = lock(&planner.marks);
                 let now = now_ms();
                 if marks.sent.as_ref().is_some_and(|s| now > s.expires_ms) {
-                    marks.hold.clear();
+                    marks.marker.clear();
                     planner.send_marks(&mut marks, ShopMarks::none(now), None);
                 }
             }
@@ -208,20 +207,18 @@ mod tests {
     }
 
     fn wants_jinx() -> Wanted {
-        Wanted::all(
-            &buddy_planner::Plan {
-                id: "p1".into(),
-                name: "P".into(),
-                source: buddy_planner::PlanSource::Mine,
-                saved: true,
-                units: vec![buddy_planner::PlanUnit::new("DA_Jinx19", None)],
-                summons: vec![],
-                bonus_traits: vec![],
-                updated_ms: 0,
-                schema: buddy_planner::PLAN_SCHEMA,
-            },
-            1,
-        )
+        let plan = buddy_planner::Plan {
+            id: "p1".into(),
+            name: "P".into(),
+            source: buddy_planner::PlanSource::Mine,
+            saved: true,
+            units: vec![buddy_planner::PlanUnit::new("DA_Jinx19", None)],
+            summons: vec![],
+            bonus_traits: vec![],
+            updated_ms: 0,
+            schema: buddy_planner::PLAN_SCHEMA,
+        };
+        Wanted::lit(&[(&plan, buddy_planner::FlagColor::Green)], 1)
     }
 
     #[test]

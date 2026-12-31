@@ -7,6 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+buddy-match = { path = "../match" }
 buddy-set = { path = "../set" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

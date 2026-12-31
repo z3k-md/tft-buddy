@@ -27,11 +27,11 @@ if let Some(pending) = store.pending_write() {
     store.written(pending.revision(), result);
 }
 
-// The shop thread: one matcher and one hold, fed every frame of the reader.
+// The shop thread: one marker, fed every frame of the reader.
 // `done`: the champions ticked off this match.
 let wanted = Wanted::lit(&store.lit(), store.revision()).without(done);
-if let Some(fresh) = matcher.accept(&wanted, &frame, now_ms) {
-    let marks = hold.apply(&wanted, &frame, fresh, now_ms); // emit to the overlay
+if let Some(marks) = marker.read(&wanted, &frame, now_ms) {
+    // emit to the overlay
 }
 ```
 
@@ -46,11 +46,8 @@ if let Some(fresh) = matcher.accept(&wanted, &frame, now_ms) {
 - **Edits are refused whole** with an `EditError` (`code` + one-line `message`); nothing
   changes and the revision stays. `stale_revision` means the UI should re-render from the
   latest state.
-- **Marks:** `ShopMatcher::accept` returns `None` for a frame that isn't newer than the last
-  accepted `(epoch, seq)`; otherwise the marks that frame's read supports. `MarkHold` keeps a
-  mark through shaky reads for up to `HOLD_MS` (600 ms), and drops it on a reroll, a closed
-  shop, a confident read of another unit, or a new `Wanted`. `Wanted` is the lit plans'
-  champions (`shop`).
+- **Marks:** `ShopMarker::read` returns `None` for a frame that isn't newer than the last, and
+  otherwise every mark to draw: it keeps one steady through shaky reads (`marks`).
 - **Team codes:** `PlanEdit::Import` takes pasted text; `PlanState::team_codes` has each
   open plan's code, always current. `team_code::{decode, encode, import, export}` are the pure
   functions underneath (docs/team-codes.md).
@@ -83,5 +80,5 @@ patch changes no test; the bundled files themselves get one structural test each
 frozen set pack, and `tests/store/catalog.rs` checks it against that pack. `team_codes.json` holds the
 team-code vectors from docs/team-codes.md, read by `tests/store/team_codes.rs`. The rest are what
 Rust sends the UI in cases its tests and its browser mock use, held to the types by
-`tests/fixtures.rs`; the marks in `shop_scenarios.json` are checked against the real `ShopMatcher` in
+`tests/fixtures.rs`; the marks in `shop_scenarios.json` are checked against the real `ShopMarker` in
 `tests/store/marks.rs`.

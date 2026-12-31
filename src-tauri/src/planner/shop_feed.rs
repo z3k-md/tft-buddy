@@ -4,7 +4,8 @@
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use buddy_planner::{NormRect, SHOP_SLOTS, ShopFrame, ShopSlot, SlotKind};
+use buddy_match::SHOP_SLOTS;
+use buddy_planner::{NormRect, ShopFrame, ShopSlot, SlotKind};
 use buddy_set::{ShopNames, name_key};
 use buddy_vision::shop::{CardRead, ShopRead};
 
@@ -22,8 +23,8 @@ pub struct ShopFeed {
 }
 
 /// The `(epoch, seq)` of each frame the feed sends: each run of capture, and each client size
-/// within one, is a new epoch, its reads counted from 0, so the matcher
-/// (`buddy_planner::ShopMatcher`), which drops what isn't newer, takes a run that follows a restart
+/// within one, is a new epoch, its reads counted from 0, so the marker
+/// (`buddy_planner::ShopMarker`), which drops what isn't newer, takes a run that follows a restart
 /// or a resize.
 #[derive(Debug, Default)]
 struct FrameKeys {

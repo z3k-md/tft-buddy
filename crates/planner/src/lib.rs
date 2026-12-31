@@ -4,8 +4,8 @@
 //! - [`plan`]: plans, the hex board and the state the UI renders;
 //! - [`edit`]: every change the UI can ask for, and why one is refused;
 //! - [`store`]: [`PlanStore`], the reducer over edits, undo, auto-placement and `plans.json`;
-//! - [`shop`]: what the shop reader sees, which planned champions it marks ([`Wanted`]), the
-//!   marks drawn over it, and [`ShopMatcher`];
+//! - [`shop`]: what the shop reader sees;
+//! - [`marks`]: which planned champions the shop marks, and the marks drawn over it;
 //! - [`this_match`]: what's known of the match being played, and when the next one starts;
 //! - [`strip`]: the plan strip, which of the lit plans' champions the player has;
 //! - [`team_code`]: the game's Team Planner codes, in and out.
@@ -25,6 +25,7 @@ mod arrange;
 mod board;
 pub mod collab;
 pub mod edit;
+pub mod marks;
 pub mod plan;
 pub mod shop;
 pub mod snapshot;
@@ -39,14 +40,12 @@ pub use collab::{CollabPickArgs, CollabStatus};
 pub use edit::{
     AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit, PlannerEditArgs,
 };
+pub use marks::{FRESH_MS, HOLD_MS, MARK_TTL_MS, ShopMark, ShopMarker, ShopMarks, Wanted};
 pub use plan::{
     BACK_FILL, BOARD_COLS, BOARD_ROWS, FRONT_FILL, Hex, MAX_COPIES, MAX_NAME_CHARS, PLAN_SCHEMA,
     Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
-pub use shop::{
-    DoneArgs, FRESH_MS, HOLD_MS, MARK_TTL_MS, MarkHold, NormRect, SHOP_SLOTS, ShopFrame, ShopMark,
-    ShopMarks, ShopMatcher, ShopSlot, SlotKind, Wanted, match_shop,
-};
+pub use shop::{NormRect, ShopFrame, ShopSlot, SlotKind};
 pub use snapshot::{
     BoardNow, BoardSeen, Copied, FieldedUnit, HeldChampion, LastBoard, Listed, SnapshotOutcome,
     ToCopy, emblems,
@@ -57,4 +56,4 @@ pub use store::{
 pub use strip::{HeldUnit, Holding, PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};
-pub use this_match::{LastGame, Match, Said};
+pub use this_match::{DoneArgs, LastGame, Match, Said};

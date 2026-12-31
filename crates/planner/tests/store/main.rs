@@ -2,6 +2,7 @@
 //! persistence, recovery, migration), team codes and shop matching. One test binary, one
 //! module per part.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;

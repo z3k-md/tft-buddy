@@ -268,3 +268,56 @@ fn a_failed_write_keeps_going_and_retries() {
     let s = PlanStore::open(catalog(), path, T0);
     assert_eq!(s.active().units.len(), 2);
 }
+
+#[test]
+fn plans_written_with_marks_goals_or_stars_load() {
+    let dir = TempDir::new("marks-old");
+    let mut s = open(&dir);
+    // The plan is the second, and active: loading keeps it so, not the first.
+    ok(&mut s, add("DA_Jinx19"));
+    ok(
+        &mut s,
+        PlanEdit::New {
+            name: Some("Second".into()),
+        },
+    );
+    for id in [
+        "DA_Jinx19",
+        "DA_Jinx19",
+        "DA_Lux19",
+        "DA_Ashe19",
+        "DA_Annie19",
+    ] {
+        ok(&mut s, add(id));
+    }
+    let before = s.state();
+    drop(s);
+    // As earlier versions wrote it: an empty item list on each unit, and before that a marks
+    // switch (Jinx's off), a shop goal or star levels.
+    let path = dir.join("plans.json");
+    let mut json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let units = json["plans"][1]["units"].as_array_mut().unwrap();
+    units[0]["marks"] = false.into();
+    units[1]["marks"] = false.into();
+    units[2]["marks"] = true.into();
+    units[2]["items"] = serde_json::json!([]);
+    units[3]["goal"] = "off".into();
+    units[4]["stars"] = 3.into();
+    units[4]["goal"] = "three".into();
+    fs::write(&path, serde_json::to_string(&json).unwrap()).unwrap();
+
+    let mut s = open(&dir);
+    let st = s.state();
+    assert_eq!(st.error, None, "read as it is, no repair");
+    assert!(!st.dirty);
+    assert_eq!(st.revision, before.revision);
+    assert_eq!(st.active.id, before.active.id);
+    assert_eq!(st.active.units, before.active.units);
+    // The old fields aren't written back.
+    ok(&mut s, add("DA_Lux19"));
+    let text = fs::read_to_string(&path).unwrap();
+    for field in ["\"marks\"", "\"goal\"", "\"stars\""] {
+        assert!(!text.contains(field), "{field} written");
+    }
+}

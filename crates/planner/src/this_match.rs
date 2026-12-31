@@ -20,9 +20,11 @@ use std::fmt;
 use std::str::FromStr;
 
 use buddy_set::{Catalog, CollabGroups};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::collab::{Collab, CollabStatus};
-use crate::shop::{DoneArgs, ShopFrame, ShopSlot};
+use crate::shop::{ShopFrame, ShopSlot};
 
 /// How long the shop must have been away, in captured time, for its return to start a new match:
 /// longer than a carousel or a look at another board, shorter than the lobby, the queue and the
@@ -104,6 +106,15 @@ impl FromStr for LastGame {
             in_play: over.is_none(),
         })
     }
+}
+
+/// `planner_done`'s arguments: the player ticks a champion off (they have the stars they want, so
+/// its marks stop for the rest of the match), or takes the tick back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DoneArgs {
+    /// A [`buddy_set::CatalogUnit`] id.
+    pub unit_id: String,
+    pub done: bool,
 }
 
 /// One thing the player said about the match.
