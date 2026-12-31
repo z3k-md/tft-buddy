@@ -1,35 +1,18 @@
-//! Which champions have Collab this game.
+//! Which champions have Collab this game: one of the set's [`CollabGroups`], told by what the game
+//! shows of it.
 //!
-//! The set's groups are known ([`CollabGroups`]); which one this game uses is not, until the game
-//! shows it: all at once in the trait's own tooltip, which settles it whatever else was said
-//! ([`CollabGroups::shown_by`]), or a champion at a time in the shop and in the panel a right-click
-//! opens ([`CollabGroups::says`]).
+//! The trait's own tooltip shows the group whole, and settles it. A shop card, or the panel a
+//! right-click opens, tells of one champion. Each group has a penalty for what was seen against it: 1
+//! for each time one of its champions was shown without Collab, [`COLLAB_WEIGHT`] for each time
+//! another was shown with it. The groups with the least are still possible, and the last one left is
+//! the game's, so a misread is outvoted by the reads that follow. A few ordinary shops do: simulated
+//! on the set's odds, half the games by the fifth shop and nine in ten by the ninth.
 //!
-//! A champion shown with Collab keeps only the groups holding it; one shown without rules out
-//! every group holding it, so a few ordinary shops settle the game's group (simulated on the set's
-//! shop odds: half the games by the fifth shop, nine in ten by the ninth). A champion's panel is
-//! one sighting a game, which stands with Collab once it was read with it.
+//! A card counts once, however often it's read: until its slot is empty or names another champion, or
+//! the shop is rerolled. So does a champion's panel, once a game. Either stands with Collab once it was
+//! read with it, as a misread drops the line far more often than it makes one up.
 //!
-//! # Settling on a group
-//!
-//! Each card counts once: a still card read again, or brought back after a carousel, adds
-//! nothing. A slot's card lasts until the slot settles empty, reads confidently as another
-//! champion, or the shop is rerolled, whether or not that next card says anything; so a
-//! champion bought and offered again later in the same slot is a new card. Only a name the
-//! reader confirmed counts (`ShopSlot::confirmed`): a cached misread would judge the lines
-//! against the wrong champion's traits. A card read with Collab keeps it: a later read of the
-//! same card that drops the line doesn't count against, and one read without it first and with
-//! it after moves its count over. Each group scores a penalty for the evidence against it:
-//! one per sighting of one of its champions without Collab, three per sighting of a champion
-//! outside it with Collab (a misread rarely invents "Collab"; it can drop the line). The groups
-//! with the lowest penalty are still possible; once one is left, it is the game's group. A
-//! misread that rules out the true group is outvoted by the reads that follow; until it is, the
-//! status says how many reads stand against the group it settled on.
-//!
-//! # The player's word
-//!
-//! The player can pick the group outright, over what the game has shown. The host keeps all of
-//! it per game and clears it when the next one starts.
+//! The player can pick the group outright, over all of this.
 
 use std::collections::BTreeMap;
 
@@ -38,7 +21,7 @@ use buddy_set::{Catalog, CollabGroups};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::shop::{ShopFrame, SlotKind};
+use crate::shop::{ShopFrame, ShopSlot, SlotKind};
 
 /// What a sighting of a champion with Collab outside a group costs that group, against one per
 /// sighting of a group's champion without it.
@@ -71,7 +54,7 @@ pub struct CollabStatus {
     /// Champions they showed without it, in catalog order.
     pub ruled_out: Vec<String>,
     /// The evidence against the game's group (or, while none is settled, the groups left): 0
-    /// when everything they have shown fits it. See the module docs.
+    /// when everything they have shown fits it.
     pub against: u32,
 }
 
@@ -83,18 +66,12 @@ pub struct CollabPickArgs {
 }
 
 /// What one game has shown of its Collab group, and the player's pick.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Collab {
-    /// Sightings with Collab, per unit.
-    collab: BTreeMap<String, u32>,
-    /// Sightings without it, per unit.
-    not: BTreeMap<String, u32>,
-    /// The card each slot shows, as far as the shop has said: kept through hidden, moving and
-    /// unread frames, ended by a settled empty slot, a confident read of another champion, or
-    /// a reroll. A card counts once while it lasts, whatever it contributes.
+    /// The champions shown with Collab or without it, by unit id.
+    shown: BTreeMap<String, Shown>,
+    /// The card in each slot, kept while the slot is hidden, moving or unread.
     cards: [Option<Card>; SHOP_SLOTS],
-    /// What the panel of each unit said: whether it has Collab.
-    panels: BTreeMap<String, bool>,
     /// The group the trait's tooltip showed.
     told: Option<usize>,
     /// The shop and the panels leave no doubt of the group ([`SETTLED_BY`]).
@@ -102,113 +79,132 @@ pub(crate) struct Collab {
     /// The last frame's shop was on screen: a reroll is every card changing in an open shop.
     was_visible: bool,
     /// The player's pick for this game.
-    pub(crate) picked: Option<usize>,
+    picked: Option<usize>,
 }
 
-/// One card in a slot, and what it has counted.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// How a champion was shown.
+#[derive(Debug, Clone, Default)]
+struct Shown {
+    /// Cards with Collab.
+    with: u32,
+    /// Cards without it.
+    without: u32,
+    /// Whether its panel had it.
+    panel: Option<bool>,
+}
+
+impl Shown {
+    /// How many times with Collab (`has`) or without it.
+    fn times(&self, has: bool) -> u32 {
+        let cards = if has { self.with } else { self.without };
+        cards + u32::from(self.panel == Some(has))
+    }
+}
+
+/// One card in a slot, and what it has counted for.
+#[derive(Debug, Clone)]
 struct Card {
-    /// The champion, or for a card several share ("Akali"), all of them: it contributes nothing
-    /// but is still a card.
-    id: String,
-    /// What it counted: with Collab, without, or nothing yet.
+    /// The champions it could be. One that several share ("Akali") says nothing, but is a card.
+    ids: Vec<String>,
+    /// With Collab, without it, or nothing yet.
     counted: Option<bool>,
-    /// The trait lines last judged for it: the same lines again aren't judged again.
+    /// The trait lines last judged for it.
     judged: Option<Vec<String>>,
 }
 
+impl Card {
+    /// Whether the slot's card has Collab, when this read of it is the first to say so.
+    fn news(&mut self, groups: &CollabGroups, catalog: &Catalog, slot: &ShopSlot) -> Option<bool> {
+        let ([id], Some(lines)) = (&self.ids[..], &slot.traits) else {
+            return None;
+        };
+        // A misread name would judge the lines against another champion's traits.
+        if !slot.confirmed || !groups.in_any(id) {
+            return None;
+        }
+        if self.counted == Some(true) || self.judged.as_ref() == Some(lines) {
+            return None;
+        }
+        self.judged = Some(lines.clone());
+        let has = groups.says(catalog, id, lines)?;
+        (self.counted != Some(has)).then_some(has)
+    }
+}
+
 impl Collab {
-    /// Counts what the frame's trusted, still, single-champion cards with read trait lines say;
-    /// only a confirmed name ([`crate::ShopSlot::confirmed`]) counts. Returns whether the
-    /// evidence changed, so the status needs working out again.
+    /// Counts what the frame's cards say. Returns whether that's news.
     pub fn note_shop(
         &mut self,
         groups: &CollabGroups,
         catalog: &Catalog,
         frame: &ShopFrame,
     ) -> bool {
+        let rerolled = self.was_visible && frame.slots.iter().all(|s| s.changed);
+        self.was_visible = frame.visible;
         if !frame.visible {
-            self.was_visible = false;
             return false;
         }
-        if self.was_visible && frame.slots.iter().all(|s| s.changed) {
-            // A reroll: every card is new, even one showing the same champion again.
+        if rerolled {
+            // Every card is new, even one showing the same champion again.
             self.cards = Default::default();
         }
-        self.was_visible = true;
-        let mut changed = false;
-        for (i, slot) in frame.slots.iter().enumerate() {
-            if slot.changed {
+        let mut news = false;
+        for (card, slot) in self.cards.iter_mut().zip(&frame.slots) {
+            if slot.changed || slot.kind == SlotKind::Unknown {
                 continue;
             }
-            let id = match slot.kind {
-                SlotKind::Empty => {
-                    self.cards[i] = None;
-                    continue;
-                }
-                SlotKind::Unknown => continue,
-                _ => slot.candidate_ids.join("|"),
-            };
-            let card = match &mut self.cards[i] {
-                Some(card) if card.id == id => card,
+            if slot.kind == SlotKind::Empty {
+                *card = None;
+                continue;
+            }
+            let card = match card {
+                Some(card) if card.ids == slot.candidate_ids => card,
                 other => other.insert(Card {
-                    id,
+                    ids: slot.candidate_ids.clone(),
                     counted: None,
                     judged: None,
                 }),
             };
-            if slot.kind != SlotKind::Resolved || slot.candidate_ids.len() != 1 || !slot.confirmed {
-                continue;
-            }
-            let Some(lines) = &slot.traits else { continue };
-            let id = &slot.candidate_ids[0];
-            if !groups.in_any(id) {
-                continue;
-            }
-            // A read with Collab stands, and lines already judged say nothing new.
-            if card.counted == Some(true) || card.judged.as_ref() == Some(lines) {
-                continue;
-            }
-            card.judged = Some(lines.clone());
-            let Some(says) = groups.says(catalog, id, lines) else {
+            let Some(has) = card.news(groups, catalog, slot) else {
                 continue;
             };
-            if card.counted == Some(says) {
-                continue;
+            let shown = self.shown.entry(card.ids[0].clone()).or_default();
+            if card.counted.replace(has) == Some(false) {
+                // Read without Collab before, with it now: its count moves over.
+                shown.without -= 1;
             }
-            // Read without Collab before, with it now: its count moves over.
-            if card.counted.is_some()
-                && let Some(n) = self.not.get_mut(id)
-            {
-                *n -= 1;
-                if *n == 0 {
-                    self.not.remove(id);
-                }
-            }
-            card.counted = Some(says);
-            let counts = if says {
-                &mut self.collab
+            if has {
+                shown.with += 1;
             } else {
-                &mut self.not
-            };
-            *counts.entry(id.clone()).or_default() += 1;
-            changed = true;
+                shown.without += 1;
+            }
+            news = true;
         }
-        if changed {
+        if news {
             self.clear = self.is_clear(groups);
         }
-        changed
+        news
     }
 
-    /// Counts what a unit's panel said. Returns whether the evidence changed.
+    /// Counts what a unit's panel said. Returns whether that's news.
     pub fn note_panel(&mut self, groups: &CollabGroups, unit_id: &str, has: bool) -> bool {
-        let known = self.panels.get(unit_id).copied();
+        let known = self.shown.get(unit_id).and_then(|shown| shown.panel);
         if !groups.in_any(unit_id) || known == Some(true) || known == Some(has) {
             return false;
         }
-        self.panels.insert(unit_id.to_owned(), has);
+        self.shown.entry(unit_id.to_owned()).or_default().panel = Some(has);
         self.clear = self.is_clear(groups);
         true
+    }
+
+    /// Takes the group the trait's tooltip showed. Returns whether that's news.
+    pub fn note_tooltip(&mut self, group: usize) -> bool {
+        self.told.replace(group) != Some(group)
+    }
+
+    /// Sets the player's pick for this game, or (`None`) drops it.
+    pub fn pick(&mut self, group: Option<usize>) {
+        self.picked = group;
     }
 
     /// The game's group is known past doubt: nothing more the shop could say would change it.
@@ -225,65 +221,34 @@ impl Collab {
         }
     }
 
-    /// Takes the group the trait's tooltip showed. Returns whether that's news.
-    pub fn note_tooltip(&mut self, group: usize) -> bool {
-        self.told.replace(group) != Some(group)
-    }
-
-    /// Sets the player's pick for this game, or (`None`) drops it.
-    pub fn pick(&mut self, group: Option<usize>) {
-        self.picked = group;
-    }
-
-    /// Forgets the game: the next one starts with every group possible.
-    pub fn clear(&mut self) {
-        *self = Self::default();
-    }
-
-    /// Each unit seen with Collab (`has`) or without it, and how many times.
-    fn sightings(&self, has: bool) -> BTreeMap<&str, u32> {
-        let cards = if has { &self.collab } else { &self.not };
-        let mut out: BTreeMap<&str, u32> = cards.iter().map(|(u, n)| (u.as_str(), *n)).collect();
-        for (u, _) in self.panels.iter().filter(|(_, h)| **h == has) {
-            *out.entry(u).or_default() += 1;
-        }
-        out
-    }
-
-    /// The evidence against each group: see the module docs.
+    /// What was seen against each group: see the module docs.
     fn penalties(&self, groups: &CollabGroups) -> Vec<u32> {
-        let with = self.sightings(true);
-        let all: u32 = with.values().map(|n| n * COLLAB_WEIGHT).sum();
-        let mut out = vec![all; groups.groups.len()];
-        for (u, n) in with {
-            for g in groups.with(u) {
-                out[g] -= n * COLLAB_WEIGHT;
-            }
-        }
-        for (u, n) in self.sightings(false) {
-            for g in groups.with(u) {
-                out[g] += n;
-            }
-        }
-        out
+        let penalty = |group: &Vec<String>| {
+            let against = self.shown.iter().map(|(id, shown)| {
+                if group.contains(id) {
+                    shown.times(false)
+                } else {
+                    shown.times(true) * COLLAB_WEIGHT
+                }
+            });
+            against.sum()
+        };
+        groups.groups.iter().map(penalty).collect()
     }
 
     pub fn status(&self, groups: &CollabGroups, catalog: &Catalog) -> CollabStatus {
         let penalties = self.penalties(groups);
         let best = penalties.iter().copied().min().unwrap_or(0);
-        let left: Vec<usize> = (0..groups.groups.len())
+        let left: Vec<usize> = (0..penalties.len())
             .filter(|&g| penalties[g] == best)
             .collect();
-        let picked = self.picked.filter(|&g| g < groups.groups.len());
+        let picked = self.picked.filter(|&g| g < penalties.len());
         let only = (left.len() == 1).then(|| left[0]);
         let group = picked.or(self.told).or(only);
         let in_catalog_order = |has: bool| -> Vec<String> {
-            let sightings = self.sightings(has);
-            let units = catalog.units.iter().map(|u| &u.id);
-            units
-                .filter(|id| sightings.contains_key(id.as_str()))
-                .cloned()
-                .collect()
+            let ids = catalog.units.iter().map(|u| &u.id);
+            let shown = |id: &&String| self.shown.get(*id).is_some_and(|s| s.times(has) > 0);
+            ids.filter(shown).cloned().collect()
         };
         CollabStatus {
             trait_id: groups.trait_id.clone(),
@@ -303,7 +268,7 @@ impl Collab {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shop::{NormRect, ShopSlot};
+    use crate::shop::NormRect;
 
     fn set19() -> Catalog {
         let pack = include_str!("../tests/fixtures/setpack.set19.json");
@@ -348,6 +313,12 @@ mod tests {
             visible: true,
             slots: std::array::from_fn(|_| slots.next().unwrap_or_else(empty)),
         }
+    }
+
+    /// How many times a champion was shown with Collab, and without it.
+    fn times(collab: &Collab, id: &str) -> (u32, u32) {
+        let shown = collab.shown.get(id);
+        shown.map_or((0, 0), |s| (s.times(true), s.times(false)))
     }
 
     /// The last recorded game's shops (group 2: Gnar, Camille, Nasus, Yuumi, Shyvana), as read.
@@ -399,7 +370,7 @@ mod tests {
         for _ in 0..5 {
             collab.note_shop(&g, &c, &shop(vec![kat()]));
         }
-        assert_eq!(collab.not.get("DA_Katarina19"), Some(&1));
+        assert_eq!(times(&collab, "DA_Katarina19"), (0, 1));
         // Another champion in the slot, then Katarina again: a new card.
         collab.note_shop(
             &g,
@@ -407,10 +378,8 @@ mod tests {
             &shop(vec![slot("DA_Varus19", Some("Rock / Encore"))]),
         );
         collab.note_shop(&g, &c, &shop(vec![kat()]));
-        assert_eq!(collab.not.get("DA_Katarina19"), Some(&2));
+        assert_eq!(times(&collab, "DA_Katarina19"), (0, 2));
 
-        let counts = |c: &Collab| (c.collab.clone(), c.not.clone());
-        let before = counts(&collab);
         let mut moving = slot("DA_Lillia19", Some("KIDA / Bodyguar"));
         moving.changed = true;
         let unread = slot("DA_Lillia19", None);
@@ -423,7 +392,7 @@ mod tests {
         assert!(!collab.note_shop(&g, &c, &shop(vec![empty(), moving, unread, sona, outside])));
         assert!(!collab.note_shop(&g, &c, &hidden));
         assert!(!collab.note_shop(&g, &c, &shop(vec![unconfirmed])));
-        assert_eq!(counts(&collab), before);
+        assert_eq!(times(&collab, "DA_Lillia19"), (0, 0));
     }
 
     /// A slot's card ends when the slot shows something else, even something that says nothing:
@@ -447,7 +416,7 @@ mod tests {
             assert!(collab.note_shop(&g, &c, &shop(vec![kat()])));
             collab.note_shop(&g, &c, &shop(between.clone()));
             assert!(collab.note_shop(&g, &c, &shop(vec![kat()])), "{between:?}");
-            assert_eq!(collab.not.get("DA_Katarina19"), Some(&2));
+            assert_eq!(times(&collab, "DA_Katarina19"), (0, 2));
         }
         // Hidden, moving or unread between: the same card.
         let mut collab = Collab::default();
@@ -468,13 +437,13 @@ mod tests {
             }]),
         );
         assert!(!collab.note_shop(&g, &c, &shop(vec![kat()])));
-        assert_eq!(collab.not.get("DA_Katarina19"), Some(&1));
+        assert_eq!(times(&collab, "DA_Katarina19"), (0, 1));
         // A reroll that offers Katarina in the same slot again: a new card.
         let mut rerolled = shop(vec![kat()]);
         rerolled.slots.iter_mut().for_each(|s| s.changed = true);
         collab.note_shop(&g, &c, &rerolled);
         assert!(collab.note_shop(&g, &c, &shop(vec![kat()])));
-        assert_eq!(collab.not.get("DA_Katarina19"), Some(&2));
+        assert_eq!(times(&collab, "DA_Katarina19"), (0, 2));
     }
 
     #[test]
@@ -488,13 +457,11 @@ mod tests {
         collab.note_shop(&g, &c, &shop(vec![with()]));
         collab.note_shop(&g, &c, &shop(vec![without()]));
         collab.note_shop(&g, &c, &shop(vec![with()]));
-        assert_eq!(collab.collab.get("DA_Nasus19"), Some(&1));
-        assert_eq!(collab.not.get("DA_Nasus19"), None);
+        assert_eq!(times(&collab, "DA_Nasus19"), (1, 0));
         // Another slot read without it first, then with it: the count moves over.
         collab.note_shop(&g, &c, &shop(vec![empty(), without()]));
         collab.note_shop(&g, &c, &shop(vec![empty(), with()]));
-        assert_eq!(collab.collab.get("DA_Nasus19"), Some(&2));
-        assert_eq!(collab.not.get("DA_Nasus19"), None);
+        assert_eq!(times(&collab, "DA_Nasus19"), (2, 0));
         assert_eq!(collab.status(&g, &c).against, 0);
     }
 
@@ -509,21 +476,23 @@ mod tests {
         let mut settled_after = None;
         for (n, id) in members.iter().enumerate() {
             assert!(collab.note_panel(&g, id, true));
-            let mut wrong = collab.clone();
             if collab.settled() {
                 settled_after.get_or_insert(n + 1);
                 for other in g.everyone() {
                     let mut wrong = collab.clone();
-                    let sure = members.iter().any(|id| id == other);
-                    wrong.panels.insert(other.to_owned(), !sure);
+                    let misread = wrong.shown.entry(other.to_owned()).or_default();
+                    if members.iter().any(|id| id == other) {
+                        misread.without += 1;
+                    } else {
+                        misread.with += 1;
+                    }
                     assert_eq!(wrong.status(&g, &c).group, Some(1));
                 }
             }
-            assert!(wrong.note_tooltip(1) && wrong.settled());
         }
         assert!(settled_after.is_some_and(|n| n > 1), "{settled_after:?}");
-        collab.clear();
-        assert!(!collab.settled());
+        let mut told = Collab::default();
+        assert!(told.note_tooltip(1) && told.settled());
     }
 
     #[test]
@@ -582,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn the_players_pick_wins_and_a_new_game_forgets_everything() {
+    fn the_players_pick_wins() {
         let c = set19();
         let g = CollabGroups::for_catalog(&c).unwrap();
         let mut collab = Collab::default();
@@ -606,7 +575,5 @@ mod tests {
         );
         collab.pick(Some(99));
         assert_eq!(collab.status(&g, &c).picked, None, "no such group");
-        collab.clear();
-        assert_eq!(collab.status(&g, &c), fresh);
     }
 }

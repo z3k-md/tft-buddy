@@ -18,7 +18,7 @@ use buddy_planner::{
     EditError, EditOutcome, Hex, PLANS_FILE, PendingWrite, PlanState, PlanStore, PlannerEditArgs,
     Team, Wanted,
 };
-use buddy_set::{Catalog, CollabGroups};
+use buddy_set::Catalog;
 use tauri::AppHandle;
 
 use crate::data::stats::Stats;
@@ -38,8 +38,6 @@ pub struct Planner {
     catalog: Arc<Catalog>,
     /// Whole teams are placed by who holds items on its ranked boards.
     stats: Arc<Stats>,
-    /// The set's Collab groups, when the bundled list fits the catalog.
-    collab_groups: Option<CollabGroups>,
     /// Where [`MATCH_FILE`] is.
     match_path: PathBuf,
     store: Mutex<PlanStore>,
@@ -61,7 +59,7 @@ impl Planner {
         star_log: Option<PathBuf>,
     ) -> Arc<Self> {
         let match_path = dir.join(MATCH_FILE);
-        let this_match = ThisMatch::resume(&match_path);
+        let this_match = ThisMatch::resume(catalog.clone(), &match_path);
         let store = PlanStore::open(catalog.clone(), dir.join(PLANS_FILE), now_ms());
         let state = store.state();
         log::info!(
@@ -75,15 +73,13 @@ impl Planner {
         if let Some(e) = &state.error {
             log::warn!("planner: {e}");
         }
-        let collab_groups = CollabGroups::for_catalog(&catalog);
-        if collab_groups.is_none() {
+        if this_match.known.collab().is_none() {
             log::info!("planner: no Collab groups for set {}", catalog.set);
         }
         let planner = Arc::new(Self {
             app,
             catalog,
             stats,
-            collab_groups,
             match_path,
             store: Mutex::new(store),
             this_match: Mutex::new(this_match),

@@ -9,12 +9,14 @@
 //! What is sent of it is sent under its lock, so the windows get it in the order it was decided.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use buddy_link::now_ms;
 use buddy_match::{CollabSign, Latest, Sight};
 use buddy_planner::{
     CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
 };
+use buddy_set::Catalog;
 
 use super::Planner;
 use crate::events;
@@ -35,11 +37,11 @@ pub(super) struct ThisMatch {
 
 impl ThisMatch {
     /// The match that was under way when the app last ran, if the file at `path` tells of one.
-    pub(super) fn resume(path: &Path) -> Self {
+    pub(super) fn resume(catalog: Arc<Catalog>, path: &Path) -> Self {
         let text = std::fs::read_to_string(path).ok();
         let on_disk = text.and_then(|text| text.parse().ok());
         Self {
-            known: Match::resume(on_disk, now_ms()),
+            known: Match::resume(catalog, on_disk, now_ms()),
             collab_sent: None,
             on_disk,
         }
@@ -60,11 +62,14 @@ impl Planner {
     pub fn note_game(&self, game: Option<u32>) {
         {
             let mut this_match = lock(&self.this_match);
-            if game.is_none() {
-                this_match.known.no_game(now_ms());
-            }
-            if this_match.known.new_game(game) {
-                self.match_began(&mut this_match, now_ms());
+            let now = now_ms();
+            match game {
+                None => this_match.known.no_game(now),
+                Some(pid) => {
+                    if this_match.known.game(pid, now) {
+                        self.match_began(&mut this_match, now);
+                    }
+                }
             }
         }
         self.follow_match();
@@ -74,7 +79,7 @@ impl Planner {
     pub(super) fn note_shop(&self, frame: &ShopFrame, pid: u32) {
         {
             let mut this_match = lock(&self.this_match);
-            let new_game = this_match.known.new_game(Some(pid));
+            let new_game = this_match.known.game(pid, frame.t_ms);
             let away_ms = this_match.known.shop_read(frame);
             if let Some(ms) = away_ms {
                 log::info!("planner: a new match (the shop was away {}s)", ms / 1000);
@@ -84,9 +89,7 @@ impl Planner {
                 self.match_began(&mut this_match, frame.t_ms);
             }
             // The status is worked out again only when the evidence changed.
-            if let Some(groups) = &self.collab_groups
-                && this_match.known.note_collab(groups, &self.catalog, frame)
-            {
+            if this_match.known.note_cards(frame) {
                 self.sync_collab(&mut this_match, Notify::IfChanged);
             }
         }
@@ -106,7 +109,7 @@ impl Planner {
     /// active one's match is over or a new game process opened. Called with no lock held, after
     /// anything that may end a match.
     pub(super) fn follow_match(&self) {
-        let over = {
+        let ended = {
             let mut this_match = lock(&self.this_match);
             let last = this_match.known.last_game();
             if let Some(game) = last
@@ -115,14 +118,14 @@ impl Planner {
                 this_match.on_disk = last;
                 self.write_match(game);
             }
-            let over = this_match.known.take_over();
-            if over {
+            let ended = this_match.known.take_ended();
+            if ended {
                 self.sync_collab(&mut this_match, Notify::IfChanged);
                 self.send_done(&this_match.known);
             }
-            over
+            ended
         };
-        if !over {
+        if !ended {
             return;
         }
         self.forget_board(now_ms());
@@ -143,7 +146,6 @@ impl Planner {
     /// The last match was just forgotten: the windows hear so, and the strip, the board Snapshot
     /// copies and the star log start over.
     fn match_began(&self, this_match: &mut ThisMatch, t_ms: u64) {
-        this_match.known.began(t_ms);
         self.sync_collab(this_match, Notify::IfChanged);
         self.send_done(&this_match.known);
         lock(&self.strip).holding.clear();
@@ -242,39 +244,20 @@ impl Planner {
 
     /// Takes what the game's own panels have told of Collab.
     fn note_collab(&self, signs: &[Latest<CollabSign>]) {
-        let Some(groups) = &self.collab_groups else {
-            return;
-        };
         let mut this_match = lock(&self.this_match);
-        let known = &mut this_match.known;
-        let mut changed = false;
-        for Latest { value, as_of_ms } in signs {
-            changed |= match value {
-                CollabSign::Everyone(ids) => groups
-                    .groups
-                    .iter()
-                    .position(|group| group == ids)
-                    .is_some_and(|group| known.note_collab_tooltip(group, *as_of_ms)),
-                CollabSign::Unit { unit_id, has } => {
-                    known.note_collab_panel(groups, unit_id, *has, *as_of_ms)
-                }
-            };
-        }
-        if changed {
+        if this_match.known.note_signs(signs) {
             self.sync_collab(&mut this_match, Notify::IfChanged);
         }
     }
 
-    /// Whether the cards' trait lines could still say something: only the Collab group comes from
-    /// them, and once it's known it stays.
+    /// Whether the cards' trait lines are worth reading: only the Collab group comes from them.
     pub(super) fn wants_traits(&self) -> bool {
-        self.collab_groups.is_some() && !lock(&self.this_match).known.collab_settled()
+        lock(&self.this_match).known.wants_traits()
     }
 
     /// Where this game's Collab group stands; `None` when the set has no known groups.
     pub fn collab(&self) -> Option<CollabStatus> {
-        let groups = self.collab_groups.as_ref()?;
-        Some(lock(&self.this_match).known.collab(groups, &self.catalog))
+        lock(&self.this_match).known.collab()
     }
 
     /// Picks this game's Collab group, or (`None`) goes back to what the game shows.
@@ -288,8 +271,7 @@ impl Planner {
     /// returns it. Called with the match's lock held, so the windows get the statuses in the
     /// order they were made: an older one never lands after a newer.
     fn sync_collab(&self, this_match: &mut ThisMatch, when: Notify) -> Option<CollabStatus> {
-        let groups = self.collab_groups.as_ref()?;
-        let status = this_match.known.collab(groups, &self.catalog);
+        let status = this_match.known.collab()?;
         if when == Notify::IfChanged && this_match.collab_sent.as_ref() == Some(&status) {
             return Some(status);
         }

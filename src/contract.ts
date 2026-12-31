@@ -523,7 +523,7 @@ export type CollabStatus = {
   ruled_out: Array<string>;
   /**
    * The evidence against the game's group (or, while none is settled, the groups left): 0
-   * when everything they have shown fits it. See the module docs.
+   * when everything they have shown fits it.
    */
   against: number;
 };
@@ -1292,7 +1292,7 @@ export type Scene = 'off' | 'dimmed' | 'unsure' | 'carousel' | 'fight' | 'away' 
 export type SentMarks = {
   /** Only while the performance log is open, and only on marks that changed. */
   timing?: Timing;
-  /** Don't draw these marks after this time, Unix ms: the frame's `t_ms + MARK_TTL_MS`. */
+  /** Don't draw these marks after this time, Unix ms, even if nothing replaces them. */
   expires_ms: number;
   /** At most one per slot, by `index` ascending. Empty clears the overlay. */
   marks: Array<ShopMark>;

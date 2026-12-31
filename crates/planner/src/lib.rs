@@ -34,6 +34,7 @@ pub mod last_board;
 pub mod marks;
 pub mod plan;
 pub mod shop;
+mod shop_away;
 pub mod snapshot;
 pub mod store;
 pub mod strip;
