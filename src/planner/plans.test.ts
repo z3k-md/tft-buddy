@@ -12,7 +12,6 @@ const plan = (id: string, ...unit_ids: string[]): PlanSummary => ({
   name: id,
   source: 'mine',
   saved: true,
-  updated_ms: 0,
   unit_ids,
   bonus_traits: [],
 });

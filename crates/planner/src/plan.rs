@@ -155,7 +155,6 @@ pub struct PlanSummary {
     pub unit_ids: Vec<String>,
     /// As [`Plan::bonus_traits`]: the same champions with another emblem are another board.
     pub bonus_traits: Vec<String>,
-    pub updated_ms: u64,
 }
 
 /// Everything the planner UI shows, sent whole after every change (`planner_state`,

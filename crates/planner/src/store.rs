@@ -1125,6 +1125,5 @@ fn summary(p: &Plan) -> PlanSummary {
         saved: p.saved,
         unit_ids: p.units.iter().map(|u| u.unit_id.clone()).collect(),
         bonus_traits: p.bonus_traits.clone(),
-        updated_ms: p.updated_ms,
     }
 }

@@ -207,9 +207,8 @@ pub struct CompRow {
     /// Who holds items on its usual board, then who else is on it.
     pub carriers: Vec<CompCarrier>,
     pub unit_ids: Vec<String>,
-    /// The level it's played for, and the champion it rerolls.
+    /// The level it's played for.
     pub level: u8,
-    pub reroll: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

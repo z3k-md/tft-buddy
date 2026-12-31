@@ -176,7 +176,6 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       left: groups.map((_, i) => i),
       group: collabPick,
       picked: collabPick,
-      told: null,
       seen: [],
       ruled_out: [],
       against: 0,
@@ -197,7 +196,6 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         unit_ids: p.units.map((u) => u.unit_id),
         bonus_traits: p.bonus_traits,
         saved: p.saved,
-        updated_ms: p.updated_ms,
       })),
       tabs,
       dirty: false,
@@ -853,7 +851,6 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
         carriers: carriers.slice(0, 4).map((unit_id, u) => ({ unit_id, item_ids: build(i + u) })),
         unit_ids: units.filter((id) => !carriers.slice(0, 4).includes(id)),
         level: lineup?.level ?? 8,
-        reroll: i % 3 === 1 ? carriers[0] : null,
       };
     })
     .sort((a, b) => a.average - b.average);

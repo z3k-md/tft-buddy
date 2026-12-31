@@ -517,8 +517,6 @@ export type CollabStatus = {
   group: number | null;
   /** The player's pick for this game. */
   picked: number | null;
-  /** The group the trait's tooltip showed. */
-  told: number | null;
   /** Champions the shop or their panel showed with Collab, in catalog order. */
   seen: Array<string>;
   /** Champions they showed without it, in catalog order. */
@@ -549,9 +547,8 @@ export type CompRow = {
   /** Who holds items on its usual board, then who else is on it. */
   carriers: Array<CompCarrier>;
   unit_ids: Array<string>;
-  /** The level it's played for, and the champion it rerolls. */
+  /** The level it's played for. */
   level: number;
-  reroll: string | null;
 };
 
 export type CompSlice = {
@@ -1206,7 +1203,6 @@ export type PlanSummary = {
   unit_ids: Array<string>;
   /** As [`Plan::bonus_traits`]: the same champions with another emblem are another board. */
   bonus_traits: Array<string>;
-  updated_ms: number;
 };
 
 /** A summon on the board (see the [module docs](self#summons)). */

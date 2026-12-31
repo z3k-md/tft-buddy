@@ -130,7 +130,6 @@ test('the same search matches saved names, champions and their traits, including
     name: 'My reroll',
     source: 'mine',
     saved: true,
-    updated_ms: 0,
     unit_ids: ['DA_Kayle19', 'unknown'],
     bonus_traits: [],
   };
@@ -147,7 +146,6 @@ test('comps are found by nicknames and without punctuation, as champions are', (
     name,
     source: 'mine',
     saved: true,
-    updated_ms: 0,
     unit_ids: units.map(idOf),
     bonus_traits: [],
   });

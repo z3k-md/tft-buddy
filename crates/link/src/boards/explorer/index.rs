@@ -87,41 +87,21 @@ pub(super) struct CompInfo {
     pub own: Option<TraitNo>,
     /// The level most of its top fours end at.
     pub level: u8,
-    /// The cheap carry most of its top fours have at three stars.
-    pub reroll: Option<UnitNo>,
 }
 
 impl CompInfo {
-    fn of(boards: &Boards, units: &[UnitInfo], comp: &Comp) -> Self {
+    fn of(boards: &Boards, comp: &Comp) -> Self {
         let mut levels = [0u32; 256];
-        let mut three = vec![0u32; units.len()];
-        let mut carries = vec![0u32; units.len()];
-        let mut top = 0u32;
         for &b in &comp.boards {
-            let top_four = boards.finish(b).place <= 4;
-            if top_four {
-                top += 1;
+            if boards.finish(b).place <= 4 {
                 levels[usize::from(boards.level(b))] += 1;
             }
-            for copy in boards.copies_of(b) {
-                let unit = usize::from(copy.unit.0);
-                three[unit] += u32::from(top_four && copy.star >= 3);
-                carries[unit] += u32::from(copy.items.len() == items::SLOTS);
-            }
         }
-        let share = |u: usize| f64::from(three[u]) / f64::from(top.max(1));
-        let reroll = (0..units.len())
-            .filter(|&u| units[u].is_cheap() && share(u) >= 0.6)
-            .map(|u| (u, f64::from(carries[u]) * share(u)))
-            .filter(|&(_, weight)| weight > 0.0)
-            .max_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(u, _)| UnitNo(u as u8));
         let traits = (0u8..).map(TraitNo).zip(&boards.catalog.traits);
         let named = traits.filter(|(_, t)| comp.name.name.starts_with(&t.name));
         Self {
             own: named.max_by_key(|(_, t)| t.name.len()).map(|(t, _)| t),
             level: most(&levels) as u8,
-            reroll,
         }
     }
 }
@@ -299,7 +279,7 @@ impl Index {
         });
         let comps = boards.comps.iter();
         let mut index = Self {
-            comps: comps.map(|c| CompInfo::of(boards, &units, c)).collect(),
+            comps: comps.map(|c| CompInfo::of(boards, c)).collect(),
             steps: steps.collect(),
             items: boards.columns.items.len(),
             scores: Scores::new(boards, &units),

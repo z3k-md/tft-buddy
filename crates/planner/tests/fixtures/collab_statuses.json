@@ -348,7 +348,6 @@
         39
       ],
       "group": null,
-      "told": null,
       "picked": null,
       "seen": [],
       "ruled_out": [],
@@ -668,7 +667,6 @@
         34
       ],
       "group": null,
-      "told": null,
       "picked": null,
       "seen": [
         "DA_Nasus19"
@@ -990,7 +988,6 @@
         1
       ],
       "group": 1,
-      "told": null,
       "picked": null,
       "seen": [
         "DA_Camille19",
@@ -1352,7 +1349,6 @@
         39
       ],
       "group": 7,
-      "told": 7,
       "picked": null,
       "seen": [],
       "ruled_out": [],
@@ -1708,7 +1704,6 @@
         39
       ],
       "group": 7,
-      "told": null,
       "picked": 7,
       "seen": [],
       "ruled_out": [],

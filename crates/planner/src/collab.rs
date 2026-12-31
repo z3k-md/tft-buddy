@@ -62,7 +62,8 @@ pub struct CollabStatus {
     pub group: Option<usize>,
     /// The player's pick for this game.
     pub picked: Option<usize>,
-    /// The group the trait's tooltip showed.
+    /// The group the trait's tooltip showed, for the log.
+    #[serde(skip)]
     pub told: Option<usize>,
     /// Champions the shop or their panel showed with Collab, in catalog order.
     pub seen: Vec<String>,

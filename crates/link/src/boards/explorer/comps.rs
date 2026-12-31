@@ -202,7 +202,6 @@ impl Boards {
                 carriers: picture.carriers,
                 unit_ids: picture.unit_ids,
                 level: info.level,
-                reroll: info.reroll.map(|u| self.unit_id(u).to_owned()),
             }
         });
         shown.collect()
