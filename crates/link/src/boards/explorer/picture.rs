@@ -1,0 +1,229 @@
+//! A board of a comp that people really play, to show it by.
+
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashMap};
+
+use super::super::Boards;
+use super::super::numbers::{BoardNo, ItemNo, UnitNo};
+use super::super::units::Units;
+use super::CompCarrier;
+use super::comps::Asked;
+use super::holders::thin;
+use super::index::{Step, most};
+
+/// Boards read to picture a comp, and those of them compared to find the one most like the others.
+const READ: usize = 2000;
+const COMPARED: usize = 600;
+/// The share of the boards a champion carries on to be shown with items, and past the first two.
+const MIN_CARRYING: f64 = 0.12;
+const MIN_MORE: f64 = 0.25;
+
+/// Everyone on it who carries items, with what they usually hold, then the rest.
+pub(super) struct Picture {
+    pub carriers: Vec<CompCarrier>,
+    pub unit_ids: Vec<String>,
+}
+
+/// How well a board shows the steps: without an emblem, and no further in a trait that was typed.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Reach {
+    Short,
+    Past,
+    Exact,
+}
+
+/// By champion, how many of some boards it carries on.
+struct Carrying {
+    on: Vec<u32>,
+    boards: f64,
+}
+
+impl Carrying {
+    fn times(&self, unit: UnitNo) -> u32 {
+        self.on[usize::from(unit.0)]
+    }
+
+    fn share(&self, unit: UnitNo) -> f64 {
+        f64::from(self.times(unit)) / self.boards
+    }
+
+    /// Who of those `shown` has items: whoever wears what was typed, then who carries most often,
+    /// as many as usually do.
+    fn carriers(&self, shown: Units, wearing: &[UnitNo]) -> Vec<UnitNo> {
+        let mut often: Vec<UnitNo> = shown.iter().collect();
+        often.retain(|&u| self.share(u) >= MIN_CARRYING);
+        often.sort_by_key(|&u| Reverse(self.times(u)));
+        let usually = f64::from(self.on.iter().sum::<u32>()) / self.boards;
+        let usually = (usually.round() as usize).clamp(2, 4);
+        let mut carriers: Vec<UnitNo> = Vec::new();
+        for unit in wearing {
+            if !carriers.contains(unit) {
+                carriers.push(*unit);
+            }
+        }
+        for (at, unit) in often.into_iter().enumerate() {
+            let enough = at < 2 || self.share(unit) >= MIN_MORE;
+            if enough && carriers.len() < usually && !carriers.contains(&unit) {
+                carriers.push(unit);
+            }
+        }
+        carriers
+    }
+}
+
+impl Boards {
+    pub(super) fn picture(&self, boards: &[BoardNo], asked: &Asked, steps: &[Step]) -> Picture {
+        let boards = thin(boards, READ);
+        let mut carrying = Carrying {
+            on: vec![0; self.columns.units.len()],
+            boards: boards.len() as f64,
+        };
+        for &b in &boards {
+            let on = self.carrying(b);
+            on.iter().for_each(|u| carrying.on[usize::from(u.0)] += 1);
+        }
+        let worn = self.worn(&boards, &asked.items);
+        let wearers: Vec<UnitNo> = worn.iter().map(|on| UnitNo(most(on) as u8)).collect();
+        let shown = self.on(self.shown_board(&boards, asked, steps, Units::of(&wearers)));
+
+        // By item typed, who of those shown wears it most.
+        let wearing = worn.iter().filter_map(|on| {
+            let times = |u: &UnitNo| (on[usize::from(u.0)], Reverse(u.0));
+            shown.iter().max_by_key(times)
+        });
+        let wearing: Vec<UnitNo> = wearing.collect();
+        let info = |u: UnitNo| self.explorer.unit_info(u);
+        let mut carriers = carrying.carriers(shown, &wearing);
+        carriers.sort_by_key(|&u| (info(u).tank, Reverse(carrying.times(u))));
+        let mut rest: Vec<UnitNo> = shown.without(Units::of(&carriers)).iter().collect();
+        rest.sort_by_key(|&u| (!asked.units.contains(&u), Reverse(info(u).cost)));
+
+        let typed = |unit: &UnitNo| -> Vec<ItemNo> {
+            let worn = asked.items.iter().zip(&wearing);
+            worn.filter(|(_, by)| *by == unit)
+                .map(|(&i, _)| i)
+                .collect()
+        };
+        let typed: Vec<Vec<ItemNo>> = carriers.iter().map(typed).collect();
+        // With what was typed, or when nobody builds that, whatever they usually have.
+        let with = carriers
+            .iter()
+            .zip(&typed)
+            .map(|(&u, items)| (u, &items[..]));
+        let asks: Vec<_> = with.chain(carriers.iter().map(|&u| (u, &[][..]))).collect();
+        let builds = self.usual_builds(&boards, &asks);
+        let (with, usual) = builds.split_at(carriers.len());
+        let builds = with
+            .iter()
+            .zip(usual)
+            .map(|(with, usual)| with.as_ref().or(usual.as_ref()));
+        let carriers = carriers.iter().zip(&typed).zip(builds);
+        let carriers = carriers.map(|((&unit, typed), build)| CompCarrier {
+            unit_id: self.unit_id(unit).to_owned(),
+            item_ids: self.item_ids(build.unwrap_or(typed)),
+        });
+        Picture {
+            carriers: carriers.collect(),
+            unit_ids: rest.iter().map(|&u| self.unit_id(u).to_owned()).collect(),
+        }
+    }
+
+    fn on(&self, b: BoardNo) -> Units {
+        Units::of(self.units_of(b))
+    }
+
+    fn worn(&self, boards: &[BoardNo], items: &[ItemNo]) -> Vec<Vec<u32>> {
+        let mut worn = vec![vec![0; self.columns.units.len()]; items.len()];
+        if items.is_empty() {
+            return worn;
+        }
+        for copy in boards.iter().flat_map(|&b| self.copies_of(b)) {
+            for item in copy.items {
+                if let Some(at) = items.iter().position(|i| i == item) {
+                    worn[at][usize::from(copy.unit.0)] += 1;
+                }
+            }
+        }
+        worn
+    }
+
+    /// The usual one of the boards that suit the picture best, with `wearers` on it if any has them.
+    fn shown_board(
+        &self,
+        boards: &[BoardNo],
+        asked: &Asked,
+        steps: &[Step],
+        wearers: Units,
+    ) -> BoardNo {
+        // A later level first, from 6 to 8.
+        let mut suited: BTreeMap<(u8, Reach), Vec<BoardNo>> = BTreeMap::new();
+        for &b in boards {
+            let suit = (self.level(b).clamp(6, 8), self.reach(b, asked, steps));
+            suited.entry(suit).or_default().push(b);
+        }
+        let n = boards.len() as f64;
+        let few = (0.05 * n).clamp(1.0, 3.0);
+        let enough = |&(_, reach): &(u8, Reach)| {
+            // What was typed is met without an emblem only where that isn't rare.
+            let exact = reach == Reach::Exact && !asked.steps.is_empty();
+            if exact { few.max(n / 6.0) } else { few }
+        };
+        let mut best = suited.iter().rev();
+        let best = best.find(|(suit, on)| on.len() as f64 >= enough(suit));
+        let suiting = best.map_or(boards, |(_, on)| on);
+        let worn = suiting.iter().copied();
+        let worn: Vec<BoardNo> = worn.filter(|&b| self.on(b).holds(wearers)).collect();
+        self.usual_board(if worn.is_empty() { suiting } else { &worn })
+    }
+
+    fn reach(&self, b: BoardNo, asked: &Asked, steps: &[Step]) -> Reach {
+        let units = self.on(b);
+        let reach = |step: &Step| {
+            let info = self.explorer.trait_info(step.of);
+            let n = units.shared(info.members).len() as u8;
+            if info.reached(n) != step.count {
+                Reach::Short
+            } else if n > step.count && asked.steps.iter().any(|s| s.of == step.of) {
+                Reach::Past
+            } else {
+                Reach::Exact
+            }
+        };
+        steps.iter().map(reach).min().unwrap_or(Reach::Exact)
+    }
+
+    /// The board played most among these, or, where hardly any repeats, the one most like the
+    /// others.
+    fn usual_board(&self, boards: &[BoardNo]) -> BoardNo {
+        let mut counts: HashMap<Units, u32> = HashMap::new();
+        let (mut usual, mut times) = (boards[0], 0);
+        for &b in boards {
+            let count = counts.entry(self.on(b)).or_default();
+            *count += 1;
+            if *count > times {
+                (usual, times) = (b, *count);
+            }
+        }
+        if f64::from(times) >= (0.01 * boards.len() as f64).max(3.0) {
+            return usual;
+        }
+        let some = &boards[..boards.len().min(COMPARED)];
+        let mut on = vec![0u32; self.columns.units.len()];
+        for unit in some.iter().flat_map(|&b| self.on(b).iter()) {
+            on[usize::from(unit.0)] += 1;
+        }
+        // A champion on less than a third of them makes a board less like the others.
+        let alike = |b: BoardNo| -> f64 {
+            let share = |u: UnitNo| f64::from(on[usize::from(u.0)]) / some.len() as f64;
+            self.on(b).iter().map(|u| share(u) - 0.3).sum()
+        };
+        let mut likest = (usual, f64::MIN);
+        for &b in some {
+            let alike = alike(b);
+            if alike > likest.1 {
+                likest = (b, alike);
+            }
+        }
+        likest.0
+    }
+}

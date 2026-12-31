@@ -15,6 +15,7 @@ mod index;
 mod kept;
 mod levels;
 mod mask;
+mod picture;
 mod score;
 mod sets;
 mod special;
