@@ -22,9 +22,9 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::planner::Planner;
 use crate::status::{Shared, now_ms};
-use crate::windows::PanelOn;
+use crate::threads;
+use crate::windows::panel::{self, Surface};
 use crate::windows::update_toast;
-use crate::{threads, windows};
 
 /// Dev builds never update: they'd replace themselves with a release. When asked to check, they
 /// rehearse an update to their own version, which goes the same way and installs nothing.
@@ -51,11 +51,11 @@ struct Attempt {
     t_ms: u64,
     /// The planner was open, and opens again in the app the installer starts.
     #[serde(default)]
-    reopen: Option<PanelOn>,
+    reopen: Option<Surface>,
 }
 
 /// Where the planner opens again, in an app started at `now_ms`.
-fn to_reopen(last: Option<&Attempt>, now_ms: u64) -> Option<PanelOn> {
+fn to_reopen(last: Option<&Attempt>, now_ms: u64) -> Option<Surface> {
     last.filter(|a| now_ms.saturating_sub(a.t_ms) < RESTARTED_WITHIN.as_millis() as u64)?
         .reopen
 }
@@ -120,9 +120,9 @@ fn last_attempt(attempts: &Path) -> Option<Attempt> {
 }
 
 /// Opens the planner again after an update.
-fn reopen_panel(app: &AppHandle, shared: &Shared, on: PanelOn) {
+fn reopen_panel(app: &AppHandle, shared: &Shared, on: Surface) {
     let give_up = Instant::now() + REOPEN_WITHIN;
-    while !windows::panel_ready(shared, on) {
+    while !panel::is_ready(shared, on) {
         if Instant::now() >= give_up {
             log::warn!("the planner stays closed after the update");
             return;
@@ -130,7 +130,7 @@ fn reopen_panel(app: &AppHandle, shared: &Shared, on: PanelOn) {
         std::thread::sleep(Duration::from_millis(50));
     }
     let opening = app.clone();
-    let _ = app.run_on_main_thread(move || windows::open_panel(&opening));
+    let _ = app.run_on_main_thread(move || panel::open(&opening));
 }
 
 /// Counts down to installing `version`, unless the player may be in a game or one starts
@@ -221,7 +221,7 @@ fn install_now(
     let attempt = Attempt {
         version: version.clone(),
         t_ms: now_ms(),
-        reopen: windows::hand_over_panel(),
+        reopen: panel::hand_over(),
     };
     // Without the note a failing installer could loop, so no note, no install.
     write_json(attempts, &attempt)?;
@@ -301,7 +301,7 @@ mod tests {
         let closed: Attempt = serde_json::from_str(r#"{"version":"0.2.0","t_ms":1000}"#).unwrap();
         assert_eq!(to_reopen(Some(&closed), 1_000), None);
         let open = Attempt {
-            reopen: Some(PanelOn::Game),
+            reopen: Some(Surface::Game),
             ..closed
         };
         let soon = RESTARTED_WITHIN.as_millis() as u64;

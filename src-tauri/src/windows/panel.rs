@@ -1,0 +1,325 @@
+//! The panel: the planner over the game, or with no game on the desk, centred on the primary monitor.
+//! It's made hidden at start, so opening it is only a show and a focus. It takes the keyboard while
+//! it's open; closing gives it back to TFT. Dragged by its header, it opens where it was left; a
+//! double-click on the header puts it back over the board.
+
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use buddy_planner::api::events;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+
+use crate::locks::lock;
+use crate::settings::Spot;
+use crate::status::{ClientRect, Shared};
+use crate::windows::game_rect;
+use crate::windows::native_window::{self, Rect};
+use crate::windows::spot::{self, centre_of, centred_at};
+
+pub const LABEL: &str = "panel";
+
+/// Its height as a share of the game's, and its width per unit of height. The page is laid out 728
+/// pixels tall and zooms to fit (src/panel/design.ts), so it looks the same at any size: a 1240×800
+/// logical window on a 1440-pixel-tall game at 125%.
+const HEIGHT: f64 = 0.694;
+const ASPECT: f64 = 1.55;
+/// Where its top goes, as a share of the game's height: over the board, clear of the top bar, with
+/// room between it and the shop.
+const TOP: f64 = 0.065;
+/// Its size on the desk, in logical pixels.
+const DESK_SIZE: (f64, f64) = (1240.0, 800.0);
+/// After opening, focus may take a moment to land on the panel: don't read the game still being
+/// in front as a click on it.
+const OPEN_GRACE: Duration = Duration::from_millis(400);
+
+/// The native handle, once the window exists; 0 before (and on Linux).
+static HWND: AtomicIsize = AtomicIsize::new(0);
+/// `None` while it's closed. Only the settings are locked under it.
+static OPEN: Mutex<Option<Open>> = Mutex::new(None);
+
+/// The open panel.
+#[derive(Debug, Clone, Copy)]
+pub struct Open {
+    pub on: Surface,
+    since: Instant,
+    /// Where it was last put or dragged to.
+    at: Rect,
+}
+
+impl Open {
+    pub fn just_opened(&self) -> bool {
+        self.since.elapsed() < OPEN_GRACE
+    }
+}
+
+/// What the panel is open over. Its names are in the note an update leaves (`updates.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Surface {
+    Desk,
+    Game,
+}
+
+/// Builds the panel, hidden.
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let window = native_window::floating(app, LABEL, "TFT Buddy planner")
+        .inner_size(DESK_SIZE.0, DESK_SIZE.1)
+        .build()?;
+    let of = window.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::Moved(to) => moved(of.app_handle(), native_window::moved_to(&of, *to)),
+        WindowEvent::Focused(on) => native_window::keyboard_moved(raw(), *on),
+        // Alt+F4: the app has one, made at start.
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            close_and_refocus(of.app_handle());
+        }
+        _ => {}
+    });
+    if let Some(raw) = native_window::handle(&window) {
+        native_window::keyboard_panel(raw);
+        HWND.store(raw, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+fn raw() -> isize {
+    HWND.load(Ordering::SeqCst)
+}
+
+fn shared(app: &AppHandle) -> Option<Arc<Shared>> {
+    app.try_state::<Arc<Shared>>().map(|s| s.inner().clone())
+}
+
+/// The panel, while it's open.
+pub fn opened() -> Option<Open> {
+    *lock(&OPEN)
+}
+
+pub fn is_open() -> bool {
+    opened().is_some()
+}
+
+/// It's open, and the game is still on screen beneath it.
+pub fn is_over_game() -> bool {
+    opened().is_some_and(|open| open.on == Surface::Game)
+}
+
+/// Its native handle, while it's open.
+pub fn open_handle() -> Option<isize> {
+    Some(raw()).filter(|&raw| raw != 0 && is_open())
+}
+
+pub fn has_keyboard() -> bool {
+    native_window::has_keyboard(raw())
+}
+
+/// Whether it can open there yet: at the app's start its window comes first, and the game takes a
+/// moment to be found.
+pub fn is_ready(shared: &Shared, on: Surface) -> bool {
+    raw() != 0 && (on == Surface::Desk || game_rect(shared).is_some())
+}
+
+/// Opens the panel, or closes it.
+pub fn toggle(app: &AppHandle) {
+    if is_open() {
+        close_and_refocus(app);
+    } else {
+        open(app);
+    }
+}
+
+/// As [`toggle`], opening with the player's board in the game. The planner page takes the snapshot,
+/// and says how it went.
+pub fn toggle_on_board(app: &AppHandle) {
+    toggle(app);
+    if is_open() {
+        let _ = app.emit_to(LABEL, events::SNAPSHOT, ());
+    }
+}
+
+/// Shows the panel with the keyboard, over the game or, without one, on the desk.
+pub fn open(app: &AppHandle) {
+    let Some(shared) = shared(app) else { return };
+    let Some((on, at)) = place(app, &shared) else {
+        return;
+    };
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    // Before it moves, so the move isn't read as the player's drag.
+    *lock(&OPEN) = Some(Open {
+        on,
+        since: Instant::now(),
+        at,
+    });
+    native_window::move_to(app, &window, raw(), at);
+    native_window::show_with_keyboard(app, &window, raw(), on == Surface::Desk);
+    let _ = app.emit_to(LABEL, events::OPENED, ());
+}
+
+/// Closes the panel and leaves the keyboard where it is. Returns whether it was open.
+pub fn close(app: &AppHandle) -> bool {
+    if lock(&OPEN).take().is_none() {
+        return false;
+    }
+    if let Some(window) = app.get_webview_window(LABEL) {
+        let _ = window.hide();
+    }
+    let _ = app.emit_to(LABEL, events::CLOSED, ());
+    true
+}
+
+/// Closes the panel and gives TFT the keyboard back.
+pub fn close_and_refocus(app: &AppHandle) {
+    if close(app)
+        && let Some(game) = shared(app).and_then(|s| s.window())
+    {
+        native_window::focus(&game);
+    }
+}
+
+/// The panel is about to go with the app: where it's open, for the next copy of the app to open it
+/// there again. That copy may take the keyboard from this one.
+pub fn hand_over() -> Option<Surface> {
+    let open = opened()?;
+    if has_keyboard() {
+        native_window::hand_over_keyboard();
+    }
+    Some(open.on)
+}
+
+/// Forgets where the panel was dragged and, while it's open, puts it back over the board.
+pub fn reset_spot(app: &AppHandle) {
+    let Some(shared) = shared(app) else { return };
+    if let Err(e) = shared.update_settings(|s| s.panel_pos = None) {
+        log::warn!("couldn't save the panel's spot: {e}");
+    }
+    if !is_open() {
+        return;
+    }
+    let (Some((on, at)), Some(window)) = (place(app, &shared), app.get_webview_window(LABEL))
+    else {
+        return;
+    };
+    if let Some(open) = &mut *lock(&OPEN) {
+        // The game may have started or closed since it opened.
+        (open.on, open.at) = (on, at);
+    }
+    native_window::move_to(app, &window, raw(), at);
+}
+
+/// Over the game, the player's drag is kept; on the desk it isn't.
+fn moved(app: &AppHandle, to: (i32, i32)) {
+    let Some(shared) = shared(app) else { return };
+    if let Some(open) = &mut *lock(&OPEN)
+        && open.on == Surface::Game
+    {
+        spot::dragged(&shared, raw(), &mut open.at, to, |settings, client, at| {
+            settings.panel_pos = Some(centre_of(client, at));
+        });
+    }
+}
+
+/// Where the panel opens now.
+fn place(app: &AppHandle, shared: &Shared) -> Option<(Surface, Rect)> {
+    if let Some(client) = game_rect(shared) {
+        let at = over_game(client, shared.settings().panel_pos);
+        return Some((Surface::Game, at));
+    }
+    let monitor = app.primary_monitor().ok().flatten()?;
+    let (pos, size, scale) = (monitor.position(), monitor.size(), monitor.scale_factor());
+    native_window::set_scale(scale);
+    let at = on_desk((pos.x, pos.y, size.width, size.height), scale);
+    Some((Surface::Desk, at))
+}
+
+/// Where the panel goes over this client area. It scales with the game, narrower than the game on a
+/// tall window. With no `spot` it's centred across the game over the board; at a spot, it's centred
+/// there, kept inside the client area.
+fn over_game(client: ClientRect, spot: Option<Spot>) -> Rect {
+    let (gw, gh) = (f64::from(client.width), f64::from(client.height));
+    let h = (gh * HEIGHT).min(gw * 0.96 / ASPECT);
+    let (w, h) = ((h * ASPECT).round() as u32, h.round() as u32);
+    let (x, y) = match spot {
+        Some(spot) => centred_at(client, spot, w, h),
+        None => (
+            client.x + (client.width.saturating_sub(w) / 2) as i32,
+            client.y + ((gh * TOP) as i32).min(client.height.saturating_sub(h) as i32),
+        ),
+    };
+    (x, y, w, h)
+}
+
+/// Where the panel goes on a monitor: centred, and shrunk to fit a small one.
+fn on_desk((x, y, width, height): Rect, scale: f64) -> Rect {
+    let (w, h) = (DESK_SIZE.0 * scale, DESK_SIZE.1 * scale);
+    let fit = (f64::from(width) * 0.9 / w)
+        .min(f64::from(height) * 0.9 / h)
+        .min(1.0);
+    let (w, h) = ((w * fit).round() as u32, (h * fit).round() as u32);
+    let left = x + (width.saturating_sub(w) / 2) as i32;
+    let top = y + (height.saturating_sub(h) / 2) as i32;
+    (left, top, w, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RECT: ClientRect = ClientRect {
+        x: 100,
+        y: 50,
+        width: 3440,
+        height: 1440,
+    };
+
+    #[test]
+    fn the_panel_scales_with_the_game_and_leaves_the_shop_clear() {
+        let (x, y, w, h) = over_game(RECT, None);
+        assert_eq!((w, h), (1549, 999));
+        assert_eq!(x, 100 + (3440 - 1549) / 2);
+        assert_eq!(y, 50 + 93);
+        // The shop starts at 1236/1440 of the height.
+        assert!(((y - 50) as u32 + h) as f64 / 1440.0 < 1236.0 / 1440.0);
+        // A tall, narrow window: the width decides.
+        let narrow = ClientRect {
+            width: 1000,
+            ..RECT
+        };
+        let (_, _, w, _) = over_game(narrow, None);
+        assert!(w <= 960);
+    }
+
+    #[test]
+    fn a_dragged_panel_opens_where_it_was_left_inside_the_game() {
+        let (_, _, w, h) = over_game(RECT, None);
+        // Dragged left and down, then opened again: the same spot.
+        let dragged = (300, 400, w, h);
+        let spot = centre_of(RECT, dragged);
+        assert_eq!(over_game(RECT, Some(spot)), dragged);
+        // The same spot in a smaller game window: the same place, the panel scaled.
+        let half = ClientRect {
+            x: 0,
+            y: 0,
+            width: 1720,
+            height: 720,
+        };
+        let (x, y, hw, hh) = over_game(half, Some(spot));
+        assert_eq!((hw, hh), (775, 500));
+        assert!((x - (300 - 100) / 2).abs() <= 1 && (y - (400 - 50) / 2).abs() <= 1);
+        // Dragged half off the game: it opens back inside it.
+        let off = centre_of(RECT, (3000, -300, w, h));
+        let (x, y, _, _) = over_game(RECT, Some(off));
+        assert_eq!((x, y), (100 + 3440 - w as i32, 50));
+    }
+
+    #[test]
+    fn on_the_desk_the_panel_is_centred_at_its_design_size_or_what_fits() {
+        assert_eq!(on_desk((0, 0, 2560, 1440), 1.25), (505, 220, 1550, 1000));
+        // A small monitor left of the main one: nine tenths of its height.
+        let small = on_desk((-1366, 100, 1366, 768), 1.0);
+        assert_eq!(small, (-1219, 138, 1071, 691));
+    }
+}

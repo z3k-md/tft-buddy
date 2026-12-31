@@ -274,7 +274,7 @@ impl ShopSink for MarksFeed {
         let game_seen = self.shared.game().is_some_and(|g| {
             g.pid == info.run.pid
                 && !g.minimized
-                && (g.foreground || crate::windows::panel_over_game())
+                && (g.foreground || crate::windows::panel::is_over_game())
         });
         self.planner
             .shop_frame(&frame, settings.shop_marks && game_seen, info);

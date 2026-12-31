@@ -51,10 +51,10 @@ pub fn start(app: AppHandle, dir: PathBuf) {
         let mut failed = false;
         loop {
             std::thread::sleep(EVERY);
-            while crate::windows::panel_open() && input_idle() < QUIET {
+            while crate::windows::panel::is_open() && input_idle() < QUIET {
                 std::thread::sleep(QUIET_POLL);
             }
-            if !crate::windows::panel_open() {
+            if !crate::windows::panel::is_open() {
                 CHANGED.store(true, Ordering::Relaxed);
                 continue;
             }
@@ -180,7 +180,7 @@ fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
     }
 
     let window = app
-        .get_webview_window(crate::windows::PANEL)
+        .get_webview_window(crate::windows::panel::LABEL)
         .ok_or("no panel window")?;
     let (tx, rx) = mpsc::channel::<Result<Vec<u8>, String>>();
     // Runs on the main thread, where the capture also completes.
@@ -239,7 +239,7 @@ fn shoot(app: &AppHandle) -> Result<Vec<u8>, String> {
     }
 
     let window = app
-        .get_webview_window(crate::windows::PANEL)
+        .get_webview_window(crate::windows::panel::LABEL)
         .ok_or("no panel window")?;
     let (tx, rx) = mpsc::channel::<Result<Vec<u8>, String>>();
     // Runs on the main thread, where the snapshot also completes.

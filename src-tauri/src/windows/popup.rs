@@ -12,6 +12,7 @@ use crate::locks::lock;
 use crate::settings::Settings;
 use crate::status::Shared;
 use crate::windows::native_window::{self, Rect};
+use crate::windows::panel;
 use crate::windows::spot::{self, Keep};
 
 /// How often a shown control is raised while nothing moved: a fallback for a topmost window (a game
@@ -135,7 +136,7 @@ impl Popup {
             return native_window::hide(raw);
         };
         let moved = change != Change::Raise;
-        match super::open_panel_handle().filter(|_| self.control) {
+        match panel::open_handle().filter(|_| self.control) {
             Some(panel) => native_window::place_under(raw, rect, moved, panel),
             None => native_window::place(raw, rect, moved),
         }

@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+use crate::windows::panel;
+
 /// How often a chord another app held is tried again while it's wanted.
 const RETRY_EVERY: Duration = Duration::from_secs(5);
 
@@ -31,7 +33,7 @@ pub enum Opens {
     Board,
 }
 
-/// A chord, registered only while it should be. Driven by the follow loop (`windows.rs`).
+/// A chord, registered only while it should be. Driven by the follow loop (`follow.rs`).
 pub struct Hotkey {
     opens: Opens,
     /// The keys registered now.
@@ -56,7 +58,7 @@ impl Hotkey {
         let keys = keys.trim();
         // Recording counts only while the panel (and its Settings) is open.
         let recording = RECORDING.load(Ordering::SeqCst) && {
-            let open = crate::windows::panel_open();
+            let open = panel::is_open();
             if !open {
                 RECORDING.store(false, Ordering::SeqCst);
             }
@@ -103,8 +105,8 @@ impl Hotkey {
         };
         let handle = app.clone();
         let pressed = match self.opens {
-            Opens::Plan => crate::windows::toggle_panel,
-            Opens::Board => crate::windows::toggle_board,
+            Opens::Plan => panel::toggle,
+            Opens::Board => panel::toggle_on_board,
         };
         match app
             .global_shortcut()

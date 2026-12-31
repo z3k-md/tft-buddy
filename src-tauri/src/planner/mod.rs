@@ -337,7 +337,7 @@ impl Planner {
         }
         self.follow_match();
         // With the planner open, the player may be about to fill it.
-        if !crate::windows::panel_open() {
+        if !crate::windows::panel::is_open() {
             self.leave_unused();
         }
     }
@@ -521,20 +521,20 @@ pub async fn planner_arrange(
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn planner_close(app: AppHandle) {
-    crate::windows::close_panel(&app, true);
+    crate::windows::panel::close_and_refocus(&app);
 }
 
 /// The floating button was clicked: open the panel, or close it.
 #[tauri::command(rename_all = "snake_case")]
 pub fn planner_toggle(app: AppHandle) {
-    crate::windows::toggle_panel(&app);
+    crate::windows::panel::toggle(&app);
 }
 
 /// A double-click on the panel's header: forget where it was dragged and put it back over the
 /// board.
 #[tauri::command(rename_all = "snake_case")]
 pub fn planner_reset_spot(app: AppHandle) {
-    crate::windows::reset_panel_spot(&app);
+    crate::windows::panel::reset_spot(&app);
 }
 
 pub fn plans_path(app: &AppHandle) -> tauri::Result<PathBuf> {

@@ -1,8 +1,7 @@
-//! The small windows over the game (the overlay, the button, the tick boxes, the panel): how
-//! they're built, and the native popup each but the panel becomes. A popup is never activated,
-//! stays out of the taskbar and Alt+Tab, and is placed and hidden straight through Windows, so
-//! Tauri still believes it hidden. And which window has the keyboard: the planner panel takes it
-//! over the game and hands it back when it closes.
+//! The native side of the windows over the game: how they're built, and the bare popup each but the
+//! panel becomes. A popup is never activated, stays out of the taskbar and Alt+Tab, and is placed
+//! and hidden straight through Windows, so Tauri still believes it hidden. And which window has the
+//! keyboard: the panel takes it over the game and hands it back when it closes.
 //!
 //! Window management only (`SetWindowPos`, `ShowWindow`, `SetForegroundWindow`, and what stands in
 //! for them on a Mac, `native_window/macos.rs`): nothing here sends input to the game

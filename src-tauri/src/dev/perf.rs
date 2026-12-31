@@ -211,7 +211,7 @@ pub fn saw(state: &GameState) {
             .value
             .map(|s| format!("{}-{}", s.stage, s.round)),
         scene: scene.and_then(|s| s.as_str().map(str::to_owned)),
-        panel: crate::windows::panel_open(),
+        panel: crate::windows::panel::is_open(),
     };
     if buddy_perf::context(now, LEAST_WINDOW_S).unwrap_or_default() {
         ENDED.store(true, Ordering::Relaxed);
@@ -467,7 +467,7 @@ fn webview_kinds(app: &AppHandle) -> Option<HashMap<u32, String>> {
     };
     use windows::core::Interface;
 
-    let window = app.get_webview_window(crate::windows::PANEL)?;
+    let window = app.get_webview_window(crate::windows::panel::LABEL)?;
     let (tx, rx) = std::sync::mpsc::channel();
     // Every window shares one browser, so any of them can say.
     window

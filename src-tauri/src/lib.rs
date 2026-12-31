@@ -37,7 +37,7 @@ use crate::live::{gamestate, live_match};
 use crate::planner::{MarksFeed, Planner};
 use crate::settings::{SETTINGS_FILE, Settings};
 use crate::status::{STATUS_EVENT, Shared};
-use crate::windows::{collab_badge, hotkey, stats_window, strip};
+use crate::windows::{collab_badge, follow, hotkey, panel, stats_window, strip};
 
 /// How often the status goes out to the windows.
 const STATUS_TICK: Duration = Duration::from_secs(1);
@@ -49,7 +49,7 @@ pub fn run() {
         // exits at once, and this one opens the planner instead.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             log::info!("another copy started: opening the planner");
-            windows::open_panel(app);
+            panel::open(app);
         }))
         // The planner chord, registered from Rust only while TFT or the panel is in front. The
         // windows get no permission to use it.
@@ -116,7 +116,7 @@ pub fn run() {
         // Opened again while it runs, which on a Mac starts no second copy.
         #[cfg(target_os = "macos")]
         if let RunEvent::Reopen { .. } = event {
-            windows::open_panel(app);
+            panel::open(app);
         }
         if let RunEvent::Exit = event {
             if let Some(planner) = app.try_state::<Arc<Planner>>() {
@@ -208,7 +208,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         }
         Err(e) => shared.error(format!("couldn't start the capture service: {e}")),
     }
-    windows::start_following(app.clone(), shared.clone())?;
+    follow::start(app.clone(), shared.clone())?;
     panel_shots::start(app.clone(), bench::collected().join(panel_shots::FOLDER));
     if let Some(reader) = reader {
         live_match::start(app, reader);
@@ -221,7 +221,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     start_status_ticker(app.clone(), shared.clone())?;
     // A new install shows itself: with TFT closed there's only the tray icon to find.
     if !shared.settings().welcomed {
-        windows::open_panel(app);
+        panel::open(app);
     }
     Ok(())
 }
@@ -361,7 +361,7 @@ mod tests {
                 &["get_status", "planner_toggle", "set_shop_marks"],
             ),
             (
-                windows::PANEL,
+                panel::LABEL,
                 include_str!("../capabilities/panel.json"),
                 &[
                     "get_status",

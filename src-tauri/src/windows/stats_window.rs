@@ -20,6 +20,7 @@ use crate::dev::usage::{Sampler, Usage};
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
 use crate::windows::native_window::{self, Rect};
+use crate::windows::panel;
 use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "stats";
@@ -114,7 +115,7 @@ impl StatsWindow {
 /// The stats window shows only over the game in use: the game in front, or the panel open over
 /// it. Checked with every state, so it comes and goes with an alt-tab.
 fn in_front(game: &GameWindow) -> bool {
-    native_window::in_front(game) || crate::windows::panel_over_game()
+    native_window::in_front(game) || panel::is_over_game()
 }
 
 /// Shows the stats window over this client area, or hides it (`None`).

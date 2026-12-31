@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::locks::lock;
 use crate::status::Status;
-use crate::windows;
+use crate::windows::panel;
 
 const TRAY_ID: &str = "tft-buddy";
 /// Sent to the panel after it opens from the tray's Settings item, so it opens its Settings.
@@ -31,7 +31,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("TFT Buddy")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => windows::open_panel(app),
+            "open" => panel::open(app),
             "settings" => open_settings(app),
             "exit" => app.exit(0),
             _ => {}
@@ -49,10 +49,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
 /// Opens the panel over the game with its Settings showing.
 pub fn open_settings(app: &AppHandle) {
-    windows::open_panel(app);
-    if windows::panel_open() {
+    panel::open(app);
+    if panel::is_open() {
         // After the panel's `opened`, which starts it at the planner.
-        let _ = app.emit_to(windows::PANEL, SETTINGS_EVENT, ());
+        let _ = app.emit_to(panel::LABEL, SETTINGS_EVENT, ());
     }
 }
 
