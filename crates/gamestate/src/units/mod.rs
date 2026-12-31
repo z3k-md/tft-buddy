@@ -7,36 +7,39 @@
 //!
 //! Three things name a unit, and none is taken on trust ([`naming`]):
 //!
-//! - **the shop**: a card that leaves it is a buy, and the unit that lands is that champion;
-//!   what a buy stars up is too. A [`StarWatch`] works both out.
+//! - **the shop** ([`buys`]): a card that leaves it is a buy, and the unit that lands is that
+//!   champion; what a buy stars up is too.
 //! - **the unit's picture** ([`crate::sight`]), for the units nobody saw bought (a carousel's, an
 //!   orb's, a match joined halfway) and to check the rest. One look can be wrong, so all of a
-//!   unit's looks are weighed together ([`Seen`]): one names it only when it's very sure.
-//! - **the trait list** ([`crate::lineup`]), for the units on the board that neither named: who fits
-//!   its counts beside the rest ([`Units::fit`]). It counts the board as it was when a unit was last
-//!   put down, so it says nothing while one is being dragged.
+//!   unit's looks are weighed together ([`looks`]): one names it only when it's very sure.
+//! - **the trait list** ([`list`]), for the units on the board that neither named: who fits its counts
+//!   beside the rest. It counts the board as it was when a unit was last put down, so it says nothing
+//!   while one is being dragged.
 //!
 //! A unit whose names by the shop and by its picture differ has none until they agree, or until
 //! the trait list says which is right.
 
+mod buys;
 mod follow;
+mod list;
+mod looks;
 mod naming;
 mod places;
 
 use std::time::Duration;
 
-use buddy_match::{Buy, SHOP_SLOTS, StarWatch};
 use buddy_set::{TOWER, is_dummy};
 
 use crate::layout::Px;
-use crate::sight::{ENOUGH, Look, Says, Sight, Sign};
-use crate::state::{BoardRead, BoardUnit, ShopSlot, Spot, TraitsRead};
-use naming::FIT_MS;
-pub(crate) use naming::card;
+use crate::sight::{Look, Says, Sight, Sign};
+use crate::state::{BoardRead, BoardUnit, Spot};
+use buys::Buys;
+pub(crate) use buys::card;
+use list::Fielded;
+use looks::Looks;
 
-/// How long after a card was gone its unit may first be seen: the shop and the board are read
-/// apart.
-const LANDS_MS: u64 = 1_500;
+pub use list::Beside;
+
 /// A longer time than this between two boards is a gap (a fight, a carousel): units come from
 /// elsewhere too while the board is out of sight.
 const MAX_GAP_MS: u64 = 5_000;
@@ -44,37 +47,17 @@ const MAX_GAP_MS: u64 = 5_000;
 const ALIKE: f32 = 0.7;
 /// How far the bar of a unit that stands may seem to move, reference units.
 const STILL_PX: f32 = 1.0;
-/// Looks closer together than this count for less, as they show the same thing: each by the time since
-/// the one before. So however often a unit is looked at, a second of it counts the same.
-const APART_MS: f32 = 1_000.0;
-/// Looks remembered: past this, the older count for half.
-const MOST_LOOKS: f32 = 60.0;
 
 /// The player's units as followed so far.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Units {
     held: Vec<Held>,
-    watch: StarWatch,
-    /// Buys no unit has answered for yet.
-    buys: Vec<Due>,
+    /// How many were met so far: each has its number.
+    met: u32,
     /// When the last board was read, Unix ms.
     board_ms: Option<u64>,
-    /// Units met so far: each held has its number.
-    met: u32,
-    /// Who stood on the board, not the bench, on the last one, and since when, Unix ms.
-    fielded: (Vec<u32>, u64),
-    /// Who stood there when the list last counted that board, and when that list was new.
-    agreed: Option<(Vec<u32>, u64)>,
-    /// When the list was last looked at, Unix ms.
-    fit_ms: u64,
-}
-
-/// The trait list beside a board.
-#[derive(Debug, Clone, Copy)]
-pub struct Beside<'a> {
-    pub list: &'a TraitsRead,
-    /// Since when it has said so, Unix ms.
-    pub changed_ms: u64,
+    buys: Buys,
+    fielded: Fielded,
 }
 
 /// A unit of the last board, and what each way of naming it says so far: more than its name does
@@ -89,18 +72,9 @@ pub struct Followed {
     pub bought: Option<String>,
     /// Who the trait list says it is.
     pub fitted: Option<String>,
-    /// How near its looks were on average to each champion sight was taught, by unit id, as a
-    /// cosine: the ones it knows too thinly to name too, but none it was never taught. Empty until
-    /// a look shows the unit.
+    /// How near its looks were on average to each champion sight knows, by unit id, as a
+    /// cosine: the ones it knows too thinly to name too. Empty until a look shows the unit.
     pub near: Vec<(&'static str, f32)>,
-}
-
-/// A buy whose unit is still to come.
-#[derive(Debug, Clone, PartialEq)]
-struct Due {
-    buy: Buy,
-    /// When the board was first read after it, Unix ms.
-    board_ms: Option<u64>,
 }
 
 /// One unit.
@@ -112,7 +86,7 @@ struct Held {
     /// The spot its health bar was over.
     spot: Spot,
     /// The spot it was last put down on, unless another has been put down there since.
-    told: Option<Spot>,
+    home: Option<Spot>,
     /// Where its health bar and its model were.
     bar: Px,
     body: Px,
@@ -127,26 +101,23 @@ struct Held {
     sign: Option<Sign>,
     /// Who the shop says it is.
     bought: Option<String>,
-    /// Who its pictures say it is.
-    seen: Seen,
+    /// What its pictures say.
+    seen: Looks,
     /// What the looks say that weren't like it, since the last one that was.
-    odd: Seen,
-    /// Whether that's a summon another unit looks more like. There's only one, and it's big enough
-    /// to fill the picture of a unit behind it.
+    odd: Looks,
+    /// Whether its pictures say a summon that another unit looks more like. There's only one, and it's
+    /// big enough to fill the picture of a unit behind it.
     behind: bool,
-    /// Who the trait list says it is, and since when, Unix ms.
-    fitted: Option<(String, u64)>,
+    fitted: Option<Fitted>,
     /// Who the lists so far leave it could be, once one said.
     left: Option<Vec<&'static str>>,
-    /// When it was first seen, and the board before that, Unix ms.
-    since_ms: u64,
-    before_ms: Option<u64>,
-    /// When it was last on the board, whether or not a look showed it, Unix ms.
-    there_ms: u64,
+    came: Came,
     /// Whether it was the only new unit on the board it was first seen on.
     alone: bool,
     /// Whether it may be one that was off the board then, put down looking different.
     moved: bool,
+    /// When it was last on the board, whether or not a look showed it, Unix ms.
+    there_ms: u64,
     /// When it was first missed, if it's off the board, Unix ms.
     gone_ms: Option<u64>,
     /// How many looks have shown it, and whether its first name is in the performance log.
@@ -154,126 +125,25 @@ struct Held {
     logged: bool,
 }
 
-/// What the looks at one unit have said, the ones that couldn't name it too.
-#[derive(Debug, Clone, Default, PartialEq)]
-struct Seen {
-    /// How many there were, each counted by how long after the one before it came.
-    looks: f32,
-    /// How near they were to each direction sight knows, added up.
-    near: Vec<f32>,
-    /// When the last one was, Unix ms.
-    last_ms: Option<u64>,
-    /// Whether it was first seen after a gap: it stood there all along, not landing or in the hand,
-    /// so one look is as good as many.
-    settled_in: bool,
-    /// Who they say it is.
-    name: Option<String>,
-    /// Whether any of them named someone by itself.
-    named: bool,
-    /// Whether another look or two could name it.
-    unsettled: bool,
+/// Who the trait list says a unit is, and since when, Unix ms.
+#[derive(Debug, Clone, PartialEq)]
+struct Fitted {
+    unit_id: String,
+    since_ms: u64,
 }
 
-impl Seen {
-    fn add(&mut self, look: &Look, t_ms: u64) {
-        let near = &look.near;
-        self.named |= look.champion().is_some();
-        let since = self
-            .last_ms
-            .map_or(APART_MS, |last| t_ms.saturating_sub(last) as f32);
-        let counts = (since / APART_MS).min(1.0);
-        self.last_ms = Some(t_ms);
-        self.near.resize(near.len(), 0.0);
-        for (sum, near) in self.near.iter_mut().zip(near) {
-            *sum += f32::from(*near) / 127.0 * counts;
-        }
-        self.looks += counts;
-        if self.looks > MOST_LOOKS {
-            self.looks /= 2.0;
-            self.near.iter_mut().for_each(|sum| *sum /= 2.0);
-        }
-        let mean = self.mean();
-        let sight = Sight::shared();
-        let looks = if self.settled_in { ENOUGH } else { self.looks };
-        self.name = sight.settle(&mean, looks).map(str::to_owned);
-        self.unsettled = sight.unsettled(&mean, looks);
-    }
-
-    /// How near they were to each direction, on average.
-    fn mean(&self) -> Vec<f32> {
-        self.near.iter().map(|sum| sum / self.looks).collect()
-    }
-
-    /// Who they say it is, all together. A lookalike it was never taught is like a champion now and
-    /// then, but not look after look.
-    fn name(&self) -> Option<&str> {
-        self.name.as_deref()
-    }
+/// When a unit was first seen, or last starred up, and the board before that, Unix ms.
+#[derive(Debug, Clone, PartialEq)]
+struct Came {
+    t_ms: u64,
+    before_ms: Option<u64>,
 }
 
-impl Held {
-    /// Who its pictures say it is, if it can be.
-    fn pictured(&self) -> Option<&str> {
-        self.seen.name().filter(|_| !self.behind)
-    }
-
-    /// Its name by the shop and its pictures, unless they differ.
-    fn own_name(&self) -> Option<&str> {
-        match (self.bought.as_deref(), self.pictured()) {
-            (Some(bought), Some(seen)) => (bought == seen).then_some(bought),
-            (bought, seen) => bought.or(seen),
-        }
-    }
-
-    /// Its name, if it has earned one.
-    fn name(&self) -> Option<&str> {
-        self.own_name().or_else(|| {
-            let fitted = self.may_fit()?;
-            (self.fitted_for()? >= FIT_MS || self.fitted_from_the_start()).then_some(fitted)
-        })
-    }
-
-    /// Who the trait list says it is, unless the shop and its pictures both say otherwise: of two
-    /// names that differ, one must be it.
-    fn may_fit(&self) -> Option<&str> {
-        let (fitted, _) = self.fitted.as_ref()?;
-        let either = [self.bought.as_deref(), self.pictured()];
-        (either == [None, None] || either.contains(&Some(fitted))).then_some(fitted)
-    }
-
-    /// How long the list has said so.
-    fn fitted_for(&self) -> Option<u64> {
-        Some(self.there_ms.saturating_sub(self.fitted.as_ref()?.1))
-    }
-
-    /// Whether the list said so as the board came back into sight: both had long settled by then.
-    fn fitted_from_the_start(&self) -> bool {
-        let fitted = self.fitted.as_ref();
-        fitted.is_some_and(|(_, at)| self.over_a_gap() && *at <= self.since_ms + FIT_MS)
-    }
-
-    /// Whether the list names it, but not for long enough to count.
-    fn fit_is_new(&self) -> bool {
-        self.gone_ms.is_none() && self.name().is_none() && self.may_fit().is_some()
-    }
-
-    /// Whether another look or two could settle its name, or say that it's another unit.
-    fn unsettled(&self) -> bool {
-        let another = self.odd.name().is_some_and(|id| Some(id) != self.name());
-        self.gone_ms.is_none() && (self.seen.unsettled || self.odd.unsettled || another)
-    }
-
-    /// Whether it came while the board was out of sight.
+impl Came {
+    /// Whether that was while the board was out of sight.
     fn over_a_gap(&self) -> bool {
         self.before_ms
-            .is_none_or(|b| self.since_ms.saturating_sub(b) > MAX_GAP_MS)
-    }
-
-    fn look(&mut self, look: &Look, t_ms: u64) {
-        self.looked += 1;
-        self.sign = Some(look.sign.clone());
-        self.seen.add(look, t_ms);
-        self.odd = Seen::default();
+            .is_none_or(|b| self.t_ms.saturating_sub(b) > MAX_GAP_MS)
     }
 }
 
@@ -286,33 +156,29 @@ fn stars_agree(a: Option<u8>, b: Option<u8>) -> bool {
     a.is_none() || b.is_none() || a == b
 }
 
+/// Whether a unit may have these stars now: the ones it had, or one more.
+fn stars_agree_or_rose(was: Option<u8>, is: Option<u8>) -> bool {
+    stars_agree(was, is) || has_one_more(was, is)
+}
+
 fn has_one_more(from: Option<u8>, to: Option<u8>) -> bool {
     from.zip(to).is_some_and(|(from, to)| from + 1 == to)
 }
 
-impl Units {
-    /// Takes the shop as read from a cut captured at `t_ms`, left to right.
-    pub fn shop(&mut self, slots: &[ShopSlot], t_ms: u64) {
-        let Ok(slots) = <&[ShopSlot; SHOP_SLOTS]>::try_from(slots) else {
-            return;
-        };
-        let changed = slots.each_ref().map(|slot| slot.changed);
-        let bought = self.watch.shop(&slots.each_ref().map(card), changed, t_ms);
-        let due = |buy| Due {
-            buy,
-            board_ms: None,
-        };
-        self.buys.extend(bought.into_iter().map(due));
-    }
+/// The one thing there, when there's just one.
+fn only<T>(mut all: impl Iterator<Item = T>) -> Option<T> {
+    let one = all.next()?;
+    all.next().is_none().then_some(one)
+}
 
+impl Units {
     /// Takes a planning board and names its units. Says whether another read of the same board could
     /// name more of them: a look or two more, or time enough for a buy to be told apart.
     pub fn board(&mut self, board: &mut BoardRead) -> bool {
         let (who, lifted) = self.follow(board);
-        self.settle_places(board, &who, &lifted);
-        board.units = self.told(board, &who);
-        let in_hand = self.held.iter().find(|h| h.in_hand);
-        board.in_hand = in_hand.and_then(|h| h.at);
+        self.settle_places(board, &who, lifted);
+        board.units = self.as_they_stand(board, &who);
+        board.in_hand = self.held.iter().find(|h| h.in_hand).and_then(|h| h.at);
         self.tell_summons_apart();
         self.land(board);
         self.board_ms = Some(board.t_ms);
@@ -327,7 +193,12 @@ impl Units {
             let name = name.map(|id| if giant && is_dummy(id) { TOWER } else { id });
             unit.unit_id = name.map(str::to_owned);
         }
-        self.held.iter().any(Held::unsettled) || !self.buys.is_empty()
+        self.held.iter().any(Held::unsettled) || self.buys.any_due()
+    }
+
+    /// Whether the last board was read no more than this long before `t_ms`.
+    fn read_within(&self, ms: u64, t_ms: u64) -> bool {
+        self.board_ms.is_some_and(|b| t_ms.saturating_sub(b) <= ms)
     }
 
     /// Logs the units named since it was last called: how long after they came, and after how many
@@ -358,7 +229,7 @@ impl Units {
                 Some(_) => "list",
             };
             held.logged = true;
-            let took = Duration::from_millis(t_ms.saturating_sub(held.since_ms));
+            let took = Duration::from_millis(t_ms.saturating_sub(held.came.t_ms));
             new.push((how, took, held.looked));
         }
         new
@@ -372,7 +243,7 @@ impl Units {
             star: h.star,
             name: h.name().map(str::to_owned),
             bought: h.bought.clone(),
-            fitted: h.fitted.as_ref().map(|(id, _)| id.clone()),
+            fitted: h.fitted.as_ref().map(|f| f.unit_id.clone()),
             near: Sight::shared().champions(&h.seen.mean()).collect(),
         })
     }

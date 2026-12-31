@@ -1,9 +1,10 @@
 //! Units followed and named over boards and shops made up here, through what [`Units`] shows of them.
 
+use buddy_match::SHOP_SLOTS;
+
 use super::follow::GONE_MS;
 use super::*;
-use crate::layout::Px;
-use crate::state::TraitRow;
+use crate::state::{ShopSlot, TraitRow, TraitsRead};
 
 const JINX: &str = "DA_Jinx19";
 const LUX: &str = "DA_Lux19";

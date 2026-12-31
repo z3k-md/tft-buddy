@@ -28,9 +28,9 @@ A change the game couldn't have made (`rules.rs`) needs a second reading that ag
 
 `units/` follows units from one board to the next (`follow.rs`) and names them three ways (`naming.rs`):
 
-- **The shop:** a card that was bought.
-- **Sight** (`sight.rs`): a small network, `sight.bin`, run in plain Rust on the picture under the unit's health bar. A unit's looks are averaged by the time they span, so looking more often doesn't make it surer. A champion it has seen too little of gets no name. A unit left standing that still looks the same keeps its last look for 3 seconds, as looking is most of what a board costs to read.
-- **The trait list** (`lineup`): which champions fit the counts, given the units already named.
+- **The shop** (`buys.rs`): a card that was bought.
+- **Sight** (`sight.rs`): a small network, `sight.bin`, run in plain Rust on the picture under the unit's health bar. A unit's looks are averaged by the time they span, so looking more often doesn't make it surer. A champion it doesn't know well enough gets no name. A unit left standing that still looks the same keeps its last look for 3 seconds, as looking is most of what a board costs to read.
+- **The trait list** (`list.rs`, and `lineup` for the sums): which champions fit the counts, given the units already named.
 
 When they disagree and the trait list can't settle it, the unit gets no name. A wrong name is worse than none.
 

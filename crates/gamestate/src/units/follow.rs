@@ -1,30 +1,24 @@
 //! Following: which unit of a board just read is which of those held ([`Units::follow`]).
 //!
-//! A board read says where units stand, not which is which. So each unit read is matched to one held
-//! from the read before, in passes, the surest first ([`Pairing`]). One whose health bar hasn't moved is
-//! who it was, whatever its picture shows by now: light, a panel or another unit may be over it. Only
-//! looks at someone else that go on for as long as the name took to earn say it's another. For the
-//! rest the picture says who it is: the most alike one, on the same spot or anywhere. A name goes with
-//! its unit's picture, never with its spot: a unit whose picture isn't the one held there is another
-//! unit, with no name until it earns one. A unit gone from the board is remembered for a moment
-//! ([`GONE_MS`]), and then its name goes with it.
+//! Each unit read is matched to one held from the read before, in passes, the surest first
+//! ([`Pairing`]). One whose health bar hasn't moved is who it was, whatever its picture shows by now:
+//! light, a panel or another unit may be over it. For the rest the picture says who it is: a name goes
+//! with its unit's picture, never with its spot. A unit whose picture isn't the one held there is
+//! another unit, with no name until it earns one. A unit gone from the board is remembered for a
+//! moment ([`GONE_MS`]), and then its name goes with it.
 //!
 //! While one is held over another, the picture under either bar is mostly of the one held, or of the
-//! other. The one held is known by its bar too, the only one that moves, or else by having left its
-//! own spot, when no other of its stars came or went. A picture that may be of the other isn't counted
-//! as a look at the one held. Where each is then said to stand is up to [`super::places`].
+//! other. A picture that may be of the other isn't counted as a look at the one held. Where each is
+//! then said to stand is up to [`super::places`].
 //!
-//! Units light up as they land, star up or get an item, and others stand in front of them, so a named
-//! unit whose bar did move a little also keeps its name through looks at no one in particular while
-//! it stays on its spot, until they add up to another champion. They aren't counted as looks at it
-//! either. One put down elsewhere looking so is the one that left, when no other of its stars came or
-//! went meanwhile.
-//!
-//! Only a picture of nothing (a tooltip over the unit, or its bar still up as it leaves for a
-//! fight) says nothing against the one held, and that only for a moment ([`MAX_GAP_MS`]).
+//! Units light up as they land, star up or get an item, and others stand in front of them, so looks at
+//! no one in particular don't take a unit's name, nor count as looks at it. A picture of nothing (a
+//! tooltip over the unit, or its bar still up as it leaves for a fight) says nothing against it, but
+//! only for a moment ([`MAX_GAP_MS`]).
 
 use super::{
-    ALIKE, Held, LANDS_MS, MAX_GAP_MS, STILL_PX, Seen, Units, has_one_more, shown, stars_agree,
+    ALIKE, Came, Held, Looks, MAX_GAP_MS, STILL_PX, Units, has_one_more, only, shown, stars_agree,
+    stars_agree_or_rose,
 };
 use crate::layout::Px;
 use crate::sight::{Look, Sight};
@@ -62,23 +56,38 @@ const OUTWEIGH: (f32, f32) = (1.0, 3.0);
 const WELL_EARNED: f32 = 3.0;
 
 /// The units of a board being matched to those held.
-struct Pairing<'a> {
-    held: &'a [Held],
-    units: &'a [BoardUnit],
+struct Pairing<'h, 'b> {
+    held: &'h [Held],
+    units: &'b [BoardUnit],
     t_ms: u64,
     /// The board before it was only a moment ago.
     lately: bool,
     /// It was so short ago that a hand can't have done much.
     close: bool,
     /// Whom each unit read is, by its place among those held.
-    who: Vec<Option<usize>>,
-    /// Whether each hangs over another whose own bar it hides.
-    lifted: Vec<bool>,
+    who: Vec<Option<(usize, By)>>,
     /// Those held that none read is yet.
     free: Vec<usize>,
 }
 
-impl Pairing<'_> {
+/// What a unit read was known by.
+#[derive(Clone, Copy, PartialEq)]
+enum By {
+    /// Its bar hasn't moved, and no other is over its spot.
+    Standing,
+    /// Its bar hasn't moved, but another is over the same spot, and its picture may be of that one.
+    Beneath,
+    /// Its bar is the only one that has moved, and it was in the hand.
+    Carried,
+    /// It hangs over another whose own bar it hides.
+    Lifted,
+    /// Its picture.
+    Picture,
+    /// No one else could be it, though it doesn't look like it.
+    TheRest,
+}
+
+impl<'b> Pairing<'_, 'b> {
     /// Those whose bar hasn't moved, whatever their pictures show: a unit doesn't become another where
     /// it stands, and a look at someone else is one at what's over it. Only looks that go on for as long
     /// as the name took to earn say it's another after all ([`Held::outweighed`]). After a gap a single
@@ -87,13 +96,11 @@ impl Pairing<'_> {
         for (u, unit) in self.units.iter().enumerate() {
             let is_it = |&h: &usize| {
                 let held = &self.held[h];
-                let stars = stars_agree(held.star, unit.star) || has_one_more(held.star, unit.star);
-                let still = bar_off(held.bar, unit.bar).is_some_and(|off| off <= STILL_PX);
-                let its_own = held.told.is_none_or(|told| told == held.spot);
+                let its_own = held.home.is_none_or(|home| home == held.spot);
                 held.spot == unit.spot
                     && its_own
-                    && stars
-                    && still
+                    && stars_agree_or_rose(held.star, unit.star)
+                    && bar_off(held.bar, unit.bar).is_some_and(|off| off <= STILL_PX)
                     && if self.lately {
                         !held.outweighed(unit, self.t_ms)
                     } else {
@@ -102,39 +109,56 @@ impl Pairing<'_> {
             };
             let there = self.free.iter().copied().filter(is_it);
             if let Some(h) = there.min_by_key(|&h| self.held[h].gone_ms.is_some()) {
-                self.take(u, h);
+                let by = if self.is_alone(u) {
+                    By::Standing
+                } else {
+                    By::Beneath
+                };
+                self.take(u, h, by);
             }
         }
     }
 
-    /// Whether the one held at `h` was on the last board and isn't where it was.
-    fn has_left(&self, h: usize) -> bool {
-        let held = &self.held[h];
-        held.gone_ms.is_none() && (held.in_hand || !self.units.iter().any(|u| u.spot == held.spot))
+    /// Those that stand still with another over them, whoever their pictures show.
+    fn beneath(&mut self) {
+        for (u, unit) in self.units.iter().enumerate() {
+            if self.who[u].is_some() || !self.lately || self.is_alone(u) {
+                continue;
+            }
+            let stood = self.free.iter().copied().find(|&h| {
+                let held = &self.held[h];
+                let same = held.spot == unit.spot && stars_agree(held.star, unit.star);
+                same && held.gone_ms.is_none()
+                    && held.name().is_some()
+                    && bar_stayed(held.bar, unit.bar)
+            });
+            if let Some(h) = stood {
+                self.take(u, h, By::Beneath);
+            }
+        }
+    }
+
+    /// Whether no other bar is over the spot of unit `u`.
+    fn is_alone(&self, u: usize) -> bool {
+        let spot = self.units[u].spot;
+        self.units.iter().filter(|other| other.spot == spot).count() == 1
     }
 
     /// The one in the hand, when a single bar has moved: there's only one hand. What it looks like in
     /// mid-air says little.
     fn carried(&mut self) {
-        let mut moved = (0..self.units.len()).filter(|&u| self.who[u].is_none());
-        let mut carried = self
-            .free
-            .iter()
-            .copied()
-            .filter(|&h| self.held[h].in_hand && self.held[h].gone_ms.is_none());
-        let (true, Some(u), None, Some(h), None) = (
+        let is_carried = |&h: &usize| self.held[h].in_hand && self.held[h].gone_ms.is_none();
+        let (true, Some(u), Some(h)) = (
             self.close,
-            moved.next(),
-            moved.next(),
-            carried.next(),
-            carried.next(),
+            only((0..self.units.len()).filter(|&u| self.who[u].is_none())),
+            only(self.free.iter().copied().filter(is_carried)),
         ) else {
             return;
         };
         let (held, unit) = (&self.held[h], &self.units[u]);
         let near = bar_off(held.bar, unit.bar).is_some_and(|off| off <= CARRIED_PX);
         if near && stars_agree(held.star, unit.star) {
-            self.take(u, h);
+            self.take(u, h, By::Carried);
         }
     }
 
@@ -146,9 +170,8 @@ impl Pairing<'_> {
             return;
         }
         for (u, unit) in self.units.iter().enumerate() {
-            let alone = self.units.iter().filter(|o| o.spot == unit.spot).count() == 1;
             let fielded = matches!(unit.spot, Spot::Hex { .. });
-            if self.who[u].is_some() || !alone || !fielded || unit.star.is_none() {
+            if self.who[u].is_some() || !self.is_alone(u) || !fielded || unit.star.is_none() {
                 continue;
             }
             let hidden = self.free.iter().copied().find(|&h| {
@@ -157,45 +180,30 @@ impl Pairing<'_> {
                 stood && held.name().is_some() && hides(unit.bar, held.bar)
             });
             let Some(hidden) = hidden else { continue };
-            let left = self.free.iter().copied();
-            let mut left =
-                left.filter(|&h| h != hidden && self.held[h].star == unit.star && self.has_left(h));
-            if let (Some(h), None) = (left.next(), left.next()) {
-                let named = shown(unit).and_then(Look::champion);
-                let name = self.held[h].name();
-                if named.is_none() || name.is_none() || named == name {
-                    self.lifted[u] = true;
-                    self.take(u, h);
-                }
+            let left =
+                |h: &usize| *h != hidden && self.held[*h].star == unit.star && self.has_left(*h);
+            let Some(h) = only(self.free.iter().copied().filter(left)) else {
+                continue;
+            };
+            let named = shown(unit).and_then(Look::champion);
+            let name = self.held[h].name();
+            if named.is_none() || name.is_none() || named == name {
+                self.take(u, h, By::Lifted);
             }
         }
     }
 
-    /// Those that stand still with another over them, whoever their pictures show.
-    fn beneath(&mut self) {
-        for (u, unit) in self.units.iter().enumerate() {
-            let shared = self.units.iter().filter(|other| other.spot == unit.spot);
-            if self.who[u].is_some() || !self.lately || shared.count() < 2 {
-                continue;
-            }
-            let stood = self.free.iter().copied().find(|&h| {
-                let held = &self.held[h];
-                let same = held.spot == unit.spot && stars_agree(held.star, unit.star);
-                same && held.gone_ms.is_none()
-                    && held.name().is_some()
-                    && bar_stayed(held.bar, unit.bar)
-            });
-            if let Some(h) = stood {
-                self.take(u, h);
-            }
-        }
+    /// Whether the one held at `h` was on the last board and isn't where it was.
+    fn has_left(&self, h: usize) -> bool {
+        let held = &self.held[h];
+        held.gone_ms.is_none() && (held.in_hand || !self.units.iter().any(|u| u.spot == held.spot))
     }
 
     /// Those that stand where they stood, looking the same.
     fn stayed(&mut self) {
         let lately = self.lately;
         let still = if lately { STILL_ALIKE } else { ALIKE };
-        self.pair(|held, unit| {
+        self.pair(By::Picture, |held, unit| {
             let stays = held.spot == unit.spot && stars_agree(held.star, unit.star);
             let likeness = match (&held.sign, shown(unit)) {
                 (Some(sign), Some(look)) => Some(sign.likeness(&look.sign)).filter(|l| *l >= still),
@@ -206,50 +214,42 @@ impl Pairing<'_> {
         });
     }
 
-    /// Those held over one that stands still (`beneath`, by unit read), looking like no one that left:
-    /// each is the one that did, when no other of its stars came or went.
-    fn over(&mut self, beneath: &[bool]) {
+    /// Those that look the same, wherever they went.
+    fn moved(&mut self) {
+        self.pair(By::Picture, |held, unit| {
+            let (sign, look) = (held.sign.as_ref()?, shown(unit)?);
+            let likeness = sign.likeness(&look.sign);
+            (stars_agree(held.star, unit.star) && likeness >= ALIKE).then_some(likeness)
+        });
+    }
+
+    /// Those held over one that stands still, looking like no one that left: each is the one that did,
+    /// when no other of its stars came or went.
+    fn over(&mut self) {
         for u in 0..self.units.len() {
             let star = self.units[u].star;
-            if star.is_none() || self.who[u].is_some() || self.beneath_it(u, beneath).is_none() {
+            if star.is_none() || self.who[u].is_some() || self.beneath_it(u).is_none() {
                 continue;
             }
             let came = (0..self.units.len())
                 .filter(|&c| self.who[c].is_none() && stars_agree(self.units[c].star, star));
             let left = self.free.iter().copied();
-            let mut left = left.filter(|&h| stars_agree(self.held[h].star, star));
-            if let (1, Some(h), None) = (came.count(), left.next(), left.next()) {
-                self.take(u, h);
+            let left = only(left.filter(|&h| stars_agree(self.held[h].star, star)));
+            if let (Some(_), Some(h)) = (only(came), left) {
+                self.take(u, h, By::TheRest);
             }
         }
     }
 
     /// The one held that stands still under unit `u`, if `u` is over one.
-    fn beneath_it(&self, u: usize, beneath: &[bool]) -> Option<&Held> {
-        let spot = self.units[u].spot;
-        let under = (0..self.units.len()).find(|&b| beneath[b] && self.units[b].spot == spot);
-        let under = under.filter(|_| !beneath[u])?;
-        self.who[under].map(|h| &self.held[h])
-    }
-
-    /// Whether the picture of unit `u` may be of the one it's held over: unless it's like its own from
-    /// before (`alike`), or names someone else.
-    fn may_show_the_other(&self, u: usize, beneath: &[bool], alike: bool) -> bool {
-        let Some(other) = self.beneath_it(u, beneath) else {
-            return false;
+    fn beneath_it(&self, u: usize) -> Option<&Held> {
+        let beneath = |u: usize| match self.who[u] {
+            Some((h, By::Beneath)) => Some(&self.held[h]),
+            _ => None,
         };
-        let had_one = self.who[u].is_some_and(|h| self.held[h].sign.is_some());
-        let named = shown(&self.units[u]).and_then(Look::champion);
-        !(alike && had_one) && (named.is_none() || named == other.name())
-    }
-
-    /// Those that look the same, wherever they went.
-    fn moved(&mut self) {
-        self.pair(|held, unit| {
-            let (sign, look) = (held.sign.as_ref()?, shown(unit)?);
-            let likeness = sign.likeness(&look.sign);
-            (stars_agree(held.star, unit.star) && likeness >= ALIKE).then_some(likeness)
-        });
+        let shares = |&other: &usize| self.units[other].spot == self.units[u].spot;
+        let mut under = (0..self.units.len()).filter(shares).filter_map(beneath);
+        under.next().filter(|_| beneath(u).is_none())
     }
 
     /// Those that look like no one where they stood. One lit up, half hidden or caught mid-move is
@@ -258,9 +258,8 @@ impl Pairing<'_> {
     /// may change behind it: there the look must leave the name open.
     fn stayed_looking_odd(&mut self) {
         let (lately, t_ms) = (self.lately, self.t_ms);
-        self.pair(|held, unit| {
-            let stars = stars_agree(held.star, unit.star) || has_one_more(held.star, unit.star);
-            let stays = held.spot == unit.spot && stars;
+        self.pair(By::TheRest, |held, unit| {
+            let stays = held.spot == unit.spot && stars_agree_or_rose(held.star, unit.star);
             let known = lately
                 || matches!(unit.spot, Spot::Hex { .. })
                 || held.name().is_some_and(|name| could_be(unit, name));
@@ -273,30 +272,29 @@ impl Pairing<'_> {
     /// stars came or went: units don't come from nowhere. While a buy's unit is due (`landing`), one
     /// that comes may be that.
     fn moved_looking_odd(&mut self, landing: bool) {
+        if !self.lately {
+            return;
+        }
         let first = if landing { 2 } else { 1 };
         for star in first..=3 {
-            let mut came = (0..self.units.len())
+            let came = (0..self.units.len())
                 .filter(|&u| self.who[u].is_none() && self.units[u].star == Some(star));
-            let mut left = self
-                .free
-                .iter()
-                .filter(|&&h| self.held[h].star == Some(star));
-            let (Some(u), None, Some(&h), None) =
-                (came.next(), came.next(), left.next(), left.next())
-            else {
+            let left = self.free.iter().copied();
+            let left = left.filter(|&h| self.held[h].star == Some(star));
+            let (Some(u), Some(h)) = (only(came), only(left)) else {
                 continue;
             };
             let (held, unit) = (&self.held[h], &self.units[u]);
             if held.may_look_odd(shown(unit), self.t_ms)
                 && held.name().is_some_and(|name| could_be(unit, name))
             {
-                self.take(u, h);
+                self.take(u, h, By::TheRest);
             }
         }
     }
 
     /// Pairs units read with units held, both not yet paired, the most alike first.
-    fn pair(&mut self, likeness: impl Fn(&Held, &BoardUnit) -> Option<f32>) {
+    fn pair(&mut self, by: By, likeness: impl Fn(&Held, &BoardUnit) -> Option<f32>) {
         let mut pairs: Vec<(f32, usize, usize)> = Vec::new();
         for (u, unit) in self.units.iter().enumerate() {
             if self.who[u].is_some() {
@@ -312,15 +310,43 @@ impl Pairing<'_> {
         pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, u, h) in pairs {
             if self.who[u].is_none() && self.free.contains(&h) {
-                self.take(u, h);
+                self.take(u, h, by);
             }
         }
     }
 
     /// Unit `u` read is the one held at `h`.
-    fn take(&mut self, u: usize, h: usize) {
-        self.who[u] = Some(h);
+    fn take(&mut self, u: usize, h: usize, by: By) {
+        self.who[u] = Some((h, by));
         self.free.retain(|&f| f != h);
+    }
+
+    /// The look at unit `u` that counts, if one does, and whether it's unlike the one `u` is.
+    fn look_at(&self, u: usize) -> (Option<&'b Look>, bool) {
+        let unit = &self.units[u];
+        let its = |look: &&Look| !self.may_show_the_other(u, look);
+        let Some((h, by)) = self.who[u] else {
+            return (shown(unit).filter(its), false);
+        };
+        let held = &self.held[h];
+        let alike = match by {
+            By::Picture => true,
+            By::TheRest => false,
+            _ => held.looks_like(unit),
+        };
+        let look = shown(unit).filter(|look| alike && held.sign.is_some() || its(look));
+        let odd = match look {
+            Some(look) if by == By::Standing => held.is_odd(look, alike),
+            _ => !alike,
+        };
+        (look, odd)
+    }
+
+    /// Whether the picture of unit `u` may be of the one it's held over: unless it names someone else.
+    fn may_show_the_other(&self, u: usize, look: &Look) -> bool {
+        let named = look.champion();
+        self.beneath_it(u)
+            .is_some_and(|other| named.is_none() || named == other.name())
     }
 
     /// Whether a unit that came may be one that left, put down looking different.
@@ -335,96 +361,16 @@ impl Pairing<'_> {
 
 impl Units {
     /// Matches a board's units to those held, and holds the new ones too. Returns the place among
-    /// those held of each, in the board's order, and whether it's held over another whose bar it hides.
-    pub(super) fn follow(&mut self, board: &BoardRead) -> (Vec<usize>, Vec<bool>) {
-        let (t_ms, units) = (board.t_ms, &board.units);
+    /// those held of each, in the board's order, and of the one held over another whose bar it hides.
+    pub(super) fn follow(&mut self, board: &BoardRead) -> (Vec<usize>, Option<usize>) {
+        let t_ms = board.t_ms;
         self.held
             .retain(|h| h.gone_ms.is_none_or(|t| t_ms.saturating_sub(t) < GONE_MS));
-        let mut pairing = Pairing {
-            held: &self.held,
-            units,
-            t_ms,
-            lately: self
-                .board_ms
-                .is_some_and(|b| t_ms.saturating_sub(b) <= MAX_GAP_MS),
-            close: self
-                .board_ms
-                .is_some_and(|b| t_ms.saturating_sub(b) <= CLOSE_MS),
-            who: vec![None; units.len()],
-            lifted: vec![false; units.len()],
-            free: (0..self.held.len()).collect(),
-        };
-        pairing.standing();
-        // Of two bars over one spot, the picture under either may be of the other.
-        let alone = |unit: &BoardUnit| units.iter().filter(|o| o.spot == unit.spot).count() == 1;
-        let standing: Vec<bool> = (0..units.len())
-            .map(|u| pairing.who[u].is_some() && alone(&units[u]))
-            .collect();
-        pairing.beneath();
-        let beneath: Vec<bool> = (0..units.len())
-            .map(|u| pairing.who[u].is_some() && !standing[u])
-            .collect();
-        pairing.carried();
-        pairing.over_a_hidden_one();
-        let by_place: Vec<bool> = pairing.who.iter().map(Option::is_some).collect();
-        pairing.stayed();
-        pairing.moved();
-        let alike: Vec<bool> = (0..units.len())
-            .map(|u| {
-                pairing.who[u].is_some_and(|h| !by_place[u] || self.held[h].looks_like(&units[u]))
-            })
-            .collect();
-        pairing.over(&beneath);
-        let hidden: Vec<bool> = (0..units.len())
-            .map(|u| pairing.may_show_the_other(u, &beneath, alike[u]))
-            .collect();
-        pairing.stayed_looking_odd();
-        if pairing.lately {
-            pairing.moved_looking_odd(self.buys.iter().any(|d| t_ms <= d.buy.t_ms + LANDS_MS));
-        }
-
-        let came = |u: usize| pairing.who[u].is_none();
-        let alone = (0..units.len()).filter(|&u| came(u)).count() == 1;
-        let new: Vec<Held> = (0..units.len())
-            .filter(|&u| came(u))
-            .zip(self.met + 1..)
-            .map(|(at, id)| Held {
-                id,
-                at: Some(at),
-                spot: units[at].spot,
-                told: None,
-                bar: units[at].bar,
-                body: units[at].body,
-                moved_ms: t_ms,
-                in_hand: false,
-                covered: false,
-                star: units[at].star,
-                sign: None,
-                bought: self.starred_up(&units[at], &pairing.free),
-                seen: Seen {
-                    settled_in: !pairing.lately,
-                    ..Seen::default()
-                },
-                odd: Seen::default(),
-                behind: false,
-                fitted: None,
-                left: None,
-                since_ms: t_ms,
-                before_ms: self.board_ms,
-                there_ms: t_ms,
-                alone,
-                moved: pairing.may_have_moved(&units[at]),
-                gone_ms: None,
-                looked: 0,
-                logged: false,
-            })
-            .collect();
-        let Pairing {
-            who, free, lifted, ..
-        } = pairing;
+        let pairing = self.pair_up(board);
+        let looks: Vec<_> = (0..board.units.len()).map(|u| pairing.look_at(u)).collect();
+        let mut new = self.newcomers(&pairing).into_iter();
+        let Pairing { who, free, .. } = pairing;
         self.met += new.len() as u32;
-        let mut places = self.held.len()..;
-        self.held.extend(new);
 
         for h in free {
             // Under a panel it may well be there still.
@@ -433,22 +379,85 @@ impl Units {
                 *gone = t_ms;
             }
         }
-        let who = who.into_iter().zip(alike).enumerate();
-        let who = who.filter_map(|(u, (who, alike))| {
-            let h = who.or_else(|| places.next())?;
-            if beneath[u] {
-                self.held[h].there_ms = t_ms;
-                return Some(h);
+        let lifted = who.iter().flatten().find(|(_, by)| *by == By::Lifted);
+        let lifted = lifted.map(|(h, _)| *h);
+        let who = board.units.iter().zip(who).zip(looks);
+        let who = who.map(|((unit, who), (look, odd))| {
+            let h = who.map_or(self.held.len(), |(h, _)| h);
+            if who.is_none() {
+                self.held.extend(new.next());
             }
-            let look = shown(&units[u]).filter(|_| !hidden[u]);
-            let odd = match look.filter(|_| standing[u]) {
-                Some(look) => self.held[h].is_odd(look, alike),
-                None => who.is_some() && !alike,
-            };
-            self.held[h].stands(&units[u], look, odd, t_ms, self.board_ms);
-            Some(h)
+            let held = &mut self.held[h];
+            if matches!(who, Some((_, By::Beneath))) {
+                held.there_ms = t_ms;
+            } else {
+                held.stands(unit, look, odd, t_ms, self.board_ms);
+            }
+            h
         });
         (who.collect(), lifted)
+    }
+
+    fn pair_up<'b>(&self, board: &'b BoardRead) -> Pairing<'_, 'b> {
+        let t_ms = board.t_ms;
+        let mut pairing = Pairing {
+            held: &self.held,
+            units: &board.units,
+            t_ms,
+            lately: self.read_within(MAX_GAP_MS, t_ms),
+            close: self.read_within(CLOSE_MS, t_ms),
+            who: vec![None; board.units.len()],
+            free: (0..self.held.len()).collect(),
+        };
+        pairing.standing();
+        pairing.beneath();
+        pairing.carried();
+        pairing.over_a_hidden_one();
+        pairing.stayed();
+        pairing.moved();
+        pairing.over();
+        pairing.stayed_looking_odd();
+        pairing.moved_looking_odd(self.buys.may_land(t_ms));
+        pairing
+    }
+
+    /// The units that none held is, in the board's order.
+    fn newcomers(&self, pairing: &Pairing) -> Vec<Held> {
+        let units = pairing.units.iter().zip(&pairing.who);
+        let came: Vec<&BoardUnit> = units
+            .filter(|(_, who)| who.is_none())
+            .map(|(unit, _)| unit)
+            .collect();
+        let new = came.iter().zip(self.met + 1..).map(|(unit, id)| Held {
+            id,
+            at: None,
+            spot: unit.spot,
+            home: None,
+            bar: unit.bar,
+            body: unit.body,
+            moved_ms: pairing.t_ms,
+            in_hand: false,
+            covered: false,
+            star: unit.star,
+            sign: None,
+            bought: self.starred_up(unit, &pairing.free),
+            seen: Looks::new(!pairing.lately),
+            odd: Looks::default(),
+            behind: false,
+            fitted: None,
+            left: None,
+            came: Came {
+                t_ms: pairing.t_ms,
+                before_ms: self.board_ms,
+            },
+            alone: came.len() == 1,
+            moved: pairing.may_have_moved(unit),
+            there_ms: pairing.t_ms,
+            gone_ms: None,
+            looked: 0,
+            logged: false,
+        });
+        new.collect()
     }
 }
 
@@ -464,20 +473,25 @@ impl Held {
     ) {
         if bar_off(self.bar, unit.bar).is_some_and(|off| off > STILL_PX) {
             self.moved_ms = t_ms;
-        } else if self.told == Some(self.spot) {
+        } else if self.home == Some(self.spot) {
             // Where the bench's slots are may only just have been learned.
-            self.told = Some(unit.spot);
+            self.home = Some(unit.spot);
         }
         (self.spot, self.bar, self.body) = (unit.spot, unit.bar, unit.body);
         if has_one_more(self.star, unit.star) {
-            (self.since_ms, self.before_ms) = (t_ms, before_ms);
+            self.came = Came { t_ms, before_ms };
         }
         self.star = unit.star.or(self.star);
         self.gone_ms = None;
         self.there_ms = t_ms;
         match look {
             Some(look) if odd => self.odd.add(look, t_ms),
-            Some(look) => self.look(look, t_ms),
+            Some(look) => {
+                self.looked += 1;
+                self.sign = Some(look.sign.clone());
+                self.seen.add(look, t_ms);
+                self.odd = Looks::default();
+            }
             None => {}
         }
     }
@@ -494,7 +508,7 @@ impl Held {
     fn is_odd(&self, look: &Look, alike: bool) -> bool {
         let like = Sight::shared().nearest_champion(look);
         let another = |name| like.is_some_and(|(id, _)| id != name);
-        self.name().is_some_and(another) && (!alike || self.seen.looks >= WELL_EARNED)
+        self.name().is_some_and(another) && (!alike || self.seen.count >= WELL_EARNED)
     }
 
     /// Whether the looks that weren't like it, this one with them, outweigh those that gave its name.
@@ -502,10 +516,9 @@ impl Held {
         let Some(look) = shown(unit) else {
             return false;
         };
-        let mut odd = self.odd.clone();
-        odd.add(look, t_ms);
+        let odd = self.odd.with(look, t_ms);
         odd.name().is_some_and(|id| self.name() != Some(id))
-            && odd.looks >= self.seen.looks.clamp(OUTWEIGH.0, OUTWEIGH.1)
+            && odd.count >= self.seen.count.clamp(OUTWEIGH.0, OUTWEIGH.1)
     }
 
     /// Whether a look names someone other than its pictures so far do. However alike two units look
@@ -520,11 +533,8 @@ impl Held {
     fn may_look_odd(&self, look: Option<&Look>, t_ms: u64) -> bool {
         let same = |id: Option<&str>| id.is_none() || id == self.name();
         self.name().is_some()
-            && look.is_none_or(|look| {
-                let mut odd = self.odd.clone();
-                odd.add(look, t_ms);
-                same(look.champion()) && same(odd.name())
-            })
+            && look
+                .is_none_or(|look| same(look.champion()) && same(self.odd.with(look, t_ms).name()))
     }
 }
 
