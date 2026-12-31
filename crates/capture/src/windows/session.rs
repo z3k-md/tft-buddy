@@ -6,6 +6,7 @@
 //! `Map` finds it finished.
 
 use std::ops::ControlFlow;
+use std::sync::Once;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -29,12 +30,12 @@ use windows::Win32::Graphics::Direct3D11::{
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
+use windows::Win32::System::Com::CoIncrementMTAUsage;
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use windows::Win32::System::WinRT::Direct3D11::{
     CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
 };
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
-use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
 use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 use windows::core::{Interface, Owned, Result, factory};
 
@@ -86,10 +87,7 @@ impl Session {
         let thread = std::thread::Builder::new()
             .name(name)
             .spawn(move || {
-                let _winrt = match WinRt::new() {
-                    Ok(w) => w,
-                    Err(e) => return drop(started.send(Err(e.to_string()))),
-                };
+                keep_winrt();
                 let mut capture = match Capture::start(hwnd, min_interval) {
                     Ok(c) => c,
                     Err(e) => return drop(started.send(Err(e.to_string()))),
@@ -132,23 +130,14 @@ impl Drop for Session {
     }
 }
 
-/// This thread's use of WinRT.
-struct WinRt;
-
-impl WinRt {
-    fn new() -> Result<Self> {
-        // SAFETY: undone by `drop`, on the same thread.
-        unsafe { RoInitialize(RO_INIT_MULTITHREADED) }?;
-        Ok(Self)
-    }
-}
-
-impl Drop for WinRt {
-    fn drop(&mut self) {
-        // SAFETY: `new` initialized it on this thread, and what used it is gone: it's declared
-        // first.
-        unsafe { RoUninitialize() };
-    }
+/// Keeps WinRT until the program ends. Threads of its own outlive a capture, and once nothing uses
+/// it, Windows unloads the code they are running.
+fn keep_winrt() {
+    static KEPT: Once = Once::new();
+    KEPT.call_once(|| {
+        // SAFETY: never undone. Should it fail, so does the first call of WinRT's, which says why.
+        let _ = unsafe { CoIncrementMTAUsage() };
+    });
 }
 
 /// The capture as its thread holds it.
