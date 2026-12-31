@@ -1,6 +1,6 @@
 //! The stats pack: comps, item builds and emblem deltas from the catalog server, and the ranked
 //! boards a search and a board's breakdown run on, shown only for what the player picks by hand or
-//! has on the planner's board, but for the match's Collab group (`collab_badge.rs`,
+//! has on the planner's board, but for the match's Collab group (`windows/collab_badge.rs`,
 //! docs/compliance.md).
 //!
 //! Unless the server is off in Settings, the cached pack is used at once

@@ -4,9 +4,13 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, State};
 
+use crate::data::setpack::{self, SetPacks};
+use crate::data::stats::Stats;
 use crate::events;
 use crate::live::service::Service;
+use crate::planner::Planner;
 use crate::settings::Settings;
+use crate::startup;
 use crate::status::{Shared, Status};
 
 pub(crate) type CommandResult<T> = Result<T, String>;
@@ -31,15 +35,15 @@ pub fn set_settings(
     if let Some(problem) = settings.problem() {
         return Err(problem);
     }
-    crate::startup::settings_changing(&app, &shared.settings(), &settings)?;
+    startup::settings_changing(&app, &shared.settings(), &settings)?;
     let (old, settings) = save_settings(&shared, |s| *s = settings.saved_over(s))?;
     log::info!("settings changed: {settings:?}");
     send_status(&app, &shared);
     service.settings_changed();
-    if let Some(packs) = app.try_state::<Arc<crate::data::setpack::SetPacks>>() {
-        crate::data::setpack::settings_changed(&packs, &old.server, &settings.server);
+    if let Some(packs) = app.try_state::<Arc<SetPacks>>() {
+        setpack::settings_changed(&packs, &old.server, &settings.server);
     }
-    if let Some(stats) = app.try_state::<Arc<crate::data::stats::Stats>>() {
+    if let Some(stats) = app.try_state::<Arc<Stats>>() {
         stats.settings_changed(&old.server, &settings.server);
     }
     Ok(settings)
@@ -56,7 +60,7 @@ pub fn set_shop_marks(
 ) -> CommandResult<bool> {
     save_settings(&shared, |s| s.shop_marks = on)?;
     log::info!("shop marks {}", if on { "on" } else { "off" });
-    if let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
+    if let Some(planner) = app.try_state::<Arc<Planner>>() {
         if on {
             planner.light_active_if_none();
         } else {

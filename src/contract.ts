@@ -1325,7 +1325,7 @@ export type Settings = {
    * (`buddy_gamestate::Region::EXTRAS`).
    */
   read_extras: boolean;
-  /** Log how long everything takes while the game is open, in dev builds (`perf.rs`). */
+  /** Log how long everything takes while the game is open, in dev builds (`dev/perf.rs`). */
   log_performance: boolean;
   /**
    * Where the button sits, as fractions of the game's client area (its centre). `None`
@@ -1347,7 +1347,7 @@ export type Settings = {
   stats_collapsed: boolean;
   /**
    * Where the plan strip sits, once the player has dragged it, as shares of the room it has to
-   * move in, not its centre (`strip.rs`). `None` puts it in the game's bottom-left corner.
+   * move in, not its centre (`windows/strip.rs`). `None` puts it in the game's bottom-left corner.
    */
   strip_pos: Spot | null;
   /** The plan strip's size, set by its grip: 1 is 106 pixels tall on a 1440-tall game. */

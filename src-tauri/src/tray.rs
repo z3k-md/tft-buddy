@@ -47,7 +47,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Opens the panel over the game with its Settings showing.
-pub fn open_settings(app: &AppHandle) {
+fn open_settings(app: &AppHandle) {
     panel::open(app);
     if panel::is_open() {
         // After the panel's `opened`, which starts it at the planner.

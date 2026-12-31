@@ -22,8 +22,6 @@ tauri-build = { version = "2.7", features = [] }
 [dependencies]
 crossbeam-channel.workspace = true
 flexi_logger = "0.32"
-# Dev builds save the game-state reader's samples as PNGs (src/gamestate.rs).
-image = { workspace = true, features = ["png"] }
 buddy-capture = { path = "../crates/capture" }
 buddy-gamestate = { path = "../crates/gamestate" }
 buddy-link = { path = "../crates/link" }
@@ -40,21 +38,22 @@ tauri = { version = "2.12", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-global-shortcut = "2.4"
 # One copy at a time: a second launch opens the planner in the running one.
 tauri-plugin-single-instance = "2.5"
-# New versions from GitHub, installed while TFT is closed (src/updates.rs), and starting with Windows.
+# New versions, installed while the player isn't in a game, and starting with Windows.
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
 tauri-plugin-autostart = "2.7"
 ts-rs.workspace = true
-# Game art from Data Dragon (HTTPS), cached on disk (src/art.rs). TLS comes with buddy-link.
+# Game art from Data Dragon (HTTPS), cached on disk (src/data/art.rs). TLS comes with buddy-link.
 ureq.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 # Reads the commands off their functions, to write them out for the UI (src/contract.rs).
 syn = { version = "2", features = ["full"] }
 
 [target.'cfg(windows)'.dependencies]
 # The overlay's own window styles: a frameless popup that never takes focus or clicks; the tick
 # boxes' window region; and dev builds' panel screenshots (a memory stream for WebView2's
-# CapturePreview, and when the last input was) and own CPU and memory use (src/usage.rs).
+# CapturePreview, and when the last input was) and own CPU and memory use (src/dev).
 windows = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",

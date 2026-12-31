@@ -1,5 +1,5 @@
 //! Dev builds: a log of what the readers would have ticked off by themselves, beside what the
-//! player ticked off by hand, in [`FILE`] beside the other things dev builds collect. It changes nothing on screen.
+//! player ticked off by hand, in [`FILE`]. It changes nothing on screen.
 //!
 //! A [`StarWatch`] works out which champion a buy starred up from the shop read and the
 //! live match's units. This writes a line of JSON for each thing it takes to judge that:

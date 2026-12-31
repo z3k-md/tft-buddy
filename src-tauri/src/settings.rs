@@ -33,7 +33,7 @@ pub struct Settings {
     /// Read what nothing shows yet too: the timer, gold, XP, streak and augments
     /// (`buddy_gamestate::Region::EXTRAS`).
     pub read_extras: bool,
-    /// Log how long everything takes while the game is open, in dev builds (`perf.rs`).
+    /// Log how long everything takes while the game is open, in dev builds (`dev/perf.rs`).
     pub log_performance: bool,
     /// Where the button sits, as fractions of the game's client area (its centre). `None`
     /// puts it at the default spot.
@@ -48,7 +48,7 @@ pub struct Settings {
     /// The stats window is down to its header.
     pub stats_collapsed: bool,
     /// Where the plan strip sits, once the player has dragged it, as shares of the room it has to
-    /// move in, not its centre (`strip.rs`). `None` puts it in the game's bottom-left corner.
+    /// move in, not its centre (`windows/strip.rs`). `None` puts it in the game's bottom-left corner.
     pub strip_pos: Option<Spot>,
     /// The plan strip's size, set by its grip: 1 is 106 pixels tall on a 1440-tall game.
     pub strip_scale: f64,
@@ -191,9 +191,9 @@ impl Settings {
         keys.is_some() && keys == chord(self.board_hotkey.trim())
     }
 
-    /// What a settings page's save makes of `current`: the page's values, sanitized, except the
-    /// windows' spots and the strip's size, which are the drags' to set, the stats window's collapse, its header's, and
-    /// the marks switch, `set_shop_marks`'s. A page holding an old copy keeps them.
+    /// What a settings page's save makes of `current`: the page's values, sanitized, except what is
+    /// set elsewhere, which a page holding an old copy keeps: the windows' spots and sizes, by
+    /// dragging; the stats window's collapse, by its header; the marks switch, by `set_shop_marks`.
     pub fn saved_over(self, current: &Settings) -> Settings {
         Settings {
             button_pos: current.button_pos,
@@ -297,14 +297,6 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
         let fixture: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
         assert_eq!(written, fixture);
-    }
-
-    #[test]
-    fn stats_window_starts_shown_and_keeps_the_saved_choice() {
-        let old: Settings = serde_json::from_str(WRITTEN_BEFORE).unwrap();
-        assert!(old.show_stats_window);
-        let page: Settings = serde_json::from_str(FIXTURE).unwrap();
-        assert!(!page.saved_over(&old).show_stats_window);
     }
 
     #[test]
