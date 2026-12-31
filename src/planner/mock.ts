@@ -14,7 +14,7 @@ import statsFinishes from '../../crates/link/tests/fixtures/stats_finishes.json'
 import { fits, hexKey, occupancy, onBoard } from './board';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
-import { closeTab, lightTab, nextTo, settleTabs } from './mockTabs';
+import { closeTab, lightOnly, lightTab, nextTo, settleTabs } from './mockTabs';
 import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
@@ -433,6 +433,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       }
       case 'light':
         tabs = lightTab(tabs, find(edit.plan_id).id, edit.on, activeId);
+        return null;
+      case 'light_only':
+        tabs = lightOnly(tabs, find(edit.plan_id).id);
         return null;
       case 'import': {
         const { units, report } = importCode(edit.code);

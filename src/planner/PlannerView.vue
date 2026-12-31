@@ -26,6 +26,7 @@
   import { usePlanner } from './usePlanner';
   import { preloadImages, useIcons } from '../art';
   import { useSubscriptions } from '../lifecycle';
+  import type { MarksSwitch } from '../marks';
 
   const props = defineProps<{
     bridge: PlannerBridge;
@@ -33,6 +34,8 @@
     stats: Stats;
     /** Something is open over the planner (Settings): its keys are left alone. */
     paused?: boolean;
+    /** The highlights switch: off trumps every board's flag. */
+    highlights: MarksSwitch;
     /** Why the shop marks can't work. */
     marksNotice?: string | null;
   }>();
@@ -46,11 +49,13 @@
   const { note, toast } = useToast();
   const planner = usePlanner(props.bridge, (e) => toast(e.message, 'error'));
   const { index, state, loadError, text, collab, done, board, held } = planner;
-  const actions = usePlanActions(planner, toast);
+  const actions = usePlanActions(planner, toast, props.highlights);
   const plan = computed(() =>
     index.value && state.value ? viewPlan(index.value, state.value, text.value, held.value) : null
   );
-  const boards = computed(() => (state.value ? openBoards(state.value) : []));
+  const boards = computed(() =>
+    state.value ? openBoards(state.value, props.highlights.on.value) : []
+  );
   const { pack } = props.stats;
   provide(
     AVERAGE,

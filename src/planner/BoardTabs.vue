@@ -2,15 +2,16 @@
   // The boards open in tabs, each with its flag, its name and its ×. A right-click on any of them, or
   // the ▾ on the one that's up, opens what's done with that board as a whole (BoardMenu.vue). The
   // flag keeps the board's colour and is filled while the shop marks the board; a click lights it or
-  // puts it out. A tab is as wide as its name needs; when they don't all fit they narrow to a least
-  // width, then scroll. A comp tried on the
-  // board has a tab of its own meanwhile.
+  // puts it out, whichever board is up. A tab is as wide as its name needs; when they don't all fit
+  // they narrow to a least width, then scroll. A comp tried on the board has a tab of its own
+  // meanwhile.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
   import Glyph from './Glyph.vue';
   import NameField from './NameField.vue';
   import { renamed } from './plans';
+  import { tips } from './tips';
   import { MAX_TABS } from './types';
   import type { PlanActions } from './usePlanActions';
   import { clientRect, cssZoom } from './zoom';
@@ -30,9 +31,10 @@
   }>();
   /** The board being named. */
   const naming = defineModel<string | null>('naming', { required: true });
-  const { edit, loadPlan, newPlan } = props.actions;
+  const { edit, flipFlag, loadPlan, newPlan } = props.actions;
 
   const full = computed(() => props.boards.length >= MAX_TABS);
+  const FLAG_TIP = { kind: 'label', text: 'Toggle tracking of this comp' } as const;
   const up = (b: OpenBoard) => b.active && props.trying === null;
 
   function open({ plan_id }: OpenBoard) {
@@ -72,12 +74,6 @@
 
   const sureTitle = (b: OpenBoard) =>
     b.empty ? 'Cleared: click again to delete' : 'Not saved: click again to close';
-
-  const lit = computed(() => props.boards.filter((b) => b.lit).length);
-  function flagTitle(b: OpenBoard) {
-    if (!b.lit) return 'Highlight in the shop too';
-    return lit.value > 1 ? 'Stop highlighting in the shop' : 'Highlighted in the shop';
-  }
 
   // ---- The menu -------------------------------------------------------------------------------
 
@@ -157,9 +153,10 @@
           class="flag"
           :class="{ lit: b.lit }"
           :aria-pressed="b.lit"
-          :title="flagTitle(b)"
-          :aria-label="`Highlight ${b.name} in the shop`"
-          @click="edit({ kind: 'light', plan_id: b.plan_id, on: !b.lit })"
+          :aria-label="`Track ${b.name}`"
+          @pointerenter="tips.enter(FLAG_TIP, $event.currentTarget as Element)"
+          @pointerleave="tips.leave()"
+          @click="flipFlag(b.plan_id)"
         >
           <!-- As the shop's: a pennant. -->
           <svg viewBox="0 0 12 16" aria-hidden="true"><path d="M1 1h10v13.4l-5-3.6-5 3.6z" /></svg>

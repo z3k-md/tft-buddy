@@ -8,6 +8,7 @@
   // name, role, traits, for a champion the game unlocks the level and condition, and on the board
   // and in the roster the finished items it does best with (its first build in the stats pack).
   // Without the game text (none bundled for the set) both still show names, traits and tiers.
+  // A control's is a line under it, saying what it does.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import Art from './Art.vue';
   import type { PlannerBridge } from './bridge';
@@ -18,7 +19,7 @@
   import type { TraitTally } from './tally';
   import TipText from './TipText.vue';
   import type { CatalogUnit } from './types';
-  import { placeTip, tips } from './tips';
+  import { placeLabel, placeTip, tips } from './tips';
   import { useIcons } from '../art';
   import { clientRect, cssZoom } from './zoom';
 
@@ -116,6 +117,11 @@
     };
   });
 
+  const label = computed(() => {
+    const target = open.value?.target;
+    return target?.kind === 'label' ? target.text : null;
+  });
+
   /** The preferred items of the champion whose tooltip is open; empty until Rust answers,
    * and without stats. */
   const preferred = shallowRef<{ name: string; src: string | null }[]>([]);
@@ -147,12 +153,13 @@
       left: (o.rect.left - r.left) / zoom,
       right: (o.rect.right - r.left) / zoom,
       top: (o.rect.top - r.top) / zoom,
+      bottom: (o.rect.bottom - r.top) / zoom,
     };
-    pos.value = placeTip(
-      anchor,
-      { w: el.offsetWidth, h: el.offsetHeight },
-      { w: root.clientWidth, h: root.clientHeight }
-    );
+    const room = { w: root.clientWidth, h: root.clientHeight };
+    pos.value =
+      o.target.kind === 'label'
+        ? placeLabel(anchor, el.offsetWidth, room)
+        : placeTip(anchor, { w: el.offsetWidth, h: el.offsetHeight }, room);
   }
   watch(open, () => {
     void loadPreferred();
@@ -186,10 +193,10 @@
 
 <template>
   <div
-    v-if="traitTip || unitTip"
+    v-if="traitTip || unitTip || label"
     ref="box"
     class="tip"
-    :class="{ wide: !!traitTip }"
+    :class="{ wide: !!traitTip, says: !!label }"
     role="tooltip"
     :style="pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { visibility: 'hidden' }"
     @pointerenter="tips.hold()"
@@ -320,6 +327,8 @@
         </div>
       </template>
     </template>
+
+    <template v-else>{{ label }}</template>
   </div>
 </template>
 
@@ -341,6 +350,15 @@
 
   .tip.wide {
     width: 310px;
+  }
+
+  /* The pointer goes through it to what it covers. */
+  .tip.says {
+    width: max-content;
+    padding: 5px 10px 6px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
   }
 
   .head {

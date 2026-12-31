@@ -256,6 +256,17 @@
     }
   },
   {
+    "name": "light_only",
+    "note": "Lights one board and puts out the rest",
+    "value": {
+      "expected_revision": 12,
+      "edit": {
+        "kind": "light_only",
+        "plan_id": "pl_0002"
+      }
+    }
+  },
+  {
     "name": "duplicate",
     "note": "A copy to try things on",
     "value": {

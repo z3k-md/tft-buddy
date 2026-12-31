@@ -44,8 +44,9 @@ pub fn set_settings(
     Ok(settings)
 }
 
-/// Turns the shop marks on or off (the floating button's right-click, the switch in the panel's
-/// header, Settings), saves it, and tells every window at once. Returns the setting as saved.
+/// Turns the highlights on or off (the floating button's right-click, the switch and the flags in
+/// the panel), saves it, and tells every window at once. Off trumps the boards' flags, which keep
+/// what they were; on with none lit lights the board that's up. Returns the setting as saved.
 #[tauri::command(rename_all = "snake_case")]
 pub fn set_shop_marks(
     app: AppHandle,
@@ -54,8 +55,13 @@ pub fn set_shop_marks(
 ) -> CommandResult<bool> {
     save_settings(&shared, |s| s.shop_marks = on)?;
     log::info!("shop marks {}", if on { "on" } else { "off" });
-    if !on && let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
-        planner.clear_marks();
+    if let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
+        if on {
+            planner.light_active_if_none();
+        } else {
+            planner.clear_marks();
+            planner.hide_strip();
+        }
     }
     send_status(&app, &shared);
     Ok(on)

@@ -41,27 +41,49 @@ fn light(id: &str, on: bool) -> PlanEdit {
 }
 
 #[test]
-fn one_light_follows_the_board_and_two_stay() {
+fn a_board_opens_lit_while_there_is_room_and_only_the_player_changes_it() {
     let dir = TempDir::new("tabs-lit");
     let mut s = open(&dir);
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
     let b = comp(&mut s, "B", &["DA_Lux19"]);
     let c = comp(&mut s, "C", &["DA_Ashe19"]);
-    assert_eq!(tabs(&s.state()), ["A", "B", "C*"]);
-    assert_eq!(tabs(&ok(&mut s, load(&a))), ["A*", "B", "C"]);
-    // The only light can't go out.
-    assert_eq!(tabs(&ok(&mut s, light(&a, false))), ["A*", "B", "C"]);
+    assert_eq!(tabs(&s.state()), ["A*", "B*", "C"]);
 
-    assert_eq!(tabs(&ok(&mut s, light(&b, true))), ["A*", "B*", "C"]);
+    // The one that's up goes out as any other does, and none has to be lit.
+    ok(&mut s, load(&a));
+    assert_eq!(tabs(&ok(&mut s, light(&a, false))), ["A", "B*", "C"]);
+    assert_eq!(tabs(&ok(&mut s, light(&b, false))), ["A", "B", "C"]);
+    assert_eq!(tabs(&ok(&mut s, load(&b))), ["A", "B", "C"]);
+    assert!(s.lit().is_empty());
+
+    ok(&mut s, light(&a, true));
+    ok(&mut s, light(&b, true));
     assert_eq!(tabs(&ok(&mut s, load(&c))), ["A*", "B*", "C"]);
     // A third takes the place of one the player isn't on.
     assert_eq!(tabs(&ok(&mut s, light(&c, true))), ["A", "B*", "C*"]);
     assert_eq!(tabs(&ok(&mut s, light(&a, true))), ["A*", "B", "C*"]);
 
-    // One put out, or closed, leaves the other light on the board that's up.
-    assert_eq!(tabs(&ok(&mut s, light(&c, false))), ["A", "B", "C*"]);
-    ok(&mut s, light(&a, true));
-    assert_eq!(tabs(&ok(&mut s, close(&a))), ["B", "C*"]);
+    // One put out, or closed, leaves the others as they are.
+    assert_eq!(tabs(&ok(&mut s, light(&c, false))), ["A*", "B", "C"]);
+    assert_eq!(tabs(&ok(&mut s, close(&a))), ["B", "C"]);
+}
+
+#[test]
+fn one_board_is_lit_alone() {
+    let dir = TempDir::new("tabs-lit-only");
+    let mut s = open(&dir);
+    let a = comp(&mut s, "A", &["DA_Jinx19"]);
+    let b = comp(&mut s, "B", &["DA_Lux19"]);
+    let only = |id: &str| PlanEdit::LightOnly { plan_id: id.into() };
+    assert_eq!(tabs(&ok(&mut s, only(&a))), ["A*", "B"]);
+    assert_eq!(refused(&mut s, only("pl_gone")), EditErrorCode::UnknownPlan);
+
+    // The one that's up, when there's none to show.
+    assert!(!s.light_active_if_none());
+    ok(&mut s, light(&a, false));
+    assert!(s.light_active_if_none());
+    assert_eq!(tabs(&s.state()), ["A", "B*"]);
+    assert_eq!(s.active().id, b);
 }
 
 #[test]
@@ -82,7 +104,7 @@ fn closing_a_tab_keeps_a_saved_board_and_throws_away_another() {
     let st = ok(&mut s, close(&b));
     assert_eq!(
         (tabs(&st), st.saved.len()),
-        (vec!["A".into(), "C*".into()], 3)
+        (vec!["A*".into(), "C".into()], 3)
     );
     let st = ok(&mut s, close(&c));
     assert_eq!((tabs(&st), st.saved.len()), (vec!["A*".into()], 2));
@@ -93,7 +115,7 @@ fn closing_a_tab_keeps_a_saved_board_and_throws_away_another() {
 
     // Opened again, a saved one is last.
     ok(&mut s, add("DA_Jinx19"));
-    assert_eq!(tabs(&ok(&mut s, load(&b))), ["New board", "B*"]);
+    assert_eq!(tabs(&ok(&mut s, load(&b))), ["New board*", "B*"]);
     assert_eq!(refused(&mut s, close(&a)), EditErrorCode::UnknownPlan);
 }
 
@@ -109,14 +131,14 @@ fn a_duplicate_is_a_board_of_its_own() {
         (&first.units, &first.bonus_traits)
     );
     let st = ok(&mut s, add("DA_Lux19"));
-    assert_eq!(tabs(&st), ["A", "A copy*"]);
+    assert_eq!(tabs(&st), ["A*", "A copy*"]);
     assert_eq!(s.plans()[0], first);
     assert_eq!(ok(&mut s, duplicate(&copy.id)).active.name, "A copy");
 
     // One that isn't up is copied as well, and the copy is up.
     let again = ok(&mut s, duplicate(&first.id)).active;
     assert_eq!(again.units, first.units);
-    assert_eq!(tabs(&s.state()), ["A", "A copy", "A copy", "A copy*"]);
+    assert_eq!(tabs(&s.state()), ["A*", "A copy*", "A copy", "A copy"]);
     assert_eq!(
         refused(&mut s, duplicate("pl_gone")),
         EditErrorCode::UnknownPlan
@@ -323,6 +345,7 @@ fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
         marks.into_iter().next().map(|m| m.flags)
     };
     // One board lit: marked, with no flags to tell apart.
+    ok(&mut s, light(&a, false));
     assert_eq!(shop(&s, &["DA_Jinx19"]), None);
     assert_eq!(shop(&s, &["DA_Lux19"]), Some(vec![]));
 

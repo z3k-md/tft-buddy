@@ -1,6 +1,7 @@
 // `bun test`. What the planner's actions do to the plans, and what each tells the player.
 import { describe, expect, test } from 'bun:test';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import { createMarksSwitch } from '../marks';
 import { mountSetup, pending, settled } from '../testing';
 import type { PlannerBridge } from './bridge';
 import { createMockBridge } from './mock';
@@ -17,13 +18,14 @@ const LUX = 'DA_Lux19';
 async function setup(change: Partial<PlannerBridge> = {}) {
   const bridge = { ...createMockBridge({ catalog }), ...change };
   const said: [string, ToastKind][] = [];
+  const highlights = createMarksSwitch(async (on) => on);
   const { planner, actions } = mountSetup(() => {
     const planner = usePlanner(bridge, (e) => said.push([e.code, 'error']));
-    return { planner, actions: usePlanActions(planner, (...note) => said.push(note)) };
+    return { planner, actions: usePlanActions(planner, (...note) => said.push(note), highlights) };
   }).result;
   await settled();
   const ids = () => planner.state.value!.active.units.map((u) => u.unit_id);
-  return { planner, actions, said, ids, bridge };
+  return { planner, actions, said, ids, bridge, highlights };
 }
 
 describe('usePlanActions', () => {
@@ -189,13 +191,39 @@ describe('usePlanActions', () => {
     ).toEqual([from, active.id].sort());
   });
 
-  test('a board held from an empty one is marked alone', async () => {
+  test('a flag goes out and up whichever board is up', async () => {
+    const { planner, actions } = await setup();
+    const lit = () => planner.state.value!.tabs.filter((t) => t.lit).map((t) => t.plan_id);
+    const up = planner.state.value!.active.id;
+    expect(lit()).toEqual([up]);
+    await actions.flipFlag(up);
+    expect(lit()).toEqual([]);
+    await actions.flipFlag(up);
+    expect(lit()).toEqual([up]);
+  });
+
+  test('while the highlights are off, a flag turns them on for its board alone', async () => {
+    const { planner, actions, highlights } = await setup();
+    const first = planner.state.value!.active.id;
+    await actions.addComp({ name: 'Other' }, { unit_ids: [JINX, LUX], bonus_traits: [] });
+    await highlights.set(false);
+    await actions.flipFlag(first);
+    expect(highlights.on.value).toBe(true);
+    const { tabs } = planner.state.value!;
+    expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([first]);
+  });
+
+  test('a board held from an empty one is marked, whatever was before', async () => {
     const { planner, actions, said } = await setup();
+    const first = planner.state.value!.active.id;
+    await actions.addComp({ name: 'Other' }, { unit_ids: [JINX], bonus_traits: [] });
+    const other = planner.state.value!.active.id;
     await actions.newPlan();
     expect(await actions.holdRoute('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] })).toBe(true);
     const { active, tabs } = planner.state.value!;
     expect(active.name).toBe('Sona');
-    expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([active.id]);
-    expect(said).toEqual([['Added Sona', 'ok']]);
+    expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([other, active.id]);
+    expect(tabs[0]).toMatchObject({ plan_id: first, lit: false });
+    expect(said.at(-1)).toEqual(['Added Sona', 'ok']);
   });
 });

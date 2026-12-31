@@ -271,7 +271,7 @@ export const MAX_TABS = FLAG_COLORS.length;
 export interface Tab {
   plan_id: string;
   color: FlagColor;
-  /** The shop marks its champions: the active plan alone, or two the player lit. */
+  /** Its flag is up: the shop marks its champions while the highlights are on. At most two are. */
   lit: boolean;
 }
 
@@ -326,6 +326,8 @@ export type PlanEdit =
   /** Closes a tab: a saved plan with champions stays in the list, any other is gone. */
   | { kind: 'close'; plan_id: string }
   | { kind: 'light'; plan_id: string; on: boolean }
+  /** Lights this board and puts out every other. */
+  | { kind: 'light_only'; plan_id: string }
   /** `code`: the pasted text; the team code may sit anywhere in it. */
   | { kind: 'import'; code: string; name: string | null }
   /** A comp from the stats pack as a new plan, with its emblems' traits. Rust places the units;

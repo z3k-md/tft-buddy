@@ -39,6 +39,7 @@ const KINDS: Record<PlanEdit['kind'], true> = {
   delete: true,
   close: true,
   light: true,
+  light_only: true,
   import: true,
   add_comp: true,
 };
@@ -62,6 +63,7 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   (s) => ({ kind: 'load', plan_id: s.saved[0].id }),
   (s) => ({ kind: 'duplicate', plan_id: s.active.id }),
   (s) => ({ kind: 'light', plan_id: s.saved[0].id, on: true }),
+  (s) => ({ kind: 'light_only', plan_id: s.saved[0].id }),
   (s) => ({ kind: 'close', plan_id: s.active.id }),
   (s) => ({ kind: 'rename', plan_id: s.saved[1].id, name: 'Renamed' }),
   (s) => ({ kind: 'delete', plan_id: s.saved[1].id }),
@@ -162,7 +164,10 @@ test('tabs are lit and closed, as in Rust, and each keeps its colour', async () 
   const a = (await comp('A')).active.id;
   const b2 = (await comp('B')).active.id;
   const c = (await comp('C')).active.id;
-  expect(tabs(await edit({ kind: 'load', plan_id: a }))).toEqual(['A*', 'B', 'C']);
+  expect(tabs(await edit({ kind: 'load', plan_id: a }))).toEqual(['A*', 'B*', 'C']);
+  expect(tabs(await edit({ kind: 'light_only', plan_id: b2 }))).toEqual(['A', 'B*', 'C']);
+  expect(tabs(await edit({ kind: 'light', plan_id: b2, on: false }))).toEqual(['A', 'B', 'C']);
+  await edit({ kind: 'light', plan_id: a, on: true });
   expect(tabs(await edit({ kind: 'light', plan_id: b2, on: true }))).toEqual(['A*', 'B*', 'C']);
   await edit({ kind: 'load', plan_id: c });
   expect(tabs(await edit({ kind: 'light', plan_id: c, on: true }))).toEqual(['A', 'B*', 'C*']);

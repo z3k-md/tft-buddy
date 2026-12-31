@@ -160,6 +160,18 @@ impl Planner {
         Ok(outcome)
     }
 
+    /// Lights the plan that's up when none is, so turning the highlights on shows some.
+    pub fn light_active_if_none(&self) {
+        let (state, pending) = {
+            let mut store = lock(&self.store);
+            if !store.light_active_if_none() {
+                return;
+            }
+            (store.state(), store.pending_write())
+        };
+        self.publish(state, pending);
+    }
+
     /// The game process the follow thread sees (`None`: no game window). A new one starts a new
     /// match at once, whether or not the shop is being read, so nothing the player set last game
     /// carries over and nothing set early in this one is forgotten at its first read.

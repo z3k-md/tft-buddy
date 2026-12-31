@@ -155,6 +155,7 @@ const planEdit = tagged({
   delete: { plan_id: str },
   close: { plan_id: str },
   light: { plan_id: str, on: bool },
+  light_only: { plan_id: str },
   import: { code: str, name: nullable(str) },
   add_comp: { name: nullable(str), unit_ids: array(str), bonus_traits: array(str) },
 });

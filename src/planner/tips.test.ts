@@ -1,6 +1,6 @@
 // `bun test`. Where a tooltip goes.
 import { expect, test } from 'bun:test';
-import { placeTip } from './tips';
+import { placeLabel, placeTip } from './tips';
 
 const room = { w: 1000, h: 700 };
 const tip = { w: 200, h: 300 };
@@ -19,4 +19,11 @@ test('it stays inside the planner', () => {
   expect(at(100, 690).top).toBe(392);
   // No room on either side, or in height: its start shows.
   expect(at(400, 300, { w: 990, h: 900 })).toEqual({ left: 8, top: 8 });
+});
+
+test("a control's label is centred under it, inside the planner", () => {
+  const under = (left: number) => placeLabel({ left, right: left + 24, bottom: 40 }, 160, room);
+  expect(under(300)).toEqual({ left: 232, top: 40 });
+  expect(under(10).left).toBe(8);
+  expect(under(970).left).toBe(832);
 });

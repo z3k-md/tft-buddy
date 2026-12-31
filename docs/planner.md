@@ -99,7 +99,8 @@ Sona unlocks at level 10 once Collab has inspired its champions 20 times, so Col
 
 ## Highlights
 
-- They follow the plan that's up. Light the flag on a second tab, and both plans are highlighted, whichever is up, until one flag is put out. A third takes the place of one that isn't up.
+- A tab's flag says whether its plan is highlighted, whichever tab is up. Click it to change it. At most two are lit: a third takes the place of one that isn't up. None may be.
+- A new tab's flag starts lit, unless two are already.
 - Each tab's flag has a colour of its own, which it keeps until it closes: green, blue, red, purple and orange, the first one free. It's filled while the plan is highlighted.
 - With two, a card's frame and 2★ box have the colour of the plan that wants it. One both want is framed half in each. The plan strip has a row for each, in its colour, with how many of its champions you have.
 - A card is framed when its name reads exactly as a champion in the plan, duplicates included, on the first reading that says so.
@@ -108,7 +109,8 @@ Sona unlocks at level 10 once Collab has inspired its champions 20 times, so Col
 - An "Akali" card's 2★ box has a `?` when only one of the two Akalis is planned.
 - The 2★ box stops a champion's highlights until the next match. Its tick on the board brings them back.
 - A click on a box within 250 ms of its card changing is ignored, so a reroll under the cursor ticks nothing.
-- Right-click the hex, or use Highlights in the planner, to turn them all off.
+- Right-click the hex, or use Highlights in the planner, to turn them all off, the plan strip too. Turned on again, the flags are as they were; if none was lit, the plan that's up is.
+- While they're off, a click on a flag turns them on for that plan alone.
 
 ## Collab
 

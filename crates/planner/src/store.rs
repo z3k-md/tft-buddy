@@ -325,10 +325,9 @@ impl PlanStore {
         &self.plans[self.active]
     }
 
-    /// The plans the shop marks, in tab order, each with its flag's colour: the active one, or the
-    /// two the player lit.
+    /// The plans the shop marks, in tab order, each with its flag's colour: none to two.
     pub fn lit(&self) -> Vec<(&Plan, FlagColor)> {
-        let lit = self.tabs.list().iter().filter(|t| t.lit);
+        let lit = self.tabs.lit();
         lit.filter_map(|t| Some((self.plans.iter().find(|p| p.id == t.plan_id)?, t.color)))
             .collect()
     }
@@ -387,6 +386,17 @@ impl PlanStore {
         self.keep(|p| p.saved && !p.units.is_empty());
         self.tabs = Tabs::default();
         self.undo.clear();
+        self.changed();
+        true
+    }
+
+    /// Lights the active plan when none is lit, so the highlights have something to show. Counts as
+    /// an edit; returns whether anything changed.
+    pub fn light_active_if_none(&mut self) -> bool {
+        if self.tabs.lit().next().is_some() {
+            return false;
+        }
+        self.tabs.light_only(&self.plans[self.active].id);
         self.changed();
         true
     }
@@ -640,6 +650,11 @@ impl PlanStore {
                 self.find(&plan_id)?;
                 let active = &self.plans[self.active].id;
                 self.tabs.light(&plan_id, on, active);
+                Ok(None)
+            }
+            PlanEdit::LightOnly { plan_id } => {
+                self.find(&plan_id)?;
+                self.tabs.light_only(&plan_id);
                 Ok(None)
             }
             PlanEdit::Import { code, name } => {

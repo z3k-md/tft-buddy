@@ -2,6 +2,7 @@
 // say whether they did.
 import { ref } from 'vue';
 import { errorText } from '../errors';
+import type { MarksSwitch } from '../marks';
 import type { CompBoard } from './comp';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
@@ -14,7 +15,7 @@ const SLOW_MS = 150;
 
 export type PlanActions = ReturnType<typeof usePlanActions>;
 
-export function usePlanActions(planner: Planner, toast: Toast) {
+export function usePlanActions(planner: Planner, toast: Toast, highlights: MarksSwitch) {
   const { index, state, send: edit } = planner;
 
   /** A champion, at a hex or where its role stands. */
@@ -95,6 +96,19 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     return true;
   }
 
+  /** A click on a board's flag. While the highlights are off it turns them on, for that board alone. */
+  async function flipFlag(plan_id: string) {
+    if (!highlights.on.value) {
+      if (await edit({ kind: 'light_only', plan_id }))
+        await highlights.set(true).catch((e) => toast(errorText(e), 'error'));
+      return;
+    }
+    await edit((s) => {
+      const tab = s.tabs.find((t) => t.plan_id === plan_id);
+      return tab ? { kind: 'light', plan_id, on: !tab.lit } : null;
+    });
+  }
+
   /** A way to an unlock as a board of its own. The shop marks it and the board it's from. */
   async function holdRoute(name: string, board: CompBoard): Promise<boolean> {
     const from = state.value?.active.id;
@@ -102,10 +116,10 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     const to = state.value?.active.id;
     // One with no champions has nothing to mark, and may have gone as it was left.
     const marks = state.value?.saved.some((p) => p.id === from && p.unit_ids.length);
-    if (!from || !to || from === to || !marks) return true;
+    if (!from || !to || from === to) return true;
     // The first one lit is the one that's up, so lighting the other can't put it out.
     await edit({ kind: 'light', plan_id: to, on: true });
-    await edit({ kind: 'light', plan_id: from, on: true });
+    if (marks) await edit({ kind: 'light', plan_id: from, on: true });
     return true;
   }
 
@@ -166,6 +180,7 @@ export function usePlanActions(planner: Planner, toast: Toast) {
     loadPlan,
     newPlan,
     addComp,
+    flipFlag,
     holdRoute,
     importCode,
     saveAs,

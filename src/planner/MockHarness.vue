@@ -17,6 +17,7 @@
   import ShopMarksView from '../overlay/ShopMarks.vue';
   import type { PlannerBridge } from './bridge';
   import { byCostThenName, CatalogIndex, costVar } from './catalog';
+  import { createMarksSwitch } from '../marks';
   import { createMockBridge } from './mock';
   import { catalogFromSetpack, type SetPackJson } from './setpack';
   import { useStats } from './stats';
@@ -41,6 +42,8 @@
     },
   };
   const stats = useStats(bridge);
+  const highlights = createMarksSwitch(async (on) => on);
+  const highlighting = highlights.on;
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyH') {
       e.preventDefault();
@@ -147,6 +150,11 @@
         <button :class="{ on: view === 'panel' }" @click="view = 'panel'">Panel 1240×800</button>
         <button :class="{ on: view === 'marks' }" @click="view = 'marks'">Shop marks</button>
       </div>
+      <div v-if="view === 'panel'" class="seg">
+        <button :class="{ on: highlighting }" @click="highlights.set(!highlighting)">
+          Highlights
+        </button>
+      </div>
       <span v-if="view === 'panel'" class="muted"
         >Esc closes · <kbd>Ctrl+H</kbd> reopens · paste a team code to import</span
       >
@@ -157,7 +165,7 @@
         <div v-for="n in 5" :key="n" class="fake-card" aria-hidden="true" />
       </div>
       <div v-if="panelOpen" class="frame" :style="panelFit">
-        <PlannerView :bridge="bridge" :stats="stats" />
+        <PlannerView :bridge="bridge" :stats="stats" :highlights="highlights" />
       </div>
       <div v-else class="closed">Panel closed · <kbd>Ctrl+H</kbd></div>
     </div>

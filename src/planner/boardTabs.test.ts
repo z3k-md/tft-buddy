@@ -28,21 +28,25 @@ const state: PlanState = {
 };
 
 test('the open boards come in tab order, and an unsaved one with champions is lost', () => {
-  expect(openBoards(state).map((b) => [b.name, b.active, b.lit, b.loses])).toEqual([
+  expect(openBoards(state, true).map((b) => [b.name, b.active, b.lit, b.loses])).toEqual([
     ['B', false, true, true],
     ['A', false, false, false],
     ['C', true, true, false],
   ]);
 });
 
+test('no flag is up while the highlights are off', () => {
+  expect(openBoards(state, false).map((b) => b.lit)).toEqual([false, false, false]);
+});
+
 test('a saved one that was cleared is lost too', () => {
   const saved = state.saved.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
-  expect(openBoards({ ...state, saved }).map((b) => b.loses)).toEqual([true, true, false]);
+  expect(openBoards({ ...state, saved }, true).map((b) => b.loses)).toEqual([true, true, false]);
 });
 
 test('each has its own team code, and says when it has no champions', () => {
   expect(
-    openBoards(state).map((b) => [b.name, b.empty, b.code.kind === 'ok' && b.code.code])
+    openBoards(state, true).map((b) => [b.name, b.empty, b.code.kind === 'ok' && b.code.code])
   ).toEqual([
     ['B', false, 'B'],
     ['A', false, 'A'],

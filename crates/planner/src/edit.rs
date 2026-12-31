@@ -80,6 +80,8 @@ pub enum PlanEdit {
     Close { plan_id: String },
     /// Has the shop mark an open plan, or stop ([`crate::tabs`]).
     Light { plan_id: String, on: bool },
+    /// Has the shop mark this open plan and no other.
+    LightOnly { plan_id: String },
     /// Makes a new plan from a team code (docs/team-codes.md), at the end of the list, and makes it
     /// active: the code's known units in slot order, each once, auto-placed. `code` is the pasted
     /// text, in which Rust finds the code ("Team code: 02…TFTSet19" works). Without a name, it's

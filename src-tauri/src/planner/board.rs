@@ -192,7 +192,7 @@ impl Planner {
         })
     }
 
-    pub(super) fn hide_strip(&self) {
+    pub fn hide_strip(&self) {
         self.send_strip(&mut lock(&self.strip), PlanStrip::default(), now_ms());
     }
 

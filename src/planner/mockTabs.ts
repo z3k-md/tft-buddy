@@ -26,11 +26,17 @@ export function lightTab(tabs: readonly Tab[], id: string, on: boolean, activeId
   );
 }
 
+export const lightOnly = (tabs: readonly Tab[], id: string): Tab[] =>
+  tabs.map((t) => ({ ...t, lit: t.plan_id === id }));
+
 export function settleTabs(was: readonly Tab[], plans: readonly Plan[], activeId: string): Tab[] {
   const tabs = was.filter((t) => plans.some((p) => p.id === t.plan_id)).map((t) => ({ ...t }));
   for (const p of plans)
     if ((!p.saved || p.id === activeId) && !tabs.some((t) => t.plan_id === p.id))
-      tabs.push({ plan_id: p.id, color: freeColor(tabs), lit: false });
-  if (lit(tabs).length !== MAX_LIT) for (const t of tabs) t.lit = t.plan_id === activeId;
+      tabs.push({
+        plan_id: p.id,
+        color: freeColor(tabs),
+        lit: p.id === activeId && lit(tabs).length < MAX_LIT,
+      });
   return tabs;
 }

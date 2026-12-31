@@ -112,6 +112,7 @@
       :bridge="bridge"
       :stats="stats"
       :paused="settingsOpen || welcome"
+      :highlights="shopMarks"
       :marks-notice="status?.notice"
       @drag="dragPanel"
       @reset-spot="resetSpot"

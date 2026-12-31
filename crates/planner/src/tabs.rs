@@ -3,9 +3,9 @@
 //! A plan the player hasn't saved is always in a tab: closing that tab is throwing it away. A saved
 //! one is there from when it's opened until it's closed. The active plan always has a tab.
 //!
-//! One or two tabs are lit: the shop marks the champions of a lit board. While one is lit, it's the
-//! active plan's, whichever that is. Once the player lights a second, both stay lit as they move
-//! from tab to tab, until they put one out or close it.
+//! Up to two tabs are lit: the shop marks the champions of a lit board. The board that's up starts lit
+//! when it gets its tab, unless two are lit already. From then on only the player lights a tab or
+//! puts it out, whichever is up, and none may be lit.
 
 use serde::{Deserialize, Serialize};
 
@@ -56,7 +56,14 @@ pub(crate) struct Tabs(Vec<Tab>);
 
 impl Tabs {
     pub fn new(tabs: Vec<Tab>) -> Tabs {
-        Tabs(tabs)
+        // A damaged file may light more than the shop has colours for.
+        let mut lit = 0;
+        let tabs = tabs.into_iter().map(|mut tab| {
+            lit += usize::from(tab.lit);
+            tab.lit &= lit <= MAX_LIT;
+            tab
+        });
+        Tabs(tabs.collect())
     }
 
     pub fn list(&self) -> &[Tab] {
@@ -92,27 +99,30 @@ impl Tabs {
         self.0[i].lit = on;
     }
 
+    /// Lights this tab and puts out every other.
+    pub fn light_only(&mut self, plan_id: &str) {
+        for tab in &mut self.0 {
+            tab.lit = tab.plan_id == plan_id;
+        }
+    }
+
     /// Brings the tabs in step with the plans.
     pub fn settle(&mut self, plans: &[Plan], active: &str) {
         self.0.retain(|t| plans.iter().any(|p| p.id == t.plan_id));
         for plan in plans {
             if (!plan.saved || plan.id == active) && self.position(&plan.id).is_none() {
                 let color = self.free_color();
+                let lit = plan.id == active && self.lit().count() < MAX_LIT;
                 self.0.push(Tab {
                     plan_id: plan.id.clone(),
                     color,
-                    lit: false,
+                    lit,
                 });
-            }
-        }
-        if self.lit().count() != MAX_LIT {
-            for tab in &mut self.0 {
-                tab.lit = tab.plan_id == active;
             }
         }
     }
 
-    fn lit(&self) -> impl Iterator<Item = &Tab> {
+    pub fn lit(&self) -> impl Iterator<Item = &Tab> {
         self.0.iter().filter(|t| t.lit)
     }
 

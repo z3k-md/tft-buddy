@@ -228,9 +228,10 @@ fn every_edit_appears() {
             PlanEdit::Duplicate { .. } => "duplicate",
             PlanEdit::Close { .. } => "close",
             PlanEdit::Light { .. } => "light",
+            PlanEdit::LightOnly { .. } => "light_only",
         })
         .collect();
-    assert_eq!(kinds.len(), 18);
+    assert_eq!(kinds.len(), 19);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 // The planner's hover tooltips, one at a time, as the game shows them: a trait's (its text, tiers
-// and champions) and a champion's (role, traits, unlock, preferred items). Anything that names a trait or a
-// champion calls `tips.enter` on hover and `tips.leave` after; TipLayer.vue draws the open one.
+// and champions) and a champion's (role, traits, unlock, preferred items), and what a small control
+// does, in a line. Anything that names a trait or a champion, and such a control, calls `tips.enter` on hover and `tips.leave` after; TipLayer.vue draws the open one.
 // A tooltip opens after a short rest, moves at once from one anchor to the next, and stays open
 // while the pointer crosses into it, so its champions can be clicked.
 import { shallowRef } from 'vue';
@@ -11,7 +11,9 @@ export type TipTarget =
   | { kind: 'trait'; id: string; emblem?: string }
   /** `build`: with the items it does best with (a champion on the board or in
    * the roster). */
-  | { kind: 'unit'; id: string; build?: boolean };
+  | { kind: 'unit'; id: string; build?: boolean }
+  /** What a control does. It opens under it. */
+  | { kind: 'label'; text: string };
 
 export interface OpenTip {
   target: TipTarget;
@@ -21,6 +23,8 @@ export interface OpenTip {
 
 /** The rest before a tooltip first opens, and the grace before one closes. */
 const SHOW_MS = 300;
+/** A label is a glance, and covers little: it hardly waits. */
+const LABEL_MS = 80;
 const HIDE_MS = 160;
 
 const open = shallowRef<OpenTip | null>(null);
@@ -50,7 +54,7 @@ export const tips = {
     };
     if (open.value && grace) hideTimer = setTimeout(show, HIDE_MS);
     else if (open.value) show();
-    else showTimer = setTimeout(show, SHOW_MS);
+    else showTimer = setTimeout(show, target.kind === 'label' ? LABEL_MS : SHOW_MS);
   },
   /** The pointer left an anchor or the tooltip: close unless it comes back soon. */
   leave() {
@@ -68,6 +72,16 @@ export const tips = {
 };
 
 const GAP = 8;
+
+/** Where a control's label goes: centred under it, and kept inside the planner. */
+export function placeLabel(
+  anchor: { left: number; right: number; bottom: number },
+  w: number,
+  room: { w: number }
+): { left: number; top: number } {
+  const left = (anchor.left + anchor.right - w) / 2;
+  return { left: Math.max(GAP, Math.min(left, room.w - w - GAP)), top: anchor.bottom };
+}
 
 /** Where a tooltip goes: beside its anchor, on its right unless there is no room, and kept inside
  * the planner (`room`). All in the planner's own pixels. */
