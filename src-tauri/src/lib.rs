@@ -124,7 +124,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }));
     let setpacks = SetPacks::load(&cache_dir, SetPack::bundled(), art);
     app.manage(setpacks.clone());
-    setpack::refresh_from(&setpacks, &shared.settings().server);
+    setpacks.refresh_from(&shared.settings().server);
 
     // The planner: its catalog is the pack in use at start (a newer one applies next start).
     let catalog = Arc::new(Catalog::from_setpack(&setpacks.pack()));
