@@ -3,7 +3,7 @@
   // `planner://opened`; the planner focuses its search box then. Settings slide in over it
   // and close on a click anywhere else.
   // The page is laid out for DESIGN_H pixels of height and zoomed to the window, which Rust sizes
-  // as a share of the game's (windows.rs), so it looks the same over any game window.
+  // as a share of the game's (src-tauri/src/windows/panel.rs), so it looks the same over any game window.
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import Glyph from '../ui/Glyph.vue';
   import PlannerView from '../planner/PlannerView.vue';

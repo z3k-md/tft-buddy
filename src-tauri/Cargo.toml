@@ -67,7 +67,7 @@ windows = { workspace = true, features = [
 # The same WebView2 bindings Tauri uses, for dev builds' panel screenshots.
 webview2-com = "0.39"
 
-# The same windows on a Mac: panels that never activate the app (src/native_window/macos.rs).
+# The same windows on a Mac: panels that never activate the app (src/windows/native_window/macos.rs).
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
 objc2 = "0.6"
