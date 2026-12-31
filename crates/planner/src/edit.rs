@@ -1,20 +1,14 @@
-//! Every change the UI can ask of the plans, and why one is refused.
-//!
-//! The UI calls `planner_edit` with a [`PlannerEditArgs`]: the [`PlanEdit`] and the
-//! [`crate::PlanState::revision`] it last rendered. Rust applies the edit and returns an
-//! [`EditOutcome`] with the new state (also broadcast as `planner://state`), or refuses it with
-//! an [`EditError`] and changes nothing. Each edit is atomic: applied whole or not at all.
+//! Every change the UI can ask of the plans, and why one is refused. An edit is applied whole or not
+//! at all.
 //!
 //! # Undo
 //!
-//! The edits that change the active plan's board (`add`, `remove`, `replace`, `place`,
-//! `swap`, `place_summon`, `adjust_bonus`, `fill`, `clear`) and a snapshot of the player's board
-//! ([`crate::PlanStore::snapshot`]) can be undone, newest first, [`crate::UNDO_DEPTH`] deep; undo
-//! restores the units, summons and +1 traits, not the name. Each open plan has a history of its own,
-//! which goes when its tab closes or the match ends ([`crate::PlanStore::start_empty`]). Undo is itself an edit and bumps the revision. An
-//! undoable edit that changes nothing (`clear` on an empty plan, a unit placed on its own hex) is
-//! applied and bumps the revision but leaves no undo step. The history isn't saved: it starts
-//! empty when the app starts.
+//! The edits of the active plan's board (`add`, `remove`, `replace`, `place`, `swap`, `place_summon`,
+//! `adjust_bonus`, `fill`, `clear`) and a snapshot ([`crate::PlanStore::snapshot`]) can be undone,
+//! newest first, [`crate::UNDO_DEPTH`] deep. Undo restores the units, summons and +1 traits, not the
+//! name, and is itself an edit. Each open plan has a history of its own, which goes when its tab
+//! closes, the match ends or the app does. An edit that changes nothing (`clear` on an empty plan) is
+//! applied and bumps the revision, but leaves no undo step.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -29,19 +23,19 @@ pub struct PlannerEditArgs {
     pub edit: PlanEdit,
 }
 
-/// A change to the plans. `index` is a position in the active plan's `units`.
+/// A change to the plans. `index` is a position in the active plan's `units`. A new plan goes at the
+/// end of the list and becomes the active one; it isn't saved until the player names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PlanEdit {
-    /// Adds a unit at the end of the active plan. With a hex, which must be on the board, the unit
-    /// goes there, and a unit already standing on it steps aside to where auto-placement puts it
-    /// (off the board only when the board is full). Refused when the plan already holds
-    /// [`crate::MAX_COPIES`] of the unit. Without a hex, Rust places it: front-liners
-    /// on rows 0 then 1 in [`crate::FRONT_FILL`] order, the rest on rows 3 then 2 in
-    /// [`crate::BACK_FILL`] order, at the first free hex. A full side spills into the
-    /// other side's rows; the unit is off the board only when the board is full. Who counts
-    /// as a front-liner is [`buddy_set::CatalogUnit::front_liner`]: tanks, melee fighters and
-    /// assassins, and melee units of other or unknown roles.
+    /// Adds a unit at the end of the active plan. On a hex a unit already stands on, that one steps
+    /// aside to where auto-placement puts it. Refused when the plan already holds
+    /// [`crate::MAX_COPIES`] of the unit.
+    ///
+    /// Without a hex it's auto-placed: front-liners ([`buddy_set::CatalogUnit::front_liner`]) on rows
+    /// 0 then 1 in [`crate::FRONT_FILL`] order, the rest on rows 3 then 2 in [`crate::BACK_FILL`]
+    /// order, at the first free hex. A full side spills into the other side's rows; the unit is off
+    /// the board only when the board is full.
     Add { unit_id: String, hex: Option<Hex> },
     /// Removes the unit at `index`; later units move up one.
     Remove { index: usize },
@@ -63,16 +57,14 @@ pub enum PlanEdit {
     Fill { unit_ids: Vec<String> },
     /// Removes every unit and +1 trait from the active plan.
     Clear,
-    /// Reverts the newest undoable edit (see the module docs).
+    /// Reverts the newest undoable edit ([`crate::edit`]).
     Undo,
-    /// Makes a new empty plan, at the end of the list, and makes it active. Named, it's saved
-    /// ([`crate::Plan::saved`]); without a name it's "New board", and isn't.
+    /// Makes a new empty plan. Named, it's saved at once; without a name it's "New board".
     New { name: Option<String> },
-    /// Copies a plan's board and +1 traits into a new plan, at the end of the list, and makes the
-    /// copy active: another board to try things on, called "… copy". It isn't saved.
+    /// Copies a plan's board into a new plan, called "… copy", to try things on.
     Duplicate { plan_id: String },
-    /// Saves the active plan as `name`. One that is already saved stays as it is: a copy of it,
-    /// board and +1 traits, goes at the end of the list and becomes active.
+    /// Saves the active plan as `name`. One that is already saved stays as it is, and a new plan with
+    /// its board is saved.
     SaveAs { name: String },
     /// Makes this plan active, in a tab. As with every edit that leaves a plan, the one left goes
     /// from the list if it has no champions and isn't saved.
@@ -89,20 +81,15 @@ pub enum PlanEdit {
     Light { plan_id: String, on: bool },
     /// Has the shop mark this open plan and no other.
     LightOnly { plan_id: String },
-    /// Makes a new plan from a team code (docs/team-codes.md), at the end of the list, and makes it
-    /// active: the code's known units in slot order, each once, placed as [`PlanEdit::AddComp`] does. `code` is the pasted
-    /// text, in which Rust finds the code ("Team code: 02…TFTSet19" works). Without a name, it's
-    /// "Imported": Rust has no local clock, so a UI that wants the time in the name passes it. It
-    /// isn't saved until the player names it. The outcome's [`EditReport::Import`] lists what was skipped.
+    /// Makes a new plan from the team code (docs/team-codes.md) in some pasted text: its known units
+    /// in slot order, placed as [`PlanEdit::AddComp`] does. Without a name, it's "Imported": Rust has
+    /// no local clock, so a UI that wants the time in the name passes it.
     Import { code: String, name: Option<String> },
-    /// Makes a new plan from a list of champions (a comp from the stats pack), at the end of the
-    /// list, and makes it active: the known units in order, each at most [`crate::MAX_COPIES`]
-    /// times, standing where [`crate::arrange()`] puts them. Ids the catalog lacks are skipped and
-    /// listed in [`EditReport::AddComp`]; refused when none is known. Without a name, it's
-    /// "Comp". It isn't saved until the player names it. `bonus_traits` are the traits of its emblems, as
-    /// [`crate::Plan::bonus_traits`]; one with no emblem is dropped. `browsed` for one the player is
-    /// having a look at: it takes the tab of the last one opened so, if that's still
-    /// [`crate::Tab::browsed`].
+    /// Makes a new plan from a comp: its known units in order, each at most [`crate::MAX_COPIES`]
+    /// times, standing where [`crate::arrange()`] puts them. Refused when none is known. Without a
+    /// name, it's "Comp". `bonus_traits` are the traits of its emblems; one with no emblem is
+    /// dropped. `browsed` for one the player is having a look at: it takes the tab of the last one
+    /// opened so, if that's still [`crate::Tab::browsed`].
     AddComp {
         name: Option<String>,
         unit_ids: Vec<String>,
@@ -189,7 +176,7 @@ pub enum EditErrorCode {
     /// `import`: a code for another set, or an old-format (`01`) code. Planner ids are reused
     /// across sets, so it can't load. The message names the set.
     OtherSet,
-    /// `import`, `add_comp` or `fill`: no unit in it is in the catalog. A snapshot: no champion on the
-    /// board could be told, or no board has been seen this match.
+    /// `import`, `add_comp` or `fill`: no unit in it is in the catalog. A snapshot: no champion on
+    /// the board could be told, or no board has been seen this match.
     NoKnownUnits,
 }

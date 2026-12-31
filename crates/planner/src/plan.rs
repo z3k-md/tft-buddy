@@ -10,13 +10,11 @@
 //!
 //! # Summons
 //!
-//! A trait that summons a unit (Rock's Infernal Idol at 3, Beach Pop's Maracas at 3 and Pan Flute
-//! at 5, [`buddy_set::CatalogSummon`]) puts it in [`Plan::summons`] by itself after every change,
-//! and takes it away when the count drops. Units come first: a summon stands on a hex no unit
-//! covers, and when a unit lands on its hex it moves. A summon that empowers its neighbours (an
-//! instrument) goes to the free hex next to the most units with its trait; any other, or one with
-//! no such hex, goes where auto-placement puts a front-liner. Only
-//! [`crate::PlanEdit::PlaceSummon`] moves it by hand; nothing removes it but the trait.
+//! A trait that summons a unit ([`buddy_set::CatalogSummon`]) puts it in [`Plan::summons`] by itself,
+//! and takes it away when the count drops. Units come first: when one lands on a summon's hex, the
+//! summon moves. A summon that empowers its neighbours (an instrument) goes to the free hex next to
+//! the most units with its trait; any other, or one with no such hex, goes where auto-placement puts
+//! a front-liner. Only [`crate::PlanEdit::PlaceSummon`] moves it by hand.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -29,9 +27,7 @@ use crate::team_code::TeamCodeExport;
 pub const PLAN_SCHEMA: u32 = 2;
 /// What a new plan is called when nobody names it.
 pub(crate) const NEW_PLAN: &str = "New board";
-/// Rows on the board: 0..=3.
 pub const BOARD_ROWS: u8 = 4;
-/// Hexes in each row: 0..=6.
 pub const BOARD_COLS: u8 = 7;
 /// Copies of one champion a plan can hold.
 pub const MAX_COPIES: usize = 2;
@@ -47,8 +43,8 @@ pub const BACK_FILL: [u8; 7] = [0, 6, 1, 5, 2, 4, 3];
 /// to the midline, drawn at the top), row 3 the back row; col 0 is the left, 6 the right. Rows 1
 /// and 3 are drawn half a hex to the right of rows 0 and 2.
 ///
-/// Invariants: `row < BOARD_ROWS`, `col < BOARD_COLS`. Every unit stands on one hex, Baron
-/// Nashor too (he takes two team slots, [`buddy_set::CatalogUnit::slots`], not two hexes).
+/// Every unit stands on one hex, Baron Nashor too: he takes two team slots
+/// ([`buddy_set::CatalogUnit::slots`]), not two hexes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct Hex {
     pub row: u8,
@@ -57,8 +53,7 @@ pub struct Hex {
 
 /// One unit in a plan. The shop marks every one until it's ticked off. A plan has no star levels:
 /// it picks champions, as the game's own planner does.
-///
-/// Older plans.json files may carry a unit's `marks`, `stars` or shop `goal`; they're ignored.
+/// Older files may carry a unit's `marks`, `stars` or shop `goal`, which are ignored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanUnit {
     /// A [`buddy_set::CatalogUnit`] id.
@@ -170,15 +165,13 @@ impl PlanSummary {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanState {
     /// Goes up by one with each edit Rust applies, and only then: never for a refused edit,
-    /// nor when only `dirty` or `error` change. It persists in `plans.json`, so it only
-    /// grows over the store's life. `planner_edit` takes the revision the UI last saw and
-    /// refuses the edit if it isn't the current one, so an index never points at the wrong unit.
+    /// nor when only `dirty` or `error` change. `planner_edit` takes the revision the UI last saw
+    /// and refuses the edit if it isn't the current one, so an index never points at the wrong unit.
     pub revision: u64,
     /// The active plan, whole.
     pub active: Plan,
-    /// Every stored plan, the active one and the ones not [`Plan::saved`] included, in list order:
-    /// new plans go at the end. Only the active one, and a saved one
-    /// in a tab, can have no units. Never empty; ids are unique.
+    /// Every plan, the active one and the ones not [`Plan::saved`] included, in list order: new plans
+    /// go at the end. Only the active one, and a saved one in a tab, can have no units. Never empty.
     pub saved: Vec<PlanSummary>,
     /// The open plans, in tab order ([`crate::tabs`]). The active one is always among them.
     pub tabs: Vec<Tab>,

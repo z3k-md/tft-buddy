@@ -839,8 +839,8 @@ export type HeldRows = { unit_id: string; rows: Array<TableRow> };
  * to the midline, drawn at the top), row 3 the back row; col 0 is the left, 6 the right. Rows 1
  * and 3 are drawn half a hex to the right of rows 0 and 2.
  *
- * Invariants: `row < BOARD_ROWS`, `col < BOARD_COLS`. Every unit stands on one hex, Baron
- * Nashor too (he takes two team slots, [`buddy_set::CatalogUnit::slots`], not two hexes).
+ * Every unit stands on one hex, Baron Nashor too: he takes two team slots
+ * ([`buddy_set::CatalogUnit::slots`]), not two hexes.
  */
 export type Hex = { row: number; col: number };
 
@@ -1115,7 +1115,10 @@ export type Plan = {
   schema: number;
 };
 
-/** A change to the plans. `index` is a position in the active plan's `units`. */
+/**
+ * A change to the plans. `index` is a position in the active plan's `units`. A new plan goes at the
+ * end of the list and becomes the active one; it isn't saved until the player names it.
+ */
 export type PlanEdit =
   | { kind: 'add'; unit_id: string; hex: Hex | null }
   | { kind: 'remove'; index: number }
@@ -1158,17 +1161,15 @@ export type PlanSource = 'mine';
 export type PlanState = {
   /**
    * Goes up by one with each edit Rust applies, and only then: never for a refused edit,
-   * nor when only `dirty` or `error` change. It persists in `plans.json`, so it only
-   * grows over the store's life. `planner_edit` takes the revision the UI last saw and
-   * refuses the edit if it isn't the current one, so an index never points at the wrong unit.
+   * nor when only `dirty` or `error` change. `planner_edit` takes the revision the UI last saw
+   * and refuses the edit if it isn't the current one, so an index never points at the wrong unit.
    */
   revision: number;
   /** The active plan, whole. */
   active: Plan;
   /**
-   * Every stored plan, the active one and the ones not [`Plan::saved`] included, in list order:
-   * new plans go at the end. Only the active one, and a saved one
-   * in a tab, can have no units. Never empty; ids are unique.
+   * Every plan, the active one and the ones not [`Plan::saved`] included, in list order: new plans
+   * go at the end. Only the active one, and a saved one in a tab, can have no units. Never empty.
    */
   saved: Array<PlanSummary>;
   /** The open plans, in tab order ([`crate::tabs`]). The active one is always among them. */
@@ -1216,8 +1217,7 @@ export type PlanSummon = {
 /**
  * One unit in a plan. The shop marks every one until it's ticked off. A plan has no star levels:
  * it picks champions, as the game's own planner does.
- *
- * Older plans.json files may carry a unit's `marks`, `stars` or shop `goal`; they're ignored.
+ * Older files may carry a unit's `marks`, `stars` or shop `goal`, which are ignored.
  */
 export type PlanUnit = {
   /** A [`buddy_set::CatalogUnit`] id. */
