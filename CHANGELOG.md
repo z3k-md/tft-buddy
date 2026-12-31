@@ -3,6 +3,15 @@
 What players see in each release: a few short lines, newest first. The app's Settings and the
 release page both show the top section.
 
+## 0.3.1
+
+- Search opens on a new Top tab, with the best comps, items, and champions for what you typed
+- Search a champion to see what it would change on your board, and swap it in with a click
+- Find ranked comps by name, and open one without trying it first
+- Click a champion on the plan strip to check it off, or to bring its highlights back
+- A board's flag changes only when you click it
+- Turning Highlights off hides the plan strip too
+
 ## 0.3.0
 
 - One search for champions, items, traits, and comps, in place of Comps and Explorer
