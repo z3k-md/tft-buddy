@@ -49,8 +49,7 @@ if let Some(marks) = marker.read(&wanted, &frame, now_ms) {
 - **Marks:** `ShopMarker::read` returns `None` for a frame that isn't newer than the last, and
   otherwise every mark to draw: it keeps one steady through shaky reads (`marks`).
 - **Team codes:** `PlanEdit::Import` takes pasted text; `PlanState::team_codes` has each
-  open plan's code, always current. `team_code::{decode, encode, import, export}` are the pure
-  functions underneath (docs/team-codes.md).
+  open plan's code, always current (`team_code`, docs/team-codes.md).
 
 ## The rule
 

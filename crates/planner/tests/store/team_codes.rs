@@ -88,28 +88,23 @@ fn team_codes_match_the_vectors() {
         assert!(r.unknown_ids.is_empty(), "{}", d.name);
     }
     for d in &t.decode_raw {
-        let code = team_code::decode(&d.text).unwrap_or_else(|| panic!("{}", d.name));
-        assert_eq!(
-            (code.version, code.set.as_str(), &code.ids),
-            (d.version, d.set.as_str(), &d.ids),
-            "{}",
-            d.name
-        );
+        let read = team_code::import(&c, &d.text);
+        if d.version == 2 && d.set == t.set {
+            let id = |unit: &String| c.unit(unit).unwrap().planner_id.unwrap();
+            let ids: Vec<u16> = read.unwrap().added.iter().map(id).collect();
+            assert_eq!(ids, d.ids, "{}", d.name);
+        } else {
+            assert_eq!(
+                read.unwrap_err().code,
+                EditErrorCode::OtherSet,
+                "{}",
+                d.name
+            );
+        }
     }
     for e in &t.encode {
-        let ids: Vec<u16> = e
-            .units
-            .iter()
-            .map(|u| c.unit(u).unwrap().planner_id.unwrap())
-            .collect();
-        assert_eq!(
-            team_code::encode(&ids, &e.set).as_deref(),
-            Some(e.code.as_str()),
-            "{}",
-            e.name
-        );
         if e.set == c.set_name() {
-            let export = team_code::export_units(&c, e.units.iter().map(String::as_str));
+            let export = team_code::export(&c, e.units.iter().map(String::as_str));
             assert_eq!(
                 export,
                 TeamCodeExport::Ok {
@@ -145,7 +140,7 @@ fn team_codes_match_the_vectors() {
         }
     }
     for r in &t.encode_refused {
-        let export = team_code::export_units(&c, r.units.iter().map(String::as_str));
+        let export = team_code::export(&c, r.units.iter().map(String::as_str));
         let TeamCodeExport::Refused { reason, missing } = export else {
             panic!("{:?} encoded", r.units)
         };
@@ -161,7 +156,6 @@ fn team_codes_match_the_vectors() {
         }
     }
     for i in &t.invalid {
-        assert_eq!(team_code::decode(&i.text), None, "{}", i.why);
         assert_eq!(
             team_code::import(&c, &i.text).unwrap_err().code,
             EditErrorCode::NotACode,
@@ -172,34 +166,42 @@ fn team_codes_match_the_vectors() {
 }
 
 #[test]
-fn team_code_edge_cases() {
-    use team_code::{decode, encode};
-    // Suffix parts, and what may sit next to a code.
-    let code = decode("(023e9000000000000000000000000000TFTSet19_Act2)").unwrap();
-    assert_eq!(code.set, "TFTSet19_Act2");
-    let code = decode("023e9000000000000000000000000000TFTSet19_ next").unwrap();
-    assert_eq!(code.set, "TFTSet19");
-    assert_eq!(decode("023e9000000000000000000000000000TFTSet19abc"), None);
-    assert_eq!(decode("023e9000000000000000000000000000TFTSet"), None);
-    assert_eq!(decode("023e9000000000000000000000000000Nonex"), None);
-    // A later code is found when an earlier lookalike isn't one.
-    let code = decode("02zz 023e9000000000000000000000000000TFTSet19").unwrap();
-    assert_eq!(code.ids, [0x3e9]);
-    // A v2 code wins over an earlier v1 code.
-    let code =
-        decode("010102030405060708090ATFTSet13 023e9000000000000000000000000000TFTSet19").unwrap();
-    assert_eq!(code.version, 2);
-    // Non-ASCII around a code is fine.
-    assert!(decode("é023e9000000000000000000000000000TFTSet19é").is_some());
-
-    assert_eq!(encode(&[], "TFTSet19"), None);
-    assert_eq!(encode(&[0], "TFTSet19"), None);
-    assert_eq!(encode(&[0x1000], "TFTSet19"), None);
-    assert_eq!(encode(&[1], "Set19"), None);
-    assert_eq!(encode(&(1..=11).collect::<Vec<_>>(), "TFTSet19"), None);
+fn a_code_is_found_in_the_text_around_it() {
+    let c = set19();
+    let read = |text: &str| team_code::import(&c, text).map(|r| r.added);
+    let ahri = || Ok(vec!["DA_19_Ahri".to_owned()]);
+    let code = "023e9000000000000000000000000000TFTSet19";
+    assert_eq!(read(&format!("é{code}é")), ahri());
+    assert_eq!(read(&format!("{code}_ next")), ahri());
+    // After a lookalike, and after an old code.
+    assert_eq!(read(&format!("02zz {code}")), ahri());
     assert_eq!(
-        encode(&[1, 1, 2], "TFTSet19").unwrap(),
-        "02001002000000000000000000000000TFTSet19"
+        read(&format!("010102030405060708090ATFTSet13 {code}")),
+        ahri()
+    );
+    for glued in [
+        format!("{code}abc"),
+        code.replace("19", ""),
+        code.replace("TFTSet19", "Nonex"),
+    ] {
+        assert_eq!(
+            read(&glued).unwrap_err().code,
+            EditErrorCode::NotACode,
+            "{glued}"
+        );
+    }
+}
+
+#[test]
+fn a_code_from_another_set_says_which() {
+    let said = |text| team_code::import(&set19(), text).unwrap_err().message;
+    assert_eq!(
+        said("023e9000000000000000000000000000TFTSet18_Act2"),
+        "This code is for Set 18, not Set 19"
+    );
+    assert_eq!(
+        said("010102030405060708090ATFTSet13"),
+        "This code is for Set 13 (an old code format), not Set 19"
     );
 }
 
@@ -212,7 +214,7 @@ fn export_refuses_units_without_a_planner_id_first() {
     let mut units = many.clone();
     units.push("DA_Jinx19");
     assert_eq!(
-        team_code::export_units(&c, units),
+        team_code::export(&c, units),
         TeamCodeExport::Refused {
             reason: ExportRefusal::NoId,
             missing: vec!["DA_Jinx19".into()]

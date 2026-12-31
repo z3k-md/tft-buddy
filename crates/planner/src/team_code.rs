@@ -1,21 +1,12 @@
-//! The game's Team Planner codes, in and out (docs/team-codes.md has the format): `"02"` + ten
-//! 3-hex-digit slots of [`buddy_set::CatalogUnit::planner_id`]s + the set name (`"TFTSet19"`). A code
-//! holds champions only, no hexes. [`decode`] and [`encode`] read and write the text; [`import`] and
-//! [`export`] do it against the catalog. Paste and copy go through the clipboard only.
-//!
-//! - **Import** is [`crate::PlanEdit::Import`]: the pasted text, in which Rust finds the code.
-//!   It refuses a code for another set ([`crate::EditErrorCode::OtherSet`]) or with no unit the
-//!   catalog knows; otherwise it makes a plan of the known units in slot order (each once,
-//!   auto-placed) and reports the rest in an [`ImportReport`].
-//! - **Export** is [`crate::PlanState::team_codes`]: each open plan's code, or why it has none,
-//!   recomputed with every state so "Copy team code" never waits.
+//! The game's Team Planner codes, in and out (docs/team-codes.md has the format): `"02"`, ten
+//! 3-hex-digit slots of [`buddy_set::CatalogUnit::planner_id`]s, and the set's name (`"TFTSet19"`).
+//! A code holds champions only, no hexes.
 
+use buddy_set::Catalog;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::edit::{EditError, EditErrorCode};
-use crate::plan::Plan;
-use buddy_set::Catalog;
 
 /// The most champions a code holds.
 pub const CODE_SLOTS: usize = 10;
@@ -57,131 +48,68 @@ pub struct ImportReport {
     pub set: String,
 }
 
-/// What the PBE client writes in place of the set name. Accepted on import as the catalog's
-/// set, never written.
-pub const PBE_SET: &str = "None";
+/// What the PBE client writes in place of the set name. Read as the catalog's set, never written.
+const PBE_SET: &str = "None";
 
 /// The largest planner id a 3-hex-digit slot holds.
 const MAX_ID: u16 = 0xfff;
 
 /// A code found in text, before it is read against a catalog.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TeamCode {
-    /// 2 for current sets; 1 for old sets (2-hex-digit slots), decoded only to refuse them.
-    pub version: u8,
-    /// `"TFTSet19"` (possibly with `_word` parts after it), or `"None"` from a PBE client.
-    pub set: String,
-    /// Planner ids in slot order; empty slots and repeats dropped. Never empty.
-    pub ids: Vec<u16>,
+struct TeamCode<'a> {
+    /// In version 01's format, with 2-digit slots: read only to say which set it's from.
+    old: bool,
+    /// Planner ids in slot order, each once, without the empty slots.
+    ids: Vec<u16>,
+    /// `"TFTSet19"`, maybe with `_word` parts after it, or [`PBE_SET`].
+    set: &'a str,
 }
 
-/// Finds and reads a code anywhere in pasted text ("Team code: 02…TFTSet19"): `02` (or `01`) +
-/// ten slots of 3 (or 2) hex digits + `TFTSet<n>` with optional `_word` parts, or `None`, with
-/// no letter or digit glued on either side. A version 02 code anywhere wins over a 01 code.
-/// `None` when there is no code, or every slot is empty.
-pub fn decode(text: &str) -> Option<TeamCode> {
-    let bytes = text.as_bytes();
-    for (version, width) in [(2u8, 3usize), (1, 2)] {
-        let Some((slots, set)) = find(bytes, version, width) else {
-            continue;
-        };
-        let mut ids = Vec::new();
-        for slot in slots.chunks(width) {
-            // `find` checked every byte is an ASCII hex digit.
-            let digits = std::str::from_utf8(slot).ok()?;
-            let id = u16::from_str_radix(digits, 16).ok()?;
-            if id != 0 && !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        return (!ids.is_empty()).then_some(TeamCode {
-            version,
-            set: set.to_owned(),
-            ids,
-        });
+impl TeamCode<'_> {
+    /// The first code in the text with no letter or digit glued to it. A current one anywhere
+    /// wins over an old one.
+    fn find(text: &str) -> Option<TeamCode<'_>> {
+        [("02", 3), ("01", 2)].iter().find_map(|&(version, width)| {
+            text.match_indices(version).find_map(|(at, _)| {
+                if text[..at].ends_with(|c: char| c.is_ascii_alphanumeric()) {
+                    return None;
+                }
+                let rest = &text[at + version.len()..];
+                let (slots, rest) = rest.split_at_checked(width * CODE_SLOTS)?;
+                if !slots.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return None;
+                }
+                let mut ids = Vec::new();
+                for slot in 0..CODE_SLOTS {
+                    let id = u16::from_str_radix(&slots[slot * width..][..width], 16).ok()?;
+                    if id != 0 && !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+                let (old, set) = (version == "01", set_name(rest)?);
+                Some(TeamCode { old, ids, set })
+            })
+        })
     }
-    None
 }
 
-/// The leftmost code of `version` in `text`: its slot digits and its set name.
-fn find(text: &[u8], version: u8, width: usize) -> Option<(&[u8], &str)> {
-    let head = [b'0', b'0' + version];
-    let digits = width * CODE_SLOTS;
-    (0..text.len()).find_map(|i| {
-        if i > 0 && text[i - 1].is_ascii_alphanumeric() {
-            return None;
-        }
-        let rest = &text[i..];
-        if !rest.starts_with(&head) || rest.len() < 2 + digits {
-            return None;
-        }
-        let slots = &rest[2..2 + digits];
-        if !slots.iter().all(u8::is_ascii_hexdigit) {
-            return None;
-        }
-        let tail = &rest[2 + digits..];
-        let len = suffix_len(tail)?;
-        // The suffix is ASCII, so this can't split a character.
-        let set = std::str::from_utf8(&tail[..len]).ok()?;
-        Some((slots, set))
-    })
-}
-
-/// The length of the set name at the start of `s` (`TFTSet\d+(_[A-Za-z0-9]+)*` or `None`), when
-/// no letter or digit follows it.
-fn suffix_len(s: &[u8]) -> Option<usize> {
-    let end = if s.starts_with(b"TFTSet") {
-        let mut k = 6;
-        while s.get(k).is_some_and(u8::is_ascii_digit) {
-            k += 1;
-        }
-        if k == 6 {
-            return None;
-        }
-        while s.get(k) == Some(&b'_') && s.get(k + 1).is_some_and(u8::is_ascii_alphanumeric) {
-            k += 1;
-            while s.get(k).is_some_and(u8::is_ascii_alphanumeric) {
-                k += 1;
-            }
-        }
-        k
-    } else if s.starts_with(PBE_SET.as_bytes()) {
-        PBE_SET.len()
-    } else {
-        return None;
-    };
-    (!s.get(end).is_some_and(u8::is_ascii_alphanumeric)).then_some(end)
-}
-
-/// Whether `set` is a set name a code may carry.
-fn valid_set(set: &str) -> bool {
-    set == PBE_SET || suffix_len(set.as_bytes()) == Some(set.len())
-}
-
-/// Writes a version 02 code: lowercase hex, filled slots first. Repeats count once. `None` when
-/// there are no ids, more than [`CODE_SLOTS`] distinct ones, an id outside `1..=0xfff`, or a
-/// set name a code can't carry.
-pub fn encode(ids: &[u16], set: &str) -> Option<String> {
-    let mut unique: Vec<u16> = Vec::new();
-    for &id in ids {
-        if !(1..=MAX_ID).contains(&id) {
-            return None;
-        }
-        if !unique.contains(&id) {
-            unique.push(id);
-        }
+/// The set name the text starts with: `TFTSet19` and any `_word` parts after it, or [`PBE_SET`].
+fn set_name(text: &str) -> Option<&str> {
+    let end = text.find(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+    let mut words = text[..end.unwrap_or(text.len())].split('_');
+    let set = words.next()?;
+    if set == PBE_SET {
+        return Some(set);
     }
-    if unique.is_empty() || unique.len() > CODE_SLOTS || !valid_set(set) {
+    let number = set.strip_prefix("TFTSet")?;
+    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let slots: String = unique.iter().map(|id| format!("{id:03x}")).collect();
-    Some(format!("02{slots:0<30}{set}"))
+    let parts = words.take_while(|word| !word.is_empty());
+    Some(&text[..set.len() + parts.map(|word| 1 + word.len()).sum::<usize>()])
 }
 
-/// The code for these unit ids (plan order, repeats allowed) in the catalog's set, or why there
-/// is none: [`ExportRefusal::NoId`] (checked first) lists, in order, each distinct id the catalog
-/// doesn't know or has no planner id for.
-pub fn export_units<'a>(
+/// The code for these units, each once in the order they come, or why there is none.
+pub fn export<'a>(
     catalog: &Catalog,
     unit_ids: impl IntoIterator<Item = &'a str>,
 ) -> TeamCodeExport {
@@ -191,61 +119,40 @@ pub fn export_units<'a>(
             unique.push(id);
         }
     }
-    let mut ids = Vec::with_capacity(unique.len());
-    let mut missing = Vec::new();
-    for &u in &unique {
-        match catalog.unit(u).and_then(|cu| cu.planner_id) {
-            Some(id) => ids.push(id),
-            None => missing.push(u.to_owned()),
+    let (mut slots, mut missing) = (String::new(), Vec::new());
+    for &id in &unique {
+        match catalog.unit(id).and_then(|unit| unit.planner_id) {
+            Some(planner_id @ 1..=MAX_ID) => slots += &format!("{planner_id:03x}"),
+            _ => missing.push(id.to_owned()),
         }
     }
-    let refused = |reason, missing| TeamCodeExport::Refused { reason, missing };
-    if !missing.is_empty() {
-        return refused(ExportRefusal::NoId, missing);
-    }
-    if ids.is_empty() {
-        return refused(ExportRefusal::Empty, Vec::new());
-    }
-    if ids.len() > CODE_SLOTS {
-        return refused(ExportRefusal::TooMany, Vec::new());
-    }
-    match encode(&ids, &catalog.set_name()) {
-        Some(code) => TeamCodeExport::Ok { code },
-        // Only an out-of-range planner id gets here.
-        None => refused(
-            ExportRefusal::NoId,
-            unique.iter().map(|&u| u.to_owned()).collect(),
-        ),
-    }
-}
-
-/// A plan's entry in [`PlanState::team_codes`](crate::PlanState::team_codes).
-pub fn export(catalog: &Catalog, plan: &Plan) -> TeamCodeExport {
-    export_units(catalog, plan.units.iter().map(|u| u.unit_id.as_str()))
-}
-
-/// Reads pasted text against the catalog, as [`crate::PlanEdit::Import`] does: the units to
-/// add in slot order (each once), the ids skipped, and the set name; or why nothing can load
-/// ([`EditErrorCode::NotACode`], [`EditErrorCode::OtherSet`],
-/// [`EditErrorCode::NoKnownUnits`]).
-pub fn import(catalog: &Catalog, text: &str) -> Result<ImportReport, EditError> {
-    let Some(code) = decode(text) else {
-        return Err(EditError::new(
-            EditErrorCode::NotACode,
-            "No team code found in the pasted text",
-        ));
+    let reason = match unique.len() {
+        _ if !missing.is_empty() => ExportRefusal::NoId,
+        0 => ExportRefusal::Empty,
+        1..=CODE_SLOTS => {
+            let code = format!("02{slots:0<30}{}", catalog.set_name());
+            return TeamCodeExport::Ok { code };
+        }
+        _ => ExportRefusal::TooMany,
     };
-    let ours = catalog.set_name();
-    if code.version != 2 || (code.set != ours && code.set != PBE_SET) {
-        let set = code
-            .set
-            .strip_prefix("TFTSet")
-            .map(|s| s.split('_').next().unwrap_or(s))
-            .unwrap_or(&code.set);
-        let old = if code.version == 2 {
-            ""
-        } else {
+    TeamCodeExport::Refused { reason, missing }
+}
+
+/// Reads pasted text against the catalog, or says why nothing in it can load.
+pub fn import(catalog: &Catalog, text: &str) -> Result<ImportReport, EditError> {
+    let code = TeamCode::find(text)
+        .filter(|code| !code.ids.is_empty())
+        .ok_or_else(|| {
+            let message = "No team code found in the pasted text";
+            EditError::new(EditErrorCode::NotACode, message)
+        })?;
+    if code.old || (code.set != catalog.set_name() && code.set != PBE_SET) {
+        let set = code.set.strip_prefix("TFTSet").unwrap_or(code.set);
+        let set = set.split('_').next().unwrap_or(set);
+        let old = if code.old {
             " (an old code format)"
+        } else {
+            ""
         };
         return Err(EditError::new(
             EditErrorCode::OtherSet,
@@ -269,6 +176,6 @@ pub fn import(catalog: &Catalog, text: &str) -> Result<ImportReport, EditError> 
     Ok(ImportReport {
         added,
         unknown_ids,
-        set: code.set,
+        set: code.set.to_owned(),
     })
 }

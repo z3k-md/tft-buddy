@@ -408,7 +408,12 @@ impl PlanStore {
             dirty: self.dirty,
             error: self.write_error.clone().or_else(|| self.load_error.clone()),
             can_undo: self.can_undo(),
-            team_codes: open.map(|p| team_code::export(&self.catalog, p)).collect(),
+            team_codes: open
+                .map(|p| {
+                    let units = p.units.iter().map(|u| u.unit_id.as_str());
+                    team_code::export(&self.catalog, units)
+                })
+                .collect(),
         }
     }
 

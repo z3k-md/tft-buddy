@@ -165,16 +165,10 @@ fn every_tab_has_its_own_team_code() {
     let plans = ids.map(|id| comp(&mut s, id, &[id]));
     let c = set19();
     let st = ok(&mut s, load(&plans[1]));
-    assert_eq!(
-        st.team_codes,
-        ids.map(|id| team_code::export_units(&c, [id].into_iter()))
-    );
+    assert_eq!(st.team_codes, ids.map(|id| team_code::export(&c, [id])));
     let st = ok(&mut s, close(&plans[0]));
     assert_eq!(st.team_codes.len(), st.tabs.len());
-    assert_eq!(
-        st.team_codes[0],
-        team_code::export_units(&c, ["DA_Lux19"].into_iter())
-    );
+    assert_eq!(st.team_codes[0], team_code::export(&c, ["DA_Lux19"]));
 }
 
 #[test]

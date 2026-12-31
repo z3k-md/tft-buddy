@@ -73,7 +73,7 @@ fn import_makes_an_auto_placed_plan() {
         (
             vec!["DA_19_Ahri".to_owned(), "DA_Zoe19".to_owned()],
             vec![0xfff],
-            PBE_SET
+            "None"
         )
     );
     let st = ok(

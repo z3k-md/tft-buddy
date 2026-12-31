@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use buddy_planner::team_code::{self, PBE_SET};
+use buddy_planner::team_code;
 use buddy_planner::*;
 use buddy_set::*;
 use serde::Deserialize;
