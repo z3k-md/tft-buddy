@@ -1,0 +1,166 @@
+//! The state as the lanes leave it, and what decides whether a reading still counts.
+//!
+//! A reading counts while the epoch its cut was captured in lasts, and until the gate closes its
+//! region: one that runs across a restart, a new match or a covered board is dropped whole.
+
+use std::time::{Duration, Instant};
+
+use crate::cut::Region;
+use crate::matches::{Cause, Epoch, MatchWatch};
+use crate::state::{GameState, Outcome, Reading, ShopSlot};
+
+#[derive(Default)]
+pub(super) struct Live {
+    pub state: GameState,
+    /// Goes up whenever the state says something else of the match than it did
+    /// ([`super::Hub::wait`]).
+    pub news: u64,
+    /// The newest epoch that began with a capture restart: a lane catching up past it resets its
+    /// pipeline outright, not just for a new match.
+    pub restart_generation: u64,
+    pub watch: MatchWatch,
+    /// The game process of the current run.
+    pub pid: Option<u32>,
+    /// When the gate last closed each region in this run, Unix ms, by `region as usize`.
+    closed_ms: [Option<u64>; Region::ALL.len()],
+    /// The newest frame let the shop through: a read of it from outside counts.
+    pub shop_open: bool,
+    /// The last such read taken, until the shop is out of sight, and when.
+    pub shop_read: Option<(Vec<ShopSlot>, Instant)>,
+}
+
+impl Live {
+    pub fn generation(&self) -> u64 {
+        self.state.epoch.generation
+    }
+
+    /// Starts the epoch `generation` of a new run of the capture.
+    pub fn restart(&mut self, generation: u64, pid: Option<u32>, watch: MatchWatch) {
+        *self = Self {
+            state: GameState {
+                epoch: Epoch {
+                    generation,
+                    cause: Cause::Restart,
+                },
+                ..GameState::default()
+            },
+            news: self.news + 1,
+            restart_generation: generation,
+            watch,
+            pid,
+            ..Self::default()
+        };
+    }
+
+    /// The gate closed `region` in a frame captured at `t_ms`: a cut from before is of something now
+    /// out of sight.
+    pub fn close(&mut self, region: Region, t_ms: u64) {
+        self.closed_ms[region as usize] = Some(t_ms);
+        self.state.out_of_sight(region);
+    }
+
+    /// Whether a cut of `region` captured at `t_ms`, in epoch `generation`, still counts.
+    pub fn counts(&self, generation: u64, region: Region, t_ms: u64) -> bool {
+        let closed = self.closed_ms[region as usize];
+        self.generation() == generation && closed.is_none_or(|closed| t_ms > closed)
+    }
+
+    /// Notes that a region looked as when it was last read, in a frame captured at `t_ms`.
+    pub fn unchanged(&mut self, region: Region, t_ms: u64) {
+        buddy_perf::count("lane.unchanged", region.name());
+        self.state.still(region, t_ms);
+        let lane = self.state.lanes.entry(region.name()).or_default();
+        lane.seen_ms = t_ms;
+        lane.skipped += 1;
+    }
+
+    /// Takes in a reading of a cut captured at `t_ms`, and logs what came of it. `moved` says that
+    /// the region looked unlike when it was last read. Says whether a field was left in doubt.
+    pub fn apply(&mut self, reading: Reading, t_ms: u64, moved: bool) -> bool {
+        let region = reading.region();
+        let before = self.state.since(region);
+        let stood = (region == Region::Board).then(|| self.state.placed());
+        let doubt = self.state.apply(reading, t_ms);
+        let after = self.state.since(region);
+        let outcomes: Vec<_> = before
+            .iter()
+            .zip(&after)
+            .map(|(was, is)| is.after(was))
+            .collect();
+        let changed = |o: &Outcome| matches!(o, Outcome::Changed | Outcome::Seconded(_));
+        // What has no field of its own (a tooltip, the loading screen) is news each time it's read.
+        if outcomes.is_empty()
+            || outcomes.iter().any(changed)
+            || stood.is_some_and(|stood| stood != self.state.placed())
+        {
+            self.news += 1;
+        }
+        if !buddy_perf::on() {
+            return doubt;
+        }
+        buddy_perf::took_since("state.read", region.name(), t_ms);
+        for outcome in &outcomes {
+            match *outcome {
+                Outcome::Doubted => buddy_perf::count("state.doubted", region.name()),
+                Outcome::Seconded(first) => {
+                    let took = Duration::from_millis(t_ms.saturating_sub(first));
+                    buddy_perf::took("state.seconded", region.name(), took);
+                }
+                Outcome::Same | Outcome::Changed => {}
+            }
+        }
+        if outcomes.iter().any(changed) {
+            let lane = self.state.lanes.entry(region.name()).or_default();
+            lane.landed = Some(Instant::now());
+        }
+        if moved && !outcomes.is_empty() {
+            buddy_perf::count("lane.moved", region.name());
+            if outcomes.iter().all(|s| *s == Outcome::Same) {
+                buddy_perf::count("lane.moved_for_nothing", region.name());
+            }
+        }
+        doubt
+    }
+
+    /// The regions on screen that were seen since they came, and when each last was, Unix ms. The
+    /// passing ones are left out: they go without the gate closing them.
+    pub fn on_screen(&self) -> Vec<(Region, u64)> {
+        let lasting = |region: &Region| !Region::PASSING.contains(region);
+        let seen = |region: Region| {
+            let seen_ms = self.state.lanes.get(region.name())?.seen_ms;
+            let closed = self.closed_ms[region as usize];
+            closed
+                .is_none_or(|closed| seen_ms > closed)
+                .then_some((region, seen_ms))
+        };
+        Region::ALL
+            .into_iter()
+            .filter(lasting)
+            .filter_map(seen)
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_is_on_screen_has_an_age() {
+        let mut live = Live::default();
+        assert!(live.on_screen().is_empty(), "nothing seen yet");
+        for (region, seen_ms) in [
+            (Region::Board, 70),
+            (Region::Level, 90),
+            (Region::UnitTip, 90),
+        ] {
+            let lane = live.state.lanes.entry(region.name()).or_default();
+            lane.seen_ms = seen_ms;
+        }
+        // The board was covered at 80, and hasn't been read since.
+        live.close(Region::Board, 80);
+        assert_eq!(live.on_screen(), [(Region::Level, 90)]);
+        live.state.lanes.entry("board").or_default().seen_ms = 95;
+        assert_eq!(live.on_screen(), [(Region::Level, 90), (Region::Board, 95)]);
+    }
+}

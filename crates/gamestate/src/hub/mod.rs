@@ -1,32 +1,18 @@
-//! The hub: the ingress and a thread per pipeline, for reading a live game.
+//! The hub: the ingress and a lane per region, for reading a live game.
 //!
 //! [`Hub::submit`] judges a frame ([`crate::gate`]) and hands each cut worth reading to its region's
-//! lane. A region that wasn't let through is out of sight in the state.
-//! Each lane holds only the newest cut: a pipeline still busy with the last one finds the newest
-//! waiting when it's done, never a backlog, so a slow pipeline costs only its own freshness. What
-//! looks the same as the lane's last read cut ([`crate::cut::similar`]) isn't read
-//! again, nor even copied out of the frame unless the lane is busy, except every [`REREAD_AFTER`] in
-//! case the difference was too small to see, and after [`SECOND_AFTER_MS`] while the last read left a
-//! field in doubt ([`GameState::apply`]): the second read that settles it must not wait on the
-//! picture changing. Before each read a pipeline sees the state as it stands ([`Pipeline::see`]):
-//! the board takes the round from it.
+//! lane ([`lane`]). A region that wasn't let through is out of sight in the state, and what looks as it
+//! did when its lane last read it isn't even copied out of the frame. Before each read a pipeline sees
+//! the state as it stands ([`Pipeline::see`]): the board takes the round from it.
 //!
-//! **What's read.** [`Lanes`] leaves out what the app has no use for. The shop can come from outside
-//! ([`Hub::shop`]): the app reads it on every frame anyway, for its marks.
-//!
-//! **Epochs.** The readings start over at each capture restart ([`Hub::restart`]) and each new
-//! match, which the hub sees in the player list ([`MatchWatch`]): a new [`Epoch`] forgets the
-//! state and every pipeline's memory, and moves the collector along. Each cut carries the epoch
-//! it was captured in, and its reading is applied, and the cut kept, only while that epoch
-//! lasts: a read that runs across a restart or a new match is dropped whole. One still running when
-//! the gate closes its region is kept from the state too. `GameState::epoch` is the signal for
-//! anything downstream; [`crate::Pipeline::new_match`] is each pipeline's.
-//!
-//! **Failures.** A read that panics is caught: the lane records it ([`crate::state::Lane`]),
-//! makes its pipeline anew and carries on; after [`MAX_FAILURES`] in a row it stops reading
-//! until the next capture restart, and says why.
+//! The readings start over at each capture restart ([`Hub::restart`]) and each new match, which the hub
+//! sees in the player list ([`MatchWatch`]): a new [`Epoch`] forgets the state and every pipeline's
+//! memory, and moves the collector along. A reading is applied, and its cut kept, only in the epoch the
+//! cut was captured in ([`live`]).
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
+mod lane;
+mod live;
+
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -34,22 +20,16 @@ use std::time::{Duration, Instant};
 use buddy_vision::Frame;
 use buddy_vision::ocr::TextReader;
 
+use self::lane::{Put, REREAD_AFTER, Slot};
+use self::live::Live;
 use crate::collector::Collector;
-use crate::cut::{Cut, Region, Seen, similar};
+use crate::cut::{Region, Seen};
 use crate::gate::Scene;
 use crate::ingress::Ingress;
-use crate::matches::{Cause, Epoch, MatchWatch, NewMatch};
+use crate::matches::{Epoch, MatchWatch, NewMatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
-use crate::state::{GameState, Outcome, Reading, ShopSlot};
-
-/// How long a lane trusts a cut that hasn't changed before it reads it again.
-pub const REREAD_AFTER: Duration = Duration::from_secs(3);
-/// How long after a cut that left a field in doubt one that looks the same is read again, by when they
-/// were captured: sooner, it would hardly be a second look. Frames looked at whole are further apart.
-const SECOND_AFTER_MS: u64 = 80;
-/// Reads in a row that may panic before a lane stops reading.
-pub const MAX_FAILURES: u32 = 3;
+use crate::state::{GameState, Reading, ShopSlot};
 
 /// Makes a text reader for a lane's thread: each lane gets its own.
 pub type MakeOcr = Arc<dyn Fn() -> Arc<dyn TextReader> + Send + Sync>;
@@ -93,176 +73,20 @@ pub struct Hub {
     /// Taken by [`Hub::submit`] and [`Hub::restart`] alike, so a frame's cuts are all handed out
     /// in one epoch.
     ingress: Mutex<Ingress>,
+    lanes: Mutex<Lanes>,
     shared: Arc<Shared>,
     threads: Vec<JoinHandle<()>>,
 }
 
 /// What the hub and its lanes share.
 struct Shared {
+    /// Locked before the collector and the slots, never after.
     live: Mutex<Live>,
     /// Told whenever [`Live::news`] goes up.
     told: Condvar,
     collector: Option<Arc<Collector>>,
-    lanes: Mutex<Lanes>,
-    /// Each lane's inbox, in [`Region::ALL`]'s order.
-    slots: Vec<Slot>,
-}
-
-/// The state and what decides its epochs. Locked before the collector and the inboxes, never
-/// after.
-#[derive(Default)]
-struct Live {
-    state: GameState,
-    /// Goes up whenever the state says something else of the match than it did ([`Hub::wait`]).
-    news: u64,
-    /// The newest epoch that began with a capture restart: a lane catching up past it resets its
-    /// pipeline outright, not just for a new match.
-    restart_generation: u64,
-    watch: MatchWatch,
-    /// The game process of the current run.
-    pid: Option<u32>,
-    /// When the gate last closed each region in this run, Unix ms, in [`Region::ALL`]'s order: a
-    /// cut from before is of something now out of sight.
-    closed_ms: [Option<u64>; Region::ALL.len()],
-    /// The newest frame let the shop through: a read of it from outside counts.
-    shop_open: bool,
-    /// The last such read taken, until the shop is out of sight, and when.
-    shop_read: Option<(Vec<ShopSlot>, Instant)>,
-}
-
-impl Live {
-    /// Whether a cut of `region` captured at `t_ms`, in epoch `generation`, still counts: that
-    /// epoch lasts, and the gate hasn't closed the region since.
-    fn counts(&self, generation: u64, region: Region, t_ms: u64) -> bool {
-        let at = Region::ALL.iter().position(|&r| r == region);
-        let closed = at.and_then(|i| self.closed_ms[i]);
-        self.state.epoch.generation == generation && closed.is_none_or(|closed| t_ms > closed)
-    }
-
-    /// Takes in a reading of a cut captured at `t_ms`, and logs what came of it. `moved` says that
-    /// the region looked unlike when it was last read. Says whether a field was left in doubt.
-    fn apply(&mut self, reading: Reading, t_ms: u64, moved: bool) -> bool {
-        let region = reading.region();
-        let before = self.state.since(region);
-        let stood = (region == Region::Board).then(|| self.state.placed());
-        let doubt = self.state.apply(reading, t_ms);
-        let after = self.state.since(region);
-        let outcomes: Vec<_> = before
-            .iter()
-            .zip(&after)
-            .map(|(was, is)| is.after(was))
-            .collect();
-        let changed = |o: &Outcome| matches!(o, Outcome::Changed | Outcome::Seconded(_));
-        // What has no field of its own (a tooltip, the loading screen) is news each time it's read.
-        if outcomes.is_empty()
-            || outcomes.iter().any(changed)
-            || stood.is_some_and(|stood| stood != self.state.placed())
-        {
-            self.news += 1;
-        }
-        if !buddy_perf::on() {
-            return doubt;
-        }
-        buddy_perf::took_since("state.read", region.name(), t_ms);
-        for outcome in &outcomes {
-            match *outcome {
-                Outcome::Doubted => buddy_perf::count("state.doubted", region.name()),
-                Outcome::Seconded(first) => {
-                    let took = Duration::from_millis(t_ms.saturating_sub(first));
-                    buddy_perf::took("state.seconded", region.name(), took);
-                }
-                Outcome::Same | Outcome::Changed => {}
-            }
-        }
-        if outcomes.iter().any(changed) {
-            let lane = self.state.lanes.entry(region.name()).or_default();
-            lane.landed = Some(Instant::now());
-        }
-        if moved && !outcomes.is_empty() {
-            buddy_perf::count("lane.moved", region.name());
-            if outcomes.iter().all(|s| *s == Outcome::Same) {
-                buddy_perf::count("lane.moved_for_nothing", region.name());
-            }
-        }
-        doubt
-    }
-
-    /// The regions on screen that were seen since they came, and when each last was, Unix ms. The
-    /// passing ones are left out: they go without the gate closing them.
-    fn on_screen(&self) -> Vec<(Region, u64)> {
-        let all = Region::ALL.into_iter().zip(self.closed_ms);
-        all.filter(|(region, _)| !Region::PASSING.contains(region))
-            .filter_map(|(region, closed)| {
-                let seen_ms = self.state.lanes.get(region.name())?.seen_ms;
-                closed
-                    .is_none_or(|closed| seen_ms > closed)
-                    .then_some((region, seen_ms))
-            })
-            .collect()
-    }
-}
-
-/// What a lane's thread waits on.
-#[derive(Default)]
-struct Slot {
-    inbox: Mutex<Inbox>,
-    ready: Condvar,
-}
-
-#[derive(Default)]
-struct Inbox {
-    /// The newest cut.
-    cut: Option<Put>,
-    /// The lane is reading a cut.
-    busy: bool,
-    /// The lane's last read, while what looks like it needn't be read.
-    last: Option<Last>,
-    /// The region was out of sight since the last cut taken: the next one must be read, changed
-    /// or not, for the state to have it in sight again.
-    reopened: bool,
-    /// The memory of the last cut read, for the next one.
-    room: Vec<u8>,
-    stop: bool,
-}
-
-/// A cut in an inbox.
-struct Put {
-    cut: Arc<Cut>,
-    print: Vec<u8>,
-    /// The epoch it was captured in.
-    generation: u64,
-    at: Instant,
-}
-
-/// What a lane read last, and when.
-#[derive(Clone)]
-struct Last {
-    print: Vec<u8>,
-    generation: u64,
-    at: Instant,
-    /// When the cut was captured, Unix ms, if reading it left a field in doubt.
-    doubt_ms: Option<u64>,
-}
-
-impl Last {
-    /// Whether a cut captured at `t_ms`, with this print, needn't be read.
-    fn stands_for(&self, region: Region, print: &[u8], generation: u64, t_ms: u64) -> bool {
-        let fresh = match self.doubt_ms {
-            Some(doubt_ms) => t_ms.saturating_sub(doubt_ms) < SECOND_AFTER_MS,
-            None => self.at.elapsed() < REREAD_AFTER,
-        };
-        self.generation == generation && similar(region, &self.print, print) && fresh
-    }
-}
-
-impl Inbox {
-    /// Whether a cut with this print shows nothing the lane hasn't read. Not while it's busy: by
-    /// the time it's done, its last read is another.
-    fn has_read(&self, region: Region, print: &[u8], generation: u64, t_ms: u64) -> bool {
-        let idle = !self.busy && self.cut.is_none() && !self.reopened;
-        let last = self.last.as_ref();
-        idle && last.is_some_and(|l| l.stands_for(region, print, generation, t_ms))
-    }
+    /// Each region's, by `region as usize`.
+    slots: [Slot; Region::ALL.len()],
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -286,22 +110,22 @@ impl Hub {
         spawn: Spawn<'_>,
     ) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
-            live: Mutex::new(Live::default()),
+            live: Mutex::default(),
             told: Condvar::new(),
             collector,
-            lanes: Mutex::new(Lanes::ALL),
-            slots: Region::ALL.iter().map(|_| Slot::default()).collect(),
+            slots: Default::default(),
         });
         let mut hub = Self {
-            ingress: Mutex::new(Ingress::new()),
+            ingress: Mutex::default(),
+            lanes: Mutex::new(Lanes::ALL),
             shared,
             threads: Vec::new(),
         };
-        for (index, region) in Region::ALL.into_iter().enumerate() {
+        for region in Region::ALL {
             let (shared, make) = (hub.shared.clone(), make.clone());
             let thread = spawn(
                 format!("buddy-lane-{}", region.name()),
-                Box::new(move || run_lane(region, index, &shared, make)),
+                Box::new(move || lane::run(region, &shared, make)),
             )?;
             hub.threads.push(thread);
         }
@@ -310,7 +134,7 @@ impl Hub {
 
     /// Reads these regions from the next frame on: all of them until told otherwise.
     pub fn read_only(&self, lanes: Lanes) {
-        *lock(&self.shared.lanes) = lanes;
+        *lock(&self.lanes) = lanes;
     }
 
     /// Judges a frame captured at `t_ms`, hands what's worth reading of it to the lanes, and says
@@ -329,7 +153,7 @@ impl Hub {
             board_print = Some(print);
         }
         let round = lock(&self.shared.live).state.stage.value;
-        let lanes = *lock(&self.shared.lanes);
+        let lanes = *lock(&self.lanes);
         let (verdict, seen) = ingress.admit(frame, t_ms, round, |r| lanes.read(r));
         {
             let live = &mut *lock(&self.shared.live);
@@ -341,20 +165,15 @@ impl Hub {
             if !live.shop_open {
                 live.shop_read = None;
             }
-        }
-        self.shared.told.notify_all();
-        for (index, (slot, region)) in self.shared.slots.iter().zip(Region::ALL).enumerate() {
-            let read = lanes.read(region) || region == Region::Shop;
-            if !(read && verdict.opens(region)) {
-                let mut inbox = lock(&slot.inbox);
-                inbox.cut = None;
-                inbox.reopened = true;
-                drop(inbox);
-                let mut live = lock(&self.shared.live);
-                live.closed_ms[index] = Some(t_ms);
-                live.state.out_of_sight(region);
+            let read = |region| lanes.read(region) || region == Region::Shop;
+            for region in Region::ALL {
+                if !(read(region) && verdict.opens(region)) {
+                    self.shared.slot(region).close();
+                    live.close(region, t_ms);
+                }
             }
         }
+        self.shared.told.notify_all();
         for seen in seen {
             let known = board_print.take_if(|_| seen.region() == Region::Board);
             self.hand_out(&seen, known.unwrap_or_else(|| print_of(&seen)));
@@ -365,72 +184,58 @@ impl Hub {
     /// Whether a region, with this print, looks the same as when its lane last read it, which then
     /// counts as another look at it.
     fn has_read(&self, seen: &Seen<'_>, print: &[u8]) -> bool {
-        let (region, t_ms) = (seen.meta.region, seen.meta.t_ms);
-        let generation = lock(&self.shared.live).state.epoch.generation;
-        let read = self
-            .shared
-            .slot(region)
-            .is_some_and(|slot| lock(&slot.inbox).has_read(region, print, generation, t_ms));
+        let (region, t_ms) = (seen.region(), seen.meta.t_ms);
+        let generation = lock(&self.shared.live).generation();
+        let slot = self.shared.slot(region);
+        let read = slot.has_read(region, print, generation, t_ms);
         if read {
-            buddy_perf::count("lane.unchanged", region.name());
-            self.shared.skipped(generation, region, t_ms);
+            self.shared.unchanged(generation, region, t_ms);
         }
         read
     }
 
-    /// Hands a region, with this print, to its lane, unless that has read it.
+    /// Hands a region to its lane, unless that has read it.
     fn hand_out(&self, seen: &Seen<'_>, print: Vec<u8>) {
         if self.has_read(seen, &print) {
             return;
         }
-        let (region, t_ms) = (seen.meta.region, seen.meta.t_ms);
-        let Some(slot) = self.shared.slot(region) else {
-            return;
-        };
-        let generation = lock(&self.shared.live).state.epoch.generation;
+        let region = seen.region();
+        let slot = self.shared.slot(region);
+        let generation = lock(&self.shared.live).generation();
         let cut = {
             let size = seen.pixels.dimensions();
             let _span = buddy_perf::span_of("frame.cut", region.name()).size(size);
-            let room = std::mem::take(&mut lock(&slot.inbox).room);
-            seen.cut_in(room)
+            seen.cut_in(slot.room())
         };
-        let put = Put {
+        buddy_perf::took_since("lane.given", region.name(), seen.meta.t_ms);
+        let overtaken = slot.put(Put {
             cut: Arc::new(cut),
             print,
             generation,
             at: Instant::now(),
-        };
-        buddy_perf::took_since("lane.given", region.name(), t_ms);
-        if lock(&slot.inbox).cut.replace(put).is_some() {
+        });
+        if overtaken {
             buddy_perf::count("lane.overtaken", region.name());
         }
-        slot.ready.notify_one();
     }
 
     /// Takes the shop as something else read it in a frame captured at `t_ms`, its cards left to
     /// right; `None` when it wasn't there. It counts while the gate lets the shop through.
     pub fn shop(&self, cards: Option<Vec<ShopSlot>>, t_ms: u64, ms: f32) {
         let live = &mut *lock(&self.shared.live);
-        let generation = live.state.epoch.generation;
-        if !live.shop_open || !live.counts(generation, Region::Shop, t_ms) {
+        if !live.shop_open || !live.counts(live.generation(), Region::Shop, t_ms) {
             return;
         }
-        // The same cards again are a still shop's, as when a lane finds its cut unchanged.
-        let same = live
-            .shop_read
-            .as_ref()
-            .is_some_and(|(last, at)| cards.as_ref() == Some(last) && at.elapsed() < REREAD_AFTER);
-        let lane = live.state.lanes.entry(Region::Shop.name()).or_default();
-        if same {
-            lane.seen_ms = t_ms;
-            lane.skipped += 1;
-            live.state.still(Region::Shop, t_ms);
-            buddy_perf::count("lane.unchanged", Region::Shop.name());
-            return;
-        }
-        lane.took(t_ms, ms);
         let last = live.shop_read.as_ref();
-        let moved = last.is_some_and(|(_, at)| at.elapsed() < REREAD_AFTER);
+        let recent = last.filter(|(_, at)| at.elapsed() < REREAD_AFTER);
+        // The same cards again are a still shop's, as when a lane finds its cut unchanged.
+        if recent.is_some_and(|(last, _)| cards.as_ref() == Some(last)) {
+            live.unchanged(Region::Shop, t_ms);
+            return;
+        }
+        let moved = recent.is_some();
+        let lane = live.state.lanes.entry(Region::Shop.name()).or_default();
+        lane.took(t_ms, ms);
         let shop = cards.clone();
         let doubt = live.apply(Reading::Shop { shop }, t_ms, moved);
         self.shared.told.notify_all();
@@ -474,32 +279,16 @@ impl Hub {
         let mut ingress = lock(&self.ingress);
         ingress.reset();
         let mut live = lock(&self.shared.live);
-        let generation = live.state.epoch.generation + 1;
-        let same_game = game.is_some_and(|g| live.pid == Some(g.pid));
+        let generation = live.generation() + 1;
         // The same game after a gap keeps what it knew of the match; the dataset may know more.
-        let mut hurt_ms = if same_game {
-            live.watch.hurt_ms()
-        } else {
-            None
-        };
+        let same_game = game.is_some_and(|g| live.pid == Some(g.pid));
+        let mut hurt_ms = live.watch.hurt_ms().filter(|_| same_game);
         if let (Some(collector), Some(g)) = (&self.shared.collector, game) {
             hurt_ms = hurt_ms.max(collector.start_run(generation, g.pid, g.t_ms));
         }
-        live.watch = MatchWatch::resume(hurt_ms);
-        live.pid = game.map(|g| g.pid);
-        live.restart_generation = generation;
-        live.closed_ms = Default::default();
-        live.shop_open = false;
-        live.shop_read = None;
-        live.news += 1;
-        live.state = GameState {
-            epoch: Epoch {
-                generation,
-                cause: Cause::Restart,
-            },
-            ..GameState::default()
-        };
-        self.shared.clear_inboxes();
+        let watch = MatchWatch::resume(hurt_ms);
+        live.restart(generation, game.map(|g| g.pid), watch);
+        self.shared.clear_slots();
     }
 
     /// Waits until what the collector has kept so far is written, at exit.
@@ -524,8 +313,7 @@ impl Hub {
 impl Drop for Hub {
     fn drop(&mut self) {
         for slot in &self.shared.slots {
-            lock(&slot.inbox).stop = true;
-            slot.ready.notify_one();
+            slot.stop();
         }
         for thread in self.threads.drain(..) {
             let _ = thread.join();
@@ -539,26 +327,29 @@ fn print_of(seen: &Seen<'_>) -> Vec<u8> {
 }
 
 impl Shared {
-    /// What a region's lane waits on.
-    fn slot(&self, region: Region) -> Option<&Slot> {
-        let index = Region::ALL.iter().position(|&r| r == region)?;
-        self.slots.get(index)
+    fn slot(&self, region: Region) -> &Slot {
+        &self.slots[region as usize]
     }
 
-    fn clear_inboxes(&self) {
-        for slot in &self.slots {
-            let mut inbox = lock(&slot.inbox);
-            (inbox.cut, inbox.room) = (None, Vec::new());
+    fn clear_slots(&self) {
+        self.slots.iter().for_each(Slot::clear);
+    }
+
+    fn collect(&self, put: &Put, reading: &Reading) {
+        let _span = buddy_perf::span("lane.collect");
+        if let Some(collector) = &self.collector {
+            collector.offer(put.generation, &put.cut, &put.print, reading);
         }
     }
 
-    /// Applies a lane's reading of a cut from epoch `generation`, if it still counts. A player list
-    /// may settle a new match: the new epoch begins here, and the list is its first reading. Says
-    /// whether the reading left a field in doubt. `moved` is for [`Live::apply`].
-    fn commit(&self, generation: u64, cut: &Cut, reading: Reading, ms: f32, moved: bool) -> bool {
+    /// Applies a lane's reading of a cut, if it still counts. A player list may settle a new match: the
+    /// new epoch begins here, and the list is its first reading. Says whether the reading left a field
+    /// in doubt. `moved` is for [`Live::apply`].
+    fn commit(&self, put: &Put, reading: Reading, ms: f32, moved: bool) -> bool {
+        let _span = buddy_perf::span("lane.commit");
         let live = &mut *lock(&self.live);
-        let t_ms = cut.meta.t_ms;
-        if !live.counts(generation, cut.region(), t_ms) {
+        let (region, t_ms) = (put.cut.region(), put.cut.meta.t_ms);
+        if !live.counts(put.generation, region, t_ms) {
             return false;
         }
         if let Reading::Players { players } = &reading
@@ -567,42 +358,50 @@ impl Shared {
             self.new_match(live, m);
         }
         let doubt = live.apply(reading, t_ms, moved);
-        let lane = live.state.lanes.entry(cut.region().name()).or_default();
+        let lane = live.state.lanes.entry(region.name()).or_default();
         lane.took(t_ms, ms);
         lane.error = None;
         self.told.notify_all();
         doubt
     }
 
+    /// Starts the epoch of a new match: forgets the old match's readings, moves the collector
+    /// along, and drops the cuts waiting from before.
+    fn new_match(&self, live: &mut Live, m: NewMatch) {
+        live.state.new_match(m);
+        live.news += 1;
+        live.shop_read = None;
+        if let Some(collector) = &self.collector {
+            collector.new_match(live.generation(), m);
+        }
+        self.clear_slots();
+    }
+
     /// Lets a pipeline see the state ([`Pipeline::see`]) before it reads a cut of epoch
     /// `generation`, unless that epoch is over.
     fn show_state(&self, generation: u64, pipeline: &mut dyn Pipeline) {
         let live = lock(&self.live);
-        if live.state.epoch.generation == generation {
+        if live.generation() == generation {
             pipeline.see(&live.state);
         }
     }
 
     /// Shows the collector a board cut with its units as they were just named.
-    fn show_collector(&self, generation: u64, cut: &Arc<Cut>) {
+    fn show_collector(&self, put: &Put) {
         let Some(collector) = &self.collector else {
             return;
         };
         let _span = buddy_perf::span("lane.burst");
-        let live = lock(&self.live).state.board.value.clone();
-        collector.saw_board(generation, cut, live.filter(|b| b.t_ms == cut.meta.t_ms));
+        let named = lock(&self.live).state.board.value.clone();
+        let named = named.filter(|board| board.t_ms == put.cut.meta.t_ms);
+        collector.saw_board(put.generation, &put.cut, named);
     }
 
-    /// Notes a cut skipped as unchanged.
-    fn skipped(&self, generation: u64, region: Region, t_ms: u64) {
+    fn unchanged(&self, generation: u64, region: Region, t_ms: u64) {
         let mut live = lock(&self.live);
-        if !live.counts(generation, region, t_ms) {
-            return;
+        if live.counts(generation, region, t_ms) {
+            live.unchanged(region, t_ms);
         }
-        live.state.still(region, t_ms);
-        let lane = live.state.lanes.entry(region.name()).or_default();
-        lane.seen_ms = t_ms;
-        lane.skipped += 1;
     }
 
     /// Notes a read of a cut captured at `t_ms`, in epoch `generation`, that panicked.
@@ -617,186 +416,18 @@ impl Shared {
         lane.error = Some(why);
     }
 
-    /// Starts the epoch of a new match: forgets the old match's readings, moves the collector
-    /// along, and drops the cuts waiting from before.
-    fn new_match(&self, live: &mut Live, m: NewMatch) {
-        live.state.new_match(m);
-        live.news += 1;
-        live.shop_read = None;
-        if let Some(collector) = &self.collector {
-            collector.new_match(live.state.epoch.generation, m);
-        }
-        self.clear_inboxes();
-    }
-
     /// Whether the epoch after `generation` began with a capture restart.
     fn restarted_since(&self, generation: u64) -> bool {
         lock(&self.live).restart_generation > generation
     }
 }
 
-/// One lane: waits for its region's newest cut, reads it unless it's unchanged, and puts the
-/// reading into the state. A panic anywhere in that is caught here.
-fn run_lane(region: Region, index: usize, shared: &Shared, make: MakePipeline) {
-    let slot = &shared.slots[index];
-    let mut worker = Worker::new(region, make);
-    loop {
-        let (put, reopened) = {
-            let mut inbox = lock(&slot.inbox);
-            inbox.busy = false;
-            inbox.last.clone_from(&worker.last);
-            loop {
-                if inbox.stop {
-                    return;
-                }
-                if let Some(put) = inbox.cut.take() {
-                    inbox.busy = true;
-                    break (put, std::mem::take(&mut inbox.reopened));
-                }
-                inbox = slot
-                    .ready
-                    .wait(inbox)
-                    .unwrap_or_else(PoisonError::into_inner);
-            }
-        };
-        buddy_perf::took("lane.wait", region.name(), put.at.elapsed());
-        let _span = buddy_perf::span_of("lane", region.name());
-        if reopened {
-            worker.last = None;
-        }
-        let handled = catch_unwind(AssertUnwindSafe(|| {
-            worker.handle(shared, &put);
-        }));
-        if let Err(panic) = handled {
-            worker.failed(shared, put.cut.meta.t_ms, panic_message(panic.as_ref()));
-        }
-        // Unless the collector holds on to it.
-        if let Some(cut) = Arc::into_inner(put.cut) {
-            lock(&slot.inbox).room = cut.image.into_raw();
-        }
-    }
-}
-
-/// A lane's own memory: its pipeline, the epoch that pipeline is in, and its last read.
-struct Worker {
-    region: Region,
-    make: MakePipeline,
-    /// Made when first needed, and anew after a panic.
-    pipeline: Option<Box<dyn Pipeline>>,
-    generation: u64,
-    /// `None` when the next cut must be read, changed or not.
-    last: Option<Last>,
-    /// Reads in a row that panicked.
-    failures: u32,
-}
-
-impl Worker {
-    fn new(region: Region, make: MakePipeline) -> Self {
-        Self {
-            region,
-            make,
-            pipeline: None,
-            generation: 0,
-            last: None,
-            failures: 0,
-        }
-    }
-
-    fn handle(&mut self, shared: &Shared, put: &Put) {
-        let (cut, print, generation) = (&put.cut, &put.print, put.generation);
-        if generation < self.generation {
-            // Handed out just before a newer epoch began.
-            return;
-        }
-        if generation > self.generation {
-            let restarted = shared.restarted_since(self.generation);
-            if let Some(p) = &mut self.pipeline {
-                if restarted { p.reset() } else { p.new_match() }
-            }
-            if restarted {
-                self.failures = 0;
-            }
-            self.generation = generation;
-            self.last = None;
-        }
-        if self.failures >= MAX_FAILURES {
-            return;
-        }
-
-        // It was busy when this came, with one that looks the same.
-        let last = self.last.as_ref();
-        if last.is_some_and(|l| l.stands_for(self.region, print, generation, cut.meta.t_ms)) {
-            buddy_perf::count("lane.unchanged", self.region.name());
-            shared.skipped(generation, self.region, cut.meta.t_ms);
-            return;
-        }
-        // Not read again only because it was time to.
-        let moved = last.is_some_and(|l| {
-            l.generation == generation && l.doubt_ms.is_none() && l.at.elapsed() < REREAD_AFTER
-        });
-
-        let region = self.region;
-        let make = &self.make;
-        let pipeline = self.pipeline.get_or_insert_with(|| make(region));
-        shared.show_state(generation, pipeline.as_mut());
-        let started = Instant::now();
-        let reading = {
-            let _span =
-                buddy_perf::span_of("lane.read", region.name()).size(cut.image.dimensions());
-            pipeline.read(cut)
-        };
-        let ms = started.elapsed().as_secs_f32() * 1000.0;
-        self.failures = 0;
-
-        let collect = buddy_perf::span("lane.collect");
-        if let Some(collector) = &shared.collector {
-            collector.offer(generation, cut, print, &reading);
-        }
-        drop(collect);
-        let doubt = {
-            let _span = buddy_perf::span("lane.commit");
-            shared.commit(generation, cut, reading, ms, moved)
-        };
-        if region == Region::Board {
-            shared.show_collector(generation, cut);
-        }
-        self.last = Some(Last {
-            print: print.clone(),
-            generation,
-            at: Instant::now(),
-            doubt_ms: doubt.then_some(cut.meta.t_ms),
-        });
-    }
-
-    /// A read panicked: drop the pipeline (it's made anew for the next cut) and say so; stop
-    /// reading once it keeps happening.
-    fn failed(&mut self, shared: &Shared, t_ms: u64, why: String) {
-        self.pipeline = None;
-        self.last = None;
-        self.failures += 1;
-        let name = self.region.name();
-        let why = if self.failures >= MAX_FAILURES {
-            format!("stopped after {MAX_FAILURES} failed reads in a row: {why}")
-        } else {
-            why
-        };
-        eprintln!("the {name} lane failed: {why}");
-        shared.failed(self.generation, self.region, t_ms, why);
-    }
-}
-
-fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
-    panic
-        .downcast_ref::<&str>()
-        .map(|s| (*s).to_string())
-        .or_else(|| panic.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "a panic".into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cut::Cut;
     use crate::known::Sight;
+    use crate::matches::Cause;
     use crate::state::{BoardRead, Field, Player};
     use buddy_vision::VisionError;
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
@@ -878,26 +509,6 @@ mod tests {
     }
 
     #[test]
-    fn only_what_is_on_screen_has_an_age() {
-        let mut live = Live::default();
-        assert!(live.on_screen().is_empty(), "nothing seen yet");
-        for (region, seen_ms) in [
-            (Region::Board, 70),
-            (Region::Level, 90),
-            (Region::UnitTip, 90),
-        ] {
-            let lane = live.state.lanes.entry(region.name()).or_default();
-            lane.seen_ms = seen_ms;
-        }
-        // The board was covered at 80, and hasn't been read since.
-        let board = Region::ALL.iter().position(|r| *r == Region::Board);
-        live.closed_ms[board.unwrap()] = Some(80);
-        assert_eq!(live.on_screen(), [(Region::Level, 90)]);
-        live.state.lanes.entry("board").or_default().seen_ms = 95;
-        assert_eq!(live.on_screen(), [(Region::Level, 90), (Region::Board, 95)]);
-    }
-
-    #[test]
     fn a_region_left_out_is_never_cut_or_read() {
         let make: MakeOcr = Arc::new(|| Arc::new(NoOcr) as Arc<dyn TextReader>);
         let hub = Hub::start(make, None).expect("start");
@@ -905,7 +516,7 @@ mod tests {
             extras: false,
             shop: false,
         });
-        let lanes = *lock(&hub.shared.lanes);
+        let lanes = *lock(&hub.lanes);
         let read: Vec<Region> = Region::ALL.into_iter().filter(|&r| lanes.read(r)).collect();
         assert!(read.contains(&Region::Board) && read.contains(&Region::Level));
         for region in Region::EXTRAS.into_iter().chain([Region::Shop]) {
@@ -951,33 +562,6 @@ mod tests {
             hub.state().shop.value.is_none(),
             "a new run has shown none yet"
         );
-    }
-
-    /// While a lane reads, what looks like its last read is still handed to it: the state will be
-    /// of the cut it's reading now.
-    #[test]
-    fn nothing_is_skipped_while_its_lane_is_busy() {
-        let print = vec![100; 576];
-        let mut inbox = Inbox {
-            last: Some(Last {
-                print: print.clone(),
-                generation: 3,
-                at: Instant::now(),
-                doubt_ms: None,
-            }),
-            ..Inbox::default()
-        };
-        let read = |inbox: &Inbox, print: &[u8], generation| {
-            inbox.has_read(Region::Gold, print, generation, 0)
-        };
-        assert!(read(&inbox, &print, 3));
-        assert!(!read(&inbox, &print, 4), "another epoch");
-        assert!(!read(&inbox, &[140; 576], 3), "another picture");
-        inbox.busy = true;
-        assert!(!read(&inbox, &print, 3));
-        inbox.busy = false;
-        inbox.reopened = true;
-        assert!(!read(&inbox, &print, 3), "it was out of sight");
     }
 
     /// A frame with the shape of a round label ("2-1") where the expanded round bar shows it,

@@ -39,7 +39,7 @@ pub const MATCHES_KEPT: usize = 8;
 /// How long the player's board is gone in a fight, at least.
 const FIGHT_MS: u64 = 10_000;
 /// Boards further apart aren't compared: a still one is read again before that
-/// ([`crate::hub::REREAD_AFTER`]).
+/// (`hub::lane::REREAD_AFTER`).
 const COMPARED_MS: u64 = 4_000;
 /// How far the bar of a unit that stands still may be from where it was, in a frame 1440 high.
 const STILL_PX: f32 = 6.0;
