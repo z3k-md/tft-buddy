@@ -107,6 +107,14 @@ impl Boards {
         boards
     }
 
+    /// The boards of one boards file, with its comps file.
+    pub fn from_files(boards: &[u8], comps: &[u8], catalog: Arc<Catalog>) -> Result<Self, String> {
+        let mut columns = Columns::default();
+        columns.push_file(boards)?;
+        columns.set_comps(comps)?;
+        Ok(Self::new(columns, catalog))
+    }
+
     /// These boards as some of `everyone`'s.
     fn among(self, everyone: Self) -> Self {
         let everyone = Some(Box::new(everyone));

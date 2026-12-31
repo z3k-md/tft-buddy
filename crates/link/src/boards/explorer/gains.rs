@@ -5,6 +5,7 @@
 //! an item for those it's usually held with.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::{self, Builder};
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -80,8 +81,10 @@ impl Boards {
             }
             rows
         };
-        std::thread::scope(|scope| {
-            let others: Vec<_> = (1..THREADS).map(|_| scope.spawn(some)).collect();
+        thread::scope(|scope| {
+            // Where there are no threads, as in a browser, this one does it all.
+            let start = |_| Builder::new().spawn_scoped(scope, some).ok();
+            let others: Vec<_> = (1..THREADS).filter_map(start).collect();
             let mut rows = some();
             for thread in others {
                 rows.extend(thread.join().expect("a holder's builds are counted"));
