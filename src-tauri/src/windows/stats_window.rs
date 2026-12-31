@@ -10,8 +10,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use buddy_capture::GameWindow;
+use buddy_capture::{ClientRect, GameWindow};
 use buddy_gamestate::GameState;
+use buddy_link::now_ms;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
@@ -20,7 +21,7 @@ use crate::commands::{CommandResult, save_settings};
 use crate::dev::usage::{Sampler, Usage};
 use crate::events;
 use crate::settings::{Settings, Spot};
-use crate::status::{ClientRect, Shared, now_ms};
+use crate::status::Shared;
 use crate::windows::native_window::{self, Rect};
 use crate::windows::panel;
 use crate::windows::popup::Popup;
@@ -93,7 +94,7 @@ impl StatsWindow {
             self.asked = Instant::now();
             self.usage.ask();
         }
-        follow(&self.app, shown.then(|| game.client.into()));
+        follow(&self.app, shown.then_some(game.client));
         let _span = buddy_perf::span("reader.emit");
         events::GAME_STATE.send_to(
             &self.app,

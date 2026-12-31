@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
-use buddy_capture::GameWindow;
+use buddy_capture::{ClientRect, GameWindow};
+use buddy_link::now_ms;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -55,26 +56,6 @@ pub struct GameStatus {
     pub minimized: bool,
 }
 
-/// The game's client area in physical screen pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-pub struct ClientRect {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
-
-impl From<buddy_capture::Rect> for ClientRect {
-    fn from(r: buddy_capture::Rect) -> Self {
-        Self {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct StatusError {
     pub message: String,
@@ -85,7 +66,7 @@ impl From<&GameWindow> for GameStatus {
     fn from(w: &GameWindow) -> Self {
         Self {
             pid: w.pid,
-            client: w.client.into(),
+            client: w.client,
             foreground: w.foreground,
             minimized: w.minimized,
         }
@@ -114,13 +95,6 @@ pub struct Shared {
     /// another's field, and two saves never write the file at once.
     settings_turn: Mutex<()>,
     live: Mutex<Live>,
-}
-
-pub fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 impl Shared {
@@ -267,11 +241,6 @@ impl Shared {
             message,
             t_ms: now_ms(),
         });
-    }
-
-    /// The game window as last seen: [`Status::game`] without building the whole status.
-    pub fn game(&self) -> Option<GameStatus> {
-        self.live().window.as_ref().map(GameStatus::from)
     }
 
     pub fn status(&self) -> Status {

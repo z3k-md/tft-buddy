@@ -13,11 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use buddy_link::now_ms;
 use tauri::AppHandle;
 #[cfg(any(windows, target_os = "macos"))]
 use tauri::Manager;
 
-use crate::status::now_ms;
 use crate::threads;
 
 pub const FOLDER: &str = "panel-shots";

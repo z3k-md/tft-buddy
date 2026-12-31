@@ -7,13 +7,14 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use buddy_capture::ClientRect;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WindowEvent};
 
 use crate::events;
 use crate::locks::lock;
 use crate::settings::Spot;
-use crate::status::{ClientRect, Shared};
+use crate::status::Shared;
 use crate::windows::game_rect;
 use crate::windows::native_window::{self, Rect};
 use crate::windows::spot::{self, centre_of, centred_at};

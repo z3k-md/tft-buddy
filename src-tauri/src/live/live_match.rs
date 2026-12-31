@@ -14,13 +14,14 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use buddy_link::now_ms;
 use buddy_match::{MatchSource, Sight};
 use tauri::{AppHandle, Manager};
 
 use crate::DEV;
 use crate::live::gamestate::ScreenReader;
 use crate::planner::Planner;
-use crate::status::{Shared, now_ms};
+use crate::status::Shared;
 use crate::threads;
 use crate::windows::stats_window::StatsWindow;
 

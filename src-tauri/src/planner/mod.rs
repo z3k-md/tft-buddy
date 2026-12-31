@@ -13,6 +13,7 @@ mod this_match;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use buddy_link::now_ms;
 use buddy_planner::{
     EditError, EditOutcome, Hex, PLANS_FILE, PendingWrite, PlanState, PlanStore, PlannerEditArgs,
     Team, Wanted,
@@ -24,7 +25,6 @@ use crate::data::stats::Stats;
 use crate::dev::star_log::StarLog;
 use crate::events;
 use crate::locks::lock;
-use crate::status::now_ms;
 use board::Board;
 use marks::Marks;
 pub use marks::SentMarks;

@@ -82,7 +82,7 @@ impl ShopSink for ShopFeed {
         let settings = self.shared.settings();
         // Marks while the game is in front or the planner panel is open over it; none while
         // alt-tabbed. The window as it is now; the game the frame came from, as it was then.
-        let game_seen = self.shared.game().is_some_and(|g| {
+        let game_seen = self.shared.window().is_some_and(|g| {
             g.pid == info.run.pid && !g.minimized && (g.foreground || panel::is_over_game())
         });
         self.planner

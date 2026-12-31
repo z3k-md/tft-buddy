@@ -10,6 +10,7 @@
 
 use std::path::Path;
 
+use buddy_link::now_ms;
 use buddy_match::{CollabSign, Latest, Sight};
 use buddy_planner::{
     CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
@@ -18,7 +19,6 @@ use buddy_planner::{
 use super::Planner;
 use crate::events;
 use crate::locks::lock;
-use crate::status::now_ms;
 use crate::windows::{collab_badge, panel};
 
 /// The last game process seen and whether a match is under way in it ([`LastGame`]), for the app's

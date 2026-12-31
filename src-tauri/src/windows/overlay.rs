@@ -2,9 +2,10 @@
 //! never drawn inside the game, takes no clicks or focus, and Windows Graphics Capture of the
 //! game window never sees it (docs/compliance.md).
 
+use buddy_capture::ClientRect;
 use tauri::AppHandle;
 
-use crate::status::ClientRect;
+use crate::windows::native_window::all_of;
 use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "overlay";
@@ -17,5 +18,5 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
 /// Covers the game's client area with the overlay, or hides it (`None`).
 pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
-    POPUP.follow(app, |_| client.map(Into::into));
+    POPUP.follow(app, |_| client.map(all_of));
 }

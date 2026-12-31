@@ -167,7 +167,7 @@ impl ScreenReader {
         {
             self.hub.restart(Some(GameProcess {
                 pid: game.pid,
-                t_ms: crate::status::now_ms(),
+                t_ms: buddy_link::now_ms(),
             }));
             self.shared.lost_sight_of_game();
             *watched = Watched {
@@ -278,7 +278,7 @@ mod tests {
             Some(GameWindow {
                 hwnd: 5,
                 pid,
-                client: buddy_capture::Rect::default(),
+                client: buddy_capture::ClientRect::default(),
                 scale: 1,
                 minimized: false,
                 foreground: true,

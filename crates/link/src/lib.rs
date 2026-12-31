@@ -22,7 +22,7 @@ pub use builds::{Builds, THIN_COPIES};
 pub use cache::{Cache, Cached};
 pub use client::{Client, DEFAULT_SERVER_URL, LinkError};
 pub use collab::{Finish, Late, LateBoards, StatsCollab, StatsFinish};
-pub use files::{read_json, write_atomic, write_json};
+pub use files::{now_ms, read_json, write_atomic, write_json};
 pub use held_by::{HeldBy, Holders, holders};
 pub use sample::{Rank, RankedBy, Region, Sample};
 pub use stats::{ExplorerFiles, SampleAverage, StatsPack};

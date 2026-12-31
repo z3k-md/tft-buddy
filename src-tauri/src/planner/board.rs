@@ -4,6 +4,7 @@
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use buddy_link::now_ms;
 use buddy_match::{MatchState, Spot};
 use buddy_planner::{
     BoardNow, BoardSeen, EditError, EditErrorCode, FieldedUnit, Hex, LastBoard, SnapshotOutcome,
@@ -13,7 +14,6 @@ use buddy_planner::{
 use super::Planner;
 use crate::events;
 use crate::locks::{lock, wait};
-use crate::status::now_ms;
 
 /// How long Snapshot waits for a board that's changing to stand still.
 const STILL_WITHIN: Duration = Duration::from_secs(2);

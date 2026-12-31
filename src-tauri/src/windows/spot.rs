@@ -4,9 +4,11 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use buddy_capture::ClientRect;
+
 use crate::locks::lock;
 use crate::settings::{Settings, Spot};
-use crate::status::{ClientRect, Shared};
+use crate::status::Shared;
 use crate::windows::game_rect;
 use crate::windows::native_window::{self, Rect};
 

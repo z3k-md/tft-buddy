@@ -5,12 +5,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use buddy_capture::ClientRect;
 use tauri::{AppHandle, Manager};
 
 use crate::planner::Planner;
-use crate::status::{ClientRect, Shared};
+use crate::status::Shared;
 use crate::windows::hotkey::{Hotkey, Opens};
-use crate::windows::native_window::{self, Rect};
+use crate::windows::native_window;
 use crate::windows::panel::{self, Surface};
 use crate::windows::{button, collab_badge, game_rect, overlay, spot, stats_window, strip, ticks};
 
@@ -113,7 +114,7 @@ fn tick(app: &AppHandle, shared: &Shared, [plan, board]: &mut [Hotkey; 2]) {
 
     // A new game process is a new match, read or no read.
     if let Some(planner) = app.try_state::<Arc<Planner>>() {
-        planner.note_game(shared.game().map(|g| g.pid));
+        planner.note_game(shared.window().map(|g| g.pid));
     }
 
     let settings = shared.settings();
@@ -132,10 +133,10 @@ fn look(shared: &Shared) -> Seen {
     {
         native_window::set_scale(window.scale.into());
     }
-    native_window::set_drag_area(game.map(Rect::from));
+    native_window::set_drag_area(game.map(native_window::all_of));
     Seen {
         game,
-        game_front: game.is_some() && shared.game().is_some_and(|g| g.foreground),
+        game_front: game.is_some() && shared.window().is_some_and(|g| g.foreground),
         panel: panel::opened().map(|open| SeenPanel {
             on: open.on,
             front: panel::has_keyboard() || strip::has_keyboard(),

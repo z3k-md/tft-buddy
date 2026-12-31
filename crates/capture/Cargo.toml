@@ -10,7 +10,9 @@ publish.workspace = true
 buddy-perf = { path = "../perf" }
 crossbeam-channel.workspace = true
 image.workspace = true
+serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
+ts-rs.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 log.workspace = true

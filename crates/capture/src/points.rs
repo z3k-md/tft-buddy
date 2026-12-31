@@ -2,7 +2,7 @@
 //! which part of a window is its title bar. This turns a window's bounds into its client area in
 //! pixels: points times the scale of the display it's on.
 
-use crate::Rect;
+use crate::ClientRect;
 
 /// The height of a window's title bar on a system of this major version. macOS 26 made it taller
 /// for apps built since, as the game is.
@@ -95,10 +95,10 @@ pub(crate) fn client_top(window: &Points, display: &Display) -> u32 {
 }
 
 /// The client area on screen, in pixels.
-pub(crate) fn client(window: &Points, display: &Display) -> Rect {
+pub(crate) fn client(window: &Points, display: &Display) -> ClientRect {
     let (width, height) = frame_size(window, display);
     let top = client_top(window, display);
-    Rect {
+    ClientRect {
         x: px(window.x, display.scale) as i32,
         y: px(window.y, display.scale) as i32 + top as i32,
         width,
@@ -132,8 +132,8 @@ mod tests {
         title_bar: 28.0,
     };
 
-    fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
-        Rect {
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> ClientRect {
+        ClientRect {
             x,
             y,
             width,

@@ -11,6 +11,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crossbeam_channel::Receiver;
+use serde::Serialize;
+use ts_rs::TS;
 
 mod buffers;
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
@@ -41,8 +43,7 @@ pub struct GameWindow {
     /// window server's id for the window.
     pub hwnd: isize,
     pub pid: u32,
-    /// Client area in physical screen pixels.
-    pub client: Rect,
+    pub client: ClientRect,
     /// Screen pixels to a unit the system places windows in: 1 on Windows, 2 on a Retina display.
     pub scale: u32,
     /// Minimized, or on a Mac also on a Space that isn't showing.
@@ -50,8 +51,9 @@ pub struct GameWindow {
     pub foreground: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Rect {
+/// The game's client area in physical screen pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, TS)]
+pub struct ClientRect {
     pub x: i32,
     pub y: i32,
     pub width: u32,

@@ -16,6 +16,7 @@
 
 use std::sync::Mutex;
 
+use buddy_capture::ClientRect;
 use buddy_planner::{FlagColor, ShopMark, ShopMarks};
 use serde::Serialize;
 use tauri::AppHandle;
@@ -23,7 +24,6 @@ use ts_rs::TS;
 
 use crate::events;
 use crate::locks::lock;
-use crate::status::ClientRect;
 use crate::windows::native_window::Rect;
 use crate::windows::popup::{Change, Popup};
 use crate::windows::spot::unit;

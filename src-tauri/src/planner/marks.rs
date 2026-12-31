@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use buddy_link::now_ms;
 use buddy_planner::{MarkHold, SHOP_SLOTS, ShopFrame, ShopMarks, ShopMatcher, Wanted};
 use serde::Serialize;
 use ts_rs::TS;
@@ -12,7 +13,6 @@ use super::Planner;
 use crate::events;
 use crate::live::shop_worker::FrameInfo;
 use crate::locks::lock;
-use crate::status::now_ms;
 use crate::threads;
 use crate::windows::{overlay, ticks};
 

@@ -338,7 +338,9 @@ dependencies = [
  "objc2-core-video",
  "objc2-foundation",
  "objc2-screen-capture-kit",
+ "serde",
  "thiserror 2.0.24",
+ "ts-rs",
  "windows",
 ]
 

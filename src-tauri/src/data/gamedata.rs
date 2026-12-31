@@ -13,13 +13,12 @@ use std::time::Duration;
 
 use buddy_link::client::Fetched;
 use buddy_link::gamedata::{GameData, METATFT, metatft_path};
-use buddy_link::{Client, read_json, write_json};
+use buddy_link::{Client, now_ms, read_json, write_json};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::events;
 use crate::locks::{read, write};
-use crate::status::now_ms;
 use crate::threads;
 
 pub const BUNDLED_FILE: &str = "gamedata.json";

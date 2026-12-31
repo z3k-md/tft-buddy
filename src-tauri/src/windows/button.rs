@@ -1,10 +1,10 @@
 //! The button: a small round one over the game that opens the planner (src/button/). It goes while
 //! the panel is open, which it would only sit over.
 
+use buddy_capture::ClientRect;
 use tauri::AppHandle;
 
 use crate::settings::Spot;
-use crate::status::ClientRect;
 use crate::windows::native_window::Rect;
 use crate::windows::popup::Popup;
 use crate::windows::spot::{centre_of, centred_at};

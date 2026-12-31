@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering}
 
 use block2::RcBlock;
 use buddy_capture::GameWindow;
+use buddy_link::now_ms;
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, NSObject, Sel};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, ffi, msg_send, sel};
 use objc2_app_kit::{
@@ -26,7 +27,6 @@ use tauri::{AppHandle, PhysicalPosition, WebviewWindow};
 
 use super::{DRAGGED, Rect};
 use crate::locks::lock;
-use crate::status::now_ms;
 
 /// How long after its last move a window still counts as dragged: macOS may say where it was
 /// dropped after the mouse button is up.

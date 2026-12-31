@@ -260,7 +260,7 @@ mod tests {
         popup.moved(&shared, (30, 20));
         assert_eq!(kept(), None, "no game to keep it over");
 
-        let client = buddy_capture::Rect {
+        let client = buddy_capture::ClientRect {
             x: 0,
             y: 0,
             width: 1000,
@@ -277,7 +277,7 @@ mod tests {
         popup.moved(&shared, (10, 20));
         assert_eq!(kept(), None, "its own move");
         popup.moved(&shared, (30, 20));
-        assert_eq!(kept(), Some(centre_of(client.into(), B)));
+        assert_eq!(kept(), Some(centre_of(client, B)));
         // It's there already, so wanting it there takes no move.
         assert_eq!(put(Some(B)), None);
     }

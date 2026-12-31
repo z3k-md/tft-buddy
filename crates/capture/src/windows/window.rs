@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Owned};
 
-use crate::{GameWindow, Rect};
+use crate::{ClientRect, GameWindow};
 
 /// The executable the standalone Unreal TFT client runs as.
 const GAME_EXE: &str = "TFTClient-Win64-Shipping.exe";
@@ -134,7 +134,7 @@ fn describe(hwnd: HWND, pid: u32) -> Option<GameWindow> {
 }
 
 /// The client area in physical screen pixels.
-fn client_rect(hwnd: HWND) -> Option<Rect> {
+fn client_rect(hwnd: HWND) -> Option<ClientRect> {
     let mut rect = RECT::default();
     let mut origin = POINT::default();
     // SAFETY: both out pointers are to locals.
@@ -142,7 +142,7 @@ fn client_rect(hwnd: HWND) -> Option<Rect> {
         GetClientRect(hwnd, &mut rect).ok()?;
         ClientToScreen(hwnd, &mut origin).ok().ok()?;
     }
-    Some(Rect {
+    Some(ClientRect {
         x: origin.x,
         y: origin.y,
         width: (rect.right - rect.left).max(0) as u32,

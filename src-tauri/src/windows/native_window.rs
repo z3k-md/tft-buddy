@@ -10,10 +10,10 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
+use buddy_capture::ClientRect;
 use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, Wry};
 
 use crate::locks::lock;
-use crate::status::ClientRect;
 
 /// A window for the view its label names (src/main.ts): frameless, transparent, topmost and out of
 /// the taskbar, made hidden and unfocused.
@@ -44,10 +44,9 @@ pub fn floating<'a>(
 /// A window's spot on screen: (x, y, width, height) in physical pixels.
 pub type Rect = (i32, i32, u32, u32);
 
-impl From<ClientRect> for Rect {
-    fn from(r: ClientRect) -> Self {
-        (r.x, r.y, r.width, r.height)
-    }
+/// All of the game's client area.
+pub fn all_of(r: ClientRect) -> Rect {
+    (r.x, r.y, r.width, r.height)
 }
 
 /// The game's client area: a window that [`keep_drags_inside`] stays in it as it's dragged.

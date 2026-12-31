@@ -3,13 +3,13 @@
 
 use std::collections::BTreeSet;
 
+use buddy_link::now_ms;
 use buddy_match::MatchState;
 use buddy_planner::{FlagColor, HeldUnit, Holding, Plan, PlanStrip};
 
 use super::Planner;
 use crate::events;
 use crate::locks::lock;
-use crate::status::now_ms;
 use crate::windows;
 
 /// How often an unchanged strip is sent again, so an overlay page that loaded late catches up.

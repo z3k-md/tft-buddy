@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use buddy_link::write_json;
+use buddy_link::{now_ms, write_json};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Sender, block_on, channel};
 use tauri::{AppHandle, Manager, State};
@@ -22,7 +22,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::DEV;
 use crate::planner::Planner;
-use crate::status::{Shared, now_ms};
+use crate::status::Shared;
 use crate::threads;
 use crate::windows::panel::{self, Surface};
 use crate::windows::update_toast;

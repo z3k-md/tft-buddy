@@ -17,7 +17,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use buddy_link::{Finish, Late};
+use buddy_capture::ClientRect;
+use buddy_link::{Finish, Late, now_ms};
 use buddy_planner::CollabStatus;
 use buddy_set::Catalog;
 use serde::Serialize;
@@ -28,7 +29,7 @@ use crate::data::stats::Stats;
 use crate::events;
 use crate::locks::lock;
 use crate::settings::{Settings, Spot};
-use crate::status::{ClientRect, Shared, now_ms};
+use crate::status::Shared;
 use crate::windows::native_window::Rect;
 use crate::windows::popup::{Change, Popup};
 use crate::windows::spot::{centre_of, centred_at, unit};
