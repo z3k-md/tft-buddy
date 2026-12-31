@@ -73,20 +73,27 @@ const PLAIN: f32 = 0.97;
 /// How far a number sits from its spot, in samples.
 type Moved = (i32, i32);
 
+/// The pictures in a font's file, each with what it's of: blocks of that and the rows of the
+/// picture, in hexadecimal with `.` for 0.
+pub(crate) fn pictures(text: &str) -> impl Iterator<Item = (&str, Vec<Vec<f32>>)> {
+    let brightness = |c: char| c.to_digit(16).unwrap_or(0) as f32 / 15.0;
+    text.split("\n\n").filter_map(move |block| {
+        let (of, rows) = block.trim().split_once('\n')?;
+        let rows = rows
+            .lines()
+            .map(|row| row.chars().map(brightness).collect());
+        Some((of, rows.collect()))
+    })
+}
+
 impl Font {
-    /// Blocks of a digit and the rows of its picture, in hexadecimal with `.` for 0.
     fn parse(text: &str, advance: i32) -> Self {
-        let blocks: Vec<Vec<&str>> = text
-            .split("\n\n")
-            .map(|b| b.lines().skip(1).filter(|l| !l.is_empty()).collect())
-            .collect();
-        let (w, h) = (blocks[0][0].len(), blocks[0].len());
+        let pictures: Vec<Vec<Vec<f32>>> = pictures(text).map(|(_, rows)| rows).collect();
+        let (w, h) = (pictures[0][0].len(), pictures[0].len());
         let mut glyphs = vec![PerGlyph::default(); w * h];
         let (mut sums, mut squares) = (PerGlyph::default(), PerGlyph::default());
-        for (g, rows) in blocks.iter().enumerate() {
-            let values = rows.iter().flat_map(|r| r.chars());
-            for (at, c) in glyphs.iter_mut().zip(values) {
-                let v = c.to_digit(16).unwrap_or(0) as f32 / 15.0;
+        for (g, rows) in pictures.iter().enumerate() {
+            for (at, &v) in glyphs.iter_mut().zip(rows.iter().flatten()) {
                 at[g] = v;
                 sums[g] += v;
                 squares[g] += v * v;
