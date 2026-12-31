@@ -48,12 +48,7 @@ export function notesFor(version: string, changelog: string): string {
 
 /** What installed copies read to find the update (Tauri's static manifest). A release without a
  * Mac build leaves the Macs out: their copies find nothing newer. */
-export function manifest(
-  version: string,
-  notes: string,
-  signatures: { windows: string; mac?: string },
-  date: Date
-) {
+function manifest(version: string, notes: string, signatures: { windows: string; mac?: string }) {
   const file = (signature: string, name: string) => ({
     signature,
     url: `${RELEASES}/download/v${version}/${name}`,
@@ -61,7 +56,7 @@ export function manifest(
   return {
     version,
     notes,
-    pub_date: date.toISOString(),
+    pub_date: new Date().toISOString(),
     platforms: {
       'windows-x86_64': file(signatures.windows, INSTALLER),
       ...(signatures.mac && { 'darwin-aarch64': file(signatures.mac, MAC_UPDATE) }),
@@ -119,7 +114,7 @@ export function mac(built: string, out: string, version: string) {
 }
 
 /** The Mac update's signature, its two files copied to `out`; nothing without a Mac build. */
-export function takeMac(from: string | undefined, out: string): string | undefined {
+function takeMac(from: string | undefined, out: string): string | undefined {
   if (!from || !existsSync(from)) return undefined;
   for (const file of [MAC_INSTALLER, MAC_UPDATE]) copyFileSync(join(from, file), join(out, file));
   return readFileSync(join(from, `${MAC_UPDATE}.sig`), 'utf8').trim();
@@ -137,7 +132,7 @@ export function bundle(
   const windows = readFileSync(`${installer}.sig`, 'utf8').trim();
   mkdirSync(out, { recursive: true });
   copyFileSync(installer, join(out, INSTALLER));
-  const latest = manifest(version, notes, { windows, mac: takeMac(macFrom, out) }, new Date());
+  const latest = manifest(version, notes, { windows, mac: takeMac(macFrom, out) });
   writeFileSync(join(out, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
   writeFileSync(join(out, 'notes.md'), notes + '\n');
 }
