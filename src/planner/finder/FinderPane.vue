@@ -8,7 +8,7 @@
   import ChampionsTab from './ChampionsTab.vue';
   import type { CompList, ListedComp } from './compList';
   import CompsTab from './CompsTab.vue';
-  import type { Finder, FinderTab } from './finder';
+  import type { Finder } from './finder';
   import FinderHit from './FinderHit.vue';
   import ItemsTab from './ItemsTab.vue';
   import LevelGrid from '../parts/LevelGrid.vue';
@@ -17,6 +17,7 @@
   import { plural } from '../messages';
   import type { PlanView } from '../planView';
   import { whileShown } from './shown';
+  import type { FinderTab } from './tabs';
   import { fmtCount, type Stats } from '../stats';
   import { termKey, termText, unitsOf } from '../terms';
   import { tips } from '../../ui/tips';

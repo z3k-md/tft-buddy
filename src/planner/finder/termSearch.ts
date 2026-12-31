@@ -6,6 +6,7 @@
 import { nameKey, type CatalogIndex } from '../catalog';
 import { initials, nicknames, words } from '../parts/search';
 import type { ItemKind, StatsComp, Term } from '../../contract';
+import { isStart, typoFit, wordFit, wordsFit, type NameKeys } from './nameFit';
 import { itemTerm, mergeTerms, stepTo, termName, unitTerm } from '../terms';
 
 /** Item names players shorten to something other than their initials, or whose initials
@@ -63,20 +64,13 @@ export interface Reading {
   done: Term[];
   hits: TermHit[];
 }
-const NOTHING: Reading = { done: [], hits: [] };
+export const NOTHING: Reading = { done: [], hits: [] };
 
-interface Entry extends TermHit {
+interface Entry extends NameKeys {
+  hit: TermHit;
   /** How much it's played: of two equal matches, the more played first. */
   played: number;
-  key: string;
-  words: string[];
-  nicks: readonly string[];
-  /** "ie"; empty for a single word. */
-  initials: string;
 }
-
-/** How a word fits, best first. */
-const Rank = { Exact: 0, Nickname: 1, Initials: 2, Prefix: 3, Word: 4, Substring: 5 } as const;
 
 const COUNT = /^\d{1,2}$/;
 /** "3★", "3*+" and "3star", which only a champion can be. */
@@ -106,9 +100,7 @@ export class TermSearch {
       const plain = words(name.replace(/^Radiant /, ''));
       const short = plain.length > 1 && kind !== 'Emblem' && kind !== 'Trait';
       return {
-        term,
-        name,
-        kind,
+        hit: { term, name, kind },
         played: played.get(term.id) ?? 0,
         key: nameKey(name),
         // "Slayer spat".
@@ -180,10 +172,11 @@ export class TermSearch {
   /** The emblems a name finds; all of them for none, as far as they fit. */
   private emblems(name: string): TermHit[] {
     const whole = nameKey(name);
-    const found = this.ranked((e) =>
-      e.kind !== 'Emblem' ? null : whole ? wordRank(e, whole) : Rank.Exact
-    );
-    return found.slice(0, HITS).map(({ term, name, kind }) => ({ term, name, kind }));
+    const found = this.ranked((e) => {
+      if (e.hit.kind !== 'Emblem') return null;
+      return whole ? wordFit(e, whole) : 0;
+    });
+    return found.slice(0, HITS).map((e) => e.hit);
   }
 
   /** The traits typed at `n`, the last first; with none, those of the champions typed that have
@@ -255,29 +248,19 @@ export class TermSearch {
   private find(typed: readonly string[], forgive: boolean): TermHit[] {
     const each = typed.flatMap(words);
     if (!each.length) return [];
-    const whole = each.join('');
-    let found = this.ranked((e) => {
-      const ranks = each.map((w) => wordRank(e, w));
-      const all = ranks.includes(null) || !apart(e, each) ? null : Math.max(...(ranks as number[]));
-      const one = wordRank(e, whole);
-      return one === null ? all : all === null ? one : Math.min(one, all);
-    });
-    if (!found.length && forgive)
-      found = this.ranked((e) => {
-        const single = each.length === 1 ? e.words.map((word) => typos(whole, word)) : [];
-        const off = Math.min(typos(whole, e.key), ...single);
-        return Number.isFinite(off) ? off : null;
-      });
+    const exact = this.ranked((e) => wordsFit(e, each));
+    const found = exact.length || !forgive ? exact : this.ranked((e) => typoFit(e, each));
     // A trait's name finds its champions too, after it.
+    const whole = each.join('');
     const trait = found.find(
-      (e) => e.kind === 'Trait' && whole.length > 2 && (wordRank(e, whole) ?? 9) <= Rank.Prefix
+      (e) => e.hit.kind === 'Trait' && whole.length > 2 && isStart(e, whole)
     );
     if (trait) {
-      const members = new Set(this.index.membersOf(trait.term.id).map((u) => u.id));
-      const theirs = this.entries.filter((e) => members.has(e.term.id) && !found.includes(e));
+      const members = new Set(this.index.membersOf(trait.hit.term.id).map((u) => u.id));
+      const theirs = this.entries.filter((e) => members.has(e.hit.term.id) && !found.includes(e));
       found.push(...theirs.sort((a, b) => b.played - a.played));
     }
-    return found.slice(0, HITS).map(({ term, name, kind }) => ({ term, name, kind }));
+    return found.slice(0, HITS).map((e) => e.hit);
   }
 
   private ranked(rank: (e: Entry) => number | null): Entry[] {
@@ -289,60 +272,12 @@ export class TermSearch {
       .sort(
         (a, b) =>
           a.r - b.r ||
-          ORDER.indexOf(a.e.kind) - ORDER.indexOf(b.e.kind) ||
+          ORDER.indexOf(a.e.hit.kind) - ORDER.indexOf(b.e.hit.kind) ||
           b.e.played - a.e.played ||
-          a.e.name.localeCompare(b.e.name)
+          a.e.hit.name.localeCompare(b.e.hit.name)
       )
       .map(({ e }) => e);
   }
 }
 
 const same = (a: Term, b: Term | undefined) => JSON.stringify(a) === JSON.stringify(b);
-
-function wordRank(e: Entry, w: string): number | null {
-  if (e.key === w) return Rank.Exact;
-  if (e.nicks.includes(w)) return Rank.Nickname;
-  if (e.initials === w) return Rank.Initials;
-  if (e.key.startsWith(w)) return Rank.Prefix;
-  if (e.words.some((x) => x.startsWith(w))) return Rank.Word;
-  if (w.length > 2 && e.key.includes(w)) return Rank.Substring;
-  return null;
-}
-
-/** Whether each word typed is of a word of the name's own: "ie ie" is two of it, and "viego vi" two
- * champions. */
-function apart(e: Entry, typed: readonly string[]): boolean {
-  const left = [...e.words];
-  let short = e.nicks.length > 0 || e.initials.length > 0;
-  return [...typed]
-    .sort((a, b) => b.length - a.length)
-    .every((w) => {
-      const starts = left.findIndex((x) => x.startsWith(w));
-      const at = starts >= 0 ? starts : left.findIndex((x) => x.includes(w));
-      if (at >= 0) left.splice(at, 1);
-      else if (short && (e.initials === w || e.nicks.includes(w))) short = false;
-      else return false;
-      return true;
-    });
-}
-
-/** How many letters `typed` is off from the start of `name`: added, missed, wrong or swapped.
- * Infinity past what its length allows: one from four letters, two from seven. */
-function typos(typed: string, name: string): number {
-  const most = typed.length >= 7 ? 2 : typed.length >= 4 ? 1 : 0;
-  if (!most || typed[0] !== name[0]) return Infinity;
-  let before: number[] = [];
-  let last = Array.from({ length: name.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= typed.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= name.length; j++) {
-      const same = typed[i - 1] === name[j - 1];
-      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (same ? 0 : 1));
-      if (i > 1 && j > 1 && typed[i - 1] === name[j - 2] && typed[i - 2] === name[j - 1])
-        row[j] = Math.min(row[j], before[j - 2] + 1);
-    }
-    [before, last] = [last, row];
-  }
-  const off = Math.min(...last);
-  return off <= most ? off : Infinity;
-}

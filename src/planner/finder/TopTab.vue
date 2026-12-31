@@ -11,7 +11,7 @@
   import type { CompList, ListedComp } from './compList';
   import CompRow from './CompRow.vue';
   import Face from '../parts/Face.vue';
-  import type { Finder, FinderTab } from './finder';
+  import type { Finder } from './finder';
   import { useFit, type BoardChange } from './fit';
   import Glyph from '../../ui/Glyph.vue';
   import ItemGrid from './ItemGrid.vue';
@@ -25,6 +25,7 @@
   import RosterGrid from './RosterGrid.vue';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
+  import type { FinderTab } from './tabs';
   import { fmtCount, fmtDelta, tone } from '../stats';
   import {
     THIN_COPIES,

@@ -7,11 +7,12 @@ import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import stats from '../../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import { useFinder, type FinderTab } from './finder';
+import { useFinder } from './finder';
+import type { FinderTab } from './tabs';
 import { levelsText } from '../levels';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import type { Explored, OverviewPack, Term } from '../../contract';
-import { termName, unitTerm } from '../terms';
+import { itemTerm, termName, unitTerm } from '../terms';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
 const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;
@@ -168,6 +169,15 @@ describe('useFinder', () => {
     expect(terms()).toBe('7 Pentakill');
     finder.turn(0);
     expect(terms()).toBe('3 Pentakill');
+  });
+
+  test('a component has nothing to turn to, and what is typed stays', () => {
+    const { finder } = setup();
+    const sword = index.catalog.items.find((i) => i.name === 'B.F. Sword')!;
+    finder.ask([itemTerm(index, sword.id)], 'items');
+    finder.text.value = 'kay';
+    finder.turn(0);
+    expect(finder.text.value).toBe('kay');
   });
 
   test('with nothing searched there are only the levels, until one is picked', async () => {
