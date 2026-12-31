@@ -5,3 +5,5 @@ pub mod art;
 pub mod gamedata;
 pub mod setpack;
 pub mod stats;
+#[cfg(test)]
+mod testing;

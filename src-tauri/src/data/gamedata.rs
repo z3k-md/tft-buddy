@@ -146,9 +146,8 @@ pub fn planner_gamedata(store: tauri::State<'_, Arc<GameDataStore>>) -> Option<A
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::testing::{TempDir, answer, serve};
     use std::fs;
-    use std::io::{BufRead, BufReader, Write};
-    use std::net::TcpListener;
 
     fn data(set: u32, release: &str) -> GameData {
         GameData {
@@ -163,17 +162,9 @@ mod tests {
         }
     }
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("buddy-gamedata-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     #[test]
     fn the_cache_wins_over_the_bundle_for_the_same_set() {
-        let dir = temp_dir("cache");
+        let dir = TempDir::new("gamedata-cache");
         let bundled = dir.join(BUNDLED_FILE);
         fs::write(&bundled, serde_json::to_vec(&data(19, "bundled")).unwrap()).unwrap();
         let s = GameDataStore::load(19, &dir, Some(&bundled));
@@ -201,7 +192,7 @@ mod tests {
 
     #[test]
     fn another_sets_text_is_not_used() {
-        let dir = temp_dir("set");
+        let dir = TempDir::new("gamedata-set");
         let bundled = dir.join(BUNDLED_FILE);
         fs::write(&bundled, serde_json::to_vec(&data(18, "old")).unwrap()).unwrap();
         assert!(
@@ -217,35 +208,21 @@ mod tests {
             r#"{{ "_metadata": {{ "set": "TFTSet19", "release": "{release}" }},
                  "traits": [{{ "apiName": "T" }}], "units": [{{ "apiName": "U" }}] }}"#
         );
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let client = Client::new(&listener.local_addr().unwrap().to_string()).unwrap();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let mut stream = stream.unwrap();
-                let request: Vec<String> = BufReader::new(stream.try_clone().unwrap())
-                    .lines()
-                    .map_while(Result::ok)
-                    .take_while(|line| !line.is_empty())
-                    .collect();
-                let known = format!("if-none-match: {etag}");
-                let (status, body) = if request.iter().any(|h| h.eq_ignore_ascii_case(&known)) {
-                    ("304 Not Modified", "")
-                } else {
-                    ("200 OK", &*export)
-                };
-                let length = body.len();
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status}\r\netag: {etag}\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}"
-                );
-            }
+        let url = serve(move |request| {
+            let known = format!("if-none-match: {etag}");
+            let (status, body) = if request.iter().any(|h| h.eq_ignore_ascii_case(&known)) {
+                ("304 Not Modified", "")
+            } else {
+                ("200 OK", &*export)
+            };
+            answer(status, &format!("etag: {etag}\r\n"), body.as_bytes())
         });
-        client
+        Client::new(&url).unwrap()
     }
 
     #[test]
     fn a_newer_export_is_put_in_use_and_kept_with_its_etag() {
-        let dir = temp_dir("refresh");
+        let dir = TempDir::new("gamedata-refresh");
         let store = GameDataStore::load(19, &dir, None);
         let release = |s: &GameDataStore| s.current().and_then(|d| d.release.clone());
         assert_eq!(store.refresh(&host("first", r#""1""#)), Ok(true));
