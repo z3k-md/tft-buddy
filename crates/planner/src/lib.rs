@@ -44,7 +44,7 @@ pub mod tabs;
 pub mod team_code;
 pub mod this_match;
 
-pub use arrange::arrange;
+pub use arrange::{Team, arrange};
 pub use catalog::{
     CLASSES, Catalog, CatalogItem, CatalogSummon, CatalogTrait, CatalogUnit, DUMMIES, ItemKind,
     LOBBY_DEPENDENT, ORIGINS, Role, SUMMONS, TOWER, TraitKind, is_dummy,

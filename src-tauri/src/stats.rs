@@ -38,6 +38,9 @@ pub const STATS_EVENT: &str = "stats";
 /// How often the server is asked for a newer pack while one is set.
 const REFRESH_EVERY: Duration = Duration::from_secs(60 * 60);
 
+/// The items of a full build. Thief's Gloves fill every slot as one, and go on whoever is left.
+const FULL_BUILD: usize = 3;
+
 /// Where the stats stand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -426,6 +429,21 @@ impl Stats {
     pub fn builds(&self, unit_id: &str, holding: &[String]) -> Option<Builds> {
         let current = lock(&self.inner).current.clone()?;
         Some(Builds::of(&current.pack, unit_id, holding))
+    }
+
+    /// Who of a team, given with its +1 traits, has a full build on the ranked boards; nobody while
+    /// those aren't here, or when hardly anyone plays it.
+    pub fn holders(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<String> {
+        let Ok(loaded) = self.boards() else {
+            return Vec::new();
+        };
+        let _span = buddy_perf::span("stats.holders");
+        let found = loaded.boards.breakdown(unit_ids, bonus_traits);
+        let units = found.into_iter().flat_map(|b| b.units);
+        units
+            .filter(|u| u.item_ids.len() >= FULL_BUILD)
+            .map(|u| u.unit_id)
+            .collect()
     }
 
     /// How the boards that got late placed with this Collab group; `None` when the pack doesn't say.

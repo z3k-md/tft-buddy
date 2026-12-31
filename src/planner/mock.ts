@@ -34,7 +34,6 @@ import type {
 } from './statsTypes';
 import type {
   Catalog,
-  CatalogUnit,
   CollabStatus,
   EditError,
   EditErrorCode,
@@ -249,12 +248,6 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     if (!fits(units, hex, ignore)) throw new Refused('occupied', 'That hex is taken.');
   }
 
-  /** Adds a unit to a plan being made, where auto-placement puts it. */
-  function place(p: Plan, unit: CatalogUnit) {
-    p.units.push({ unit_id: unit.id, hex: autoHex(p.units, unit, p.summons) });
-    p.summons = syncSummons(index, p.units, p.summons);
-  }
-
   /** As Rust: only the active plan may be empty, and a saved one while its tab is open. */
   function dropEmpty() {
     const open = (p: Plan) => tabs.some((t) => t.plan_id === p.id);
@@ -294,8 +287,16 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     }
   }
 
+  /** Where a whole team stands, by who holds items in its breakdown. */
+  function stand(team: readonly string[], bonus: readonly string[] = []) {
+    const known = !opts.noStats && team.length >= 6;
+    const { units } = known ? madeUpBreakdown(index, team, bonus) : { units: [] };
+    const holders = units.filter((u) => u.item_ids.length > 2).map((u) => u.unit_id);
+    return arrange(index, team, bonus, holders);
+  }
+
   /** A comp's champions the set has, and the rest. */
-  function pickUnits(unit_ids: readonly string[]) {
+  function pickUnits(unit_ids: readonly string[], bonus: readonly string[]) {
     const added: string[] = [];
     const skipped: string[] = [];
     for (const id of unit_ids) {
@@ -304,7 +305,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     }
     if (!added.length)
       throw new Refused('no_known_units', "None of the comp's champions are in this set");
-    const hexes = arrange(index, added);
+    const hexes = stand(added, bonus);
     return { added, skipped, units: added.map((unit_id, i) => ({ unit_id, hex: hexes[i] })) };
   }
 
@@ -433,7 +434,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         return null;
       }
       case 'fill': {
-        const { units } = pickUnits(edit.unit_ids);
+        const { units } = pickUnits(edit.unit_ids, find(activeId).bonus_traits);
         board((u) => void u.splice(0, u.length, ...units));
         return null;
       }
@@ -504,14 +505,16 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       case 'import': {
         const { units, report } = importCode(edit.code);
         const p = emptyPlan(newId(), edit.name === null ? 'Imported' : checkName(edit.name));
-        for (const id of units) place(p, index.unit(id)!);
+        const hexes = stand(units);
+        p.units = units.map((unit_id, i) => ({ unit_id, hex: hexes[i] }));
+        p.summons = syncSummons(index, p.units, []);
         openNew(p);
         return { kind: 'import', ...report };
       }
       case 'add_comp': {
         const p = emptyPlan(newId(), edit.name === null ? 'Comp' : checkName(edit.name));
         p.bonus_traits = tidyBonus(edit.bonus_traits);
-        const { added, skipped, units } = pickUnits(edit.unit_ids);
+        const { added, skipped, units } = pickUnits(edit.unit_ids, p.bonus_traits);
         p.units = units;
         p.summons = syncSummons(index, p.units, [], p.bonus_traits);
         if (edit.browsed) browse(p);
@@ -662,7 +665,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     },
     async arrange(teams) {
       await wait();
-      return teams.map((team) => arrange(index, team));
+      return teams.map((team) => stand(team));
     },
     async explore(terms, levels) {
       await wait();

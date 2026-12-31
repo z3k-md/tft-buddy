@@ -32,6 +32,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::locks::lock;
 use crate::star_log::StarLog;
+use crate::stats::Stats;
 use crate::status::now_ms;
 use board::{Board, Strip};
 use marks::Marks;
@@ -129,6 +130,12 @@ impl Planner {
         });
         planner.start_watchdog();
         planner
+    }
+
+    /// Has whole teams placed by who holds items on the ranked boards.
+    pub fn place_by_items(&self, stats: Arc<Stats>) {
+        let find = move |ids: &[String], bonus: &[String]| stats.holders(ids, bonus);
+        lock(&self.store).place_by_items(Box::new(find));
     }
 
     pub fn catalog(&self) -> &Arc<Catalog> {
@@ -501,15 +508,15 @@ pub fn planner_catalog(planner: State<'_, Arc<Planner>>) -> Catalog {
 }
 
 /// Where each of these teams would stand as a new board, by its place in the list
-/// ([`buddy_planner::arrange`]).
+/// ([`PlanStore::arrange`]).
 #[tauri::command(rename_all = "snake_case")]
-pub fn planner_arrange(
+pub async fn planner_arrange(
     planner: State<'_, Arc<Planner>>,
     teams: Vec<Vec<String>>,
-) -> Vec<Vec<Option<Hex>>> {
+) -> Result<Vec<Vec<Option<Hex>>>, String> {
     let _span = buddy_perf::span("planner.arrange");
-    let stand = |team: &Vec<String>| buddy_planner::arrange(planner.catalog(), team);
-    teams.iter().map(stand).collect()
+    let store = lock(&planner.store);
+    Ok(teams.iter().map(|team| store.arrange(team, &[])).collect())
 }
 
 #[tauri::command(rename_all = "snake_case")]

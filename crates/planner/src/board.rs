@@ -116,17 +116,17 @@ pub(crate) fn place_unplaced(catalog: &Catalog, units: &mut [PlanUnit], summons:
 
 /// How many of a trait a board counts, as the tallies count it: each distinct unit that lists
 /// it once, plus one per matching emblem.
-pub(crate) fn trait_count(
+pub(crate) fn trait_count<'a>(
     catalog: &Catalog,
-    units: &[PlanUnit],
+    unit_ids: impl Iterator<Item = &'a str>,
     bonus: &[String],
     trait_id: &str,
 ) -> u32 {
     let mut seen = HashSet::new();
     let mut n = bonus.iter().filter(|t| *t == trait_id).count() as u32;
-    for u in units {
-        if catalog.lists(&u.unit_id, trait_id) {
-            n += u32::from(seen.insert(u.unit_id.as_str()));
+    for id in unit_ids {
+        if catalog.lists(id, trait_id) {
+            n += u32::from(seen.insert(id));
         }
     }
     n
@@ -204,10 +204,11 @@ pub(crate) fn sync_summons(
     bonus: &[String],
     summons: &mut Vec<PlanSummon>,
 ) {
+    let ids = || units.iter().map(|u| u.unit_id.as_str());
     let mut next: Vec<PlanSummon> = catalog
         .summons
         .iter()
-        .filter(|s| trait_count(catalog, units, bonus, &s.trait_id) >= s.count)
+        .filter(|s| trait_count(catalog, ids(), bonus, &s.trait_id) >= s.count)
         .map(|s| PlanSummon {
             summon_id: s.id.clone(),
             hex: summons

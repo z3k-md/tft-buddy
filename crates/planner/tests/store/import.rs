@@ -234,3 +234,49 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
     };
     assert_eq!(refused(&mut s, both), EditErrorCode::BadName);
 }
+
+#[test]
+fn whole_teams_are_placed_by_who_holds_items() {
+    let dir = TempDir::new("place-by-items");
+    let mut s = open(&dir);
+    s.place_by_items(Box::new(|_, bonus| {
+        // The team's +1 traits come along.
+        let builds: &[&str] = match bonus {
+            [] => &["DA_Swain19", "DA_Pyke19"],
+            _ => &["DA_Galio19", "DA_Locke19"],
+        };
+        builds.iter().map(|id| id.to_string()).collect()
+    }));
+    let team = ["Pyke", "Locke", "Alistar", "Swain", "Galio"].map(|n| format!("DA_{n}19"));
+    let comp = |bonus_traits: &[&str]| PlanEdit::AddComp {
+        name: None,
+        unit_ids: team.to_vec(),
+        bonus_traits: bonus_traits.iter().map(|t| t.to_string()).collect(),
+        browsed: false,
+    };
+    let st = ok(&mut s, comp(&[]));
+    let by_swain = [hex(1, 5), hex(0, 4), hex(0, 5), hex(0, 1), hex(0, 2)];
+    assert_eq!(hexes(&s), by_swain);
+    // The Idol has the middle of the front row.
+    assert_eq!(st.active.summons[0].hex, hex(0, 3));
+    assert_eq!(s.arrange(&team, &[]), by_swain);
+
+    ok(&mut s, comp(&["DA_Arcanist19"]));
+    let by_galio = [hex(0, 4), hex(1, 5), hex(0, 5), hex(0, 2), hex(0, 1)];
+    assert_eq!(hexes(&s), by_galio);
+
+    // A board filled goes by the +1 traits it has.
+    ok(
+        &mut s,
+        PlanEdit::Fill {
+            unit_ids: vec![team[0].clone()],
+        },
+    );
+    ok(
+        &mut s,
+        PlanEdit::Fill {
+            unit_ids: team.to_vec(),
+        },
+    );
+    assert_eq!(hexes(&s), by_galio);
+}

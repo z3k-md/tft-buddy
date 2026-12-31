@@ -1,16 +1,33 @@
-//! Where a whole team stands, as players stand it at the end of a game: tanks in the middle of the
-//! front row with the melee units on their flanks, everyone with some reach just behind them, and
-//! the ranged units along the back row from the corners in. [`crate::PlanEdit::Add`] places one
-//! unit at a time and can't know who is still to come.
+//! Where a whole team stands, as players stand it at the end of a game: the main tanks at the ends of
+//! the front row with the others between them, the best melee carry behind it on a flank, and the
+//! ranged units along the back row from the corners in. [`crate::PlanEdit::Add`] places one unit at a
+//! time and can't know who is still to come.
 
-use crate::board::Occupancy;
+use std::cmp::Reverse;
+
+use crate::board::{Occupancy, trait_count};
 use crate::catalog::{Catalog, CatalogUnit, Role};
-use crate::plan::{BACK_FILL, FRONT_FILL, Hex};
+use crate::plan::{BACK_FILL, BOARD_COLS, FRONT_FILL, Hex};
 
-/// How many the front row takes before melee units who are no tank stand behind it.
+/// How many the front row has before every melee unit who is no tank stands behind it.
 const FRONT_LINE: usize = 5;
+/// How many it has before the best of them does.
+const LEAST_FRONT: usize = 3;
+/// The tanks who stand at the ends.
+const ENDS: usize = 2;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// Who is to be placed together.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Team<'a> {
+    /// The first of the ranged ones gets a corner.
+    pub unit_ids: &'a [String],
+    /// As [`crate::Plan::bonus_traits`]: they count towards what a trait summons.
+    pub bonus_traits: &'a [String],
+    /// The units with a full build. Without any, cost alone says who matters most.
+    pub holders: &'a [String],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Line {
     Tank,
     Melee,
@@ -29,30 +46,87 @@ fn line(unit: &CatalogUnit) -> Line {
     }
 }
 
-/// A hex for each of a team's units, by its place in `unit_ids`: the first of the ranged ones gets
-/// a corner. `None` for a unit the catalog lacks, and once the board is full.
-pub fn arrange(catalog: &Catalog, unit_ids: &[String]) -> Vec<Option<Hex>> {
-    let mut team: Vec<(usize, &CatalogUnit)> = (unit_ids.iter().enumerate())
+/// The front row's columns for this many units, left to right. An even row leaves the middle free, as
+/// does one that a summon joins: the middle is the first hex a summon takes.
+fn front_cols(units: usize, summon: bool) -> Vec<u8> {
+    let open = summon || units.is_multiple_of(2);
+    let cols = FRONT_FILL.into_iter().skip(usize::from(open));
+    let mut cols: Vec<u8> = cols.take(units).collect();
+    cols.sort_unstable();
+    cols
+}
+
+/// A hex for each of a team's units, by its place in [`Team::unit_ids`]. `None` for a unit the
+/// catalog lacks, and once the board is full.
+pub fn arrange(catalog: &Catalog, team: &Team) -> Vec<Option<Hex>> {
+    let known: Vec<(usize, &CatalogUnit)> = (team.unit_ids.iter().enumerate())
         .filter_map(|(at, id)| Some((at, catalog.unit(id)?)))
         .collect();
-    // The front row fills with tanks first.
-    team.sort_by_key(|(_, unit)| line(unit));
-    let mut taken = Occupancy::default();
-    let mut hexes = vec![None; unit_ids.len()];
-    for (nth, (at, unit)) in team.into_iter().enumerate() {
-        let (row, cols) = match line(unit) {
-            Line::Tank => (0, FRONT_FILL),
-            Line::Melee if nth < FRONT_LINE => (0, FRONT_FILL),
-            Line::Melee | Line::Reach => (1, FRONT_FILL),
-            Line::Back => (3, BACK_FILL),
+    let bare = |unit: &CatalogUnit| !team.holders.contains(&unit.id);
+    // Each line by its places in the list, whoever matters most first.
+    let of = |wanted: Line| {
+        let mut units = known.clone();
+        units.retain(|(_, unit)| line(unit) == wanted);
+        units.sort_by_key(|(_, unit)| (bare(unit), Reverse(unit.cost)));
+        units.into_iter().map(|(at, _)| at).collect::<Vec<_>>()
+    };
+    let (mut front, mut melee) = (of(Line::Tank), of(Line::Melee));
+    let ids = || team.unit_ids.iter().map(String::as_str);
+    let summon = catalog.summons.iter().any(|s| {
+        !s.empowers_adjacent
+            && trait_count(catalog, ids(), team.bonus_traits, &s.trait_id) >= s.count
+    });
+
+    let tanks = front.len();
+    loop {
+        let standing = front.len() + usize::from(summon);
+        let wanted = if melee.len() > 1 {
+            FRONT_LINE
+        } else {
+            LEAST_FRONT
         };
-        let own = cols.into_iter().map(|col| Hex { row, col });
-        let free = own.into_iter().find(|&hex| taken.check(hex).is_ok());
-        hexes[at] = free.or_else(|| taken.auto_hex(row < 2));
-        if let Some(hex) = hexes[at] {
-            taken.take(hex);
+        if standing >= wanted {
+            break;
         }
+        // The one who matters least goes in front.
+        let Some(at) = melee.pop() else { break };
+        front.push(at);
     }
+    let room = usize::from(BOARD_COLS) - usize::from(summon);
+    let mut second = front.split_off(front.len().min(room));
+    second.extend(melee);
+    second.extend(of(Line::Reach));
+    // The second of the main tanks goes to the far end.
+    if tanks >= ENDS {
+        front[1..].rotate_left(1);
+    }
+
+    let front_cols = front_cols(front.len(), summon);
+    // Row 1 sits half a hex right, so the hex outside the right end has its column, and the one
+    // outside the left end the column before.
+    let right = front_cols.last().copied();
+    let left = front_cols.first().and_then(|col| col.checked_sub(1));
+    let second_cols = right.into_iter().chain(left).chain(FRONT_FILL);
+    let mut back: Vec<(usize, &CatalogUnit)> = known.clone();
+    back.retain(|(_, unit)| line(unit) == Line::Back);
+    back.sort_by_key(|(_, unit)| bare(unit));
+
+    let mut taken = Occupancy::default();
+    let mut hexes = vec![None; team.unit_ids.len()];
+    let mut stand = |units: Vec<usize>, row: u8, cols: Vec<u8>| {
+        for at in units {
+            let mut own = cols.iter().map(|&col| Hex { row, col });
+            let free = own.find(|&hex| taken.check(hex).is_ok());
+            hexes[at] = free.or_else(|| taken.auto_hex(row < 2));
+            if let Some(hex) = hexes[at] {
+                taken.take(hex);
+            }
+        }
+    };
+    stand(front, 0, front_cols);
+    stand(second, 1, second_cols.collect());
+    let back = back.into_iter().map(|(at, _)| at).collect();
+    stand(back, 3, BACK_FILL.to_vec());
     hexes
 }
 
@@ -60,17 +134,23 @@ pub fn arrange(catalog: &Catalog, unit_ids: &[String]) -> Vec<Option<Hex>> {
 mod tests {
     use super::*;
 
+    fn ids(catalog: &Catalog, names: &[&str]) -> Vec<String> {
+        let id = |name: &&str| {
+            let unit = catalog.units.iter().find(|u| u.name == **name);
+            unit.unwrap_or_else(|| panic!("no {name}")).id.clone()
+        };
+        names.iter().map(id).collect()
+    }
+
     /// Each row of the board, front first: a unit's name where it stands.
-    fn rows(names: &[&str]) -> [String; 4] {
+    fn rows(names: &[&str], holders: &[&str]) -> [String; 4] {
         let catalog = Catalog::bundled();
-        let ids: Vec<String> = names
-            .iter()
-            .map(|name| {
-                let unit = catalog.units.iter().find(|u| u.name == *name);
-                unit.unwrap_or_else(|| panic!("no {name}")).id.clone()
-            })
-            .collect();
-        let hexes = arrange(&catalog, &ids);
+        let team = Team {
+            unit_ids: &ids(&catalog, names),
+            holders: &ids(&catalog, holders),
+            ..Team::default()
+        };
+        let hexes = arrange(&catalog, &team);
         std::array::from_fn(|row| {
             let at = |col| {
                 let hex = Hex {
@@ -85,28 +165,89 @@ mod tests {
     }
 
     #[test]
+    fn main_tanks_take_the_ends_and_the_best_melee_carry_a_flank() {
+        let team = [
+            "Aurora", "Bard", "Pyke", "Alistar", "Locke", "Mel", "Swain", "Galio",
+        ];
+        // The middle is the Infernal Idol's.
+        let stand = [
+            ". Alistar Galio . Locke Swain .",
+            ". . . . . Pyke .",
+            ". . . . . . .",
+            "Aurora Mel . . . . Bard",
+        ];
+        assert_eq!(
+            rows(&team, &["Aurora", "Bard", "Pyke", "Alistar", "Locke"]),
+            stand
+        );
+    }
+
+    #[test]
+    fn a_build_counts_for_more_than_cost() {
+        let team = [
+            "Jax",
+            "Vi",
+            "Seraphine",
+            "Leona",
+            "K'Sante",
+            "Nasus",
+            "Kennen",
+            "Lillia",
+        ];
+        let [front, second, ..] = rows(&team, &["Jax", "Nasus", "Seraphine"]);
+        assert_eq!(front, ". Nasus K'Sante Kennen Lillia Leona .");
+        assert_eq!(second, "Vi . . . . Jax .");
+        let [front, second, ..] = rows(&team, &[]);
+        assert_eq!(front, ". Leona Nasus Kennen Lillia K'Sante .");
+        assert_eq!(second, "Jax . . . . Vi .");
+    }
+
+    #[test]
+    fn an_even_front_row_leaves_the_middle_free() {
+        let team = ["Jinx", "Smeech", "Shyvana", "Braum", "Galio", "Annie"];
+        let [front, second, ..] = rows(&team, &["Jinx", "Smeech", "Shyvana"]);
+        assert_eq!(front, ". Shyvana Galio . Annie Braum .");
+        assert_eq!(second, ". . . . . Smeech .");
+    }
+
+    #[test]
+    fn melee_carries_stand_in_front_of_a_team_short_of_tanks() {
+        let [front, second, ..] = rows(&["Yasuo", "Viego", "Jinx", "Galio"], &["Yasuo"]);
+        assert_eq!(front, ". . Galio Viego Yasuo . .");
+        assert_eq!(second, ". . . . . . .");
+    }
+
+    #[test]
     fn a_team_stands_as_players_stand_it() {
         let team = [
             "Kayle", "Jinx", "Graves", "Yasuo", "Lux", "Garen", "Leona", "Viego", "Galio", "Jax",
         ];
         let stand = [
-            ". Yasuo Leona Garen Galio Viego .",
-            ". . Graves Jax . . .",
+            ". Garen Galio Jax Viego Leona .",
+            "Graves . . . . Yasuo .",
             ". . . . . . .",
             "Kayle Lux . . . . Jinx",
         ];
-        assert_eq!(rows(&team), stand);
+        assert_eq!(rows(&team, &[]), stand);
+    }
+
+    fn stand(catalog: &Catalog, unit_ids: &[String]) -> Vec<Option<Hex>> {
+        let team = Team {
+            unit_ids,
+            ..Team::default()
+        };
+        arrange(catalog, &team)
     }
 
     #[test]
     fn the_order_of_the_list_only_ranks_units_of_a_kind() {
         let catalog = Catalog::bundled();
         let ids: Vec<String> = catalog.units.iter().take(9).map(|u| u.id.clone()).collect();
-        let mut placed: Vec<_> = ids.iter().zip(arrange(&catalog, &ids)).collect();
+        let mut placed: Vec<_> = ids.iter().zip(stand(&catalog, &ids)).collect();
         // Tanks last instead of wherever they were.
         let mut other = ids.clone();
         other.sort_by_key(|id| catalog.unit(id).unwrap().role == Role::Tank);
-        let mut again: Vec<_> = other.iter().zip(arrange(&catalog, &other)).collect();
+        let mut again: Vec<_> = other.iter().zip(stand(&catalog, &other)).collect();
         placed.sort_by_key(|p| p.0);
         again.sort_by_key(|p| p.0);
         assert_eq!(placed, again);
@@ -122,7 +263,7 @@ mod tests {
             .map(|u| u.id.clone())
             .collect();
         ids.insert(3, "DA_Gone17".into());
-        let hexes = arrange(&catalog, &ids);
+        let hexes = stand(&catalog, &ids);
         assert_eq!(hexes.len(), 30);
         assert_eq!(hexes[3], None);
         let mut stood: Vec<_> = hexes.iter().flatten().map(|h| (h.row, h.col)).collect();

@@ -139,7 +139,8 @@ test('a board is saved once it is named, as in Rust', async () => {
 });
 
 test('a team stands where Rust puts it (crates/planner arrange.rs)', async () => {
-  const bridge = createMockBridge();
+  // Without stats, by cost.
+  const bridge = createMockBridge({ noStats: true });
   const { units } = await bridge.catalog();
   const team = 'Kayle Jinx Graves Yasuo Lux Garen Leona Viego Galio Jax'.split(' ');
   const [hexes] = await bridge.arrange([
@@ -152,8 +153,8 @@ test('a team stands where Rust puts it (crates/planner arrange.rs)', async () =>
     ).join(' ')
   );
   expect(rows).toEqual([
-    '. Yasuo Leona Garen Galio Viego .',
-    '. . Graves Jax . . .',
+    '. Garen Galio Jax Viego Leona .',
+    'Graves . . . . Yasuo .',
     '. . . . . . .',
     'Kayle Lux . . . . Jinx',
   ]);

@@ -38,14 +38,14 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
-use crate::arrange::arrange;
+use crate::arrange::{Team, arrange};
 use crate::board::{
     Occupancy, Repair, auto_place, edit_name, place_unplaced, repair_plan, sync_summons, tidy_bonus,
 };
 use crate::catalog::{Catalog, CatalogUnit, is_dummy};
 use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit};
 use crate::plan::{
-    MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
+    Hex, MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 use crate::snapshot::{Copied, FieldedUnit};
 use crate::tabs::{FlagColor, MAX_TABS, Tab, Tabs};
@@ -81,11 +81,15 @@ pub struct PlansFile {
     pub plans: Vec<Plan>,
 }
 
+/// Which of a team's units, given with its +1 traits, usually have a full build.
+pub type FindHolders = dyn Fn(&[String], &[String]) -> Vec<String> + Send;
+
 /// The plans and everything that changes them. The Tauri shell holds one behind a mutex, calls
 /// [`PlanStore::edit`] for `planner_edit`, and sends [`PlanStore::state`] to the UI.
-#[derive(Debug)]
 pub struct PlanStore {
     catalog: Arc<Catalog>,
+    /// [`PlanStore::place_by_items`].
+    find_holders: Option<Box<FindHolders>>,
     path: PathBuf,
     plans: Vec<Plan>,
     /// Index of the active plan in `plans`.
@@ -200,13 +204,6 @@ fn dropped_note(dropped: &Repair, set: u32) -> Option<String> {
     (!notes.is_empty()).then(|| notes.join(". "))
 }
 
-/// Adds an auto-placed unit to a new plan and brings its summons in step.
-fn add_unit(catalog: &Catalog, plan: &mut Plan, unit_id: &str) {
-    let hex = auto_place(catalog, &plan.units, &plan.summons, unit_id);
-    plan.units.push(PlanUnit::new(unit_id, hex));
-    sync_summons(catalog, &plan.units, &plan.bonus_traits, &mut plan.summons);
-}
-
 /// A comp's champions the catalog knows, no more of one than a plan holds, and the rest. Refused when
 /// none is known.
 fn pick_units(catalog: &Catalog, unit_ids: Vec<String>) -> Result<AddCompReport, EditError> {
@@ -226,13 +223,6 @@ fn pick_units(catalog: &Catalog, unit_ids: Vec<String>) -> Result<AddCompReport,
         ));
     }
     Ok(AddCompReport { added, skipped })
-}
-
-/// A whole team, each standing where [`arrange`] puts them.
-fn placed_units(catalog: &Catalog, unit_ids: &[String]) -> Vec<PlanUnit> {
-    let hexes = arrange(catalog, unit_ids);
-    let unit = |(id, hex): (&String, _)| PlanUnit::new(id, hex);
-    unit_ids.iter().zip(hexes).map(unit).collect()
 }
 
 /// How many of a champion there are among `units`.
@@ -292,6 +282,7 @@ impl PlanStore {
 
         let mut store = PlanStore {
             catalog,
+            find_holders: None,
             path: plans_path,
             plans: Vec::new(),
             active: 0,
@@ -349,6 +340,40 @@ impl PlanStore {
             }
         }
         store
+    }
+
+    /// Has whole teams placed by who holds items, as `find` says; until then, by cost.
+    pub fn place_by_items(&mut self, find: Box<FindHolders>) {
+        self.find_holders = Some(find);
+    }
+
+    /// Where a whole team stands as a new board ([`arrange`]).
+    pub fn arrange(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<Option<Hex>> {
+        let find = self.find_holders.as_ref();
+        let team = Team {
+            unit_ids,
+            bonus_traits,
+            holders: &find.map_or_else(Vec::new, |find| find(unit_ids, bonus_traits)),
+        };
+        arrange(&self.catalog, &team)
+    }
+
+    /// A whole team, each standing where [`PlanStore::arrange`] puts them.
+    fn placed_units(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<PlanUnit> {
+        let hexes = self.arrange(unit_ids, bonus_traits);
+        let unit = |(id, hex): (&String, _)| PlanUnit::new(id, hex);
+        unit_ids.iter().zip(hexes).map(unit).collect()
+    }
+
+    /// Puts a whole team on a new plan's board, with the summons it calls for.
+    fn field(&self, plan: &mut Plan, unit_ids: &[String]) {
+        plan.units = self.placed_units(unit_ids, &plan.bonus_traits);
+        sync_summons(
+            &self.catalog,
+            &plan.units,
+            &plan.bonus_traits,
+            &mut plan.summons,
+        );
     }
 
     /// Everything the UI renders. Cheap: a clone of the active plan and the summaries.
@@ -627,10 +652,14 @@ impl PlanStore {
                     Ok(())
                 })
             }
-            PlanEdit::Fill { unit_ids } => self.board(now_ms, |c, Board { units, .. }| {
-                *units = placed_units(c, &pick_units(c, unit_ids)?.added);
-                Ok(())
-            }),
+            PlanEdit::Fill { unit_ids } => {
+                let team = pick_units(&self.catalog, unit_ids)?.added;
+                let placed = self.placed_units(&team, &self.active().bonus_traits);
+                self.board(now_ms, |_, Board { units, .. }| {
+                    *units = placed;
+                    Ok(())
+                })
+            }
             PlanEdit::Clear => self.board(now_ms, |_, Board { units, bonus, .. }| {
                 units.clear();
                 bonus.clear();
@@ -729,9 +758,7 @@ impl PlanStore {
                 let report = team_code::import(&self.catalog, &code)?;
                 let name = name_or(name, "Imported")?;
                 let mut plan = self.empty_plan(name, now_ms);
-                for unit_id in &report.added {
-                    add_unit(&self.catalog, &mut plan, unit_id);
-                }
+                self.field(&mut plan, &report.added);
                 self.open_new(plan)?;
                 Ok(Some(EditReport::Import(report)))
             }
@@ -746,14 +773,7 @@ impl PlanStore {
                 plan.bonus_traits = bonus_traits;
                 tidy_bonus(&self.catalog, &mut plan.bonus_traits);
                 let report = pick_units(&self.catalog, unit_ids)?;
-                plan.units = placed_units(&self.catalog, &report.added);
-                let Plan {
-                    units,
-                    bonus_traits,
-                    summons,
-                    ..
-                } = &mut plan;
-                sync_summons(&self.catalog, units, bonus_traits, summons);
+                self.field(&mut plan, &report.added);
                 if browsed {
                     self.browse(plan)?;
                 } else {

@@ -218,7 +218,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     // The stats pack, from the same server: the cache now, the server's in the background.
     let stats_app = app.clone();
-    app.manage(stats::Stats::start(
+    let stats = stats::Stats::start(
         move || {
             let _ = stats_app.emit(stats::STATS_EVENT, ());
             collab_badge::stats_changed(&stats_app);
@@ -226,11 +226,13 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         &cache_dir,
         &catalog,
         &shared.settings().server,
-    ));
+    );
+    app.manage(stats.clone());
 
     let plans = planner::plans_path(app)?;
     let star_log = gamestate::DEV.then(|| bench::collected().join(star_log::FILE));
     let planner = Planner::start(app.clone(), catalog, plans, star_log);
+    planner.place_by_items(stats);
     app.manage(planner.clone());
 
     let made = |what: &str, created: tauri::Result<()>| {

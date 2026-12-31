@@ -75,6 +75,7 @@ One box searches for everything, and the tabs under it show what's known of it: 
 ## Board
 
 - New units are placed by role: melee in front, ranged at the back.
+- A whole team, from a comp or a team code, is placed together: the main tanks at the ends of the front row, the best melee carry in the second and the ranged carries in the back corners. Who matters most goes by the items ranked boards give them, or by cost without those.
 - Drag to move or swap. Right-click removes.
 - `Ctrl+Z` undoes, as far back as you like.
 - Plans hold no items and no star levels. The items on the board are what its champions do best with.

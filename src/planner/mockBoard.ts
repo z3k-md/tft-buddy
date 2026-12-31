@@ -4,7 +4,7 @@ import { fits, hexKey, neighbours, occupancy, onBoard } from './board';
 import type { CatalogIndex } from './catalog';
 import { tallyTraits } from './tally';
 import type { CatalogUnit, Hex, PlanSummon, PlanUnit } from './types';
-import { BACK_FILL, FRONT_FILL } from './types';
+import { BACK_FILL, BOARD_COLS, FRONT_FILL } from './types';
 
 /** Front-liners, as crates/planner `CatalogUnit::front_liner`: tanks; fighters and assassins
  * unless their range is known to be 4 or more; specialists and unknown roles at range 1. */
@@ -46,36 +46,81 @@ export function autoHex(
   return order.find((h) => !held.has(hexKey(h))) ?? order[0] ?? null;
 }
 
-/** How many the front row takes before melee units who are no tank stand behind it. */
+/** How many the front row has before every melee unit who is no tank stands behind it, and before
+ * the best of them does. */
 const FRONT_LINE = 5;
+const LEAST_FRONT = 3;
+
+type Line = 'tank' | 'melee' | 'reach' | 'back';
 
 /** Which line of a team a unit stands in: tanks, melee, those with some reach, ranged. */
-function lineOf(unit: CatalogUnit): number {
-  if (unit.role === 'tank') return 0;
-  if (unit.range === null) return unit.role === 'fighter' || unit.role === 'assassin' ? 1 : 3;
-  return unit.range >= 4 ? 3 : unit.range > 1 ? 2 : 1;
+function lineOf(unit: CatalogUnit): Line {
+  if (unit.role === 'tank') return 'tank';
+  if (unit.range === null)
+    return unit.role === 'fighter' || unit.role === 'assassin' ? 'melee' : 'back';
+  return unit.range >= 4 ? 'back' : unit.range > 1 ? 'reach' : 'melee';
 }
 
-/** Where a whole team stands (crates/planner `arrange`): tanks in the middle of the front row,
- * melee on their flanks, those with some reach behind them, and the ranged along the back row from
- * the corners in. */
-export function arrange(index: CatalogIndex, unitIds: readonly string[]): (Hex | null)[] {
-  const team = unitIds
-    .flatMap((id, at) => {
-      const unit = index.unit(id);
-      return unit ? [{ at, line: lineOf(unit) }] : [];
-    })
-    .sort((a, b) => a.line - b.line);
+/** Where a whole team stands (crates/planner `arrange`): the main tanks at the ends of the front row
+ * with the others between them, the best melee carry behind it on a flank, and the ranged along the
+ * back row from the corners in. `holders` are the units with a full build; without any, cost alone
+ * says who matters most. */
+export function arrange(
+  index: CatalogIndex,
+  unitIds: readonly string[],
+  bonus: readonly string[] = [],
+  holders: readonly string[] = []
+): (Hex | null)[] {
+  const known = unitIds.flatMap((id, at) => {
+    const unit = index.unit(id);
+    return unit ? [{ at, cost: unit.cost, line: lineOf(unit), bare: +!holders.includes(id) }] : [];
+  });
+  const of = (line: Line) =>
+    known
+      .filter((u) => u.line === line)
+      .sort((a, b) => a.bare - b.bare || b.cost - a.cost)
+      .map((u) => u.at);
+  const front = of('tank');
+  const melee = of('melee');
+  const units = unitIds.map((unit_id) => ({ unit_id, hex: null }));
+  const counts = new Map(tallyTraits(index, units, bonus).map((t) => [t.trait.id, t.count]));
+  const summon = +index.catalog.summons.some(
+    (s) => !s.empowers_adjacent && (counts.get(s.trait_id) ?? 0) >= s.count
+  );
+
+  const tanks = front.length;
+  while (melee.length && front.length + summon < (melee.length > 1 ? FRONT_LINE : LEAST_FRONT))
+    front.push(melee.pop()!);
+  const second = [...front.splice(BOARD_COLS - summon), ...melee, ...of('reach')];
+  // The second of the main tanks goes to the far end.
+  if (tanks > 1) front.push(...front.splice(1, 1));
+
+  // An even row leaves the middle free, as does one that a summon joins.
+  const open = summon || front.length % 2 === 0 ? 1 : 0;
+  const frontCols = FRONT_FILL.slice(open, open + front.length).sort((a, b) => a - b);
+  // The hexes just outside its ends, then the rest.
+  const flanks = frontCols.length ? [frontCols.at(-1)!, frontCols[0] - 1] : [];
+  const secondCols = [...flanks.filter((col) => col >= 0), ...FRONT_FILL];
+  const back = known.filter((u) => u.line === 'back').sort((a, b) => a.bare - b.bare);
+
   const taken = new Set<number>();
   const hexes: (Hex | null)[] = unitIds.map(() => null);
-  team.forEach(({ at, line }, nth) => {
-    const row = line === 3 ? 3 : line === 0 || (line === 1 && nth < FRONT_LINE) ? 0 : 1;
-    const own = (row === 3 ? BACK_FILL : FRONT_FILL).map((col) => ({ row, col }));
-    const hex = [...own, ...fillOrder(row < 2)].find((h) => !taken.has(hexKey(h)));
-    if (!hex) return;
-    hexes[at] = hex;
-    taken.add(hexKey(hex));
-  });
+  const stand = (team: readonly number[], row: number, cols: readonly number[]) => {
+    const own = cols.map((col) => ({ row, col }));
+    for (const at of team) {
+      const hex = [...own, ...fillOrder(row < 2)].find((h) => !taken.has(hexKey(h)));
+      if (!hex) return;
+      hexes[at] = hex;
+      taken.add(hexKey(hex));
+    }
+  };
+  stand(front, 0, frontCols);
+  stand(second, 1, secondCols);
+  stand(
+    back.map((u) => u.at),
+    3,
+    BACK_FILL
+  );
   return hexes;
 }
 

@@ -89,14 +89,14 @@ pub enum PlanEdit {
     /// Has the shop mark this open plan and no other.
     LightOnly { plan_id: String },
     /// Makes a new plan from a team code (docs/team-codes.md), at the end of the list, and makes it
-    /// active: the code's known units in slot order, each once, auto-placed. `code` is the pasted
+    /// active: the code's known units in slot order, each once, placed as [`PlanEdit::AddComp`] does. `code` is the pasted
     /// text, in which Rust finds the code ("Team code: 02…TFTSet19" works). Without a name, it's
     /// "Imported": Rust has no local clock, so a UI that wants the time in the name passes it. It
     /// isn't saved until the player names it. The outcome's [`EditReport::Import`] lists what was skipped.
     Import { code: String, name: Option<String> },
     /// Makes a new plan from a list of champions (a comp from the stats pack), at the end of the
     /// list, and makes it active: the known units in order, each at most [`crate::MAX_COPIES`]
-    /// times, standing where [`crate::arrange`] puts them. Ids the catalog lacks are skipped and
+    /// times, standing where [`crate::PlanStore::arrange`] puts them. Ids the catalog lacks are skipped and
     /// listed in [`EditReport::AddComp`]; refused when none is known. Without a name, it's
     /// "Comp". It isn't saved until the player names it. `bonus_traits` are the traits of its emblems, as
     /// [`crate::Plan::bonus_traits`]; one with no emblem is dropped. `browsed` for one the player is
