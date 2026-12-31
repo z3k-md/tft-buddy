@@ -113,7 +113,7 @@ body {
   overflow: hidden;
 }
 
-/* The overlay and planner windows are transparent everywhere they draw nothing. */
+/* The app's windows are transparent everywhere they draw nothing. */
 html.overlay,
 html.overlay body,
 html.overlay #app {
@@ -143,15 +143,6 @@ button:disabled {
   cursor: default;
 }
 
-input[type='number'] {
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 4px 8px;
-  width: 84px;
-  font-family: var(--mono);
-}
-
 input:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
@@ -170,13 +161,6 @@ h2 {
 
 .muted {
   color: var(--muted);
-}
-
-.card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
 }
 
 ::-webkit-scrollbar {

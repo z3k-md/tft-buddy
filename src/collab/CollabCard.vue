@@ -117,6 +117,7 @@
     padding: calc(var(--u) * 14) calc(var(--u) * 16);
     background: rgba(12, 17, 24, 0.94);
     border: calc(var(--u) * 2) solid var(--gold-dark);
+    border-radius: var(--radius);
     white-space: nowrap;
   }
 

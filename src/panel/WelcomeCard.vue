@@ -1,12 +1,10 @@
 <script setup lang="ts">
-  // A new install's first look: how to open the planner, and what the shop marks need. Shown until it's read.
-  import { computed } from 'vue';
+  // A new install's first look: how to open the planner, and what the shop marks need.
   import { chordLabel } from '../chord';
   import { MAC } from '../platform';
 
-  const props = defineProps<{ hotkey: string }>();
+  defineProps<{ hotkey: string }>();
   defineEmits<{ done: [] }>();
-  const keys = computed(() => (props.hotkey ? chordLabel(props.hotkey) : ''));
 </script>
 
 <template>
@@ -14,8 +12,8 @@
     <div class="card" role="dialog" aria-label="Welcome to TFT Buddy">
       <h2>Welcome to TFT Buddy</h2>
       <p>
-        Click the gold hex<template v-if="keys">
-          or press <kbd>{{ keys }}</kbd></template
+        Click the gold hex<template v-if="hotkey">
+          or press <kbd>{{ chordLabel(hotkey) }}</kbd></template
         >
         to open the planner.
       </p>
@@ -39,6 +37,7 @@
     padding: 26px 30px 28px;
     background: var(--panel);
     border: 1px solid var(--gold-dark);
+    border-radius: var(--radius);
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
   }
   h2 {
