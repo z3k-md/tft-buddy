@@ -43,10 +43,11 @@ use crate::board::{
     Occupancy, Repair, auto_place, edit_name, place_unplaced, repair_plan, sync_summons, tidy_bonus,
 };
 use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit};
+use crate::last_board::FieldedUnit;
 use crate::plan::{
     MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
-use crate::snapshot::{Copied, FieldedUnit};
+use crate::snapshot::Copied;
 use crate::tabs::{FlagColor, MAX_TABS, Tab, Tabs};
 use crate::team_code;
 use buddy_set::{Catalog, CatalogUnit, is_dummy};

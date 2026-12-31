@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use buddy_link::now_ms;
 use buddy_match::MatchState;
-use buddy_planner::{FlagColor, HeldUnit, Holding, Plan, PlanStrip};
+use buddy_planner::{FlagColor, Holding, Plan, PlanStrip};
 
 use super::Planner;
 use crate::events;
@@ -14,8 +14,6 @@ use crate::windows;
 
 /// How often an unchanged strip is sent again, so an overlay page that loaded late catches up.
 const REFRESH_MS: u64 = 2_000;
-/// How recently the board must have been seen to say what the player has.
-const BOARD_FRESH_MS: u64 = 1_000;
 
 /// What the player has, and the strip last sent.
 #[derive(Default)]
@@ -48,15 +46,7 @@ impl Planner {
         // Held until the strip is out, so one with old ticks never lands after a newer.
         let this_match = lock(&self.this_match);
         let mut strip = lock(&self.strip);
-        if let Some(known) = &state.units
-            && let Some(units) = known.since(now.saturating_sub(BOARD_FRESH_MS))
-        {
-            let units = units.iter().map(|u| HeldUnit {
-                unit_id: u.unit_id.as_deref(),
-                star: u.star,
-            });
-            strip.holding.board(units, known.as_of_ms);
-        }
+        strip.holding.see(state, now);
         let next = PlanStrip::of(&lit, &self.catalog, &strip.holding, this_match.known.done());
         self.send_strip(&mut strip, next, now);
     }
