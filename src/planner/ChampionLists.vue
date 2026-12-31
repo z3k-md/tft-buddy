@@ -61,7 +61,7 @@
       :steps="steps"
       :items="r.item_ids"
       :own="l.own"
-      @add="(hex) => addUnit(r.unit_id, hex)"
+      @add="addUnit(r.unit_id)"
       @remove="removeCopy(r.unit_id)"
       @ask="ask(r.unit_id)"
     />

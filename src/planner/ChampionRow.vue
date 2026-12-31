@@ -9,8 +9,6 @@
   import ItemRow from './ItemRow.vue';
   import { fmtShare } from './stats';
   import TraitIcon from './TraitIcon.vue';
-  import type { Hex } from './types';
-  import { useUnitDrag } from './useUnitDrag';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -27,21 +25,15 @@
     own?: readonly string[];
   }>();
   const emit = defineEmits<{
-    add: [hex: Hex | null];
+    add: [];
     remove: [];
     ask: [];
   }>();
 
-  const drag = useUnitDrag(
-    () => props.id,
-    () => !props.onBoard,
-    (hex) => emit('add', hex)
-  );
   function click(e: MouseEvent) {
-    if (!drag.clicked()) return;
     if (e.ctrlKey || e.metaKey) emit('ask');
     else if (props.onBoard) emit('remove');
-    else emit('add', null);
+    else emit('add');
   }
   const traits = computed(() =>
     (props.index.unit(props.id)?.traits ?? []).flatMap((id) => {
@@ -58,7 +50,6 @@
     :class="{ mine: onBoard }"
     role="button"
     :aria-pressed="onBoard"
-    v-on="drag.presses"
     @click="click"
     @contextmenu.prevent="onBoard && emit('remove')"
   >
