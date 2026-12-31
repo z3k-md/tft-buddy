@@ -2,24 +2,16 @@
   // Explorer (explorer.ts): the filters on the left, and how the games they leave went, with
   // everything on their boards to sort through.
   import { computed, provide, ref, watch } from 'vue';
-  import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
   import type { Explorer } from './explorer';
+  import ExplorerOptions from './ExplorerOptions.vue';
   import ExplorerRail from './ExplorerRail.vue';
+  import ExplorerSummary from './ExplorerSummary.vue';
   import ExplorerTable from './ExplorerTable.vue';
-  import {
-    ADJUSTED,
-    EXPLORER_TABS,
-    FEWEST,
-    HOLDER_FACES,
-    ITEM_LABELS,
-    type ExplorerTab,
-  } from './rows';
-  import Face from '../parts/Face.vue';
-  import type { PlanView } from '../planView';
-  import Pop from '../../ui/Pop.vue';
+  import { EXPLORER_TABS, FEWEST, type ExplorerTab } from './rows';
   import Tabs from '../parts/Tabs.vue';
-  import { AVERAGE, fmtCount, fmtShare, statsLine, useNow } from '../stats';
+  import type { PlanView } from '../planView';
+  import { AVERAGE, fmtCount, statsLine, useNow } from '../stats';
   import type { StatsOverview } from '../../contract';
   import { tips } from '../../ui/tips';
   import type { PlanActions } from '../usePlanActions';
@@ -35,8 +27,7 @@
   const emit = defineEmits<{
     openComp: [key: string];
   }>();
-  const { table, tab, split, holding, kind, on, held, fewest, least, hidden, sort, rows } =
-    props.explorer;
+  const { table, tab, split, kind, on, fewest, least, hidden, sort, rows } = props.explorer;
   const { ranked, busy, error, retry } = props.explorer;
   const { cards, levels } = props.explorer.filters;
 
@@ -47,7 +38,6 @@
     comps: 'Comps',
   };
   const pack = computed(() => props.overview?.pack ?? null);
-  const total = computed(() => table.value?.total ?? null);
   // An average is good or bad beside these boards', which aren't all the pack's.
   provide(
     AVERAGE,
@@ -85,106 +75,12 @@
   <div class="explorer">
     <ExplorerRail :index="index" :explorer="explorer" :plan="plan" :style-at="styleAt" />
     <section class="main">
-      <div class="sum" :aria-busy="busy">
-        <template v-if="total">
-          <div class="big">
-            <small>Actual avg</small>
-            <Average :of="total.average" />
-          </div>
-          <div>
-            <small>Top 4</small><b>{{ total.boards ? fmtShare(total.top4) : '–' }}</b>
-          </div>
-          <div>
-            <small>Win</small><b>{{ total.boards ? fmtShare(total.win) : '–' }}</b>
-          </div>
-          <div>
-            <small>Games</small><b>{{ fmtCount(total.boards) }}</b>
-          </div>
-          <div class="adjusted" v-on="tips.label(ADJUSTED)">
-            <small>Adjusted avg</small>
-            <div><Average :of="total.adjusted" /> <small>vs similar boards</small></div>
-          </div>
-        </template>
-        <div class="sample"><slot name="sample" /></div>
-      </div>
+      <ExplorerSummary :total="table?.total ?? null" :busy="busy">
+        <slot name="sample" />
+      </ExplorerSummary>
       <div class="bar">
         <Tabs v-model="tab" :tabs="EXPLORER_TABS" :labels="LABELS" />
-        <div class="options">
-          <button
-            v-if="tab === 'champions' && !holding"
-            class="pill"
-            :aria-pressed="split"
-            @click="split = !split"
-          >
-            By star
-          </button>
-          <template v-if="tab === 'items'">
-            <Pop v-if="held.length > HOLDER_FACES" title="Whose items">
-              <template #label>On {{ on ? index.nameOf(on) : 'anyone' }}</template>
-              <template #default="{ close }">
-                <div class="many">
-                  <button
-                    v-for="id in [...held, null]"
-                    :key="id ?? ''"
-                    class="choice"
-                    :aria-pressed="on === id"
-                    @click="((on = id), close())"
-                  >
-                    {{ id ? index.nameOf(id) : 'Anyone' }}
-                  </button>
-                </div>
-              </template>
-            </Pop>
-            <span v-else-if="held.length" class="whose">
-              <button
-                v-for="id in held"
-                :key="id"
-                class="pill face-pill"
-                :aria-pressed="on === id"
-                :aria-label="`On ${index.nameOf(id)}`"
-                @click="on = id"
-              >
-                <Face :id="id" :index="index" />
-              </button>
-              <button class="pill" :aria-pressed="on === null" @click="on = null">Anyone</button>
-            </span>
-            <Pop title="Which items">
-              <template #label>{{ kind === 'all' ? 'All items' : ITEM_LABELS[kind] }}</template>
-              <template #default="{ close }">
-                <button
-                  v-for="(label, k) in ITEM_LABELS"
-                  :key="k"
-                  class="choice"
-                  :aria-pressed="kind === k"
-                  @click="((kind = k), close())"
-                >
-                  {{ label }}
-                </button>
-              </template>
-            </Pop>
-          </template>
-          <Pop title="Fewest games a row can have">
-            <template #label>{{ fmtCount(least) }}+ games</template>
-            <template #default="{ close }">
-              <button
-                class="choice"
-                :aria-pressed="fewest === null"
-                @click="((fewest = null), close())"
-              >
-                Auto
-              </button>
-              <button
-                v-for="n in FEWEST"
-                :key="n"
-                class="choice"
-                :aria-pressed="fewest === n"
-                @click="((fewest = n), close())"
-              >
-                {{ fmtCount(n) }}+
-              </button>
-            </template>
-          </Pop>
-        </div>
+        <ExplorerOptions :index="index" :explorer="explorer" />
       </div>
       <div
         ref="body"
@@ -239,38 +135,6 @@
     padding: 0 14px 0 16px;
     font-variant-numeric: tabular-nums;
   }
-  .sum {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    height: 66px;
-  }
-  .sum small {
-    display: block;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-  }
-  .sum b {
-    display: block;
-    font-size: 19px;
-    line-height: 26px;
-  }
-  .sum .big b {
-    font-size: 26px;
-  }
-  .adjusted {
-    padding-left: 22px;
-    border-left: 1px solid var(--gold-line);
-  }
-  .adjusted div {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .sample {
-    margin-left: auto;
-  }
   .bar {
     flex: none;
     display: flex;
@@ -283,47 +147,6 @@
     display: flex;
     gap: 22px;
   }
-  .options,
-  .whose {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .whose {
-    margin-right: 6px;
-  }
-  .face-pill {
-    padding: 1px;
-  }
-  .face-pill[aria-pressed='true'] {
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-  .face-pill .face {
-    width: 24px;
-    height: 24px;
-    border-width: 1px;
-  }
-  .many {
-    max-height: 420px;
-    overflow-y: auto;
-  }
-  .choice {
-    display: block;
-    width: 100%;
-    min-width: 110px;
-    padding: 6px 10px;
-    border: 0;
-    background: none;
-    font-size: var(--fs-small);
-    text-align: left;
-    white-space: nowrap;
-  }
-  .choice:hover {
-    background: var(--hover);
-  }
-  .choice[aria-pressed='true'] {
-    color: var(--gold-bright);
-  }
   .rows {
     flex: 1;
     min-height: 0;
@@ -332,8 +155,7 @@
     overflow-y: auto;
   }
   /* Only an answer that takes a while dims the last one. */
-  .rows[aria-busy='true'],
-  .sum[aria-busy='true'] > :not(.sample) {
+  .rows[aria-busy='true'] {
     opacity: 0.5;
     transition: opacity 0s 0.25s;
   }
