@@ -7,6 +7,7 @@ use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
 use crate::mask::{Component, Connect, bounds, components, with_room};
+use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{brightest, darkest};
 use crate::state::Reading;
@@ -136,7 +137,7 @@ fn agreed(raw: &str, n: usize) -> Option<u32> {
     } else {
         text::copies(raw, n)?
     };
-    let mut numbers = copies.iter().map(|c| text::number(c));
+    let mut numbers = copies.iter().map(|c| numbers::number(c));
     let first = numbers.next()??;
     numbers.all(|n| n == Some(first)).then_some(first)
 }

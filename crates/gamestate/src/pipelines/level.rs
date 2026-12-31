@@ -14,6 +14,7 @@ use image::{Rgba, RgbaImage};
 use crate::cut::{Cut, Region, crop};
 use crate::layout::Px;
 use crate::mask::{Connect, components};
+use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{Levels, Stretch, luma_int};
 use crate::state::Reading;
@@ -69,7 +70,7 @@ impl Pipeline for LevelPipeline {
 fn level(raw: &str) -> Option<u32> {
     let mut words = raw.split_whitespace();
     let label = words.next()?.to_lowercase();
-    let level = text::number(words.last()?)?;
+    let level = numbers::number(words.last()?)?;
     (label.starts_with("lv") && (1..=10).contains(&level)).then_some(level)
 }
 

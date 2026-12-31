@@ -15,6 +15,7 @@ use image::{Rgba, RgbaImage};
 use crate::cut::{Cut, Region};
 use crate::layout::Px;
 use crate::mask::{Component, Connect, bounds, components};
+use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{brightest, chroma};
 use crate::state::Reading;
@@ -69,7 +70,7 @@ fn agreed(raw: &str) -> Option<u32> {
 
 /// The number more than half the copies read as, under 1000.
 fn majority(copies: &[impl AsRef<str>]) -> Option<u32> {
-    let reads = copies.iter().filter_map(|c| text::number(c.as_ref()));
+    let reads = copies.iter().filter_map(|c| numbers::number(c.as_ref()));
     let reads: Vec<u32> = reads.filter(|n| *n < 1000).collect();
     let votes = |n: u32| reads.iter().filter(|&&r| r == n).count();
     reads.iter().copied().find(|&n| 2 * votes(n) > COPIES)

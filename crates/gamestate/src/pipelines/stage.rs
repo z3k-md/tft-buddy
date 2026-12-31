@@ -25,6 +25,7 @@ use image::RgbaImage;
 use super::glyph::{self, Glyph, Shades, Size};
 use crate::cut::{Cut, Region};
 use crate::layout::Px;
+use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::darkest;
 use crate::state::{Reading, Stage};
@@ -96,7 +97,7 @@ impl Pipeline for StagePipeline {
             .map(|(image, scale)| text::read_text(self.ocr.as_ref(), image, scale))
             .chain(std::iter::once_with(|| self.by_digit(&label)).flatten())
             .map(|raw| {
-                let stage = text::stage(&raw).map(|(stage, round)| Stage { stage, round });
+                let stage = numbers::stage(&raw).map(|(stage, round)| Stage { stage, round });
                 (raw, stage)
             });
         Reading::Stage {

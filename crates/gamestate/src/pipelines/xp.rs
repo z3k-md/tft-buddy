@@ -17,6 +17,7 @@ use image::{Rgba, RgbaImage};
 use crate::cut::{Cut, Region, crop};
 use crate::layout::Px;
 use crate::mask::{Component, Connect, bounds, components, with_room};
+use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{Levels, Stretch, brightest};
 use crate::state::{Reading, Xp};
@@ -111,7 +112,7 @@ fn parse(raw: &str, line: Option<&Line>) -> Option<(Xp, Slash)> {
         }
         Slash::PutBack
     };
-    let (current, needed) = text::fraction(&chars.iter().collect::<String>())?;
+    let (current, needed) = numbers::fraction(&chars.iter().collect::<String>())?;
     (current < needed && needed <= 100).then_some((Xp { current, needed }, slash))
 }
 

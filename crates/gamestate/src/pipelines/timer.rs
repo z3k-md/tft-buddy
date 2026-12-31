@@ -21,6 +21,7 @@ use image::RgbaImage;
 
 use super::glyph::{self, Glyph, Shades, Size};
 use crate::cut::{Cut, Region};
+use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{darkest, luma, luma_fast};
 use crate::state::Reading;
@@ -113,7 +114,7 @@ fn whole(raw: &str) -> Option<u32> {
 /// The number in a read of the digits set `n` times: the read cut in `n` equal parts, all the
 /// same number. A part may hold a letter the engine mistakes for a digit ("ooo" is three 0s).
 fn parts(raw: &str, n: usize) -> Option<u32> {
-    text::number(&text::same_copies(raw, n)?).filter(|v| *v <= MAX_SECONDS)
+    numbers::number(&text::same_copies(raw, n)?).filter(|v| *v <= MAX_SECONDS)
 }
 
 /// The number found in a cut.
