@@ -13,7 +13,7 @@
     note?: string;
     disabled?: boolean;
   }
-  const props = defineProps<{
+  defineProps<{
     grid: LevelGrid;
     heads: readonly LevelHead[];
     /** Whether a cell is among what's picked. */
@@ -34,7 +34,7 @@
   <div class="level-grid">
     <span class="corner">Final level</span>
     <button
-      v-for="(head, at) in props.heads"
+      v-for="(head, at) in heads"
       :key="at"
       class="head"
       :class="{ thin: !grid.stars.length && thin(grid.all[at]) }"

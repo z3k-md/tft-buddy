@@ -1,5 +1,5 @@
 // What closes something that's open over the page: a press anywhere outside it, or Esc.
-import { onBeforeUnmount, watch } from 'vue';
+import { watch } from 'vue';
 
 /** While `open`, calls `close` for either. `within` is it, and what it's opened by. */
 export function useAway(
@@ -16,11 +16,16 @@ export function useAway(
     e.stopImmediatePropagation();
     close('escape');
   }
-  function listen(on: boolean) {
-    const change = on ? 'addEventListener' : 'removeEventListener';
-    window[change]('pointerdown', away as EventListener, true);
-    window[change]('keydown', escape as EventListener, true);
-  }
-  watch(open, listen, { immediate: true });
-  onBeforeUnmount(() => listen(false));
+  watch(
+    open,
+    (on, _, onCleanup) => {
+      if (!on) return;
+      const listening = new AbortController();
+      const options = { capture: true, signal: listening.signal };
+      window.addEventListener('pointerdown', away, options);
+      window.addEventListener('keydown', escape, options);
+      onCleanup(() => listening.abort());
+    },
+    { immediate: true }
+  );
 }

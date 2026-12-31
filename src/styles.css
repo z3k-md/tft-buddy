@@ -45,7 +45,7 @@
   /* The faint frame round an item's art or a small field. */
   --outline: rgba(255, 255, 255, 0.12);
   --mid: #fbbf24;
-  --low: #f87171;
+  --low: var(--worst);
   --radius: 2px;
   /* A champion the set locks until a condition is met in the match. */
   --unlock: #f0a35e;
@@ -56,8 +56,8 @@
   --better: #a8d65c;
   --best: #3fca7c;
   /* Placing better or worse than something (stats.ts `tone`). */
-  --gain: #3fca7c;
-  --loss: #f87171;
+  --gain: var(--best);
+  --loss: var(--worst);
   /* Unit costs and trait tiers, the colours TFT players know them by. */
   --cost-1: #a3acb7;
   --cost-2: #3fca7c;
