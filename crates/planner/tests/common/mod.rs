@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use buddy_planner::{PlanStore, ShopFrame, ShopMarks};
+use buddy_planner::{Disk, PlanStore, ShopFrame, ShopMarks};
 use buddy_set::{Catalog, SetPack};
 use serde::{Deserialize, Serialize};
 
@@ -37,14 +37,13 @@ impl Drop for TempDir {
     }
 }
 
-/// Runs the store's pending write and reports it back, as the app does after an edit and at exit.
-/// True when `plans.json` is up to date.
-pub fn persist(s: &mut PlanStore) -> bool {
-    if let Some(pending) = s.pending_write() {
-        let result = pending.write();
-        s.written(pending.revision(), result);
+/// Writes what isn't on disk yet, as the app does after an edit and at exit. True when `plans.json`
+/// is up to date.
+pub fn save(s: &mut PlanStore, disk: &Disk) -> bool {
+    if let Some(file) = s.unsaved() {
+        s.written(file.revision, disk.write(&file));
     }
-    s.pending_write().is_none()
+    s.unsaved().is_none()
 }
 
 /// The frozen Set 19 set pack (`tests/fixtures/setpack.set19.json`), a copy of the bundled

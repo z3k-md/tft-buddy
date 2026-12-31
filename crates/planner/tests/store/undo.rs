@@ -4,8 +4,7 @@ use super::*;
 
 #[test]
 fn undo_goes_back_one_board_edit_at_a_time() {
-    let dir = TempDir::new("undo");
-    let mut s = open(&dir);
+    let mut s = new_store();
     assert_eq!(
         refused(&mut s, PlanEdit::Undo),
         EditErrorCode::NothingToUndo
@@ -37,8 +36,7 @@ fn undo_goes_back_one_board_edit_at_a_time() {
 
 #[test]
 fn another_team_takes_the_boards_place_and_undo_brings_it_back() {
-    let dir = TempDir::new("undo-fill");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     let was = ok(&mut s, bonus("DA_Frontman19", true)).active;
     let team = |ids: &[&str]| PlanEdit::Fill {
@@ -58,8 +56,7 @@ fn another_team_takes_the_boards_place_and_undo_brings_it_back() {
 
 #[test]
 fn undo_is_at_least_100_deep() {
-    let dir = TempDir::new("undo-depth");
-    let mut s = open(&dir);
+    let mut s = new_store();
     fill(&mut s, None, 150);
     for _ in 0..UNDO_DEPTH {
         ok(&mut s, PlanEdit::Undo);
@@ -74,8 +71,7 @@ fn undo_is_at_least_100_deep() {
 
 #[test]
 fn each_open_plan_keeps_its_own_history() {
-    let dir = TempDir::new("undo-switch");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let load = |id: &str| PlanEdit::Load { plan_id: id.into() };
     let first = ok(&mut s, add("DA_Jinx19")).active.id;
     let st = ok(&mut s, PlanEdit::New { name: None });

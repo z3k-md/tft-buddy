@@ -1,30 +1,23 @@
 # buddy-planner
 
-The planner core: plans and their store (edits, undo, auto-placement and
-`plans.json`), which planned champions the shop marks, the shop marks themselves, what a match
-has shown of its Collab group and which champions are ticked off in it (`this_match`), and team
-codes. It also holds the types the Vue UI is sent. The champions,
-traits and items are `buddy-set`'s `Catalog`. Portable: no Tauri, no Windows, no network;
-`cargo test -p buddy-planner` runs anywhere.
-
-The doc comments are the spec: ordering, uniqueness, ranges and timing rules live on the types.
-`cargo doc -p buddy-planner --open` to read them.
+Plans and what a match means for them: the plans and their store, `plans.json`, the shop's marks, the
+plan strip, Snapshot, the match's Collab group and ticks, and team codes. The champions, traits and
+items are `buddy-set`'s `Catalog`. Portable: no Tauri, no Windows, no network, and it compiles to
+WebAssembly. The doc comments are the spec: `cargo doc -p buddy-planner --open`.
 
 ## How the app uses it
 
 ```rust
-// At start: the catalog from the set pack in use (the cached one when newer, else
-// `SetPack::bundled()`), then the store.
-let catalog = Arc::new(Catalog::from_setpack(&setpack));
-let mut store = PlanStore::open(catalog.clone(), plans_path, now_ms);
+// At start: the store, and where it's kept.
+let (mut store, disk) = Disk::open(catalog, plans_path, now_ms);
 
 // An edit from the UI.
 let team = store.team_of(&args.edit);
 let holders = …; // who of it has a full build, found off the store's lock
-let outcome = store.edit(args.expected_revision, args.edit, &holders, now_ms)?;
-if let Some(pending) = store.pending_write() {
-    let result = pending.write(); // off the store's lock
-    store.written(pending.revision(), result);
+let report = store.edit(args.expected_revision, args.edit, &holders, now_ms)?;
+if let Some(file) = store.unsaved() {
+    let result = disk.write(&file); // off the store's lock too
+    store.written(file.revision, result);
 }
 
 // The shop thread: one marker, fed every frame of the reader.
@@ -35,29 +28,14 @@ if let Some(marks) = marker.read(&wanted, &frame, now_ms) {
 }
 ```
 
-- **`PlanStore::open` never fails.** A missing `plans.json` starts one empty plan; a damaged one
-  is copied to `plans.json.damaged` and the last good copy, `plans.json.bak`, loads instead.
-  What happened shows in `PlanState::error`.
-- **Writes are atomic** (temp file, `sync_all`, rename; the previous good file becomes
-  `plans.json.bak`). An edit leaves the store `dirty`; its `PendingWrite` runs off the store's
-  lock, after any write under way, and never puts an older revision over a newer. A failed write
-  never refuses an edit: the state comes back `dirty` with an `error`, and the next pending write
-  retries.
-- **Edits are refused whole** with an `EditError` (`code` + one-line `message`); nothing
-  changes and the revision stays. `stale_revision` means the UI should re-render from the
-  latest state.
+- **The store holds no file, clock or thread.** `PlanStore::new(catalog, None, now_ms)` is a planner
+  in memory.
+- **Every edit saves itself**: there is no unsaved working copy. A failed write never refuses an edit:
+  the state says `dirty` with an `error`, and the next write tries again.
+- **An edit is refused whole**, and one made against an old revision always is (`stale_revision`), so
+  an index never hits the wrong unit.
 - **Marks:** `ShopMarker::read` returns `None` for a frame that isn't newer than the last, and
   otherwise every mark to draw: it keeps one steady through shaky reads (`marks`).
-- **Team codes:** `PlanEdit::Import` takes pasted text; `PlanState::team_codes` has each
-  open plan's code, always current (`team_code`, docs/team-codes.md).
-
-## The rule
-
-**Only Rust writes plan state.** The UI sends `planner_edit { expected_revision, edit }` and
-renders the `PlanState` it gets back (and every `planner://state`). An edit against an old
-revision is refused (`stale_revision`), so an index never hits the wrong unit. Search and trait
-tallies run in TS over the `Catalog`; they never change a plan. Every edit saves itself: there is
-no unsaved working copy.
 
 ## The UI's side
 

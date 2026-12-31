@@ -3,7 +3,8 @@
 //!
 //! - [`plan`]: plans, the hex board and the state the UI renders;
 //! - [`edit`]: every change the UI can ask for, and why one is refused;
-//! - [`store`]: [`PlanStore`], the reducer over edits, undo, auto-placement and `plans.json`;
+//! - [`store`]: [`PlanStore`], the plans and the only place they change;
+//! - [`disk`]: what `plans.json` holds, and [`Disk`], which keeps it;
 //! - [`shop`]: what the shop reader sees;
 //! - [`marks`]: which planned champions the shop marks, and the marks drawn over it;
 //! - [`this_match`]: what's known of the match being played, and when the next one starts;
@@ -22,11 +23,12 @@
 //! and renders the [`PlanState`] it gets back (and every `planner://state` event). Search and
 //! trait tallies run in TS over the [`buddy_set::Catalog`]; they never change a plan.
 //!
-//! Portable: no Tauri, no Windows. Builds and tests on Linux.
+//! Portable: no Tauri, no Windows, and only [`disk`] touches a file.
 
 mod arrange;
 mod board;
 pub mod collab;
+pub mod disk;
 pub mod edit;
 pub mod emblems;
 pub mod holding;
@@ -44,6 +46,7 @@ pub mod this_match;
 
 pub use arrange::{Team, arrange};
 pub use collab::{CollabPickArgs, CollabStatus};
+pub use disk::{Disk, PLANS_FILE, PLANS_FORMAT, PlansFile};
 pub use edit::{
     AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit, PlannerEditArgs,
 };
@@ -57,9 +60,7 @@ pub use plan::{
 };
 pub use shop::{NormRect, ShopFrame, ShopSlot, SlotKind};
 pub use snapshot::{BoardSeen, Copied, SnapshotOutcome};
-pub use store::{
-    NewTeam, PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH,
-};
+pub use store::{NewTeam, PlanStore, UNDO_DEPTH};
 pub use strip::{PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};

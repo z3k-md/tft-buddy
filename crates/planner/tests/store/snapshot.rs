@@ -22,8 +22,7 @@ fn copied(added: usize, unread: usize, extra: usize) -> Copied {
 
 #[test]
 fn a_snapshot_takes_the_plan_over_in_one_step() {
-    let dir = TempDir::new("snapshot");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let comp = PlanEdit::AddComp {
         name: Some("Jinx".into()),
         unit_ids: vec!["DA_Jinx19".into()],
@@ -40,7 +39,6 @@ fn a_snapshot_takes_the_plan_over_in_one_step() {
         on(None, 3, 3),
     ];
     assert_eq!(s.snapshot(&board, vec![], T0), Ok(copied(3, 1, 0)));
-    persist(&mut s);
     let st = s.state();
     assert_eq!(st.revision, revision + 1);
     // The same plan, no longer the comp's.
@@ -51,7 +49,7 @@ fn a_snapshot_takes_the_plan_over_in_one_step() {
     // Its traits summon the Idol, which stands where it does in the game.
     assert_eq!(st.active.summons.len(), 1);
     assert_eq!(st.active.summons[0].hex, hex(2, 2));
-    assert_eq!(open(&dir).state().active, st.active);
+    assert_eq!(opened(saved(&s)).state().active, st.active);
 
     let undone = ok(&mut s, PlanEdit::Undo).active;
     assert_eq!(
@@ -62,8 +60,7 @@ fn a_snapshot_takes_the_plan_over_in_one_step() {
 
 #[test]
 fn a_snapshot_leaves_a_saved_plan_alone() {
-    let dir = TempDir::new("snapshot-saved");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     let save = PlanEdit::SaveAs {
         name: "Mine".into(),
@@ -81,8 +78,7 @@ fn a_snapshot_leaves_a_saved_plan_alone() {
 
 #[test]
 fn a_snapshot_leaves_the_instruments_where_they_stand() {
-    let dir = TempDir::new("snapshot-instruments");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let pop = ["Taric", "Zoe", "Ashe", "Renekton", "Syndra"].map(|n| format!("DA_{n}19"));
     let mut board: Vec<FieldedUnit> = (0..).zip(&pop).map(|(c, id)| on(Some(id), 0, c)).collect();
     board.push(on(Some("TFT19_Panflute"), 2, 5));
@@ -96,8 +92,7 @@ fn a_snapshot_leaves_the_instruments_where_they_stand() {
 
 #[test]
 fn a_snapshot_places_what_shares_a_hex_and_leaves_a_third_copy_out() {
-    let dir = TempDir::new("snapshot-odd");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let jinx = |col| on(Some("DA_Jinx19"), 3, col);
     let board = [jinx(0), jinx(1), jinx(2), on(Some("DA_Olaf19"), 3, 0)];
     assert_eq!(s.snapshot(&board, vec![], T0), Ok(copied(3, 0, 1)));
@@ -106,8 +101,7 @@ fn a_snapshot_places_what_shares_a_hex_and_leaves_a_third_copy_out() {
 
 #[test]
 fn a_training_dummy_is_left_out_without_a_word() {
-    let dir = TempDir::new("snapshot-dummy");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let dummies = DUMMIES.map(|id| on(Some(id), 0, 5));
     let [dummy, tower, egg] = dummies.clone();
     // One dragged over a champion doesn't take its hex.
@@ -121,8 +115,7 @@ fn a_training_dummy_is_left_out_without_a_word() {
 
 #[test]
 fn a_board_it_cannot_name_changes_nothing() {
-    let dir = TempDir::new("snapshot-unknown");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     let before = s.state();
     for board in [&[][..], &[on(None, 0, 0)], &[on(Some(IDOL), 0, 0)]] {
@@ -134,8 +127,7 @@ fn a_board_it_cannot_name_changes_nothing() {
 
 #[test]
 fn a_snapshot_brings_the_emblems_there_are() {
-    let dir = TempDir::new("snapshot-emblems");
-    let mut s = open(&dir);
+    let mut s = new_store();
     // Encore has none.
     let emblems = ["DA_Encore19", "DA_Mosher19", "DA_Arcanist19", "DA_Mosher19"];
     let emblems = emblems.map(String::from).to_vec();

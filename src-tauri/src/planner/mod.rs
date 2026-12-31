@@ -15,8 +15,8 @@ use std::sync::{Arc, Mutex};
 
 use buddy_link::now_ms;
 use buddy_planner::{
-    EditError, EditOutcome, Hex, PLANS_FILE, PendingWrite, PlanState, PlanStore, PlannerEditArgs,
-    Team, Wanted,
+    Disk, EditError, EditOutcome, Hex, PLANS_FILE, PlanState, PlanStore, PlannerEditArgs,
+    PlansFile, Team, Wanted,
 };
 use buddy_set::Catalog;
 use tauri::AppHandle;
@@ -40,6 +40,7 @@ pub struct Planner {
     stats: Arc<Stats>,
     /// Where [`MATCH_FILE`] is.
     match_path: PathBuf,
+    disk: Disk,
     store: Mutex<PlanStore>,
     this_match: Mutex<ThisMatch>,
     marks: Mutex<Marks>,
@@ -60,7 +61,7 @@ impl Planner {
     ) -> Arc<Self> {
         let match_path = dir.join(MATCH_FILE);
         let this_match = ThisMatch::resume(catalog.clone(), &match_path);
-        let store = PlanStore::open(catalog.clone(), dir.join(PLANS_FILE), now_ms());
+        let (store, disk) = Disk::open(catalog.clone(), dir.join(PLANS_FILE), now_ms());
         let state = store.state();
         log::info!(
             "planner: {} plans, active \"{}\" ({} units), catalog set {} {}",
@@ -81,6 +82,7 @@ impl Planner {
             catalog,
             stats,
             match_path,
+            disk,
             store: Mutex::new(store),
             this_match: Mutex::new(this_match),
             marks: Mutex::default(),
@@ -117,9 +119,9 @@ impl Planner {
         let holders = team.map_or_else(Vec::new, |team| {
             self.stats.holders(&team.unit_ids, &team.bonus_traits)
         });
-        let (outcome, state) =
+        let (report, state) =
             self.change(|store| store.edit(args.expected_revision, args.edit, &holders, now_ms()))?;
-        Ok(EditOutcome { state, ..outcome })
+        Ok(EditOutcome { state, report })
     }
 
     /// Where a team would stand as a new board.
@@ -145,12 +147,12 @@ impl Planner {
         &self,
         change: impl FnOnce(&mut PlanStore) -> Result<T, E>,
     ) -> Result<(T, PlanState), E> {
-        let (made, state, pending) = {
+        let (made, state, unsaved) = {
             let mut store = lock(&self.store);
             let made = change(&mut store)?;
-            (made, store.state(), store.pending_write())
+            (made, store.state(), store.unsaved())
         };
-        let state = match self.write(pending) {
+        let state = match self.write(unsaved) {
             Some(written) if written.revision == state.revision => written,
             _ => state,
         };
@@ -166,23 +168,21 @@ impl Planner {
 
     /// Writes what isn't on disk yet (a write that failed, or one still running), at exit.
     pub fn flush(&self) {
-        let pending = lock(&self.store).pending_write();
-        self.write(pending);
-        if lock(&self.store).pending_write().is_some() {
+        let unsaved = lock(&self.store).unsaved();
+        if self.write(unsaved).is_some_and(|state| state.dirty) {
             log::warn!("planner: the last change couldn't be written to plans.json");
         }
     }
 
-    /// Runs a write taken from the store, off its lock, and hands back the state with its
-    /// outcome.
-    fn write(&self, pending: Option<PendingWrite>) -> Option<PlanState> {
-        let pending = pending?;
+    /// Writes plans.json with the store's lock free, and hands back the state with the outcome.
+    fn write(&self, unsaved: Option<PlansFile>) -> Option<PlanState> {
+        let file = unsaved?;
         let result = {
             let _span = buddy_perf::span("planner.write");
-            pending.write()
+            self.disk.write(&file)
         };
         let mut store = lock(&self.store);
-        store.written(pending.revision(), result);
+        store.written(file.revision, result);
         Some(store.state())
     }
 }

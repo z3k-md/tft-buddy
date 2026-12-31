@@ -54,8 +54,7 @@ fn light(id: &str, on: bool) -> PlanEdit {
 
 #[test]
 fn a_board_opens_lit_while_there_is_room_and_only_the_player_changes_it() {
-    let dir = TempDir::new("tabs-lit");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
     let b = comp(&mut s, "B", &["DA_Lux19"]);
     let c = comp(&mut s, "C", &["DA_Ashe19"]);
@@ -82,8 +81,7 @@ fn a_board_opens_lit_while_there_is_room_and_only_the_player_changes_it() {
 
 #[test]
 fn one_board_is_lit_alone() {
-    let dir = TempDir::new("tabs-lit-only");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
     let b = comp(&mut s, "B", &["DA_Lux19"]);
     let only = |id: &str| PlanEdit::LightOnly { plan_id: id.into() };
@@ -100,8 +98,7 @@ fn one_board_is_lit_alone() {
 
 #[test]
 fn closing_a_tab_keeps_a_saved_board_and_throws_away_another() {
-    let dir = TempDir::new("tabs-close");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
     let b = comp(&mut s, "B", &["DA_Lux19"]);
     let c = comp(&mut s, "C", &["DA_Ashe19"]);
@@ -133,8 +130,7 @@ fn closing_a_tab_keeps_a_saved_board_and_throws_away_another() {
 
 #[test]
 fn a_duplicate_is_a_board_of_its_own() {
-    let dir = TempDir::new("tabs-duplicate");
-    let mut s = open(&dir);
+    let mut s = new_store();
     comp(&mut s, "A", &["DA_Jinx19"]);
     let first = ok(&mut s, bonus("DA_Frontman19", true)).active;
     let copy = ok(&mut s, duplicate(&first.id)).active;
@@ -159,8 +155,7 @@ fn a_duplicate_is_a_board_of_its_own() {
 
 #[test]
 fn every_tab_has_its_own_team_code() {
-    let dir = TempDir::new("tabs-codes");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let ids = ["DA_Jinx19", "DA_Lux19", "DA_Ashe19"];
     let plans = ids.map(|id| comp(&mut s, id, &[id]));
     let c = set19();
@@ -173,8 +168,7 @@ fn every_tab_has_its_own_team_code() {
 
 #[test]
 fn a_board_keeps_its_colour_until_its_tab_closes() {
-    let dir = TempDir::new("tabs-colors");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let units = [
         "DA_Jinx19",
         "DA_Lux19",
@@ -208,8 +202,7 @@ fn a_board_keeps_its_colour_until_its_tab_closes() {
 
 #[test]
 fn a_sixth_tab_is_refused_whatever_would_open_it() {
-    let dir = TempDir::new("tabs-full");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let keep = |id: &str| PlanEdit::Rename {
         plan_id: id.into(),
         name: "Kept".into(),
@@ -261,15 +254,14 @@ fn a_sixth_tab_is_refused_whatever_would_open_it() {
 
 #[test]
 fn a_comp_browsed_takes_the_flag_of_the_blank_board_it_replaces() {
-    let dir = TempDir::new("tabs-browsed-blank");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let blank = s.state().tabs[0].clone();
     browse(&mut s, "A", "DA_Jinx19");
     let st = s.state();
     assert_eq!(tabs(&st), ["A*"]);
     assert_eq!((st.tabs[0].color, st.tabs[0].browsed), (blank.color, true));
 
-    let mut s = open(&TempDir::new("tabs-browsed-lit"));
+    let mut s = new_store();
     comp(&mut s, "Mine", &["DA_Zoe19"]);
     ok(&mut s, PlanEdit::New { name: None });
     browse(&mut s, "A", "DA_Jinx19");
@@ -278,8 +270,7 @@ fn a_comp_browsed_takes_the_flag_of_the_blank_board_it_replaces() {
 
 #[test]
 fn comps_browsed_share_a_tab_until_one_is_used() {
-    let dir = TempDir::new("tabs-browsed");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let mine = comp(&mut s, "Mine", &["DA_Zoe19"]);
     browse(&mut s, "A", "DA_Jinx19");
     let before = s.state().tabs;
@@ -318,13 +309,12 @@ fn comps_browsed_share_a_tab_until_one_is_used() {
     browse(&mut s, "G", "DA_Ashe19");
     assert_eq!(tabs(&s.state()), ["Mine", "C*", "D", "E*", "G"]);
     ok(&mut s, load(&c));
-    assert_eq!(open(&dir).state().tabs, s.state().tabs);
+    assert_eq!(opened(saved(&s)).state().tabs, s.state().tabs);
 }
 
 #[test]
 fn a_new_match_closes_every_tab() {
-    let dir = TempDir::new("tabs-match");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
     let keep = PlanEdit::Rename {
         plan_id: a.clone(),
@@ -347,8 +337,7 @@ fn a_new_match_closes_every_tab() {
 
 #[test]
 fn a_match_starts_on_the_comp_beside_an_unused_board() {
-    let dir = TempDir::new("tabs-unused");
-    let mut s = open(&dir);
+    let mut s = new_store();
     // The only board stays, blank or not.
     assert!(!s.leave_unused());
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
@@ -369,8 +358,7 @@ fn a_match_starts_on_the_comp_beside_an_unused_board() {
 
 #[test]
 fn tabs_are_kept_and_files_from_before_them_open() {
-    let dir = TempDir::new("tabs-file");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
     let b = comp(&mut s, "B", &["DA_Lux19"]);
     for (id, name) in [(&a, "A"), (&b, "B")] {
@@ -382,23 +370,18 @@ fn tabs_are_kept_and_files_from_before_them_open() {
     }
     comp(&mut s, "C", &["DA_Ashe19"]);
     ok(&mut s, light(&b, true));
-    let tabs_were = s.state().tabs;
-    assert_eq!(open(&dir).state().tabs, tabs_were);
+    let mut file = saved(&s);
+    assert_eq!(opened(file.clone()).state().tabs, s.state().tabs);
 
     // Without tabs: what isn't saved, and the active board.
-    let path = dir.join("plans.json");
-    let mut json: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    json.as_object_mut().unwrap().remove("tabs");
-    json["active_id"] = b.into();
-    fs::write(&path, json.to_string()).unwrap();
-    assert_eq!(tabs(&open(&dir).state()), ["B*", "C"]);
+    file.as_object_mut().unwrap().remove("tabs");
+    file["active_id"] = b.into();
+    assert_eq!(tabs(&opened(file).state()), ["B*", "C"]);
 }
 
 #[test]
 fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
-    let dir = TempDir::new("tabs-marks");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19", "DA_Lux19", "DA_AkaliKDA19"]);
     comp(
         &mut s,

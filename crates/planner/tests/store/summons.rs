@@ -21,8 +21,7 @@ fn three_rock_summons_the_infernal_idol() {
         ("DA_DemonVision19", 3)
     );
 
-    let dir = TempDir::new("idol");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Olaf19")); // (0,3)
     ok(&mut s, add("DA_Swain19")); // (0,2)
     // A second copy counts once: still two Rock.
@@ -79,8 +78,7 @@ fn three_rock_summons_the_infernal_idol() {
 
 #[test]
 fn two_rock_emblems_and_one_champion_summon_the_idol() {
-    let dir = TempDir::new("idol-emblem");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Olaf19"));
     ok(&mut s, bonus("DA_DemonVision19", true));
     let st = ok(&mut s, add("DA_Jinx19"));
@@ -96,17 +94,15 @@ fn two_rock_emblems_and_one_champion_summon_the_idol() {
 
 #[test]
 fn a_plan_saved_before_summons_gets_its_idol_on_load() {
-    let dir = TempDir::new("idol-load");
-    let units = r#"[
-        {"unit_id":"DA_Olaf19","hex":{"row":0,"col":3},"items":[]},
-        {"unit_id":"DA_Swain19","hex":{"row":0,"col":2},"items":[]},
-        {"unit_id":"DA_Camille19","hex":{"row":0,"col":4},"items":[]}]"#;
-    let file = format!(
-        r#"{{"format":1,"revision":3,"next_id":1,"active_id":"p",
-        "plans":[{{"id":"p","name":"Rock","source":"mine","units":{units},"updated_ms":1,"schema":1}}]}}"#
-    );
-    fs::write(dir.join("plans.json"), file).unwrap();
-    let s = open(&dir);
+    let on = |id: &str, col: u8| json!({ "unit_id": id, "hex": { "row": 0, "col": col } });
+    let s = opened(json!({
+        "format": 1, "revision": 3, "next_id": 1, "active_id": "p",
+        "plans": [{
+            "id": "p", "name": "Rock", "source": "mine",
+            "units": [on("DA_Olaf19", 3), on("DA_Swain19", 2), on("DA_Camille19", 4)],
+            "updated_ms": 1, "schema": 1,
+        }],
+    }));
     assert_eq!(idol(&s.state()), Some(Some(Hex { row: 0, col: 1 })));
 }
 
@@ -134,8 +130,7 @@ fn beach_pop_brings_its_instruments_beside_its_units() {
     }
     assert!(!c.summon(IDOL).unwrap().empowers_adjacent);
 
-    let dir = TempDir::new("beach-pop");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let h = |row, col| Hex { row, col };
     ok(&mut s, add_at("DA_Taric19", 2, 2));
     let st = ok(&mut s, add_at("DA_Zoe19", 3, 2));
@@ -173,6 +168,15 @@ fn beach_pop_brings_its_instruments_beside_its_units() {
     assert!(st2.active.summons.is_empty());
 }
 
+#[test]
+fn an_instrument_with_nothing_to_choose_between_hexes_goes_to_the_front() {
+    let mut s = new_store();
+    ok(&mut s, add_at("DA_Taric19", 0, 3));
+    ok(&mut s, add_at("DA_Zoe19", 2, 0));
+    let st = ok(&mut s, add_at("DA_Ashe19", 3, 6));
+    assert_eq!(summon_hex(&st, MARACAS), Some(hex(0, 2)));
+}
+
 /// `n` distinct units of the Set 19 catalog without the Rock trait.
 fn non_rock(n: usize) -> Vec<String> {
     let ids: Vec<String> = catalog()
@@ -188,8 +192,7 @@ fn non_rock(n: usize) -> Vec<String> {
 
 #[test]
 fn the_idol_waits_out_a_full_board_and_lands_when_a_hex_frees() {
-    let dir = TempDir::new("idol-full");
-    let mut s = open(&dir);
+    let mut s = new_store();
     for id in non_rock(25) {
         ok(&mut s, add(&id));
     }
@@ -206,8 +209,7 @@ fn the_idol_waits_out_a_full_board_and_lands_when_a_hex_frees() {
 
 #[test]
 fn a_unit_dropped_on_the_idol_moves_it() {
-    let dir = TempDir::new("idol-drop");
-    let mut s = open(&dir);
+    let mut s = new_store();
     for id in ["DA_Olaf19", "DA_Swain19", "DA_Camille19"] {
         ok(&mut s, add(id));
     }
@@ -226,8 +228,7 @@ fn a_unit_dropped_on_the_idol_moves_it() {
 
 #[test]
 fn a_unit_with_no_room_lands_once_room_opens() {
-    let dir = TempDir::new("no-room");
-    let mut s = open(&dir);
+    let mut s = new_store();
     for id in non_rock(28) {
         ok(&mut s, add(&id));
     }
@@ -244,40 +245,25 @@ fn a_unit_with_no_room_lands_once_room_opens() {
 }
 
 #[test]
-fn loading_drops_copies_past_two() {
-    let dir = TempDir::new("copies-load");
-    let jinx = r#"{"unit_id":"DA_Jinx19","hex":null,"items":[]}"#;
-    let file = format!(
-        r#"{{"format":1,"revision":1,"next_id":1,"active_id":"p",
-        "plans":[{{"id":"p","name":"J","source":"mine","units":[{jinx},{jinx},{jinx}],"updated_ms":1,"schema":1}}]}}"#
-    );
-    fs::write(dir.join("plans.json"), file).unwrap();
-    let st = open(&dir).state();
-    assert_eq!(st.active.units.len(), 2);
-    assert!(st.active.units.iter().all(|u| u.hex.is_some()));
-    assert!(st.error.unwrap().contains("1 extra copy"));
-}
-
-#[test]
 fn repair_places_units_around_a_saved_idol() {
-    let dir = TempDir::new("idol-repair");
-    let file = r#"{"format":1,"revision":1,"next_id":1,"active_id":"p",
-        "plans":[{"id":"p","name":"Rock","source":"mine","units":[
-            {"unit_id":"DA_Olaf19","hex":null,"items":[]},
-            {"unit_id":"DA_Swain19","hex":{"row":1,"col":3},"items":[]},
-            {"unit_id":"DA_Camille19","hex":{"row":1,"col":2},"items":[]}],
-        "summons":[{"summon_id":"TFT19_Demonvision_InfernalIdol","hex":{"row":0,"col":3}}],
-        "updated_ms":1,"schema":1}]}"#;
-    fs::write(dir.join("plans.json"), file).unwrap();
-    let st = open(&dir).state();
+    let mut s = new_store();
+    for id in ["DA_Olaf19", "DA_Swain19", "DA_Camille19"] {
+        ok(&mut s, add(id));
+    }
+    let mut file = saved(&s);
+    let plan = &mut file["plans"][0];
+    plan["units"][0]["hex"] = Value::Null;
+    plan["units"][1]["hex"] = json!({ "row": 1, "col": 3 });
+    plan["units"][2]["hex"] = json!({ "row": 1, "col": 2 });
+    plan["summons"][0]["hex"] = json!({ "row": 0, "col": 3 });
+    let st = opened(file).state();
     assert_eq!(st.active.units[0].hex, Some(Hex { row: 0, col: 2 }));
     assert_eq!(idol(&st), Some(Some(Hex { row: 0, col: 3 })));
 }
 
 #[test]
 fn holds_at_most_two_of_a_champion() {
-    let dir = TempDir::new("copies");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     ok(&mut s, add("DA_Jinx19"));
     assert_eq!(

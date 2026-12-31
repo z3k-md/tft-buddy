@@ -1,0 +1,175 @@
+//! `plans.json` on disk: restarts, damaged and missing files, and writes that fail or cross.
+
+use super::*;
+
+fn open(dir: &TempDir) -> (PlanStore, Disk) {
+    Disk::open(catalog(), dir.join(PLANS_FILE), T0)
+}
+
+/// Makes an edit and writes it.
+fn made(s: &mut PlanStore, disk: &Disk, edit: PlanEdit) {
+    ok(s, edit);
+    assert!(save(s, disk));
+}
+
+fn read(dir: &TempDir, file: &str) -> PlansFile {
+    serde_json::from_str(&fs::read_to_string(dir.join(file)).unwrap()).unwrap()
+}
+
+#[test]
+fn plans_survive_a_restart() {
+    let dir = TempDir::new("restart");
+    let (mut s, disk) = open(&dir);
+    assert!(!s.state().dirty);
+    assert_eq!(read(&dir, "plans.json").plans, s.plans(), "written at once");
+    made(&mut s, &disk, add("DA_Jinx19"));
+    made(&mut s, &disk, bonus("DA_Frontman19", true));
+    let name = Some("Second".into());
+    made(&mut s, &disk, PlanEdit::New { name });
+    made(&mut s, &disk, add_at("DA_BaronNashor19", 1, 2));
+    let plan_id = s.plans()[0].id.clone();
+    made(&mut s, &disk, PlanEdit::Load { plan_id });
+
+    let (mut again, disk) = open(&dir);
+    let was = PlanState {
+        // The undo history isn't kept.
+        can_undo: false,
+        ..s.state()
+    };
+    assert_eq!(again.state(), was);
+    // Edits carry on from the revision it had, and the .bak is the state before the last one.
+    made(&mut again, &disk, PlanEdit::New { name: None });
+    assert_eq!(read(&dir, "plans.json").revision, was.revision + 1);
+    assert_eq!(read(&dir, "plans.json.bak").revision, was.revision);
+}
+
+#[test]
+fn a_damaged_file_falls_back_to_the_last_good_copy() {
+    let dir = TempDir::new("damaged");
+    let (mut s, disk) = open(&dir);
+    made(&mut s, &disk, add("DA_Jinx19"));
+    let good = s.state();
+    made(&mut s, &disk, add("DA_Lux19"));
+    let damage = "{ \"format\": 1, \"revis";
+    fs::write(dir.join("plans.json"), damage).unwrap();
+
+    let (mut s, disk) = open(&dir);
+    let st = s.state();
+    assert_eq!((&st.active, st.revision), (&good.active, good.revision));
+    let error = st.error.expect("the damage is reported");
+    assert!(error.contains("restored the last good copy"), "{error}");
+    let kept = fs::read_to_string(dir.join("plans.json.damaged")).unwrap();
+    assert_eq!(kept, damage);
+    // It's written anew at once, and the damage never becomes the .bak.
+    assert_eq!(read(&dir, "plans.json").revision, good.revision);
+    assert_eq!(read(&dir, "plans.json.bak").revision, good.revision);
+    made(&mut s, &disk, add("DA_Braum19"));
+    assert_eq!(read(&dir, "plans.json.bak").revision, good.revision);
+    assert!(s.state().error.is_some(), "it's told all session");
+}
+
+#[test]
+fn without_a_good_copy_it_starts_over() {
+    let newer = r#"{"format":99,"revision":1,"next_id":0,"active_id":"x","plans":[]}"#;
+    for (text, why) in [("not json", "damaged"), (newer, "newer TFT Buddy")] {
+        let dir = TempDir::new("start-over");
+        fs::write(dir.join("plans.json"), text).unwrap();
+        let st = open(&dir).0.state();
+        assert!(st.saved.len() == 1 && st.active.units.is_empty());
+        let error = st.error.unwrap();
+        assert!(error.contains(why), "{error}");
+        assert!(error.contains("no good copy"), "{error}");
+        let kept = fs::read_to_string(dir.join("plans.json.damaged")).unwrap();
+        assert_eq!(kept, text);
+    }
+}
+
+#[test]
+fn a_missing_file_with_a_backup_loads_the_backup() {
+    let dir = TempDir::new("backup-only");
+    let (mut s, disk) = open(&dir);
+    made(&mut s, &disk, add("DA_Jinx19"));
+    made(&mut s, &disk, add("DA_Lux19"));
+    // A crash between the two renames.
+    fs::remove_file(dir.join("plans.json")).unwrap();
+    let (s, _) = open(&dir);
+    assert_eq!((s.revision(), s.active().units.len()), (1, 1));
+    assert_eq!(s.state().error, None);
+    assert_eq!(read(&dir, "plans.json").revision, 1);
+}
+
+#[test]
+fn one_line_says_what_was_damaged_and_what_was_dropped() {
+    let dir = TempDir::new("notes");
+    let mut s = new_store();
+    ok(&mut s, add("DA_Jinx19"));
+    let mut file = saved(&s);
+    let units = file["plans"][0]["units"].as_array_mut().unwrap();
+    for id in ["DA_Gone17", "DA_Gone17", "DA_Jinx19", "DA_Jinx19"] {
+        units.push(json!({ "unit_id": id, "hex": null }));
+    }
+    fs::write(dir.join("plans.json.bak"), file.to_string()).unwrap();
+    fs::write(dir.join("plans.json"), "").unwrap();
+
+    let error = open(&dir).0.state().error.unwrap();
+    assert!(error.starts_with("plans.json was damaged ("), "{error}");
+    let rest = "); restored the last good copy. Dropped 2 units not in Set 19 from your plans. \
+                Dropped 1 extra copy: a plan holds at most 2 of a champion";
+    assert!(error.ends_with(rest), "{error}");
+}
+
+#[test]
+fn a_failed_write_keeps_going_and_retries() {
+    let dir = TempDir::new("write-fails");
+    // A file has the place of the plans' folder, so no write can succeed.
+    let blocker = dir.join("data");
+    fs::write(&blocker, "in the way").unwrap();
+    let path = blocker.join("plans.json");
+    let (mut s, disk) = Disk::open(catalog(), path.clone(), T0);
+    let st = s.state();
+    assert!(st.dirty && st.error.unwrap().contains("Couldn't save"));
+    ok(&mut s, add("DA_Jinx19"));
+    assert!(!save(&mut s, &disk));
+
+    fs::remove_file(&blocker).unwrap();
+    assert!(save(&mut s, &disk));
+    let st = s.state();
+    assert!(!st.dirty && st.error.is_none());
+    let (again, _) = Disk::open(catalog(), path, T0);
+    assert_eq!(again.active(), s.active());
+}
+
+#[test]
+fn an_edit_made_during_a_write_waits_for_its_own() {
+    let dir = TempDir::new("during");
+    let (mut s, disk) = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    let first = s.unsaved().unwrap();
+    ok(&mut s, add("DA_Lux19"));
+    s.written(first.revision, disk.write(&first));
+    assert!(s.state().dirty);
+    assert!(save(&mut s, &disk));
+    assert_eq!(read(&dir, "plans.json").plans, s.plans());
+    assert_eq!(read(&dir, "plans.json.bak"), first);
+}
+
+#[test]
+fn an_older_write_landing_late_changes_nothing() {
+    let dir = TempDir::new("late");
+    let (mut s, disk) = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    let older = s.unsaved().unwrap();
+    ok(&mut s, add("DA_Lux19"));
+    let newer = s.unsaved().unwrap();
+    disk.write(&newer).unwrap();
+    disk.write(&older).unwrap();
+    assert_eq!(read(&dir, "plans.json"), newer);
+
+    // Nor does hearing of it late clear what the newer one said.
+    s.written(newer.revision, Err(std::io::Error::other("disk full")));
+    s.written(older.revision, Ok(()));
+    let st = s.state();
+    assert!(st.dirty && st.error.unwrap().contains("disk full"));
+    s.written(newer.revision, Ok(()));
+    assert!(!s.state().dirty && s.state().error.is_none());
+}

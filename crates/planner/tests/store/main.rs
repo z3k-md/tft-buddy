@@ -5,16 +5,17 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use buddy_planner::team_code;
 use buddy_planner::*;
 use buddy_set::*;
 use serde::Deserialize;
+use serde_json::{Value, json};
 
 #[path = "../common/mod.rs"]
 mod common;
-use common::{Case, ShopScenario, TempDir, persist, set19};
+use common::{Case, ShopScenario, TempDir, save, set19};
 
 const T0: u64 = 1_797_000_000_000;
 
@@ -26,14 +27,28 @@ fn fixture<T: serde::de::DeserializeOwned>(file: &str) -> T {
 }
 
 fn catalog() -> Arc<Catalog> {
-    Arc::new(set19())
+    static SET19: LazyLock<Arc<Catalog>> = LazyLock::new(|| Arc::new(set19()));
+    SET19.clone()
 }
 
-fn open(dir: &TempDir) -> PlanStore {
-    PlanStore::open(catalog(), dir.join("plans.json"), T0)
+fn new_store() -> PlanStore {
+    PlanStore::new(catalog(), None, T0)
 }
 
-/// Applies an edit against the current revision and writes it, as the app does.
+/// What `plans.json` holds once the last edit is written.
+fn saved(s: &PlanStore) -> Value {
+    serde_json::to_value(s.unsaved().expect("an edit not written yet")).unwrap()
+}
+
+fn opened(plans_json: Value) -> PlanStore {
+    PlanStore::new(
+        catalog(),
+        Some(serde_json::from_value(plans_json).unwrap()),
+        T0,
+    )
+}
+
+/// Applies an edit against the current revision.
 fn apply(s: &mut PlanStore, edit: PlanEdit) -> Result<EditOutcome, EditError> {
     apply_for(s, edit, &[])
 }
@@ -46,10 +61,9 @@ fn apply_for(
 ) -> Result<EditOutcome, EditError> {
     let rev = s.revision();
     let now = T0 + 1000 * (rev + 1);
-    let mut outcome = s.edit(rev, edit, holders, now)?;
-    persist(s);
-    outcome.state = s.state();
-    Ok(outcome)
+    let report = s.edit(rev, edit, holders, now)?;
+    let state = s.state();
+    Ok(EditOutcome { state, report })
 }
 
 fn ok(s: &mut PlanStore, edit: PlanEdit) -> PlanState {
@@ -129,10 +143,11 @@ fn bonus(trait_id: &str, add: bool) -> PlanEdit {
 }
 
 mod catalog;
+mod disk;
 mod edits;
 mod import;
+mod loading;
 mod marks;
-mod persistence;
 mod snapshot;
 mod summons;
 mod tabs;

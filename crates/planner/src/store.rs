@@ -1,62 +1,25 @@
-//! [`PlanStore`]: the plans, the reducer over [`PlanEdit`], undo, and `plans.json`.
-//!
-//! # `plans.json`
-//!
-//! A [`PlansFile`]: the format version, the revision, the id counter, the active plan's id, the
-//! tabs and every plan in list order. An applied edit leaves the store dirty; the caller takes its
-//! [`PendingWrite`], runs it off its lock and reports back with [`PlanStore::written`]. Writes
-//! land one at a time, never an older one over a newer. Each:
-//!
-//! 1. the new contents go to `plans.json.tmp`, which is flushed to disk (`sync_all`);
-//! 2. the current `plans.json`, when it is a good copy, is renamed to `plans.json.bak`;
-//! 3. `plans.json.tmp` is renamed to `plans.json`.
-//!
-//! So `plans.json.bak` is the state before the last edit, and a crash at any point leaves a
-//! readable file. When a write fails the store keeps going in memory with `dirty: true` and an
-//! `error` line, and the next pending write tries again.
-//!
-//! # Opening
-//!
-//! [`PlanStore::open`] never fails:
-//!
-//! - `plans.json` parses: it is loaded and repaired ([`crate::plan`]).
-//! - `plans.json` is damaged (or from a newer TFT Buddy): it is copied to
-//!   `plans.json.damaged`, `plans.json.bak` is loaded instead, and `error` says so; with no good
-//!   `.bak` either, the store starts with one empty plan. The damaged file never becomes the
-//!   `.bak`, so the last good copy survives the next write.
-//! - `plans.json` is missing but `plans.json.bak` exists (a crash between the two renames): the
-//!   `.bak` is loaded.
-//! - Neither exists: the store starts with one empty plan.
-//!
-//! Whenever the store didn't come from a good `plans.json`, it writes one at once.
+//! [`PlanStore`]: the plans, and the only place they change. It holds no file, clock or thread: the
+//! caller passes the time, and [`crate::Disk`] keeps `plans.json`.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::fs::{self, File};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-
-use serde::{Deserialize, Serialize};
+use std::io;
+use std::sync::Arc;
 
 use crate::arrange::{Team, arrange};
 use crate::board::{
     Occupancy, Repair, auto_place, edit_name, place_unplaced, repair_plan, sync_summons, tidy_bonus,
 };
-use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit};
+use crate::disk::{PLANS_FORMAT, PlansFile};
+use crate::edit::{AddCompReport, EditError, EditErrorCode, EditReport, PlanEdit};
 use crate::last_board::FieldedUnit;
 use crate::plan::{
     MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 use crate::snapshot::Copied;
-use crate::tabs::{FlagColor, MAX_TABS, Tab, Tabs};
+use crate::tabs::{FlagColor, MAX_TABS, Tabs};
 use crate::team_code;
 use buddy_set::{Catalog, CatalogUnit, is_dummy};
 
-/// The plans file's name, in the app's data folder.
-pub const PLANS_FILE: &str = "plans.json";
-/// The version of [`PlansFile`]. A file with a higher one is treated as damaged (kept aside,
-/// never overwritten in place).
-pub const PLANS_FORMAT: u32 = 1;
 /// How many edits [`PlanEdit::Undo`] can take back.
 pub const UNDO_DEPTH: usize = 100;
 
@@ -64,23 +27,6 @@ pub const UNDO_DEPTH: usize = 100;
 const NEW_PLAN: &str = "New board";
 /// What [`NEW_PLAN`] was up to 0.1.0. Plans still called that are renamed on load.
 const OLD_NEW_PLAN: &str = "New plan";
-
-/// What `plans.json` holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlansFile {
-    /// [`PLANS_FORMAT`].
-    pub format: u32,
-    /// [`PlanState::revision`].
-    pub revision: u64,
-    /// The counter new plan ids are made from, so an id is never reused.
-    pub next_id: u64,
-    pub active_id: String,
-    /// As [`PlanState::tabs`]; empty in files written before tabs.
-    #[serde(default)]
-    pub tabs: Vec<Tab>,
-    /// In list order; each plan's own `schema` versions its JSON.
-    pub plans: Vec<Plan>,
-}
 
 /// A whole team that an edit places at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,11 +36,10 @@ pub struct NewTeam {
     pub bonus_traits: Vec<String>,
 }
 
-/// The plans and everything that changes them. The Tauri shell holds one behind a mutex, calls
-/// [`PlanStore::edit`] for `planner_edit`, and sends [`PlanStore::state`] to the UI.
+/// The plans and everything that changes them.
 pub struct PlanStore {
     catalog: Arc<Catalog>,
-    path: PathBuf,
+    /// Never empty.
     plans: Vec<Plan>,
     /// Index of the active plan in `plans`.
     active: usize,
@@ -103,17 +48,13 @@ pub struct PlanStore {
     next_id: u64,
     /// By plan id: its board before each undoable edit, newest last.
     undo: BTreeMap<String, VecDeque<Board>>,
+    /// Some change isn't on disk.
     dirty: bool,
     /// The newest revision a write reported on ([`PlanStore::written`]).
     reported: u64,
-    /// The newest revision written this session, shared with every [`PendingWrite`] and held
-    /// while one writes, so writes land one at a time.
-    on_disk: Arc<Mutex<Option<u64>>>,
-    /// `plans.json` on disk is a good copy, so it may become the `.bak`.
-    disk_good: bool,
     /// About loading; stays for the session.
-    load_error: Option<String>,
-    /// About the last failed write; cleared by the next good one.
+    load_note: Option<String>,
+    /// About the last write, when it failed.
     write_error: Option<String>,
 }
 
@@ -141,57 +82,6 @@ impl Board {
     }
 }
 
-/// `path` with `ext` appended to its file name: `plans.json` → `plans.json.bak`.
-fn sibling(path: &Path, ext: &str) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(ext);
-    path.with_file_name(name)
-}
-
-/// Reads a plans file: `Ok(None)` when it doesn't exist, `Err` when it can't be read or parsed.
-fn read_file(path: &Path) -> Result<Option<PlansFile>, String> {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        // Neither does it when a file stands where its folder goes, which Unix says apart.
-        Err(e)
-            if matches!(
-                e.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            ) =>
-        {
-            return Ok(None);
-        }
-        Err(e) => return Err(e.to_string()),
-    };
-    let file: PlansFile = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    if file.format > PLANS_FORMAT {
-        return Err(format!("format {} is from a newer TFT Buddy", file.format));
-    }
-    Ok(Some(file))
-}
-
-/// The plans to open: `plans.json`, else its backup. Also whether `plans.json` itself was good, and
-/// what to tell the player when it was damaged.
-fn read_best(path: &Path) -> (Option<PlansFile>, bool, Option<String>) {
-    let backup = || read_file(&sibling(path, ".bak")).ok().flatten();
-    let e = match read_file(path) {
-        Ok(Some(file)) => return (Some(file), true, None),
-        // A crash between the two renames leaves only the .bak.
-        Ok(None) => return (backup(), false, None),
-        Err(e) => e,
-    };
-    let _ = fs::copy(path, sibling(path, ".damaged"));
-    let file = backup();
-    let note = if file.is_some() {
-        format!("plans.json was damaged ({e}); restored the last good copy")
-    } else {
-        format!(
-            "plans.json was damaged ({e}) and no good copy was found; started over (the damaged file is kept as plans.json.damaged)"
-        )
-    };
-    (file, false, Some(note))
-}
-
 /// What to tell the player about what repairing the plans dropped, if anything.
 fn dropped_note(dropped: &Repair, set: u32) -> Option<String> {
     let unknown = (!dropped.unknown.is_empty()).then(|| {
@@ -204,8 +94,13 @@ fn dropped_note(dropped: &Repair, set: u32) -> Option<String> {
         let copies = if n == 1 { "copy" } else { "copies" };
         format!("Dropped {n} extra {copies}: a plan holds at most {MAX_COPIES} of a champion")
     });
-    let notes: Vec<String> = [unknown, extra].into_iter().flatten().collect();
-    (!notes.is_empty()).then(|| notes.join(". "))
+    sentences([unknown, extra])
+}
+
+/// The notes there are as one line.
+fn sentences(notes: [Option<String>; 2]) -> Option<String> {
+    let notes = notes.into_iter().flatten();
+    notes.reduce(|a, b| format!("{a}. {b}"))
 }
 
 /// A comp's champions the catalog knows, no more of one than a plan holds, and the rest. Refused when
@@ -274,34 +169,24 @@ fn hex_error(code: EditErrorCode) -> EditError {
 }
 
 impl PlanStore {
-    /// Opens the store at `plans_path` (the app's `plans.json`), as the [module docs](self)
-    /// describe. Never fails; problems show in
-    /// [`PlanState::error`].
-    pub fn open(catalog: Arc<Catalog>, plans_path: PathBuf, now_ms: u64) -> PlanStore {
-        let (file, disk_good, load_error) = read_best(&plans_path);
-        let (plans, active_id, tabs, revision, next_id) = match file {
-            Some(f) => (f.plans, Some(f.active_id), f.tabs, f.revision, f.next_id),
-            None => (Vec::new(), None, Vec::new(), 0, 0),
-        };
-
+    /// The plans of a `plans.json`, repaired, or one empty plan.
+    pub fn new(catalog: Arc<Catalog>, file: Option<PlansFile>, now_ms: u64) -> PlanStore {
+        let file = file.unwrap_or_default();
         let mut store = PlanStore {
             catalog,
-            path: plans_path,
             plans: Vec::new(),
             active: 0,
-            tabs: Tabs::new(tabs),
-            revision,
-            next_id,
+            tabs: Tabs::new(file.tabs),
+            revision: file.revision,
+            next_id: file.next_id,
             undo: BTreeMap::new(),
             dirty: false,
-            reported: revision,
-            on_disk: Arc::default(),
-            disk_good,
-            load_error,
+            reported: file.revision,
+            load_note: None,
             write_error: None,
         };
         let mut dropped = Repair::default();
-        for mut plan in plans {
+        for mut plan in file.plans {
             let r = repair_plan(&store.catalog, &mut plan);
             dropped.unknown.extend(r.unknown);
             dropped.extra += r.extra;
@@ -322,26 +207,11 @@ impl PlanStore {
             let plan = store.empty_plan(NEW_PLAN.to_owned(), now_ms);
             store.plans.push(plan);
         }
-        store.active = active_id
-            .and_then(|id| store.plans.iter().position(|p| p.id == id))
-            .unwrap_or(0);
+        let active = store.plans.iter().position(|p| p.id == file.active_id);
+        store.active = active.unwrap_or(0);
         store.drop_empty();
         store.settle();
-        let notes = [
-            store.load_error.take(),
-            dropped_note(&dropped, store.catalog.set),
-        ];
-        store.load_error = notes
-            .into_iter()
-            .flatten()
-            .reduce(|a, b| format!("{a}. {b}"));
-        if !store.disk_good {
-            store.dirty = true;
-            if let Some(pending) = store.pending_write() {
-                let result = pending.write();
-                store.written(pending.revision(), result);
-            }
-        }
+        store.load_note = dropped_note(&dropped, store.catalog.set);
         store
     }
 
@@ -406,7 +276,7 @@ impl PlanStore {
             saved: self.plans.iter().map(summary).collect(),
             tabs: self.tabs.list().to_vec(),
             dirty: self.dirty,
-            error: self.write_error.clone().or_else(|| self.load_error.clone()),
+            error: self.write_error.clone().or_else(|| self.load_note.clone()),
             can_undo: self.can_undo(),
             team_codes: open
                 .map(|p| {
@@ -439,8 +309,41 @@ impl PlanStore {
         self.revision
     }
 
-    /// Applies an edit made against `expected_revision` and returns the new state, `dirty` until
-    /// its [`PlanStore::pending_write`] is reported written; or refuses it, changing nothing. See
+    /// What `plans.json` should hold, when it doesn't.
+    pub fn unsaved(&self) -> Option<PlansFile> {
+        self.dirty.then(|| self.file())
+    }
+
+    pub(crate) fn file(&self) -> PlansFile {
+        PlansFile {
+            format: PLANS_FORMAT,
+            revision: self.revision,
+            next_id: self.next_id,
+            active_id: self.active().id.clone(),
+            tabs: self.tabs.list().to_vec(),
+            plans: self.plans.clone(),
+        }
+    }
+
+    /// How writing the plans as they were at `revision` went. One older than a write already reported
+    /// is ignored, so a late outcome never clears a newer error or dirties a newer save.
+    pub fn written(&mut self, revision: u64, result: io::Result<()>) {
+        if revision < self.reported {
+            return;
+        }
+        self.reported = revision;
+        self.write_error = result
+            .err()
+            .map(|e| format!("Couldn't save plans.json ({e}); retrying on the next change"));
+        self.dirty = self.write_error.is_some() || revision != self.revision;
+    }
+
+    /// Tells the player how a damaged file was opened.
+    pub(crate) fn recovered(&mut self, how: String) {
+        self.load_note = sentences([Some(how), self.load_note.take()]);
+    }
+
+    /// Applies an edit made against `expected_revision`, or refuses it, changing nothing. See
     /// [`PlanEdit`] for each edit's rules and [`EditErrorCode`] for the refusals. `holders` are the
     /// [`Team::holders`] of its [`PlanStore::team_of`]; no other edit needs any.
     pub fn edit(
@@ -449,7 +352,7 @@ impl PlanStore {
         edit: PlanEdit,
         holders: &[String],
         now_ms: u64,
-    ) -> Result<EditOutcome, EditError> {
+    ) -> Result<Option<EditReport>, EditError> {
         if expected_revision != self.revision {
             return Err(EditError::new(
                 EditErrorCode::StaleRevision,
@@ -461,10 +364,7 @@ impl PlanStore {
         }
         let report = self.apply(edit, holders, now_ms)?;
         self.changed();
-        Ok(EditOutcome {
-            state: self.state(),
-            report,
-        })
+        Ok(report)
     }
 
     /// Makes a blank "New board" active, for a new match or game, and drops every plan the player
@@ -983,105 +883,6 @@ impl PlanStore {
             schema: PLAN_SCHEMA,
         }
     }
-
-    fn file(&self) -> PlansFile {
-        PlansFile {
-            format: PLANS_FORMAT,
-            revision: self.revision,
-            next_id: self.next_id,
-            active_id: self.active().id.clone(),
-            tabs: self.tabs.list().to_vec(),
-            plans: self.plans.clone(),
-        }
-    }
-
-    /// The write that brings `plans.json` up to date; `None` when it is. The caller runs it where
-    /// it likes (off its lock), then reports back with [`PlanStore::written`].
-    pub fn pending_write(&self) -> Option<PendingWrite> {
-        self.dirty.then(|| PendingWrite {
-            revision: self.revision,
-            file: self.file(),
-            path: self.path.clone(),
-            keep_bak: self.disk_good,
-            on_disk: self.on_disk.clone(),
-        })
-    }
-
-    /// How a [`PendingWrite`] of `revision` went. One of an older revision leaves the store
-    /// dirty, for the newer one's write; one older than a write already reported is ignored, so
-    /// a late, stale outcome never clears a newer error or dirties a newer save.
-    pub fn written(&mut self, revision: u64, result: io::Result<()>) {
-        if revision < self.reported {
-            return;
-        }
-        self.reported = revision;
-        match result {
-            Ok(()) => {
-                self.disk_good = true;
-                self.write_error = None;
-                if revision == self.revision {
-                    self.dirty = false;
-                }
-            }
-            Err(e) => {
-                self.dirty = true;
-                self.write_error = Some(format!(
-                    "Couldn't save plans.json ({e}); retrying on the next change"
-                ));
-            }
-        }
-    }
-}
-
-/// A write of `plans.json` taken from the store ([`PlanStore::pending_write`]), to run off its
-/// lock.
-#[derive(Debug)]
-pub struct PendingWrite {
-    revision: u64,
-    file: PlansFile,
-    path: PathBuf,
-    keep_bak: bool,
-    on_disk: Arc<Mutex<Option<u64>>>,
-}
-
-impl PendingWrite {
-    /// The revision it writes.
-    pub fn revision(&self) -> u64 {
-        self.revision
-    }
-
-    /// Writes it as the [module docs](self) describe, after any write under way. When a newer
-    /// revision is already on disk it writes nothing and succeeds.
-    pub fn write(&self) -> io::Result<()> {
-        let mut on_disk = self.on_disk.lock().unwrap_or_else(|e| e.into_inner());
-        if on_disk.is_some_and(|r| self.revision <= r) {
-            return Ok(());
-        }
-        write_file(&self.path, &self.file, self.keep_bak)?;
-        *on_disk = Some(self.revision);
-        Ok(())
-    }
-}
-
-/// Writes `file` to `path` through `.tmp`, keeping the old file as `.bak` when `keep_bak` (it
-/// is a good copy).
-fn write_file(path: &Path, file: &PlansFile, keep_bak: bool) -> io::Result<()> {
-    if let Some(dir) = path.parent()
-        && !dir.as_os_str().is_empty()
-    {
-        fs::create_dir_all(dir)?;
-    }
-    let json = serde_json::to_vec_pretty(file)?;
-    let tmp = sibling(path, ".tmp");
-    {
-        let mut f = File::create(&tmp)?;
-        f.write_all(&json)?;
-        f.sync_all()?;
-    }
-    if keep_bak && path.exists() {
-        fs::rename(path, sibling(path, ".bak"))?;
-    }
-    fs::rename(&tmp, path)
 }
 
 fn valid_name(name: &str) -> Result<String, EditError> {

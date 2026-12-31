@@ -4,8 +4,7 @@ use super::*;
 
 #[test]
 fn import_makes_an_auto_placed_plan() {
-    let dir = TempDir::new("import");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     let out = apply(
         &mut s,
@@ -124,8 +123,7 @@ fn import_makes_an_auto_placed_plan() {
 
 #[test]
 fn the_state_carries_the_team_code() {
-    let dir = TempDir::new("code");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_19_Ahri"));
     ok(&mut s, add("DA_19_Ahri"));
     let st = ok(&mut s, add("DA_Zoe19"));
@@ -150,8 +148,7 @@ fn the_state_carries_the_team_code() {
 
 #[test]
 fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
-    let dir = TempDir::new("add-comp");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     let unit_ids = [
         "DA_Bard19",
@@ -237,8 +234,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
 
 #[test]
 fn whole_teams_are_placed_by_who_holds_items() {
-    let dir = TempDir::new("place-by-items");
-    let mut s = open(&dir);
+    let mut s = new_store();
     // Finds the holders of the edit's team as the app does, by its +1 traits too.
     let place = |s: &mut PlanStore, edit: PlanEdit| {
         let team = s.team_of(&edit).expect("a whole team");

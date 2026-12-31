@@ -3,9 +3,8 @@
 use super::*;
 
 #[test]
-fn a_first_start_has_one_empty_plan_on_disk() {
-    let dir = TempDir::new("first");
-    let s = open(&dir);
+fn a_first_start_has_one_empty_plan() {
+    let s = new_store();
     let st = s.state();
     assert_eq!(st.revision, 0);
     assert_eq!(st.saved.len(), 1);
@@ -19,13 +18,11 @@ fn a_first_start_has_one_empty_plan_on_disk() {
             missing: vec![]
         }
     );
-    assert!(dir.join("plans.json").exists());
 }
 
 #[test]
 fn auto_placement_puts_front_liners_front_and_the_rest_back() {
-    let dir = TempDir::new("place");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Braum19")); // tank → (0,3)
     ok(&mut s, add("DA_Jinx19")); // carry → (3,0)
     ok(&mut s, add("DA_Lux19")); // caster → (3,6)
@@ -47,8 +44,7 @@ fn auto_placement_puts_front_liners_front_and_the_rest_back() {
 
 #[test]
 fn a_unit_put_in_for_another_takes_its_hex_or_goes_where_its_role_stands() {
-    let dir = TempDir::new("replace");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add_at("DA_Braum19", 0, 5));
     ok(&mut s, add_at("DA_Jinx19", 3, 2));
     let put_in = |index, unit_id: &str| PlanEdit::Replace {
@@ -84,8 +80,7 @@ fn a_unit_put_in_for_another_takes_its_hex_or_goes_where_its_role_stands() {
 
 #[test]
 fn a_unit_added_onto_others_bumps_them_to_auto_placement() {
-    let dir = TempDir::new("bump");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Braum19")); // (0,3)
     ok(&mut s, add("DA_Briar19")); // (0,2)
     ok(&mut s, add("DA_BaronNashor19")); // (0,4)
@@ -109,8 +104,7 @@ fn a_unit_added_onto_others_bumps_them_to_auto_placement() {
 
 #[test]
 fn a_full_side_spills_and_only_a_full_board_leaves_units_off() {
-    let dir = TempDir::new("full");
-    let mut s = open(&dir);
+    let mut s = new_store();
     fill(&mut s, Some(true), 14);
     // Rows 0 and 1 are full: a front-liner spills into row 2, nearest the front.
     fill(&mut s, Some(true), 1);
@@ -128,8 +122,7 @@ fn a_full_side_spills_and_only_a_full_board_leaves_units_off() {
 
 #[test]
 fn add_remove_place_and_swap() {
-    let dir = TempDir::new("edits");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Braum19"));
     ok(&mut s, add("DA_Jinx19"));
     ok(&mut s, add_at("DA_Lux19", 2, 2));
@@ -197,8 +190,7 @@ fn add_remove_place_and_swap() {
 
 #[test]
 fn plus_one_traits() {
-    let dir = TempDir::new("bonus");
-    let mut s = open(&dir);
+    let mut s = new_store();
     // Kept in catalog order, including repeated copies.
     ok(&mut s, bonus("DA_Frontman19", true));
     ok(&mut s, bonus("DA_Arcanist19", true));
@@ -238,14 +230,12 @@ fn plus_one_traits() {
 
 #[test]
 fn matching_emblems_survive_reload_and_come_off_one_at_a_time() {
-    let dir = TempDir::new("heartsteel");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let heart = "DA_Heartsteel19";
     ok(&mut s, bonus(heart, true));
     ok(&mut s, bonus(heart, true));
-    drop(s);
 
-    let mut s = open(&dir);
+    let mut s = opened(saved(&s));
     assert_eq!(s.active().bonus_traits, [heart, heart]);
     let st = ok(&mut s, bonus(heart, false));
     assert_eq!(st.active.bonus_traits, [heart]);
@@ -260,8 +250,7 @@ fn matching_emblems_survive_reload_and_come_off_one_at_a_time() {
 
 #[test]
 fn a_stale_revision_is_refused() {
-    let dir = TempDir::new("stale");
-    let mut s = open(&dir);
+    let mut s = new_store();
     ok(&mut s, add("DA_Jinx19"));
     let e = s.edit(0, add("DA_Lux19"), &[], T0).unwrap_err();
     assert_eq!(e.code, EditErrorCode::StaleRevision);
@@ -271,8 +260,7 @@ fn a_stale_revision_is_refused() {
 
 #[test]
 fn revisions_count_applied_edits_only() {
-    let dir = TempDir::new("revision");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let st = ok(&mut s, add("DA_Jinx19"));
     assert_eq!(st.revision, 1);
     refused(&mut s, add("nobody"));
@@ -286,8 +274,7 @@ fn revisions_count_applied_edits_only() {
 
 #[test]
 fn plans_new_save_as_load_rename_delete() {
-    let dir = TempDir::new("plans");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let first = s.active().id.clone();
     ok(&mut s, add("DA_Jinx19"));
     let st = ok(&mut s, PlanEdit::New { name: None });
@@ -429,8 +416,7 @@ fn plans_new_save_as_load_rename_delete() {
 
 #[test]
 fn delete_before_the_active_plan_keeps_it_active() {
-    let dir = TempDir::new("delete-before");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let first = ok(&mut s, add("DA_Jinx19")).active.id;
     ok(&mut s, PlanEdit::New { name: None });
     let second = s.active().id.clone();
@@ -440,8 +426,7 @@ fn delete_before_the_active_plan_keeps_it_active() {
 
 #[test]
 fn ids_are_unique_and_never_reused() {
-    let dir = TempDir::new("ids");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let mut seen = vec![s.active().id.clone()];
     for _ in 0..5 {
         let st = ok(&mut s, PlanEdit::New { name: None });
@@ -471,8 +456,7 @@ fn ids_are_unique_and_never_reused() {
 
 #[test]
 fn a_new_match_starts_on_an_empty_plan() {
-    let dir = TempDir::new("start-empty");
-    let mut s = open(&dir);
+    let mut s = new_store();
     // Already empty: nothing to do.
     let revision = s.revision();
     assert!(!s.start_empty(T0));
@@ -504,13 +488,12 @@ fn a_new_match_starts_on_an_empty_plan() {
     assert_eq!(s.plans().len(), 4);
     let revision = s.revision();
     assert!(s.start_empty(T0));
-    persist(&mut s);
     assert_eq!(s.revision(), revision + 1);
     let state = s.state();
     assert_eq!(state.active.name, "New board");
     assert!(state.active.units.is_empty() && !state.active.saved && !state.can_undo);
     assert_eq!(s.plans(), [played, state.active.clone()]);
-    assert_eq!(open(&dir).state().active, state.active);
+    assert_eq!(opened(saved(&s)).state().active, state.active);
 
     // Emblems alone go too, and the plan they were on with them.
     ok(&mut s, bonus("DA_Arcanist19", true));
@@ -531,8 +514,7 @@ fn a_new_match_starts_on_an_empty_plan() {
 
 #[test]
 fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
-    let dir = TempDir::new("no-empties");
-    let mut s = open(&dir);
+    let mut s = new_store();
     let names =
         |st: &PlanState| -> Vec<String> { st.saved.iter().map(|p| p.name.clone()).collect() };
     let new = |name: Option<&str>| PlanEdit::New {
@@ -565,20 +547,16 @@ fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
     assert_eq!(names(&st), ["New board"]);
 
     // Those saved by an older version go on load.
-    let mut file: PlansFile =
-        serde_json::from_str(&fs::read_to_string(dir.join("plans.json")).unwrap()).unwrap();
+    let mut file = saved(&s);
+    let plans = file["plans"].as_array_mut().unwrap();
     for id in ["a", "b"] {
-        let blank = Plan {
-            id: id.into(),
-            units: Vec::new(),
-            ..file.plans[0].clone()
-        };
-        file.plans.insert(0, blank);
+        let mut blank = plans[0].clone();
+        blank["id"] = id.into();
+        blank["units"] = json!([]);
+        plans.insert(0, blank);
     }
-    file.active_id = "a".into();
-    let text = serde_json::to_string(&file).unwrap();
-    fs::write(dir.join("plans.json"), text).unwrap();
-    let st = open(&dir).state();
+    file["active_id"] = "a".into();
+    let st = opened(file).state();
     assert_eq!(st.active.id, "a");
     assert_eq!(st.saved.len(), 2);
 }
