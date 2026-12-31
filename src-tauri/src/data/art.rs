@@ -12,6 +12,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use buddy_link::write_atomic;
 use buddy_set::{ItemKind, SetPack, SetPackItem};
@@ -198,7 +199,7 @@ impl ArtCache {
                 missing.len(),
                 pack.version
             );
-            let agent = crate::data::http::agent();
+            let agent = agent();
             let failed = Mutex::new(Vec::new());
             let chunk = missing.len().div_ceil(DOWNLOAD_THREADS);
             std::thread::scope(|scope| {
@@ -274,10 +275,19 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
     }
 }
 
+fn agent() -> ureq::Agent {
+    buddy_link::client::os_tls(ureq::Agent::config_builder())
+        .timeout_global(Some(Duration::from_secs(20)))
+        .user_agent("tft-buddy")
+        .build()
+        .into()
+}
+
 /// An icon at `url`; without TLS (on Linux) every one fails, and the icons stay on their URLs.
 fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
-    let response = agent.get(url).call().map_err(|e| e.to_string())?;
-    let bytes = crate::data::http::read_capped(response, MAX_ICON_BYTES, "an icon")?;
+    let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
+    let body = response.body_mut().with_config().limit(MAX_ICON_BYTES);
+    let bytes = body.read_to_vec().map_err(|e| e.to_string())?;
     if !bytes.starts_with(PNG_MAGIC) {
         return Err("not a PNG".into());
     }

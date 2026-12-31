@@ -1,4 +1,4 @@
-//! A blocking client for a catalog server, which is any file host with the same paths.
+//! A blocking client for a file host, which is all a catalog server is.
 //!
 //! Never call it on Tauri's main thread or inside an async task: it runs on the app's own worker
 //! threads, which spares it an async runtime.
@@ -16,8 +16,8 @@ use ureq::typestate::AgentScope;
 /// an app update.
 pub const DEFAULT_SERVER_URL: &str = "https://tftbuddy-catalog.zee.md";
 
-/// Largest answer read into memory. The set pack is under 100 KB, the stats pack about 500 KB and a
-/// board file about 1 MB; anything near this is not a catalog server.
+/// Largest answer read into memory. The largest files, the stats pack and the game text, are a little
+/// over 1 MB; anything near this is something else.
 const MAX_BODY: u64 = 16 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// For a board file: 1 MB has to make it over a slow connection.
@@ -54,7 +54,8 @@ impl LinkError {
 }
 
 /// The result of a conditional GET.
-pub(crate) enum Fetched<T> {
+#[derive(Debug)]
+pub enum Fetched<T> {
     /// 304: the copy we have is current.
     NotModified,
     New {
@@ -67,7 +68,6 @@ pub(crate) enum Fetched<T> {
 #[derive(Clone)]
 pub struct Client {
     base_url: String,
-    timeout: Duration,
     agent: ureq::Agent,
 }
 
@@ -86,11 +86,7 @@ impl Client {
             .max_idle_age(Duration::from_secs(4))
             .build()
             .new_agent();
-        Ok(Self {
-            base_url,
-            timeout: TIMEOUT,
-            agent,
-        })
+        Ok(Self { base_url, agent })
     }
 
     pub fn base_url(&self) -> &str {
@@ -99,12 +95,26 @@ impl Client {
 
     /// `GET /api/boards/<name>`: a board file the stats pack names.
     pub(crate) fn board_file(&self, name: &str) -> Result<Vec<u8>, LinkError> {
-        self.get(&format!("/api/boards/{name}"), None, BOARD_FILE_TIMEOUT)?
-            .body_mut()
-            .with_config()
-            .limit(MAX_BODY)
-            .read_to_vec()
-            .map_err(|e| from_ureq(e, &self.base_url))
+        let path = format!("/api/boards/{name}");
+        let mut response = self.get(&path, None, BOARD_FILE_TIMEOUT)?;
+        read_bytes(&mut response, &self.base_url)
+    }
+
+    /// GETs a file as it is, unless `etag` is still current.
+    pub fn file(
+        &self,
+        path: &str,
+        etag: Option<&str>,
+        timeout: Duration,
+    ) -> Result<Fetched<Vec<u8>>, LinkError> {
+        let mut response = self.get(path, etag, timeout)?;
+        if response.status() == StatusCode::NOT_MODIFIED {
+            return Ok(Fetched::NotModified);
+        }
+        Ok(Fetched::New {
+            etag: header_text(&response, header::ETAG),
+            value: read_bytes(&mut response, &self.base_url)?,
+        })
     }
 
     /// GETs a JSON payload that declares contract version `schema`, unless `etag` is still current.
@@ -114,7 +124,7 @@ impl Client {
         etag: Option<&str>,
         schema: u32,
     ) -> Result<Fetched<T>, LinkError> {
-        let mut response = self.get(path, etag, self.timeout)?;
+        let mut response = self.get(path, etag, TIMEOUT)?;
         if response.status() == StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);
         }
@@ -217,6 +227,11 @@ fn base_url(raw: &str) -> Result<String, LinkError> {
         return Err(LinkError::BadUrl(raw.to_owned()));
     }
     Ok(url)
+}
+
+fn read_bytes(response: &mut Response<ureq::Body>, url: &str) -> Result<Vec<u8>, LinkError> {
+    let body = response.body_mut().with_config().limit(MAX_BODY);
+    body.read_to_vec().map_err(|e| from_ureq(e, url))
 }
 
 fn read_text(response: &mut Response<ureq::Body>, url: &str) -> Result<String, LinkError> {
@@ -351,11 +366,8 @@ mod tests {
     fn a_silent_server_times_out() {
         // Connections wait in the listener's queue, never answered.
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let client = Client {
-            timeout: Duration::from_millis(100),
-            ..Client::new(&listener.local_addr().unwrap().to_string()).unwrap()
-        };
-        let answer = client.fetch::<serde_json::Value>("/", None, 1);
+        let client = Client::new(&listener.local_addr().unwrap().to_string()).unwrap();
+        let answer = client.file("/", None, Duration::from_millis(100));
         assert!(matches!(answer, Err(LinkError::Timeout)));
     }
 

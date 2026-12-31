@@ -3,6 +3,5 @@
 
 pub mod art;
 pub mod gamedata;
-pub mod http;
 pub mod setpack;
 pub mod stats;

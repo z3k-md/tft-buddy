@@ -7,18 +7,18 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use buddy_link::gamedata::{GameData, metatft_url};
+use buddy_link::gamedata::{GameData, METATFT, metatft_path};
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let set = |s: &str| s.parse::<u32>().map_err(|e| format!("set {s}: {e}"));
     match args.as_slice() {
         [flag, n] if flag == "--url" => {
-            println!("{}", metatft_url(set(n)?));
+            println!("{METATFT}{}", metatft_path(set(n)?));
             Ok(())
         }
         [path, n] => {
-            let json = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            let json = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as u64);

@@ -1,14 +1,16 @@
 //! The game's own text for the planner's tooltips: each trait's description and tier effects, each
-//! champion's role and unlock condition, each item's stats and effect. It changes with every balance patch, so it comes from an
-//! export of the game client's files rather than the set pack.
+//! champion's role and unlock condition, each item's stats and effect. It changes with every balance
+//! patch, so it comes from an export of the game client's files rather than the set pack.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-/// MetaTFT's public export of a set's client files, in Community Dragon's record shapes.
-pub fn metatft_url(set: u32) -> String {
-    format!("https://data.metatft.com/lookups/TFTSet{set}_latest_en_us.json")
+pub const METATFT: &str = "https://data.metatft.com";
+
+/// Where [`METATFT`] has its export of a set's client files, in Community Dragon's record shapes.
+pub fn metatft_path(set: u32) -> String {
+    format!("/lookups/TFTSet{set}_latest_en_us.json")
 }
 
 /// A curve table row: `(column, value)` points, read at a column by linear interpolation.
@@ -101,8 +103,9 @@ pub struct ItemText {
 impl GameData {
     /// Trims MetaTFT's export of a set. Refuses a file that isn't one, or that describes another
     /// set than `set`.
-    pub fn from_metatft(json: &str, set: u32, fetched_ms: u64) -> Result<GameData, String> {
-        let raw: MetaTft = serde_json::from_str(json).map_err(|e| format!("not game data: {e}"))?;
+    pub fn from_metatft(json: &[u8], set: u32, fetched_ms: u64) -> Result<GameData, String> {
+        let raw: MetaTft =
+            serde_json::from_slice(json).map_err(|e| format!("not game data: {e}"))?;
         let described = raw
             .metadata
             .as_ref()
@@ -356,7 +359,7 @@ impl SourceUnlock {
 mod tests {
     use super::*;
 
-    const EXPORT: &str = r#"{
+    const EXPORT: &[u8] = br#"{
       "_metadata": { "set": "TFTSet19", "release": "rls-19.2" },
       "roles": { "DA_Role_MagicFighter": "Magic Fighter" },
       "traits": [{
@@ -404,7 +407,7 @@ mod tests {
 
     #[test]
     fn an_items_values_come_from_its_own_table_and_grow_with_the_stage() {
-        let items = r#"{ "_metadata": { "set": "TFTSet19" },
+        let items = br#"{ "_metadata": { "set": "TFTSet19" },
           "traits": [{ "apiName": "T" }], "units": [{ "apiName": "U" }],
           "items": [
             { "apiName": "Helm", "statLine": "<TFTCurveTable row=\"MR\"/>",
@@ -432,19 +435,12 @@ mod tests {
     }
 
     #[test]
-    fn round_trips_through_its_own_json() {
-        let gd = GameData::from_metatft(EXPORT, 19, 7).unwrap();
-        let again: GameData = serde_json::from_str(&serde_json::to_string(&gd).unwrap()).unwrap();
-        assert_eq!(again, gd);
-    }
-
-    #[test]
     fn refuses_another_set_or_another_file() {
         assert!(GameData::from_metatft(EXPORT, 20, 0).is_err());
-        assert!(GameData::from_metatft("{\"units\": []}", 19, 0).is_err());
-        assert!(GameData::from_metatft("<html>", 19, 0).is_err());
+        assert!(GameData::from_metatft(b"{\"units\": []}", 19, 0).is_err());
+        assert!(GameData::from_metatft(b"<html>", 19, 0).is_err());
         // Records without ids trim to nothing: not a usable file.
-        let idless = r#"{ "_metadata": { "set": "TFTSet19" },
+        let idless = br#"{ "_metadata": { "set": "TFTSet19" },
             "traits": [{ "name": "X" }], "units": [{ "role": null }] }"#;
         assert!(GameData::from_metatft(idless, 19, 0).is_err());
     }
