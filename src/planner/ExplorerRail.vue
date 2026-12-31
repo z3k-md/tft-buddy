@@ -4,7 +4,7 @@
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
   import type { Explorer } from './explorer';
-  import { MAX_FILTERS, unitsWanted } from './explorer';
+  import { MAX_FILTERS, unitsAlone } from './explorer';
   import ExplorerFilter from './ExplorerFilter.vue';
   import Face from './Face.vue';
   import { covers, LEVELS } from './levels';
@@ -22,7 +22,7 @@
   const { filters, levels, table, pickLevel, clear, toggleUnit, addUnits } = props.explorer;
 
   const team = computed(() => [...props.plan.copies.keys()].filter((id) => props.index.unit(id)));
-  const wanted = computed(() => new Set(unitsWanted(filters.value)));
+  const wanted = computed(() => new Set(unitsAlone(filters.value)));
   const room = computed(() => filters.value.length < MAX_FILTERS);
 </script>
 

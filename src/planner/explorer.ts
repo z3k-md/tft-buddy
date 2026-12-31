@@ -14,7 +14,7 @@ import type { ItemKind } from './types';
 
 // crates/link/src/boards/explorer/table.rs
 export const MAX_FILTERS = 16;
-export const MAX_ANY = 12;
+export const MAX_ANY = 16;
 
 export const EXPLORER_TABS = ['champions', 'items', 'traits', 'comps'] as const;
 export type ExplorerTab = (typeof EXPLORER_TABS)[number];
@@ -53,6 +53,12 @@ const UP: readonly Column[] = ['name', 'average', 'adjusted', 'delta'];
 const alone = (f: Filter) => (f.any.length === 1 && !f.without ? f.any[0] : null);
 export const anyStar = (id: string): Term => ({ kind: 'unit', id, star: 1, exact: false });
 const filterKey = (f: Filter) => `${f.without} ${f.any.map(termKey).join(',')}`;
+/** The champions every game has because a filter says so. */
+export const unitsAlone = (filters: readonly Filter[]): string[] =>
+  filters.flatMap((f) => {
+    const term = alone(f);
+    return term?.kind === 'unit' ? [term.id] : [];
+  });
 /** The champions some filter wants, each once. */
 export const unitsWanted = (filters: readonly Filter[]): string[] => [
   ...new Set(
@@ -94,6 +100,22 @@ export const dropTerm = (filters: readonly Filter[], at: number, nth: number): F
     const any = f.any.filter((_, n) => n !== nth);
     return any.length ? [{ ...f, any }] : [];
   });
+
+/** A search as filters. Its components are of one item, so they come as what they make. */
+export function filtersFor(index: CatalogIndex, terms: readonly Term[]): Filter[] {
+  const parts = terms.flatMap((t) => (t.kind === 'component' ? [t.id] : []));
+  const spare = (id: string, but: string) => {
+    const at = parts.indexOf(but);
+    return parts.some((part, i) => part === id && i !== at);
+  };
+  const made = index.catalog.items.flatMap(({ id, components }): Term[] => {
+    const [a, b] = components ?? [];
+    return a && b && parts.includes(a) && spare(b, a) ? [{ kind: 'item', id, on: null }] : [];
+  });
+  const rest = made.length ? terms.filter((t) => t.kind !== 'component') : terms;
+  const each = rest.map((term) => ({ any: [term], without: false }));
+  return made.length ? [...each, { any: made, without: false }] : each;
+}
 
 /** The fewest games to be listed, to choose from. */
 export const FEWEST = [10, 30, 100, 300, 1000, 3000] as const;
@@ -218,13 +240,16 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   });
   /** A champion is at any star here unless one is typed. */
   const loose = (term: Term) =>
-    term.kind === 'unit' && !/\d/.test(typed.value) ? anyStar(term.id) : term;
+    term.kind === 'unit' && !search.value?.hasStar(term) ? anyStar(term.id) : term;
+  /** The ranked boards don't say whose Collab it was. */
+  const known = (term: Term) =>
+    term.kind !== 'trait' || !index.value?.trait(term.id)?.lobby_dependent;
   const reading = computed(() => {
     const wanted = filters.value.flatMap((f) => alone(f) ?? []);
     const read = typed.value.trim() ? search.value?.read(typed.value, wanted) : null;
-    const hits = (read?.hits ?? []).filter((h) => !h.comp);
+    const hits = (read?.hits ?? []).filter((h) => !h.comp && known(h.term));
     return {
-      done: (read?.done ?? []).map(loose),
+      done: (read?.done ?? []).filter(known).map(loose),
       hits: hits.map((h): TermHit => ({ ...h, term: loose(h.term) })),
     };
   });
@@ -283,17 +308,14 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
 
   /** A champion as a filter of its own, or no longer. */
   function toggleUnit(id: string) {
-    const at = filters.value.findIndex((f) => {
-      const term = alone(f);
-      return term?.kind === 'unit' && term.id === id;
-    });
+    const at = filters.value.findIndex((f) => unitsAlone([f]).includes(id));
     if (at >= 0) drop(at, 0);
     else change(withFilter(filters.value, anyStar(id)));
   }
   const addUnits = (ids: readonly string[]) =>
     change(
       ids
-        .filter((id) => !unitsWanted(filters.value).includes(id))
+        .filter((id) => !unitsAlone(filters.value).includes(id))
         .reduce((all, id) => withFilter(all, anyStar(id)), filters.value)
     );
 
@@ -303,22 +325,26 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   function enter(terms: readonly Term[], at: Levels | null) {
     open.value = true;
     const key = JSON.stringify([terms, at]);
-    if (!terms.length || key === brought) return;
+    if (!index.value || (!terms.length && !at) || key === brought) return;
     brought = key;
     levels.value = at;
-    change(terms.map((term) => ({ any: [term], without: false })));
+    change(filtersFor(index.value, terms.filter(known)));
   }
 
   const boards = () => pack.value?.explorer_boards ?? null;
   const ranked = computed(() => !!boards());
-  const answers = useAnswers<Question, Question & { table: Table }>(
-    async (q) => ({ ...q, table: await bridge.table(q.filters, q.levels) }),
+  const answers = useAnswers<Question, Question & { from: string | null; table: Table }>(
+    async (q) => ({ ...q, from: boards(), table: await bridge.table(q.filters, q.levels) }),
     () => ({ filters: filters.value, levels: levels.value }),
     JSON.stringify,
     boards,
     computed(() => open.value && ranked.value)
   );
-  const answer = answers.result;
+  /** Never one from other boards: the ranks and regions beside it are these ones'. */
+  const answer = computed(() => {
+    const last = answers.result.value;
+    return last && last.from === boards() ? last : null;
+  });
 
   /** The champion whose items are listed, among those the filters want; null for anyone's. */
   const picked = ref<string | null | undefined>(undefined);
@@ -367,8 +393,10 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     on,
     held,
     rows,
-    /** How many have too few games. */
-    hidden: computed(() => every.value.length - rows.value.length),
+    /** How many more a lower choice of the fewest games would list. */
+    hidden: computed(
+      () => every.value.filter((r) => r.boards >= FEWEST[0]).length - rows.value.length
+    ),
     table: computed(() => answer.value?.table ?? null),
     ranked,
     busy: answers.busy,

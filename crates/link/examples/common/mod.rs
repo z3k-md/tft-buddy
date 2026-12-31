@@ -49,6 +49,7 @@ fn rules(pack: &SetPack) -> CatalogRules {
         name: t.name.clone(),
         breakpoints: t.breakpoints.clone(),
         unique: t.breakpoints == [1] && carriers(&t.id) <= 1,
+        counts_stars: t.id == "DA_KDA19",
     };
     let of = |category| {
         let its = pack.items.iter().filter(move |i| i.category == category);

@@ -183,8 +183,8 @@ fn stand_still(before: &[FieldedUnit], now: &[FieldedUnit]) -> bool {
     before.len() == now.len() && now.iter().all(|n| before.iter().any(|b| was(b, n)))
 }
 
-/// Counts its champions' stars, not the champions.
-const STAR_COUNTED: &str = "DA_KDA19";
+/// The trait that counts its champions' stars, not the champions.
+pub const STAR_COUNTED: &str = "DA_KDA19";
 /// The rows the game's trait list shows: with more traits than that, some aren't on it.
 const LISTED_AT_MOST: usize = 9;
 

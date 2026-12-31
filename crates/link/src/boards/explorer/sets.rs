@@ -5,11 +5,12 @@
 //! did. Each is moved towards the one before by as many boards as it takes for a thin set not to
 //! look good by luck, measured on halves of the ranked boards held against each other.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::super::Boards;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
-use super::index::{Baseline, Kept, Step, Thing};
+use super::index::{Baseline, Step, Thing};
 use super::levels::Levels;
 
 /// How many boards of the estimate before each is weighed against. Champions and traits change each
@@ -24,7 +25,7 @@ pub(super) const PART: f64 = 60.0;
 /// How much of the pairs still counts with so many champions and traits: they overlap.
 const SHARE: [f64; 7] = [1.0, 1.0, 1.0, 0.69, 0.37, 0.3, 0.3];
 /// Sets kept to answer the next question faster, and the boards in all of them: four bytes each.
-const KEPT: usize = 200;
+const KEPT: usize = 600;
 const KEPT_BOARDS: usize = 15_000_000;
 
 /// A term as a set of boards.
@@ -52,6 +53,24 @@ pub(super) struct Starred {
     pub unit: UnitNo,
     pub star: u8,
     pub exact: bool,
+}
+
+impl Atom {
+    /// Whether every board with this has `other`, so that asking for that too says nothing more. A
+    /// champion and what it holds count apart, as in a search.
+    pub fn implies(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Any(any), _) => any.iter().all(|a| a.implies(other)),
+            (_, Self::Any(any)) => any.iter().any(|b| self.implies(b)),
+            (Self::Not(a), Self::Not(b)) => b.implies(a),
+            (Self::Unit(a), Self::Unit(b)) => {
+                a.unit == b.unit && (1..=3).all(|star| !a.fits(star) || b.fits(star))
+            }
+            (Self::Item(a, n) | Self::Held(_, a, n), Self::Item(b, m)) => a == b && n >= m,
+            (Self::Held(u, a, n), Self::Held(v, b, m)) => u == v && a == b && n >= m,
+            _ => self == other,
+        }
+    }
 }
 
 impl Starred {
@@ -90,7 +109,9 @@ pub(super) struct Set {
     pub boards: Vec<BoardNo>,
     pub sum: Sum,
     /// By code, the boards here that have it too.
-    pub with: Vec<Sum>,
+    pub with: Arc<[Sum]>,
+    /// The same of each of its terms alone.
+    each: Vec<Alone>,
     /// What the terms do alone, in pairs, and in pairs with an item, added up.
     alone: f64,
     pairs: f64,
@@ -104,6 +125,50 @@ pub(super) struct Set {
     pub average: Option<f64>,
 }
 
+/// One of a set's terms by itself: what it does, and by code the boards with it that have more.
+#[derive(Debug, Clone)]
+struct Alone {
+    does: f64,
+    with: Arc<[Sum]>,
+}
+
+/// Sets counted before, and when each was last asked for.
+#[derive(Debug, Default)]
+pub(super) struct Kept {
+    sets: HashMap<(Levels, Vec<Atom>), (Arc<Set>, u64)>,
+    asks: u64,
+}
+
+impl Kept {
+    fn get(&mut self, asked: &(Levels, Vec<Atom>)) -> Option<Arc<Set>> {
+        self.asks += 1;
+        let (set, last) = self.sets.get_mut(asked)?;
+        *last = self.asks;
+        Some(set.clone())
+    }
+
+    #[cfg(test)]
+    pub(super) fn len(&self) -> usize {
+        self.sets.len()
+    }
+
+    /// Those not asked for the longest make room. The sets of every board stay: all else is
+    /// measured against them.
+    fn insert(&mut self, asked: (Levels, Vec<Atom>), set: &Arc<Set>) {
+        self.asks += 1;
+        self.sets.insert(asked, (set.clone(), self.asks));
+        let mut boards: usize = self.sets.values().map(|(set, _)| set.len()).sum();
+        while self.sets.len() > KEPT || boards > KEPT_BOARDS {
+            let some = self.sets.iter().filter(|((_, atoms), _)| !atoms.is_empty());
+            let Some(oldest) = some.min_by_key(|(_, (_, last))| *last) else {
+                return;
+            };
+            let oldest = oldest.0.clone();
+            boards -= self.sets.remove(&oldest).map_or(0, |(set, _)| set.len());
+        }
+    }
+}
+
 impl Set {
     pub fn len(&self) -> usize {
         self.boards.len()
@@ -113,6 +178,20 @@ impl Set {
 /// `value`, seen on `n` boards, moved towards `prior` as if that were seen on `by`.
 pub(super) fn pulled(value: f64, prior: f64, n: f64, by: f64) -> f64 {
     prior + (value - prior) * n / (n + by)
+}
+
+/// The boards in all of some sets, lowest first.
+fn common(mut sets: Vec<&Set>) -> Vec<BoardNo> {
+    sets.sort_by_key(|s| s.len());
+    let mut on = sets[0].boards.clone();
+    for set in &sets[1..] {
+        let mut others = set.boards.iter().peekable();
+        on.retain(|b| {
+            while others.next_if(|o| o.0 < b.0).is_some() {}
+            others.peek() == Some(&b)
+        });
+    }
+    on
 }
 
 /// What two terms do together beyond what each does alone.
@@ -164,23 +243,8 @@ impl Boards {
             return set.clone();
         }
         let set = Arc::new(self.count(levels, asked.1.clone()));
-        let mut all = self.lock_kept();
-        let boards: usize = all.values().map(|set| set.len()).sum();
-        if all.len() >= KEPT || boards >= KEPT_BOARDS {
-            all.retain(|_, set| Self::keeps(set));
-        }
-        all.insert(asked, set.clone());
+        self.lock_kept().insert(asked, &set);
         set
-    }
-
-    /// Whether a set outlasts the rest: every other is worked out from those of a single term.
-    fn keeps(set: &Set) -> bool {
-        match &set.atoms[..] {
-            [] => true,
-            [Atom::Any(_) | Atom::Not(_)] => false,
-            [_] => set.levels == Levels::default(),
-            _ => false,
-        }
     }
 
     fn lock_kept(&self) -> std::sync::MutexGuard<'_, Kept> {
@@ -191,13 +255,24 @@ impl Boards {
 
     fn count(&self, levels: Levels, atoms: Vec<Atom>) -> Set {
         let index = &self.explorer;
-        let boards = self.with_all(levels, &atoms);
+        // Held until this is done: they may not be kept as long.
+        let terms: Vec<Arc<Set>> = match &atoms[..] {
+            [] | [_] => vec![],
+            atoms => atoms
+                .iter()
+                .map(|a| self.set(levels, std::slice::from_ref(a)))
+                .collect(),
+        };
         let mut set = Set {
             levels,
             from: index.baseline(levels),
-            boards,
+            boards: match &terms[..] {
+                [] => self.with_one(levels, atoms.first()),
+                terms => common(terms.iter().map(Arc::as_ref).collect()),
+            },
             sum: Sum::default(),
-            with: vec![Sum::default(); index.codes()],
+            with: Arc::default(),
+            each: Vec::new(),
             alone: 0.0,
             pairs: 0.0,
             item_pairs: 0.0,
@@ -207,26 +282,35 @@ impl Boards {
             average: None,
             atoms,
         };
+        let mut with = vec![Sum::default(); index.codes()];
         for &b in &set.boards {
             let (comp, own) = index.parts(&set.from, b);
             set.sum.add(comp, own);
             for &code in index.things_on(b) {
-                set.with[usize::from(code)].add(comp, own);
+                with[usize::from(code)].add(comp, own);
             }
         }
+        set.with = with.into();
         let n = set.len() as f64;
         match &set.atoms[..] {
             [] => {
                 set.average = Some(set.from.average);
                 return set;
             }
-            [_] => set.alone = set.sum.own / (n + ALONE),
-            atoms => {
-                for (at, a) in atoms.iter().enumerate() {
-                    set.alone += self.alone(levels, a);
-                    for b in &atoms[..at] {
-                        let pair = self.pair(levels, a, b);
-                        if self.with_item(a, b) {
+            [_] => {
+                set.alone = set.sum.own / (n + ALONE);
+                set.each = vec![Alone {
+                    does: set.alone,
+                    with: set.with.clone(),
+                }];
+            }
+            _ => {
+                for (at, a) in terms.iter().enumerate() {
+                    set.alone += a.alone;
+                    set.each.extend(a.each.iter().cloned());
+                    for b in &terms[..at] {
+                        let pair = self.pair(a, b);
+                        if self.with_item(&a.atoms[0], &b.atoms[0]) {
                             set.item_pairs += pair;
                         } else {
                             set.pairs += pair;
@@ -248,33 +332,17 @@ impl Boards {
         set
     }
 
-    /// The boards with all of `atoms` that ended there, lowest first.
-    fn with_all(&self, levels: Levels, atoms: &[Atom]) -> Vec<BoardNo> {
+    /// The boards with `atom`, or every one, that ended there, lowest first.
+    fn with_one(&self, levels: Levels, atom: Option<&Atom>) -> Vec<BoardNo> {
         let there = |b: &BoardNo| levels.has(self.level(*b));
-        match atoms {
-            [] => self.all().filter(there).collect(),
-            [atom] if levels == Levels::default() => {
+        match atom {
+            None => self.all().filter(there).collect(),
+            Some(atom) if levels == Levels::default() => {
                 self.all().filter(|&b| self.has(b, atom)).collect()
             }
-            [atom] => {
+            Some(atom) => {
                 let anywhere = self.set(Levels::default(), std::slice::from_ref(atom));
                 anywhere.boards.iter().copied().filter(there).collect()
-            }
-            _ => {
-                let mut sets: Vec<_> = atoms
-                    .iter()
-                    .map(|a| self.set(levels, std::slice::from_ref(a)))
-                    .collect();
-                sets.sort_by_key(|s| s.len());
-                let mut on = sets[0].boards.clone();
-                for set in &sets[1..] {
-                    let mut others = set.boards.iter().peekable();
-                    on.retain(|b| {
-                        while others.next_if(|o| o.0 < b.0).is_some() {}
-                        others.peek() == Some(&b)
-                    });
-                }
-                on
             }
         }
     }
@@ -334,35 +402,22 @@ impl Boards {
         (self.is_item(a) || self.is_item(b)) && !holds(a, b) && !holds(b, a)
     }
 
-    fn alone(&self, levels: Levels, atom: &Atom) -> f64 {
-        match self.code_of(atom) {
-            Some(code) => self.code_alone(levels, usize::from(code)),
-            None => self.set(levels, std::slice::from_ref(atom)).alone,
-        }
-    }
-
-    fn code_alone(&self, levels: Levels, code: usize) -> f64 {
-        let on = self.every(levels).with[code];
-        on.own / (f64::from(on.n) + ALONE)
-    }
-
-    fn pair(&self, levels: Levels, a: &Atom, b: &Atom) -> f64 {
-        let one = |atom: &Atom| self.set(levels, std::slice::from_ref(atom));
-        let both = match (self.code_of(a), self.code_of(b)) {
-            (_, Some(code)) => one(a).with[usize::from(code)],
-            (Some(code), None) => one(b).with[usize::from(code)],
+    /// What the terms of two sets, of one each, do together.
+    fn pair(&self, a: &Set, b: &Set) -> f64 {
+        let (first, second) = (&a.atoms[0], &b.atoms[0]);
+        let both = match (self.code_of(first), self.code_of(second)) {
+            (_, Some(code)) => a.with[usize::from(code)],
+            (Some(code), None) => b.with[usize::from(code)],
             (None, None) => {
-                let from = self.explorer.baseline(levels);
                 let mut sum = Sum::default();
-                for on in self.with_all(levels, &[a.clone(), b.clone()]) {
-                    let (comp, own) = self.explorer.parts(&from, on);
+                for on in common(vec![a, b]) {
+                    let (comp, own) = self.explorer.parts(&a.from, on);
                     sum.add(comp, own);
                 }
                 sum
             }
         };
-        let alone = |atom| self.alone(levels, atom);
-        together(both, alone(a), alone(b), self.with_item(a, b))
+        together(both, a.alone, b.alone, self.with_item(first, second))
     }
 
     /// The average once this is added to the set's terms too, and over how many boards.
@@ -375,10 +430,7 @@ impl Boards {
         if on.n == 0 {
             return (None, 0);
         }
-        let each = set
-            .atoms
-            .iter()
-            .map(|atom| self.set(set.levels, std::slice::from_ref(atom)).with[code]);
+        let each = set.each.iter().map(|one| one.with[code]);
         let every = self.every(set.levels).with[code];
         let thing = match thing {
             Thing::Unit(unit) => Atom::Unit(Starred {
@@ -406,9 +458,9 @@ impl Boards {
         let item = self.is_item(more);
         let alone = every.own / (f64::from(every.n) + ALONE);
         let (mut pairs, mut item_pairs) = (set.pairs, set.item_pairs);
-        for (atom, both) in set.atoms.iter().zip(each) {
+        for ((atom, one), both) in set.atoms.iter().zip(&set.each).zip(each) {
             let with_item = self.with_item(atom, more);
-            let pair = together(both, self.alone(set.levels, atom), alone, with_item);
+            let pair = together(both, one.does, alone, with_item);
             if with_item {
                 item_pairs += pair;
             } else {

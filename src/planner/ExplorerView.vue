@@ -49,17 +49,25 @@
     artifact: 'Artifacts',
     radiant: 'Radiants',
   };
+  /** As many as there's room for beside the tabs; more are a list. */
+  const FACES = 5;
   const pack = computed(() => props.overview?.pack ?? null);
   const total = computed(() => table.value?.total ?? null);
   const now = useNow();
-  const source = computed(() =>
-    pack.value ? statsLine(pack.value, props.overview?.fetched_ms ?? null, now.value) : ''
-  );
+  /** Whose games these are; or why they aren't the newest, which the line would be about. */
+  const source = computed(() => {
+    if (!pack.value) return '';
+    const status = pack.value.explorer_status;
+    if (ranked.value && status.kind === 'error') return status.message;
+    if (ranked.value && status.kind === 'loading') return 'Loading newer games…';
+    return statsLine(pack.value, props.overview?.fetched_ms ?? null, now.value, false);
+  });
   /** Why there is no table. */
   const missing = computed(() => {
     if (ranked.value) return '';
-    const status = props.overview?.status;
+    const status = pack.value?.explorer_status ?? props.overview?.status;
     if (status?.kind === 'off') return 'Stats are off in Settings';
+    if (status?.kind === 'other_set') return `Only stats for set ${status.set}`;
     if (status?.kind === 'error') return status.message;
     return 'Loading ranked games…';
   });
@@ -125,7 +133,23 @@
             By star
           </button>
           <template v-if="tab === 'items'">
-            <span v-if="held.length" class="whose">
+            <Pop v-if="held.length > FACES" title="Whose items">
+              <template #label>On {{ on ? index.nameOf(on) : 'anyone' }}</template>
+              <template #default="{ close }">
+                <div class="many">
+                  <button
+                    v-for="id in [...held, null]"
+                    :key="id ?? ''"
+                    class="choice"
+                    :aria-pressed="on === id"
+                    @click="((on = id), close())"
+                  >
+                    {{ id ? index.nameOf(id) : 'Anyone' }}
+                  </button>
+                </div>
+              </template>
+            </Pop>
+            <span v-else-if="held.length" class="whose">
               <button
                 v-for="id in held"
                 :key="id"
@@ -182,7 +206,7 @@
           <b>{{ error }}</b> <button @click="retry">Retry</button>
         </p>
         <p v-else-if="table && !rows.length">
-          {{ hidden ? 'Too few games' : 'No games' }}
+          {{ table.total.boards ? 'Too few games' : 'No games' }}
         </p>
         <ExplorerTable
           v-else-if="table"
@@ -197,7 +221,7 @@
       </div>
       <footer>
         <span>{{ source }}</span>
-        <span v-if="hidden">{{ fmtCount(hidden) }} under {{ fmtCount(least) }} games</span>
+        <span v-if="hidden">{{ fmtCount(hidden) }} more under {{ fmtCount(least) }} games</span>
       </footer>
     </section>
   </div>
@@ -292,6 +316,10 @@
     width: 24px;
     height: 24px;
     border-width: 1px;
+  }
+  .many {
+    max-height: 420px;
+    overflow-y: auto;
   }
   .choice {
     display: block;

@@ -120,6 +120,7 @@ fn rules() -> CatalogRules {
             name: "Jazz".into(),
             breakpoints: vec![1, 2],
             unique: false,
+            counts_stars: false,
         }],
     }
 }

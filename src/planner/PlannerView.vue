@@ -277,7 +277,9 @@
       bridge.onOpened(() => {
         comps.mark(null);
         finder.text.value = '';
+        exploring.value = false;
         explorer.text.value = '';
+        explorer.into.value = null;
         focusSearch();
       })
     );
@@ -315,7 +317,7 @@
         @code="actions.importCode"
         @named="finishNaming"
       />
-      <div v-if="pack" class="segments screens" role="tablist">
+      <div v-if="pack || exploring" class="segments screens" role="tablist">
         <button
           v-for="on in [false, true]"
           :key="String(on)"

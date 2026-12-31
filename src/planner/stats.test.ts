@@ -110,6 +110,7 @@ test('the lobby and the age read as a player says them', () => {
       items: [],
       preferred: {},
       explorer_boards: null,
+      explorer_status: { kind: 'loading' },
       rank: null,
       rank_by: 'player',
       average: null,

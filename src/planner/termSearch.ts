@@ -80,6 +80,8 @@ const COUNT = /^\d{1,2}$/;
 
 export class TermSearch {
   private entries: Entry[];
+  /** The champions typed with a star. */
+  private starred = new WeakSet<Term>();
   private comps: { hit: TermHit; key: string }[];
 
   /** `played`: how often each champion is, by id. `comps`: the ranked ones, best first. */
@@ -154,6 +156,11 @@ export class TermSearch {
     return { done, hits: [...named, ...all].slice(0, HITS) };
   }
 
+  /** Whether a term read from a line had its star typed, not just the usual one. */
+  hasStar(term: Term): boolean {
+    return this.starred.has(term);
+  }
+
   /** The comps whose name starts like this. */
   private named(text: string): TermHit[] {
     const key = nameKey(text);
@@ -204,8 +211,10 @@ export class TermSearch {
       const n = Number(typed[last]);
       const hits = text(0, last).map((h): TermHit => {
         if (h.term.kind === 'trait') return this.trait(h.term.id, n);
-        const star = h.term.kind === 'unit' && n >= 1 && n <= 3;
-        return star ? { ...h, term: { ...h.term, star: n } as Term } : h;
+        if (h.term.kind !== 'unit' || n < 1 || n > 3) return h;
+        const term: Term = { ...h.term, star: n };
+        this.starred.add(term);
+        return { ...h, term };
       });
       if (hits.length) return { done: [], hits };
     }

@@ -115,13 +115,19 @@ export function ago(ms: number, now: number): string {
   return `${Math.floor(h / 24)} d ago`;
 }
 
-/** "Patch 19.2 · NA · Emerald+ · 215,224 boards · 5 min ago". */
-export function statsLine(pack: OverviewPack, fetchedMs: number | null, now: number): string {
+/** "Patch 19.2 · NA · Emerald+ · 215,224 boards · 5 min ago"; `counted` is whether to say how many
+ * boards the pack's builds are from. */
+export function statsLine(
+  pack: OverviewPack,
+  fetchedMs: number | null,
+  now: number,
+  counted = true
+): string {
   const parts = [
     `Patch ${pack.patch}`,
     lobbyLabel(pack.platform, pack.lobby_floor_score, pack.rank, pack.rank_by),
-    `${fmtCount(pack.sampled_boards)} boards`,
   ];
+  if (counted) parts.push(`${fmtCount(pack.sampled_boards)} boards`);
   if (fetchedMs !== null) parts.push(ago(fetchedMs, now));
   return parts.join(' · ');
 }

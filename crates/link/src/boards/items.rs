@@ -43,6 +43,8 @@ pub struct Trait {
     pub breakpoints: Vec<u32>,
     /// One champion's own.
     pub unique: bool,
+    /// Counts its champions' stars, not the champions.
+    pub counts_stars: bool,
 }
 
 /// A craftable item and the two components it is made from.

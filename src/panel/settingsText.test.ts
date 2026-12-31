@@ -20,6 +20,7 @@ const pack: OverviewPack = {
   preferred: {},
   emblems: [],
   explorer_boards: null,
+  explorer_status: { kind: 'loading' },
 };
 const LINE = 'Patch 19.2 · NA · Emerald+ · 1,234 boards · 5 min ago';
 const said = (status: StatsStatus, kept: OverviewPack | null) =>

@@ -25,6 +25,7 @@ use buddy_link::{
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
+use buddy_planner::snapshot::STAR_COUNTED;
 use serde::Serialize;
 use tauri::State;
 
@@ -85,6 +86,8 @@ pub struct OverviewPack {
     /// Which ranked boards a search and an opened comp have to work with, as a name that changes
     /// when they do; `None` until they are here.
     pub explorer_boards: Option<String>,
+    /// Whether those are this pack's: while they download, or can't be, the ones before it stay.
+    pub explorer_status: StatsStatus,
 }
 
 /// The boards in memory, and what they were read from.
@@ -133,6 +136,23 @@ impl Inner {
             .map(|c| Builds::preferred(&c.pack))
             .unwrap_or_default();
         self.current = pack;
+    }
+
+    /// How far along the boards for `current` are.
+    fn boards_status(&self) -> StatsStatus {
+        let files = self.current.as_ref().and_then(|c| c.pack.explorer.as_ref());
+        let Some(files) = files else {
+            let message = "This catalog server has no ranked boards.".into();
+            return StatsStatus::Error { message };
+        };
+        if self.boards.as_ref().is_some_and(|b| b.files == *files) {
+            StatsStatus::Ready
+        } else if let Some(e) = &self.boards_error {
+            let message = format!("Couldn't download the ranked boards: {e}");
+            StatsStatus::Error { message }
+        } else {
+            StatsStatus::Loading
+        }
     }
 }
 
@@ -287,10 +307,10 @@ impl Stats {
             Err(e) => {
                 log::warn!("ranked boards: {e}");
                 let mut inner = lock(&self.inner);
-                if inner.generation == generation {
-                    inner.boards_error = Some(e.to_string());
+                if inner.generation != generation {
+                    return;
                 }
-                return;
+                inner.boards_error = Some(e.to_string());
             }
         }
         (self.on_change)();
@@ -382,6 +402,7 @@ impl Stats {
                     preferred: inner.preferred.clone(),
                     emblems: p.emblems.clone(),
                     explorer_boards: inner.boards.as_ref().map(|b| b.name()),
+                    explorer_status: inner.boards_status(),
                 }
             }),
         }
@@ -393,16 +414,13 @@ impl Stats {
         if let Some(loaded) = &inner.boards {
             return Ok(loaded.clone());
         }
-        if let Some(e) = &inner.boards_error {
-            return Err(format!("Couldn't download the ranked boards: {e}"));
+        if inner.current.is_none() {
+            return Err("This needs a catalog server with stats for this set.".into());
         }
-        let listed = inner.current.as_ref().map(|c| c.pack.explorer.is_some());
-        Err(match listed {
-            Some(true) => "The ranked boards are still downloading.",
-            Some(false) => "This catalog server has no ranked boards.",
-            None => "This needs a catalog server with stats for this set.",
-        }
-        .into())
+        Err(match inner.boards_status() {
+            StatsStatus::Error { message } => message,
+            _ => "The ranked boards are still downloading.".into(),
+        })
     }
 
     pub fn builds(&self, unit_id: &str, holding: &[String]) -> Option<Builds> {
@@ -466,6 +484,7 @@ fn catalog_rules(catalog: &Catalog) -> CatalogRules {
         name: t.name.clone(),
         breakpoints: t.breakpoints.clone(),
         unique: t.unique,
+        counts_stars: t.id == STAR_COUNTED,
     };
     let of = |kind| {
         let its = catalog.items.iter().filter(move |i| i.kind == kind);
@@ -734,6 +753,10 @@ mod tests {
     }
 
     /// The name the UI knows the boards in use by.
+    fn boards_status(stats: &Stats) -> StatsStatus {
+        stats.overview().pack.unwrap().explorer_status
+    }
+
     fn boards_named(stats: &Stats) -> Option<String> {
         stats.overview().pack?.explorer_boards
     }
@@ -773,6 +796,7 @@ mod tests {
                 )]),
                 emblems: vec![],
                 explorer_boards: Some("comps-1.bin".into()),
+                explorer_status: StatsStatus::Ready,
             }),
         };
         let sent = [
@@ -928,6 +952,7 @@ mod tests {
         next(&changes);
         assert_eq!(shown(&stats).1.as_deref(), Some("2"));
         assert_eq!((asked_of(&stats), boards_named(&stats)), first);
+        assert_eq!(boards_status(&stats), StatsStatus::Loading);
         go.send(()).unwrap();
         next(&changes);
         let newer = (Ok(5), Some("comps-2.bin".into()));
@@ -992,10 +1017,12 @@ mod tests {
         let dir = cache_dir("boards-failed", None);
         let (stats, changes) = start(&dir, &settings);
         next(&changes);
-        // The pack is asked for again only once the boards' failure is noted.
-        stats.wake.send(()).unwrap();
+        assert_eq!(boards_status(&stats), StatsStatus::Loading);
+        // The panel is told of the failure without asking.
         next(&changes);
         let told = asked_of(&stats).unwrap_err();
+        let message = told.clone();
+        assert_eq!(boards_status(&stats), StatsStatus::Error { message });
         assert!(
             told.starts_with("Couldn't download the ranked boards: "),
             "{told}"
@@ -1006,6 +1033,7 @@ mod tests {
             next(&changes);
         }
         assert_eq!(asked_of(&stats), Ok(3));
+        assert_eq!(boards_status(&stats), StatsStatus::Ready);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

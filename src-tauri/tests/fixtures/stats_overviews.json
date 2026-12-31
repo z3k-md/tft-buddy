@@ -17,7 +17,8 @@
       "items": ["DA_InfinityEdge"],
       "preferred": { "DA_Jhin19": ["DA_InfinityEdge", "DA_InfinityEdge", "DA_LastWhisper"] },
       "emblems": [],
-      "explorer_boards": "comps-1.bin"
+      "explorer_boards": "comps-1.bin",
+      "explorer_status": { "kind": "ready" }
     }
   },
   {

@@ -101,6 +101,7 @@ function statsOverview(): StatsOverview {
       ),
       emblems: clone(p.emblems),
       explorer_boards: 'mock',
+      explorer_status: { kind: 'ready' },
     },
   };
 }

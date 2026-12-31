@@ -288,6 +288,7 @@ const overviewPack = object({
   preferred: record(array(str)),
   emblems: array(statsEmblem),
   explorer_boards: nullable(str),
+  explorer_status: statsStatus,
 });
 export const statsOverview = object({
   status: statsStatus,

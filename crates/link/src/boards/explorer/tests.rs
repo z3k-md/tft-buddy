@@ -478,6 +478,13 @@ fn filters_go_together_and_each_takes_any_of_its_terms_or_none() {
     assert_eq!(count(&[carry, without(&[held("edge", "carry")])]), 60);
     // Twice is two of it, and what no board has leaves none, or all of them.
     assert_eq!(count(&[only(&[item("edge")]), only(&[item("edge")])]), 80);
+    // But not of what is left out, or of one that takes something else too.
+    let no_edge = without(&[item("edge")]);
+    assert_eq!(count(&[no_edge.clone(), no_edge]), 60);
+    let either = [item("edge"), item("blade")];
+    let other_way = [item("blade"), item("edge")];
+    assert_eq!(count(&[only(&either), only(&either)]), 110);
+    assert_eq!(count(&[only(&either), only(&other_way)]), 110);
     assert_eq!(count(&[only(&[unit("gone", 1)])]), 0);
     assert_eq!(count(&[without(&[unit("gone", 1)])]), 150);
     // One with nothing in it asks nothing.
@@ -569,4 +576,120 @@ fn a_table_and_a_search_agree() {
         adjusted(&all.traits, "Rock", Some(2)),
         also(step("Rock", 2))
     );
+}
+
+/// What a row says is what its **With** answers: planner/explorer.ts `withFilter`.
+#[test]
+fn a_row_says_what_a_filter_for_it_would() {
+    let mut b = Sample::default();
+    rock(&mut b, 60, TOP, &[("carry*3", FULL), ("tank", &["edge"])]);
+    rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass*3", &["edge"])]);
+    rock(&mut b, 90, BOTTOM, &[("carry*1", OTHER), ("bass", &[])]);
+    rock(&mut b, 50, BOTTOM, &[("tank", FULL), ("drum", &["blade"])]);
+    let late: Fielded = &[("carry", FULL), ("legend*1", &["edge"]), ("tank*3", &[])];
+    b.add(70, "late", 9, TOP, late);
+    let b = b.boards();
+    let any = |id| only(&[unit(id, 1)]);
+    let asked = [
+        vec![],
+        vec![any("carry")],
+        vec![any("carry"), any("tank")],
+        vec![only(&[unit("carry", 2)]), only(&[held("edge", "carry")])],
+        vec![only(&[unit("carry", 1), unit("tank", 1)])],
+        vec![any("carry"), only(&[item("edge")])],
+        vec![any("carry"), only(&[item("edge"), item("blade")])],
+        vec![any("carry"), without(&[unit("bass", 1)])],
+    ];
+    let mut rows = 0;
+    for filters in asked {
+        let shown = table(&b, &filters);
+        let mut check = |row: &TableRow, term: Term| {
+            let mut with = filters.clone();
+            let same = |f: &Filter| match (&f.any[..], &term) {
+                ([Term::Unit { id, .. }], Term::Unit { id: other, .. }) => {
+                    !f.without && id == other
+                }
+                _ => false,
+            };
+            match with.iter().position(same) {
+                Some(at) => with[at] = only(&[term]),
+                None => with.push(only(&[term])),
+            }
+            let after = table(&b, &with).total;
+            assert_eq!(
+                row.finishes, after,
+                "{} {:?} of {filters:?}",
+                row.id, row.at
+            );
+            rows += 1;
+        };
+        // One asked for isn't listed, but by its stars.
+        let is_wanted = |id: &str| {
+            let one = |f: &Filter| matches!(&f.any[..], [Term::Unit { id: u, .. }] if u == id);
+            filters.iter().any(|f| !f.without && one(f))
+        };
+        for row in shown.units.iter().filter(|r| !is_wanted(&r.id)) {
+            check(row, unit(&row.id, 1));
+        }
+        for row in &shown.stars {
+            check(row, exactly(&row.id, row.at.unwrap()));
+        }
+        // The same item again is two of it, so one asked for isn't listed.
+        let is_asked = |on: Option<&str>, id: &str| {
+            let term = on.map_or_else(|| item(id), |on| held(id, on));
+            filters.contains(&only(&[term]))
+        };
+        for row in shown.items.iter().filter(|r| !is_asked(None, &r.id)) {
+            check(row, item(&row.id));
+        }
+        for HeldRows { unit_id, rows } in &shown.held {
+            for row in rows.iter().filter(|r| !is_asked(Some(unit_id), &r.id)) {
+                check(row, held(&row.id, unit_id));
+            }
+        }
+        for row in &shown.traits {
+            check(row, step(&row.id, row.at.unwrap().into()));
+        }
+    }
+    assert!(rows > 80, "{rows}");
+}
+
+#[test]
+fn a_trait_can_count_its_champions_stars() {
+    let mut b = Sample::default();
+    rock(&mut b, 10, ALL, &[("star*2", &[]), ("idol*1", &[])]);
+    rock(&mut b, 20, ALL, &[("star*3", &["stars"]), ("idol*1", &[])]);
+    // Of two copies, the best.
+    rock(&mut b, 40, ALL, &[("star*1", &[]), ("star*3", &[])]);
+    rock(&mut b, 80, ALL, &[("star*1", &[]), ("idol*1", &[])]);
+    let b = b.boards();
+    let counts = [3, 5].map(|n| count(&b, &[step("Stars", n)]));
+    assert_eq!(counts, [50, 20]);
+}
+
+#[test]
+fn what_is_kept_stays_within_bounds_and_answers_the_same() {
+    let mut b = Sample::default();
+    rock(&mut b, 60, TOP, &[("carry*3", FULL), ("tank", &["edge"])]);
+    rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass*3", &["edge"])]);
+    let b = b.boards();
+    let asked = [only(&[unit("carry", 1)]), without(&[unit("bass", 1)])];
+    let before = table(&b, &asked);
+    let units = ["carry", "tank", "bass"].map(|id| [unit(id, 1), unit(id, 2), exactly(id, 2)]);
+    let terms = [units.concat(), FULL.iter().map(|id| item(id)).collect()].concat();
+    for a in &terms {
+        for b_ in &terms {
+            for c in &terms {
+                table(
+                    &b,
+                    &[
+                        only(std::slice::from_ref(a)),
+                        without(&[b_.clone(), c.clone()]),
+                    ],
+                );
+            }
+        }
+    }
+    assert!(b.explorer.kept.lock().unwrap().len() <= 600);
+    assert_eq!(table(&b, &asked), before);
 }

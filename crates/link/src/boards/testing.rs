@@ -34,6 +34,7 @@ pub fn rules() -> CatalogRules {
         name: name.into(),
         breakpoints: breakpoints.to_vec(),
         unique: breakpoints == [1],
+        counts_stars: id == "Stars",
     };
     CatalogRules {
         recipes: vec![
@@ -46,7 +47,11 @@ pub fn rules() -> CatalogRules {
             recipe(THIEFS_GLOVES[0], "glove", "glove"),
             recipe("jazz", "spatula", "sword"),
         ],
-        emblems: vec![emblem("jazz", "Jazz"), emblem("rock", "Rock")],
+        emblems: vec![
+            emblem("jazz", "Jazz"),
+            emblem("rock", "Rock"),
+            emblem("stars", "Stars"),
+        ],
         artifacts: strings(&["fishbones", "hydra"]),
         radiants: strings(&["blade radiant", "edge radiant"]),
         champions: vec![
@@ -57,11 +62,14 @@ pub fn rules() -> CatalogRules {
             champion("bass", 3, &["Rock"]),
             champion("legend", 5, &["Jazz"]),
             champion("baron", 7, &[]),
+            champion("star", 3, &["Stars"]),
+            champion("idol", 4, &["Stars"]),
         ],
         traits: vec![
             trait_("Rock", "Rock", &[2, 3, 4]),
             trait_("Jazz", "Jazz", &[2]),
             trait_("Solo", "Solo", &[1]),
+            trait_("Stars", "Stars", &[3, 5]),
         ],
     }
 }

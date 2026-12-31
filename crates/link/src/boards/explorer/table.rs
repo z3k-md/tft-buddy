@@ -14,14 +14,13 @@ use thiserror::Error;
 use super::super::Boards;
 use super::super::items::distinct;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
-use super::index::Step;
 use super::levels::{LevelCell, Levels};
 use super::sets::{Atom, Set, Starred, Sum};
 use super::{MIN_BOARDS, Term, rounded};
 
-/// The most filters at once, and the most terms in one.
+/// The most filters at once, and the most terms in one: all that a search's components can make.
 const MAX_FILTERS: usize = 16;
-const MAX_ANY: usize = 12;
+const MAX_ANY: usize = 16;
 /// Tallies kept to answer the next question faster.
 const KEPT: usize = 200;
 /// Item numbers are a byte.
@@ -259,8 +258,13 @@ impl Boards {
             return Err(TooManyFilters);
         }
         let atom = |filter: &Filter| {
-            // The same item twice is two of it, as in a search.
-            let same = filters.iter().filter(|f| *f == filter).count();
+            // The same item asked for twice is two of it, as in a search.
+            let twice = filter.any.len() == 1 && !filter.without;
+            let same = if twice {
+                filters.iter().filter(|f| *f == filter).count()
+            } else {
+                1
+            };
             let mut any: Vec<Atom> = filter
                 .any
                 .iter()
@@ -286,6 +290,19 @@ impl Boards {
             .collect();
         atoms.sort_unstable();
         atoms.dedup();
+        // The same games are the same answer, however many filters say so.
+        let mut at = 0;
+        while at < atoms.len() {
+            let others = atoms.iter().enumerate().filter(|(other, _)| *other != at);
+            if others
+                .into_iter()
+                .any(|(_, other)| other.implies(&atoms[at]))
+            {
+                atoms.remove(at);
+            } else {
+                at += 1;
+            }
+        }
         Ok(atoms)
     }
 
@@ -392,7 +409,8 @@ impl Boards {
         counts
     }
 
-    /// `None` on too few boards.
+    /// `None` on too few boards. Its estimate is what a filter for it would make of all of them, so
+    /// a filter that `thing` is a closer look at doesn't count beside it.
     fn row(
         &self,
         asked: &Asked,
@@ -404,11 +422,25 @@ impl Boards {
         if on.sum.n < MIN_BOARDS {
             return None;
         }
-        let adjusted = if asked.set.atoms.iter().any(|a| narrows(thing, a)) {
-            self.some_of(asked.set, on.sum)
+        let set = asked.set;
+        let adjusted = if set.atoms.iter().any(|a| a.implies(thing)) {
+            set.average
         } else {
-            let each = asked.each.iter().map(|counts| counts[at].sum);
-            Some(self.with_more(asked.set, thing, on.sum, asked.every[at].sum, each))
+            let beside = || {
+                set.atoms
+                    .iter()
+                    .zip(&asked.each)
+                    .filter(|(a, _)| !thing.implies(a))
+            };
+            let each = beside().map(|(_, counts)| counts[at].sum);
+            let every = asked.every[at].sum;
+            Some(if beside().count() == set.atoms.len() {
+                self.with_more(set, thing, on.sum, every, each)
+            } else {
+                let atoms: Vec<Atom> = beside().map(|(a, _)| a.clone()).collect();
+                let rest = self.set(set.levels, &atoms);
+                self.with_more(&rest, thing, on.sum, every, each)
+            })
         };
         Some(TableRow {
             id: id.to_owned(),
@@ -448,18 +480,5 @@ impl Boards {
                 finishes: on.finishes(self.some_of(set, on.sum)),
             })
             .collect()
-    }
-}
-
-/// Whether `thing` is a closer look at what `term` asks for already, so no more than some of its
-/// boards.
-fn narrows(thing: &Atom, term: &Atom) -> bool {
-    match (thing, term) {
-        (Atom::Unit(a), Atom::Unit(b)) => a.unit == b.unit,
-        (Atom::Step(Step { of: a, .. }), Atom::Step(Step { of: b, .. })) => a == b,
-        (Atom::Item(a, _), Atom::Item(b, _) | Atom::Held(_, b, _)) => a == b,
-        (Atom::Held(u, a, _), Atom::Held(v, b, _)) => u == v && a == b,
-        (_, Atom::Any(any)) => any.iter().any(|term| narrows(thing, term)),
-        _ => false,
     }
 }

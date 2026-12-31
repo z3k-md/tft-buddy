@@ -12,7 +12,7 @@ use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
 use super::super::{Boards, UnitCopy, items, run};
 use super::levels::Levels;
-use super::sets::{Atom, Set, Starred};
+use super::sets::{Kept, Starred};
 use super::table::KeptCounts;
 
 /// A trait's place in the catalog.
@@ -55,6 +55,8 @@ pub(super) struct TraitInfo {
     pub breakpoints: Vec<u8>,
     /// One champion's own: it has no depths to compare.
     pub unique: bool,
+    /// Counts its champions' stars, not the champions.
+    pub counts_stars: bool,
     pub members: Units,
 }
 
@@ -90,9 +92,6 @@ pub(super) struct Baseline {
     /// By [`Index::group`], its comp's average.
     comps: Vec<f64>,
 }
-
-/// Sets counted before, by their levels and terms.
-pub(super) type Kept = HashMap<(Levels, Vec<Atom>), Arc<Set>>;
 
 #[derive(Debug, Default)]
 pub(in super::super) struct Index {
@@ -209,6 +208,7 @@ impl Index {
                 TraitInfo {
                     breakpoints: t.breakpoints.iter().map(|&n| n as u8).collect(),
                     unique: t.unique,
+                    counts_stars: t.counts_stars,
                     members: Units::of(&members),
                 }
             })
@@ -271,7 +271,11 @@ impl Index {
             let start = self.things.len();
             for unit in Units::of(boards.units_of(b)).iter() {
                 for t in &self.units[usize::from(unit.0)].traits {
-                    counts[usize::from(t.0)] += 1;
+                    counts[usize::from(t.0)] += if self.trait_info(*t).counts_stars {
+                        boards.best_star(b, unit).unwrap_or(1)
+                    } else {
+                        1
+                    };
                 }
             }
             for UnitCopy { unit, star, .. } in boards.copies_of(b) {

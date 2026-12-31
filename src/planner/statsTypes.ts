@@ -300,6 +300,8 @@ export interface OverviewPack {
   /** Which ranked boards there are to search, as a name that changes when they do; null
    * until they're downloaded. */
   explorer_boards: string | null;
+  /** Whether those are this pack's: while they download, or can't be, the ones before it stay. */
+  explorer_status: StatsStatus;
 }
 
 export interface StatsLineup {

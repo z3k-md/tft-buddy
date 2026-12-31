@@ -164,8 +164,11 @@ describe('useExplorer', () => {
     explorer.enter([], null);
     await settled();
     expect(asked).toEqual([[]]);
-    // Yorick is on too few games.
+    // Yorick is on too few games for any choice.
     expect(explorer.rows.value.map((r) => r.name)).toEqual(['Smeech', 'Kayle']);
+    expect(explorer.hidden.value).toBe(0);
+    explorer.fewest.value = 1000;
+    expect(explorer.rows.value.map((r) => r.name)).toEqual(['Kayle']);
     expect(explorer.hidden.value).toBe(1);
   });
 
@@ -180,6 +183,71 @@ describe('useExplorer', () => {
     explorer.erase();
     explorer.flip(0);
     expect(filters()).toEqual(['not Kayle 2+']);
+  });
+
+  test('a number beside a trait says nothing of the champion before it', () => {
+    const { type, filters } = setup();
+    type('kayle 5 pentakill');
+    expect(filters()).toEqual(['Kayle 1+', '5 Pentakill']);
+    type('smeech 2 pentakill');
+    expect(filters()[0]).toBe('Kayle 1+');
+  });
+
+  test('Collab is no filter: the boards say nothing of whose it was', () => {
+    const { explorer } = setup();
+    explorer.text.value = 'collab';
+    expect(explorer.hits.value.filter((h) => h.term.kind === 'trait')).toEqual([]);
+    const collab = index.traits.find((t) => t.lobby_dependent)!;
+    explorer.enter([kayle, { kind: 'trait', id: collab.id, count: 3 }], null);
+    expect(said(explorer.filters.value)).toEqual(['Kayle 1+']);
+  });
+
+  test('a search for a level alone comes along, and components as what they make', () => {
+    const { explorer, filters } = setup();
+    explorer.enter([], { from: 8, to: 8 });
+    expect([filters(), explorer.levels.value]).toEqual([[], { from: 8, to: 8 }]);
+    const part = (name: string): Term => ({ kind: 'component', id: itemId(name) });
+    explorer.enter([part('B.F. Sword'), part('Sparring Gloves')], null);
+    expect(filters()).toEqual(['Infinity Edge']);
+    explorer.enter([part('B.F. Sword'), kayle, part('B.F. Sword')], null);
+    expect(filters()).toEqual(['Kayle 1+', 'Deathblade']);
+    explorer.enter([part('B.F. Sword')], null);
+    expect(filters()).toEqual(['B.F. Sword']);
+  });
+
+  test('one of two in an "or" is still to be asked for by itself', () => {
+    const { explorer, filters } = setup();
+    explorer.add(kayle);
+    explorer.into.value = 0;
+    explorer.add(anyStar(SMEECH));
+    explorer.addUnits([KAYLE, SMEECH]);
+    expect(filters()).toEqual(['Kayle 1+ | Smeech 1+', 'Kayle 1+', 'Smeech 1+']);
+  });
+
+  test('other boards take the table down until they have answered', async () => {
+    const shown = shallowRef<OverviewPack | null>(pack);
+    let answer = () => {};
+    const { result: explorer } = mountSetup(() =>
+      useExplorer({
+        index: shallowRef(index),
+        pack: shown,
+        search: shallowRef(new TermSearch(index)),
+        bridge: { table: () => new Promise((done) => (answer = () => done(table))) },
+      })
+    );
+    explorer.enter([], null);
+    await settled();
+    answer();
+    await settled();
+    expect(explorer.table.value).not.toBeNull();
+    shown.value = { ...pack, explorer_boards: 'others' };
+    await settled();
+    expect(explorer.table.value).toBeNull();
+    answer();
+    await settled();
+    expect(explorer.table.value).not.toBeNull();
+    shown.value = { ...pack, explorer_boards: null };
+    expect(explorer.table.value).toBeNull();
   });
 
   test('an "or" takes the next term, once', () => {
