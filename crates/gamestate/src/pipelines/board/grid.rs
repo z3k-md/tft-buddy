@@ -13,7 +13,7 @@ use crate::cut::Cut;
 use crate::layout::Px;
 
 /// The paint, and how much of the way from the floor to it an edge goes at least and at most.
-const PAINT: [f32; 3] = [15.0, 102.0, 108.0];
+pub const PAINT: [f32; 3] = [15.0, 102.0, 108.0];
 const PAINTED: std::ops::Range<f32> = 0.5..1.4;
 /// How far off that way its colour may be, in any channel.
 const OFF: f32 = 30.0;
@@ -22,13 +22,13 @@ const ENOUGH: usize = 10;
 
 /// Each row's upright edges between two hexes, reference units: the first one's x from the window's
 /// centre, the pitch between them, and the y they're measured at.
-const EDGES: [(f32, f32, f32); 4] = [
+pub const EDGES: [(f32, f32, f32); 4] = [
     (-448.0, 151.8, 590.0),
     (-390.0, 158.0, 695.0),
     (-487.0, 164.0, 800.0),
     (-422.0, 170.8, 917.0),
 ];
-const IN_A_ROW: usize = 6;
+pub const IN_A_ROW: usize = 6;
 /// What's measured beside an edge, across from it: the paint to its left and right, and the floor
 /// further out on each side.
 const PAINT_AT: [(f32, f32); 2] = [(-11.0, -5.0), (4.0, 10.0)];
@@ -136,40 +136,4 @@ fn mean(img: &RgbaImage, across: (f32, f32), down: (f32, f32)) -> Option<[f32; 3
     }
     let n = ((x1 - x0) * (y1 - y0)) as f32;
     Some(sum.map(|c| c / n))
-}
-
-#[cfg(test)]
-pub mod paint {
-    use image::Rgba;
-
-    use super::*;
-
-    /// Draws the hexes' upright edges.
-    pub fn hexes(cut: &mut Cut) {
-        let paint = PAINT.map(|c| c as u8);
-        for (x, pitch, y) in EDGES {
-            for k in 0..IN_A_ROW {
-                let x = 1720.0 + x + pitch * k as f32 - cut.meta.x as f32;
-                for dx in -12..12 {
-                    for dy in -8..8 {
-                        let at = (x as i32 + dx, y as i32 - cut.meta.y as i32 + dy);
-                        let [r, g, b] = paint;
-                        let px = Rgba([r, g, b, 255]);
-                        cut.image.put_pixel(at.0 as u32, at.1 as u32, px);
-                    }
-                }
-            }
-        }
-    }
-
-    /// Outlines a box of the frame as the unit in the hand is.
-    pub fn outline(cut: &mut Cut, around: Px) {
-        let (x, y) = (around.x - cut.meta.x, around.y - cut.meta.y);
-        for (dx, dy) in (0..around.h).flat_map(|dy| (0..around.w).map(move |dx| (dx, dy))) {
-            if dx < 4 || dy < 4 || dx + 4 >= around.w || dy + 4 >= around.h {
-                let px = Rgba([0, 175, 217, 255]);
-                cut.image.put_pixel(x + dx, y + dy, px);
-            }
-        }
-    }
 }

@@ -15,12 +15,11 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
+use super::hexes::{self, COLUMNS, ROWS};
 use crate::cut::Cut;
 use crate::set;
 use crate::state::Spot;
 
-const ROWS: usize = 4;
-const COLUMNS: usize = 7;
 const HEXES: usize = ROWS * COLUMNS;
 
 /// Between the centres of two hexes side by side, and of two rows, in the game's own units.
@@ -59,6 +58,7 @@ const EXPLAINS: f32 = 0.75;
 /// More lit hexes than this with no instrument beside them are something else's light, most often
 /// the grid shown while a unit is held.
 const STRAY: usize = 2;
+
 /// An instrument on the board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Instrument {
@@ -154,10 +154,7 @@ pub fn find(cut: &Cut) -> Option<Vec<Instrument>> {
     let lit: Vec<f32> = RIMS.iter().map(|rim| lit(cut, rim)).collect();
     let found = solve(&lit)?;
     let instrument = |h: usize| Instrument {
-        spot: Spot::Hex {
-            row: (h / COLUMNS) as u8,
-            column: (h % COLUMNS) as u8,
-        },
+        spot: hexes::spot((h / COLUMNS, h % COLUMNS)),
         band: band(cut, h),
     };
     Some(found.into_iter().map(instrument).collect())
@@ -217,6 +214,8 @@ fn solve(lit: &[f32]) -> Option<Vec<usize>> {
 /// How much of a band of teal cloth lies across what stands on a hex, in percent: the share of the
 /// fullest strip, level or leaning a little, that is teal.
 fn band(cut: &Cut, h: usize) -> u8 {
+    const HALF: i32 = 62;
+    const HIGH: i32 = 9;
     let (x, y) = project(centre(h / COLUMNS, h % COLUMNS));
     let teal = |dx: i32, dy: i32| {
         let Some([r, g, b]) = colour(cut, (x + dx as f32, y + dy as f32)) else {
@@ -224,8 +223,6 @@ fn band(cut: &Cut, h: usize) -> u8 {
         };
         g - r > 45 && b - r > 45 && g < 190 && r < 110 && b - g < 40
     };
-    const HALF: i32 = 62;
-    const HIGH: i32 = 9;
     let share = |lean: f32, top: i32| {
         let across = (-HALF..HALF).step_by(2);
         let points =
@@ -303,33 +300,16 @@ impl Instruments {
 
 #[cfg(test)]
 mod tests {
-    use image::{Rgba, RgbaImage};
+    use image::Rgba;
 
     use super::*;
-    use crate::cut::{CutMeta, Region};
-    use crate::layout::Screen;
+    use crate::pipelines::board::paint;
 
     const FLUTE: &str = "TFT19_Panflute";
 
-    fn hex(row: u8, column: u8) -> Spot {
-        Spot::Hex { row, column }
-    }
-
     /// The board of a frame this size, with every hex about these lit.
     fn board(size: (u32, u32), instruments: &[usize]) -> Cut {
-        let px = Region::Board.px(&Screen::new(size.0, size.1));
-        let mut cut = Cut {
-            image: RgbaImage::from_pixel(px.w, px.h, Rgba([96, 88, 80, 255])),
-            meta: CutMeta {
-                region: Region::Board,
-                t_ms: 0,
-                frame_width: size.0,
-                frame_height: size.1,
-                hud_dx: 0.0,
-                x: px.x,
-                y: px.y,
-            },
-        };
+        let mut cut = paint::floor(size);
         for &i in instruments {
             for &h in &AROUND_EACH[i] {
                 if !instruments.contains(&h) {
@@ -365,7 +345,7 @@ mod tests {
     }
 
     fn spot_of(h: usize) -> Spot {
-        hex((h / COLUMNS) as u8, (h % COLUMNS) as u8)
+        hexes::spot((h / COLUMNS, h % COLUMNS))
     }
 
     #[test]
@@ -413,21 +393,21 @@ mod tests {
     #[test]
     fn an_instrument_out_of_sight_for_a_moment_is_still_there() {
         let at = |row, column, band| Instrument {
-            spot: hex(row, column),
+            spot: hexes::spot((row, column)),
             band,
         };
         let mut i = Instruments::default();
         assert!(!i.see(Some(&[at(1, 1, 18), at(1, 2, 60)]), 1_000));
         let both = i.placed();
-        assert_eq!(both[1], (FLUTE, hex(1, 2)));
-        assert_eq!(both[0].1, hex(1, 1));
+        assert_eq!(both[1], (FLUTE, hexes::spot((1, 2))));
+        assert_eq!(both[0].1, hexes::spot((1, 1)));
         // The grid of a held unit, then the light gone as a fight starts.
         assert!(!i.see(None, 2_000));
         assert!(i.see(Some(&[]), 3_000));
         assert_eq!(i.placed(), both);
         // Moved: at once. Gone: once it has been for a while.
         assert!(!i.see(Some(&[at(1, 1, 18), at(3, 5, 60)]), 3_500));
-        assert_eq!(i.placed()[1], (FLUTE, hex(3, 5)));
+        assert_eq!(i.placed()[1], (FLUTE, hexes::spot((3, 5))));
         assert!(i.see(Some(&[at(1, 1, 18)]), 5_000));
         assert!(!i.see(Some(&[at(1, 1, 18)]), 5_000 + GONE_MS));
         assert_eq!(i.placed().len(), 1);

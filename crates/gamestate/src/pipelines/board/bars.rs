@@ -9,7 +9,16 @@
 use buddy_vision::wide;
 use image::RgbaImage;
 
+use crate::cut::Cut;
+use crate::layout::Px;
 use crate::pixel::brightest;
+
+/// The whole bar's width, emblem to frame end, reference units.
+pub const WIDTH: f32 = 116.0;
+/// From a fill's left end back to its emblem's left edge.
+const EMBLEM: f32 = 30.0;
+/// From the top of a health bar down to where its unit stands.
+pub const TO_FEET: f32 = 125.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BarColor {
@@ -359,8 +368,22 @@ fn empty_after(img: &RgbaImage, fill: &BarFill, s: f32) -> bool {
 /// The furthest a bar's frame ends past its fill's left end, reference units.
 const FRAME_FROM_FILL: f32 = 100.0;
 
+/// The whole bar a fill is in, emblem to frame end, in frame pixels.
+pub fn whole(cut: &Cut, fill: &BarFill) -> Px {
+    let s = cut.screen().scale;
+    let left = (fill.x0 as f32 - EMBLEM * s).max(0.0) as u32;
+    let right = frame_right(&cut.image, fill, s);
+    let top = fill.y0.saturating_sub((2.0 * s) as u32);
+    Px {
+        x: cut.meta.x + left,
+        y: cut.meta.y + top,
+        w: right.saturating_sub(left) + 1,
+        h: fill.height() + (4.0 * s) as u32,
+    }
+}
+
 /// Right end of the bar's dark frame, which stays full width when the unit is damaged.
-pub fn frame_right(img: &RgbaImage, fill: &BarFill, s: f32) -> u32 {
+fn frame_right(img: &RgbaImage, fill: &BarFill, s: f32) -> u32 {
     let y = (fill.y0 + fill.y1) / 2;
     let mut x = fill.x1 + 1;
     // No bar's frame runs further than this past its fill's left end: past it lie other bars and
@@ -382,45 +405,9 @@ pub fn frame_right(img: &RgbaImage, fill: &BarFill, s: f32) -> u32 {
     x.saturating_sub(misses + 1).max(fill.x1)
 }
 
-/// Paints health bars for tests: the dark frame, the star tick and the fill, as the game draws
-/// them at 1440 tall.
-#[cfg(test)]
-pub(crate) mod paint {
-    use image::{Rgba, RgbaImage};
-
-    pub const FLOOR: Rgba<u8> = Rgba([92, 78, 104, 255]);
-    const FRAME: Rgba<u8> = Rgba([18, 24, 40, 255]);
-    const ALLY: Rgba<u8> = Rgba([16, 254, 16, 255]);
-    const ENEMY: Rgba<u8> = Rgba([215, 35, 30, 255]);
-
-    pub fn tick(star: u8) -> Rgba<u8> {
-        match star {
-            1 => Rgba([205, 127, 50, 255]),
-            2 => Rgba([180, 200, 230, 255]),
-            _ => Rgba([240, 200, 60, 255]),
-        }
-    }
-
-    pub fn rect(img: &mut RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32, c: Rgba<u8>) {
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                img.put_pixel(x, y, c);
-            }
-        }
-    }
-
-    /// A bar whose fill starts at (`x0`, `y0`), `fill` of its 82 pixels full.
-    pub fn bar(img: &mut RgbaImage, x0: u32, y0: u32, star: u8, fill: u32, ally: bool) {
-        rect(img, x0 - 30, y0 - 3, x0 + 84, y0 + 9, FRAME);
-        rect(img, x0 - 7, y0, x0 - 2, y0 + 5, tick(star));
-        let c = if ally { ALLY } else { ENEMY };
-        rect(img, x0, y0, x0 + fill - 1, y0 + 5, c);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::paint::{FLOOR, bar, rect, tick};
+    use super::super::paint::{FLOOR, bar, rect, tick};
     use super::*;
     use image::Rgba;
 

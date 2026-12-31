@@ -39,8 +39,9 @@
 //! units through the match and names them by all three.
 //!
 //! Shared parts: [`digits`] reads numbers by the digits' pictures and [`names`] a player's name,
-//! [`mask`] splits ink into connected blobs, [`panel`] tells the game's tooltips by their shade, [`pixel`] measures pixels and their
-//! spread, and [`text`] reads text and redraws glyphs so the OS engine reads them.
+//! [`mask`] splits ink into connected blobs, [`panel`] knows the game's tooltips by their shade,
+//! [`pixel`] measures pixels and their spread, and [`text`] reads text and redraws glyphs so the OS
+//! engine reads them.
 //!
 //! The `augment_pack` example draws the icons the player's augments are known by, and `face_pack`
 //! the portraits of the champions in a trait's tooltip.

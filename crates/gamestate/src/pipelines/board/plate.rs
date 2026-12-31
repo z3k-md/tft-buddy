@@ -7,8 +7,10 @@
 
 use image::RgbaImage;
 
+use crate::cut::Cut;
 use crate::layout::Px;
 use crate::pixel::{chroma, luma};
+use crate::state::BoardUnit;
 
 /// The plate's size, level box and health bar, in reference units.
 const W: f32 = 177.0;
@@ -43,10 +45,57 @@ fn is_dark(img: &RgbaImage, x: u32, y: u32) -> bool {
     luma(img.get_pixel(x, y)) < MAX_DARK
 }
 
+/// The last board read, for the units on it that a plate hides on the next.
+#[derive(Default)]
+pub struct LastBoard {
+    units: Vec<BoardUnit>,
+    /// The size of its frame: in another, their bars would be elsewhere.
+    frame: (u32, u32),
+}
+
+impl LastBoard {
+    pub fn new(cut: &Cut, units: Vec<BoardUnit>) -> Self {
+        let frame = (cut.meta.frame_width, cut.meta.frame_height);
+        Self { units, frame }
+    }
+
+    /// The units that aren't among these because a plate lies over their bars: they stand where they
+    /// did. Not when one like them has come elsewhere, as it may be the one, moved or starred up.
+    pub fn hidden(&self, cut: &Cut, units: &[BoardUnit]) -> Vec<BoardUnit> {
+        if self.frame != (cut.meta.frame_width, cut.meta.frame_height) {
+            return Vec::new();
+        }
+        let _span = buddy_perf::span("board.plate");
+        let was_there = |u: &BoardUnit| {
+            let mut last = self.units.iter();
+            last.any(|l| l.spot == u.spot && l.star == u.star)
+        };
+        let came: Vec<&BoardUnit> = units.iter().filter(|u| !was_there(u)).collect();
+        let may_have_moved = |last: &BoardUnit| {
+            let starred_up = last.star.map(|s| s + 1);
+            let mut came = came.iter();
+            came.any(|u| u.star == last.star || u.star == starred_up)
+        };
+        let under_a_plate = |last: &BoardUnit| {
+            let bar = Px {
+                x: last.bar.x.saturating_sub(cut.meta.x),
+                y: last.bar.y.saturating_sub(cut.meta.y),
+                ..last.bar
+            };
+            covers(&cut.image, bar, cut.screen().scale)
+        };
+        let gone = |last: &&BoardUnit| !units.iter().any(|u| u.spot == last.spot);
+        let last = self.units.iter().filter(gone);
+        last.filter(|last| !may_have_moved(last) && under_a_plate(last))
+            .cloned()
+            .collect()
+    }
+}
+
 /// Whether a nameplate, or the name above it, lies over a bar in the image, across at least half
 /// of it: one that covers less leaves enough to be found by. `s` is the frame's pixels per
 /// reference unit.
-pub fn covers(img: &RgbaImage, bar: Px, s: f32) -> bool {
+fn covers(img: &RgbaImage, bar: Px, s: f32) -> bool {
     let (w, h) = ((W * s) as u32, (H * s) as u32);
     let (Some(right), Some(low)) = (
         img.width().checked_sub(w + 2),
@@ -81,35 +130,9 @@ fn is_at(img: &RgbaImage, (x, y): (u32, u32), s: f32) -> bool {
         && BOX_LINES.iter().all(|&d| along(BOX_ACROSS, d, is_grey))
 }
 
-/// Nameplates drawn as the game draws them.
-#[cfg(test)]
-pub(crate) mod paint {
-    use super::super::bars::paint::rect;
-    use image::{Rgba, RgbaImage};
-
-    const GREY: Rgba<u8> = Rgba([113, 110, 103, 255]);
-    const DARK: Rgba<u8> = Rgba([4, 8, 14, 255]);
-    const HEALTH: Rgba<u8> = Rgba([200, 115, 40, 255]);
-
-    /// One with its corner at (`x`, `y`), in a frame of `s` pixels per reference unit.
-    pub fn plate(img: &mut RgbaImage, x: u32, y: u32, s: f32) {
-        let mut at = |x0: f32, y0: f32, x1: f32, y1: f32, c| {
-            let px = |from: u32, d: f32| from + (d * s).round() as u32;
-            rect(img, px(x, x0), px(y, y0), px(x, x1) - 1, px(y, y1) - 1, c);
-        };
-        at(30.0, 4.0, 177.0, 34.0, DARK);
-        at(31.0, 5.0, 176.0, 33.0, GREY);
-        at(34.0, 8.0, 173.0, 30.0, DARK);
-        at(36.0, 11.0, 90.0, 27.0, HEALTH);
-        at(0.0, 0.0, 33.0, 39.0, DARK);
-        at(1.0, 1.0, 32.0, 38.0, GREY);
-        at(4.0, 4.0, 29.0, 35.0, DARK);
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::super::bars::paint::{FLOOR, bar};
+    use super::super::paint::{self, FLOOR, bar};
     use super::*;
     use image::Rgba;
 
