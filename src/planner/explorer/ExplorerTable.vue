@@ -41,7 +41,9 @@
     const at = Math.floor(props.scrolled / ROW / STEP) * STEP - STEP;
     return Math.max(0, Math.min(at, rows.value.length - SHOWN));
   });
-  const shown = computed(() => rows.value.slice(first.value, first.value + SHOWN));
+  const shown = computed(() =>
+    rows.value.slice(first.value, first.value + SHOWN).map((row) => ({ row, put: placing(row) }))
+  );
   const after = computed(() => rows.value.length - first.value - shown.value.length);
 
   const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
@@ -89,7 +91,12 @@
       tab.value === 'champions' ||
       (tab.value === 'items' && rows.value.some((r) => props.index.item(r.id)?.grants_trait))
   );
-  const arrow = (by: Column) => (sort.value.by === by ? (sort.value.up ? '↑' : '↓') : '');
+  function order(by: Column) {
+    if (sort.value.by !== by) return { arrow: '' };
+    return sort.value.up
+      ? { arrow: '↑', aria: 'ascending' as const }
+      : { arrow: '↓', aria: 'descending' as const };
+  }
 
   const FACES = 6;
   function team(key: string): string[] {
@@ -115,20 +122,13 @@
   <table :class="tab" :aria-rowcount="rows.length + 1">
     <thead>
       <tr>
-        <th
-          class="name"
-          :aria-sort="sort.by === 'name' ? (sort.up ? 'ascending' : 'descending') : undefined"
-        >
-          <button @click="sortBy('name')">{{ heading }} {{ arrow('name') }}</button>
+        <th class="name" :aria-sort="order('name').aria">
+          <button @click="sortBy('name')">{{ heading }} {{ order('name').arrow }}</button>
         </th>
         <th v-if="between" class="between">{{ between }}</th>
-        <th
-          v-for="c in columns"
-          :key="c.by"
-          :aria-sort="sort.by === c.by ? (sort.up ? 'ascending' : 'descending') : undefined"
-        >
+        <th v-for="c in columns" :key="c.by" :aria-sort="order(c.by).aria">
           <button :aria-description="c.title" v-on="tips.label(c.title)" @click="sortBy(c.by)">
-            {{ arrow(c.by) }} {{ c.label }}
+            {{ order(c.by).arrow }} {{ c.label }}
           </button>
         </th>
         <th class="does">
@@ -140,7 +140,7 @@
     </thead>
     <tbody>
       <tr v-if="first" aria-hidden="true" :style="{ height: `${first * ROW}px` }" />
-      <tr v-for="(row, i) in shown" :key="row.key" :aria-rowindex="first + i + 2">
+      <tr v-for="({ row, put }, i) in shown" :key="row.key" :aria-rowindex="first + i + 2">
         <td class="name">
           <div>
             <TraitHex
@@ -207,19 +207,17 @@
             >
               Without
             </button>
-            <template v-for="put in [placing(row)]" :key="0">
-              <button
-                v-if="put"
-                class="put"
-                :class="{ there: put.there }"
-                :title="put.there ? 'Take off your board' : 'Add to your board'"
-                :aria-label="put.there ? 'Take off your board' : 'Add to your board'"
-                @click="put.toggle"
-              >
-                {{ put.there ? '✓' : '＋' }}
-              </button>
-              <span v-else-if="placeable" class="put" />
-            </template>
+            <button
+              v-if="put"
+              class="put"
+              :class="{ there: put.there }"
+              :title="put.there ? 'Take off your board' : 'Add to your board'"
+              :aria-label="put.there ? 'Take off your board' : 'Add to your board'"
+              @click="put.toggle"
+            >
+              {{ put.there ? '✓' : '＋' }}
+            </button>
+            <span v-else-if="placeable" class="put" />
           </div>
           <div v-else>
             <button v-if="row.id" title="Open it as a board" @click="emit('openComp', row.id)">
