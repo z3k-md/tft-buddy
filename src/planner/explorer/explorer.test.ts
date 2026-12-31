@@ -38,6 +38,10 @@ const table: Table = {
   ],
   items: [row(RAGEBLADE, 600, 4.2, { holder: KAYLE }), row(itemId('Recurve Bow'), 600, 4)],
   held: [{ unit_id: KAYLE, rows: [row(RAGEBLADE, 500, 4.25)] }],
+  holders: [
+    { unit_id: KAYLE, boards: 400, share: 0.1, with: 4, without: 4.05 },
+    { unit_id: SMEECH, boards: 200, share: 0.2, with: 4.6, without: 4.9 },
+  ],
   traits: [],
   comps: [row(pack.comps[0].key, 700, 4.2), row('unknown', 700, 4), row('', 100, 5.4)],
 };
@@ -62,6 +66,19 @@ describe('rows', () => {
     // Listed without them, they're left out whole.
     const [smeech] = rowsOf(index, pack, [wants(kayle)], table, view);
     expect([smeech.term, smeech.out]).toEqual([twoStars(SMEECH), anyStar(SMEECH)]);
+  });
+
+  test('with an item on anyone, the champions are who holds it, by what it adds', () => {
+    const blade = wants({ kind: 'item', id: RAGEBLADE, on: null });
+    const rows = sortRows(rowsOf(index, pack, [blade], table, view), { by: 'delta', up: true });
+    expect(rows.map((r) => [r.name, r.delta])).toEqual([
+      ['Smeech', -0.3],
+      ['Kayle', -0.05],
+    ]);
+    // On somebody, left out or one of two, it isn't about that.
+    const on = wants({ kind: 'item', id: RAGEBLADE, on: KAYLE });
+    for (const cards of [[on], [{ ...blade, without: true }], [blade, { ...on, or: true }]])
+      expect(names(cards)).toEqual(['Kayle', 'Smeech', 'Yorick']);
   });
 
   test('items are anyone’s, or those on one champion', () => {
@@ -311,6 +328,26 @@ describe('useExplorer', () => {
     expect(filters()).toEqual(['Yorick 2']);
     explorer.clear();
     expect([filters(), explorer.levels.value]).toEqual([[], null]);
+  });
+
+  test('an item looked up replaces what was there, and goes on whoever is picked', async () => {
+    const { explorer, filters } = setup();
+    explorer.enter([kayle], null);
+    explorer.tab.value = 'traits';
+    explorer.sortBy('boards');
+    explorer.seekHolders([{ kind: 'item', id: RAGEBLADE, on: null }], null);
+    await settled();
+    expect(filters()).toEqual(["Guinsoo's Rageblade"]);
+    expect(explorer.tab.value as string).toBe('champions');
+    // Sorted by what it adds, whatever the other lists are.
+    expect([explorer.holding.value, explorer.sort.value.by]).toEqual([true, 'delta']);
+    expect(explorer.rows.value.map((r) => r.name)).toEqual(['Smeech', 'Kayle']);
+    explorer.giveTo(SMEECH);
+    await settled();
+    expect([filters(), explorer.holding.value]).toEqual([["Smeech +Guinsoo's Rageblade"], false]);
+    // The search is still there to go back to.
+    explorer.enter([kayle], null);
+    expect(filters()).toEqual(['Kayle 2']);
   });
 
   test('items are listed on the first champion wanted, until another is picked', async () => {

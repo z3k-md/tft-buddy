@@ -378,6 +378,7 @@ export const table = object({
   stars: tableRows,
   items: tableRows,
   held: array(object({ unit_id: str, rows: tableRows })),
+  holders: array(object({ unit_id: str, boards: uint, share: num, with: num, without: num })),
   traits: tableRows,
   comps: tableRows,
 });

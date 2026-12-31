@@ -970,6 +970,11 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
   };
 }
 
+const isOnAnyone = ({ any: [choice, ...others] }: Filter) => {
+  const [t, ...more] = choice.all;
+  return !others.length && !more.length && t.kind === 'item' && !t.on && !t.without;
+};
+
 /** A table whose numbers come from the names, and change with the filters. */
 function madeUpTable(
   index: CatalogIndex,
@@ -1003,6 +1008,14 @@ function madeUpTable(
       unit_id,
       rows: items.filter((_, i) => i % 3 !== n % 3).map((id) => row(id)),
     })),
+    holders: filters.some(isOnAnyone)
+      ? index.units.map(({ id }) => {
+          const { boards, average, adjusted } = row(id);
+          const off = ((average ?? 0) - (adjusted ?? 0)) / 3;
+          const share = 1 / (2 + (boards % 30));
+          return { unit_id: id, boards, share, with: round(base + off), without: base };
+        })
+      : [],
     traits: index.traits
       .filter((t) => !t.unique)
       .flatMap((t) => t.breakpoints.map((at) => row(t.id, at))),

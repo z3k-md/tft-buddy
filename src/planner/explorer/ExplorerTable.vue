@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // Explorer's rows, sorted by whichever heading was clicked last. Each can become a filter, be left
-  // out, or go on the player's board; a comp opens as one.
+  // out, or go on the player's board; a comp opens as one. Who holds an item has columns of its own.
   import { computed } from 'vue';
   import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
@@ -27,7 +27,8 @@
     /** A comp, by its key. */
     openComp: [key: string];
   }>();
-  const { rows, tab, split, sort, on, held, sortBy, add, fits } = props.explorer;
+  const { rows, tab, split, holding, sort, on, held } = props.explorer;
+  const { sortBy, add, giveTo, canHold, fits } = props.explorer;
 
   /** A row's height, in the page's pixels. */
   const ROW = 37;
@@ -44,12 +45,18 @@
 
   const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
   const heading = computed(() => {
+    if (holding.value) return 'Champion';
     if (tab.value === 'champions' && !split.value) return 'Champion · 2★';
     // A longer list of them says whose items these are itself.
     const whose = tab.value === 'items' && held.value.length <= HOLDER_FACES ? on.value : null;
     return whose ? `Item on ${props.index.nameOf(whose)}` : NAMES[tab.value];
   });
-  const COLUMNS: { by: Column; label: string; title: string }[] = [
+  interface Heading {
+    by: Exclude<Column, 'name'>;
+    label: string;
+    title: string;
+  }
+  const COLUMNS: Heading[] = [
     { by: 'boards', label: 'Games', title: 'Ranked games with it' },
     { by: 'play', label: 'Play rate', title: 'Share of these games' },
     { by: 'average', label: 'Avg', title: 'How they really placed · Lower is better' },
@@ -62,6 +69,14 @@
       title: 'Adjusted, against that of all these games · Lower is better',
     },
   ];
+  const HOLDING: Heading[] = [
+    { by: 'boards', label: 'Games', title: 'Finished builds holding it' },
+    { by: 'play', label: 'Held', title: 'Share of their finished builds' },
+    { by: 'adjusted', label: 'Avg with', title: `Holding it · ${ADJUSTED}` },
+    { by: 'without', label: 'Avg without', title: `Their other builds · ${ADJUSTED}` },
+    { by: 'delta', label: 'Delta', title: 'With it, against without · Lower is better' },
+  ];
+  const columns = computed(() => (holding.value ? HOLDING : COLUMNS));
   /** What stands between the name and the numbers. */
   const between = computed(() => {
     if (tab.value === 'comps') return 'Board';
@@ -107,7 +122,7 @@
         </th>
         <th v-if="between" class="between">{{ between }}</th>
         <th
-          v-for="c in COLUMNS"
+          v-for="c in columns"
           :key="c.by"
           :aria-sort="sort.by === c.by ? (sort.up ? 'ascending' : 'descending') : undefined"
         >
@@ -161,18 +176,32 @@
             <Face v-else-if="row.holder" :id="row.holder" :index="index" />
           </div>
         </td>
-        <td class="muted">{{ fmtCount(row.boards) }}</td>
-        <td>{{ fmtShare(row.play) }}</td>
-        <td><Average :of="row.average" /></td>
-        <td>{{ fmtShare(row.top4) }}</td>
-        <td>{{ fmtShare(row.win) }}</td>
-        <td><Average :of="row.adjusted" /></td>
-        <td>
-          <b v-if="row.delta !== null" :class="tone(row.delta)">{{ fmtDelta(row.delta) }}</b>
-        </td>
+        <template v-for="{ by } in columns" :key="by">
+          <td v-if="by === 'boards'" class="muted">{{ fmtCount(row.boards) }}</td>
+          <td v-else-if="by === 'delta'">
+            <b v-if="row.delta !== null" :class="tone(row.delta)">{{ fmtDelta(row.delta) }}</b>
+          </td>
+          <td v-else-if="by === 'play' || by === 'top4' || by === 'win'">
+            {{ fmtShare(row[by] ?? 0) }}
+          </td>
+          <td v-else><Average :of="row[by]" /></td>
+        </template>
         <td class="does">
           <div v-if="row.term">
-            <button :disabled="!fits(row.term)" title="Only games with it" @click="add(row.term)">
+            <button
+              v-if="holding"
+              :disabled="!canHold(row.id)"
+              title="Only games with it on them"
+              @click="giveTo(row.id)"
+            >
+              With
+            </button>
+            <button
+              v-else
+              :disabled="!fits(row.term)"
+              title="Only games with it"
+              @click="add(row.term)"
+            >
               With
             </button>
             <button

@@ -9,6 +9,7 @@ import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFinder } from './finder';
 import { useItemList } from './itemList';
+import { plainOf } from './items';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import type { Builds, Explored, OverviewPack } from '../contract/statsTypes';
 import { itemTerm, unitTerm } from '../terms';
@@ -22,6 +23,7 @@ const unit = unitTerm(index, all.unit_id);
 
 function setup(explored = slams, sure = false) {
   const asked: string[][] = [];
+  const sought: unknown[][] = [];
   const { finder, list } = mountSetup(() => {
     const pk = shallowRef(pack);
     const finder = useFinder({
@@ -34,6 +36,7 @@ function setup(explored = slams, sure = false) {
       pack: pk,
       finder,
       sure,
+      seek: (...of) => sought.push(of),
       bridge: {
         statsBuilds: async (unit_id, holding) => {
           asked.push(holding);
@@ -44,7 +47,7 @@ function setup(explored = slams, sure = false) {
     return { finder, list };
   }).result;
   const held = () => finder.terms.value.slice(1).map((t) => t.id);
-  return { finder, list, asked, held };
+  return { finder, list, asked, sought, held };
 }
 
 describe('useItemList', () => {
@@ -84,12 +87,33 @@ describe('useItemList', () => {
     expect(held()).toEqual([a, c]);
   });
 
-  test('with no champion, an item is searched for, and clicked again it is not', () => {
+  test('with no champion, an item clicked is looked up, with the trait and levels searched', () => {
+    const { finder, list, sought } = setup();
+    const term = itemTerm(index, crafted[0]);
+    // Levels picked in another tab don't show in this one.
+    finder.pickLevel(1);
+    list.pick(term.id);
+    expect(sought.at(-1)).toEqual([[term], null]);
+    const jazz = finder.traitTerm(
+      index.traits.find((t) => !t.unique && !t.lobby_dependent)!.id,
+      2
+    )!;
+    finder.toggle(jazz);
+    finder.toggle(itemTerm(index, crafted[1]));
+    list.pick(term.id);
+    expect(sought.at(-1)).toEqual([[jazz, term], { from: 8, to: 8 }]);
+    expect(finder.terms.value).toHaveLength(2);
+  });
+
+  test('the radiants and artifacts are there until a champion is, radiants as their items are', () => {
     const { finder, list } = setup();
-    list.pick(crafted[0]);
-    expect(finder.terms.value).toEqual([itemTerm(index, crafted[0])]);
-    list.pick(crafted[0]);
-    expect(finder.terms.value).toEqual([]);
+    const { radiants, artifacts } = list.others.value!;
+    const plain = radiants.map((r) => plainOf(r.id)).filter((id) => crafted.includes(id));
+    expect(plain.length).toBeGreaterThan(30);
+    expect(plain).toEqual(list.items.value.map((i) => i.id).filter((id) => plain.includes(id)));
+    expect(artifacts.length).toBeGreaterThan(0);
+    finder.toggle(unit);
+    expect(list.others.value).toBeNull();
   });
 
   test('components show what they make, and who holds it', async () => {

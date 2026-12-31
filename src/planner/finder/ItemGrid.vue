@@ -1,5 +1,6 @@
 <script setup lang="ts">
   // Items as tiles, each with what it changes and, for no champion in particular, who holds it most.
+  // With Ctrl held, a click is for the board, which only takes emblems.
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
   import type { ListedItem } from './itemList';
@@ -11,11 +12,18 @@
     /** Something is known of the items: those with no number say so. */
     compares: boolean;
   }>();
-  const emit = defineEmits<{ pick: [id: string]; letGo: [id: string] }>();
+  const emit = defineEmits<{
+    pick: [id: string];
+    /** Ctrl and a click. */
+    put: [id: string];
+    letGo: [id: string];
+    /** The one the pointer came to; null once it's off them all. */
+    hover: [id: string | null];
+  }>();
 </script>
 
 <template>
-  <div class="grid">
+  <div class="grid" @pointerleave="emit('hover', null)">
     <button
       v-for="r in rows"
       :key="r.id"
@@ -23,7 +31,8 @@
       :class="{ rare: compares && r.delta === null, thin: r.games < THIN }"
       :aria-pressed="r.held > 0"
       :aria-label="index.nameOf(r.id)"
-      @click="emit('pick', r.id)"
+      @pointerenter="emit('hover', r.id)"
+      @click="$event.ctrlKey || $event.metaKey ? emit('put', r.id) : emit('pick', r.id)"
       @contextmenu.prevent="emit('letGo', r.id)"
     >
       <Face :id="r.id" :index="index" :games="r.games" />

@@ -248,12 +248,14 @@ fn the_table_fixture_is_what_the_boards_answer() {
     let cases = [
         vec![],
         vec![filter(&["unit:A1"], false), filter(&["item:Sword"], true)],
+        vec![filter(&["item:Sword"], false)],
     ];
     let table = |filters: &Vec<Filter>| BOARDS.table(filters, Levels::default()).unwrap();
     let tables: Vec<Table> = cases.iter().map(table).collect();
     assert_eq!(tables[0].total.boards as usize, BOARDS.len());
     assert!(!tables[1].held[0].rows.is_empty() && !tables[1].comps.is_empty());
     assert!(tables[1].items.iter().all(|row| row.id != "Sword"));
+    assert!(tables[1].holders.is_empty() && !tables[2].holders.is_empty());
     kept("tables.json", &tables);
 }
 

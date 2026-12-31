@@ -21,6 +21,7 @@
   import { tips } from '../../ui/tips';
   import TopTab from './TopTab.vue';
   import TraitsTab from './TraitsTab.vue';
+  import type { Levels, Term } from '../contract/statsTypes';
   import type { CollabStatus } from '../contract/types';
   import type { PlanActions } from '../usePlanActions';
 
@@ -42,6 +43,8 @@
     openComp: [comp: ListedComp];
     /** The trait whose champions light up on the board. */
     light: [traitId: string | null];
+    /** An item clicked, and what else is searched: Explorer on who it does most for. */
+    seek: [terms: Term[], levels: Levels | null];
   }>();
   const { tab, tabs, text, hits, lit, question, levels, grid, answer, error, busy, retry } =
     props.finder;
@@ -74,11 +77,11 @@
     };
   });
 
-  /** The lists that change with the levels: with nothing searched, two say what's on the board. Top
-   * has them only once some are picked. */
+  /** The lists that change with the levels: with nothing searched, only the comps do. Top has them
+   * only once some are picked. */
   const byLevel = computed(() => {
     if (tab.value === 'top') return !!levels.value;
-    return question.value.length > 0 || tab.value === 'comps' || tab.value === 'items';
+    return question.value.length > 0 || tab.value === 'comps';
   });
   const heads = computed(() =>
     LEVELS.map((_, at) => ({ on: !!levels.value && covers(levels.value, at) }))
@@ -174,6 +177,7 @@
           @open="(id) => emit('openPlan', id)"
           @open-comp="(comp) => emit('openComp', comp)"
           @light="(id) => emit('light', id)"
+          @seek="(terms, levels) => emit('seek', terms, levels)"
         />
         <CompsTab
           v-else-if="tab === 'comps'"
@@ -204,6 +208,7 @@
           :actions="actions"
           :bridge="bridge"
           @light="(id) => emit('light', id)"
+          @seek="(terms, levels) => emit('seek', terms, levels)"
         />
         <TraitsTab
           v-else

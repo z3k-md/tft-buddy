@@ -26,7 +26,7 @@
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
   import { fmtCount, fmtDelta, THIN, tone } from '../stats';
-  import type { OverviewPack, StatsOverview } from '../contract/statsTypes';
+  import type { Levels, OverviewPack, StatsOverview, Term } from '../contract/statsTypes';
   import { itemTerm, unitsOf, unitTerm } from '../terms';
   import { tips } from '../../ui/tips';
   import type { PlanActions } from '../usePlanActions';
@@ -47,6 +47,7 @@
     open: [planId: string];
     openComp: [comp: ListedComp];
     light: [traitId: string | null];
+    seek: [terms: Term[], levels: Levels | null];
   }>();
   const { question, hit, par, toggle, showItems } = props.finder;
   const { top, marked } = props.comps;
@@ -56,6 +57,7 @@
     bridge: props.bridge,
     finder: props.finder,
     sure: true,
+    seek: (terms, levels) => emit('seek', terms, levels),
   });
 
   const changes = useFit({
@@ -210,6 +212,7 @@
         :rows="slams"
         :compares="known.size > 0"
         @pick="pick"
+        @put="pick"
         @let-go="letGo"
       />
     </template>
@@ -226,6 +229,7 @@
         :rows="u.best"
         compares
         @pick="pick"
+        @put="pick"
         @let-go="letGo"
       />
     </template>

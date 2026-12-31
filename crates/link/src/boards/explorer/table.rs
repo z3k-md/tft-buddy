@@ -15,6 +15,7 @@ use super::super::items::distinct;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::Placed;
 use super::atom::{Atom, Starred};
+use super::gains::HolderRow;
 use super::index::{STARS, starred};
 use super::levels::{LevelCell, Levels};
 use super::score::{Score, Sum};
@@ -69,6 +70,8 @@ pub struct Table {
     pub items: Vec<TableRow>,
     /// Items on each champion a filter asks for.
     pub held: Vec<HeldRows>,
+    /// Everyone who holds the items that filters ask for on anyone; none when they ask for none.
+    pub holders: Vec<HolderRow>,
     /// Traits at a breakpoint, and no further.
     pub traits: Vec<TableRow>,
     /// By the comp's key; an empty one for the boards of no comp.
@@ -149,7 +152,10 @@ struct Asked<'a> {
 }
 
 /// `atoms` in order, each once, less any that is `needless` beside another.
-fn without_needless(mut atoms: Vec<Atom>, needless: impl Fn(&Atom, &Atom) -> bool) -> Vec<Atom> {
+pub(super) fn without_needless(
+    mut atoms: Vec<Atom>,
+    needless: impl Fn(&Atom, &Atom) -> bool,
+) -> Vec<Atom> {
     atoms.sort_unstable();
     atoms.dedup();
     let mut at = 0;
@@ -216,13 +222,14 @@ impl Boards {
             stars: stars.map(Atom::Unit).filter_map(row).collect(),
             items: items.collect(),
             held: held.collect(),
+            holders: self.gains(filters, &set),
             traits: steps.map(|s| Atom::Step(*s)).filter_map(row).collect(),
             comps: self.comps_placed(&set),
             ..table
         })
     }
 
-    fn filter_atoms(&self, filters: &[Filter]) -> Result<Vec<Atom>, TooManyFilters> {
+    pub(super) fn filter_atoms(&self, filters: &[Filter]) -> Result<Vec<Atom>, TooManyFilters> {
         let is_long =
             |f: &Filter| f.any.len() > MAX_ANY || f.any.iter().any(|c| c.all.len() > MAX_ALL);
         if filters.len() > MAX_FILTERS || filters.iter().any(is_long) {

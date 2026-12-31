@@ -2,6 +2,7 @@
   // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
   // right, or Explorer over both. Every change is an edit through `bridge`, and the screen renders
   // the state Rust sends back. The search box keeps the keyboard (keys.ts).
+  import type { Levels, Term } from './contract/statsTypes';
   import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './board/BoardArea.vue';
   import { openBoards, tabBeside } from './board/boardTabs';
@@ -99,6 +100,12 @@
     tips.close();
     if (on) explorer.enter(finder.question.value, finder.levels.value);
     else exploring.value = false;
+    focusSearch();
+  }
+  /** Explorer on who an item does most for. */
+  function seekHolders(terms: Term[], levels: Levels | null) {
+    tips.close();
+    explorer.seekHolders(terms, levels);
     focusSearch();
   }
   /** Opens a comp in Explorer's table as a board. */
@@ -359,6 +366,7 @@
         @open-plan="actions.loadPlan"
         @open-comp="openComp"
         @light="(id) => (light = id)"
+        @seek="seekHolders"
       />
       <BoardArea
         v-show="!exploring"

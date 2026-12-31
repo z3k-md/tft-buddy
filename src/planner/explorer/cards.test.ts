@@ -8,6 +8,7 @@ import {
   anyStar,
   brackets,
   dropCard,
+  givenTo,
   itemsFor,
   joinCard,
   MAX_FILTERS,
@@ -63,6 +64,19 @@ describe('adding', () => {
     expect(withTerm([S], item(BLADE, KAYLE), true)).toBeNull();
     // One in an "or" isn't on every board, so it's not theirs to go on.
     expect(put(joinCard([S, K], 1), item(BLADE, KAYLE))).toHaveLength(3);
+  });
+
+  test('items on anyone go to one champion, who has to have room for them', () => {
+    const blade = wants(item(BLADE));
+    expect(said(givenTo([blade, S], KAYLE)!)).toEqual(['Smeech 2', "Kayle +Guinsoo's Rageblade"]);
+    expect(said(givenTo([K, blade, wants(item(EDGE))], KAYLE)!)).toEqual([
+      "Kayle 2 +Guinsoo's Rageblade +Infinity Edge",
+    ]);
+    const full = wants(
+      K.term,
+      [BLADE, EDGE, EDGE].map((id) => ({ id, without: false }))
+    );
+    expect(givenTo([full, blade], KAYLE)).toBeNull();
   });
 
   test('there are only so many', () => {

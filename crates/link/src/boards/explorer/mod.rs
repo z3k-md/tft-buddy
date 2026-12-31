@@ -10,6 +10,7 @@ mod builds;
 mod comps;
 mod depths;
 mod estimate;
+mod gains;
 mod holders;
 mod index;
 mod kept;
@@ -30,6 +31,7 @@ use thiserror::Error;
 
 use super::Boards;
 use super::numbers::ItemNo;
+pub use gains::HolderRow;
 pub(super) use index::Index;
 pub use levels::{LevelCell, LevelGrid, Levels, StarRow};
 pub use table::{Choice, Filter, Finishes, HeldRows, Part, Table, TableRow, TooManyFilters};

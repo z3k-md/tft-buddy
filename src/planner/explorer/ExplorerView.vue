@@ -34,7 +34,8 @@
   const emit = defineEmits<{
     openComp: [key: string];
   }>();
-  const { table, tab, split, kind, on, held, fewest, least, hidden, sort, rows } = props.explorer;
+  const { table, tab, split, holding, kind, on, held, fewest, least, hidden, sort, rows } =
+    props.explorer;
   const { cards, levels, ranked, busy, error, retry } = props.explorer;
 
   const LABELS: Record<ExplorerTab, string> = {
@@ -124,7 +125,7 @@
         </nav>
         <div class="options">
           <button
-            v-if="tab === 'champions'"
+            v-if="tab === 'champions' && !holding"
             class="pill"
             :aria-pressed="split"
             @click="split = !split"

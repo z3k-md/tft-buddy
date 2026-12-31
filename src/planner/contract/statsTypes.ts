@@ -96,10 +96,22 @@ export interface Table {
   items: TableRow[];
   /** Items on each champion a filter asks for. */
   held: { unit_id: string; rows: TableRow[] }[];
+  /** Everyone who holds the items filters ask for on anyone; none when they ask for none. */
+  holders: HolderRow[];
   /** Traits at a breakpoint, and no further. */
   traits: TableRow[];
   /** By the comp's key; an empty one for the boards of no comp. */
   comps: TableRow[];
+}
+/** A champion's finished builds with some items, against those without them. */
+export interface HolderRow {
+  unit_id: string;
+  /** How many have them, and the share of all the champion's. */
+  boards: number;
+  share: number;
+  /** Estimates, as `adjusted` is. */
+  with: number;
+  without: number;
 }
 export interface Finishes {
   boards: number;

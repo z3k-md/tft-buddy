@@ -1,13 +1,14 @@
 <script setup lang="ts">
   // One of Explorer's filters: a champion with their star and items, a trait at a breakpoint, or an
-  // item on anyone. One the games are without is only its name: nothing else about it matters.
+  // item. One the games are without is only its name: nothing else about it matters. So is an item on
+  // anyone: the table is of who should hold it.
   import { computed } from 'vue';
   import { tips } from '../../ui/tips';
   import type { CatalogIndex } from '../catalog';
   import type { Term } from '../contract/statsTypes';
   import Face from '../parts/Face.vue';
   import TermIcon from '../parts/TermIcon.vue';
-  import { isAnyStar, room, withItem, type Card, type CardItem } from './cards';
+  import { isAnyStar, isOnAnyone, room, withItem, type Card, type CardItem } from './cards';
   import type { Explorer } from './explorer';
 
   const props = defineProps<{
@@ -22,7 +23,7 @@
     /** An item is to be picked for it, beside what was clicked. */
     pick: [opener: HTMLElement];
   }>();
-  const { put, flip, drop, turn, hold, clearItem } = props.explorer;
+  const { cards, put, flip, drop, turn, hold, clearItem } = props.explorer;
 
   const term = computed(() => props.card.term);
   const name = computed(() =>
@@ -30,6 +31,7 @@
       ? (props.index.trait(term.value.id)?.name ?? term.value.id)
       : props.index.nameOf(term.value.id)
   );
+  const plain = computed(() => isOnAnyone(cards.value, props.at));
   const star = computed(() =>
     term.value.kind === 'unit' && !isAnyStar(term.value) ? term.value.star : 0
   );
@@ -54,7 +56,9 @@
 <template>
   <div class="filter" :class="{ without: card.without }">
     <div class="term">
+      <TermIcon v-if="plain" :index="index" :term="term" :style-at="styleAt" />
       <button
+        v-else
         class="flip"
         :class="{ struck: card.without }"
         :aria-label="saying(name, card.without)"
@@ -65,7 +69,7 @@
       </button>
       <div class="what">
         <span class="name">{{ name }}</span>
-        <small v-if="term.kind === 'item'">On anyone</small>
+        <small v-if="term.kind === 'item' && !plain">On anyone</small>
         <small v-else-if="term.kind === 'trait' && card.without">At {{ term.count }}</small>
         <button
           v-else-if="term.kind === 'trait'"
@@ -93,7 +97,7 @@
         </button>
       </span>
       <button
-        v-if="term.kind !== 'unit' && !card.without"
+        v-if="term.kind !== 'unit' && !card.without && !plain"
         class="not"
         title="Only games without it"
         @click="flip(at)"
@@ -173,6 +177,7 @@
   .flip > * {
     pointer-events: none;
   }
+  .term > .face,
   .flip .face {
     width: 34px;
     height: 34px;

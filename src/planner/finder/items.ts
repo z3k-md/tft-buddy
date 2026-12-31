@@ -31,13 +31,6 @@ export function byComponents(items: readonly CatalogItem[]): CatalogItem[] {
   return [...items].sort((a, b) => key(a) - key(b) || a.name.localeCompare(b.name));
 }
 
-/** The components themselves, in that order. */
-export function inComponentOrder(items: readonly CatalogItem[]): CatalogItem[] {
-  return items
-    .filter((i) => i.kind === 'component')
-    .sort((a, b) => componentRank(a.id) - componentRank(b.id) || a.name.localeCompare(b.name));
-}
-
 /** They take all three slots. */
 const THIEFS_GLOVES = ['DA_ThiefsGloves', 'DA_ThiefsGlovesRadiant'];
 
@@ -51,4 +44,14 @@ export function holdItem(held: readonly string[], id: string): string[] {
   const made = plainOf(id) === id ? -1 : held.indexOf(plainOf(id));
   if (made >= 0) return held.with(made, id);
   return [...held.slice(0, MAX_HELD - 1), id];
+}
+
+/** Radiants where the items they're made of are among `crafted`, any others after them. */
+export function byPlain(
+  radiants: readonly CatalogItem[],
+  crafted: readonly CatalogItem[]
+): CatalogItem[] {
+  const at = new Map(crafted.map((i, n) => [i.id, n]));
+  const key = (i: CatalogItem) => at.get(plainOf(i.id)) ?? crafted.length;
+  return [...radiants].sort((a, b) => key(a) - key(b) || a.name.localeCompare(b.name));
 }

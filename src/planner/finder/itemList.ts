@@ -6,10 +6,11 @@ import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../contract/bridge';
 import type { CatalogIndex } from '../catalog';
 import { ITEM_KINDS, type Finder, type ItemKinds } from './finder';
-import { byComponents, holdItem, plainOf } from './items';
+import { byComponents, byPlain, holdItem, plainOf } from './items';
 import type { Shown } from './shown';
 import { THIN } from '../stats';
-import type { Builds, ItemsOn, OverviewPack, Term } from '../contract/statsTypes';
+import type { Builds, ItemsOn, Levels, OverviewPack, Term } from '../contract/statsTypes';
+import type { ItemKind } from '../contract/types';
 import { itemTerm, less, unitsOf, usualStar } from '../terms';
 
 export interface ListedBuild {
@@ -21,7 +22,7 @@ export interface ListedItem {
   id: string;
   delta: number | null;
   games: number;
-  /** Who holds it most, when no champion was searched. */
+  /** Of what components make, when no champion was searched: who holds it most. */
   holder: string | null;
   /** Copies searched for. */
   held: number;
@@ -57,10 +58,12 @@ export function useItemList(opts: {
   pack: Readonly<Ref<OverviewPack | null>>;
   bridge: Pick<PlannerBridge, 'statsBuilds'>;
   finder: Shown<Finder>;
+  /** Opens Explorer on who the item among these does most for. */
+  seek: (terms: Term[], levels: Levels | null) => void;
   /** Only the craftable items there are numbers for, and enough of them. */
   sure?: boolean;
 }) {
-  const { question, answer, itemKind, tab, ask, toggle, dropLast } = opts.finder;
+  const { question, levels, answer, itemKind, tab, ask, toggle, dropLast } = opts.finder;
   const crafted = computed(() => new Set(opts.pack.value?.items));
   const holding = computed(() => holdingOf(opts.index(), opts.finder, crafted.value));
 
@@ -156,10 +159,23 @@ export function useItemList(opts: {
       ? sorted((answer.value?.explored.slams ?? []).map((s) => listed(s.item_id)))
       : []
   );
+  const inOrder = computed(() =>
+    byComponents([...crafted.value].flatMap((id) => opts.index().item(id) ?? []))
+  );
+  /** With no champion searched, all there is of what isn't crafted, to look up. */
+  const others = computed(() => {
+    if (unitsOf(question.value).length) return null;
+    const all = (kind: ItemKind) => opts.index().catalog.items.filter((i) => i.kind === kind);
+    return {
+      radiants: byPlain(all('radiant'), inOrder.value).map((i) => listed(i.id)),
+      artifacts: all('artifact')
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((i) => listed(i.id)),
+    };
+  });
   /** Every craftable item, best first; one nobody holds goes last, by its components. */
   const craftable = computed(() => {
-    const all = byComponents([...crafted.value].flatMap((id) => opts.index().item(id) ?? []));
-    const rows = sorted(all.map((i) => listed(i.id)));
+    const rows = sorted(inOrder.value.map((i) => ({ ...listed(i.id), holder: null })));
     return opts.sure ? rows.filter((i) => i.delta !== null && i.games >= THIN) : rows;
   });
 
@@ -179,13 +195,17 @@ export function useItemList(opts: {
   });
   const items = computed(() => lists[kind.value].value);
 
-  /** An item clicked: the last champion holds one more of it. With none, it's searched for. One
-   * that's there already is let go, unless the pack ranks what goes with two of it. */
+  /** An item clicked: the last champion holds one more of it. One that's there already is let go,
+   * unless the pack ranks what goes with two of it. With no champion, the question is whose it is. */
   function pick(id: string) {
     const term = itemTerm(opts.index(), id);
     const on = unitsOf(question.value).at(-1)?.id;
+    if (!on) {
+      const more = question.value.filter((t) => t.kind === 'trait');
+      return opts.seek([...more, term], question.value.length ? levels.value : null);
+    }
     if (held(id) && !holding.value) return dropLast(term);
-    if (!on || opts.index().item(id)?.kind === 'emblem') return toggle(term);
+    if (opts.index().item(id)?.kind === 'emblem') return toggle(term);
     const its = (t: Term) => t.kind === 'item' && t.on === on;
     const rest = question.value.filter((t) => !its(t) && t.kind !== 'component');
     const items = holdItem(
@@ -197,7 +217,7 @@ export function useItemList(opts: {
   }
   const letGo = (id: string) => dropLast(itemTerm(opts.index(), id));
 
-  return { builds, items, kinds, kind, slams, known, held, pick, letGo };
+  return { builds, items, others, kinds, kind, slams, known, held, pick, letGo };
 }
 
 export interface ListedEmblem {

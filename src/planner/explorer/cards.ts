@@ -66,6 +66,13 @@ const sole = (cards: readonly Card[]) => cards.filter((_, at) => !isEither(cards
 /** What every game has because a card says so. */
 export const termsAlone = (cards: readonly Card[]): Term[] =>
   sole(cards).flatMap((c) => partsOf(c).flatMap(({ without, ...term }) => (without ? [] : [term])));
+/** An item every game has, whoever holds it: the question is who should. */
+export const isOnAnyone = (cards: readonly Card[], at: number) => {
+  const { term, without } = cards[at];
+  return term.kind === 'item' && !term.on && !without && !isEither(cards, at);
+};
+export const isAboutHolders = (cards: readonly Card[]) =>
+  cards.some((_, at) => isOnAnyone(cards, at));
 const unitsOf = (cards: readonly Card[]) =>
   cards.flatMap((c) => (!c.without && c.term.kind === 'unit' ? [c.term.id] : []));
 export const unitsAlone = (cards: readonly Card[]): string[] => unitsOf(sole(cards));
@@ -145,6 +152,16 @@ export function withTerm(cards: readonly Card[], term: Term, without = false): C
     return term.kind === 'trait' && !c.without && !without;
   });
   return withNew(cards, at, { ...wants(term), without });
+}
+
+/** The items on anyone, on this champion; null when they can't hold them all. */
+export function givenTo(cards: readonly Card[], unitId: string): Card[] | null {
+  const given = cards.filter((_, at) => isOnAnyone(cards, at));
+  const rest = cards.filter((c) => !given.includes(c));
+  return given.reduce<Card[] | null>(
+    (all, { term }) => all && onUnit(all, unitId, term.id, false),
+    rest
+  );
 }
 
 /** "and" to "or" before one of them, or back. */

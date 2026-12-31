@@ -34,7 +34,7 @@ const MIN_BUILDS: f64 = 8.0;
 const MIN_WITH: f64 = 20.0;
 /// The share of the builds a build, an item and Thief's Gloves need to be listed.
 const MIN_BUILD: f64 = 0.015;
-const MIN_ITEM: f64 = 0.04;
+pub(super) const MIN_ITEM: f64 = 0.04;
 const MIN_GLOVES: f64 = 0.05;
 
 /// Boards with a build, their scores added up, and how many at each star and level.
@@ -104,6 +104,53 @@ impl Fitted {
             (self.usual + items.sum::<f64>(), BUILD)
         };
         build.comp / build.n + pulled(build.own / build.n, prior, build.n, by)
+    }
+
+    /// The builds that `are` so.
+    pub fn some(&self, are: impl Fn(&[ItemNo]) -> bool) -> Portion {
+        let mut some = Portion::default();
+        for build in self.all().filter(|m| are(&m.items)) {
+            some.add(build.n, self.average_of(build));
+        }
+        some
+    }
+
+    /// Those with each item, by its number.
+    pub fn by_item(&self) -> Vec<Portion> {
+        let mut on = vec![Portion::default(); self.worth.len()];
+        for build in self.all() {
+            let average = self.average_of(build);
+            for item in distinct(&build.items) {
+                on[usize::from(item.0)].add(build.n, average);
+            }
+        }
+        on
+    }
+}
+
+/// Some of a champion's builds: how many, and what each averages added up.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Portion {
+    pub n: f64,
+    sum: f64,
+}
+
+impl Portion {
+    fn add(&mut self, n: f64, average: f64) {
+        self.n += n;
+        self.sum += n * average;
+    }
+
+    /// The rest of `all`, which these are some of.
+    pub fn rest_of(self, all: Self) -> Self {
+        Self {
+            n: all.n - self.n,
+            sum: all.sum - self.sum,
+        }
+    }
+
+    pub fn average(self) -> f64 {
+        rounded(self.sum / self.n)
     }
 }
 
@@ -293,22 +340,13 @@ impl Boards {
         fitted: &Fitted,
         listed: impl Fn(ItemNo, f64) -> bool,
     ) -> Vec<ItemOn> {
-        let mut on = vec![(0.0, 0.0); fitted.worth.len()];
-        for made in fitted.all() {
-            let average = fitted.average_of(made);
-            for item in distinct(&made.items) {
-                let (n, sum) = &mut on[usize::from(item.0)];
-                *n += made.n;
-                *sum += made.n * average;
-            }
-        }
-        let numbered = (0u8..).map(ItemNo).zip(on);
-        let listed = numbered.filter(|&(i, (n, _))| listed(i, n));
+        let numbered = (0u8..).map(ItemNo).zip(fitted.by_item());
+        let listed = numbered.filter(|&(i, on)| listed(i, on.n));
         let mut items: Vec<ItemOn> = listed
-            .map(|(i, (n, sum))| ItemOn {
+            .map(|(i, on)| ItemOn {
                 item_id: self.item_id(i).to_owned(),
-                average: rounded(sum / n),
-                boards: n as u32,
+                average: on.average(),
+                boards: on.n as u32,
             })
             .collect();
         items.sort_by(|a, b| a.average.total_cmp(&b.average));

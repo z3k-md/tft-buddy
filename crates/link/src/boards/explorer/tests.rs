@@ -733,6 +733,62 @@ fn an_item_is_on_who_holds_it_on_the_most_boards() {
 }
 
 #[test]
+fn an_items_holders_are_told_by_what_it_adds_not_how_they_place() {
+    let b = fishbones(100).boards();
+    let bones = only(&[item("fishbones")]);
+    let gain = |h: &HolderRow| h.with - h.without;
+    let holders = |filters: &[Filter]| {
+        let mut rows = table(&b, filters).holders;
+        rows.sort_by(|x, y| gain(x).total_cmp(&gain(y)));
+        rows
+    };
+    let both = holders(std::slice::from_ref(&bones));
+    let [tank, carry] = &both[..] else {
+        panic!("{both:?}")
+    };
+    assert_eq!([&tank.unit_id[..], &carry.unit_id], ["tank", "carry"]);
+    assert_eq!((tank.boards, carry.boards), (100, 200));
+    assert!((tank.share - 1.0 / 11.0).abs() < 1e-9);
+    // The carry still places best with it.
+    assert!(gain(tank) < -0.1 && gain(carry).abs() < 0.05 && carry.with < tank.with);
+
+    // Beside a filter, only those games; with two items, whoever holds them both.
+    let one = holders(&[bones.clone(), only(&[unit("tank", 2)])]);
+    assert_eq!((one.len(), &one[0].unit_id[..]), (1, "tank"));
+    let two = holders(&[bones.clone(), only(&[item("blade")])]);
+    assert_eq!(two, both);
+    assert_eq!(holders(&[bones.clone(), bones.clone()]), []);
+    // Held by someone, left out or one of two, it says nothing of who should.
+    for filter in [
+        only(&[held("fishbones", "tank")]),
+        without(item("fishbones")),
+        only(&[item("fishbones"), item("edge")]),
+        only(&[unit("tank", 2)]),
+    ] {
+        assert_eq!(holders(&[filter]), []);
+    }
+}
+
+#[test]
+fn an_emblem_and_thiefs_gloves_have_holders_too() {
+    let mut b = Sample::default();
+    // As many items on every board, so they compare.
+    rock(&mut b, 200, BOTTOM, &[("tank", FULL)]);
+    rock(&mut b, 100, TOP, &[("tank", &["blade", "edge", "jazz"])]);
+    rock(&mut b, 200, BOTTOM, &[("carry", FULL)]);
+    let gloved: Fielded = &[("carry", &["DA_ThiefsGloves"]), ("bass", &["edge", "edge"])];
+    rock(&mut b, 100, TOP, gloved);
+    let b = b.boards();
+    for (id, holder) in [("jazz", "tank"), ("DA_ThiefsGloves", "carry")] {
+        let [row] = &table(&b, &[only(&[item(id)])]).holders[..] else {
+            panic!("{id}")
+        };
+        assert_eq!((&row.unit_id[..], row.boards), (holder, 100));
+        assert!(row.with < row.without);
+    }
+}
+
+#[test]
 fn a_table_says_how_everything_really_placed() {
     let mut b = Sample::default();
     rock(

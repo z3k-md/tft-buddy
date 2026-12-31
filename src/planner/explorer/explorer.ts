@@ -11,6 +11,8 @@ import {
   cardOf,
   cardsFor,
   dropCard,
+  givenTo,
+  isAboutHolders,
   isAnyStar,
   joinCard,
   MAX_FILTERS,
@@ -26,7 +28,14 @@ import {
   type Card,
 } from './cards';
 import { toggleLevel } from '../levels';
-import type { Levels, OverviewPack, Table, TableRow, Term } from '../contract/statsTypes';
+import type {
+  HolderRow,
+  Levels,
+  OverviewPack,
+  Table,
+  TableRow,
+  Term,
+} from '../contract/statsTypes';
 import { less, termName } from '../terms';
 import type { TermHit, TermSearch } from '../finder/termSearch';
 import type { ItemKind } from '../contract/types';
@@ -62,28 +71,33 @@ export interface ExplorerRow {
   at: number | null;
   holder: string | null;
   boards: number;
-  /** The share of the games. */
+  /** The share of the games, or of a champion's builds when it's listed for what it holds. */
   play: number;
   average: number | null;
-  top4: number;
-  win: number;
+  top4: number | null;
+  win: number | null;
   adjusted: number | null;
-  /** `adjusted` against that of all the games. */
+  /** Of who holds an item: how they place without it. */
+  without: number | null;
+  /** `adjusted` against that of all the games, or against `without`. */
   delta: number | null;
 }
-export type Column = 'name' | 'boards' | 'play' | 'average' | 'top4' | 'win' | 'adjusted' | 'delta';
+export type Column =
+  'name' | 'boards' | 'play' | 'average' | 'top4' | 'win' | 'adjusted' | 'without' | 'delta';
 export interface Sort {
   by: Column;
   /** The smallest first. */
   up: boolean;
 }
-const UP: readonly Column[] = ['name', 'average', 'adjusted', 'delta'];
+const UP: readonly Column[] = ['name', 'average', 'adjusted', 'without', 'delta'];
 
 /** The star a search asks for, and no other. */
 const oneStar = (term: Term): Term => (term.kind === 'unit' ? { ...term, exact: true } : term);
 
 /** The fewest games to be listed, to choose from. */
 export const FEWEST = [10, 30, 100, 300, 1000, 3000] as const;
+/** The fewest builds with an item to list a champion for it, however rare it is. */
+const FEWEST_HELD: (typeof FEWEST)[number] = 30;
 /** The one for so many games: enough of them that luck doesn't fill the top. */
 export function fewestFor(games: number): number {
   const enough = Math.min(100, games * 0.005);
@@ -97,6 +111,29 @@ export interface TableView {
   /** Whose items; null for anyone's. */
   on: string | null;
   kind: ListedKind;
+}
+
+/** A champion by what the items asked for do for it. */
+function holderRow(index: CatalogIndex, of: HolderRow): ExplorerRow | null {
+  const id = of.unit_id;
+  if (!index.unit(id)) return null;
+  return {
+    key: id,
+    id,
+    term: twoStars(id),
+    out: null,
+    name: index.nameOf(id),
+    at: null,
+    holder: null,
+    boards: of.boards,
+    play: of.share,
+    average: null,
+    top4: null,
+    win: null,
+    adjusted: of.with,
+    without: of.without,
+    delta: less(of.with, of.without),
+  };
 }
 
 /** Everything in one tab, but what every game has because a filter says so. */
@@ -125,10 +162,12 @@ export function rowsOf(
     top4: of.top4,
     win: of.win,
     adjusted: of.adjusted,
+    without: null,
     delta: less(of.adjusted, table.total.adjusted),
   });
   switch (tab) {
     case 'champions':
+      if (isAboutHolders(cards)) return table.holders.flatMap((h) => holderRow(index, h) ?? []);
       return table.stars.flatMap((r) => {
         const star = r.at ?? 0;
         if (!index.unit(r.id) || (!split && (star !== 2 || there.includes(r.id)))) return [];
@@ -190,12 +229,21 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   const tab = ref<ExplorerTab>('champions');
   const split = ref(false);
   const kind = ref<ListedKind>('all');
-  /** What a row adds says little of a whole comp, so those have a sort of their own. */
-  const sorts = ref<Record<'comps' | 'rest', Sort>>({
+  /** The champions listed are who holds an item, by what it does for them. */
+  const holding = computed(
+    () => tab.value === 'champions' && isAboutHolders(answer.value?.cards ?? cards.value)
+  );
+  /** What a row adds says little of a whole comp, so those have a sort of their own, as holders do
+   * for their own columns. */
+  const sorts = ref<Record<'comps' | 'holders' | 'rest', Sort>>({
     comps: { by: 'average', up: true },
+    holders: { by: 'delta', up: true },
     rest: { by: 'delta', up: true },
   });
-  const sorted = computed(() => (tab.value === 'comps' ? 'comps' : 'rest'));
+  const sorted = computed(() => {
+    if (holding.value) return 'holders';
+    return tab.value === 'comps' ? 'comps' : 'rest';
+  });
   const sort = computed({
     get: () => sorts.value[sorted.value],
     set: (to: Sort) => (sorts.value[sorted.value] = to),
@@ -310,10 +358,22 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     const key = JSON.stringify([terms, at]);
     if (!index.value || (!terms.length && !at) || key === brought) return;
     brought = key;
+    start(index.value, terms, at);
+  }
+  /** Opens it on who an item among `terms` does most for. */
+  function seekHolders(terms: readonly Term[], at: Levels | null) {
+    if (!index.value) return;
+    open.value = true;
+    tab.value = 'champions';
+    // What is searched for isn't what's here any more.
+    brought = '';
+    start(index.value, terms, at);
+  }
+  function start(idx: CatalogIndex, terms: readonly Term[], at: Levels | null) {
     levels.value = at;
     // A search for any star doesn't say which.
     const all = terms.filter(known).map((t) => (isAnyStar(t) ? twoStars(t.id) : oneStar(t)));
-    change(cardsFor(index.value, all));
+    change(cardsFor(idx, all));
   }
 
   const boards = () => pack.value?.explorer_boards ?? null;
@@ -357,7 +417,10 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     const view = { tab: tab.value, split: split.value, on: on.value, kind: kind.value };
     return rowsOf(index.value, pack.value, value.cards, value.table, view);
   });
-  const least = computed(() => fewest.value ?? fewestFor(answer.value?.table.total.boards ?? 0));
+  const least = computed(() => {
+    const enough = fewestFor(answer.value?.table.total.boards ?? 0);
+    return fewest.value ?? (holding.value ? Math.max(FEWEST_HELD, enough) : enough);
+  });
   const rows = computed(() =>
     sortRows(
       every.value.filter((r) => r.boards >= least.value),
@@ -372,6 +435,7 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     tab,
     split,
     kind,
+    holding,
     sort,
     fewest,
     least,
@@ -403,9 +467,13 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     carry: (from: number, to: number) => change(moveCard(cards.value, from, to)),
     drop,
     turn,
+    canHold: (id: string) => !!givenTo(cards.value, id),
+    /** The items on anyone, on this champion. */
+    giveTo: (id: string) => change(givenTo(cards.value, id)),
     toggleUnit,
     addUnits,
     enter,
+    seekHolders,
     clear: () => {
       levels.value = null;
       change([]);
