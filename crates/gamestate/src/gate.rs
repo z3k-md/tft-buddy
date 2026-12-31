@@ -25,9 +25,9 @@ use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
 use crate::cut::Region;
-use crate::layout::{Anchor, BOARD, PLAYER_LIST, PLAYER_ROW, STAGE, Screen, Spot};
+use crate::layout::{Anchor, BOARD, PLAYER_LIST, STAGE, Screen, Spot};
 use crate::panel;
-use crate::pipelines::players;
+use crate::pipelines::players::List;
 use crate::pixel::{self, chroma, luma_fast};
 use crate::state::Stage;
 
@@ -217,15 +217,16 @@ pub fn look<'a>(frame: impl Into<Frame<'a>>, screen: &Screen) -> Cues {
     let u = screen.scale;
     let players = buddy_perf::span("gate.players");
     let list = frame.part(r).to_image();
-    let left = PLAYER_ROW.bbox(screen).x - r.x as f32;
-    let rows = players::glance(&list, left, u);
+    let list = List::new(&list, r.x, screen);
+    let rows = list.rows();
     let badges = rows
         .iter()
         .map(|row| {
             let (x, y) = if row.you { YOUR_BADGE } else { BADGE };
-            badge(&list, left + (x + row.dx) * u, row.y + y * u, u)
+            badge(list.image, list.x(x + row.dx), row.y + y * u, u)
         })
         .collect();
+    let light = rows.iter().map(|r| list.light(r)).fold(0.0, f32::max);
     drop(players);
     let round = buddy_perf::span("gate.round");
     let round_x = round_x(frame, screen);
@@ -236,7 +237,7 @@ pub fn look<'a>(frame: impl Into<Frame<'a>>, screen: &Screen) -> Cues {
         rows: rows.len(),
         badges,
         watching: rows.iter().any(|r| r.dx != 0.0 && !r.you),
-        light: rows.iter().map(|r| r.light).fold(0.0, f32::max),
+        light,
         round_x,
         bar,
         banner: banner(frame, screen),
