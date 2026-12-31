@@ -68,27 +68,27 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     });
   }
 
-  async function loadPlan(plan_id: string): Promise<boolean> {
+  async function loadPlan(plan_id: string) {
     await edit((s) => (s.active.id === plan_id ? null : { kind: 'load', plan_id }));
-    return state.value?.active.id === plan_id;
   }
 
   /** An empty board: the one that's up, if it's one that was never used. */
-  async function newPlan(): Promise<boolean> {
+  async function newPlan() {
     await edit((s) => {
       const { units, bonus_traits, saved } = s.active;
       const blank = !units.length && !bonus_traits.length && !saved && !s.can_undo;
       return blank ? null : { kind: 'new', name: null };
     });
-    return !state.value?.active.units.length;
   }
 
-  /** A comp's board as a new plan, or as one to have a look at (`browsed`, Tab). A plan that already
-   * has its champions and emblems opens instead. */
-  async function addComp(
+  /** A comp's board as a new plan. One that already has its champions and emblems opens instead. */
+  const addComp = (comp: { name: string }, board: CompBoard) => openBoard(comp, board, false);
+  /** The same to have a look at: the next comp browsed takes its tab ({@link Tab.browsed}). */
+  const browseComp = (comp: { name: string }, board: CompBoard) => openBoard(comp, board, true);
+  async function openBoard(
     comp: { name: string },
     board: CompBoard,
-    browsed = false
+    browsed: boolean
   ): Promise<boolean> {
     const idx = index.value;
     if (!idx) return false;
@@ -198,6 +198,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     loadPlan,
     newPlan,
     addComp,
+    browseComp,
     flipFlag,
     holdRoute,
     importCode,

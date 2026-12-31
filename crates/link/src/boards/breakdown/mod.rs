@@ -14,14 +14,13 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use super::fit::{Change, MIN_BOARDS};
 use super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::tally::{Finish, Placed};
 use super::units::Units;
 use super::{Boards, LevelCell, Levels, UnitCopy};
 use builds::Worn;
 
-/// Fewest boards for an average, a build or a variant.
-const MIN_BOARDS: u32 = 25;
 /// Fewest boards for a level's usual board.
 const MIN_USUAL: u32 = 10;
 /// Fewest boards with the board's emblems for only those to count.
@@ -69,8 +68,8 @@ pub struct LevelBoard {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EmblemPick {
     pub item_id: String,
-    pub games: u32,
-    pub delta: f64,
+    #[serde(flatten)]
+    pub change: Change,
     /// Who on the board holds it most.
     pub holder: Option<String>,
 }
@@ -78,16 +77,16 @@ pub struct EmblemPick {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JoinPick {
     pub unit_id: String,
-    pub games: u32,
-    pub delta: f64,
+    #[serde(flatten)]
+    pub change: Change,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SwapPick {
     pub out: String,
     pub into: String,
-    pub games: u32,
-    pub delta: f64,
+    #[serde(flatten)]
+    pub change: Change,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -105,6 +104,20 @@ struct Game {
     units: Units,
     /// Who it lacks of the one asked about, at most [`changes`].
     missing: Units,
+}
+
+/// How often each champion holds each emblem.
+type Holders = BTreeMap<ItemNo, BTreeMap<UnitNo, u32>>;
+
+/// Who of `among` holds an emblem most.
+fn usual_holder(
+    on: &Holders,
+    emblem: ItemNo,
+    among: impl Iterator<Item = UnitNo>,
+) -> Option<UnitNo> {
+    let on = on.get(&emblem)?;
+    let most = among.filter_map(|unit| Some((on.get(&unit)?, Reverse(unit))));
+    most.max().map(|(_, Reverse(unit))| unit)
 }
 
 /// How many champions of a team another board can lack and still be close to it.
@@ -130,22 +143,24 @@ impl Boards {
             .collect();
 
         let near = self.near(team);
-        let with = |g: &&Game| self.holds_all(g.board, &emblems);
+        // No board has an emblem these don't know.
+        let known = emblems.len() == bonus_traits.len();
+        let with = |g: &&Game| known && self.holds_all(g.board, &emblems);
         let mut pool: Vec<&Game> = near.iter().filter(with).collect();
-        let exactly = |g: &&&Game| g.missing == Units::default() && g.size == units.len();
-        let exact = placed(pool.iter().filter(exactly));
-        if pool.len() < MIN_EMBLEM_BOARDS {
+        let asked = sorted(&units);
+        let same = |g: &&Game| g.size == asked.len() && sorted(self.units_of(g.board)) == asked;
+        let exact = placed(pool.iter().copied().filter(same));
+        let alike = |pool: &[&Game]| placed(pool.iter().copied().filter(|g| g.size == asked.len()));
+        if pool.len() < MIN_EMBLEM_BOARDS || alike(&pool).boards < MIN_BOARDS {
             pool = near.iter().collect();
         }
         let whole = exact.boards >= MIN_BOARDS;
-        let shown = if whole {
-            exact
-        } else {
-            placed(pool.iter().filter(|g| g.size == units.len()))
-        };
+        let shown = if whole { exact } else { alike(&pool) };
         let avg_place = shown.average().filter(|_| shown.boards >= MIN_BOARDS)?;
 
-        let worn = self.worn(&near, &emblems, &units);
+        let holders = self.holders(&near);
+        let worn = worn(&holders, &emblems, &units);
+        let (joins, swaps) = self.joins_and_swaps(&pool, team);
         let builds = self.best_builds(&near, &units, &worn);
         let holder = |(id, items): (&String, Vec<ItemNo>)| Holder {
             unit_id: id.clone(),
@@ -157,13 +172,13 @@ impl Boards {
             avg_place,
             units: unit_ids.iter().zip(builds).map(holder).collect(),
             levels: self.level_boards(&pool, team),
-            emblems: self.emblem_picks(&near, &units),
+            emblems: self.emblem_picks(&near, &holders, &units),
             joins: if units.len() < LARGEST_TEAM {
-                self.joins(&pool, team)
+                joins
             } else {
                 Vec::new()
             },
-            swaps: self.swaps(&pool, team),
+            swaps,
             components: self.components(&pool),
         })
     }
@@ -211,44 +226,46 @@ impl Boards {
                 .filter(|&(_, n)| n >= MIN_USUAL);
             let on = most.map(|(units, _)| units).unwrap_or_default();
             LevelBoard {
-                cell: placed(at).into(),
+                cell: placed(at.copied()).into(),
                 unit_ids: on.iter().map(|u| self.unit_id(u).to_owned()).collect(),
             }
         };
         Levels::EACH.iter().map(level).collect()
     }
 
-    /// Who on the board holds each of its emblems: whoever does most, one each.
-    fn worn(&self, near: &[Game], emblems: &[ItemNo], board: &[UnitNo]) -> Vec<Worn> {
-        let mut worn: Vec<Worn> = Vec::new();
-        for &emblem in emblems {
-            let on = self.holders(near, emblem);
-            let free = board.iter().filter(|&&u| worn.iter().all(|w| w.by != u));
-            let most = free
-                .filter_map(|&unit| Some((on.get(&unit)?, Reverse(unit))))
-                .max();
-            if let Some((_, Reverse(by))) = most {
-                worn.push(Worn { emblem, by });
-            }
-        }
-        worn
-    }
-
-    /// How often each champion holds an emblem.
-    fn holders(&self, near: &[Game], emblem: ItemNo) -> BTreeMap<UnitNo, u32> {
-        let mut on = BTreeMap::new();
+    fn holders(&self, near: &[Game]) -> Holders {
+        let mut on = Holders::new();
         for UnitCopy { unit, items, .. } in near.iter().flat_map(|g| self.copies_of(g.board)) {
-            if items.contains(&emblem) {
-                *on.entry(unit).or_default() += 1;
+            for &emblem in items.iter().filter(|&&i| self.kind(i).emblem) {
+                *on.entry(emblem).or_default().entry(unit).or_default() += 1;
             }
         }
         on
     }
 }
 
-fn placed<'a, G: std::borrow::Borrow<&'a Game>>(games: impl Iterator<Item = G>) -> Placed {
+/// Who on the board holds each of its emblems: whoever does most, one each.
+fn worn(holders: &Holders, emblems: &[ItemNo], board: &[UnitNo]) -> Vec<Worn> {
+    let mut worn: Vec<Worn> = Vec::new();
+    for &emblem in emblems {
+        let free = board.iter().copied();
+        let free = free.filter(|&u| worn.iter().all(|w| w.by != u));
+        if let Some(by) = usual_holder(holders, emblem, free) {
+            worn.push(Worn { emblem, by });
+        }
+    }
+    worn
+}
+
+fn sorted(units: &[UnitNo]) -> Vec<UnitNo> {
+    let mut units = units.to_vec();
+    units.sort_unstable();
+    units
+}
+
+fn placed<'a>(games: impl Iterator<Item = &'a Game>) -> Placed {
     let mut placed = Placed::default();
-    games.for_each(|g| placed.add(g.borrow().finish.place));
+    games.for_each(|g| placed.add(g.finish.place));
     placed
 }
 
@@ -310,6 +327,18 @@ mod tests {
     }
 
     #[test]
+    fn a_second_copy_makes_it_another_board_than_a_seventh_champion() {
+        let mut b = Sample::default();
+        let twice = team(&[], &["carry"]);
+        add(&mut b, 40, &[6], &[], &team(&[], &["e"]));
+        add(&mut b, 24, &[2], &[], &twice);
+        assert!(!open(&b, &twice, &[]).unwrap().exact);
+        add(&mut b, 1, &[2], &[], &twice);
+        let found = open(&b, &twice, &[]).unwrap();
+        assert_eq!((found.exact, found.games, found.avg_place), (true, 25, 2.0));
+    }
+
+    #[test]
     fn there_is_nothing_to_say_of_a_board_hardly_begun_or_with_someone_unknown() {
         let mut b = Sample::default();
         add(&mut b, 100, &[4], &[], &TEAM);
@@ -354,7 +383,7 @@ mod tests {
         let [jazz] = &found.emblems[..] else {
             panic!("{found:?}")
         };
-        assert!(jazz.delta < -1.0 && jazz.games == 60);
+        assert!(jazz.change.delta < -1.0 && jazz.change.games == 60);
         assert_eq!(jazz.holder.as_deref(), Some("carry"));
         assert_eq!(items(&found, "carry"), FULL);
 
@@ -365,6 +394,35 @@ mod tests {
         // Two of them are on none of these.
         let found = open(&b, &TEAM, &["Jazz", "Jazz"]).unwrap();
         assert_eq!((found.exact, found.games), (false, 360));
+    }
+
+    #[test]
+    fn boards_without_the_emblem_say_it_when_those_with_it_are_another_size() {
+        let mut b = Sample::default();
+        add(&mut b, 100, &[4], &[], &TEAM);
+        let bigger = team(&[], &["e"]);
+        add(&mut b, 200, &[2], &["blade", "edge", "jazz"], &bigger);
+        let found = open(&b, &TEAM, &["Jazz"]).unwrap();
+        assert_eq!((found.exact, found.games), (false, 100));
+    }
+
+    #[test]
+    fn a_board_with_an_emblem_nobody_had_is_never_exact() {
+        let mut b = Sample::default();
+        add(&mut b, 100, &[4], &[], &TEAM);
+        assert!(open(&b, &TEAM, &[]).unwrap().exact);
+        let found = open(&b, &TEAM, &["Rock"]).unwrap();
+        assert_eq!((found.exact, found.games), (false, 100));
+    }
+
+    #[test]
+    fn of_a_champions_two_copies_one_wears_the_emblem() {
+        let mut b = Sample::default();
+        add(&mut b, 100, &[4], FULL, &team(&[], &["carry"]));
+        add(&mut b, 50, &[3], &["blade", "edge", "jazz"], &TEAM);
+        let found = open(&b, &team(&[], &["carry"]), &["Jazz"]).unwrap();
+        let worn = |at: usize| found.units[at].item_ids.contains(&"jazz".to_owned());
+        assert_eq!((worn(0), worn(6)), (true, false));
     }
 
     #[test]
@@ -392,13 +450,20 @@ mod tests {
         let swaps: Vec<_> = found
             .swaps
             .iter()
-            .map(|s| (s.out.as_str(), s.into.as_str(), s.games, s.delta > 1.0))
+            .map(|s| {
+                (
+                    s.out.as_str(),
+                    s.into.as_str(),
+                    s.change.games,
+                    s.change.delta > 1.0,
+                )
+            })
             .collect();
         assert_eq!(swaps, [("d", "e", 100, true)]);
         let joins: Vec<_> = found
             .joins
             .iter()
-            .map(|j| (j.unit_id.as_str(), j.games, j.delta < 0.0))
+            .map(|j| (j.unit_id.as_str(), j.change.games, j.change.delta < 0.0))
             .collect();
         assert_eq!(joins, [("f", 100, true), ("e", 200, false)]);
     }
@@ -412,9 +477,9 @@ mod tests {
         add(&mut b, 80, &[4], &[], &team(&[], &["f"]));
         let found = open(&b, &TEAM, &[]).unwrap();
         let fit = b.boards().fit(&strings(&TEAM), "e", Levels::default());
-        assert_eq!(found.swaps[0].delta, fit.replaces[0].change.delta);
+        assert_eq!(found.swaps[0].change, fit.replaces[0].change);
         let joins = found.joins.iter().find(|j| j.unit_id == "e");
-        assert_eq!(joins.unwrap().delta, fit.joins.unwrap().delta);
+        assert_eq!(joins.unwrap().change, fit.joins.unwrap());
     }
 
     #[test]

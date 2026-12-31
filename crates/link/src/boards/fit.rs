@@ -15,7 +15,7 @@ use super::{Boards, Levels};
 /// How far one champion usually moves a board's placement (a standard deviation).
 const SPREAD: f64 = 0.4;
 /// Fewest boards for a change to be listed.
-const MIN_BOARDS: u32 = 25;
+pub(super) const MIN_BOARDS: u32 = 25;
 /// Fewest champions for a board to be told from others.
 const MIN_TEAM: usize = 3;
 
@@ -43,7 +43,7 @@ pub struct Change {
 }
 
 impl Change {
-    fn between(with: &Tally, without: &Tally) -> Option<Self> {
+    pub(super) fn between(with: &Tally, without: &Tally) -> Option<Self> {
         let games = with.boards();
         let delta = with.against(without).map(|d| d.shrunk(SPREAD));
         delta

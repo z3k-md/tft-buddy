@@ -3,7 +3,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import type { PlannerBridge } from './bridge';
 import { nameKey, type CatalogIndex } from './catalog';
-import { filterComps, useEmblemSplit, type EmblemFilter } from './comp';
+import { filterComps, useEmblemSplit, type CompBoard, type EmblemFilter } from './comp';
 import type { Finder } from './finder';
 import { savedBoards } from './plans';
 import { byCarries, findComps, pickLineup, sortComps, THIN, type CompSort } from './stats';
@@ -57,6 +57,18 @@ function fromAnswer(row: CompRow): ListedComp {
     unit_ids: [...row.carriers.map((c) => c.unit_id), ...row.unit_ids],
     items: new Map(row.carriers.map((c) => [c.unit_id, c.item_ids])),
   };
+}
+
+/** A comp's board, with the emblems searched for that it holds. */
+export function boardOf(
+  index: CatalogIndex,
+  comp: ListedComp,
+  question: readonly Term[]
+): CompBoard {
+  const asked = new Set(question.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
+  const held = [...comp.items.values()].flat().filter((id) => asked.has(id));
+  const bonus_traits = held.flatMap((id) => index.item(id)?.grants_trait ?? []);
+  return { unit_ids: [...comp.unit_ids], bonus_traits };
 }
 
 /** The pack's comps that have every champion, trait and emblem searched, for before the ranked
@@ -166,7 +178,9 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
   });
   /** The row the keyboard is on; -1 for none. */
   const at = ref(-1);
-  const marked = computed<CompListRow | null>(() => rows.value[at.value] ?? null);
+  /** The tab that's up shows the list. */
+  const listed = computed(() => finder.tab.value === 'comps' || finder.tab.value === 'top');
+  const marked = computed<CompListRow | null>(() => (listed.value && rows.value[at.value]) || null);
   const idOf = (row: CompListRow) => ('board' in row ? row.board.id : row.comp.id);
   watch(
     () => rows.value.map(idOf).join(),
@@ -194,8 +208,7 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
     found: computed(() => rows.value.length > 0),
     /** ↑/↓: on to the next row; up from the first leaves the list. */
     move(step: 1 | -1) {
-      at.value = Math.max(-1, Math.min(rows.value.length - 1, at.value + step));
-      return marked.value;
+      if (listed.value) at.value = Math.max(-1, Math.min(rows.value.length - 1, at.value + step));
     },
     mark(id: string | null) {
       at.value = id === null ? -1 : rows.value.findIndex((r) => idOf(r) === id);

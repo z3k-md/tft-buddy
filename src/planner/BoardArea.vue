@@ -1,14 +1,14 @@
 <script setup lang="ts">
   // The right side of the planner: the boards' tabs, then the traits of the one that's up beside it
-  // and what it adds up to. Under it is what the ranked boards say of it, or, when asked, the routes to
-  // Smeech or the boards to end on with Sona.
+  // and what it adds up to. Under it is what the ranked boards say of it, or, when asked, the routes
+  // to Smeech or the boards to end on with Sona.
   import { computed, ref, toRef, watch } from 'vue';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
   import BoardStats from './BoardStats.vue';
   import BoardTabs from './BoardTabs.vue';
   import BoardTools from './BoardTools.vue';
-  import { useBreakdown } from './breakdown';
+  import { heldBy, useBreakdown } from './breakdown';
   import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
   import FinishList from './FinishList.vue';
@@ -82,9 +82,7 @@
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
   });
-  const items = computed(
-    () => new Map(breakdown.value?.units.map((u) => [u.unit_id, u.item_ids] as const))
-  );
+  const items = computed(() => heldBy(props.plan.units, breakdown.value));
   // There's room for one list under the board.
   watch(routes.open, (on) => on && (finishes.open.value = false));
   watch(finishes.open, (on) => on && (routes.open.value = false));
@@ -192,6 +190,7 @@
           :breakdown="breakdown"
           :actions="actions"
           :aria-busy="busy"
+          :inert="busy"
         />
       </div>
     </div>

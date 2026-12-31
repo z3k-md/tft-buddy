@@ -191,8 +191,10 @@ test('comps browsed share one tab until something is done with it, as in Rust', 
     edit({ kind: 'add_comp', name, unit_ids: [id], bonus_traits: [], browsed: true });
   const tabs = (s: PlanState) =>
     s.tabs.map((t) => s.saved.find((p) => p.id === t.plan_id)!.name + (t.browsed ? '?' : ''));
-  expect(tabs(await browse('A', 'DA_Olaf19'))).toEqual(['A?']);
   const [{ color }] = (await b.state()).tabs;
+  const first = await browse('A', 'DA_Olaf19');
+  // A blank board leaves its flag to it.
+  expect([tabs(first), first.tabs[0].color, first.tabs[0].lit]).toEqual([['A?'], color, true]);
   const second = await browse('B', 'DA_Jinx19');
   expect(tabs(second)).toEqual(['B?']);
   expect(second.tabs[0].color).toBe(color);

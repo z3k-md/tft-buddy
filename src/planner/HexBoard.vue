@@ -10,7 +10,8 @@
   // changes when Rust's new state comes back. A click (a press that doesn't drag) selects a unit.
   // Each champion can wear the items it does best with, over the hex's bottom tip.
   // Units carry no star level: a plan picks champions. One the player ticked off in the shop wears
-  // a tick at its foot, or its top when items are there, until the match ends; a click on it has the shop mark the champion again.
+  // a tick at its foot, or its top when items are there, until the match ends; a click on it has the
+  // shop mark the champion again.
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import Art from './Art.vue';
   import {
@@ -48,8 +49,8 @@
     selected: ReadonlySet<string>;
     /** The unit ids ticked off this match: the shop has stopped marking them. */
     done?: ReadonlySet<string>;
-    /** Who holds what. */
-    items?: ReadonlyMap<string, readonly string[]>;
+    /** What each of `units` holds. */
+    items?: readonly (readonly string[])[];
     /** The champions the player's own board has: each wears a tick. */
     owned?: ReadonlyMap<string, unknown>;
     /** The champions who sit out, shown faint. */
@@ -112,12 +113,16 @@
     const keys = unitKeys(props.units);
     return props.units.map((u, i) => {
       const unit = props.index.unit(u.unit_id);
+      const items = props.items?.[i] ?? [];
       return {
         i,
         u,
         key: keys[i],
         unit,
         cost: unit?.cost ?? 1,
+        items,
+        /** Its items have the foot, where its tick would be. */
+        ticksAbove: !!items.length && !!props.done?.has(u.unit_id),
         name: unit?.name ?? u.unit_id,
         src: icons.unit(u.unit_id, unit?.icon ?? null),
         traits: (unit?.traits ?? []).map((id) => ({
@@ -324,9 +329,6 @@
   }
 
   /** Whether the unit (or summon) with this key is the one being dragged. */
-  /** Its items have the foot, where its tick would be. */
-  const ticksAbove = (id: string) => !!props.done?.has(id) && !!props.items?.get(id)?.length;
-
   function lifted(key: string) {
     const d = drag.value;
     return !!d && d.moved && d.key === key;
@@ -450,9 +452,7 @@
             <span class="nameplate" :class="{ long: k.name.length > 10 }">{{ k.name }}</span>
           </div>
         </div>
-        <span
-          v-if="index.unlockable.has(k.u.unit_id) && !ticksAbove(k.u.unit_id)"
-          class="lock-badge"
+        <span v-if="index.unlockable.has(k.u.unit_id) && !k.ticksAbove" class="lock-badge"
           ><Lock
         /></span>
         <span v-if="joins?.has(k.u.unit_id)" class="join-badge" :class="joins.get(k.u.unit_id)">{{
@@ -461,19 +461,13 @@
         <span v-if="owned?.has(k.u.unit_id)" class="owned-badge" title="On your board"
           ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg
         ></span>
-        <span v-if="items?.get(k.u.unit_id)?.length" class="holds">
-          <Face
-            v-for="(id, n) in items.get(k.u.unit_id)"
-            :id="id"
-            :key="n"
-            :index="index"
-            @pointerdown.stop
-          />
+        <span v-if="k.items.length" class="holds">
+          <Face v-for="(id, n) in k.items" :id="id" :key="n" :index="index" @pointerdown.stop />
         </span>
         <button
           v-if="done?.has(k.u.unit_id)"
           class="done-badge"
-          :class="{ above: ticksAbove(k.u.unit_id) }"
+          :class="{ above: k.ticksAbove }"
           title="Not highlighted this match. Click to highlight it again."
           :aria-label="`Highlight ${k.name} in the shop again`"
           @pointerdown.stop

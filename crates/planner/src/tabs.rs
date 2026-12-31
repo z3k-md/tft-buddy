@@ -62,11 +62,13 @@ pub(crate) struct Tabs(Vec<Tab>);
 
 impl Tabs {
     pub fn new(tabs: Vec<Tab>) -> Tabs {
-        // A damaged file may light more than the shop has colours for.
-        let mut lit = 0;
+        // A damaged file may light more than the shop has colours for, or have more than one browsed.
+        let (mut lit, mut browsed) = (0, 0);
         let tabs = tabs.into_iter().map(|mut tab| {
             lit += usize::from(tab.lit);
             tab.lit &= lit <= MAX_LIT;
+            browsed += usize::from(tab.browsed);
+            tab.browsed &= browsed <= 1;
             tab
         });
         Tabs(tabs.collect())

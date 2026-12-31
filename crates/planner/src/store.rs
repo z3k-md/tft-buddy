@@ -846,6 +846,8 @@ impl PlanStore {
             self.keep(|p| p.id != last);
         } else {
             self.open_new(plan)?;
+            // A blank board that was up has left its flag to this one.
+            self.drop_empty();
             self.settle();
             self.tabs.set_browsed(&id, true);
         }

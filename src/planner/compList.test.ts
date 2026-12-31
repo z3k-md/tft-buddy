@@ -6,11 +6,11 @@ import stats from '../../crates/link/tests/fixtures/stats.json';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, settled } from '../testing';
 import { CatalogIndex } from './catalog';
-import { packCompsWith, topComps, useCompList, type ListedComp } from './compList';
+import { boardOf, packCompsWith, topComps, useCompList, type ListedComp } from './compList';
 import { useFinder } from './finder';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { Explored, OverviewPack } from './statsTypes';
-import { unitTerm } from './terms';
+import { itemTerm, unitTerm } from './terms';
 import type { PlanSummary } from './types';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
@@ -142,10 +142,13 @@ describe('useCompList', () => {
 
   test('↓ goes through the saved boards into the ranked, and a new list starts over', async () => {
     const { finder, comps } = setup();
-    expect(comps.move(1)).toMatchObject({ board: { name: 'Reroll' } });
+    finder.tab.value = 'comps';
+    comps.move(1);
+    expect(comps.marked.value).toMatchObject({ board: { name: 'Reroll' } });
+    comps.move(1);
     comps.move(1);
     const first = comps.sections.value[0].comps[0];
-    expect(comps.move(1)).toEqual({ comp: first });
+    expect(comps.marked.value).toEqual({ comp: first });
     comps.mark(null);
     expect(comps.marked.value).toBeNull();
     comps.mark(first.id);
@@ -154,6 +157,31 @@ describe('useCompList', () => {
     await nextTick();
     expect(comps.marked.value).toBeNull();
     comps.move(1);
-    expect(comps.move(-1)).toBeNull();
+    comps.move(-1);
+    expect(comps.marked.value).toBeNull();
   });
+
+  test('the keyboard is on no row while another tab is up', () => {
+    const { finder, comps } = setup();
+    finder.tab.value = 'comps';
+    comps.move(1);
+    finder.tab.value = 'items';
+    expect(comps.marked.value).toBeNull();
+    comps.move(1);
+    finder.tab.value = 'comps';
+    expect(comps.marked.value).toMatchObject({ board: { name: 'Reroll' } });
+  });
+});
+
+test('a comp opens with the emblems searched for that it holds', () => {
+  const [emblem, other] = index.emblems.map((e) => e.item);
+  const comp = {
+    unit_ids: [idOf('Kayle')],
+    items: new Map([[idOf('Kayle'), [emblem.id, other.id]]]),
+  } as Partial<ListedComp> as ListedComp;
+  const { unit_ids } = comp;
+  expect(boardOf(index, comp, [])).toEqual({ unit_ids: [...unit_ids], bonus_traits: [] });
+  expect(boardOf(index, comp, [kayle, itemTerm(index, emblem.id)]).bonus_traits).toEqual([
+    emblem.grants_trait!,
+  ]);
 });

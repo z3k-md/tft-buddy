@@ -266,6 +266,23 @@ fn a_sixth_tab_is_refused_whatever_would_open_it() {
 }
 
 #[test]
+fn a_comp_browsed_takes_the_flag_of_the_blank_board_it_replaces() {
+    let dir = TempDir::new("tabs-browsed-blank");
+    let mut s = open(&dir);
+    let blank = s.state().tabs[0].clone();
+    browse(&mut s, "A", "DA_Jinx19");
+    let st = s.state();
+    assert_eq!(tabs(&st), ["A*"]);
+    assert_eq!((st.tabs[0].color, st.tabs[0].browsed), (blank.color, true));
+
+    let mut s = open(&TempDir::new("tabs-browsed-lit"));
+    comp(&mut s, "Mine", &["DA_Zoe19"]);
+    ok(&mut s, PlanEdit::New { name: None });
+    browse(&mut s, "A", "DA_Jinx19");
+    assert_eq!(tabs(&s.state()), ["Mine*", "A*"]);
+}
+
+#[test]
 fn comps_browsed_share_a_tab_until_one_is_used() {
     let dir = TempDir::new("tabs-browsed");
     let mut s = open(&dir);

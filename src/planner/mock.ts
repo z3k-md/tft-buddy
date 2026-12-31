@@ -12,6 +12,7 @@ import statsPack from '../../crates/link/tests/fixtures/stats.json';
 import statsBuilds from '../../crates/link/tests/fixtures/stats_builds.json';
 import statsFinishes from '../../crates/link/tests/fixtures/stats_finishes.json';
 import { fits, hexKey, occupancy, onBoard } from './board';
+import { MIN_TEAM } from './breakdown';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
 import { closeTab, lightOnly, lightTab, nextTo, setBrowsed, settleTabs } from './mockTabs';
@@ -288,6 +289,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       makeActive(plan);
     } else {
       openNew(plan);
+      dropEmpty();
       tabs = setBrowsed(settleTabs(tabs, plans, activeId), plan.id, true);
     }
   }
@@ -686,7 +688,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     },
     async breakdown(unit_ids, bonus_traits) {
       await wait();
-      return unit_ids.length < 6 ? null : madeUpBreakdown(index, unit_ids, bonus_traits);
+      return new Set(unit_ids).size < MIN_TEAM
+        ? null
+        : madeUpBreakdown(index, unit_ids, bonus_traits);
     },
     async emblemSplit() {
       await wait();

@@ -5,13 +5,23 @@ import { computed, type Ref } from 'vue';
 import { useAnswers } from './answers';
 import type { PlannerBridge } from './bridge';
 import type { PlanView } from './planView';
-import type { OverviewPack } from './statsTypes';
+import type { Breakdown, OverviewPack } from './statsTypes';
+import type { PlanUnit } from './types';
 
-/** Fewest champions Rust has an answer for. */
-const MIN_TEAM = 6;
+/** Fewest different champions Rust has an answer for. */
+export const MIN_TEAM = 6;
+
+/** What each of `units` holds, in their order. A champion's copies can hold different items. */
+export function heldBy(units: readonly PlanUnit[], breakdown: Breakdown | null): string[][] {
+  const left = [...(breakdown?.units ?? [])];
+  return units.map(({ unit_id }) => {
+    const at = left.findIndex((u) => u.unit_id === unit_id);
+    return at < 0 ? [] : left.splice(at, 1)[0].item_ids;
+  });
+}
 
 /** The breakdown of the plan's board; null for one hardly begun, or one hardly anyone plays. The last
- * stays up while the next is worked out. */
+ * stays up while the next is worked out (`busy`). */
 export function useBreakdown(opts: {
   plan: Readonly<Ref<PlanView>>;
   pack: Readonly<Ref<OverviewPack | null>>;

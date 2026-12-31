@@ -81,7 +81,7 @@ describe('usePlanActions', () => {
     const { active, saved } = planner.state.value!;
     const other = saved.find((p) => p.id !== active.id)!;
     void actions.loadPlan(other.id);
-    expect(await actions.loadPlan(active.id)).toBe(true);
+    await actions.loadPlan(active.id);
     expect(planner.state.value!.active.id).toBe(active.id);
   });
 
@@ -125,6 +125,19 @@ describe('usePlanActions', () => {
       ['Added Duo · 1 not in this set', 'info'],
       ['Opened “Duo”, which has the same board', 'info'],
     ]);
+  });
+
+  test('comps browsed share a tab, and one that has a plan opens it', async () => {
+    const { planner, actions } = await setup();
+    await actions.addComp({ name: 'Mine' }, { unit_ids: [JINX, LUX], bonus_traits: [] });
+    const mine = planner.state.value!.active.id;
+    const tabs = planner.state.value!.tabs.length;
+    await actions.browseComp({ name: 'A' }, { unit_ids: [LUX], bonus_traits: [] });
+    await actions.browseComp({ name: 'B' }, { unit_ids: [JINX], bonus_traits: [] });
+    expect(planner.state.value!.active.name).toBe('B');
+    expect(planner.state.value!.tabs).toHaveLength(tabs + 1);
+    await actions.browseComp({ name: 'C' }, { unit_ids: [LUX, JINX], bonus_traits: [] });
+    expect(planner.state.value!.active.id).toBe(mine);
   });
 
   test('a comp with no known champion opens nothing', async () => {

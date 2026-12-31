@@ -90,7 +90,7 @@ From six champions on, the planner says how the board that's up did in ranked ga
 - Over the board are its average and games. They're of games with exactly that board and its emblems. With under 25 of those they're of boards that size with a champion or two changed, marked `≈`.
 - Champions who usually hold items show their best build, and the strip under the board has the components such a board uses, most first.
 - **Final level** says how it and boards close to it placed by the level they ended at. Click one for the board played most there.
-- **Emblems**, the next unit and **Swaps** have what would place better, best first. A click makes the change.
+- **Emblems**, the next unit and **Swaps** have how such boards placed with the change made, best first. A click makes it.
 - Every click is a change to the board, so `Ctrl+Z` takes it back.
 - The lists for Smeech and Sona take its place while they're open.
 

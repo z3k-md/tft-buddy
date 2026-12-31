@@ -1,9 +1,9 @@
 <script setup lang="ts">
   // The strip under the board: the emblems the plan counts, each chip adjusting one copy at a
-  // time, what components such a board uses, then, once a unit is on the board, how many units and active traits the plan has. The
-  // traits open the routes to Smeech, whom enough of them unlock, and Collab the boards to end on
-  // with Sona, whom it unlocks: hers is there once the match's Collab is known, too. With nothing to
-  // show it isn't there.
+  // time, what components such a board uses, then, once a unit is on the board, how many units and
+  // active traits the plan has. The traits open the routes to Smeech, whom enough of them unlock,
+  // and Collab the boards to end on with Sona, whom it unlocks: hers is there once the match's
+  // Collab is known, too. With nothing to show it isn't there.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import EmblemCounter from './EmblemCounter.vue';

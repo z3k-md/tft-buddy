@@ -1,13 +1,12 @@
 <script setup lang="ts">
   // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
-  // right, or Explorer over both. Every change is an edit through
-  // `bridge`, and the screen renders the state Rust sends back. The search box keeps the keyboard
-  // (keys.ts).
+  // right, or Explorer over both. Every change is an edit through `bridge`, and the screen renders
+  // the state Rust sends back. The search box keeps the keyboard (keys.ts).
   import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './BoardArea.vue';
   import { openBoards, tabBeside } from './boardTabs';
   import type { PlannerBridge } from './bridge';
-  import { fromPack, useCompList, type ListedComp } from './compList';
+  import { boardOf, fromPack, useCompList, type ListedComp } from './compList';
   import DragGhost from './DragGhost.vue';
   import { useExplorer } from './explorer';
   import ExplorerBar from './ExplorerBar.vue';
@@ -110,16 +109,13 @@
     void openComp(listed);
   }
 
-  /** Opens a comp as a board to have a look at, with the emblems searched for that it holds. */
+  /** Opens a comp as a board to have a look at. */
   async function openComp(comp: ListedComp) {
     const idx = index.value;
     if (!idx) return;
     tips.close();
     comps.mark(comp.id);
-    const asked = new Set(finder.question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
-    const held = [...comp.items.values()].flat().filter((id) => asked.has(id));
-    const bonus_traits = held.flatMap((id) => idx.item(id)?.grants_trait ?? []);
-    await actions.addComp(comp, { unit_ids: comp.unit_ids, bonus_traits }, true);
+    await actions.browseComp(comp, boardOf(idx, comp, finder.question.value));
   }
 
   /** A champion clicked on the board: its items. */
@@ -156,13 +152,11 @@
     else if (finder.text.value.trim()) down();
   }
   // ↑/↓ go through the matches, then on through the comps.
-  const listed = () => finder.tab.value === 'comps' || finder.tab.value === 'top';
   function down() {
-    if (!comps.marked.value && finder.move(1)) return;
-    if (listed()) comps.move(1);
+    if (comps.marked.value || !finder.move(1)) comps.move(1);
   }
   function up() {
-    if (listed() && comps.marked.value) comps.move(-1);
+    if (comps.marked.value) comps.move(-1);
     else finder.move(-1);
   }
 

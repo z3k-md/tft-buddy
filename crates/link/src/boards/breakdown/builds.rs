@@ -104,7 +104,7 @@ impl Held {
 
 impl Boards {
     /// The best build on each champion of the board, the emblem one wears last; empty for a champion
-    /// that seldom holds items.
+    /// that seldom holds items. Of its copies the first wears it.
     pub(super) fn best_builds(
         &self,
         near: &[Game],
@@ -112,11 +112,14 @@ impl Boards {
         worn: &[Worn],
     ) -> Vec<Vec<ItemNo>> {
         let held = self.held(near, board, worn);
-        let build = |unit: &UnitNo| match worn.iter().find(|w| w.by == *unit) {
-            Some(worn) => [held[unit].build_beside(), vec![worn.emblem]].concat(),
-            None => held[unit].build(),
+        let build = |(at, unit): (usize, &UnitNo)| {
+            let first = !board[..at].contains(unit);
+            match worn.iter().find(|w| first && w.by == *unit) {
+                Some(worn) => [held[unit].build_beside(), vec![worn.emblem]].concat(),
+                None => held[unit].build(),
+            }
         };
-        board.iter().map(build).collect()
+        board.iter().enumerate().map(build).collect()
     }
 
     fn held(&self, near: &[Game], board: &[UnitNo], worn: &[Worn]) -> BTreeMap<UnitNo, Held> {

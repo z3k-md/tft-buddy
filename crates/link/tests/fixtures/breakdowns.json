@@ -89,30 +89,30 @@
     "emblems": [
       {
         "item_id": "Jazz_Emblem",
-        "games": 285,
         "delta": -0.007290094994703572,
+        "games": 285,
         "holder": "B1"
       }
     ],
     "joins": [
       {
         "unit_id": "Flex2",
-        "games": 87,
-        "delta": -0.0875087794997184
+        "delta": -0.0875087794997184,
+        "games": 87
       }
     ],
     "swaps": [
       {
         "out": "Flex3",
         "into": "Flex2",
-        "games": 104,
-        "delta": -0.16302347905313966
+        "delta": -0.16302347905313966,
+        "games": 104
       },
       {
         "out": "Flex1",
         "into": "Flex2",
-        "games": 90,
-        "delta": -0.01395107777477218
+        "delta": -0.01395107777477218,
+        "games": 90
       }
     ],
     "components": [
@@ -220,30 +220,30 @@
     "emblems": [
       {
         "item_id": "Jazz_Emblem",
-        "games": 285,
         "delta": -0.007290094994703572,
+        "games": 285,
         "holder": "B1"
       }
     ],
     "joins": [
       {
         "unit_id": "Flex2",
-        "games": 45,
-        "delta": -0.06525285481239804
+        "delta": -0.06525285481239804,
+        "games": 45
       }
     ],
     "swaps": [
       {
         "out": "Flex3",
         "into": "Flex2",
-        "games": 59,
-        "delta": -0.15559749306866108
+        "delta": -0.15559749306866108,
+        "games": 59
       },
       {
         "out": "Flex1",
         "into": "Flex2",
-        "games": 56,
-        "delta": 0.013549048446762151
+        "delta": 0.013549048446762151,
+        "games": 56
       }
     ],
     "components": [

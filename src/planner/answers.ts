@@ -29,10 +29,11 @@ export function useAnswers<Q, A>(
       let current = true;
       onCleanup(() => (current = false));
       error.value = '';
-      const known = cache.get(id);
+      // An answer can be null, and is kept like any other.
+      const known = cache.has(id);
       busy.value = !known;
       if (known) {
-        result.value = known;
+        result.value = cache.get(id)!;
         return;
       }
       try {

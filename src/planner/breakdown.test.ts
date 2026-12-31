@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { shallowRef } from 'vue';
 import breakdowns from '../../crates/link/tests/fixtures/breakdowns.json';
 import { mountSetup, pending, settled } from '../testing';
-import { useBreakdown } from './breakdown';
+import { heldBy, useBreakdown } from './breakdown';
 import type { PlanView } from './planView';
 import type { Breakdown, OverviewPack } from './statsTypes';
 
@@ -62,4 +62,17 @@ test('a board is asked about from six champions on, and once wherever they stand
   expect(breakdown.value).toBe(first);
   await put(board('abcde'));
   expect(breakdown.value).toBeNull();
+});
+
+test("each of a champion's copies holds its own items", () => {
+  const breakdown = {
+    units: [
+      { unit_id: 'a', item_ids: ['emblem'] },
+      { unit_id: 'a', item_ids: ['sword'] },
+      { unit_id: 'b', item_ids: ['bow'] },
+    ],
+  } as Partial<Breakdown> as Breakdown;
+  const { units } = board('bacaa');
+  expect(heldBy(units, breakdown)).toEqual([['bow'], ['emblem'], [], ['sword'], []]);
+  expect(heldBy(units, null)).toEqual([[], [], [], [], []]);
 });

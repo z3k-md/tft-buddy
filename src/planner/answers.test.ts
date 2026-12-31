@@ -1,4 +1,4 @@
-// `bun test`. The question behind a search and an opened comp.
+// `bun test`. The questions behind a search and the board that's up.
 import { expect, test } from 'bun:test';
 import { ref } from 'vue';
 import { mountSetup, pending, settled } from '../testing';
@@ -6,11 +6,11 @@ import { useAnswers } from './answers';
 
 /** `useAnswers` over questions and boards set by hand; each one asked waits to be answered. */
 function answers() {
-  const asked: ({ question: string } & ReturnType<typeof pending<string>>)[] = [];
+  const asked: ({ question: string } & ReturnType<typeof pending<string | null>>)[] = [];
   const question = ref('a');
   const boards = ref('one');
   const got = mountSetup(() =>
-    useAnswers<string, string>(
+    useAnswers<string, string | null>(
       (q) => {
         asked.push({ question: q, ...pending() });
         return asked.at(-1)!.promise;
@@ -40,6 +40,20 @@ test("an answer from the old boards isn't kept for the new ones", async () => {
   asked[2].resolve('a from two');
   await settled();
   expect(result.value).toBe('a from two');
+});
+
+test('a null answer is kept like any other', async () => {
+  const { asked, question, result, busy } = answers();
+  await settled();
+  asked[0].resolve(null);
+  await settled();
+  question.value = 'b';
+  await settled();
+  asked[1].resolve('b');
+  await settled();
+  question.value = 'a';
+  await settled();
+  expect([asked.length, result.value, busy.value]).toEqual([2, null, false]);
 });
 
 test('a failed question says why, and a retry asks it again', async () => {

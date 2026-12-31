@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Under the board: how it placed by final level, and what would change it (breakdown.ts). A click
-  // on any of it changes the board, which undo takes back: a level puts its usual board up, an emblem
-  // is counted or let go, a champion joins or takes another's place.
+  // on any of it changes the board, which undo takes back: a level puts its usual board up, an
+  // emblem is counted or let go, a champion joins or takes another's place.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import Face from './Face.vue';
@@ -24,6 +24,8 @@
 
   /** As many as fit under the board. */
   const ROWS = 4;
+  /** The most team slots a board can fill; Baron Nashor takes two. */
+  const LARGEST_TEAM = 10;
 
   const grid = computed(() => ({ unit_id: null, all: props.breakdown.levels, stars: [] }));
   const heads = computed(() => {
@@ -67,7 +69,7 @@
           <b :class="tone(e.delta)">{{ fmtDelta(e.delta) }}</b>
         </button>
       </div>
-      <div v-if="breakdown.joins.length">
+      <div v-if="breakdown.joins.length && plan.teamSize < LARGEST_TEAM">
         <SectionHead :title="`${plan.units.length + 1}th unit`" />
         <button
           v-for="u in breakdown.joins.slice(0, ROWS)"
@@ -110,7 +112,7 @@
     overflow: hidden;
     font-variant-numeric: tabular-nums;
   }
-  /* Only an answer that takes a while dims the last one. */
+  /* The last board's, which can't be clicked until this one's is here; only a slow one dims it. */
   .board-stats[aria-busy='true'] {
     opacity: 0.5;
     transition: opacity 0s 0.25s;
