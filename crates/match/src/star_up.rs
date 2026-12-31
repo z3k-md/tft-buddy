@@ -3,11 +3,10 @@
 //! them. Neither read is enough alone: the board counts stars but doesn't know whose they are,
 //! and the shop knows who was bought but not how many copies the player held.
 //!
-//! No mark the player sees uses it. The game-state reader names units by it (`buddy_gamestate`'s
-//! `units`), and dev builds log what it says beside the champions the player ticks off by hand
-//! (`src-tauri/src/dev/star_log.rs`), to learn whether it could ever be trusted to tick them off
-//! itself. So it says nothing unless sure: a change with two champions bought in
-//! it, a unit sold or a gap in the reads is [`StarUp::Unclear`].
+//! No mark the player sees uses it: the screen reader names units by it, and dev builds log it beside
+//! the champions the player ticks off by hand, to learn whether it could ever be trusted to. So it
+//! is sure only when nothing else explains the change: two champions bought in it, a unit sold or a
+//! gap in the reads is [`StarUp::Unclear`].
 //!
 //! The arithmetic: three copies make the next star. Buying `k` copies of one champion that make
 //! its 2★ takes `3 - k` 1★ units off the board and bench and adds one 2★. When that 2★ is the
@@ -15,7 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::shop::{MIN_CONFIDENCE, SHOP_SLOTS, ShopFrame, SlotKind};
+use crate::state::{SHOP_SLOTS, ShopSlot};
 
 /// How long before a slot reads empty its champion may last have been read, for the emptying to
 /// be a buy: the shop is read many times a second, so a longer gap hid something.
@@ -112,41 +111,41 @@ impl StarWatch {
         StarWatch::default()
     }
 
-    /// Takes a shop read, and returns the cards bought since the last one.
-    pub fn shop(&mut self, frame: &ShopFrame) -> Vec<Buy> {
-        if !frame.visible {
-            return Vec::new();
-        }
-        if frame.slots.iter().all(|s| s.changed) {
+    /// Takes the open shop as seen at `t_ms`, and returns the cards bought since the last time.
+    /// `changed`: the slots that don't look as they did just before.
+    pub fn shop(
+        &mut self,
+        slots: &[ShopSlot; SHOP_SLOTS],
+        changed: [bool; SHOP_SLOTS],
+        t_ms: u64,
+    ) -> Vec<Buy> {
+        if changed == [true; SHOP_SLOTS] {
             // A reroll: nothing left of the last shop was bought.
             self.cards = Default::default();
         }
-        let card_for = if self.same_shop(frame) {
+        let card_for = if self.same_shop(slots) {
             SAME_SHOP_MS
         } else {
             CARD_FOR_MS
         };
         let mut bought = Vec::new();
-        for (card, slot) in self.cards.iter_mut().zip(&frame.slots) {
-            if slot.confidence < MIN_CONFIDENCE {
-                continue;
-            }
-            match slot.kind {
-                SlotKind::Resolved | SlotKind::Ambiguous => {
-                    *card = Some((slot.candidate_ids.clone(), frame.t_ms));
+        for ((card, slot), changed) in self.cards.iter_mut().zip(slots).zip(changed) {
+            match slot {
+                ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => {
+                    *card = Some((unit_ids.clone(), t_ms));
                 }
-                SlotKind::Empty if !slot.changed => {
-                    if let Some((unit_ids, at)) = card.take()
-                        && frame.t_ms.saturating_sub(at) <= card_for
+                ShopSlot::Empty if !changed => {
+                    if let Some((unit_ids, seen_ms)) = card.take()
+                        && t_ms.saturating_sub(seen_ms) <= card_for
                     {
                         bought.push(Buy {
                             unit_ids,
-                            seen_ms: at,
-                            t_ms: frame.t_ms,
+                            seen_ms,
+                            t_ms,
                         });
                     }
                 }
-                SlotKind::Empty | SlotKind::Unknown => {}
+                ShopSlot::Empty | ShopSlot::Card { .. } => {}
             }
         }
         self.buys.extend(bought.iter().cloned());
@@ -155,14 +154,19 @@ impl StarWatch {
 
     /// Whether the cards in sight are the ones last read there: at least two of them, and none
     /// another.
-    fn same_shop(&self, frame: &ShopFrame) -> bool {
-        let slots = self.cards.iter().zip(&frame.slots);
-        let mut seen = slots.filter(|(_, s)| s.named()).map(|(card, slot)| {
-            card.as_ref()
-                .is_some_and(|(ids, _)| *ids == slot.candidate_ids)
-        });
-        let count = seen.clone().count();
-        count >= 2 && seen.all(|same| same)
+    fn same_shop(&self, slots: &[ShopSlot; SHOP_SLOTS]) -> bool {
+        let named = self
+            .cards
+            .iter()
+            .zip(slots)
+            .filter_map(|(card, slot)| match slot {
+                ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => {
+                    Some(card.as_ref().is_some_and(|(ids, _)| ids == unit_ids))
+                }
+                _ => None,
+            });
+        let same: Vec<bool> = named.collect();
+        same.len() >= 2 && same.iter().all(|&same| same)
     }
 
     /// Takes a planning board read at `t_ms` with every star on it read. Returns what the buys
@@ -249,7 +253,6 @@ fn starred(bought: &[Buy], before: Stars, after: Stars) -> Option<(String, u8)> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shop::{NormRect, ShopSlot};
 
     const JINX: &str = "DA_Jinx19";
     const LUX: &str = "DA_Lux19";
@@ -258,34 +261,22 @@ mod tests {
         Stars { one, two, three }
     }
 
+    const STILL: [bool; SHOP_SLOTS] = [false; SHOP_SLOTS];
+
     /// A shop of these champions; "" is an empty slot, "?" an unread card.
-    fn shop(t_ms: u64, cards: [&str; SHOP_SLOTS]) -> ShopFrame {
-        ShopFrame {
-            epoch: 1,
-            seq: 0,
-            t_ms,
-            visible: true,
-            slots: cards.map(|c| ShopSlot {
-                kind: match c {
-                    "" => SlotKind::Empty,
-                    "?" => SlotKind::Unknown,
-                    _ => SlotKind::Resolved,
-                },
-                candidate_ids: match c {
-                    "" | "?" => vec![],
-                    id => vec![id.into()],
-                },
-                confidence: if c == "?" { 0.0 } else { 1.0 },
-                changed: false,
-                rect: NormRect {
-                    x: 0.0,
-                    y: 0.0,
-                    w: 0.1,
-                    h: 0.1,
-                },
-                traits: None,
-                confirmed: false,
-            }),
+    fn shop(cards: [&str; SHOP_SLOTS]) -> [ShopSlot; SHOP_SLOTS] {
+        cards.map(|c| match c {
+            "" => ShopSlot::Empty,
+            "?" => ShopSlot::Card { unit_ids: vec![] },
+            id => ShopSlot::Card {
+                unit_ids: vec![id.into()],
+            },
+        })
+    }
+
+    impl StarWatch {
+        fn still(&mut self, t_ms: u64, cards: [&str; SHOP_SLOTS]) -> Vec<Buy> {
+            self.shop(&shop(cards), STILL, t_ms)
         }
     }
 
@@ -305,7 +296,7 @@ mod tests {
     fn started(s: Stars) -> StarWatch {
         let mut w = StarWatch::new();
         assert_eq!(boards(&mut w, s, 0, 1000), None);
-        assert!(w.shop(&shop(1000, FULL)).is_empty());
+        assert!(w.still(1000, FULL).is_empty());
         w
     }
 
@@ -323,14 +314,11 @@ mod tests {
     #[test]
     fn the_third_copy_stars_its_champion_up() {
         let mut w = started(stars(6, 2, 0));
-        let bought = w.shop(&shop(1100, ["", LUX, JINX, "DA_Ashe19", "?"]));
+        let bought = w.still(1100, ["", LUX, JINX, "DA_Ashe19", "?"]);
         assert_eq!(bought.len(), 1);
         assert_eq!(bought[0].unit_ids, [JINX]);
         // The slot stays empty: bought once.
-        assert!(
-            w.shop(&shop(1150, ["", LUX, JINX, "DA_Ashe19", "?"]))
-                .is_empty()
-        );
+        assert!(w.still(1150, ["", LUX, JINX, "DA_Ashe19", "?"]).is_empty());
         // The copy lands, then the three merge.
         assert_eq!(boards(&mut w, stars(7, 2, 0), 1200, 1300), None);
         let said = boards(&mut w, stars(4, 3, 0), 1400, 3000);
@@ -341,12 +329,12 @@ mod tests {
     fn two_copies_and_a_third_star_make_sense_too() {
         // One Jinx held and two bought.
         let mut w = started(stars(6, 2, 0));
-        w.shop(&shop(1100, ["", LUX, "", "DA_Ashe19", "?"]));
+        w.still(1100, ["", LUX, "", "DA_Ashe19", "?"]);
         let said = boards(&mut w, stars(5, 3, 0), 1200, 3000);
         assert_eq!(sure(said), Some((JINX.into(), 2)));
         // The ninth copy: its 2★ merges with the two before it.
         let mut w = started(stars(6, 3, 0));
-        w.shop(&shop(1100, ["", LUX, JINX, "DA_Ashe19", "?"]));
+        w.still(1100, ["", LUX, JINX, "DA_Ashe19", "?"]);
         let said = boards(&mut w, stars(4, 1, 1), 1200, 3000);
         assert_eq!(sure(said), Some((JINX.into(), 3)));
     }
@@ -354,13 +342,13 @@ mod tests {
     #[test]
     fn a_plain_buy_or_none_says_nothing() {
         let mut w = started(stars(6, 2, 0));
-        w.shop(&shop(1100, ["", LUX, JINX, "DA_Ashe19", "?"]));
+        w.still(1100, ["", LUX, JINX, "DA_Ashe19", "?"]);
         assert_eq!(boards(&mut w, stars(7, 2, 0), 1200, 3000), None);
         // A 2★ from an orb, with nothing bought.
         assert_eq!(boards(&mut w, stars(7, 3, 0), 3100, 5000), None);
         // Read as bought but never landed: given up on, not blamed for the next star-up.
-        w.shop(&shop(5000, FULL));
-        w.shop(&shop(5100, ["", LUX, JINX, "DA_Ashe19", "?"]));
+        w.still(5000, FULL);
+        w.still(5100, ["", LUX, JINX, "DA_Ashe19", "?"]);
         assert_eq!(boards(&mut w, stars(7, 3, 0), 5200, 7000), None);
         assert_eq!(boards(&mut w, stars(5, 4, 0), 7100, 9000), None);
     }
@@ -369,23 +357,24 @@ mod tests {
     fn doubt_is_unclear() {
         // Two champions bought at once.
         let mut w = started(stars(6, 2, 0));
-        w.shop(&shop(1100, ["", "", JINX, "DA_Ashe19", "?"]));
+        w.still(1100, ["", "", JINX, "DA_Ashe19", "?"]);
         assert!(unclear(boards(&mut w, stars(5, 3, 0), 1200, 3000)));
         // Lux bought while an orb gave the third copy of someone else.
         let mut w = started(stars(6, 2, 0));
-        w.shop(&shop(1100, [JINX, "", JINX, "DA_Ashe19", "?"]));
+        w.still(1100, [JINX, "", JINX, "DA_Ashe19", "?"]);
         assert!(unclear(boards(&mut w, stars(5, 3, 0), 1200, 3000)));
         // A fight between the two boards.
         let mut w = started(stars(6, 2, 0));
-        w.shop(&shop(1100, ["", LUX, JINX, "DA_Ashe19", "?"]));
+        w.still(1100, ["", LUX, JINX, "DA_Ashe19", "?"]);
         assert!(unclear(boards(&mut w, stars(4, 3, 0), 40_000, 42_000)));
         // An Akali card: which of the two isn't known.
         let mut w = started(stars(6, 2, 0));
-        let mut akali = shop(1050, FULL);
-        akali.slots[0].kind = SlotKind::Ambiguous;
-        akali.slots[0].candidate_ids = vec!["DA_AkaliKDA19".into(), "DA_Akali_TrueDamage19".into()];
-        w.shop(&akali);
-        w.shop(&shop(1100, ["", LUX, JINX, "DA_Ashe19", "?"]));
+        let mut akali = shop(FULL);
+        akali[0] = ShopSlot::Card {
+            unit_ids: vec!["DA_AkaliKDA19".into(), "DA_Akali_TrueDamage19".into()],
+        };
+        w.shop(&akali, STILL, 1050);
+        w.still(1100, ["", LUX, JINX, "DA_Ashe19", "?"]);
         assert!(unclear(boards(&mut w, stars(4, 3, 0), 1200, 3000)));
     }
 
@@ -395,22 +384,16 @@ mod tests {
         // Not read for a while, in a shop that has turned over: the card there was another.
         let mut w = started(stars(6, 2, 0));
         let turned = ["", LUX, "DA_Ashe19", "DA_Ashe19", "?"];
-        assert!(w.shop(&shop(1001 + CARD_FOR_MS, turned)).is_empty());
+        assert!(w.still(1001 + CARD_FOR_MS, turned).is_empty());
         // The same shop still: it was the card there.
         let mut w = started(stars(6, 2, 0));
-        assert_eq!(w.shop(&shop(1001 + CARD_FOR_MS, emptied)).len(), 1);
+        assert_eq!(w.still(1001 + CARD_FOR_MS, emptied).len(), 1);
         let mut w = started(stars(6, 2, 0));
-        assert!(w.shop(&shop(1001 + SAME_SHOP_MS, emptied)).is_empty());
+        assert!(w.still(1001 + SAME_SHOP_MS, emptied).is_empty());
         // A reroll whose first card reads empty.
         let mut w = started(stars(6, 2, 0));
-        let mut rerolled = shop(1100, emptied);
-        rerolled.slots.iter_mut().for_each(|s| s.changed = true);
-        assert!(w.shop(&rerolled).is_empty());
-        assert!(w.shop(&shop(1150, emptied)).is_empty());
-        // A hidden shop says nothing.
-        let mut w = started(stars(6, 2, 0));
-        let mut hidden = shop(1100, emptied);
-        hidden.visible = false;
-        assert!(w.shop(&hidden).is_empty());
+        let rerolled = w.shop(&shop(emptied), [true; SHOP_SLOTS], 1100);
+        assert!(rerolled.is_empty());
+        assert!(w.still(1150, emptied).is_empty());
     }
 }

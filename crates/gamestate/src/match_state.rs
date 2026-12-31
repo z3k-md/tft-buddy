@@ -2,10 +2,7 @@
 //! how it was read. What stays behind is the reader's own business: sight, doubts, raw text, pixels,
 //! lanes and scenes.
 
-use buddy_match::{
-    Augment, CollabSign, Latest, MatchState, Player, ShopSlot, Spot, TraitCount, Unit,
-};
-use buddy_planner::SlotKind;
+use buddy_match::{Augment, CollabSign, Latest, MatchState, Player, Spot, TraitCount, Unit};
 
 use crate::known::Known;
 use crate::set;
@@ -23,7 +20,7 @@ impl GameState {
             xp: latest(&self.xp, |xp| *xp),
             gold: latest(&self.gold, |g| *g),
             streak: latest(&self.streak, |s| *s),
-            shop: latest(&self.shop, |slots| slots.iter().map(shop_slot).collect()),
+            shop: latest(&self.shop, |slots| slots.iter().map(units::card).collect()),
             units: latest(&self.board, |board| {
                 let instruments = self.instruments.placed().into_iter().map(instrument);
                 board.units.iter().map(unit).chain(instruments).collect()
@@ -45,16 +42,6 @@ fn latest<T, U>(known: &Known<T>, of: impl FnOnce(&T) -> U) -> Option<Latest<U>>
         value,
         as_of_ms: known.confirmed_ms,
     })
-}
-
-fn shop_slot(slot: &state::ShopSlot) -> ShopSlot {
-    let card = units::card(slot);
-    match card.kind {
-        SlotKind::Empty => ShopSlot::Empty,
-        _ => ShopSlot::Card {
-            unit_ids: card.candidate_ids,
-        },
-    }
 }
 
 fn unit(unit: &state::BoardUnit) -> Unit {
@@ -119,7 +106,7 @@ fn player(place: u8, player: &state::Player) -> Player {
 
 #[cfg(test)]
 mod tests {
-    use buddy_match::{Checker, Stage};
+    use buddy_match::{Checker, ShopSlot, Stage};
 
     use super::*;
     use crate::layout::Px;

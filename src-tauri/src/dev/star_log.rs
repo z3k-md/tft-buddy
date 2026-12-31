@@ -1,7 +1,7 @@
 //! Dev builds: a log of what the readers would have ticked off by themselves, beside what the
 //! player ticked off by hand, in [`FILE`] beside the other things dev builds collect. It changes nothing on screen.
 //!
-//! `buddy_planner::star_up` works out which champion a buy starred up from the shop read and the
+//! A [`StarWatch`] works out which champion a buy starred up from the shop read and the
 //! live match's units. This writes a line of JSON for each thing it takes to judge that:
 //! a match starting, a card bought, a star-up called sure or unclear, and a tick box ticked or
 //! unticked. `bun scripts/star-log.ts` sums it up. Champions and counts only, and it never leaves
@@ -10,8 +10,8 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use buddy_match::{Latest, MatchState, Unit};
-use buddy_planner::{Buy, ShopFrame, StarUp, StarWatch, Stars, Wanted};
+use buddy_match::{Buy, Latest, MatchState, ShopSlot, StarUp, StarWatch, Stars, Unit};
+use buddy_planner::{ShopFrame, SlotKind, Wanted};
 use serde::Serialize;
 
 pub const FILE: &str = "star-log.jsonl";
@@ -72,7 +72,17 @@ impl StarLog {
     }
 
     pub fn shop(&mut self, frame: &ShopFrame) {
-        for Buy { unit_ids, t_ms, .. } in self.watch.shop(frame) {
+        if !frame.visible {
+            return;
+        }
+        let slots = frame.slots.each_ref().map(|slot| match slot.kind {
+            SlotKind::Empty => ShopSlot::Empty,
+            _ => ShopSlot::Card {
+                unit_ids: slot.candidate_ids.clone(),
+            },
+        });
+        let changed = frame.slots.each_ref().map(|slot| slot.changed);
+        for Buy { unit_ids, t_ms, .. } in self.watch.shop(&slots, changed, frame.t_ms) {
             self.write(
                 t_ms,
                 Event::Buy {
@@ -168,6 +178,44 @@ mod tests {
         // Held through a fight: known, but not a sighting.
         assert_eq!(counted(&units(&all), 6), None);
         assert_eq!(counted(&units(&[Some(1), None]), 5), None);
+    }
+
+    #[test]
+    fn a_card_gone_from_a_hidden_shop_is_no_buy() {
+        let card = |kind, ids: &[&str]| buddy_planner::ShopSlot {
+            kind,
+            candidate_ids: ids.iter().map(|id| id.to_string()).collect(),
+            confidence: 1.0,
+            changed: false,
+            rect: buddy_planner::NormRect {
+                x: 0.0,
+                y: 0.0,
+                w: 0.1,
+                h: 0.1,
+            },
+            traits: None,
+            confirmed: true,
+        };
+        let shop = |t_ms, visible, slot: &buddy_planner::ShopSlot| ShopFrame {
+            epoch: 1,
+            seq: t_ms,
+            t_ms,
+            visible,
+            slots: std::array::from_fn(|_| slot.clone()),
+        };
+        let (jinx, empty) = (
+            card(SlotKind::Resolved, &["DA_Jinx19"]),
+            card(SlotKind::Empty, &[]),
+        );
+        let path = std::env::temp_dir().join(format!("buddy-star-shop-{}", std::process::id()));
+        let mut log = StarLog::new(path.clone(), 1);
+        log.shop(&shop(100, true, &jinx));
+        log.shop(&shop(150, false, &empty));
+        let lines = || std::fs::read_to_string(&path).unwrap().lines().count();
+        assert_eq!(lines(), 1, "only the match starting");
+        log.shop(&shop(200, true, &empty));
+        assert_eq!(lines(), 6, "and each of the five cards");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::state::{CollabSign, Latest, MatchState, ShopSlot, Spot};
+use crate::state::{CollabSign, Latest, MatchState, SHOP_SLOTS, ShopSlot, Spot};
 
 /// Holds a source to the interface: give it each state in turn, and it says what's wrong with it.
 /// For tests and replays; a source passes when nothing ever is.
@@ -54,7 +54,9 @@ impl Checker {
             });
         }
         if let Some(shop) = value(&state.shop) {
-            must(shop.len() == 5, &|| format!("{} shop slots", shop.len()));
+            must(shop.len() == SHOP_SLOTS, &|| {
+                format!("{} shop slots", shop.len())
+            });
             for slot in shop {
                 let ShopSlot::Card { unit_ids } = slot else {
                     continue;

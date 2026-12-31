@@ -5,6 +5,9 @@
 //! nothing of the source behind it, so another source (an official API, say) is one more
 //! `MatchSource` and changes no feature.
 //!
+//! [`StarWatch`] works out from the shop and the star counts which champion a buy starred up: the
+//! same for a source, which names units by it, and for a feature.
+//!
 //! What a source has to get right is in [`MatchSource`]'s and [`MatchState`]'s docs, and
 //! [`Checker`] holds any source to it.
 //!
@@ -12,12 +15,14 @@
 //! them. Portable, and knows nothing of pixels or windows.
 
 mod check;
+mod star_up;
 mod state;
 
 pub use check::Checker;
+pub use star_up::{Buy, StarUp, StarWatch, Stars};
 pub use state::{
-    Augment, CollabSign, Latest, MatchState, Place, Player, ShopSlot, Spot, Stage, TraitCount,
-    Unit, Xp,
+    Augment, CollabSign, Latest, MatchState, Place, Player, SHOP_SLOTS, ShopSlot, Spot, Stage,
+    TraitCount, Unit, Xp,
 };
 
 /// What a source sees of the game now.

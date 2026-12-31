@@ -9,8 +9,6 @@
 //!   marks drawn over it, and [`ShopMatcher`];
 //! - [`shop_names`]: the units a shop card's name stands for;
 //! - [`this_match`]: what's known of the match being played, and when the next one starts;
-//! - [`star_up`]: which card was bought and which champion that starred up, for the game-state
-//!   reader's units and dev builds' star log only;
 //! - [`strip`]: the plan strip, which of the lit plans' champions the player has;
 //! - [`team_code`]: the game's Team Planner codes, in and out;
 //! - [`api`]: the Tauri commands and events, and the events' names.
@@ -37,7 +35,6 @@ pub mod plan;
 pub mod shop;
 pub mod shop_names;
 pub mod snapshot;
-pub mod star_up;
 pub mod store;
 pub mod strip;
 pub mod tabs;
@@ -66,7 +63,6 @@ pub use snapshot::{
     BoardNow, BoardSeen, Copied, FieldedUnit, HeldChampion, LastBoard, Listed, SnapshotOutcome,
     ToCopy, emblems,
 };
-pub use star_up::{Buy, StarUp, StarWatch, Stars};
 pub use store::{PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH};
 pub use strip::{HeldUnit, Holding, PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};

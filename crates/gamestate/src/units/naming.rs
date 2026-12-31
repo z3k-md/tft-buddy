@@ -2,7 +2,8 @@
 
 use std::sync::LazyLock;
 
-use buddy_planner::{Buy, NormRect, ShopNames, ShopSlot as Card, StarUp, is_dummy};
+use buddy_match::{Buy, ShopSlot as Card, StarUp};
+use buddy_planner::{ShopNames, is_dummy};
 
 use super::{ALIKE, Beside, Due, Held, LANDS_MS, MAX_GAP_MS, Units, has_one_more, shown};
 use crate::lineup::{self, Lineup, Member};
@@ -300,23 +301,12 @@ impl Units {
     }
 }
 
-/// A shop slot as the planner's shop frame has it: whether a card is there, and whose.
+/// A shop slot as the match has it: whether a card is there, and whose.
 pub(crate) fn card(slot: &ShopSlot) -> Card {
-    let name = slot.name.as_deref().unwrap_or_default();
-    let card_there = slot.name.is_some() || slot.unread;
-    let (kind, candidate_ids, confidence) = NAMES.classify(name, card_there);
-    Card {
-        kind,
-        candidate_ids,
-        confidence,
-        changed: slot.changed,
-        rect: NormRect {
-            x: 0.0,
-            y: 0.0,
-            w: 0.0,
-            h: 0.0,
-        },
-        traits: None,
-        confirmed: false,
+    if slot.name.is_none() && !slot.unread {
+        return Card::Empty;
     }
+    let name = slot.name.as_deref().unwrap_or_default();
+    let (_, unit_ids, _) = NAMES.classify(name, true);
+    Card::Card { unit_ids }
 }

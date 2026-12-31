@@ -8,7 +8,7 @@
 //! Three things name a unit, and none is taken on trust ([`naming`]):
 //!
 //! - **the shop**: a card that leaves it is a buy, and the unit that lands is that champion;
-//!   what a buy stars up is too. The planner's [`StarWatch`] works both out.
+//!   what a buy stars up is too. A [`StarWatch`] works both out.
 //! - **the unit's picture** ([`crate::sight`]), for the units nobody saw bought (a carousel's, an
 //!   orb's, a match joined halfway) and to check the rest. One look can be wrong, so all of a
 //!   unit's looks are weighed together ([`Seen`]): one names it only when it's very sure.
@@ -25,7 +25,8 @@ mod places;
 
 use std::time::Duration;
 
-use buddy_planner::{Buy, SHOP_SLOTS, ShopFrame, StarWatch, TOWER, is_dummy};
+use buddy_match::{Buy, SHOP_SLOTS, StarWatch};
+use buddy_planner::{TOWER, is_dummy};
 
 use crate::layout::Px;
 use crate::sight::{ENOUGH, Look, Says, Sight, Sign};
@@ -295,13 +296,8 @@ impl Units {
         let Ok(slots) = <&[ShopSlot; SHOP_SLOTS]>::try_from(slots) else {
             return;
         };
-        let bought = self.watch.shop(&ShopFrame {
-            epoch: 0,
-            seq: 0,
-            t_ms,
-            visible: true,
-            slots: slots.each_ref().map(card),
-        });
+        let changed = slots.each_ref().map(|slot| slot.changed);
+        let bought = self.watch.shop(&slots.each_ref().map(card), changed, t_ms);
         let due = |buy| Due {
             buy,
             board_ms: None,

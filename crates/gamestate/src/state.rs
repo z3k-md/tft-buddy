@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 // What every source of match state has in common with this one.
+use buddy_match::Stars;
 pub use buddy_match::{Place, Spot, Stage, Xp};
-use buddy_planner::Stars;
 use serde::{Deserialize, Serialize};
 
 use crate::augments::{self, Pack, Tier};

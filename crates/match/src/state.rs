@@ -74,6 +74,9 @@ pub struct Xp {
     pub needed: u32,
 }
 
+/// Slots in the shop.
+pub const SHOP_SLOTS: usize = 5;
+
 /// One slot of the shop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShopSlot {
