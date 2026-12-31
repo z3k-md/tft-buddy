@@ -6,9 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[lints]
-workspace = true
-
 [dependencies]
 buddy-perf = { path = "../perf" }
 crossbeam-channel.workspace = true

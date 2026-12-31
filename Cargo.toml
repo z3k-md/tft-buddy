@@ -31,9 +31,6 @@ ureq = { version = "3", default-features = false }
 # Must follow the version Tauri uses, or a second copy of the bindings builds.
 windows = "0.62.2"
 
-[workspace.lints.clippy]
-all = { level = "warn", priority = -1 }
-
 # Line numbers in backtraces, without the rest of the debug info: about a second off each rebuild.
 # Set it to true to look at variables in a debugger.
 [profile.dev]
