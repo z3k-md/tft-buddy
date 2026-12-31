@@ -1,7 +1,7 @@
 //! Updates from the repo's releases, by way of TFT Buddy's site, with nothing for the player to do.
 //! Every quarter of an hour the app asks for a newer version and downloads it (the plugin checks
-//! its signature). It installs as soon as the player isn't in a game (`playing.rs`): a card counts
-//! down (`update_toast.rs`), then the installer runs unseen, replaces the app and starts it again in
+//! its signature). It installs as soon as the player isn't in a game (`playing`): a card counts
+//! down ([`update_toast`]), then the installer runs unseen, replaces the app and starts it again in
 //! the tray. A planner that was open opens again. From Settings the player can also check at once,
 //! and install at once, in a game too.
 //!
@@ -9,7 +9,7 @@
 //! loop. So each attempt is written down first ([`Attempt`]), and one version is tried only every
 //! [`RETRY_AFTER`].
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -20,15 +20,13 @@ use tauri::async_runtime::{Sender, block_on, channel};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::DEV;
 use crate::planner::Planner;
 use crate::status::{Shared, now_ms};
 use crate::threads;
 use crate::windows::panel::{self, Surface};
 use crate::windows::update_toast;
 
-/// Dev builds never update: they'd replace themselves with a release. When asked to check, they
-/// rehearse an update to their own version, which goes the same way and installs nothing.
-const ENABLED: bool = !crate::DEV;
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const CHECK_EVERY: Duration = Duration::from_secs(15 * 60);
 /// After a failed check: Windows starts the app before the network is up.
@@ -109,14 +107,112 @@ pub async fn update_install(updates: State<'_, Updates>) -> Result<(), String> {
 pub fn start(app: AppHandle, shared: Arc<Shared>, cache_dir: &Path) {
     let (asks, asked) = mpsc::channel();
     app.manage(Updates(asks));
-    let attempts = cache_dir.join(ATTEMPT_FILE);
+    let updater = Updater {
+        app,
+        shared,
+        attempts: cache_dir.join(ATTEMPT_FILE),
+        ready: None,
+        next_check: Instant::now() + FIRST_CHECK,
+    };
     threads::spawn("buddy-updates", "the update checks", move || {
-        run(&app, &shared, &attempts, &asked)
+        updater.run(&asked)
     });
 }
 
-fn last_attempt(attempts: &Path) -> Option<Attempt> {
-    buddy_link::files::read_json(attempts, "the last update attempt")
+/// What the updates' thread keeps.
+struct Updater {
+    app: AppHandle,
+    shared: Arc<Shared>,
+    /// Where the last [`Attempt`] is written down.
+    attempts: PathBuf,
+    ready: Option<Downloaded>,
+    next_check: Instant,
+}
+
+impl Updater {
+    fn run(mut self, asked: &Receiver<Ask>) {
+        if !DEV && let Some(on) = to_reopen(self.last_attempt().as_ref(), now_ms()) {
+            reopen_panel(&self.app, &self.shared, on);
+        }
+        loop {
+            let ask = match asked.recv_timeout(TICK) {
+                Ok(ask) => Some(ask),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            };
+            if let Some(Ask::Check(reply)) = &ask {
+                let _ = reply.blocking_send(self.check());
+            } else if !DEV && Instant::now() >= self.next_check {
+                let _ = self.check();
+            }
+            // The player's word goes over a game and over a failed try.
+            if let Some(Ask::Install(reply)) = ask {
+                if let Some(installed) = self.install() {
+                    let _ = reply.blocking_send(installed);
+                }
+            } else if self.may_install() {
+                self.install();
+            }
+        }
+    }
+
+    /// Looks for a newer version and downloads it. The version that is ready to install.
+    fn check(&mut self) -> Result<Option<String>, String> {
+        let have = self.ready.as_ref().map(|d| d.version.as_str());
+        let found = look(&self.app, have);
+        let wait = if found.is_ok() {
+            CHECK_EVERY
+        } else {
+            CHECK_AGAIN
+        };
+        self.next_check = Instant::now() + wait;
+        let found = found.map_err(|e| {
+            log::warn!("update check: {e}");
+            "Couldn’t check for updates."
+        })?;
+        if let Some(downloaded) = found {
+            log::info!("update {} is downloaded", downloaded.version);
+            self.shared.set_update(Some(downloaded.version.clone()));
+            self.ready = Some(downloaded);
+        }
+        Ok(self.ready.as_ref().map(|d| d.version.clone()))
+    }
+
+    /// Whether an update is ready and may install by itself: it counts down to that first, unless the
+    /// player may be in a game or one starts meanwhile.
+    fn may_install(&self) -> bool {
+        let Some(Downloaded { version, installer }) = &self.ready else {
+            return false;
+        };
+        let rehearsal = installer.is_none();
+        if !rehearsal && !may_try(version, self.last_attempt().as_ref(), now_ms()) {
+            return false;
+        }
+        let in_game = || {
+            let planner = self.app.try_state::<Arc<Planner>>();
+            self.shared
+                .may_be_in_game(planner.is_some_and(|p| p.match_on()))
+        };
+        !in_game() && update_toast::count_down(&self.app, &self.shared, version, in_game)
+    }
+
+    /// Installs the update that is ready, if one is. The app is still running after it only if that
+    /// failed, or in a rehearsal.
+    fn install(&mut self) -> Option<Result<(), String>> {
+        let downloaded = self.ready.take()?;
+        let installed = install_now(&self.app, &self.attempts, &downloaded);
+        update_toast::hide(&self.app);
+        self.shared.set_update(None);
+        Some(installed.map_err(|e| {
+            let version = &downloaded.version;
+            log::error!("update {version} dropped until the next check: {e}");
+            "Couldn’t install it.".into()
+        }))
+    }
+
+    fn last_attempt(&self) -> Option<Attempt> {
+        buddy_link::read_json(&self.attempts, "the last update attempt")
+    }
 }
 
 /// Opens the planner again after an update.
@@ -131,78 +227,6 @@ fn reopen_panel(app: &AppHandle, shared: &Shared, on: Surface) {
     }
     let opening = app.clone();
     let _ = app.run_on_main_thread(move || panel::open(&opening));
-}
-
-/// Counts down to installing `version`, unless the player may be in a game or one starts
-/// meanwhile. Returns whether it got to the end.
-fn counted_down(app: &AppHandle, shared: &Shared, version: &str) -> bool {
-    let in_game = || {
-        let planner = app.try_state::<Arc<Planner>>();
-        shared.may_be_in_game(planner.is_some_and(|p| p.match_on()))
-    };
-    !in_game() && update_toast::count_down(app, shared, version, in_game)
-}
-
-fn run(app: &AppHandle, shared: &Shared, attempts: &Path, asked: &Receiver<Ask>) {
-    if ENABLED && let Some(on) = to_reopen(last_attempt(attempts).as_ref(), now_ms()) {
-        reopen_panel(app, shared, on);
-    }
-    let mut ready: Option<Downloaded> = None;
-    let mut next_check = Instant::now() + FIRST_CHECK;
-    loop {
-        let (check, install) = match asked.recv_timeout(TICK) {
-            Ok(Ask::Check(reply)) => (Some(reply), None),
-            Ok(Ask::Install(reply)) => (None, Some(reply)),
-            Err(RecvTimeoutError::Timeout) => (None, None),
-            Err(RecvTimeoutError::Disconnected) => return,
-        };
-        if check.is_some() || (ENABLED && Instant::now() >= next_check) {
-            let found = look(app, ready.as_ref().map(|d| d.version.as_str()));
-            let wait = if found.is_ok() {
-                CHECK_EVERY
-            } else {
-                CHECK_AGAIN
-            };
-            next_check = Instant::now() + wait;
-            let failed = found.is_err();
-            match found {
-                Ok(Some(downloaded)) => {
-                    log::info!("update {} is downloaded", downloaded.version);
-                    shared.set_update(Some(downloaded.version.clone()));
-                    ready = Some(downloaded);
-                }
-                Ok(None) => {}
-                Err(e) => log::warn!("update check: {e}"),
-            }
-            if let Some(reply) = check {
-                let _ = reply.blocking_send(if failed {
-                    Err("Couldn’t check for updates.".into())
-                } else {
-                    Ok(ready.as_ref().map(|d| d.version.clone()))
-                });
-            }
-        }
-        let Some(downloaded) = &ready else { continue };
-        let version = &downloaded.version;
-        // The player's word goes over a game and over a failed try.
-        if install.is_none() {
-            let rehearsal = downloaded.installer.is_none();
-            let may_try = || may_try(version, last_attempt(attempts).as_ref(), now_ms());
-            if !(rehearsal || may_try()) || !counted_down(app, shared, version) {
-                continue;
-            }
-        }
-        let installed = install_now(app, attempts, downloaded);
-        update_toast::hide(app);
-        if let Err(e) = &installed {
-            log::error!("update {version} dropped until the next check: {e}");
-        }
-        ready = None;
-        shared.set_update(None);
-        if let Some(reply) = install {
-            let _ = reply.blocking_send(installed.map_err(|_| "Couldn’t install it.".into()));
-        }
-    }
 }
 
 /// Installs the update. On Windows that ends the process, unless the installer couldn't be
@@ -233,12 +257,13 @@ fn install_now(
     Ok(())
 }
 
-/// [`fetch`], or in a dev build the rehearsal's stand-in.
+/// [`fetch`]. Dev builds never update: they'd replace themselves with a release. When asked to check,
+/// they rehearse an update to their own version, which goes the same way and installs nothing.
 fn look(
     app: &AppHandle,
     have: Option<&str>,
 ) -> Result<Option<Downloaded>, tauri_plugin_updater::Error> {
-    if ENABLED {
+    if !DEV {
         return block_on(fetch(app, have));
     }
     Ok(have.is_none().then(|| Downloaded {
