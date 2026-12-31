@@ -6,6 +6,7 @@
   import type { CatalogIndex } from '../catalog';
   import type { GameText } from './gamedata';
   import type { TipTarget } from '../../ui/tips';
+  import TraitLines from './TraitLines.vue';
   import type { CatalogUnit } from '../../contract';
   import { useIcons } from '../../art';
 
@@ -23,12 +24,6 @@
   const icons = useIcons();
 
   const about = computed(() => props.text?.unit(props.unit.id) ?? null);
-  const traits = computed(() =>
-    props.unit.traits.flatMap((id) => {
-      const t = props.index.trait(id);
-      return t ? [{ id, name: t.name, icon: icons.trait(id, t.icon) }] : [];
-    })
-  );
 </script>
 
 <template>
@@ -54,9 +49,7 @@
     <span v-if="about?.role" class="aside">{{ about.role }}</span>
   </div>
   <div class="traits">
-    <span v-for="t in traits" :key="t.id" class="trait">
-      <img v-if="t.icon" :src="t.icon" alt="" draggable="false" />{{ t.name }}
-    </span>
+    <TraitLines :index="index" :unit="unit" />
   </div>
   <template v-if="about?.unlock">
     <div class="rule" />

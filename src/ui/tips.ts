@@ -1,8 +1,6 @@
-// The planner's hover tooltips, one at a time, as the game shows them: a trait's (its text, tiers
-// and champions), a champion's (role, traits, unlock, preferred items) and an item's (stats, text,
-// recipe, who holds it), and what a small control does, in a line. Anything that shows one of them,
-// and such a control, calls `tips.enter` on hover and `tips.leave` after; TipLayer.vue draws the
-// open one.
+// The planner's hover tooltips, one at a time, as the game shows them: a trait's, a champion's, an
+// item's, or in a line what a small control does. Whatever has one calls `tips.enter` on hover and
+// `tips.leave` after; TipLayer.vue draws the open one.
 // A tooltip opens after a short rest, moves at once from one anchor to the next, and stays open
 // while the pointer crosses into it, so its champions can be clicked.
 import { shallowRef } from 'vue';
@@ -20,8 +18,15 @@ export type TipTarget =
 
 export interface OpenTip {
   target: TipTarget;
-  /** The anchor's client rect when it opened. */
+  /** Where its anchor was when it opened (`besideRect`). */
   rect: DOMRect;
+}
+
+/** An anchor's client rect, as wide as `beside` when a tooltip is to open clear of that. */
+export function besideRect(anchor: Element, beside?: Element | null): DOMRect {
+  const a = clientRect(anchor);
+  const b = beside ? clientRect(beside) : a;
+  return new DOMRect(b.x, a.y, b.width, a.height);
 }
 
 /** The rest before a tooltip first opens, and the grace before one closes. */
@@ -50,11 +55,7 @@ export const tips = {
   enter(target: TipTarget, anchor: Element | null, grace = false, beside?: Element | null) {
     if (!anchor) return;
     clearTimers();
-    const show = () => {
-      const a = clientRect(anchor);
-      const b = beside ? clientRect(beside) : a;
-      open.value = { target, rect: new DOMRect(b.x, a.y, b.width, a.height) };
-    };
+    const show = () => (open.value = { target, rect: besideRect(anchor, beside) });
     if (open.value && grace) hideTimer = setTimeout(show, HIDE_MS);
     else if (open.value) show();
     else showTimer = setTimeout(show, target.kind === 'label' ? LABEL_MS : SHOW_MS);
