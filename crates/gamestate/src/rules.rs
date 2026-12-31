@@ -14,16 +14,12 @@
 use crate::known::Rule;
 use crate::state::{Augment, BoardRead, Player, Stage, Xp, units_shown};
 
-/// The last round of every stage but the first, whose length differs from set to set.
-pub(crate) const LAST_ROUND: u8 = 7;
-
-/// The round goes on to the next one, and never back.
+/// The round goes on to the next one, and never back. Stage 1 ends after three or four, by the set.
 pub const ROUND: Rule<Stage> = Rule {
     same: eq,
     plausible: |was, now| {
-        let goes_on = now.stage == was.stage && now.round == was.round + 1;
-        let next_stage = now.stage == was.stage + 1 && now.round == 1;
-        goes_on || (next_stage && (was.stage == 1 || was.round == LAST_ROUND))
+        let stage_2 = Stage { stage: 2, round: 1 };
+        *now == was.next() || (was.stage == 1 && *now == stage_2)
     },
 };
 
@@ -112,12 +108,12 @@ mod tests {
         };
         assert!(ok((2, 1), (2, 2)));
         assert!(ok((2, 7), (3, 1)));
-        // Stage 1 is three or four rounds long, by the set.
         assert!(ok((1, 3), (2, 1)) && ok((1, 4), (2, 1)));
         assert!(!ok((2, 5), (2, 4)), "back");
         assert!(!ok((3, 1), (2, 7)), "back a stage");
         assert!(!ok((2, 1), (2, 3)), "a round skipped");
         assert!(!ok((2, 1), (3, 1)), "a stage cut short");
+        assert!(!ok((2, 7), (2, 8)), "a round no stage has");
         assert!(!ok((2, 1), (7, 1)));
     }
 

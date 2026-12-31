@@ -62,6 +62,20 @@ pub struct Stage {
     pub round: u8,
 }
 
+impl Stage {
+    /// The last round of every stage but the first, whose length differs from set to set.
+    pub const LAST_ROUND: u8 = 7;
+
+    /// The round after this one. Stage 1 may be over sooner than this says.
+    pub fn next(self) -> Self {
+        let (stage, round) = match self.round {
+            Self::LAST_ROUND.. => (self.stage + 1, 1),
+            round => (self.stage, round + 1),
+        };
+        Self { stage, round }
+    }
+}
+
 impl fmt::Display for Stage {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}-{}", self.stage, self.round)

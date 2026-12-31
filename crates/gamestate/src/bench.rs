@@ -13,6 +13,7 @@
 //! misses to decide a fix: once they've been studied it's one more tuning match.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter::successors;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,7 +26,6 @@ use crate::cut::{Cut, Region};
 use crate::panel;
 use crate::pipelines;
 use crate::pipelines::board::{BoardPipeline, Phase, ROUND_FRESH_MS, RoundKind};
-use crate::rules::LAST_ROUND;
 use crate::state::{Reading, Stage};
 
 /// How one reading compares with its label: whole, and in fields right out of fields.
@@ -245,7 +245,7 @@ pub fn round_at(stages: &[(u64, Option<Stage>)], t_ms: u64) -> RoundKind {
     let after = known.iter().find(|(t, _)| *t > t_ms);
     match (before, after) {
         (Some(&(from, a)), Some(&(to, b))) => match rounds_kind(a, b) {
-            RoundKind::Unknown if comes_next(a, b) && to - from > STAGE_GAP_MS => RoundKind::of(a),
+            RoundKind::Unknown if b == a.next() && to - from > STAGE_GAP_MS => RoundKind::of(a),
             kind => kind,
         },
         (None, Some(&(t, b))) if (b.stage, b.round) == (2, 1) && t - t_ms >= STAGE_1_BEFORE_MS => {
@@ -262,36 +262,16 @@ pub const STAGE_1_BEFORE_MS: u64 = 30_000;
 /// Longer than the collector goes without keeping a stage cut that shows a new round.
 const STAGE_GAP_MS: u64 = MIN_GAP_MS + 2_500;
 
-/// Whether `b` is the round after `a`.
-fn comes_next(a: Stage, b: Stage) -> bool {
-    a.round == LAST_ROUND && (b.stage, b.round) == (a.stage + 1, 1)
-        || a.round < LAST_ROUND && (b.stage, b.round) == (a.stage, a.round + 1)
-}
-
 /// The kind of every round from `a` to `b`, when they share one.
 fn rounds_kind(a: Stage, b: Stage) -> RoundKind {
     let kind = RoundKind::of(a);
-    let mut at = a;
-    for _ in 0..12 {
-        if RoundKind::of(at) != kind {
-            return RoundKind::Unknown;
-        }
-        if at == b {
-            return kind;
-        }
-        at = if at.round < LAST_ROUND {
-            Stage {
-                stage: at.stage,
-                round: at.round + 1,
-            }
-        } else {
-            Stage {
-                stage: at.stage + 1,
-                round: 1,
-            }
-        };
+    let mut alike = successors(Some(a), |round| Some(round.next()))
+        .take_while(|round| RoundKind::of(*round) == kind);
+    if alike.any(|round| round == b) {
+        kind
+    } else {
+        RoundKind::Unknown
     }
-    RoundKind::Unknown
 }
 
 /// What a label of `region` says, as a string two labels share when they mean the same: for

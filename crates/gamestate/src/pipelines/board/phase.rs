@@ -3,7 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::rules::LAST_ROUND;
 use crate::state::{RoundSeen, Stage};
 
 /// What the board pipeline made of a cut.
@@ -81,7 +80,7 @@ pub enum RoundKind {
 
 impl RoundKind {
     pub fn of(stage: Stage) -> Self {
-        if stage.stage <= 1 || stage.round == LAST_ROUND {
+        if stage.stage <= 1 || stage.round == Stage::LAST_ROUND {
             Self::Pve
         } else {
             Self::Pvp
