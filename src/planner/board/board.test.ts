@@ -3,14 +3,13 @@ import { describe, expect, test } from 'bun:test';
 import catalog from '../../../crates/planner/tests/fixtures/catalog.json';
 import {
   aimRosterDrop,
-  followDrag,
   fits,
   geometry,
   hexAt,
   hexOrigin,
-  judgeMove,
+  judgeSummon,
+  judgeUnit,
   occupancy,
-  unitKeys,
   withJoining,
 } from './board';
 import { CatalogIndex } from '../catalog';
@@ -104,46 +103,20 @@ describe('drops', () => {
     }
   });
 
-  const judge = (
-    units: PlanUnit[],
-    i: number,
-    to: { x: number; y: number },
-    summons = [] as PlanSummon[],
-    summon = false
-  ) => judgeMove(units, summons, g, i, summon, to.x, to.y);
-
   test('a unit moves to a free hex; on its own hex or off the board nothing happens', () => {
     const units = [at('DA_Jinx19', 3, 0)];
-    expect(judge(units, 0, centre(2, 3))).toEqual({
-      target: hex(2, 3),
-      verdict: 'place',
-      swapWith: null,
-    });
-    expect(judge(units, 0, centre(3, 0))).toEqual({
-      target: hex(3, 0),
-      verdict: 'none',
-      swapWith: null,
-    });
-    expect(judge(units, 0, { x: -200, y: -200 })).toEqual({
-      target: null,
-      verdict: 'none',
-      swapWith: null,
-    });
+    const judge = (to: { x: number; y: number }) => judgeUnit(units, g, 0, to);
+    expect(judge(centre(2, 3))).toEqual({ verdict: 'place', target: hex(2, 3) });
+    expect(judge(centre(3, 0))).toEqual({ verdict: 'none', target: hex(3, 0) });
+    expect(judge({ x: -200, y: -200 })).toEqual({ verdict: 'none', target: null });
   });
 
   test('onto another unit it swaps, Baron included, even at the edge', () => {
     const units = [at('DA_Jinx19', 0, 0), at('DA_BaronNashor19', 2, 2)];
-    expect(judge(units, 0, centre(2, 2))).toEqual({
-      target: hex(2, 2),
-      verdict: 'swap',
-      swapWith: 1,
-    });
+    const swap = { verdict: 'swap', with: 1 } as const;
+    expect(judgeUnit(units, g, 0, centre(2, 2))).toEqual({ ...swap, target: hex(2, 2) });
     const edge = [at('DA_BaronNashor19', 0, 3), at('DA_Elise19', 0, 6)];
-    expect(judge(edge, 0, centre(0, 6))).toEqual({
-      target: hex(0, 6),
-      verdict: 'swap',
-      swapWith: 1,
-    });
+    expect(judgeUnit(edge, g, 0, centre(0, 6))).toEqual({ ...swap, target: hex(0, 6) });
   });
 
   test('a summon moves only to a hex free of units and other summons', () => {
@@ -152,40 +125,12 @@ describe('drops', () => {
       { summon_id: 'idol', hex: hex(1, 1) },
       { summon_id: 'flute', hex: hex(1, 5) },
     ];
-    const move = (to: { x: number; y: number }) => judge(units, 0, to, summons, true);
-    expect(move(centre(3, 0)).verdict).toBe('bad');
-    expect(move(centre(1, 5)).verdict).toBe('bad');
-    expect(move(centre(1, 1))).toEqual({ target: hex(1, 1), verdict: 'none', swapWith: null });
-    expect(move(centre(2, 2))).toEqual({ target: hex(2, 2), verdict: 'place', swapWith: null });
-    expect(move({ x: -200, y: -200 })).toEqual({ target: null, verdict: 'none', swapWith: null });
-  });
-});
-
-describe('following a drag', () => {
-  const a = (unit_id: string): PlanUnit => ({ unit_id, hex: null });
-
-  test('a unit is keyed by its id and which copy it is', () => {
-    expect(unitKeys([a('x'), a('y'), a('x')])).toEqual(['x#0', 'y#0', 'x#1']);
-  });
-
-  test('a dragged unit is found at its new index when the board changes', () => {
-    // Keys follow the copy, not the index: units before it can come and go.
-    expect(followDrag([a('x'), a('x'), a('y')], [], false, 'x#1')).toBe(1);
-    expect(followDrag([a('y'), a('x')], [], false, 'x#0')).toBe(1);
-  });
-
-  test('a dragged unit that is gone is dropped, not swapped for another', () => {
-    expect(followDrag([a('x')], [], false, 'x#1')).toBe(-1);
-    expect(followDrag([a('y')], [], false, 'x#0')).toBe(-1);
-  });
-
-  test('a dragged summon is found by its id', () => {
-    const summons: PlanSummon[] = [
-      { summon_id: 'idol', hex: null },
-      { summon_id: 'flute', hex: null },
-    ];
-    expect(followDrag([a('flute')], summons, true, 'flute')).toBe(1);
-    expect(followDrag([], summons.slice(0, 1), true, 'flute')).toBe(-1);
+    const judge = (to: { x: number; y: number }) => judgeSummon(units, summons, g, 0, to);
+    expect(judge(centre(3, 0)).verdict).toBe('bad');
+    expect(judge(centre(1, 5)).verdict).toBe('bad');
+    expect(judge(centre(1, 1))).toEqual({ verdict: 'none', target: hex(1, 1) });
+    expect(judge(centre(2, 2))).toEqual({ verdict: 'place', target: hex(2, 2) });
+    expect(judge({ x: -200, y: -200 })).toEqual({ verdict: 'none', target: null });
   });
 });
 

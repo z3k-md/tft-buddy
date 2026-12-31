@@ -148,19 +148,6 @@ export function unitKeys(units: readonly PlanUnit[]): string[] {
   });
 }
 
-/**
- * Where a dragged unit or summon is on a new board, by its key (a `unitKeys` key or the
- * summon id), or -1 when it is gone, so a drop never lands on another unit.
- */
-export function followDrag(
-  units: readonly PlanUnit[],
-  summons: readonly PlanSummon[],
-  summon: boolean,
-  key: string
-): number {
-  return summon ? summons.findIndex((s) => s.summon_id === key) : unitKeys(units).indexOf(key);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Drops: what letting go here would do. The board draws the answer under the pointer; Rust
 // makes the real move.
@@ -195,57 +182,45 @@ export function aimRosterDrop(
     : { hex, verdict: 'bump', bumps: [at] };
 }
 
-/** A unit (or summon) moved on the board. */
-export interface MoveJudgment {
-  /** Where it would land: for a swap, the other unit's hex (a swap trades origin hexes). */
-  target: Hex | null;
-  /** place: a free hex; swap: trades hexes with `swapWith`; bad: it can't go there; none: a
-   * drop puts it back. */
-  verdict: 'place' | 'swap' | 'bad' | 'none';
-  swapWith: number | null;
+/** What letting go of a unit or a summon would do. */
+export type Move =
+  | { verdict: 'place'; target: Hex }
+  /** It trades hexes with the unit at `with`. */
+  | { verdict: 'swap'; target: Hex; with: number }
+  /** It can't go there. */
+  | { verdict: 'bad'; target: Hex }
+  /** It goes back: it's off the hexes, or over its own. */
+  | { verdict: 'none'; target: Hex | null };
+
+/** A unit's centre, in board pixels. */
+interface Point {
+  x: number;
+  y: number;
 }
 
-/**
- * Works out what dropping unit `i` (or summon `i`, when `summon`) with its centre at (x, y),
- * board pixels, would do.
- */
-export function judgeMove(
+/** What dropping unit `i` with its centre here would do. */
+export function judgeUnit(units: readonly PlanUnit[], g: Geometry, i: number, at: Point): Move {
+  const target = hexAt(g, at.x, at.y);
+  const own = units[i].hex;
+  if (!target || (own && sameHex(own, target))) return { verdict: 'none', target };
+  const other = occupancy(units).get(hexKey(target));
+  if (other === undefined) return { verdict: 'place', target };
+  // The two trade hexes (crates/planner's Swap), which always fit: both are on the board.
+  return own ? { verdict: 'swap', target, with: other } : { verdict: 'bad', target };
+}
+
+/** The same for summon `i`, which only moves to a hex free of units and other summons. */
+export function judgeSummon(
   units: readonly PlanUnit[],
   summons: readonly PlanSummon[],
   g: Geometry,
   i: number,
-  summon: boolean,
-  x: number,
-  y: number
-): MoveJudgment {
-  const hex = hexAt(g, x, y);
-  if (summon) {
-    // A summon only moves, onto a hex free of units and other summons.
-    if (!hex) return { target: null, verdict: 'none', swapWith: null };
-    const own = summons[i]?.hex;
-    const held =
-      occupancy(units).has(hexKey(hex)) ||
-      summons.some((s, j) => j !== i && s.hex && sameHex(s.hex, hex));
-    return {
-      target: hex,
-      verdict: held ? 'bad' : own && sameHex(own, hex) ? 'none' : 'place',
-      swapWith: null,
-    };
-  }
-  const pu = units[i];
-  if (hex) {
-    const j = occupancy(units).get(hexKey(hex));
-    if (j === undefined || j === i)
-      return {
-        target: hex,
-        verdict: pu.hex && sameHex(pu.hex, hex) ? 'none' : 'place',
-        swapWith: null,
-      };
-    // The two trade hexes (crates/planner's Swap), which always fit: both are on the board.
-    return pu.hex
-      ? { target: hex, verdict: 'swap', swapWith: j }
-      : { target: hex, verdict: 'bad', swapWith: null };
-  }
-  // Off the hexes: the drop puts it back (right-click removes).
-  return { target: null, verdict: 'none', swapWith: null };
+  at: Point
+): Move {
+  const target = hexAt(g, at.x, at.y);
+  if (!target) return { verdict: 'none', target };
+  const there = summons.findIndex((s) => s.hex && sameHex(s.hex, target));
+  if (occupancy(units).has(hexKey(target)) || (there >= 0 && there !== i))
+    return { verdict: 'bad', target };
+  return { verdict: there === i ? 'none' : 'place', target };
 }

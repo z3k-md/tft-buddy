@@ -152,11 +152,8 @@
           :highlight="highlight"
           :selected="selected"
           :done="done"
-          @place="(i, hex) => edit({ kind: 'place', index: i, hex })"
-          @swap="(a, b) => edit({ kind: 'swap', a, b })"
-          @place-summon="(i, hex) => edit({ kind: 'place_summon', index: i, hex })"
-          @remove="(i) => edit({ kind: 'remove', index: i })"
-          @select="(i) => emit('ask', plan.units[i].unit_id)"
+          @edit="edit"
+          @ask="(id) => emit('ask', id)"
           @resume="resume"
         />
         <BoardFooter
