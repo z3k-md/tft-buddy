@@ -16,7 +16,7 @@ use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region, crop};
 use crate::layout::Px;
-use crate::mask::{Component, Connect, bounds, components};
+use crate::mask::{Component, Connect, bounds, components, with_room};
 use crate::pipeline::Pipeline;
 use crate::pixel::{Levels, Stretch, brightest};
 use crate::state::{Reading, Xp};
@@ -35,45 +35,20 @@ impl Pipeline for XpPipeline {
     }
 
     fn read(&mut self, cut: &Cut) -> Reading {
-        let ocr = self.ocr.as_ref();
         let (image, ink) = stretch(&cut.image);
-        let glyphs = Glyphs::find(&ink, image.width(), image.height());
-        let (image, ink) = (&image, &ink);
-        let line_of = |g: &Glyphs| crop(image, g.line);
-        let first = iter::once_with(|| text::read_text(ocr, image, SCALES[0]));
+        let line = Line::find(&ink, image.width(), image.height());
+        let first = iter::once_with(|| text::read_text(self.ocr.as_ref(), &image, SCALES[0]));
         // Without a slash in the cut there is no XP to find: no more reads are spent on it.
-        let more = glyphs.iter().flat_map(|g| {
-            // The slash's line alone, clear of anything else in the cut.
-            let line = iter::once_with(move || text::read_text(ocr, &line_of(g), SCALES[0]));
-            let rescaled = SCALES[1..]
-                .iter()
-                .map(move |&s| text::read_text(ocr, image, s));
-            let doubled = iter::once_with(move || twice(image, ink))
-                .flatten()
-                .flat_map(move |(twice, first)| {
-                    SCALES
-                        .iter()
-                        .map(move |&s| text::text_in(&text::read(ocr, &twice, s), first))
-                });
-            // The line three times over, wide apart: the first copy that reads.
-            let tripled = [SCALES[1], SCALES[0]].into_iter().map(move |s| {
-                let row = text::tile(&line_of(g), 3, g.line.h * 5 / 3);
-                let words = text::read(ocr, &row, s);
-                words.into_iter().next().map_or(String::new(), |w| w.text)
-            });
-            line.chain(rescaled).chain(doubled).chain(tripled)
-        });
+        let more = line.iter().flat_map(|l| self.read_again(&image, &ink, l));
         // XP read only by putting the slash back, each waiting for another read to agree: a
         // stray mark read as a digit puts the slash in the wrong place.
         let mut restored: Vec<Xp> = Vec::new();
         let reads = first.chain(more).map(|raw| {
-            let value = match parse(&raw, glyphs.as_ref()) {
-                (Some(v), true) if !restored.contains(&v) => {
-                    restored.push(v);
-                    None
-                }
-                (value, _) => value,
-            };
+            let value = parse(&raw, line.as_ref()).and_then(|(xp, slash)| {
+                let sure = slash == Slash::Read || restored.contains(&xp);
+                restored.push(xp);
+                sure.then_some(xp)
+            });
             (raw, value)
         });
         Reading::Xp {
@@ -82,26 +57,62 @@ impl Pipeline for XpPipeline {
     }
 }
 
-/// A reading made XP: the slash restored where the glyphs put it, then split and checked. The
-/// flag says the slash was put back.
-fn parse(raw: &str, glyphs: Option<&Glyphs>) -> (Option<Xp>, bool) {
-    let mut s: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
-    let missing = glyphs.filter(|_| !s.contains('/'));
-    if let Some(g) = missing {
-        let mut chars: Vec<char> = s.chars().collect();
-        if chars.len() == g.before + 1 + g.after {
-            // The slash read as a digit or letter.
-            chars[g.before] = '/';
-        } else if chars.len() == g.before + g.after {
-            // The slash read as nothing.
-            chars.insert(g.before, '/');
-        }
-        s = chars.into_iter().collect();
+impl XpPipeline {
+    /// The reads after the first of a cut with a slash in it, each made as it's asked for.
+    fn read_again<'a>(
+        &'a self,
+        image: &'a RgbaImage,
+        ink: &[bool],
+        line: &Line,
+    ) -> impl Iterator<Item = String> + 'a {
+        let ocr = self.ocr.as_ref();
+        let [size, smaller, larger] = SCALES;
+        // The slash's line alone, clear of anything else in the cut.
+        let alone = crop(image, line.at);
+        let (twice, copy) = twice(image, ink);
+        let thrice = text::tile(&alone, 3, 5.0 / 3.0);
+        let alone = iter::once_with(move || text::read_text(ocr, &alone, size));
+        let rescaled = [smaller, larger]
+            .into_iter()
+            .map(move |scale| text::read_text(ocr, image, scale));
+        let doubled = SCALES
+            .into_iter()
+            .map(move |scale| text::text_in(&text::read(ocr, &twice, scale), copy));
+        // The first copy that reads.
+        let tripled = [smaller, size].into_iter().map(move |scale| {
+            let words = text::read(ocr, &thrice, scale);
+            words.into_iter().next().map_or(String::new(), |w| w.text)
+        });
+        alone.chain(rescaled).chain(doubled).chain(tripled)
     }
-    let xp = text::fraction(&s)
-        .filter(|(cur, need)| cur < need && *need <= 100)
-        .map(|(current, needed)| Xp { current, needed });
-    (xp, missing.is_some())
+}
+
+/// Where the slash in a reading came from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Slash {
+    Read,
+    /// Put where the glyphs have it.
+    PutBack,
+}
+
+/// The XP in a reading, its slash put back if it has none.
+fn parse(raw: &str, line: Option<&Line>) -> Option<(Xp, Slash)> {
+    let mut chars: Vec<char> = raw.chars().filter(|c| !c.is_whitespace()).collect();
+    let slash = if chars.contains(&'/') {
+        Slash::Read
+    } else {
+        let Line { before, after, .. } = *line?;
+        if chars.len() == before + 1 + after {
+            // The slash read as a digit or letter.
+            chars[before] = '/';
+        } else if chars.len() == before + after {
+            // The slash read as nothing.
+            chars.insert(before, '/');
+        }
+        Slash::PutBack
+    };
+    let (current, needed) = text::fraction(&chars.iter().collect::<String>())?;
+    (current < needed && needed <= 100).then_some((Xp { current, needed }, slash))
 }
 
 /// The cut with its contrast stretched, so the text runs from the background's level to full
@@ -126,13 +137,14 @@ fn stretch(image: &RgbaImage) -> (RgbaImage, Vec<bool>) {
     (out, ink)
 }
 
-/// Where the slash stands among the glyphs: how many come before it and after, and the line
-/// they make, with a little room around it.
+/// The line of glyphs the slash is on.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Glyphs {
+struct Line {
+    /// How many come before the slash, and after it.
     before: usize,
     after: usize,
-    line: Px,
+    /// Where they all are, with a little room around them.
+    at: Px,
 }
 
 /// Whether a glyph in a mask `w` wide is a slash: as tall as the text, a thin stroke on every row,
@@ -165,11 +177,11 @@ fn is_slash(c: &Component, w: u32, text_h: u32) -> bool {
     var > 0.0 && cov / var < -0.15
 }
 
-impl Glyphs {
+impl Line {
     /// The glyphs in an ink mask, if exactly one of them is a slash with glyphs either side.
     /// Ink running off the cut's edge is something else's (a panel's border, another line), and
     /// only glyphs on the slash's line count.
-    fn find(ink: &[bool], w: u32, h: u32) -> Option<Glyphs> {
+    fn find(ink: &[bool], w: u32, h: u32) -> Option<Line> {
         let mut blobs = components(w, h, Connect::Eight, |i| ink[i]);
         blobs.retain(|b| !b.edge);
         let text_h = blobs.iter().map(Component::h).max()?;
@@ -188,66 +200,55 @@ impl Glyphs {
             .collect();
         // Twice where a glyph's middle is.
         let middle = |b: &Component| b.x0 + b.x1;
-        let at = middle(slash);
-        let before = line.iter().filter(|b| middle(b) < at).count();
-        let after = line.iter().filter(|b| middle(b) > at).count();
-        let pad = slash.h() / 4;
-        let (x0, y0, x1, y1) = bounds(line)?;
-        let (x0, y0) = (x0.saturating_sub(pad), y0.saturating_sub(pad));
-        let (x1, y1) = ((x1 + pad).min(w - 1), (y1 + pad).min(h - 1));
-        let line = Px {
-            x: x0,
-            y: y0,
-            w: x1 - x0 + 1,
-            h: y1 - y0 + 1,
-        };
-        (before > 0 && after > 0).then_some(Glyphs {
-            before,
-            after,
-            line,
-        })
+        let before = line.iter().filter(|b| middle(b) < middle(slash)).count();
+        let after = line.iter().filter(|b| middle(b) > middle(slash)).count();
+        let at = with_room(bounds(line)?, slash.h() / 4, w, h);
+        (before > 0 && after > 0).then_some(Line { before, after, at })
     }
 }
 
 /// The cut's inked columns laid out twice with a gap between, and where the first copy sits.
-fn twice(image: &RgbaImage, ink: &[bool]) -> Option<(RgbaImage, Px)> {
+fn twice(image: &RgbaImage, ink: &[bool]) -> (RgbaImage, Px) {
     let (w, h) = image.dimensions();
     let inked = |x: u32| (0..h).any(|y| ink[(y * w + x) as usize]);
-    let x0 = (0..w).find(|&x| inked(x))?;
-    let x1 = (0..w).rev().find(|&x| inked(x))?;
-    let pad = h / 4;
-    let (x0, x1) = (x0.saturating_sub(pad), (x1 + pad).min(w - 1));
-    let iw = x1 - x0 + 1;
-    let gap = h;
+    let left = (0..w).find(|&x| inked(x)).unwrap_or(0);
+    let right = (0..w).rfind(|&x| inked(x)).map_or(w, |x| x + 1);
     let columns = Px {
-        x: x0,
+        x: left,
         y: 0,
-        w: iw,
+        w: right - left,
         h,
     };
-    let inked = crop(image, columns);
-    let out = text::tile(&inked, 2, gap);
+    let columns = with_room(columns, h / 4, w, h);
+    let once = crop(image, columns);
     let first = Px {
         x: 0,
         y: 0,
-        w: iw + gap / 2,
+        w: columns.w + h / 2,
         h,
     };
-    Some((out, first))
+    (text::tile(&once, 2, 1.0), first)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
+    use buddy_vision::VisionError;
+    use buddy_vision::ocr::OcrLine;
+
     use super::*;
+    use crate::cut::CutMeta;
+    use crate::testing::{grid, one_word};
 
     fn xp(current: u32, needed: u32) -> Option<Xp> {
         Some(Xp { current, needed })
     }
 
-    const AROUND: Glyphs = Glyphs {
+    const AROUND: Line = Line {
         before: 1,
         after: 1,
-        line: Px {
+        at: Px {
             x: 0,
             y: 0,
             w: 0,
@@ -255,18 +256,18 @@ mod tests {
         },
     };
 
-    fn parse(raw: &str, glyphs: Option<&Glyphs>) -> Option<Xp> {
-        super::parse(raw, glyphs).0
+    fn parse(raw: &str, line: Option<&Line>) -> Option<Xp> {
+        Some(super::parse(raw, line)?.0)
     }
 
-    fn around(g: Option<Glyphs>) -> Option<(usize, usize)> {
-        g.map(|g| (g.before, g.after))
+    fn around(line: Option<Line>) -> Option<(usize, usize)> {
+        line.map(|l| (l.before, l.after))
     }
 
     #[test]
     fn a_slash_read_as_a_one_is_put_back() {
         assert_eq!(parse("416", Some(&AROUND)), xp(4, 6));
-        let wide = Glyphs { after: 2, ..AROUND };
+        let wide = Line { after: 2, ..AROUND };
         assert_eq!(parse("4110", Some(&wide)), xp(4, 10));
         assert_eq!(parse("4 10", Some(&wide)), xp(4, 10));
     }
@@ -284,21 +285,13 @@ mod tests {
         assert_eq!(parse("6/4", Some(&AROUND)), None);
     }
 
-    /// A mask from rows of `#` and `.`, set in a blank pixel's margin.
+    /// A mask drawn in rows, set in a blank pixel's margin.
     fn mask(rows: &[&str]) -> (Vec<bool>, u32, u32) {
-        let w = rows[0].len() as u32 + 2;
-        let blank = vec![false; w as usize];
-        let ink = std::iter::once(blank.clone())
-            .chain(rows.iter().map(|r| {
-                let mut row = vec![false];
-                row.extend(r.chars().map(|c| c == '#'));
-                row.push(false);
-                row
-            }))
-            .chain(std::iter::once(blank))
-            .flatten()
-            .collect();
-        (ink, w, rows.len() as u32 + 2)
+        let blank = ".".repeat(rows[0].len() + 2);
+        let mut margined = vec![blank.clone()];
+        margined.extend(rows.iter().map(|r| format!(".{r}.")));
+        margined.push(blank);
+        grid(&margined.iter().map(String::as_str).collect::<Vec<_>>())
     }
 
     #[test]
@@ -313,7 +306,7 @@ mod tests {
             ".##..#.........#..",
             ".....#........###.",
         ]);
-        assert_eq!(around(Glyphs::find(&ink, w, h)), Some((1, 1)));
+        assert_eq!(around(Line::find(&ink, w, h)), Some((1, 1)));
     }
 
     #[test]
@@ -332,18 +325,62 @@ mod tests {
             ".....#........###.",
         ];
         let (mut ink, w, h) = mask(&rows);
-        assert_eq!(around(Glyphs::find(&ink, w, h)), Some((1, 1)));
+        assert_eq!(around(Line::find(&ink, w, h)), Some((1, 1)));
         // A bar running off the cut's edge isn't a glyph, though it's as tall as one.
         for y in 0..8 {
             ink[(y * w + w - 1) as usize] = true;
         }
-        assert_eq!(around(Glyphs::find(&ink, w, h)), Some((1, 1)));
+        assert_eq!(around(Line::find(&ink, w, h)), Some((1, 1)));
+    }
+
+    /// An engine that reads one text after another, and says no more.
+    struct Reads(Mutex<Vec<&'static str>>);
+
+    impl TextReader for Reads {
+        fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
+            let next = self.0.lock().unwrap().pop().unwrap_or_default();
+            Ok(one_word(next, image))
+        }
     }
 
     #[test]
-    fn a_slash_put_back_says_so() {
-        assert_eq!(super::parse("416", Some(&AROUND)), (xp(4, 6), true));
-        assert_eq!(super::parse("4/6", Some(&AROUND)), (xp(4, 6), false));
+    fn a_slash_put_back_waits_for_another_read_to_agree() {
+        let (ink, w, h) = mask(&[
+            ".##.....#..###.",
+            "#..#....#..#...",
+            "#..#...#...#...",
+            "#..#...#...###.",
+            "#..#..#....#.#.",
+            "#..#..#....#.#.",
+            "#..#.#.....#.#.",
+            ".##..#.....###.",
+        ]);
+        let image = RgbaImage::from_fn(w, h, |x, y| {
+            let v = if ink[(y * w + x) as usize] { 250 } else { 20 };
+            Rgba([v, v, v, 255])
+        });
+        let read = |reads: &[&'static str]| {
+            let reads = reads.iter().rev().copied().collect();
+            let ocr = Arc::new(Reads(Mutex::new(reads)));
+            let meta = CutMeta {
+                region: Region::Xp,
+                t_ms: 0,
+                frame_width: 3440,
+                frame_height: 1440,
+                hud_dx: 0.0,
+                x: 0,
+                y: 0,
+            };
+            let image = image.clone();
+            match (XpPipeline { ocr }).read(&Cut { image, meta }) {
+                Reading::Xp { xp } => xp.and_then(|f| f.value),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(read(&["0/6"]), xp(0, 6));
+        assert_eq!(read(&["016"]), None);
+        assert_eq!(read(&["016", "018", "016"]), xp(0, 6));
+        assert_eq!(read(&["016", "018", "0/8"]), xp(0, 8));
     }
 
     #[test]
@@ -358,6 +395,6 @@ mod tests {
             "..#.....#.",
             ".###...###",
         ]);
-        assert_eq!(Glyphs::find(&ink, w, h), None);
+        assert_eq!(Line::find(&ink, w, h), None);
     }
 }

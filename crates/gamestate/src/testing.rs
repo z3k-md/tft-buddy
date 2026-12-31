@@ -13,6 +13,12 @@ pub fn fill(image: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32, [r, g, b]: [u
     }
 }
 
+/// A mask drawn in rows of `#` and `.`, and its size.
+pub fn grid(rows: &[&str]) -> (Vec<bool>, u32, u32) {
+    let ink = rows.concat().chars().map(|c| c == '#').collect();
+    (ink, rows[0].len() as u32, rows.len() as u32)
+}
+
 /// A read of one word that fills the image.
 pub fn one_word(text: &str, image: &RgbaImage) -> Vec<OcrLine> {
     let word = OcrWord {

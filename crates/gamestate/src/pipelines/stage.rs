@@ -116,7 +116,7 @@ impl StagePipeline {
 
     /// The digit drawn in `ink`, read as a row of copies which must all agree.
     fn digit(&self, ink: &RgbaImage) -> Option<char> {
-        let row = text::tile(ink, DIGIT_COPIES, ink.height() / 2);
+        let row = text::tile(ink, DIGIT_COPIES, 0.5);
         INK_SCALES.iter().find_map(|&scale| {
             let raw = text::read_text(self.ocr.as_ref(), &row, scale);
             let mut seen = raw.chars().filter(|c| !c.is_whitespace());

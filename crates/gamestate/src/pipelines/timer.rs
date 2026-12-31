@@ -113,7 +113,7 @@ fn whole(raw: &str) -> Option<u32> {
 /// The number in a read of the digits set `n` times: the read cut in `n` equal parts, all the
 /// same number. A part may hold a letter the engine mistakes for a digit ("ooo" is three 0s).
 fn parts(raw: &str, n: usize) -> Option<u32> {
-    let copies = text::copies(raw.chars(), n)?;
+    let copies = text::copies(raw, n)?;
     let (first, rest) = copies.split_first()?;
     if rest.iter().any(|c| c != first) {
         return None;
@@ -261,7 +261,7 @@ fn otsu(values: &[f32]) -> Option<f32> {
 
 /// The digits set `n` times side by side, about a digit's gap apart.
 fn repeat(digits: &RgbaImage, n: usize) -> RgbaImage {
-    text::tile(digits, n.max(1) as u32, (digits.height() / 4).max(2))
+    text::tile(digits, n as u32, 0.25)
 }
 
 #[cfg(test)]

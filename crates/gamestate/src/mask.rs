@@ -2,6 +2,8 @@
 //! pixels split a crop's ink into blobs. What a blob is (a digit, an icon, art running off the
 //! cut) stays with each pipeline.
 
+use crate::layout::Px;
+
 /// Which neighbours join two pixels of ink into one component.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Connect {
@@ -38,15 +40,28 @@ impl Component {
 /// The connected components of the pixels of a `w`×`h` grid (row by row) for which `ink(i)`
 /// holds, in the order of their first pixel.
 pub fn components(w: u32, h: u32, connect: Connect, ink: impl Fn(usize) -> bool) -> Vec<Component> {
-    let (wu, hu) = (w as usize, h as usize);
-    let mut seen = vec![false; wu * hu];
+    // The ink not in a component yet, with a blank margin so that every pixel has eight
+    // neighbours.
+    let (width, across) = (w as usize, w as usize + 2);
+    let mut left = vec![false; across * (h as usize + 2)];
+    for (y, row) in left.chunks_mut(across).skip(1).take(h as usize).enumerate() {
+        for (x, at) in row[1..=width].iter_mut().enumerate() {
+            *at = ink(y * width + x);
+        }
+    }
+    let row = across as isize;
+    let around = [-1, 1, -row, row, -row - 1, 1 - row, row - 1, row + 1];
+    let around = match connect {
+        Connect::Four => &around[..4],
+        Connect::Eight => &around,
+    };
+
     let mut out = Vec::new();
     let mut stack = Vec::new();
-    for start in 0..wu * hu {
-        if seen[start] || !ink(start) {
+    for start in 0..left.len() {
+        if !std::mem::take(&mut left[start]) {
             continue;
         }
-        seen[start] = true;
         stack.push(start);
         let mut c = Component {
             pixels: Vec::new(),
@@ -56,43 +71,17 @@ pub fn components(w: u32, h: u32, connect: Connect, ink: impl Fn(usize) -> bool)
             y1: 0,
             edge: false,
         };
-        while let Some(i) = stack.pop() {
-            c.pixels.push(i);
-            let (x, y) = (i % wu, i / wu);
-            c.edge |= x == 0 || y == 0 || x == wu - 1 || y == hu - 1;
-            (c.x0, c.y0) = (c.x0.min(x as u32), c.y0.min(y as u32));
-            (c.x1, c.y1) = (c.x1.max(x as u32), c.y1.max(y as u32));
-            let (left, right, up, down) = (x > 0, x + 1 < wu, y > 0, y + 1 < hu);
-            let mut visit = |j: usize| {
-                if !seen[j] && ink(j) {
-                    seen[j] = true;
-                    stack.push(j);
-                }
-            };
-            if left {
-                visit(i - 1);
-            }
-            if right {
-                visit(i + 1);
-            }
-            if up {
-                visit(i - wu);
-            }
-            if down {
-                visit(i + wu);
-            }
-            if connect == Connect::Eight {
-                if up && left {
-                    visit(i - wu - 1);
-                }
-                if up && right {
-                    visit(i - wu + 1);
-                }
-                if down && left {
-                    visit(i + wu - 1);
-                }
-                if down && right {
-                    visit(i + wu + 1);
+        while let Some(at) = stack.pop() {
+            let (x, y) = (at % across - 1, at / across - 1);
+            c.pixels.push(y * width + x);
+            let (x, y) = (x as u32, y as u32);
+            c.edge |= x == 0 || y == 0 || x == w - 1 || y == h - 1;
+            (c.x0, c.y0) = (c.x0.min(x), c.y0.min(y));
+            (c.x1, c.y1) = (c.x1.max(x), c.y1.max(y));
+            for step in around {
+                let next = at.wrapping_add_signed(*step);
+                if std::mem::take(&mut left[next]) {
+                    stack.push(next);
                 }
             }
         }
@@ -101,33 +90,35 @@ pub fn components(w: u32, h: u32, connect: Connect, ink: impl Fn(usize) -> bool)
     out
 }
 
-/// The box around some components, inclusive: `(x0, y0, x1, y1)`. `None` around none.
-pub fn bounds<'a>(
-    components: impl IntoIterator<Item = &'a Component>,
-) -> Option<(u32, u32, u32, u32)> {
-    components
+/// The box around some components. `None` around none.
+pub fn bounds<'a>(components: impl IntoIterator<Item = &'a Component>) -> Option<Px> {
+    let (x0, y0, x1, y1) = components
         .into_iter()
         .map(|c| (c.x0, c.y0, c.x1, c.y1))
-        .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+        .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))?;
+    Some(Px {
+        x: x0,
+        y: y0,
+        w: x1 - x0 + 1,
+        h: y1 - y0 + 1,
+    })
 }
 
-/// Which of `components` each pixel of their `len`-pixel grid belongs to, by index, if any.
-pub fn labels(components: &[Component], len: usize) -> Vec<Option<usize>> {
-    let mut label = vec![None; len];
-    for (id, c) in components.iter().enumerate() {
-        c.pixels.iter().for_each(|&i| label[i] = Some(id));
+/// A box with `room` more on every side, as far as a `w`×`h` grid goes.
+pub fn with_room(r: Px, room: u32, w: u32, h: u32) -> Px {
+    let (x, y) = (r.x.saturating_sub(room), r.y.saturating_sub(room));
+    Px {
+        x,
+        y,
+        w: (r.x + r.w + room).min(w) - x,
+        h: (r.y + r.h + room).min(h) - y,
     }
-    label
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn grid(rows: &[&str]) -> (Vec<bool>, u32, u32) {
-        let ink = rows.concat().chars().map(|c| c == '#').collect();
-        (ink, rows[0].len() as u32, rows.len() as u32)
-    }
+    use crate::testing::grid;
 
     #[test]
     fn diagonals_join_only_with_eight_neighbours() {
@@ -141,12 +132,15 @@ mod tests {
     }
 
     #[test]
-    fn bounds_hold_every_component() {
+    fn bounds_hold_every_component_and_room_stops_at_the_edge() {
         let (ink, w, h) = grid(&["...#", ".#..", ".#..", "...."]);
         let cs = components(w, h, Connect::Four, |i| ink[i]);
-        assert_eq!(bounds(&cs), Some((1, 0, 3, 2)));
-        assert_eq!(bounds(&cs[1..]), Some((1, 1, 1, 2)));
+        let px = |x, y, w, h| Px { x, y, w, h };
+        assert_eq!(bounds(&cs), Some(px(1, 0, 3, 3)));
+        assert_eq!(bounds(&cs[1..]), Some(px(1, 1, 1, 2)));
         assert_eq!(bounds(&[]), None);
+        assert_eq!(with_room(px(1, 1, 1, 2), 1, w, h), px(0, 0, 3, 4));
+        assert_eq!(with_room(px(1, 1, 1, 2), 9, w, h), px(0, 0, 4, 4));
     }
 
     #[test]

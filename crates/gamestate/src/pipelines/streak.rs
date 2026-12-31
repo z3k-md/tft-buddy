@@ -6,7 +6,7 @@ use buddy_vision::ocr::TextReader;
 use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
-use crate::mask::{Connect, bounds, components, labels};
+use crate::mask::{Component, Connect, bounds, components, with_room};
 use crate::pipeline::Pipeline;
 use crate::pixel::{brightest, darkest};
 use crate::state::Reading;
@@ -31,7 +31,9 @@ impl Pipeline for StreakPipeline {
             return Reading::Streak { streak: None };
         };
         let reads = TRIES.iter().map(|&(n, scale)| {
-            let raw = text::read_text(self.ocr.as_ref(), &repeat(&digits, n), scale);
+            // A word's gap apart.
+            let row = text::tile(&digits, n as u32, 0.75);
+            let raw = text::read_text(self.ocr.as_ref(), &row, scale);
             let value = agreed(&raw, n).filter(|v| *v < 30);
             (raw, value)
         });
@@ -58,6 +60,9 @@ fn grey(p: &Rgba<u8>) -> f32 {
 /// far below a lit number's 200; the blob checks below tell a number from anything else.
 const MIN_PEAK: f32 = 12.0;
 
+/// More than this of 255 is a stroke, and less its faint edge.
+const INK: u8 = 128;
+
 /// The most ink, on average out of 255, between the number's strokes.
 const MAX_BETWEEN: u32 = 48;
 
@@ -79,75 +84,61 @@ fn digits(image: &RgbaImage) -> Option<RgbaImage> {
         .pixels()
         .map(|p| ((grey(p) - lo) / (hi - lo) * 255.0).clamp(0.0, 255.0) as u8)
         .collect();
-    let blobs = components(w, h, Connect::Eight, |i| ink[i] > 128);
+    let blobs = components(w, h, Connect::Eight, |i| ink[i] > INK);
 
-    // The blobs clear of the edges, by index; then clusters of the tall ones whose columns
-    // overlap or nearly touch.
-    let kept: Vec<usize> = (0..blobs.len()).filter(|&i| !blobs[i].edge).collect();
-    let tallest = kept.iter().map(|&i| blobs[i].h()).max()?;
-    let mut tall: Vec<usize> = kept
-        .into_iter()
-        .filter(|&i| blobs[i].h() * 5 >= tallest * 3)
-        .collect();
-    tall.sort_by_key(|&i| blobs[i].x0);
-    let join = (tallest / 3).max(2);
-    let mut clusters: Vec<Vec<usize>> = Vec::new();
+    // The tall blobs clear of the edges; then the last of them whose columns overlap or nearly
+    // touch.
+    let clear = blobs.iter().filter(|b| !b.edge);
+    let tallest = clear.clone().map(Component::h).max()?;
+    let mut tall: Vec<&Component> = clear.filter(|b| b.h() * 5 >= tallest * 3).collect();
+    tall.sort_by_key(|b| b.x0);
+    let gap = (tallest / 3).max(2);
+    let mut number: Vec<&Component> = Vec::new();
     for b in tall {
-        match clusters.last_mut() {
-            Some(c) if blobs[b].x0 <= c.iter().map(|&j| blobs[j].x1).max().unwrap_or(0) + join => {
-                c.push(b)
-            }
-            _ => clusters.push(vec![b]),
+        if number.iter().all(|n| b.x0 > n.x1 + gap) {
+            number.clear();
         }
+        number.push(b);
     }
-    let number = clusters.pop()?;
-    let (x0, y0, x1, y1) = bounds(number.iter().map(|&i| &blobs[i]))?;
+    let at = bounds(number.iter().copied())?;
 
     // The number is crisp ink on a dark plate: between its strokes there's next to none. A
     // wash of light (a lens flare, a spell) leaves ink everywhere, and is no number.
-    let label = labels(&blobs, ink.len());
-    let between: Vec<u32> = (y0..=y1)
-        .flat_map(|y| (x0..=x1).map(move |x| (y * w + x) as usize))
-        .filter(|&i| label[i].is_none())
-        .map(|i| ink[i] as u32)
+    let between: Vec<u32> = (at.y..at.y + at.h)
+        .flat_map(|y| (at.x..at.x + at.w).map(move |x| (y * w + x) as usize))
+        .filter(|&i| ink[i] <= INK)
+        .map(|i| u32::from(ink[i]))
         .collect();
     if between.iter().sum::<u32>() > MAX_BETWEEN * between.len() as u32 {
         return None;
     }
 
-    // Faint edges of the kept blobs stay; other blobs' ink inside the bounds goes.
-    let pad = 2;
-    let (x0, y0) = (x0.saturating_sub(pad), y0.saturating_sub(pad));
-    let (x1, y1) = ((x1 + pad).min(w - 1), (y1 + pad).min(h - 1));
-    Some(RgbaImage::from_fn(x1 - x0 + 1, y1 - y0 + 1, |x, y| {
-        let i = ((y0 + y) * w + x0 + x) as usize;
-        let v = match label[i] {
-            Some(id) if !number.contains(&id) => 0,
-            _ => ink[i],
-        };
+    // The strokes' faint edges stay; other blobs' ink inside the bounds goes.
+    let mut own = vec![false; ink.len()];
+    number
+        .iter()
+        .flat_map(|b| &b.pixels)
+        .for_each(|&i| own[i] = true);
+    let at = with_room(at, 2, w, h);
+    Some(RgbaImage::from_fn(at.w, at.h, |x, y| {
+        let i = ((at.y + y) * w + at.x + x) as usize;
+        let v = if own[i] || ink[i] <= INK { ink[i] } else { 0 };
         Rgba([v, v, v, 255])
     }))
-}
-
-/// `n` copies of `digits` side by side, a word's gap apart.
-fn repeat(digits: &RgbaImage, n: usize) -> RgbaImage {
-    text::tile(digits, n as u32, digits.height() * 3 / 4)
 }
 
 /// The number a read of `n` copies agrees on: `n` words that read the same, or one run that is
 /// the same digits `n` times over (the gaps read as nothing).
 fn agreed(raw: &str, n: usize) -> Option<u32> {
     let words: Vec<String> = raw.split_whitespace().map(String::from).collect();
-    let parts = if words.len() == n {
+    let copies = if words.len() == n {
         words
     } else {
-        text::copies(raw.chars(), n)?
+        text::copies(raw, n)?
     };
-    let first = text::number(&parts[0])?;
-    parts[1..]
-        .iter()
-        .all(|p| text::number(p) == Some(first))
-        .then_some(first)
+    let mut numbers = copies.iter().map(|c| text::number(c));
+    let first = numbers.next()??;
+    numbers.all(|n| n == Some(first)).then_some(first)
 }
 
 #[cfg(test)]

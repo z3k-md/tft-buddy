@@ -78,10 +78,11 @@ pub fn first_seen(raws: Vec<String>) -> Option<String> {
     raws.into_iter().find(|r| !r.is_empty())
 }
 
-/// `n` copies of `image` side by side on black, `gap` pixels apart. The OS engine reads a lone
-/// glyph ("4") as nothing but reads a row of them, which each region then checks agree.
-pub fn tile(image: &RgbaImage, n: u32, gap: u32) -> RgbaImage {
+/// `n` copies of `image` side by side on black, `gap` times its height apart. The OS engine reads
+/// a lone glyph ("4") as nothing but reads a row of them, which each region then checks agree.
+pub fn tile(image: &RgbaImage, n: u32, gap: f32) -> RgbaImage {
     let (w, h) = image.dimensions();
+    let gap = ((h as f32 * gap) as u32).max(2);
     let mut out = RgbaImage::from_pixel(n * w + (n - 1) * gap, h, image::Rgba([0, 0, 0, 255]));
     for i in 0..n {
         image::imageops::replace(&mut out, image, (i * (w + gap)) as i64, 0);
@@ -91,13 +92,21 @@ pub fn tile(image: &RgbaImage, n: u32, gap: u32) -> RgbaImage {
 
 /// A read of [`tile`]d copies cut back into its `n` parts, whitespace dropped: the engine runs
 /// copies together ("17 1717") as it likes. `None` when it doesn't split evenly or is empty.
-pub fn copies(read: impl Iterator<Item = char>, n: usize) -> Option<Vec<String>> {
-    let chars: Vec<char> = read.filter(|c| !c.is_whitespace()).collect();
+pub fn copies(read: &str, n: usize) -> Option<Vec<String>> {
+    let chars: Vec<char> = read.chars().filter(|c| !c.is_whitespace()).collect();
     if chars.is_empty() || !chars.len().is_multiple_of(n) {
         return None;
     }
     let parts = chars.chunks(chars.len() / n);
     Some(parts.map(|c| c.iter().collect()).collect())
+}
+
+/// What a read of `n` [`copies`] says when they all came back the same.
+pub fn same_copies(read: &str, n: usize) -> Option<String> {
+    let mut copies = copies(read, n)?;
+    copies.dedup();
+    let one = copies.pop()?;
+    copies.is_empty().then_some(one)
 }
 
 /// A `w`×`h` image of white ink on black, inked where `ink(x, y)`: glyphs redrawn clean of the
@@ -139,36 +148,19 @@ fn digitish(c: char) -> Option<char> {
     }
 }
 
-/// Every run of digits in `s`, as numbers. A letter between two digits that OCR often mistakes
-/// for a digit counts as one ("1O" is 10); elsewhere letters split runs.
+/// Every run of digits in `s`, as numbers. A letter beside a digit that OCR often mistakes for one
+/// counts as one ("1O" is 10); elsewhere letters split runs.
 pub fn numbers(s: &str) -> Vec<u32> {
     let chars: Vec<char> = s.chars().collect();
-    let mut out = Vec::new();
-    let mut run = String::new();
-    for (i, &c) in chars.iter().enumerate() {
-        let next_digit = chars.get(i + 1).is_some_and(|n| n.is_ascii_digit());
-        let prev_digit = i > 0 && chars[i - 1].is_ascii_digit();
-        let digit = if c.is_ascii_digit() {
-            Some(c)
-        } else if prev_digit || next_digit {
-            digitish(c)
-        } else {
-            None
-        };
-        match digit {
-            Some(d) => run.push(d),
-            None => {
-                if let Ok(n) = run.parse() {
-                    out.push(n);
-                }
-                run.clear();
-            }
-        }
-    }
-    if let Ok(n) = run.parse() {
-        out.push(n);
-    }
-    out
+    let is_digit = |i: usize| chars.get(i).is_some_and(char::is_ascii_digit);
+    let digit = |(i, &c): (usize, &char)| {
+        let beside_one = is_digit(i + 1) || i.checked_sub(1).is_some_and(is_digit);
+        digitish(c).filter(|_| c.is_ascii_digit() || beside_one)
+    };
+    let digits = chars.iter().enumerate().map(|c| digit(c).unwrap_or(' '));
+    let runs: String = digits.collect();
+    let numbers = runs.split_whitespace().map(str::parse);
+    numbers.filter_map(Result::ok).collect()
 }
 
 /// How many letters have to be added, dropped or changed to make one text of the other.
@@ -188,15 +180,12 @@ pub fn edits(a: &[char], b: &[char]) -> usize {
 
 /// A whole field that is one number, OCR's usual slips forgiven: "12", "l2", "O".
 pub fn number(s: &str) -> Option<u32> {
-    let t: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    if t.is_empty() {
-        return None;
-    }
-    let digits: Option<String> = t.chars().map(digitish).collect();
+    let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    let digits: Option<String> = s.chars().map(digitish).collect();
     match digits {
         Some(d) => d.parse().ok(),
-        None => match numbers(&t).as_slice() {
-            [n] => Some(*n),
+        None => match numbers(&s)[..] {
+            [n] => Some(n),
             _ => None,
         },
     }
@@ -204,13 +193,14 @@ pub fn number(s: &str) -> Option<u32> {
 
 /// "2-1" (or "2 - 1", "2—1"): stage and round.
 pub fn stage(s: &str) -> Option<(u8, u8)> {
-    let n = numbers(s);
-    match n.as_slice() {
-        [a, b] if (1..=9).contains(a) && (1..=9).contains(b) => Some((*a as u8, *b as u8)),
+    let (stage, round) = match numbers(s)[..] {
+        [stage, round] => (stage, round),
         // The dash read as nothing: "21".
-        [ab] if (11..=99).contains(ab) && ab % 10 != 0 => Some(((ab / 10) as u8, (ab % 10) as u8)),
-        _ => None,
-    }
+        [both] => (both / 10, both % 10),
+        _ => return None,
+    };
+    let one_digit = |n: u32| u8::try_from(n).ok().filter(|n| (1..=9).contains(n));
+    Some((one_digit(stage)?, one_digit(round)?))
 }
 
 /// "2/6": a current and a needed amount.
@@ -241,6 +231,7 @@ mod tests {
         assert_eq!(numbers("1O0"), vec![100]);
         assert_eq!(numbers("75% 25% 0%"), vec![75, 25, 0]);
         assert_eq!(numbers("Kobold Sif 100"), vec![100]);
+        assert_eq!(numbers("99999999999 7"), vec![7]);
     }
 
     #[test]
@@ -259,6 +250,7 @@ mod tests {
         assert_eq!(stage("4 — 7"), Some((4, 7)));
         assert_eq!(stage("21"), Some((2, 1)));
         assert_eq!(stage("20"), None);
+        assert_eq!(stage("2-10"), None);
         assert_eq!(stage(""), None);
     }
 
@@ -279,7 +271,7 @@ mod tests {
     #[test]
     fn tiles_and_ink_draw_on_black() {
         let d = RgbaImage::from_pixel(3, 8, image::Rgba([255; 4]));
-        let r = tile(&d, 3, 2);
+        let r = tile(&d, 3, 0.25);
         assert_eq!(r.dimensions(), (3 * 3 + 2 * 2, 8));
         assert_eq!(r.get_pixel(3, 0).0, [0, 0, 0, 255]);
         assert_eq!(r.get_pixel(5, 0).0, [255; 4]);
@@ -292,11 +284,12 @@ mod tests {
 
     #[test]
     fn a_read_of_copies_splits_evenly_or_not_at_all() {
-        let copies = |read: &str, n| copies(read.chars(), n);
         assert_eq!(copies("17 1717", 3).unwrap(), ["17", "17", "17"]);
         assert_eq!(copies("5 6", 2).unwrap(), ["5", "6"]);
         assert_eq!(copies("1717", 3), None);
         assert_eq!(copies(" ", 3), None);
+        assert_eq!(same_copies("17 1717", 3).as_deref(), Some("17"));
+        assert_eq!(same_copies("171718", 3), None);
     }
 
     #[test]
