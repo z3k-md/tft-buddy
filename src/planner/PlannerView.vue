@@ -121,7 +121,7 @@
     if (!idx) return;
     tips.close();
     comps.mark(comp.id);
-    await actions.browseComp(comp, boardOf(idx, comp, finder.question.value));
+    await actions.browseComp(comp.name, boardOf(idx, comp, finder.question.value));
   }
 
   /** A champion clicked on the board: its items. */
@@ -357,7 +357,6 @@
         :actions="actions"
         :bridge="bridge"
         @enter="enterHit(true)"
-        @open-plan="actions.loadPlan"
         @open-comp="openComp"
         @light="(id) => (light = id)"
         @seek="seekHolders"

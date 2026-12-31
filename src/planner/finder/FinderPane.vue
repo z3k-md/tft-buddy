@@ -39,7 +39,6 @@
   const emit = defineEmits<{
     /** A match clicked: as Enter on it. */
     enter: [];
-    openPlan: [id: string];
     openComp: [comp: ListedComp];
     /** The trait whose champions light up on the board. */
     light: [traitId: string | null];
@@ -169,7 +168,7 @@
           :actions="actions"
           :bridge="bridge"
           @go="(to) => (tab = to)"
-          @open="(id) => emit('openPlan', id)"
+          @open="actions.loadPlan"
           @open-comp="(comp) => emit('openComp', comp)"
           @light="(id) => emit('light', id)"
           @seek="(terms, levels) => emit('seek', terms, levels)"
@@ -183,7 +182,7 @@
           :in-plan="plan.copies"
           :active-id="plan.id"
           :overview="overview"
-          @open="(id) => emit('openPlan', id)"
+          @open="actions.loadPlan"
           @open-comp="(comp) => emit('openComp', comp)"
           @remove="(id) => actions.edit({ kind: 'delete', plan_id: id })"
         />

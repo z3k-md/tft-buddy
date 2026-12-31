@@ -86,8 +86,8 @@ describe('usePlanActions', () => {
     const { planner, actions } = await setup();
     const before = planner.state.value!.saved.length;
     const board = { unit_ids: [LUX, JINX], bonus_traits: [] };
-    void actions.addComp({ name: 'Duo' }, board);
-    expect(await actions.addComp({ name: 'Duo' }, board)).toBe(true);
+    void actions.browseComp('Duo', board);
+    expect(await actions.browseComp('Duo', board)).toBe(true);
     expect(planner.state.value!.saved).toHaveLength(before + 1);
   });
 
@@ -106,17 +106,17 @@ describe('usePlanActions', () => {
   test('a comp is added once: again, it opens the plan with the same board', async () => {
     const { planner, actions, said, ids } = await setup();
     const board = { unit_ids: [LUX, JINX, 'gone from the set'], bonus_traits: [] };
-    expect(await actions.addComp({ name: 'Duo' }, board)).toBe(true);
+    expect(await actions.browseComp('Duo', board)).toBe(true);
     const added = planner.state.value!.active.id;
     expect(ids().sort()).toEqual([JINX, LUX]);
     await actions.newPlan();
     actions.addUnit(LUX);
     await settled();
     // Its own name says enough.
-    expect(await actions.addComp({ name: 'Duo' }, board)).toBe(true);
+    expect(await actions.browseComp('Duo', board)).toBe(true);
     expect(planner.state.value!.active.id).toBe(added);
     await actions.newPlan();
-    expect(await actions.addComp({ name: 'Pair' }, board)).toBe(true);
+    expect(await actions.browseComp('Pair', board)).toBe(true);
     expect(planner.state.value!.active.id).toBe(added);
     expect(said).toEqual([
       ['Added Duo · 1 not in this set', 'info'],
@@ -126,22 +126,20 @@ describe('usePlanActions', () => {
 
   test('comps browsed share a tab, and one that has a plan opens it', async () => {
     const { planner, actions } = await setup();
-    await actions.addComp({ name: 'Mine' }, { unit_ids: [JINX, LUX], bonus_traits: [] });
+    await actions.holdRoute('Mine', { unit_ids: [JINX, LUX], bonus_traits: [] });
     const mine = planner.state.value!.active.id;
     const tabs = planner.state.value!.tabs.length;
-    await actions.browseComp({ name: 'A' }, { unit_ids: [LUX], bonus_traits: [] });
-    await actions.browseComp({ name: 'B' }, { unit_ids: [JINX], bonus_traits: [] });
+    await actions.browseComp('A', { unit_ids: [LUX], bonus_traits: [] });
+    await actions.browseComp('B', { unit_ids: [JINX], bonus_traits: [] });
     expect(planner.state.value!.active.name).toBe('B');
     expect(planner.state.value!.tabs).toHaveLength(tabs + 1);
-    await actions.browseComp({ name: 'C' }, { unit_ids: [LUX, JINX], bonus_traits: [] });
+    await actions.browseComp('C', { unit_ids: [LUX, JINX], bonus_traits: [] });
     expect(planner.state.value!.active.id).toBe(mine);
   });
 
   test('a comp with no known champion opens nothing', async () => {
     const { actions, said } = await setup();
-    expect(await actions.addComp({ name: 'Duo' }, { unit_ids: ['gone'], bonus_traits: [] })).toBe(
-      false
-    );
+    expect(await actions.browseComp('Duo', { unit_ids: ['gone'], bonus_traits: [] })).toBe(false);
     expect(said).toEqual([['no_known_units', 'error']]);
   });
 
@@ -218,7 +216,7 @@ describe('usePlanActions', () => {
   test('while the highlights are off, a flag turns them on for its board alone', async () => {
     const { planner, actions, highlights } = await setup();
     const first = planner.state.value!.active.id;
-    await actions.addComp({ name: 'Other' }, { unit_ids: [JINX, LUX], bonus_traits: [] });
+    await actions.browseComp('Other', { unit_ids: [JINX, LUX], bonus_traits: [] });
     await highlights.set(false);
     await actions.flipFlag(first);
     expect(highlights.on.value).toBe(true);
@@ -229,7 +227,7 @@ describe('usePlanActions', () => {
   test('a board held from an empty one is marked, whatever was before', async () => {
     const { planner, actions, said } = await setup();
     const first = planner.state.value!.active.id;
-    await actions.addComp({ name: 'Other' }, { unit_ids: [JINX], bonus_traits: [] });
+    await actions.browseComp('Other', { unit_ids: [JINX], bonus_traits: [] });
     const other = planner.state.value!.active.id;
     await actions.newPlan();
     expect(await actions.holdRoute('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] })).toBe(true);

@@ -3,6 +3,12 @@ import type { CatalogIndex } from './catalog';
 import { byCarries, compMatches } from './comps';
 import type { PlanSummary, Term } from '../contract';
 
+/** A board to open as a plan: its champions, and its emblems' traits. */
+export interface CompBoard {
+  unit_ids: string[];
+  bonus_traits: string[];
+}
+
 /** The same for any two boards with the same champions and emblems, however ordered; a champion's
  * copies don't count. */
 const boardKey = (unitIds: readonly string[], bonus: readonly string[]) =>

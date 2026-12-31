@@ -3,17 +3,21 @@
 import { ref } from 'vue';
 import { errorText } from '../errors';
 import type { MarksSwitch } from '../marks';
-import type { CompBoard } from './finder/compList';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
-import { planWith } from './plans';
+import { planWith, type CompBoard } from './plans';
 import type { Hex, PlanSummary, TeamCodeExport } from '../contract';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
 const SLOW_MS = 150;
 
-export type PlanActions = ReturnType<typeof usePlanActions>;
+/** What the panes can do by themselves. The rest moves the screen too: a pane asks for it with an
+ * event, and PlannerView does both. */
+export type PlanActions = Omit<
+  ReturnType<typeof usePlanActions>,
+  'browseComp' | 'importCode' | 'saveAs' | 'takeSnapshot'
+>;
 
 export function usePlanActions(planner: Planner, toast: Toast, highlights: MarksSwitch) {
   const { index, state, send: edit } = planner;
@@ -81,20 +85,15 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     });
   }
 
-  /** A comp's board as a new plan. One that already has its champions and emblems opens instead. */
-  const addComp = (comp: { name: string }, board: CompBoard) => openBoard(comp, board, false);
-  /** The same to have a look at: the next comp browsed takes its tab ({@link Tab.browsed}). */
-  const browseComp = (comp: { name: string }, board: CompBoard) => openBoard(comp, board, true);
-  async function openBoard(
-    comp: { name: string },
-    board: CompBoard,
-    browsed: boolean
-  ): Promise<boolean> {
+  /** A comp to have a look at: the next one browsed takes its tab ({@link Tab.browsed}). */
+  const browseComp = (name: string, board: CompBoard) => openBoard(name, board, true);
+  /** A board as a new plan. One that already has its champions and emblems opens instead. */
+  async function openBoard(called: string, board: CompBoard, browsed: boolean): Promise<boolean> {
     const idx = index.value;
     if (!idx) return false;
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
-    const name = comp.name.trim() || null;
+    const name = called.trim() || null;
     let same = undefined as PlanSummary | undefined;
     const out = await edit((s) => {
       same = planWith(s.saved, known, bonus_traits, s.active.id);
@@ -108,7 +107,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     }
     if (out?.report?.kind !== 'add_comp') return false;
     const { skipped } = out.report;
-    if (skipped.length) toast(`Added ${comp.name} · ${skipped.length} not in this set`, 'info');
+    if (skipped.length) toast(`Added ${called} · ${skipped.length} not in this set`, 'info');
     return true;
   }
 
@@ -128,7 +127,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
   /** A way to an unlock as a board of its own. The shop marks it and the board it's from. */
   async function holdRoute(name: string, board: CompBoard): Promise<boolean> {
     const from = state.value?.active.id;
-    if (!(await addComp({ name }, board))) return false;
+    if (!(await openBoard(name, board, false))) return false;
     const to = state.value?.active.id;
     // One with no champions has nothing to mark, and may have gone as it was left.
     const marks = state.value?.saved.some((p) => p.id === from && p.unit_ids.length);
@@ -197,7 +196,6 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     undo,
     loadPlan,
     newPlan,
-    addComp,
     browseComp,
     flipFlag,
     holdRoute,

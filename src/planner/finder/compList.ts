@@ -5,7 +5,7 @@ import type { PlannerBridge } from '../bridge';
 import { nameKey, type CatalogIndex } from '../catalog';
 import { filterComps, useEmblemSplit, type EmblemFilter } from './emblemSplit';
 import type { Finder } from './finder';
-import { savedBoards } from '../plans';
+import { savedBoards, type CompBoard } from '../plans';
 import { byCarries, findComps, pickLineup, sortComps, type CompSort } from '../comps';
 import {
   THIN_COPIES,
@@ -76,12 +76,6 @@ function fromAnswer(row: CompRow): ListedComp {
     unit_ids: [...row.carriers.map((c) => c.unit_id), ...row.unit_ids],
     items: new Map(row.carriers.map((c) => [c.unit_id, c.item_ids])),
   };
-}
-
-/** A board to open as a plan: its champions, and its emblems' traits. */
-export interface CompBoard {
-  unit_ids: string[];
-  bonus_traits: string[];
 }
 
 /** A comp's board, with the emblems searched for that it holds. */
