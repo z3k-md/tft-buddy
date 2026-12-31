@@ -220,6 +220,9 @@ pub fn focus(game: &GameWindow) {
     }
 }
 
+/// No popup here can take the keyboard from the planner.
+pub fn give_keyboard(_: isize) {}
+
 /// An app here takes the front when it opens a window for the player.
 pub fn hand_over_keyboard() {}
 
@@ -320,6 +323,11 @@ pub fn place(raw: isize, rect: Rect, moved: bool) {
     }
     window.orderFrontRegardless();
     follow_pointer();
+}
+
+/// As [`place`]: the planner's level keeps it above every popup.
+pub fn place_under(raw: isize, rect: Rect, moved: bool, _: isize) {
+    place(raw, rect, moved);
 }
 
 pub fn hide(raw: isize) {

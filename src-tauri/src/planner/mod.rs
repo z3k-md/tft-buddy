@@ -316,7 +316,8 @@ impl Planner {
         lock(log).state(state, &wanted, now_ms());
     }
 
-    /// A match's loading screen is up: everything of the last one goes now, not at the first shop.
+    /// A match's loading screen is up: everything of the last one goes now, not at the first shop,
+    /// and so does a blank board left up beside a comp.
     fn loading(&self) {
         {
             let mut this_match = lock(&self.this_match);
@@ -328,6 +329,25 @@ impl Planner {
             self.match_began(&mut this_match, now);
         }
         self.follow_match();
+        // With the planner open, the player may be about to fill it.
+        if !crate::windows::panel_open() {
+            self.leave_unused();
+        }
+    }
+
+    fn leave_unused(&self) {
+        let (state, pending) = {
+            let mut store = lock(&self.store);
+            if !store.leave_unused() {
+                return;
+            }
+            (store.state(), store.pending_write())
+        };
+        log::info!(
+            "planner: an unused board closed; \"{}\" is active",
+            state.active.name
+        );
+        self.publish(state, pending);
     }
 
     /// Takes what the game's own panels have told of Collab.

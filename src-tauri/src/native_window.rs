@@ -154,9 +154,9 @@ impl Placed {
 #[cfg(target_os = "macos")]
 pub use native::never_activate;
 pub use native::{
-    dragged, focus, hand_over_keyboard, handle, has_keyboard, hide, in_front, keep_drags_inside,
-    keyboard_moved, keyboard_panel, move_to, moved_to, pass_clicks, place, pointer, popup,
-    set_region, set_scale, show_with_keyboard,
+    dragged, focus, give_keyboard, hand_over_keyboard, handle, has_keyboard, hide, in_front,
+    keep_drags_inside, keyboard_moved, keyboard_panel, move_to, moved_to, pass_clicks, place,
+    place_under, pointer, popup, set_region, set_scale, show_with_keyboard,
 };
 
 #[cfg(target_os = "macos")]
@@ -325,23 +325,24 @@ mod native {
 
     /// Shows the window at (x, y) with this size, topmost, without activating it. Unless
     /// `moved`, it only re-asserts the z-order, in case another topmost window came up.
-    pub fn place(raw: isize, (x, y, w, h): Rect, moved: bool) {
+    pub fn place(raw: isize, rect: Rect, moved: bool) {
+        place_after(raw, rect, moved, HWND_TOPMOST);
+    }
+
+    /// As [`place`], just beneath the topmost window `above`.
+    pub fn place_under(raw: isize, rect: Rect, moved: bool, above: isize) {
+        place_after(raw, rect, moved, hwnd(above));
+    }
+
+    fn place_after(raw: isize, (x, y, w, h): Rect, moved: bool, after: HWND) {
         let flags = if moved {
             SWP_NOACTIVATE | SWP_SHOWWINDOW
         } else {
             SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE
         };
-        // SAFETY: our own window's handle; a stale one only makes the call fail.
+        // SAFETY: our own windows' handles; a stale one only makes the call fail.
         unsafe {
-            let _ = SetWindowPos(
-                hwnd(raw),
-                Some(HWND_TOPMOST),
-                x,
-                y,
-                w as i32,
-                h as i32,
-                flags,
-            );
+            let _ = SetWindowPos(hwnd(raw), Some(after), x, y, w as i32, h as i32, flags);
         }
     }
 
@@ -383,9 +384,14 @@ mod native {
     /// Brings the game to the front with the keyboard. Window management only: no input
     /// reaches it.
     pub fn focus(game: &GameWindow) {
+        give_keyboard(game.hwnd);
+    }
+
+    /// Brings a window to the front with the keyboard, from another of ours that has it.
+    pub fn give_keyboard(raw: isize) {
         // SAFETY: a top-level window's handle; a stale one only makes the call fail.
         unsafe {
-            let _ = SetForegroundWindow(hwnd(game.hwnd));
+            let _ = SetForegroundWindow(hwnd(raw));
         }
     }
 
@@ -461,6 +467,8 @@ mod native {
 
     pub fn place(_: isize, _: Rect, _: bool) {}
 
+    pub fn place_under(_: isize, _: Rect, _: bool, _: isize) {}
+
     pub fn set_region(_: isize, _: &[Rect]) {}
 
     pub fn hide(_: isize) {}
@@ -474,6 +482,8 @@ mod native {
     }
 
     pub fn focus(_: &GameWindow) {}
+
+    pub fn give_keyboard(_: isize) {}
 
     pub fn hand_over_keyboard() {}
 

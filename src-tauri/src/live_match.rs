@@ -30,8 +30,7 @@ fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
     source.follow(&mut |sight| {
         let settings = shared.settings();
         // The strip is one of the highlights: the switch that turns those off hides it too.
-        let on = settings.shop_marks && settings.plan_strip;
-        let show_strip = on && !crate::windows::panel_open();
+        let show_strip = settings.shop_marks && settings.plan_strip;
         planner.sight(sight, show_strip);
     });
 }

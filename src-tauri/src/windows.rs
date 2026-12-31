@@ -3,13 +3,16 @@
 //! - **overlay** (`overlay.rs`): click-through, never focused; draws the shop marks. Shown over
 //!   the game's client area while the game is in front or the panel is open over it. It stays
 //!   up as the panel opens, so it stays beneath the panel.
+//! - **strip** (`strip.rs`): the lit plans as checklists. Shown when the overlay is, beneath the
+//!   panel too, but it takes clicks and drags as the button does. One that takes the keyboard from
+//!   the panel gives it back.
 //! - **button**: a small round TFT Buddy button over the game. Clickable but never activated
 //!   (`WS_EX_NOACTIVATE`), so clicking it doesn't take the keyboard from TFT; dragged anywhere,
 //!   its spot remembered as fractions of the client area. Shown while the game is in front and
 //!   the panel is closed.
 //! - **ticks** (`ticks.rs`): the tick boxes on marked shop cards. Clickable like the button, and
-//!   shown when it is. So is the **strip** (`strip.rs`), the lit plans as checklists,
-//!   which can be dragged as the button can, and the **Collab badge** (`collab_badge.rs`).
+//!   shown when it is. So is the **Collab badge** (`collab_badge.rs`), which can be dragged as the
+//!   button can.
 //! - **panel**: the planner over the game. Created hidden at start so opening it is only a
 //!   show and a focus. A chord opens it on the plan as it is, another with the player's board in
 //!   the game copied in. It takes the keyboard while open; `Esc`, either chord, or a click on the
@@ -88,6 +91,12 @@ pub fn panel_open() -> bool {
 /// The panel is open over the game (not on the desk): the game is still on screen beneath it.
 pub fn panel_over_game() -> bool {
     panel_open() && !PANEL_ON_DESK.load(Ordering::SeqCst)
+}
+
+/// The panel's native handle, while it's open.
+pub fn open_panel_handle() -> Option<isize> {
+    let raw = PANEL_HWND.load(Ordering::SeqCst);
+    (panel_open() && raw != 0).then_some(raw)
 }
 
 /// The panel has the keyboard.
@@ -376,7 +385,7 @@ struct Seen {
     panel_open: bool,
     /// The open panel is on the desk, not over the game.
     panel_on_desk: bool,
-    /// The open panel has the keyboard.
+    /// The open panel has the keyboard, or the strip, which gives it back.
     panel_front: bool,
     /// The panel opened less than [`OPEN_GRACE_MS`] ago.
     in_grace: bool,
@@ -385,6 +394,7 @@ struct Seen {
 /// Where the windows over the game go (`None`: hidden), and whether the chords are armed.
 #[derive(Debug, PartialEq)]
 struct Shown {
+    /// The plan strip too.
     overlay: Option<ClientRect>,
     button: Option<ClientRect>,
     ticks: Option<ClientRect>,
@@ -403,7 +413,7 @@ impl Seen {
         let over_game = |show: bool| self.game.filter(|_| show);
         let playing = self.game_front && !self.panel_open;
         Shown {
-            // It draws the marks over the game while it's in front or the panel is open over it.
+            // Marks and strip show over the game while it's in front or the panel is open over it.
             overlay: over_game(self.game_front || (self.panel_open && !self.panel_on_desk)),
             // With the panel open it would only sit over it.
             button: over_game(playing),
@@ -439,11 +449,12 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 let game_front = game.is_some() && shared.game().is_some_and(|g| g.foreground);
                 // Asked once: a panel opening on another thread meanwhile hasn't had the focus yet.
                 let open = panel_open();
+                let on_strip = open && crate::strip::has_keyboard();
                 let mut seen = Seen {
                     game,
                     game_front,
                     panel_open: open,
-                    panel_front: open && panel_has_focus(),
+                    panel_front: open && (on_strip || panel_has_focus()),
                     in_grace: now_ms().saturating_sub(OPENED_AT.load(Ordering::SeqCst))
                         < OPEN_GRACE_MS,
                     panel_on_desk: PANEL_ON_DESK.load(Ordering::SeqCst),
@@ -454,11 +465,17 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 // Asked again, so the button is back on the tick that closes the panel.
                 seen.panel_open = panel_open();
                 seen.panel_on_desk = PANEL_ON_DESK.load(Ordering::SeqCst);
+                if on_strip
+                    && !crate::strip::dragging()
+                    && let Some(panel) = open_panel_handle()
+                {
+                    native_window::give_keyboard(panel);
+                }
                 let shown = seen.shown();
                 crate::overlay::update(&app, shown.overlay);
                 place_button(&app, &settings, shown.button);
                 crate::ticks::follow(&app, shown.ticks);
-                crate::strip::follow(&app, &shared, shown.ticks);
+                crate::strip::follow(&app, &shared, shown.overlay);
                 crate::collab_badge::follow(&app, &settings, shown.ticks);
                 crate::stats_window::follow_pointer(&app);
                 save_spots(&shared);
@@ -608,7 +625,7 @@ mod tests {
     }
 
     #[test]
-    fn the_panel_over_the_game_keeps_the_marks_and_hides_what_takes_clicks() {
+    fn the_panel_over_the_game_keeps_the_marks_and_hides_the_button_and_boxes() {
         let marks_alone = Shown {
             overlay: Some(RECT),
             chords: true,

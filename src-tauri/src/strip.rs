@@ -6,7 +6,7 @@
 //! (`planner_done`), the grip in its bottom-right corner resizes it ([`strip_resize`]),
 //! and it's never activated, as the button isn't. It starts in the game's bottom-left corner,
 //! left of the shop. The planner says what it shows ([`shows`]), and the follow
-//! thread places it ([`follow`]).
+//! thread places it ([`follow`]), beneath the planner while that's open.
 
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -126,13 +126,26 @@ pub fn follow(app: &AppHandle, shared: &Shared, client: Option<ClientRect>) {
         // Where it's wanted by then: a resize may have placed it since.
         let _ = app.run_on_main_thread(move || {
             let rect = lock(&PLACED).rect();
-            if let Some(rect) = rect {
-                native_window::place(hwnd, rect, moved);
+            match (rect, crate::windows::open_panel_handle()) {
+                (Some(rect), Some(panel)) => native_window::place_under(hwnd, rect, moved, panel),
+                (Some(rect), None) => native_window::place(hwnd, rect, moved),
+                (None, _) => {}
             }
         });
     } else if hide {
         let _ = app.run_on_main_thread(move || native_window::hide(hwnd));
     }
+}
+
+/// The strip has the keyboard: a press on it takes that from the planner, a window of the same app,
+/// though never from the game.
+pub fn has_keyboard() -> bool {
+    native_window::has_keyboard(HWND.load(Ordering::SeqCst))
+}
+
+/// The player is dragging the strip.
+pub fn dragging() -> bool {
+    native_window::dragging(HWND.load(Ordering::SeqCst))
 }
 
 /// The strip moved. A move to anywhere but where we last put it is the player's drag: the new spot

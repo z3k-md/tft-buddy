@@ -277,6 +277,28 @@ fn a_new_match_closes_every_tab() {
 }
 
 #[test]
+fn a_match_starts_on_the_comp_beside_an_unused_board() {
+    let dir = TempDir::new("tabs-unused");
+    let mut s = open(&dir);
+    // The only board stays, blank or not.
+    assert!(!s.leave_unused());
+    let a = comp(&mut s, "A", &["DA_Jinx19"]);
+    assert!(!s.leave_unused());
+
+    ok(&mut s, PlanEdit::New { name: None });
+    assert!(s.leave_unused());
+    assert_eq!(tabs(&s.state()), ["A*"]);
+    assert_eq!((&s.active().id, s.plans().len()), (&a, 1));
+
+    // One with an emblem, or that undo could fill again, was used.
+    ok(&mut s, PlanEdit::New { name: None });
+    ok(&mut s, bonus("DA_Arcanist19", true));
+    assert!(!s.leave_unused());
+    ok(&mut s, PlanEdit::Clear);
+    assert!(!s.leave_unused());
+}
+
+#[test]
 fn tabs_are_kept_and_files_from_before_them_open() {
     let dir = TempDir::new("tabs-file");
     let mut s = open(&dir);

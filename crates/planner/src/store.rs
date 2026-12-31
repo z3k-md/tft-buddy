@@ -393,10 +393,7 @@ impl PlanStore {
     /// didn't save ([`Plan::saved`]). Every other tab closes. Counts as an edit; returns whether anything changed (not when
     /// a blank board is already active and the only one open).
     pub fn start_empty(&mut self, now_ms: u64) -> bool {
-        let active = self.active();
-        let blank = is_empty(active) && !active.saved && active.name == NEW_PLAN;
-        // A board that was cleared can still come back with undo.
-        let fresh = blank && !self.can_undo();
+        let fresh = self.unused() && self.active().name == NEW_PLAN;
         if fresh && self.tabs.list().len() == 1 {
             return false;
         }
@@ -407,6 +404,23 @@ impl PlanStore {
         self.keep(|p| p.saved && !p.units.is_empty());
         self.tabs = Tabs::default();
         self.undo.clear();
+        self.changed();
+        true
+    }
+
+    /// Closes the active board when it was never used and another is open, whose board takes over: a
+    /// match starts on the comp built in its queue, not on a blank board left beside it. Counts as an
+    /// edit; returns whether anything changed.
+    pub fn leave_unused(&mut self) -> bool {
+        if !self.unused() {
+            return false;
+        }
+        let beside = self.tabs.next_to(&self.active().id);
+        let Some(i) = beside.and_then(|id| self.plans.iter().position(|p| p.id == id)) else {
+            return false;
+        };
+        self.active = i;
+        // Empty and no longer up, it goes, and its tab with it.
         self.changed();
         true
     }
@@ -772,6 +786,11 @@ impl PlanStore {
             .iter()
             .position(|p| p.id == plan_id)
             .ok_or_else(|| EditError::new(EditErrorCode::UnknownPlan, format!("No plan {plan_id}")))
+    }
+
+    /// The active plan is blank, isn't saved, and has nothing undo could bring back.
+    fn unused(&self) -> bool {
+        is_empty(self.active()) && !self.active().saved && !self.can_undo()
     }
 
     /// The active plan has something to undo.
