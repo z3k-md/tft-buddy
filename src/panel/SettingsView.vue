@@ -42,7 +42,7 @@
     try {
       await load();
     } catch (e) {
-      error.value = errorText(e, JSON.stringify);
+      error.value = errorText(e);
     }
   });
 

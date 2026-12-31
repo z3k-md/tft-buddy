@@ -34,7 +34,7 @@ export function holdSettings(
       } catch (e) {
         // A new object, so the refused control is drawn again as it was.
         settings.value &&= { ...settings.value };
-        return errorText(e, JSON.stringify);
+        return errorText(e);
       }
     },
   };

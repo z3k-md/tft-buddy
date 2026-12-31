@@ -5,9 +5,6 @@ import type { Settings, Status } from './contract';
 import { listen } from './ipc';
 import { createMarksSwitch } from './marks';
 
-/** In a plain browser (`bun run vite`) there is no backend. */
-export const HAS_BACKEND = '__TAURI_INTERNALS__' in window;
-
 /** Calls back with the status now and then once a second, and keeps the marks switch to it. */
 export async function watchStatus(onStatus: (status: Status) => void): Promise<UnlistenFn> {
   const take = (status: Status) => {

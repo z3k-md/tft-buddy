@@ -22,7 +22,7 @@
       else if (!props.ready)
         await new Promise((named) => watch(() => props.ready, named, { once: true }));
     } catch (e) {
-      outcome.value = errorText(e, JSON.stringify);
+      outcome.value = errorText(e);
     }
     busy.value = null;
   }
