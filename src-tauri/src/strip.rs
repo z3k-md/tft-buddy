@@ -1,8 +1,9 @@
 //! The plan strip's window: the lit plans as checklists over the game, a row each
 //! (`buddy_planner::strip`, src/strip/).
 //!
-//! It's a window of its own, since the overlay lets every click through to the game: a press
-//! anywhere on the strip drags it, the grip in its bottom-right corner resizes it ([`strip_resize`]),
+//! It's a window of its own, since the overlay lets every click through to the game: a drag
+//! from anywhere on the strip moves it, a click on a champion ticks it off or takes its tick back
+//! (`planner_done`), the grip in its bottom-right corner resizes it ([`strip_resize`]),
 //! and it's never activated, as the button isn't. It starts in the game's bottom-left corner,
 //! left of the shop. The planner says what it shows ([`shows`]), and the follow
 //! thread places it ([`follow`]).
@@ -374,6 +375,7 @@ mod tests {
                     name: String::new(),
                     cost: 1,
                     star: None,
+                    done: false,
                 })
                 .collect(),
         };

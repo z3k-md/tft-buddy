@@ -123,7 +123,7 @@ const teamCodeExport = tagged({
   refused: { reason: exportRefusal, missing: array(str) },
 });
 const flagColor = oneOf('green', 'blue', 'red', 'purple', 'orange');
-const stripUnit = object({ unit_id: str, name: str, cost: uint, star: nullable(uint) });
+const stripUnit = object({ unit_id: str, name: str, cost: uint, star: nullable(uint), done: bool });
 export const planStrip = object({
   rows: array(object({ flag: nullable(flagColor), units: array(stripUnit) })),
 });

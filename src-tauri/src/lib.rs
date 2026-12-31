@@ -384,7 +384,7 @@ mod tests {
             (
                 strip::LABEL,
                 include_str!("../capabilities/strip.json"),
-                &["art_manifest", "strip_resize"],
+                &["art_manifest", "strip_resize", "planner_done"],
             ),
             (
                 ticks::LABEL,

@@ -489,6 +489,8 @@ export interface StripUnit {
   cost: number;
   /** The player's best copy, 1 to 3; null while they have none. */
   star: number | null;
+  /** Ticked off: the shop doesn't mark it. */
+  done: boolean;
 }
 
 export interface StripRow {

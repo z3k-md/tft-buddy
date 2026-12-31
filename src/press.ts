@@ -1,0 +1,51 @@
+// A press on a window that can be dragged: let go where it was, it's a click, and moved, it's a drag.
+
+/** Pixels the pointer may move before a press becomes a drag. */
+const DRAG_AFTER = 4;
+
+type At = Pick<PointerEvent, 'screenX' | 'screenY'>;
+
+export interface Press<T> {
+  /** The left button went down on `on`. */
+  down(e: At, on: T): void;
+  move(e: At & Pick<PointerEvent, 'buttons'>): void;
+  up(): void;
+  cancel(): void;
+}
+
+/** `click` is told what the press was on, at its release; `drag` is called as soon as it moves.
+ * `ended`, if given, is called when a press stops being a click in the making, whatever became of it. */
+export function createPress<T>(
+  click: (on: T) => void,
+  drag: () => void,
+  ended?: () => void
+): Press<T> {
+  let start: { x: number; y: number; on: T } | null = null;
+
+  function end() {
+    const was = start;
+    start = null;
+    if (was) ended?.();
+    return was;
+  }
+
+  return {
+    down(e, on) {
+      start = { x: e.screenX, y: e.screenY, on };
+    },
+    move(e) {
+      if (!start) return;
+      // Released outside the window: that press is over, and a later hover mustn't drag.
+      if (!(e.buttons & 1)) end();
+      else if (Math.hypot(e.screenX - start.x, e.screenY - start.y) >= DRAG_AFTER) {
+        end();
+        drag();
+      }
+    },
+    up() {
+      const was = end();
+      if (was) click(was.on);
+    },
+    cancel: () => void end(),
+  };
+}

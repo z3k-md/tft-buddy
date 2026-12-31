@@ -5,6 +5,7 @@
 //! Snapshot copies into a plan (`buddy_planner::snapshot`), once it stands still;
 //! `planner://board` says whether there is one.
 
+use std::collections::BTreeSet;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -126,6 +127,8 @@ impl Planner {
         } else {
             Vec::new()
         };
+        // Held until the strip is out, so one with old ticks never lands after a newer.
+        let this_match = lock(&self.this_match);
         let mut strip = lock(&self.strip);
         if let Some(known) = &state.units
             && let Some(units) = known.since(now.saturating_sub(BOARD_FRESH_MS))
@@ -136,7 +139,7 @@ impl Planner {
             });
             strip.holding.board(units, known.as_of_ms);
         }
-        let next = PlanStrip::of(&lit, &self.catalog, &strip.holding);
+        let next = PlanStrip::of(&lit, &self.catalog, &strip.holding, this_match.known.done());
         self.send_strip(&mut strip, next, now);
     }
 
@@ -192,6 +195,14 @@ impl Planner {
         })
     }
 
+    /// Shows a tick on the strip at once, not at the next sight of the match. Called with the
+    /// match's lock held.
+    pub(super) fn tick_strip(&self, done: &BTreeSet<String>) {
+        let mut strip = lock(&self.strip);
+        let next = strip.sent.clone().ticked(done);
+        self.send_strip(&mut strip, next, now_ms());
+    }
+
     pub fn hide_strip(&self) {
         self.send_strip(&mut lock(&self.strip), PlanStrip::default(), now_ms());
     }
@@ -223,6 +234,7 @@ mod tests {
                     name: "Jinx".into(),
                     cost: 1,
                     star: None,
+                    done: false,
                 }],
             }],
         };

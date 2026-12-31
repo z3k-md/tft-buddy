@@ -10,13 +10,15 @@
   import { chordLabel } from '../chord';
   import { useSubscriptions } from '../lifecycle';
   import { COMMANDS } from '../planner/types';
+  import { createPress } from '../press';
   import BuddyHex from './BuddyHex.vue';
 
-  /** Pixels the pointer may move before a press becomes a drag. */
-  const DRAG_AFTER = 4;
-  let start: { x: number; y: number } | null = null;
-  let dragging = false;
   const pressed = ref(false);
+  const press = createPress<void>(
+    () => void invoke(COMMANDS.toggle),
+    () => void getCurrentWindow().startDragging(),
+    () => (pressed.value = false)
+  );
 
   // The chord and the marks as set, from the status: fetched at mount, then sent by Rust each
   // second.
@@ -33,34 +35,8 @@
   });
 
   function down(e: PointerEvent) {
-    if (e.button !== 0) return;
-    start = { x: e.screenX, y: e.screenY };
-    dragging = false;
+    press.down(e);
     pressed.value = true;
-  }
-
-  function move(e: PointerEvent) {
-    if (!start || dragging) return;
-    // Released outside the button: that press is over, and a later hover mustn't drag.
-    if (!(e.buttons & 1)) return cancel();
-    if (Math.hypot(e.screenX - start.x, e.screenY - start.y) >= DRAG_AFTER) {
-      dragging = true;
-      pressed.value = false;
-      start = null;
-      void getCurrentWindow().startDragging();
-    }
-  }
-
-  function cancel() {
-    start = null;
-    pressed.value = false;
-  }
-
-  function up() {
-    const click = start && !dragging;
-    start = null;
-    pressed.value = false;
-    if (click) void invoke(COMMANDS.toggle);
   }
 </script>
 
@@ -69,11 +45,11 @@
     class="hex-button"
     :class="{ pressed }"
     :title="title"
-    @pointerdown="down"
-    @pointermove="move"
-    @pointerup="up"
+    @pointerdown.left="down"
+    @pointermove="press.move"
+    @pointerup.left="press.up"
     @pointerleave="pressed = false"
-    @pointercancel="cancel"
+    @pointercancel="press.cancel"
     @contextmenu.prevent="toggleMarks"
   >
     <BuddyHex />

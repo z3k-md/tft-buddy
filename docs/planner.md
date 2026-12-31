@@ -111,6 +111,7 @@ Sona unlocks at level 10 once Collab has inspired its champions 20 times, so Col
 - A hidden shop clears after 50 ms. If readings stop, everything clears after 250 ms.
 - An "Akali" card's 2★ box has a `?` when only one of the two Akalis is planned.
 - The 2★ box stops a champion's highlights until the next match. Its tick on the board brings them back.
+- On the plan strip a champion ticked off is behind a check. A click on one there ticks it off or takes the tick back, to go for 3★ say. A press that moves drags the strip instead.
 - A click on a box within 250 ms of its card changing is ignored, so a reroll under the cursor ticks nothing.
 - Right-click the hex, or use Highlights in the planner, to turn them all off, the plan strip too. Turned on again, the flags are as they were; if none was lit, the plan that's up is.
 - While they're off, a click on a flag turns them on for that plan alone.

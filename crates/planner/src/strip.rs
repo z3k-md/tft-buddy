@@ -1,5 +1,5 @@
 //! The plan strip: each lit plan ([`crate::tabs`]) as a checklist over the game, saying which of its
-//! champions the player has on the board or the bench, and at which star.
+//! champions the player has on the board or the bench, at which star, and which are ticked off.
 //!
 //! [`Holding`] keeps what the player has from the board reader's units, and [`PlanStrip::of`] lays
 //! the lit plans beside it, a row each. The reader shows the board only while planning, and now and then loses the
@@ -12,7 +12,7 @@
 //! The same goes for a star level that drops (the 2★ sold, a 1★ kept). Only time with a board in
 //! sight counts: a fight or a look at another board neither keeps nor loses anyone.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -138,6 +138,8 @@ pub struct StripUnit {
     pub cost: u8,
     /// The player's best copy, 1 to 3; `None` while they have none.
     pub star: Option<u8>,
+    /// Ticked off this match: the shop doesn't mark it.
+    pub done: bool,
 }
 
 /// The strip to draw now, emitted as `planner://strip`. Each one replaces the previous one whole.
@@ -157,16 +159,31 @@ pub struct StripRow {
 }
 
 impl PlanStrip {
-    /// The strip for the lit plans ([`crate::PlanStore::lit`]).
-    pub fn of(lit: &[(Plan, FlagColor)], catalog: &Catalog, holding: &Holding) -> PlanStrip {
+    /// The strip for the lit plans ([`crate::PlanStore::lit`]), with the champions `done` ticked off
+    /// ([`crate::Match::done`]).
+    pub fn of(
+        lit: &[(Plan, FlagColor)],
+        catalog: &Catalog,
+        holding: &Holding,
+        done: &BTreeSet<String>,
+    ) -> PlanStrip {
         let flagged = lit.len() > 1;
         let rows = lit.iter().map(|(plan, color)| StripRow {
             flag: flagged.then_some(*color),
             units: StripUnit::all(plan, catalog, holding),
         });
-        PlanStrip {
+        let strip = PlanStrip {
             rows: rows.filter(|row| !row.units.is_empty()).collect(),
+        };
+        strip.ticked(done)
+    }
+
+    /// The same strip with just these champions ticked off.
+    pub fn ticked(mut self, done: &BTreeSet<String>) -> PlanStrip {
+        for unit in self.rows.iter_mut().flat_map(|row| &mut row.units) {
+            unit.done = done.contains(&unit.unit_id);
         }
+        self
     }
 }
 
@@ -187,6 +204,7 @@ impl StripUnit {
                 name: unit.name.clone(),
                 cost: unit.cost,
                 star: holding.star(id),
+                done: false,
             });
         }
         units.sort_by(|a, b| (a.cost, &a.name).cmp(&(b.cost, &b.name)));
@@ -338,7 +356,12 @@ mod tests {
         let plan = plan(&[&four, &one_b, &one_a, &one_b]);
         let mut holding = Holding::default();
         holding.board([unit(&one_a, 2)], 0);
-        let strip = PlanStrip::of(&[(plan, FlagColor::Green)], &catalog, &holding);
+        let strip = PlanStrip::of(
+            &[(plan, FlagColor::Green)],
+            &catalog,
+            &holding,
+            &BTreeSet::new(),
+        );
         assert_eq!(strip.rows.len(), 1);
         let units = &strip.rows[0].units;
         let shown: Vec<_> = units.iter().map(|u| (&u.unit_id, u.star)).collect();
@@ -351,7 +374,9 @@ mod tests {
         let mut holding = Holding::default();
         holding.board([unit(JINX, 2)], 0);
         let rows = |lit: &[(Plan, FlagColor)]| -> Vec<_> {
-            let rows = PlanStrip::of(lit, &catalog, &holding).rows.into_iter();
+            let rows = PlanStrip::of(lit, &catalog, &holding, &BTreeSet::new())
+                .rows
+                .into_iter();
             rows.map(|r| {
                 let held = r.units.iter().filter(|u| u.star.is_some()).count();
                 (r.flag, held, r.units.len())
@@ -371,5 +396,26 @@ mod tests {
             [(Some(blue), 0, 1)]
         );
         assert_eq!(rows(&[(plan(&[]), green)]), []);
+    }
+
+    #[test]
+    fn a_champion_ticked_off_is_so_on_every_row_until_its_tick_is_taken_back() {
+        let catalog = Catalog::from_setpack(&Catalog::bundled_pack());
+        let done = |strip: &PlanStrip| -> Vec<_> {
+            let units = strip.rows.iter().flat_map(|r| &r.units);
+            units.map(|u| (u.unit_id.clone(), u.done)).collect()
+        };
+        let lit = [
+            (plan(&[JINX, LUX]), FlagColor::Green),
+            (plan(&[JINX]), FlagColor::Blue),
+        ];
+        // Held or not makes no difference.
+        let jinx = BTreeSet::from([JINX.to_owned()]);
+        let strip = PlanStrip::of(&lit, &catalog, &Holding::default(), &jinx);
+        for (id, done) in done(&strip) {
+            assert_eq!(done, id == JINX, "{id}");
+        }
+        let back = strip.ticked(&BTreeSet::new());
+        assert!(done(&back).iter().all(|(_, done)| !done));
     }
 }

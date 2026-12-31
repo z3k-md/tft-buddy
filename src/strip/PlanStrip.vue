@@ -1,18 +1,20 @@
 <script setup lang="ts">
   // The plan strip: the lit plans as checklists over the game, a row each. With two, a row has its
   // plan's colour, its flag and how many of its champions the player has. A champion on the board or
-  // bench is in colour with its best copy's stars; one the player lacks is dark. Rust works out who
-  // is held (crates/planner/src/strip.rs), and sends an empty strip while the planner is open or no
-  // match is on.
+  // bench is in colour with its best copy's stars; one the player lacks is dark. One ticked off is
+  // behind a check: the shop no longer marks it. Rust works out who is held
+  // (crates/planner/src/strip.rs), and sends an empty strip while the planner is open or no match is
+  // on.
   //
   // Mount it in a container as wide as src-tauri/src/strip.rs makes its window for the plans.
   import { computed } from 'vue';
   import { useIcons } from '../art';
   import Art from '../planner/Art.vue';
   import { costVar } from '../planner/catalog';
-  import type { PlanStrip, StripRow } from '../planner/types';
+  import type { PlanStrip, StripRow, StripUnit } from '../planner/types';
 
   const props = defineProps<{ strip: PlanStrip | null }>();
+  const emit = defineEmits<{ press: [event: PointerEvent, unit: StripUnit] }>();
   const icons = useIcons();
 
   const rows = computed(() => props.strip?.rows ?? []);
@@ -39,8 +41,12 @@
         class="tile"
         :class="{ missing: u.star === null }"
         :style="{ '--c': costVar(u.cost) }"
+        @pointerdown.left="emit('press', $event, u)"
       >
         <Art :src="icons.unit(u.unit_id, null)" :label="u.name" />
+        <span v-if="u.done" class="done">
+          <svg viewBox="0 0 20 20"><path d="M4.2 10.4l4.1 4.1L16 6" /></svg>
+        </span>
         <span v-if="u.star" class="stars" :class="`s${u.star}`">{{ '★'.repeat(u.star) }}</span>
       </div>
     </div>
@@ -109,6 +115,15 @@
     border: calc(var(--u) * 3) solid var(--c);
     background: #000;
     font-size: calc(var(--u) * 24);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .tile:hover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.14);
   }
 
   .missing {
@@ -117,6 +132,26 @@
 
   .missing :deep(.art) {
     filter: grayscale(1) brightness(0.45);
+  }
+
+  .done {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(6, 30, 36, 0.62);
+  }
+
+  /* Clear of the stars. */
+  .done svg {
+    width: 62%;
+    margin-bottom: 16%;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 2px #000);
   }
 
   .stars {

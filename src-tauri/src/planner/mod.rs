@@ -279,11 +279,12 @@ impl Planner {
         self.send_done(this_match)
     }
 
-    /// Sends `planner://done`, and returns it. Called with the match's lock held, as
+    /// Sends `planner://done`, and returns it, and shows it on the plan strip. Called with the match's lock held, as
     /// [`Planner::sync_collab`] is.
     fn send_done(&self, this_match: &Match) -> Vec<String> {
         let done: Vec<String> = this_match.done().iter().cloned().collect();
         let _ = self.app.emit(events::DONE, &done);
+        self.tick_strip(this_match.done());
         done
     }
 
