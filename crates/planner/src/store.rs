@@ -42,7 +42,7 @@ use crate::arrange::arrange;
 use crate::board::{
     Occupancy, Repair, auto_place, edit_name, place_unplaced, repair_plan, sync_summons, tidy_bonus,
 };
-use crate::catalog::{Catalog, is_dummy};
+use crate::catalog::{Catalog, CatalogUnit, is_dummy};
 use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit};
 use crate::plan::{
     MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
@@ -210,6 +210,27 @@ fn add_unit(catalog: &Catalog, plan: &mut Plan, unit_id: &str) {
 /// How many of a champion there are among `units`.
 fn copies(units: &[PlanUnit], unit_id: &str) -> usize {
     units.iter().filter(|u| u.unit_id == unit_id).count()
+}
+
+/// The champion, when the board can take one more of it.
+fn room_for<'a>(
+    catalog: &'a Catalog,
+    units: &[PlanUnit],
+    unit_id: &str,
+) -> Result<&'a CatalogUnit, EditError> {
+    let Some(unit) = catalog.unit(unit_id) else {
+        return Err(EditError::new(
+            EditErrorCode::UnknownUnit,
+            format!("No unit {unit_id} in Set {}", catalog.set),
+        ));
+    };
+    if copies(units, unit_id) >= MAX_COPIES {
+        return Err(EditError::new(
+            EditErrorCode::TooManyCopies,
+            format!("Cannot add a third {}", unit.name),
+        ));
+    }
+    Ok(unit)
 }
 
 fn check_index(units: &[PlanUnit], index: usize) -> Result<(), EditError> {
@@ -472,18 +493,7 @@ impl PlanStore {
         match edit {
             PlanEdit::Add { unit_id, hex } => {
                 self.board(now_ms, |c, Board { units, summons, .. }| {
-                    let Some(cu) = c.unit(&unit_id) else {
-                        return Err(EditError::new(
-                            EditErrorCode::UnknownUnit,
-                            format!("No unit {unit_id} in Set {}", c.set),
-                        ));
-                    };
-                    if copies(units, &unit_id) >= MAX_COPIES {
-                        return Err(EditError::new(
-                            EditErrorCode::TooManyCopies,
-                            format!("Cannot add a third {}", cu.name),
-                        ));
-                    }
+                    room_for(c, units, &unit_id)?;
                     let hex = match hex {
                         Some(h) => {
                             // A unit standing where it lands steps aside: `board` auto-places it.
@@ -504,6 +514,18 @@ impl PlanStore {
                 units.remove(index);
                 Ok(())
             }),
+            PlanEdit::Replace { index, unit_id } => {
+                self.board(now_ms, |c, Board { units, .. }| {
+                    check_index(units, index)?;
+                    let new = room_for(c, units, &unit_id)?;
+                    let old = c.unit(&units[index].unit_id);
+                    let alike = old.is_some_and(|old| old.front_liner() == new.front_liner());
+                    // Without a hex, `board` auto-places it.
+                    let hex = units[index].hex.filter(|_| alike);
+                    units[index] = PlanUnit::new(unit_id, hex);
+                    Ok(())
+                })
+            }
             PlanEdit::Place { index, hex } => self.board(now_ms, |_, Board { units, .. }| {
                 check_index(units, index)?;
                 units[index].hex = None;

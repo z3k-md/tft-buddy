@@ -5,6 +5,7 @@
 // the screens.
 import { expect, test } from 'bun:test';
 import pack from '../../crates/link/tests/fixtures/stats.json';
+import fits from '../../crates/link/tests/fixtures/board_fits.json';
 import compViews from '../../crates/link/tests/fixtures/comp_views.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import answers from '../../crates/link/tests/fixtures/explorer.json';
@@ -19,6 +20,7 @@ import {
   emblemSplit,
   explored,
   finish,
+  fit,
   statsComp,
   statsEmblem,
   statsOverview,
@@ -60,6 +62,7 @@ test('the overviews Rust sends match statsTypes.ts', () => {
 
 test("the ranked boards' answers match statsTypes.ts", () => {
   array(explored)(answers, 'explorer.json');
+  array(fit)(fits, 'board_fits.json');
   array(compView)(compViews, 'comp_views.json');
   array(emblemSplit)(split, 'emblem_split.json');
 });

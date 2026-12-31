@@ -212,6 +212,7 @@ fn every_edit_appears() {
         .map(|c| match &c.value.edit {
             PlanEdit::Add { .. } => "add",
             PlanEdit::Remove { .. } => "remove",
+            PlanEdit::Replace { .. } => "replace",
             PlanEdit::Place { .. } => "place",
             PlanEdit::Swap { .. } => "swap",
             PlanEdit::PlaceSummon { .. } => "place_summon",
@@ -231,7 +232,7 @@ fn every_edit_appears() {
             PlanEdit::LightOnly { .. } => "light_only",
         })
         .collect();
-    assert_eq!(kinds.len(), 19);
+    assert_eq!(kinds.len(), 20);
 }
 
 #[test]

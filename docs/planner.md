@@ -19,7 +19,8 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 One box searches for everything, and the tabs under it show what's known of it: **Champions**, **Comps**, **Items** and **Traits**. The tabs answer while you type.
 
-- While something is searched, a **Top** tab comes first with the best of the others: up to three comps, then a champion's builds, items and emblems, who holds an item, a trait's champions, or what components make. Clear the search and it goes, back to the tab you were on.
+- While something is searched, a **Top** tab comes first with the best of the others: what a champion would change on your board, up to three comps, then a champion's builds, items and emblems, who holds an item, a trait's champions, or what components make. Clear the search and it goes, back to the tab you were on.
+- **On your board** is for a champion you don't have there: the best ones to put it in for, then adding it as one more. The change in placement is against ranked boards with the board as it is, at the same final level with as many items. They needn't be exactly your board, only have the rest of it. A click makes the change and `Ctrl+Z` takes it back. It's the same for any board, a Snapshot too. A change seen on fewer than 25 boards is left out.
 - The start of a comp's name (`jazz jinx`) finds the comp. `Enter` tries it on the board, `Shift+Enter` opens it.
 
 - Names, parts of names, nicknames (`tf`, `ie`) and initials, with a typo or two forgiven. `@` finds emblems alone.

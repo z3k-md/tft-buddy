@@ -253,6 +253,16 @@ fn the_comp_fixtures_are_what_the_boards_answer() {
     kept("emblem_split.json", &boards.emblem_split());
 }
 
+/// What a champion changes on a board, kept in `board_fits.json` as `explorer.json` is.
+#[test]
+fn the_fit_fixture_is_what_the_boards_answer() {
+    let team = ["A1", "A2", "Flex1"].map(String::from);
+    let fit = |unit| BOARDS.fit(&team, unit, Levels::default());
+    let fits = vec![fit("Flex2"), fit("A1")];
+    assert!(fits[0].joins.is_some() && !fits[0].replaces.is_empty());
+    kept("board_fits.json", &fits);
+}
+
 #[test]
 fn a_sync_fetches_only_new_files_and_drops_old_ones() {
     let files = expected().explorer;

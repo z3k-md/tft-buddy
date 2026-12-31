@@ -307,12 +307,16 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       plan.bonus_traits = after.bonus_traits;
       plan.updated_ms = Date.now();
     };
+    const roomFor = (id: string) => {
+      const unit = index.unit(id);
+      if (!unit) throw new Refused('unknown_unit', `No unit ${id}.`);
+      if (plan.units.filter((u) => u.unit_id === id).length >= MAX_COPIES)
+        throw new Refused('too_many_copies', `Cannot add a third ${unit.name}`);
+      return unit;
+    };
     switch (edit.kind) {
       case 'add': {
-        const unit = index.unit(edit.unit_id);
-        if (!unit) throw new Refused('unknown_unit', `No unit ${edit.unit_id}.`);
-        if (plan.units.filter((u) => u.unit_id === unit.id).length >= MAX_COPIES)
-          throw new Refused('too_many_copies', `Cannot add a third ${unit.name}`);
+        const unit = roomFor(edit.unit_id);
         const at = edit.hex;
         if (!at) {
           const hex = autoHex(plan.units, unit, plan.summons);
@@ -333,6 +337,12 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         unitAt(edit.index);
         board((u) => void u.splice(edit.index, 1));
         return null;
+      case 'replace': {
+        const { hex } = unitAt(edit.index);
+        const { id } = roomFor(edit.unit_id);
+        board((u) => void (u[edit.index] = { unit_id: id, hex }));
+        return null;
+      }
       case 'place': {
         unitAt(edit.index);
         checkFits(plan.units, edit.hex, [edit.index]);
@@ -615,6 +625,20 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     async explore(terms, levels) {
       await wait();
       return madeUp(index, terms, levels);
+    },
+    async fit(team, unit_id) {
+      await wait();
+      // Made up from the names' lengths.
+      const change = (id: string, at: number) => ({
+        delta: ((id.length * 7 + at * 5) % 13) / 10 - 0.4,
+        games: 40 + ((id.length * 31 + at * 57) % 400),
+      });
+      if (team.length < 3 || team.includes(unit_id)) return { joins: null, replaces: [] };
+      const replaces = team.map((id, at) => ({ unit_id: id, ...change(id, at) }));
+      return {
+        joins: team.length < 10 ? change(unit_id, team.length) : null,
+        replaces: replaces.sort((a, b) => a.delta - b.delta),
+      };
     },
     async openComp(ask) {
       // Made-up numbers too, that change with the picks.

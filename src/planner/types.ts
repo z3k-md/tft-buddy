@@ -305,6 +305,8 @@ export type PlanEdit =
   /** hex null: Rust places it (or leaves it off the board when nothing fits). */
   | { kind: 'add'; unit_id: string; hex: Hex | null }
   | { kind: 'remove'; index: number }
+  /** Another champion in for the unit at `index`. */
+  | { kind: 'replace'; index: number; unit_id: string }
   /** The hex must fit the unit and be free; onto another unit, use swap. */
   | { kind: 'place'; index: number; hex: Hex }
   | { kind: 'swap'; a: number; b: number }

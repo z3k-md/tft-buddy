@@ -25,6 +25,7 @@ function free(s: PlanState): Hex {
 const KINDS: Record<PlanEdit['kind'], true> = {
   add: true,
   remove: true,
+  replace: true,
   place: true,
   swap: true,
   place_summon: true,
@@ -53,6 +54,7 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   () => ({ kind: 'swap', a: 0, b: 1 }),
   (s) => ({ kind: 'place_summon', index: 0, hex: free(s) }),
   () => ({ kind: 'adjust_bonus', trait_id: 'DA_Frontman19', add: true }),
+  () => ({ kind: 'replace', index: 0, unit_id: 'DA_Jinx19' }),
   () => ({ kind: 'remove', index: 0 }),
   () => ({ kind: 'undo' }),
   () => ({ kind: 'clear' }),

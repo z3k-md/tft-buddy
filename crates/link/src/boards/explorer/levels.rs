@@ -40,7 +40,7 @@ impl Levels {
         },
     ];
 
-    pub(super) fn has(self, level: u8) -> bool {
+    pub(in super::super) fn has(self, level: u8) -> bool {
         (self.from..=self.to).contains(&level)
     }
 }

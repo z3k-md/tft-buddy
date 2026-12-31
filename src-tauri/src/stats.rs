@@ -1,6 +1,7 @@
 //! The stats pack: comps, item builds and emblem deltas from the catalog server, and the ranked
-//! boards a search and an opened comp run on, shown only for what the player picks by hand, but
-//! for the match's Collab group (`collab_badge.rs`, docs/compliance.md).
+//! boards a search and an opened comp run on, shown only for what the player picks by hand or
+//! has on the planner's board, but for the match's Collab group (`collab_badge.rs`,
+//! docs/compliance.md).
 //!
 //! Unless the server is off in Settings, the cached pack is used at once
 //! and a background thread asks the server for a newer one at start, every hour and whenever the
@@ -18,8 +19,8 @@ use std::time::Duration;
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
-    Emblem, EmblemSplit, Explored, ExplorerFiles, Finish, Late, Levels, LinkError, Rank, RankedBy,
-    Recipe, Sample, SampleAverage, StatsPack, Term, Trait,
+    Emblem, EmblemSplit, Explored, ExplorerFiles, Finish, Fit, Late, Levels, LinkError, Rank,
+    RankedBy, Recipe, Sample, SampleAverage, StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -492,6 +493,21 @@ pub async fn stats_explore(
     })
     .await?
     .map_err(|e| e.to_string())
+}
+
+/// What a champion would change on the board in the planner, by the past ranked boards that ended at
+/// `levels`. Runs on the boards in memory; nothing is sent.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn stats_fit(
+    stats: State<'_, Arc<Stats>>,
+    team: Vec<String>,
+    unit_id: String,
+    levels: Option<Levels>,
+) -> Result<Fit, String> {
+    on_boards(&stats, "stats.fit", move |boards| {
+        boards.fit(&team, &unit_id, levels.unwrap_or_default())
+    })
+    .await
 }
 
 /// A comp's board with the player's picks and the best items on it, and what else changes it, by past

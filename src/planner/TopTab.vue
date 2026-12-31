@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The Top tab, up while something is searched: the first few of what each of the others has on
-  // it. The comps come first; then, by what is searched, who holds what in the comp named, a
+  // it. What a champion would change on the player's board comes first, then the comps; then, by what is searched, who holds what in the comp named, a
   // trait's champions, what components make, who holds an item, and a champion's items and emblems.
   import { computed, toRef } from 'vue';
   import type { PlannerBridge } from './bridge';
@@ -11,6 +11,7 @@
   import CompRow from './CompRow.vue';
   import Face from './Face.vue';
   import type { Finder, FinderTab } from './finder';
+  import { useFit, type BoardChange } from './fit';
   import Glyph from './Glyph.vue';
   import ItemGrid from './ItemGrid.vue';
   import { emblemsOn, useItemList } from './itemList';
@@ -56,6 +57,19 @@
     bridge: props.bridge,
     finder: props.finder,
   });
+
+  const changes = useFit({
+    plan: () => props.plan,
+    pack: toRef(props, 'pack'),
+    bridge: props.bridge,
+    finder: props.finder,
+  });
+  const make = ({ into, out }: BoardChange) =>
+    out ? props.actions.replaceUnit(out, into) : props.actions.addUnit(into);
+  function changeLabel({ into, out, size }: BoardChange) {
+    const name = props.index.nameOf(into);
+    return out ? `${name} for ${props.index.nameOf(out)}` : `${name} as ${size}th unit`;
+  }
 
   const BUILDS = 2;
   /** One row of them. */
@@ -104,6 +118,27 @@
 
 <template>
   <div>
+    <template v-if="changes.length">
+      <SectionHead title="On your board" />
+      <div class="cells changes">
+        <button
+          v-for="c in changes"
+          :key="c.out ?? ''"
+          :class="{ thin: c.games < THIN }"
+          :title="`${changeLabel(c)} · ${fmtCount(c.games)} games`"
+          :aria-label="changeLabel(c)"
+          @click="make(c)"
+        >
+          <template v-if="c.out">
+            <Face :id="c.out" :index="index" />
+            <span class="muted" aria-hidden="true">→</span>
+          </template>
+          <span v-else class="nth">{{ c.size }}th</span>
+          <Face :id="c.into" :index="index" />
+          <b :class="tone(c.delta)">{{ fmtDelta(c.delta) }}</b>
+        </button>
+      </div>
+    </template>
     <template v-if="top.saved.length || top.comps.length">
       <SectionHead :title="top.title || 'Saved'">
         <button
@@ -192,7 +227,7 @@
     </template>
     <template v-if="emblems.length">
       <SectionHead title="Emblems" />
-      <div class="emblems" @pointerleave="emit('light', null)">
+      <div class="cells" @pointerleave="emit('light', null)">
         <button
           v-for="e in emblems"
           :key="e.id"
@@ -260,13 +295,13 @@
   .members {
     padding-top: 6px;
   }
-  .emblems {
+  .cells {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
     padding-top: 8px;
   }
-  .emblems button {
+  .cells button {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -275,6 +310,15 @@
     padding: 0;
     background: var(--raised);
     border-color: var(--line);
+  }
+  .changes .face {
+    width: 24px;
+    height: 24px;
+  }
+  .nth {
+    color: var(--muted);
+    font-size: var(--fs-caption);
+    font-weight: 600;
   }
   .thin {
     opacity: 0.6;

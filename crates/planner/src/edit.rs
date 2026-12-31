@@ -7,8 +7,8 @@
 //!
 //! # Undo
 //!
-//! The edits that change the active plan's board (`add`, `remove`, `place`, `swap`,
-//! `place_summon`, `adjust_bonus`, `clear`) and a snapshot of the player's board
+//! The edits that change the active plan's board (`add`, `remove`, `replace`, `place`,
+//! `swap`, `place_summon`, `adjust_bonus`, `clear`) and a snapshot of the player's board
 //! ([`crate::PlanStore::snapshot`]) can be undone, newest first, [`crate::UNDO_DEPTH`] deep; undo
 //! restores the units, summons and +1 traits, not the name. Each open plan has a history of its own,
 //! which goes when its tab closes or the match ends ([`crate::PlanStore::start_empty`]). Undo is itself an edit and bumps the revision. An
@@ -44,6 +44,9 @@ pub enum PlanEdit {
     Add { unit_id: String, hex: Option<Hex> },
     /// Removes the unit at `index`; later units move up one.
     Remove { index: usize },
+    /// Puts another champion in for the unit at `index`: on its hex when both belong in the same
+    /// rows, else where Rust places it. Refused as [`PlanEdit::Add`] is.
+    Replace { index: usize, unit_id: String },
     /// Moves the unit at `index` to `hex`, which must be on the board and free of other
     /// units. To drop onto another unit, use [`PlanEdit::Swap`].
     Place { index: usize, hex: Hex },

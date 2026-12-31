@@ -46,6 +46,43 @@ fn auto_placement_puts_front_liners_front_and_the_rest_back() {
 }
 
 #[test]
+fn a_unit_put_in_for_another_takes_its_hex_or_goes_where_its_role_stands() {
+    let dir = TempDir::new("replace");
+    let mut s = open(&dir);
+    ok(&mut s, add_at("DA_Braum19", 0, 5));
+    ok(&mut s, add_at("DA_Jinx19", 3, 2));
+    let put_in = |index, unit_id: &str| PlanEdit::Replace {
+        index,
+        unit_id: unit_id.into(),
+    };
+    // One front-liner for another.
+    ok(&mut s, put_in(0, "DA_Briar19"));
+    assert_eq!(hexes(&s), [hex(0, 5), hex(3, 2)]);
+    // A front-liner for a carry stands in front.
+    let st = ok(&mut s, put_in(1, "DA_Braum19"));
+    assert_eq!(hexes(&s), [hex(0, 5), hex(0, 3)]);
+    assert_eq!(st.active.units[1].unit_id, "DA_Braum19");
+    // One step to undo.
+    let st = ok(&mut s, PlanEdit::Undo);
+    assert_eq!(st.active.units[1].unit_id, "DA_Jinx19");
+    assert_eq!(hexes(&s), [hex(0, 5), hex(3, 2)]);
+
+    assert_eq!(
+        refused(&mut s, put_in(2, "DA_Braum19")),
+        EditErrorCode::BadIndex
+    );
+    assert_eq!(
+        refused(&mut s, put_in(0, "DA_Nobody")),
+        EditErrorCode::UnknownUnit
+    );
+    ok(&mut s, add("DA_Briar19"));
+    assert_eq!(
+        refused(&mut s, put_in(1, "DA_Briar19")),
+        EditErrorCode::TooManyCopies
+    );
+}
+
+#[test]
 fn a_unit_added_onto_others_bumps_them_to_auto_placement() {
     let dir = TempDir::new("bump");
     let mut s = open(&dir);

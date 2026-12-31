@@ -11,6 +11,7 @@ import type {
   CompView,
   EmblemSplit,
   Finish,
+  Fit,
   StatsOverview,
   Explored,
   Levels,
@@ -76,6 +77,8 @@ export interface PlannerBridge {
   /** Everything about the ranked boards with all the player typed. */
   /** `levels` null for all. */
   explore(terms: Term[], levels: Levels | null): Promise<Explored>;
+  /** What a champion would change on a board. */
+  fit(team: string[], unit_id: string, levels: Levels | null): Promise<Fit>;
   /** A comp's board with the player's picks, and what else changes it. */
   openComp(ask: CompAsk): Promise<CompView>;
   /** Every comp's numbers with an emblem on the board and without. */
@@ -133,6 +136,7 @@ export function tauriBridge(): PlannerBridge {
     stats: () => invoke<StatsOverview>(STATS_COMMANDS.overview),
     arrange: (teams) => invoke<(Hex | null)[][]>(COMMANDS.arrange, { teams }),
     explore: (terms, levels) => invoke<Explored>(STATS_COMMANDS.explore, { terms, levels }),
+    fit: (team, unit_id, levels) => invoke<Fit>(STATS_COMMANDS.fit, { team, unit_id, levels }),
     openComp: (ask) => invoke<CompView>(STATS_COMMANDS.openComp, { ask }),
     emblemSplit: () => invoke<EmblemSplit[]>(STATS_COMMANDS.emblemSplit),
     statsBuilds: (unit_id, holding) =>

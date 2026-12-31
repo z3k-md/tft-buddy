@@ -31,6 +31,13 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
       return at < 0 ? null : { kind: 'remove', index: at };
     });
   }
+  /** One champion in for another; undone as one change. */
+  function replaceUnit(out: string, unit_id: string) {
+    void edit((s) => {
+      const index = s.active.units.findIndex((u) => u.unit_id === out);
+      return index < 0 ? null : { kind: 'replace', index, unit_id };
+    });
+  }
   function removeLast() {
     // Pressed on an empty board, it isn't for what an edit on its way brings.
     if (!state.value?.active.units.length) return;
@@ -174,6 +181,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     edit,
     addUnit,
     removeCopy,
+    replaceUnit,
     removeLast,
     adjustEmblem,
     undo,

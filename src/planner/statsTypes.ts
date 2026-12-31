@@ -12,6 +12,8 @@ export const STATS_COMMANDS = {
   finishes: 'stats_finishes',
   /** ({ terms, levels }) => Explored; refused with text while the boards aren't here. */
   explore: 'stats_explore',
+  /** ({ team, unit_id, levels }) => Fit; refused as `explore` is. */
+  fit: 'stats_fit',
   /** ({ ask }) => CompView; refused as `explore` is. */
   openComp: 'stats_open_comp',
   /** () => EmblemSplit[]; refused as `explore` is. */
@@ -132,6 +134,18 @@ export interface WithTrait {
   count: number;
   average: number | null;
   boards: number;
+}
+/** A champion on a board (crates/link/src/boards/fit.rs), against ranked boards with the board as it
+ * is; what too few boards did is left out. */
+export interface Fit {
+  /** As one more. */
+  joins: Change | null;
+  /** In for each of these, best first. */
+  replaces: (Change & { unit_id: string })[];
+}
+export interface Change {
+  delta: number;
+  games: number;
 }
 /** A comp opened up, and the player's picks (crates/link/src/boards/comp). */
 export interface CompAsk {

@@ -141,6 +141,7 @@ const planState = object({
 const planEdit = tagged({
   add: { unit_id: str, hex: nullable(hex) },
   remove: { index: uint },
+  replace: { index: uint, unit_id: str },
   place: { index: uint, hex },
   swap: { a: uint, b: uint },
   place_summon: { index: uint, hex },
@@ -230,6 +231,11 @@ const shopScenario = object({
   steps: array(object({ now_ms: uint, frame: shopFrame, expect: nullable(shopMarks) })),
 });
 
+const change = { delta: num, games: uint };
+export const fit = object({
+  joins: nullable(object(change)),
+  replaces: array(object({ unit_id: str, ...change })),
+});
 const statsLineup = object({ level: uint, unit_ids: array(str), count: uint });
 export const statsComp = object({
   key: str,
@@ -435,6 +441,7 @@ export const typesMatch = [
   same<Out<typeof overviewPack>, S.OverviewPack>(true),
   same<Out<typeof statsOverview>, S.StatsOverview>(true),
   same<Out<typeof explored>, S.Explored>(true),
+  same<Out<typeof fit>, S.Fit>(true),
   same<Out<typeof compView>, S.CompView>(true),
   same<Out<typeof emblemSplit>, S.EmblemSplit>(true),
   same<Out<typeof finish>, S.Finish>(true),

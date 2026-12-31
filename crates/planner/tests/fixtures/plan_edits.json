@@ -38,6 +38,18 @@
     }
   },
   {
+    "name": "replace",
+    "note": "Click a swap in the search: another champion in for this one.",
+    "value": {
+      "expected_revision": 45,
+      "edit": {
+        "kind": "replace",
+        "index": 3,
+        "unit_id": "DA_Yorick19"
+      }
+    }
+  },
+  {
     "name": "place",
     "note": "Drag a unit to a free hex.",
     "value": {
