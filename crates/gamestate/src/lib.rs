@@ -71,7 +71,6 @@ pub mod pipelines;
 pub mod pixel;
 pub mod players;
 pub mod replay;
-pub mod rows;
 pub mod rules;
 pub mod set;
 pub mod sight;

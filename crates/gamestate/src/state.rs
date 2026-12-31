@@ -17,7 +17,7 @@ use crate::matches::{Cause, Epoch, NewMatch};
 use crate::odds::{self, Odds};
 use crate::pipelines::board::instruments::{Instrument, Instruments};
 use crate::pipelines::board::{Phase, RoundKind};
-use crate::rows::{self, Rows};
+use crate::players::standings::{self, Standings};
 use crate::rules;
 use crate::set;
 use crate::sight::Look;
@@ -540,7 +540,7 @@ pub struct GameState {
     pub streak: Known<u32>,
     pub shop: Known<Vec<ShopSlot>>,
     /// The player list, a row for each place from the top.
-    pub players: Rows,
+    pub players: Standings,
     /// The loading screen this match began with, if it was seen: every player and their name.
     pub loading: Option<Loading>,
     /// The player's units as last seen on a planning board: held through fights, scouting and
@@ -686,7 +686,7 @@ impl GameState {
                 self.traits.read(traits, t_ms, &rules::free())
             }
             Reading::Augments { augments } => self.read_augments(augments, t_ms),
-            Reading::Players { players } => rows::read(&mut self.players, players, t_ms),
+            Reading::Players { players } => standings::read(&mut self.players, players, t_ms),
             // It stands for the match it leads into.
             Reading::Loading { loading } => {
                 self.loading = loading.or(self.loading.take());

@@ -11,10 +11,13 @@
 //! settled ([`NameVotes`]). The loading screen shows every name larger; once it has been read
 //! ([`Opponents::expect`]), a rough read of a row only has to say which of those it is
 //! ([`pairing`]).
+//!
+//! [`standings`] is the list as the game state holds it, a player to a place.
 
 pub mod name;
 mod pairing;
 mod picture;
+pub mod standings;
 mod votes;
 
 use buddy_vision::ocr::TextReader;

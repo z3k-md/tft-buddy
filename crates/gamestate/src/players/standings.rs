@@ -2,7 +2,7 @@
 //! held while the rest go on being read.
 //!
 //! Players trade places as they lose HP. Who stands in a row is known by their `id`
-//! ([`crate::players`]), so a held row stops being a player's as soon as they're seen in another
+//! ([`super::Opponents`]), so a held row stops being a player's as soon as they're seen in another
 //! place. A row whose name is covered has no `id`, and says who it is only as far as its HP does:
 //! a held player never goes beside an HP they weren't read with.
 
@@ -12,11 +12,11 @@ use crate::rules;
 use crate::state::{Field, Player};
 
 /// Each place's row, first place first.
-pub type Rows = [Known<Player>; PLAYER_SLOTS];
+pub type Standings = [Known<Player>; PLAYER_SLOTS];
 
 /// Takes in a read of the list in a cut captured at `t_ms`: `None` when it wasn't on screen. Says
 /// whether it left any row in doubt.
-pub(crate) fn read(rows: &mut Rows, read: Option<Vec<Player>>, t_ms: u64) -> bool {
+pub(crate) fn read(rows: &mut Standings, read: Option<Vec<Player>>, t_ms: u64) -> bool {
     let read = read.unwrap_or_default();
     leave(rows, &read);
     let mut doubt = false;
@@ -40,7 +40,7 @@ pub(crate) fn read(rows: &mut Rows, read: Option<Vec<Player>>, t_ms: u64) -> boo
 
 /// Whoever `read` shows in one place has left every other: a row held for them there is someone's
 /// it doesn't know.
-fn leave(rows: &mut Rows, read: &[Player]) {
+fn leave(rows: &mut Standings, read: &[Player]) {
     for (slot, row) in rows.iter_mut().enumerate() {
         let Some(held) = &mut row.value else { continue };
         let moved = |p: &Player| p.slot != slot && ((held.you && p.you) || same_id(held, p));
@@ -80,7 +80,7 @@ mod tests {
         }
     }
 
-    /// The row of the roster's player `id`.
+    /// The row of the player `id`.
     fn known(slot: usize, id: u32, hp: u32) -> Player {
         let name = ["Moonpie", "Vexing", "Tidepool"][id as usize];
         Player {
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_player_seen_in_another_place_leaves_the_one_held_for_them() {
-        let mut rows = Rows::default();
+        let mut rows = Standings::default();
         let list = vec![known(0, 0, 90), known(1, 1, 80), known(2, 2, 70)];
         read(&mut rows, Some(list), 10);
         // The first falls to second, and a panel covers the row they left.
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn a_covered_name_keeps_its_player() {
-        let mut rows = Rows::default();
+        let mut rows = Standings::default();
         read(&mut rows, Some(vec![known(0, 1, 90)]), 10);
         read(&mut rows, Some(vec![row(0, None, Some(90))]), 20);
         assert_eq!(rows[0].value, Some(known(0, 1, 90)));
@@ -117,7 +117,7 @@ mod tests {
         assert_eq!(rows[0].value, Some(stranger));
     }
 
-    fn shown(rows: &Rows, slot: usize) -> (Option<&str>, Option<u32>, Sight) {
+    fn shown(rows: &Standings, slot: usize) -> (Option<&str>, Option<u32>, Sight) {
         let v = rows[slot].value.as_ref();
         (
             v.and_then(|p| p.name.as_deref()),
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn a_covered_row_is_held_while_the_rest_are_read() {
-        let mut rows = Rows::default();
+        let mut rows = Standings::default();
         let list = vec![row(0, Some("a"), Some(90)), row(1, Some("b"), Some(80))];
         read(&mut rows, Some(list), 10);
         read(&mut rows, Some(vec![row(0, Some("a"), Some(85))]), 20);
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn a_name_is_held_only_beside_the_hp_it_was_read_with() {
-        let mut rows = Rows::default();
+        let mut rows = Standings::default();
         read(&mut rows, Some(vec![row(0, Some("a"), Some(90))]), 10);
         read(&mut rows, Some(vec![row(0, None, Some(90))]), 20);
         assert_eq!(shown(&rows, 0), (Some("a"), Some(90), Sight::Seen));
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn a_row_without_its_hp_changes_nothing() {
-        let mut rows = Rows::default();
+        let mut rows = Standings::default();
         // Better than nothing at first.
         read(&mut rows, Some(vec![row(0, Some("a"), None)]), 10);
         assert_eq!(shown(&rows, 0), (Some("a"), None, Sight::Seen));
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn hp_that_rises_takes_a_second_read() {
-        let mut rows = Rows::default();
+        let mut rows = Standings::default();
         // A flame over the last digit, trusted first.
         read(&mut rows, Some(vec![row(0, Some("a"), Some(10))]), 10);
         assert!(read(
