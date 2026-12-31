@@ -14,6 +14,7 @@ use thiserror::Error;
 use super::super::Boards;
 use super::super::items::distinct;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
+use super::index::{STARS, starred};
 use super::levels::{LevelCell, Levels};
 use super::sets::{Atom, Set, Starred, Sum};
 use super::{MIN_BOARDS, Term, rounded};
@@ -25,8 +26,6 @@ const MAX_ANY: usize = 16;
 const KEPT: usize = 200;
 /// Item numbers are a byte.
 const ITEMS: usize = 255;
-/// Three is four too.
-const STARS: usize = 3;
 
 /// Boards with any of these terms, or for `without`, with none of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,22 +123,40 @@ type Counts = Arc<Vec<Count>>;
 /// By the set's levels and terms, and whose items for what one champion holds.
 type Key = (Levels, Vec<Atom>, Option<UnitNo>);
 
-/// Counted before.
+/// Counted before, and when each was last asked for.
 #[derive(Debug, Default)]
-pub(super) struct KeptCounts(Mutex<HashMap<Key, Counts>>);
+pub(super) struct KeptCounts(Mutex<Kept>);
+
+#[derive(Debug, Default)]
+struct Kept {
+    counts: HashMap<Key, (Counts, u64)>,
+    asks: u64,
+}
 
 impl KeptCounts {
     fn get(&self, key: Key, count: impl FnOnce() -> Vec<Count>) -> Counts {
         let lock = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(counts) = lock().get(&key) {
-            return counts.clone();
+        {
+            let mut kept = lock();
+            kept.asks += 1;
+            let now = kept.asks;
+            if let Some((counts, last)) = kept.counts.get_mut(&key) {
+                *last = now;
+                return counts.clone();
+            }
         }
         let counts = Arc::new(count());
         let mut kept = lock();
-        if kept.len() >= KEPT {
-            kept.clear();
+        let now = kept.asks;
+        let kept = &mut kept.counts;
+        // The one not asked for the longest makes room.
+        while kept.len() >= KEPT
+            && let Some((oldest, _)) = kept.iter().min_by_key(|(_, (_, last))| *last)
+        {
+            let oldest = oldest.clone();
+            kept.remove(&oldest);
         }
-        kept.insert(key, counts.clone());
+        kept.insert(key, (counts.clone(), now));
         counts
     }
 }
@@ -152,7 +169,7 @@ struct Places {
 
 impl Places {
     fn star(&self, unit: UnitNo, star: u8) -> usize {
-        self.units + usize::from(unit.0) * STARS + usize::from(star.clamp(1, 3)) - 1
+        self.units + starred(unit, star)
     }
 
     fn item(&self, item: ItemNo) -> usize {
@@ -206,6 +223,7 @@ fn any_of(atoms: Vec<Atom>) -> Atom {
 impl Boards {
     /// The boards that every one of `filters` leaves and that ended at `levels`.
     pub fn table(&self, filters: &[Filter], levels: Levels) -> Result<Table, TooManyFilters> {
+        let _span = buddy_perf::span("boards.table");
         let atoms = self.filter_atoms(filters)?;
         let set = self.set(levels, &atoms);
         let mut whole = Count::default();
@@ -353,7 +371,10 @@ impl Boards {
 
     /// Everything on the set's boards by [`Places`], or by number the items `on` one champion.
     fn counts(&self, set: &Set, on: Option<UnitNo>) -> Counts {
-        let key = (set.levels, set.atoms.clone(), on);
+        // What a champion holds is the same whether or not it's asked for.
+        let there = |a: &Atom| matches!(a, Atom::Unit(u) if Some(u.unit) == on && u.is_any());
+        let atoms = set.atoms.iter().filter(|a| !there(a)).cloned().collect();
+        let key = (set.levels, atoms, on);
         self.explorer.counts.get(key, || match on {
             Some(unit) => self.count_held(set, unit),
             None => self.count_all(set),
@@ -364,29 +385,18 @@ impl Boards {
         let index = &self.explorer;
         let places = self.places();
         let mut counts = vec![Count::default(); places.all()];
-        // Steps come last among a board's things.
-        let first_step = index.codes() - index.steps.len();
-        let mut stars: Vec<(UnitNo, u8)> = Vec::new();
         for &b in &set.boards {
             let place = self.finish(b).place;
             let parts = index.parts(&set.from, b);
-            stars.clear();
-            for copy in self.copies_of(b) {
-                match stars.iter_mut().find(|(unit, _)| *unit == copy.unit) {
-                    Some((_, best)) => *best = copy.star.max(*best),
-                    None => stars.push((copy.unit, copy.star)),
-                }
+            let (things, stars) = index.things_and_stars_on(b);
+            for star in stars.iter().map(|at| usize::from(*at)) {
+                counts[star / STARS].add(place, parts);
+                counts[places.units + star].add(place, parts);
             }
-            for &(unit, star) in &stars {
-                counts[usize::from(unit.0)].add(place, parts);
-                counts[places.star(unit, star)].add(place, parts);
-            }
-            for item in distinct(self.items_of(b)) {
-                counts[places.item(item)].add(place, parts);
-            }
-            for &code in index.things_on(b) {
-                if let Some(at) = usize::from(code).checked_sub(first_step) {
-                    counts[places.step(at)].add(place, parts);
+            // Items and steps are numbered here as they are there, after the champions.
+            for thing in things.iter().map(|at| usize::from(*at)) {
+                if let Some(at) = thing.checked_sub(places.units) {
+                    counts[places.item(ItemNo(0)) + at].add(place, parts);
                 }
             }
         }
@@ -396,10 +406,8 @@ impl Boards {
     fn count_held(&self, set: &Set, unit: UnitNo) -> Vec<Count> {
         let mut counts = vec![Count::default(); ITEMS];
         let mut held: Vec<ItemNo> = Vec::new();
-        for &b in &set.boards {
-            if !self.units_of(b).contains(&unit) {
-                continue;
-            }
+        let holding = &self.explorer.holding[usize::from(unit.0)];
+        let count = |b| {
             held.clear();
             for copy in self.copies_of(b).filter(|c| c.unit == unit) {
                 held.extend(copy.items);
@@ -409,6 +417,12 @@ impl Boards {
             for item in distinct(&held) {
                 counts[usize::from(item.0)].add(place, parts);
             }
+        };
+        if set.is_many(self.len()) {
+            set.mask(self.len()).and(holding).for_each(count);
+        } else {
+            let there = set.boards.iter().copied().filter(|&b| holding.has(b));
+            there.for_each(count);
         }
         counts
     }
@@ -430,21 +444,10 @@ impl Boards {
         let adjusted = if set.atoms.iter().any(|a| a.implies(thing)) {
             set.average
         } else {
-            let beside = || {
-                set.atoms
-                    .iter()
-                    .zip(&asked.each)
-                    .filter(|(a, _)| !thing.implies(a))
-            };
-            let each = beside().map(|(_, counts)| counts[at].sum);
+            let each = asked.each.iter().map(|counts| counts[at].sum);
             let every = asked.every[at].sum;
-            Some(if beside().count() == set.atoms.len() {
-                self.with_more(set, thing, on.sum, every, each)
-            } else {
-                let atoms: Vec<Atom> = beside().map(|(a, _)| a.clone()).collect();
-                let rest = self.set(set.levels, &atoms);
-                self.with_more(&rest, thing, on.sum, every, each)
-            })
+            let beside = |a: &Atom| !thing.implies(a);
+            Some(self.with_more(set, beside, thing, on.sum, every, each))
         };
         Some(TableRow {
             id: id.to_owned(),

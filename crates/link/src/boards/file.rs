@@ -116,7 +116,8 @@ impl Columns {
                     on = &on[at..=at];
                 }
                 self.unit.push(UnitNo(unit));
-                self.star.push(copy & 15);
+                // One on the board has a star.
+                self.star.push((copy & 15).max(1));
                 self.held.push(on.len() as u8);
                 self.item.extend(on.iter().map(|&i| ItemNo(i)));
             }

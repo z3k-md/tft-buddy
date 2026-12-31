@@ -60,6 +60,7 @@ impl BoardStore {
         sample: &Sample,
         get: impl Fn(&str, &Path) -> Result<Vec<u8>, LinkError>,
     ) -> Result<Boards, LinkError> {
+        let _span = buddy_perf::span("boards.read");
         if !sample.is_whole() && files.samples.is_none() {
             return Err(LinkError::Decode(
                 "it doesn't say which boards are whose".into(),

@@ -10,10 +10,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
-use super::super::{Boards, UnitCopy, items, run};
+use super::super::{Boards, items, run};
 use super::UnitSpecial;
 use super::levels::Levels;
-use super::sets::{Kept, Starred};
+use super::sets::{Kept, Mask, Starred};
 use super::table::KeptCounts;
 
 /// A trait's place in the catalog.
@@ -115,12 +115,25 @@ pub(in super::super) struct Index {
     pub(super) things_end: Vec<u32>,
     /// Everything on it, each once, numbered as [`Index::code`] does.
     pub(super) things: Vec<u16>,
+    /// How many champions are on it. Their best stars come after its things, as [`starred`] counts.
+    champions: Vec<u8>,
+    /// By champion, the boards with it, and those where it holds something.
+    pub(super) with: Vec<Mask>,
+    pub(super) holding: Vec<Mask>,
     pub(super) kept: Mutex<Kept>,
     pub(super) counts: KeptCounts,
     /// What each item adds on a champion, over all the boards.
     pub(super) item_worth: Mutex<HashMap<Starred, ItemWorth>>,
     /// The artifacts and radiants on a champion, over all the boards.
     pub(super) special: Mutex<HashMap<Starred, Arc<UnitSpecial>>>,
+}
+
+/// Three is four too.
+pub(super) const STARS: usize = 3;
+
+/// A champion at a star, by one number.
+pub(super) fn starred(unit: UnitNo, star: u8) -> usize {
+    usize::from(unit.0) * STARS + usize::from(star.clamp(1, 3)) - 1
 }
 
 /// Every board's placement, on average, where there are none to ask.
@@ -171,7 +184,13 @@ impl Index {
     }
 
     pub(super) fn things_on(&self, b: BoardNo) -> &[u16] {
-        &self.things[run(&self.things_end, b)]
+        self.things_and_stars_on(b).0
+    }
+
+    /// Everything on it, and by [`starred`], its champions' best stars.
+    pub(super) fn things_and_stars_on(&self, b: BoardNo) -> (&[u16], &[u16]) {
+        let all = &self.things[run(&self.things_end, b)];
+        all.split_at(all.len() - usize::from(self.champions[b.0 as usize]))
     }
 
     pub fn of(boards: &Boards) -> Self {
@@ -268,24 +287,33 @@ impl Index {
             .collect();
         let first_item = self.units.len() as u16;
         let mut counts = vec![0u8; self.traits.len()];
-        self.things.reserve(boards.columns.unit.len() * 2);
+        self.things.reserve(boards.columns.unit.len() * 3);
+        self.with = vec![Mask::new(boards.len()); self.units.len()];
+        self.holding = self.with.clone();
+        // By champion, its best star on the board at hand.
+        let mut best = [0u8; 256];
         for b in boards.all() {
             counts.fill(0);
-            let start = self.things.len();
-            for unit in Units::of(boards.units_of(b)).iter() {
-                for t in &self.units[usize::from(unit.0)].traits {
+            let units = Units::of(boards.units_of(b));
+            for copy in boards.copies_of(b) {
+                let at = usize::from(copy.unit.0);
+                self.with[at].insert(b);
+                if !copy.items.is_empty() {
+                    self.holding[at].insert(b);
+                }
+                best[at] = best[at].max(copy.star);
+            }
+            for unit in units.iter() {
+                let at = usize::from(unit.0);
+                for t in &self.units[at].traits {
                     counts[usize::from(t.0)] += if self.trait_info(*t).counts_stars {
-                        boards.best_star(b, unit).unwrap_or(1)
+                        best[at]
                     } else {
                         1
                     };
                 }
-            }
-            for UnitCopy { unit, star, .. } in boards.copies_of(b) {
-                let code = u16::from(unit.0);
-                let usual = self.units[usize::from(unit.0)].usual_star();
-                if star >= usual && !self.things[start..].contains(&code) {
-                    self.things.push(code);
+                if best[at] >= self.units[at].usual_star() {
+                    self.things.push(u16::from(unit.0));
                 }
             }
             for item in items::distinct(boards.items_of(b)) {
@@ -302,6 +330,11 @@ impl Index {
                 {
                     self.things.push(code);
                 }
+            }
+            self.champions.push(units.len() as u8);
+            for unit in units.iter() {
+                let star = std::mem::take(&mut best[usize::from(unit.0)]);
+                self.things.push(starred(unit, star) as u16);
             }
             self.things_end.push(self.things.len() as u32);
             let own = boards

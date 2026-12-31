@@ -67,6 +67,7 @@ struct Comp {
 impl Boards {
     /// Works out here, once, what every query would otherwise go over all the boards for.
     fn new(mut columns: Columns, rules: CatalogRules) -> Self {
+        let _span = buddy_perf::span("boards.new");
         let comp = |name| Comp {
             name,
             boards: Vec::new(),

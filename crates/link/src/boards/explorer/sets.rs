@@ -74,6 +74,11 @@ impl Atom {
 }
 
 impl Starred {
+    /// At any star.
+    pub fn is_any(self) -> bool {
+        self.star <= 1 && !self.exact
+    }
+
     pub fn fits(self, star: u8) -> bool {
         if self.exact {
             star.min(3) == self.star
@@ -99,6 +104,38 @@ impl Sum {
     }
 }
 
+/// Some of the boards, a bit for each: the fast way to ask about many of them.
+#[derive(Debug, Clone)]
+pub(super) struct Mask(Vec<u64>);
+
+impl Mask {
+    /// None of `n` boards.
+    pub fn new(n: usize) -> Self {
+        Self(vec![0; n.div_ceil(64)])
+    }
+
+    pub fn insert(&mut self, b: BoardNo) {
+        self.0[b.0 as usize / 64] |= 1 << (b.0 % 64);
+    }
+
+    pub fn has(&self, b: BoardNo) -> bool {
+        self.0[b.0 as usize / 64] & (1 << (b.0 % 64)) != 0
+    }
+
+    /// The boards in this and `other`, lowest first.
+    pub fn and(&self, other: &Self) -> impl Iterator<Item = BoardNo> {
+        let words = (0u32..).zip(self.0.iter().zip(&other.0));
+        words.flat_map(|(at, (a, b))| {
+            let mut left = a & b;
+            std::iter::from_fn(move || {
+                let bit = (left != 0).then(|| left.trailing_zeros())?;
+                left &= left - 1;
+                Some(BoardNo(at * 64 + bit))
+            })
+        })
+    }
+}
+
 /// The boards with all of some terms that ended at some levels, counted.
 #[derive(Debug)]
 pub(super) struct Set {
@@ -107,18 +144,16 @@ pub(super) struct Set {
     pub from: Arc<Baseline>,
     pub atoms: Vec<Atom>,
     pub boards: Vec<BoardNo>,
+    /// The same boards, once that's asked.
+    mask: OnceLock<Mask>,
     pub sum: Sum,
     /// By code, the boards here that have it too.
     pub with: Arc<[Sum]>,
     /// The same of each of its terms alone.
     each: Vec<Alone>,
-    /// What the terms do alone, in pairs, and in pairs with an item, added up.
-    alone: f64,
-    pairs: f64,
-    item_pairs: f64,
-    /// How many of them are no item.
-    champions: usize,
-    has_item: bool,
+    /// What each two of the terms do together: the second with the first, the third with the first
+    /// and the second, and so on.
+    pairs: Vec<f64>,
     /// The part of `average` that isn't the comps'.
     pub rest: f64,
     /// `None` without boards.
@@ -172,8 +207,22 @@ impl Kept {
 }
 
 impl Set {
+    /// As some of all the `n` boards.
+    pub fn mask(&self, n: usize) -> &Mask {
+        self.mask.get_or_init(|| {
+            let mut mask = Mask::new(n);
+            self.boards.iter().for_each(|&b| mask.insert(b));
+            mask
+        })
+    }
+
     pub fn len(&self) -> usize {
         self.boards.len()
+    }
+
+    /// Whether they're enough of the `n` boards for a [`Mask`] to be faster than going through them.
+    pub fn is_many(&self, n: usize) -> bool {
+        self.len() > n / 32
     }
 }
 
@@ -187,11 +236,16 @@ fn placement(estimate: f64) -> f64 {
     estimate.clamp(1.0, 8.0)
 }
 
-/// The boards in all of some sets, lowest first.
-fn common(mut sets: Vec<&Set>) -> Vec<BoardNo> {
+/// The boards in all of some sets, lowest first, of `n` in all.
+fn common(n: usize, mut sets: Vec<&Set>) -> Vec<BoardNo> {
     sets.sort_by_key(|s| s.len());
     let mut on = sets[0].boards.clone();
     for set in &sets[1..] {
+        if set.is_many(n) {
+            let mask = set.mask(n);
+            on.retain(|&b| mask.has(b));
+            continue;
+        }
         let mut others = set.boards.iter().peekable();
         on.retain(|b| {
             while others.next_if(|o| o.0 < b.0).is_some() {}
@@ -211,17 +265,35 @@ fn together(both: Sum, a: f64, b: f64, item: bool) -> f64 {
     (both.own / n - a - b) * n / (n + by)
 }
 
-/// The estimate of a set's own part, from what `terms` things do.
+/// The estimate of a set's own part, from what `terms` things do alone, in pairs, and in pairs with
+/// an item, each added up.
+#[derive(Default)]
 struct Parts {
     terms: usize,
     alone: f64,
     pairs: f64,
     item_pairs: f64,
+    /// How many of them are no item.
     champions: usize,
     has_item: bool,
 }
 
 impl Parts {
+    fn add(&mut self, does: f64, item: bool) {
+        self.terms += 1;
+        self.alone += does;
+        self.champions += usize::from(!item);
+        self.has_item |= item;
+    }
+
+    fn add_pair(&mut self, does: f64, item: bool) {
+        if item {
+            self.item_pairs += does;
+        } else {
+            self.pairs += does;
+        }
+    }
+
     fn estimate(&self, on: Sum) -> f64 {
         let share = SHARE[self.champions.min(SHARE.len() - 1)];
         let guess = self.alone + share * self.pairs + self.item_pairs;
@@ -275,21 +347,20 @@ impl Boards {
             from: index.baseline(levels),
             boards: match &terms[..] {
                 [] => self.with_one(levels, atoms.first()),
-                terms => common(terms.iter().map(Arc::as_ref).collect()),
+                terms => common(self.len(), terms.iter().map(Arc::as_ref).collect()),
             },
+            mask: OnceLock::new(),
             sum: Sum::default(),
             with: Arc::default(),
             each: Vec::new(),
-            alone: 0.0,
-            pairs: 0.0,
-            item_pairs: 0.0,
-            champions: atoms.iter().filter(|a| !self.is_item(a)).count(),
-            has_item: atoms.iter().any(|a| self.is_item(a)),
+            pairs: Vec::new(),
             rest: 0.0,
             average: None,
             holders: OnceLock::new(),
             atoms,
         };
+        // It started as the smallest of the terms' sets, and is kept.
+        set.boards.shrink_to_fit();
         let mut with = vec![Sum::default(); index.codes()];
         for &b in &set.boards {
             let (comp, own) = index.parts(&set.from, b);
@@ -300,44 +371,44 @@ impl Boards {
         }
         set.with = with.into();
         let n = set.len() as f64;
-        match &set.atoms[..] {
-            [] => {
+        match &terms[..] {
+            [] if set.atoms.is_empty() => {
                 set.average = Some(set.from.average);
                 return set;
             }
-            [_] => {
-                set.alone = set.sum.own / (n + ALONE);
-                set.each = vec![Alone {
-                    does: set.alone,
-                    with: set.with.clone(),
-                }];
-            }
-            _ => {
+            [] => set.each.push(Alone {
+                does: set.sum.own / (n + ALONE),
+                with: set.with.clone(),
+            }),
+            terms => {
                 for (at, a) in terms.iter().enumerate() {
-                    set.alone += a.alone;
                     set.each.extend(a.each.iter().cloned());
-                    for b in &terms[..at] {
-                        let pair = self.pair(a, b);
-                        if self.with_item(&a.atoms[0], &b.atoms[0]) {
-                            set.item_pairs += pair;
-                        } else {
-                            set.pairs += pair;
-                        }
-                    }
+                    set.pairs
+                        .extend(terms[..at].iter().map(|b| self.pair(a, b)));
                 }
             }
         }
-        set.rest = Parts {
-            terms: set.atoms.len(),
-            alone: set.alone,
-            pairs: set.pairs,
-            item_pairs: set.item_pairs,
-            champions: set.champions,
-            has_item: set.has_item,
-        }
-        .estimate(set.sum);
+        set.rest = self.parts(&set, |_| true).estimate(set.sum);
         set.average = (n > 0.0).then(|| placement(set.sum.comp / n + set.rest));
         set
+    }
+
+    /// What the set's terms do, only those that `count`.
+    fn parts(&self, set: &Set, count: impl Fn(&Atom) -> bool) -> Parts {
+        let mut parts = Parts::default();
+        let mut pairs = set.pairs.iter();
+        for (at, a) in set.atoms.iter().enumerate() {
+            let counts = count(a);
+            if counts {
+                parts.add(set.each[at].does, self.is_item(a));
+            }
+            for (b, does) in set.atoms[..at].iter().zip(&mut pairs) {
+                if counts && count(b) {
+                    parts.add_pair(*does, self.with_item(a, b));
+                }
+            }
+        }
+        parts
     }
 
     /// The boards with `atom`, or every one, that ended there, lowest first.
@@ -356,6 +427,12 @@ impl Boards {
     }
 
     fn has(&self, b: BoardNo, atom: &Atom) -> bool {
+        if let Atom::Unit(asked) = atom {
+            let there = self.explorer.with[usize::from(asked.unit.0)].has(b);
+            if !there || asked.is_any() {
+                return there;
+            }
+        }
         if let Some(code) = self.code_of(atom) {
             return self.explorer.things_on(b).contains(&code);
         }
@@ -417,15 +494,26 @@ impl Boards {
             (_, Some(code)) => a.with[usize::from(code)],
             (Some(code), None) => b.with[usize::from(code)],
             (None, None) => {
+                let n = self.len();
                 let mut sum = Sum::default();
-                for on in common(vec![a, b]) {
+                let mut add = |on| {
                     let (comp, own) = self.explorer.parts(&a.from, on);
                     sum.add(comp, own);
+                };
+                if a.is_many(n) && b.is_many(n) {
+                    a.mask(n).and(b.mask(n)).for_each(add);
+                } else {
+                    common(n, vec![a, b]).into_iter().for_each(&mut add);
                 }
                 sum
             }
         };
-        together(both, a.alone, b.alone, self.with_item(first, second))
+        together(
+            both,
+            a.each[0].does,
+            b.each[0].does,
+            self.with_item(first, second),
+        )
     }
 
     /// The average once this is added to the set's terms too, and over how many boards.
@@ -449,40 +537,30 @@ impl Boards {
             Thing::Item(item) => Atom::Item(item, 1),
             Thing::Step(step) => Atom::Step(step),
         };
-        let average = self.with_more(set, &thing, on, every, each);
+        let average = self.with_more(set, |_| true, &thing, on, every, each);
         (Some(average), on.n)
     }
 
-    /// The average of the set's boards `on` which there is `more` too, from all the boards there
-    /// that have it, `every`, and those of `each` of the set's terms.
+    /// The average of the set's boards `on` which there is `more` too, beside those of its terms that
+    /// `count`: from all the boards there that have it, `every`, and those of `each` of the terms.
     pub(super) fn with_more(
         &self,
         set: &Set,
+        count: impl Fn(&Atom) -> bool,
         more: &Atom,
         on: Sum,
         every: Sum,
         each: impl Iterator<Item = Sum>,
     ) -> f64 {
-        let item = self.is_item(more);
         let alone = every.own / (f64::from(every.n) + ALONE);
-        let (mut pairs, mut item_pairs) = (set.pairs, set.item_pairs);
+        let mut parts = self.parts(set, &count);
         for ((atom, one), both) in set.atoms.iter().zip(&set.each).zip(each) {
-            let with_item = self.with_item(atom, more);
-            let pair = together(both, one.does, alone, with_item);
-            if with_item {
-                item_pairs += pair;
-            } else {
-                pairs += pair;
+            if count(atom) {
+                let with_item = self.with_item(atom, more);
+                parts.add_pair(together(both, one.does, alone, with_item), with_item);
             }
         }
-        let parts = Parts {
-            terms: set.atoms.len() + 1,
-            alone: set.alone + alone,
-            pairs,
-            item_pairs,
-            champions: set.champions + usize::from(!item),
-            has_item: set.has_item || item,
-        };
+        parts.add(alone, self.is_item(more));
         placement(on.comp / f64::from(on.n) + parts.estimate(on))
     }
 
