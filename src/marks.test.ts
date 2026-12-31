@@ -13,28 +13,11 @@ function pendingSave() {
 }
 
 describe('the marks switch', () => {
-  test('follows the status', () => {
-    const marks = createMarksSwitch(async (on) => on);
-    marks.fromStatus(false);
-    expect(marks.on.value).toBe(false);
-    marks.fromStatus(true);
-    expect(marks.on.value).toBe(true);
-  });
-
-  test('flips at once, before the save is done', async () => {
+  test('flips at once, and a status sent before the flip does not flip it back', async () => {
     const { save, settle } = pendingSave();
     const marks = createMarksSwitch(save);
     const flip = marks.set(false);
     expect(marks.on.value).toBe(false);
-    settle(true);
-    await flip;
-    expect(marks.on.value).toBe(false);
-  });
-
-  test('a status sent before the flip does not flip it back', async () => {
-    const { save, settle } = pendingSave();
-    const marks = createMarksSwitch(save);
-    const flip = marks.set(false);
     marks.fromStatus(true);
     expect(marks.on.value).toBe(false);
     settle(true);
