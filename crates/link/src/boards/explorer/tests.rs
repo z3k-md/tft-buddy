@@ -1,3 +1,5 @@
+use buddy_set::STAR_COUNTED;
+
 use super::super::testing::{Fielded, Sample};
 use super::*;
 use crate::held_by::{HeldBy, Holders};
@@ -871,7 +873,7 @@ fn a_trait_can_count_its_champions_stars() {
     rock(&mut b, 40, ALL, &[("star*1", &[]), ("star*3", &[])]);
     rock(&mut b, 80, ALL, &[("star*1", &[]), ("idol*1", &[])]);
     let b = b.boards();
-    let counts = [3, 5].map(|n| count(&b, &[step("Stars", n)]));
+    let counts = [3, 5].map(|n| count(&b, &[step(STAR_COUNTED, n)]));
     assert_eq!(counts, [50, 20]);
 }
 

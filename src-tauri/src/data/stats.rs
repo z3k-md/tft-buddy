@@ -19,11 +19,11 @@ use std::time::Duration;
 
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
-    BoardStore, Boards, Breakdown, Builds, Cache, Cached, CatalogRules, Champion, Client, Emblem,
-    EmblemSplit, Explored, ExplorerFiles, Filter, Finish, Fit, Holders, Late, Levels, LinkError,
-    Rank, RankedBy, Recipe, Sample, SampleAverage, StatsPack, Table, Term, Trait, holders,
+    BoardStore, Boards, Breakdown, Builds, Cache, Cached, Client, EmblemSplit, Explored,
+    ExplorerFiles, Filter, Finish, Fit, Holders, Late, Levels, LinkError, Rank, RankedBy, Sample,
+    SampleAverage, StatsPack, Table, Term, holders,
 };
-use buddy_set::{Catalog, CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role, STAR_COUNTED};
+use buddy_set::Catalog;
 use serde::Serialize;
 use tauri::State;
 
@@ -192,15 +192,15 @@ impl Stats {
     pub fn start(
         on_change: impl Fn() + Send + Sync + 'static,
         cache_dir: &Path,
-        catalog: &Catalog,
+        catalog: Arc<Catalog>,
         settings: &ServerSettings,
     ) -> Arc<Self> {
         let (wake, woken) = mpsc::channel();
         let stats = Arc::new(Self {
             on_change: Box::new(on_change),
             cache: Cache::new(cache_dir),
-            store: BoardStore::new(cache_dir.join(BoardStore::DIR), catalog_rules(catalog)),
             catalog_set: catalog.set,
+            store: BoardStore::new(cache_dir.join(BoardStore::DIR), catalog),
             inner: Mutex::new(Inner {
                 status: StatsStatus::Off,
                 client: None,
@@ -496,47 +496,6 @@ pub fn stats_builds(
     stats.builds(&unit_id, &holding)
 }
 
-/// What the catalog knows of the items, champions and traits on the ranked boards.
-fn catalog_rules(catalog: &Catalog) -> CatalogRules {
-    let recipe = |i: &CatalogItem| {
-        Some(Recipe {
-            item: i.id.clone(),
-            components: i.components.clone()?,
-            completed: i.kind == ItemKind::Completed,
-        })
-    };
-    let emblem = |i: &CatalogItem| {
-        let trait_id = i.grants_trait.clone()?;
-        let item = i.id.clone();
-        (i.kind == ItemKind::Emblem).then_some(Emblem { item, trait_id })
-    };
-    let champion = |u: &CatalogUnit| Champion {
-        id: u.id.clone(),
-        cost: u.cost,
-        tank: u.role == Role::Tank,
-        trait_ids: u.traits.clone(),
-    };
-    let trait_ = |t: &CatalogTrait| Trait {
-        id: t.id.clone(),
-        name: t.name.clone(),
-        breakpoints: t.breakpoints.clone(),
-        unique: t.unique,
-        counts_stars: t.id == STAR_COUNTED,
-    };
-    let of = |kind| {
-        let its = catalog.items.iter().filter(move |i| i.kind == kind);
-        its.map(|i| i.id.clone()).collect()
-    };
-    CatalogRules {
-        recipes: catalog.items.iter().filter_map(recipe).collect(),
-        emblems: catalog.items.iter().filter_map(emblem).collect(),
-        artifacts: of(ItemKind::Artifact),
-        radiants: of(ItemKind::Radiant),
-        champions: catalog.units.iter().map(champion).collect(),
-        traits: catalog.traits.iter().map(trait_).collect(),
-    }
-}
-
 /// `ask` of the ranked boards. Tens of milliseconds over every board, and a few hundred the first
 /// time some artifact is asked about: off the threads that keep the panel moving.
 async fn on_boards<R: Send + 'static>(
@@ -739,7 +698,7 @@ mod tests {
         };
         let mut catalog = Catalog::bundled();
         catalog.set = SET;
-        let stats = Stats::start(on_change, dir, &catalog, settings);
+        let stats = Stats::start(on_change, dir, catalog.into(), settings);
         next(&changes);
         (stats, changes)
     }

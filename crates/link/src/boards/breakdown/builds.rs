@@ -145,7 +145,7 @@ impl Boards {
                     }
                     None => &mut own.whole,
                 };
-                if build.iter().all(|&i| self.kind(i).completed) {
+                if build.iter().all(|&i| self.about(i).completed) {
                     builds.add(build, g.finish);
                 }
             }
@@ -162,9 +162,9 @@ impl Boards {
             }
         }
         let mut used: BTreeMap<&str, u32> = BTreeMap::new();
-        for r in &self.rules.recipes {
-            if let Some(at) = self.item(&r.item) {
-                for part in &r.components {
+        for (item, components) in self.recipes() {
+            if let Some(at) = self.item(&item.id) {
+                for part in components {
                     *used.entry(part).or_default() += made[usize::from(at.0)];
                 }
             }

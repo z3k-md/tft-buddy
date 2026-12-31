@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::Boards;
+use super::items::is_completed;
 use super::numbers::ItemNo;
 use comps::Asked;
 pub(super) use index::Index;
@@ -313,7 +314,7 @@ impl Boards {
         if !units.is_empty() {
             // Their builds say who holds what.
         } else if !items.is_empty() {
-            let others = items.iter().copied().filter(|&i| !self.kind(i).special());
+            let others = items.iter().copied().filter(|&i| !self.about(i).special());
             let others: Vec<ItemNo> = others.collect();
             explored.held.extend(self.held_by(&set, &others, top));
         } else if !steps.is_empty() {
@@ -376,8 +377,7 @@ impl Boards {
                 Term::Item { id, on: Some(on) } => Atom::Held(self.unit(on)?, self.item(id)?, same),
                 Term::Item { id, on: None } => Atom::Item(self.item(id)?, same),
                 Term::Trait { id, count } => {
-                    let at = self.rules.traits.iter().position(|t| t.id == *id)?;
-                    let of = TraitNo(at as u8);
+                    let of = TraitNo::of(&self.catalog, id)?;
                     let count = u8::try_from(*count).ok()?;
                     let step = Step { of, count };
                     self.explorer
@@ -397,23 +397,17 @@ impl Boards {
     /// What the components make: with one, everything it is part of.
     fn makes(&self, components: &[&str]) -> Vec<ItemNo> {
         let have = |id: &str| components.iter().filter(|c| **c == id).count();
-        let recipes = &self.rules.recipes;
         // A spatula makes emblems, which others only do with one.
         let finishes = |id: &str| {
-            let mut with = recipes
-                .iter()
-                .filter(|r| r.components.iter().any(|c| c == id));
-            with.any(|r| r.completed)
+            self.recipes()
+                .any(|(item, parts)| is_completed(item) && parts.iter().any(|part| part == id))
         };
-        let made = recipes.iter().filter(|r| {
-            let [a, b] = &r.components;
-            match components {
-                [only] => (a == only || b == only) && (r.completed || !finishes(only)),
-                _ if a == b => have(a) > 1,
-                _ => have(a) > 0 && have(b) > 0,
-            }
+        let made = self.recipes().filter(|(item, [a, b])| match components {
+            [only] => (a == only || b == only) && (is_completed(item) || !finishes(only)),
+            _ if a == b => have(a) > 1,
+            _ => have(a) > 0 && have(b) > 0,
         });
-        made.filter_map(|r| self.item(&r.item)).collect()
+        made.filter_map(|(item, _)| self.item(&item.id)).collect()
     }
 
     /// The depths of every trait typed, or else of the two these champions go furthest in.
@@ -600,7 +594,7 @@ impl Boards {
                 Thing::Unit(u) if (1..=5).contains(&self.explorer.unit_info(u).cost) => {
                     units.push((u, added()));
                 }
-                Thing::Item(i) if self.kind(i).completed || self.kind(i).emblem => {
+                Thing::Item(i) if self.about(i).completed || self.about(i).emblem => {
                     items.push((i, added()));
                 }
                 Thing::Step(step) => steps.push((step, added())),

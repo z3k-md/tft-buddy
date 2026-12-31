@@ -266,7 +266,8 @@ fn offset(n: usize) -> Result<u32, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Boards, CatalogRules, UnitCopy};
+    use super::super::testing::catalog;
+    use super::super::{Boards, UnitCopy};
     use super::*;
     use crate::sample::{Rank, RankedBy};
 
@@ -292,7 +293,7 @@ mod tests {
         let comps = r#"{"comps":[{"key":"k","name":"n"}],"boards":2}"#;
         columns.set_comps(&file(comps, &[NO_COMP, 0])).unwrap();
 
-        let boards = Boards::new(columns, CatalogRules::default());
+        let boards = Boards::new(columns, catalog().into());
         let read = boards.all().map(|b| {
             let copies = boards.copies_of(b).map(|UnitCopy { unit, star, items }| {
                 let items = items.iter().map(|&i| boards.item_id(i));

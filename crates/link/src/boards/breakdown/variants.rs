@@ -46,7 +46,7 @@ impl Boards {
         let mut with: BTreeMap<ItemNo, Tally> = BTreeMap::new();
         for g in near {
             let items = self.items_of(g.board).iter().copied();
-            let held: Vec<ItemNo> = items.filter(|&i| self.kind(i).emblem).collect();
+            let held: Vec<ItemNo> = items.filter(|&i| self.about(i).emblem).collect();
             if held.is_empty() {
                 without.add(g.finish);
             }

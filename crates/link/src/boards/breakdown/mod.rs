@@ -201,8 +201,7 @@ impl Boards {
     }
 
     fn emblem_of(&self, trait_id: &str) -> Option<ItemNo> {
-        let emblem = self.rules.emblems.iter().find(|e| e.trait_id == trait_id)?;
-        self.item(&emblem.item)
+        self.item(&self.catalog.emblem(trait_id)?.id)
     }
 
     /// Whether a board has every one of the items, two of one if it's there twice.
@@ -236,7 +235,7 @@ impl Boards {
     fn holders(&self, near: &[Game]) -> Holders {
         let mut on = Holders::new();
         for UnitCopy { unit, items, .. } in near.iter().flat_map(|g| self.copies_of(g.board)) {
-            for &emblem in items.iter().filter(|&&i| self.kind(i).emblem) {
+            for &emblem in items.iter().filter(|&&i| self.about(i).emblem) {
                 *on.entry(emblem).or_default().entry(unit).or_default() += 1;
             }
         }

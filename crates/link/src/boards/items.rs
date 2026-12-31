@@ -1,4 +1,6 @@
-//! What the catalog knows and the boards don't say: what each item is, and each champion's traits.
+//! What the catalog says of the items on the boards.
+
+use buddy_set::{Catalog, CatalogItem, ItemKind};
 
 use super::Boards;
 use super::numbers::ItemNo;
@@ -8,81 +10,40 @@ pub(super) const SLOTS: usize = 3;
 /// Each takes all of its holder's slots, and fills the other two with items nobody built.
 pub(crate) const THIEFS_GLOVES: [&str; 2] = ["DA_ThiefsGloves", "DA_ThiefsGlovesRadiant"];
 
-/// The catalog's say on what is on the boards: fixed while the app runs.
-#[derive(Debug, Clone, Default)]
-pub struct CatalogRules {
-    pub recipes: Vec<Recipe>,
-    pub emblems: Vec<Emblem>,
-    /// Item ids.
-    pub artifacts: Vec<String>,
-    pub radiants: Vec<String>,
-    pub champions: Vec<Champion>,
-    pub traits: Vec<Trait>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Emblem {
-    pub item: String,
-    /// The trait it gives.
-    pub trait_id: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Champion {
-    pub id: String,
-    pub cost: u8,
-    pub tank: bool,
-    pub trait_ids: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Trait {
-    pub id: String,
-    pub name: String,
-    /// Ascending.
-    pub breakpoints: Vec<u32>,
-    /// One champion's own.
-    pub unique: bool,
-    /// Counts its champions' stars, not the champions.
-    pub counts_stars: bool,
-}
-
-/// A craftable item and the two components it is made from.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Recipe {
-    pub item: String,
-    pub components: [String; 2],
-    /// A completed item, not an emblem or the like: what a carry's build is finished with.
-    pub completed: bool,
-}
-
+/// Looked up once: the queries ask it of every item on every board.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ItemKind {
+pub(super) struct ItemFacts {
     pub emblem: bool,
-    /// [`Recipe::completed`].
+    /// See [`is_completed`].
     pub completed: bool,
     pub artifact: bool,
     pub radiant: bool,
     pub thiefs_gloves: bool,
 }
 
-impl ItemKind {
+impl ItemFacts {
+    pub fn of(catalog: &Catalog, id: &str) -> Self {
+        let item = catalog.item(id);
+        let is = |kind| item.is_some_and(|i| i.kind == kind);
+        Self {
+            emblem: is(ItemKind::Emblem),
+            completed: item.is_some_and(is_completed),
+            artifact: is(ItemKind::Artifact),
+            radiant: is(ItemKind::Radiant),
+            thiefs_gloves: THIEFS_GLOVES.contains(&id),
+        }
+    }
+
     /// Few games offer one.
     pub fn special(self) -> bool {
         self.artifact || self.radiant
     }
 }
 
-impl CatalogRules {
-    pub(super) fn kind(&self, id: &str) -> ItemKind {
-        ItemKind {
-            emblem: self.emblems.iter().any(|e| e.item == id),
-            completed: self.recipes.iter().any(|r| r.completed && r.item == id),
-            artifact: self.artifacts.iter().any(|a| a == id),
-            radiant: self.radiants.iter().any(|r| r == id),
-            thiefs_gloves: THIEFS_GLOVES.contains(&id),
-        }
-    }
+/// What a carry's build is finished with. The set pack also lists some the game no longer makes,
+/// without components.
+pub(super) fn is_completed(item: &CatalogItem) -> bool {
+    item.kind == ItemKind::Completed && item.components.is_some()
 }
 
 /// Each of the items once.
@@ -93,8 +54,14 @@ pub(super) fn distinct(items: &[ItemNo]) -> impl Iterator<Item = ItemNo> {
 }
 
 impl Boards {
+    /// Every item made of components, with the two.
+    pub(super) fn recipes(&self) -> impl Iterator<Item = (&CatalogItem, &[String; 2])> {
+        let items = self.catalog.items.iter();
+        items.filter_map(|i| Some((i, i.components.as_ref()?)))
+    }
+
     /// Whether the items `on` a champion leave it no slot.
     pub(super) fn finished(&self, on: &[ItemNo]) -> bool {
-        on.len() == SLOTS || on.iter().any(|&i| self.kind(i).thiefs_gloves)
+        on.len() == SLOTS || on.iter().any(|&i| self.about(i).thiefs_gloves)
     }
 }

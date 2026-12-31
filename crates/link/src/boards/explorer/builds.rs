@@ -240,7 +240,7 @@ impl Boards {
             .copied()
             .filter(|&i| held(i) >= quarter)
             .collect();
-        let completed = |item: ItemNo| self.kind(item).completed;
+        let completed = |item: ItemNo| self.about(item).completed;
         let shown = |build: &Made, average: f64| Build {
             item_ids: self.item_ids(&build.items),
             average: (average * 100.0).round() / 100.0,
@@ -276,7 +276,7 @@ impl Boards {
 
         let floor = (MIN_ITEM * built).max(20.0);
         let items = self.items_on(&fitted, |i, n| {
-            completed(i) && !self.kind(i).thiefs_gloves && !with.contains(&i) && n >= floor
+            completed(i) && !self.about(i).thiefs_gloves && !with.contains(&i) && n >= floor
         });
         Some(UnitBuilds {
             unit_id: self.unit_id(asked.unit).to_owned(),

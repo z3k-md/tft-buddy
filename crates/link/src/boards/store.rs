@@ -3,9 +3,12 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use buddy_set::Catalog;
+
+use super::Boards;
 use super::file::Columns;
-use super::{Boards, CatalogRules};
 use crate::client::{Client, LinkError};
 use crate::files::write_atomic;
 use crate::sample::Sample;
@@ -14,16 +17,16 @@ use crate::stats::ExplorerFiles;
 /// The board files on disk, in a folder of their own.
 pub struct BoardStore {
     dir: PathBuf,
-    rules: CatalogRules,
+    catalog: Arc<Catalog>,
 }
 
 impl BoardStore {
     /// The folder's name inside the app's cache directory.
     pub const DIR: &str = "boards";
 
-    pub fn new(dir: impl Into<PathBuf>, rules: CatalogRules) -> Self {
+    pub fn new(dir: impl Into<PathBuf>, catalog: Arc<Catalog>) -> Self {
         let dir = dir.into();
-        Self { dir, rules }
+        Self { dir, catalog }
     }
 
     /// The boards of `sample` in the listed files, with every rank's beside them, from disk alone;
@@ -98,9 +101,9 @@ impl BoardStore {
                 log::warn!("ranked boards {}: couldn't write: {e}", path.display());
             }
         }
-        let boards = Boards::new(columns, self.rules.clone());
+        let boards = Boards::new(columns, self.catalog.clone());
         Ok(match everyone {
-            Some((columns, _)) => boards.among(Boards::new(columns, self.rules.clone())),
+            Some((columns, _)) => boards.among(Boards::new(columns, self.catalog.clone())),
             None => boards,
         })
     }

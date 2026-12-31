@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, PoisonError};
 
-use super::super::items::ItemKind;
+use super::super::items::ItemFacts;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::{Boards, UnitCopy};
 use super::holders::{BUILDS_FROM, thin};
@@ -49,10 +49,10 @@ impl Boards {
         }
         let set = self.set(levels, atoms);
         let fitted = self.fitted(&set, asked, &self.prior(&set, asked));
-        let those = |listed: fn(ItemKind) -> bool| {
+        let those = |listed: fn(ItemFacts) -> bool| {
             fitted.as_ref().map_or_else(ItemsOn::default, |f| ItemsOn {
                 average: f.all(),
-                items: self.items_on(f, |i, n| listed(self.kind(i)) && n >= MIN_BUILDS),
+                items: self.items_on(f, |i, n| listed(self.about(i)) && n >= MIN_BUILDS),
             })
         };
         let special = Arc::new(UnitSpecial {
@@ -69,7 +69,7 @@ impl Boards {
     /// The `top` champions each artifact and radiant among `atoms` does most for, or with too few
     /// builds to say, who holds it most.
     pub(super) fn held_special(&self, levels: Levels, atoms: &[Atom], top: usize) -> Vec<HeldItem> {
-        let special = |i: &ItemNo| self.kind(*i).special();
+        let special = |i: &ItemNo| self.about(*i).special();
         let items = atoms.iter().filter_map(as_item).filter(special);
         let each = items.flat_map(|item| {
             let set = self.set(levels, atoms);
@@ -105,7 +105,7 @@ impl Boards {
                 let asked = self.usual(unit);
                 let atoms = [&others[..], &[Atom::Unit(asked)]].concat();
                 let special = self.special_of(set.levels, &atoms, asked);
-                let its = if self.kind(item).artifact {
+                let its = if self.about(item).artifact {
                     &special.artifacts
                 } else {
                     &special.radiants

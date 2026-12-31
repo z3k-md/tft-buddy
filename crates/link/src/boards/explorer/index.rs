@@ -7,6 +7,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use buddy_set::{Catalog, Role, STAR_COUNTED};
+
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
@@ -19,6 +21,13 @@ use super::table::KeptCounts;
 /// A trait's place in the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct TraitNo(pub u8);
+
+impl TraitNo {
+    pub fn of(catalog: &Catalog, id: &str) -> Option<Self> {
+        let at = catalog.traits.iter().position(|t| t.id == id)?;
+        Some(Self(at as u8))
+    }
+}
 
 /// Something a board can have, by one number: a champion at its usual star or better, an item, or a
 /// trait at one of its breakpoints.
@@ -202,26 +211,23 @@ impl Index {
     }
 
     fn catalog(boards: &Boards) -> Self {
-        let rules = &boards.rules;
-        let number = |id: &String| {
-            let at = rules.traits.iter().position(|t| t.id == *id)?;
-            Some(TraitNo(at as u8))
-        };
+        let catalog = &boards.catalog;
+        let number = |id: &String| TraitNo::of(catalog, id);
         let units: Vec<UnitInfo> = boards
             .columns
             .units
             .iter()
             .map(|id| {
-                let known = rules.champions.iter().find(|c| c.id == *id);
-                known.map_or_else(UnitInfo::default, |c| UnitInfo {
-                    cost: c.cost,
-                    tank: c.tank,
-                    traits: c.trait_ids.iter().filter_map(number).collect(),
+                let known = catalog.unit(id);
+                known.map_or_else(UnitInfo::default, |u| UnitInfo {
+                    cost: u.cost,
+                    tank: u.role == Role::Tank,
+                    traits: u.traits.iter().filter_map(number).collect(),
                 })
             })
             .collect();
         let traits: Vec<TraitInfo> = (0u8..)
-            .zip(&rules.traits)
+            .zip(&catalog.traits)
             .map(|(at, t)| {
                 let with = (0u8..)
                     .zip(&units)
@@ -230,7 +236,7 @@ impl Index {
                 TraitInfo {
                     breakpoints: t.breakpoints.iter().map(|&n| n as u8).collect(),
                     unique: t.unique,
-                    counts_stars: t.counts_stars,
+                    counts_stars: t.id == STAR_COUNTED,
                     members: Units::of(&members),
                 }
             })
@@ -243,7 +249,7 @@ impl Index {
             })
             .collect();
         let comps = boards.comps.iter().map(|comp| {
-            let named = (0u8..).zip(&rules.traits);
+            let named = (0u8..).zip(&catalog.traits);
             let named = named.filter(|(_, t)| comp.name.name.starts_with(&t.name));
             CompInfo {
                 own: named
@@ -268,10 +274,8 @@ impl Index {
             .items
             .iter()
             .map(|id| {
-                let emblem = boards.rules.emblems.iter().find(|e| e.item == *id)?;
-                let traits = &boards.rules.traits;
-                let at = traits.iter().position(|t| t.id == emblem.trait_id)?;
-                Some(TraitNo(at as u8))
+                let gives = boards.catalog.item(id)?.grants_trait.as_ref()?;
+                TraitNo::of(&boards.catalog, gives)
             })
             .collect();
         // Where each step's code is, to look up once a board.

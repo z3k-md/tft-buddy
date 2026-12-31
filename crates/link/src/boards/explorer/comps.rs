@@ -157,7 +157,7 @@ impl Boards {
     }
 
     pub(super) fn trait_id(&self, t: TraitNo) -> &str {
-        &self.rules.traits[usize::from(t.0)].id
+        &self.catalog.traits[usize::from(t.0)].id
     }
 
     /// How a board suits a picture at these steps, higher better: a later level first, then one

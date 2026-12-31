@@ -16,17 +16,18 @@ mod testing;
 mod units;
 
 use std::ops::Range;
+use std::sync::Arc;
 
 pub use breakdown::Breakdown;
+use buddy_set::Catalog;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};
 pub use explorer::{Filter, Finishes, HeldRows, Table, TableRow, TooManyFilters};
 use file::{Columns, CompName};
 pub use fit::{Change, Fit, Replaced};
-use items::ItemKind;
+use items::ItemFacts;
 pub(crate) use items::THIEFS_GLOVES;
-pub use items::{CatalogRules, Champion, Emblem, Recipe, Trait};
 use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;
 use tally::{Cell, Finish, Tally};
@@ -35,9 +36,9 @@ use tally::{Cell, Finish, Tally};
 #[derive(Debug)]
 pub struct Boards {
     columns: Columns,
-    rules: CatalogRules,
+    catalog: Arc<Catalog>,
     /// By item number.
-    kinds: Vec<ItemKind>,
+    items: Vec<ItemFacts>,
     /// By comp number.
     comps: Vec<Comp>,
     // By board number.
@@ -66,7 +67,7 @@ struct Comp {
 
 impl Boards {
     /// Works out here, once, what every query would otherwise go over all the boards for.
-    fn new(mut columns: Columns, rules: CatalogRules) -> Self {
+    fn new(mut columns: Columns, catalog: Arc<Catalog>) -> Self {
         let _span = buddy_perf::span("boards.new");
         let comp = |name| Comp {
             name,
@@ -74,19 +75,23 @@ impl Boards {
             tally: Tally::default(),
         };
         let mut boards = Self {
-            kinds: columns.items.iter().map(|id| rules.kind(id)).collect(),
+            items: columns
+                .items
+                .iter()
+                .map(|id| ItemFacts::of(&catalog, id))
+                .collect(),
             comps: columns.comps.drain(..).map(comp).collect(),
             cells: Vec::with_capacity(columns.len()),
             has_emblem: Vec::with_capacity(columns.len()),
             explorer: Index::default(),
             everyone: None,
             columns,
-            rules,
+            catalog,
         };
         for b in boards.all() {
             let items = boards.items_of(b);
             let cell = Cell::of(boards.level(b), items.len());
-            let emblem = items.iter().any(|&i| boards.kind(i).emblem);
+            let emblem = items.iter().any(|&i| boards.about(i).emblem);
             boards.cells.push(cell);
             boards.has_emblem.push(emblem);
             if let Some(comp) = boards.comp_of(b) {
@@ -142,8 +147,8 @@ impl Boards {
         Some(ItemNo(at as u8))
     }
 
-    fn kind(&self, item: ItemNo) -> ItemKind {
-        self.kinds[usize::from(item.0)]
+    fn about(&self, item: ItemNo) -> ItemFacts {
+        self.items[usize::from(item.0)]
     }
 
     fn comp(&self, comp: CompNo) -> &Comp {

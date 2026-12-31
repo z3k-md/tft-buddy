@@ -179,7 +179,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             collab_badge::stats_changed(&stats_app);
         },
         &cache_dir,
-        &catalog,
+        catalog.clone(),
         &shared.settings().server,
     );
     app.manage(stats.clone());

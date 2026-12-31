@@ -1,9 +1,14 @@
 //! Ranked boards made up for a test.
 
+use std::sync::Arc;
+
+use buddy_set::{Catalog, STAR_COUNTED};
+use serde_json::json;
+
+use super::Boards;
 use super::file::{Columns, CompName, number};
 use super::items::THIEFS_GLOVES;
 use super::numbers::{CompNo, ItemNo, UnitNo};
-use super::{Boards, CatalogRules, Champion, Emblem, Recipe, Trait};
 
 /// Champions with their items, at two stars unless the name ends in "*" and a star.
 pub type Fielded<'a> = &'a [(&'a str, &'a [&'a str])];
@@ -12,66 +17,62 @@ pub fn strings(ids: &[&str]) -> Vec<String> {
     ids.iter().map(|&id| id.to_owned()).collect()
 }
 
-/// What the items, champions and traits are. The emblem "rock" can't be made.
-pub fn rules() -> CatalogRules {
-    let recipe = |item: &str, a: &str, b: &str| Recipe {
-        item: item.into(),
-        components: [a.into(), b.into()],
-        completed: item != "jazz",
+/// The emblem "rock" can't be made.
+pub fn catalog() -> Catalog {
+    let unit = |id: &str, cost: u8, traits: &[&str]| {
+        let role = if id == "tank" { "MagicTank" } else { "" };
+        json!({ "id": id, "name": id, "base_name": id, "cost": cost, "traits": traits, "role": role })
     };
-    let emblem = |item: &str, trait_id: &str| Emblem {
-        item: item.into(),
-        trait_id: trait_id.into(),
+    let trait_ = |id: &str, name: &str, breakpoints: &[u32]| json!({ "id": id, "name": name, "breakpoints": breakpoints });
+    let item = |id: &str, category: &str, parts: Option<[&str; 2]>, gives: Option<&str>| {
+        let mut item = json!({ "id": id, "name": id, "category": category });
+        item["components"] = json!(parts);
+        item["trait"] = json!(gives);
+        item
     };
-    let champion = |id: &str, cost, traits: &[&str]| Champion {
-        id: id.into(),
-        cost,
-        tank: id == "tank",
-        trait_ids: strings(traits),
-    };
-    let trait_ = |id: &str, name: &str, breakpoints: &[u32]| Trait {
-        id: id.into(),
-        name: name.into(),
-        breakpoints: breakpoints.to_vec(),
-        unique: breakpoints == [1],
-        counts_stars: id == "Stars",
-    };
-    CatalogRules {
-        recipes: vec![
-            recipe("blade", "bow", "rod"),
-            recipe("edge", "glove", "sword"),
-            recipe("slayer", "bow", "sword"),
-            recipe("gauntlet", "glove", "rod"),
-            recipe("gunblade", "rod", "sword"),
-            recipe("whisper", "bow", "glove"),
-            recipe(THIEFS_GLOVES[0], "glove", "glove"),
-            recipe("jazz", "spatula", "sword"),
+    let made = |id, a, b| item(id, "Completed", Some([a, b]), None);
+    let given = |id, category| item(id, category, None, None);
+    let emblem = |id, gives, parts| item(id, "Emblem", parts, Some(gives));
+    let pack = json!({
+        "set": 19,
+        "version": "",
+        "generated_ms": 0,
+        "units": [
+            unit("carry", 4, &["Rock"]),
+            unit("tank", 4, &["Jazz"]),
+            unit("cheap", 2, &["Rock", "Solo"]),
+            unit("drum", 1, &["Rock"]),
+            unit("bass", 3, &["Rock"]),
+            unit("legend", 5, &["Jazz"]),
+            unit("baron", 7, &[]),
+            unit("star", 3, &[STAR_COUNTED]),
+            unit("idol", 4, &[STAR_COUNTED]),
         ],
-        emblems: vec![
-            emblem("jazz", "Jazz"),
-            emblem("rock", "Rock"),
-            emblem("stars", "Stars"),
-        ],
-        artifacts: strings(&["fishbones", "hydra"]),
-        radiants: strings(&["blade radiant", "edge radiant", THIEFS_GLOVES[1]]),
-        champions: vec![
-            champion("carry", 4, &["Rock"]),
-            champion("tank", 4, &["Jazz"]),
-            champion("cheap", 2, &["Rock", "Solo"]),
-            champion("drum", 1, &["Rock"]),
-            champion("bass", 3, &["Rock"]),
-            champion("legend", 5, &["Jazz"]),
-            champion("baron", 7, &[]),
-            champion("star", 3, &["Stars"]),
-            champion("idol", 4, &["Stars"]),
-        ],
-        traits: vec![
+        "traits": [
             trait_("Rock", "Rock", &[2, 3, 4]),
             trait_("Jazz", "Jazz", &[2]),
             trait_("Solo", "Solo", &[1]),
-            trait_("Stars", "Stars", &[3, 5]),
+            trait_(STAR_COUNTED, "Stars", &[3, 5]),
         ],
-    }
+        "items": [
+            made("blade", "bow", "rod"),
+            made("edge", "glove", "sword"),
+            made("slayer", "bow", "sword"),
+            made("gauntlet", "glove", "rod"),
+            made("gunblade", "rod", "sword"),
+            made("whisper", "bow", "glove"),
+            made(THIEFS_GLOVES[0], "glove", "glove"),
+            emblem("jazz", "Jazz", Some(["spatula", "sword"])),
+            emblem("rock", "Rock", None),
+            emblem("stars", STAR_COUNTED, None),
+            given("fishbones", "Artifact"),
+            given("hydra", "Artifact"),
+            given("blade radiant", "Radiant"),
+            given("edge radiant", "Radiant"),
+            given(THIEFS_GLOVES[1], "Radiant"),
+        ],
+    });
+    Catalog::from_setpack(&serde_json::from_value(pack).unwrap())
 }
 
 #[derive(Default)]
@@ -110,6 +111,6 @@ impl Sample {
     }
 
     pub fn boards(&self) -> Boards {
-        Boards::new(self.0.clone(), rules())
+        Boards::new(self.0.clone(), Arc::new(catalog()))
     }
 }

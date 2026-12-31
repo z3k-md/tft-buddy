@@ -5,12 +5,13 @@
 mod common;
 
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use buddy_link::*;
+use buddy_set::Catalog;
 use common::*;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 #[derive(Deserialize)]
 struct Expected {
@@ -55,10 +56,10 @@ static BOARDS: LazyLock<Boards> = LazyLock::new(|| {
 
 /// A store with all the server's files.
 fn copied(name: &str) -> (BoardStore, ExplorerFiles) {
-    copied_for(name, rules())
+    copied_for(name, catalog("Completed"))
 }
 
-fn copied_for(name: &str, rules: CatalogRules) -> (BoardStore, ExplorerFiles) {
+fn copied_for(name: &str, catalog: Arc<Catalog>) -> (BoardStore, ExplorerFiles) {
     let (dir, files) = (temp_dir(name), expected().explorer);
     for name in files
         .boards
@@ -68,7 +69,7 @@ fn copied_for(name: &str, rules: CatalogRules) -> (BoardStore, ExplorerFiles) {
     {
         std::fs::write(dir.join(name), bytes(name)).unwrap();
     }
-    (BoardStore::new(dir, rules), files)
+    (BoardStore::new(dir, catalog), files)
 }
 
 /// `unit:<id>`, `item:<id>` and `part:<id>`, a component.
@@ -93,40 +94,25 @@ fn explore(boards: &Boards, terms: &[Term]) -> Explored {
     boards.explore(terms, Levels::default()).unwrap()
 }
 
-fn rules() -> CatalogRules {
-    let champion = |id: &str| Champion {
-        id: id.into(),
-        cost: 4,
-        tank: false,
-        trait_ids: vec!["Jazz".into()],
-    };
-    let parts = ["Iron", "Wood", "Silk"];
-    let recipes = ["Sword", "Bow", "Rod"]
-        .iter()
-        .enumerate()
-        .map(|(at, item)| Recipe {
-            item: (*item).into(),
-            components: [parts[at].into(), parts[(at + 1) % 3].into()],
-            completed: true,
-        })
-        .collect();
-    CatalogRules {
-        recipes,
-        emblems: vec![Emblem {
-            item: "Jazz_Emblem".into(),
-            trait_id: "Jazz".into(),
-        }],
-        artifacts: vec![],
-        radiants: vec![],
-        champions: ["A1", "B1", "C1"].map(champion).into(),
-        traits: vec![Trait {
-            id: "Jazz".into(),
-            name: "Jazz".into(),
-            breakpoints: vec![1, 2],
-            unique: false,
-            counts_stars: false,
-        }],
-    }
+/// What the server's boards are made of, with "Sword" an item of this kind.
+fn catalog(sword: &str) -> Arc<Catalog> {
+    let unit = |id| json!({ "id": id, "name": id, "base_name": id, "cost": 4, "traits": ["Jazz"] });
+    let item = |id, category, parts: [&str; 2]| json!({ "id": id, "name": id, "category": category, "components": parts });
+    let units = ["A1", "B1", "C1"].map(unit);
+    let pack = json!({
+        "set": 19,
+        "version": "",
+        "generated_ms": 0,
+        "units": units,
+        "traits": [{ "id": "Jazz", "name": "Jazz", "breakpoints": [1, 2] }],
+        "items": [
+            item("Sword", sword, ["Iron", "Wood"]),
+            item("Bow", "Completed", ["Wood", "Silk"]),
+            item("Rod", "Completed", ["Silk", "Iron"]),
+            { "id": "Jazz_Emblem", "name": "Jazz Emblem", "category": "Emblem", "trait": "Jazz" },
+        ],
+    });
+    Catalog::from_setpack(&serde_json::from_value(pack).unwrap()).into()
 }
 
 #[test]
@@ -171,12 +157,7 @@ fn each_sample_holds_the_boards_the_server_counts() {
 
 #[test]
 fn a_ranks_boards_come_with_every_ranks_for_artifacts() {
-    let rules = CatalogRules {
-        artifacts: vec!["Sword".into()],
-        recipes: vec![],
-        ..rules()
-    };
-    let (store, files) = copied_for("boards-artifacts", rules);
+    let (store, files) = copied_for("boards-artifacts", catalog("Artifact"));
     let of = |rank, regions: &[Region]| {
         let regions = regions.to_vec();
         let sample = Sample {
@@ -199,7 +180,7 @@ fn a_ranks_boards_come_with_every_ranks_for_artifacts() {
 fn the_samples_file_is_fetched_only_for_part_of_the_sample() {
     let (_, files) = copied("boards-samples-fetched");
     let dir = temp_dir("boards-samples-sync");
-    let store = BoardStore::new(&dir, rules());
+    let store = BoardStore::new(&dir, catalog("Completed"));
     let masters = Sample {
         rank: Rank::Master,
         ..Sample::default()
@@ -302,7 +283,7 @@ fn the_fit_fixture_is_what_the_boards_answer() {
 fn a_sync_fetches_only_new_files_and_drops_old_ones() {
     let files = expected().explorer;
     let dir = temp_dir("boards-sync");
-    let store = BoardStore::new(&dir, rules());
+    let store = BoardStore::new(&dir, catalog("Completed"));
     assert!(store.load(&files, &Sample::default()).is_none());
     // Two files are here already, one of them no longer listed.
     std::fs::write(dir.join(&files.boards[0]), bytes(&files.boards[0])).unwrap();
@@ -331,14 +312,14 @@ fn a_dropped_connection_is_tried_once_more() {
     let names: Vec<_> = files.boards.iter().chain([&files.comps]).collect();
     let mut replies = vec![Reply::Dropped];
     replies.extend(names.iter().map(|name| reply(name)));
-    let store = BoardStore::new(temp_dir("boards-dropped"), rules());
+    let store = BoardStore::new(temp_dir("boards-dropped"), catalog("Completed"));
     let boards = store
         .sync(&Fake::start(replies).client(), &files, &Sample::default())
         .unwrap();
     assert_eq!(boards.len(), BOARDS.len());
 
     let dropped = Fake::start(vec![Reply::Dropped, Reply::Dropped]);
-    let store = BoardStore::new(temp_dir("boards-dropped-twice"), rules());
+    let store = BoardStore::new(temp_dir("boards-dropped-twice"), catalog("Completed"));
     assert!(matches!(
         store.sync(&dropped.client(), &files, &Sample::default()),
         Err(LinkError::Unreachable { .. })
@@ -349,7 +330,7 @@ fn a_dropped_connection_is_tried_once_more() {
 fn a_failed_or_damaged_download_keeps_what_was_there() {
     let files = expected().explorer;
     let dir = temp_dir("boards-damaged");
-    let store = BoardStore::new(&dir, rules());
+    let store = BoardStore::new(&dir, catalog("Completed"));
     std::fs::write(dir.join("boards-0-old.bin"), b"old").unwrap();
     let cut = bytes(&files.boards[1]);
     let fake = Fake::start(vec![
@@ -379,7 +360,7 @@ fn a_name_that_would_leave_the_folder_is_refused() {
         samples: None,
     };
     let client = Client::new(&closed_port_url()).unwrap();
-    let store = BoardStore::new(temp_dir("boards-names"), rules());
+    let store = BoardStore::new(temp_dir("boards-names"), catalog("Completed"));
     assert!(matches!(
         store.sync(&client, &files, &Sample::default()),
         Err(LinkError::Decode(_))

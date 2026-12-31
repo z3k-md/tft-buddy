@@ -472,7 +472,7 @@ impl Boards {
     /// An emblem counts with the traits: it moves placement as they do.
     fn is_item(&self, atom: &Atom) -> bool {
         match atom {
-            Atom::Item(item, _) | Atom::Held(_, item, _) => self.kind(*item).completed,
+            Atom::Item(item, _) | Atom::Held(_, item, _) => self.about(*item).completed,
             Atom::Made(_) => true,
             Atom::Any(any) => any.iter().all(|a| self.is_item(a)),
             Atom::Not(atom) => self.is_item(atom),
