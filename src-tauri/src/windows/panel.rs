@@ -21,7 +21,7 @@ use crate::windows::spot::{self, centre_of, centred_at};
 pub const LABEL: &str = "panel";
 
 /// Its height as a share of the game's, and its width per unit of height. The page is laid out 728
-/// pixels tall and zooms to fit (src/panel/design.ts), so it looks the same at any size: a 1240×800
+/// pixels tall and zooms to fit (src/panel/fit.ts), so it looks the same at any size: a 1240×800
 /// logical window on a 1440-pixel-tall game at 125%.
 const HEIGHT: f64 = 0.694;
 const ASPECT: f64 = 1.55;

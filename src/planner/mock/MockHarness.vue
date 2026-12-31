@@ -15,7 +15,7 @@
     Sample,
     SentMarks,
   } from '../../contract';
-  import { DESIGN_H } from '../../panel/design';
+  import { fitPage } from '../../panel/fit';
   import SampleMenu from '../../panel/SampleMenu.vue';
   import finishes from '../../../crates/link/tests/fixtures/stats_finishes.json';
   import statsPack from '../../../crates/link/tests/fixtures/stats.json';
@@ -143,12 +143,6 @@
     const slot = frame.value.slots[i];
     return slot.candidate_ids.length ? index.unit(slot.candidate_ids[0]) : undefined;
   }
-  // The panel window's 1240×800, with the page zoomed into it as PanelView does.
-  const panelFit = {
-    zoom: String(800 / DESIGN_H),
-    width: `${(1240 * DESIGN_H) / 800}px`,
-    height: `${DESIGN_H}px`,
-  };
 </script>
 
 <template>
@@ -173,7 +167,7 @@
       <div class="game-hud">
         <div v-for="n in 5" :key="n" class="fake-card" aria-hidden="true" />
       </div>
-      <div v-if="panelOpen" class="frame" :style="panelFit">
+      <div v-if="panelOpen" class="frame" :style="fitPage(1240, 800)">
         <PlannerView :bridge="bridge" :stats="stats" :highlights="highlights">
           <template #sample><SampleMenu :sample="sample" @set="(s) => (sample = s)" /></template>
         </PlannerView>

@@ -2,8 +2,8 @@
   // The planner panel over the game. Rust shows it with the keyboard and sends
   // `planner://opened`; the planner focuses its search box then. Settings slide in over it
   // and close on a click anywhere else.
-  // The page is laid out for DESIGN_H pixels of height and zoomed to the window, which Rust sizes
-  // as a share of the game's (src-tauri/src/windows/panel.rs), so it looks the same over any game window.
+  // The page is zoomed to its window (./fit.ts), which Rust sizes as a share of the game's
+  // (src-tauri/src/windows/panel.rs), so it looks the same over any game window.
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import Glyph from '../ui/Glyph.vue';
   import PlannerView from '../planner/PlannerView.vue';
@@ -27,7 +27,7 @@
   import { chordRecording } from '../chord';
   import { useSubscriptions } from '../lifecycle';
   import { followClosed } from './closed';
-  import { DESIGN_H } from './design';
+  import { fitPage } from './fit';
 
   const bridge = tauriBridge();
   /** The stats pack, for the planner and Settings. */
@@ -70,18 +70,8 @@
     if (HAS_BACKEND) void invoke('planner_reset_spot');
   }
 
-  const viewport = ref({ w: window.innerWidth, h: window.innerHeight });
-  const fit = computed(() => {
-    const zoom = Math.max(0.5, viewport.value.h / DESIGN_H);
-    return {
-      zoom: String(zoom),
-      width: `${viewport.value.w / zoom}px`,
-      height: `${viewport.value.h / zoom}px`,
-    };
-  });
-  function onResize() {
-    viewport.value = { w: window.innerWidth, h: window.innerHeight };
-  }
+  const fit = ref(fitPage(innerWidth, innerHeight));
+  const onResize = () => (fit.value = fitPage(innerWidth, innerHeight));
 
   // Esc closes the settings first; the planner's own Esc (close the panel) waits for the next one.
   // While Settings records a chord, Esc is the recorder's.

@@ -10,7 +10,7 @@
   import { chordLabel } from '../chord';
   import { useSubscriptions } from '../lifecycle';
   import { createPress } from '../press';
-  import BuddyHex from './BuddyHex.vue';
+  import BuddyHex from '../ui/BuddyHex.vue';
 
   const pressed = ref(false);
   const press = createPress<void>(

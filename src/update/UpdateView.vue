@@ -4,7 +4,7 @@
   import { computed, onMounted, shallowRef } from 'vue';
   import { listen } from '../ipc';
   import type { Countdown } from '../contract';
-  import BuddyHex from '../button/BuddyHex.vue';
+  import BuddyHex from '../ui/BuddyHex.vue';
   import { useSubscriptions } from '../lifecycle';
 
   const countdown = shallowRef<Countdown | null>(null);
