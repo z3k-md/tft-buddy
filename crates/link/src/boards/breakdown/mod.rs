@@ -108,11 +108,11 @@ struct Game {
 }
 
 /// How often each champion holds each emblem.
-type Holders = BTreeMap<ItemNo, BTreeMap<UnitNo, u32>>;
+type EmblemHolders = BTreeMap<ItemNo, BTreeMap<UnitNo, u32>>;
 
 /// Who of `among` holds an emblem most.
 fn usual_holder(
-    on: &Holders,
+    on: &EmblemHolders,
     emblem: ItemNo,
     among: impl Iterator<Item = UnitNo>,
 ) -> Option<UnitNo> {
@@ -150,16 +150,16 @@ impl Boards {
         let mut pool: Vec<&Game> = near.iter().filter(with).collect();
         let asked = sorted(&units);
         let same = |g: &&Game| g.size == asked.len() && sorted(self.units_of(g.board)) == asked;
-        let exact = placed(pool.iter().copied().filter(same));
+        let own = placed(pool.iter().copied().filter(same));
         let alike = |pool: &[&Game]| placed(pool.iter().copied().filter(|g| g.size == asked.len()));
         if pool.len() < MIN_EMBLEM_BOARDS || alike(&pool).boards < MIN_BOARDS {
             pool = near.iter().collect();
         }
-        let whole = exact.boards >= MIN_BOARDS;
-        let shown = if whole { exact } else { alike(&pool) };
+        let exact = own.boards >= MIN_BOARDS;
+        let shown = if exact { own } else { alike(&pool) };
         let avg_place = shown.average().filter(|_| shown.boards >= MIN_BOARDS)?;
 
-        let holders = self.holders(&near);
+        let holders = self.emblem_holders(&near);
         let worn = worn(&holders, &emblems, &units);
         let (joins, swaps) = self.joins_and_swaps(&pool, team);
         let builds = self.best_builds(&near, &units, &worn);
@@ -169,7 +169,7 @@ impl Boards {
         };
         Some(Breakdown {
             games: shown.boards,
-            exact: whole,
+            exact,
             avg_place,
             units: unit_ids.iter().zip(builds).map(holder).collect(),
             levels: self.level_boards(&pool, team),
@@ -233,8 +233,8 @@ impl Boards {
         Levels::EACH.iter().map(level).collect()
     }
 
-    fn holders(&self, near: &[Game]) -> Holders {
-        let mut on = Holders::new();
+    fn emblem_holders(&self, near: &[Game]) -> EmblemHolders {
+        let mut on = EmblemHolders::new();
         for UnitCopy { unit, items, .. } in near.iter().flat_map(|g| self.copies_of(g.board)) {
             for &emblem in items.iter().filter(|&&i| self.about(i).emblem) {
                 *on.entry(emblem).or_default().entry(unit).or_default() += 1;
@@ -245,7 +245,7 @@ impl Boards {
 }
 
 /// Who on the board holds each of its emblems: whoever does most, one each.
-fn worn(holders: &Holders, emblems: &[ItemNo], board: &[UnitNo]) -> Vec<Worn> {
+fn worn(holders: &EmblemHolders, emblems: &[ItemNo], board: &[UnitNo]) -> Vec<Worn> {
     let mut worn: Vec<Worn> = Vec::new();
     for &emblem in emblems {
         let free = board.iter().copied();

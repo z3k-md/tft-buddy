@@ -23,10 +23,9 @@ use buddy_set::Catalog;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{
-    Choice, Filter, Finishes, HeldRows, HolderRow, MAX_FILTERS, Part, Table, TableRow,
-    TooManyFilters,
+    Choice, Explored, Filter, Finishes, HeldRows, HolderRow, LevelCell, LevelGrid, Levels,
+    MAX_FILTERS, Part, StarRow, Table, TableRow, Term, TooMany, TooManyFilters,
 };
-pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};
 use file::{Columns, CompName};
 pub use fit::{Change, Fit, Replaced};
 use items::ItemFacts;

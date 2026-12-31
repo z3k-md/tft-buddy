@@ -9,7 +9,7 @@ use super::super::items::distinct;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::Tally;
 use super::super::units::Units;
-use super::{EmblemPick, Game, Holders, JoinPick, SwapPick, usual_holder};
+use super::{EmblemHolders, EmblemPick, Game, JoinPick, SwapPick, usual_holder};
 
 /// The best are among this many most played, and this many of them are listed: what few play and
 /// did best with is mostly luck.
@@ -39,7 +39,7 @@ impl Boards {
     pub(super) fn emblem_picks(
         &self,
         near: &[Game],
-        holders: &Holders,
+        holders: &EmblemHolders,
         board: &[UnitNo],
     ) -> Vec<EmblemPick> {
         let mut without = Tally::default();

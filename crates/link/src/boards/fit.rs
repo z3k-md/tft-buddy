@@ -17,8 +17,8 @@ use super::{Boards, Levels};
 const SPREAD: f64 = 0.4;
 /// Fewest boards for a change to be listed.
 pub(super) const MIN_BOARDS: u32 = 25;
-/// Fewest champions for a board to be told from others.
-const MIN_TEAM: usize = 3;
+/// Fewest champions on a team for boards with it, or all but one of it, to be about that team.
+const MIN_FIT_TEAM: usize = 3;
 
 /// Against the board as it is. `None` and left out are those on too few boards.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -62,7 +62,7 @@ impl Boards {
             return Fit::default();
         };
         let team = Units::of(&team);
-        if team.has(unit) || team.len() < MIN_TEAM {
+        if team.has(unit) || team.len() < MIN_FIT_TEAM {
             return Fit::default();
         }
 
