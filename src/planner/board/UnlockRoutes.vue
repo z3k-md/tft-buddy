@@ -1,11 +1,11 @@
 <script setup lang="ts">
   // The routes to Smeech under the board (useRoutes.ts): whom to buy, who comes off the bench and
-  // who sits out for the round. Pointing at one shows it on the board; Hold opens it as a board of
-  // its own, for the shop to mark. A click on a champion who'd sit out keeps them on the board.
+  // who sits out for the round. A click on a champion who'd sit out keeps them on the board.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import EmblemCounter from './EmblemCounter.vue';
   import Face from '../parts/Face.vue';
+  import PreviewList from './PreviewList.vue';
   import { TRAITS_NEEDED, type Route } from './routes';
   import TraitHex from '../parts/TraitHex.vue';
   import type { RouteList } from './useRoutes';
@@ -55,18 +55,22 @@
         Team <EmblemCounter name="team slot" :count="slots" @adjust="resize" />
       </span>
     </header>
-    <div v-if="list.length && !ready" class="list">
-      <span class="head">Buy</span><span class="head">Bench</span><span class="head">Sits out</span
-      ><span class="head">Traits</span><span class="head" />
-      <div
-        v-for="route in list"
-        :key="route.team.join()"
-        class="route"
-        @pointerenter="emit('show', route)"
-        @pointerleave="emit('show', null)"
-        @focusin="emit('show', route)"
-        @focusout="emit('show', null)"
-      >
+    <PreviewList
+      v-if="list.length && !ready"
+      :rows="list"
+      :key-of="(route) => route.team.join()"
+      :label-of="
+        (route) =>
+          `the route with ${route.buys.map((b) => index.nameOf(b.id)).join(', ') || 'no buys'}`
+      "
+      @show="(route) => emit('show', route)"
+      @hold="(route) => emit('hold', route)"
+    >
+      <template #heads>
+        <span class="head">Buy</span><span class="head">Bench</span>
+        <span class="head">Sits out</span><span class="head">Traits</span>
+      </template>
+      <template #default="{ row: route }">
         <span class="faces">
           <span v-if="certain(route).length" class="buy">
             <template v-for="{ id } in certain(route)" :key="id">
@@ -121,15 +125,8 @@
             icon
           />
         </span>
-        <button
-          class="hold"
-          :aria-label="`Hold the route with ${route.buys.map((b) => index.nameOf(b.id)).join(', ') || 'no buys'}`"
-          @click="emit('hold', route)"
-        >
-          Hold
-        </button>
-      </div>
-    </div>
+      </template>
+    </PreviewList>
     <p v-if="lobby && list.length" class="lobby">Collab not known yet, so not counted</p>
   </section>
 </template>
@@ -172,35 +169,11 @@
     background: none;
   }
   .list {
-    display: grid;
     /* These wrap before the traits get too narrow. */
     grid-template-columns:
       minmax(min-content, max-content) minmax(40px, max-content) minmax(56px, max-content)
       minmax(84px, 1fr) max-content;
     column-gap: 12px;
-    row-gap: 4px;
-  }
-  .head {
-    color: var(--muted);
-    font-size: var(--fs-caption);
-    line-height: 16px;
-  }
-  .head:first-child {
-    padding-left: 7px;
-  }
-  .route {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    align-items: center;
-    min-height: 46px;
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    background: var(--raised);
-  }
-  .route:hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
   .faces {
     display: flex;
@@ -259,18 +232,5 @@
   }
   .lost {
     opacity: 0.3;
-  }
-  .hold {
-    height: 30px;
-    padding: 0 12px;
-    border-color: var(--gold-dark);
-    background: none;
-    color: var(--accent);
-    font-size: var(--fs-small);
-    font-weight: 600;
-  }
-  .hold:hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
 </style>
