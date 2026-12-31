@@ -15,9 +15,8 @@
     show: [finish: FinishRow | null];
     hold: [finish: FinishRow];
   }>();
-  const { sona, group, mine, found, rows } = props.finishes;
+  const { sona, group, known, mine, found, rows } = props.finishes;
 
-  const known = computed(() => group.value.length > 0);
   const name = computed(() => props.index.nameOf(sona.value ?? ''));
   const ring = computed(() => new Set(group.value));
 </script>

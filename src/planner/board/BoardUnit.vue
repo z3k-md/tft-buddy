@@ -204,15 +204,19 @@
     transform: translateX(-50%);
   }
 
-  /* An unlockable champion: a padlock on the hex's top tip. */
-  .lock-badge {
-    top: -5px;
+  .lock-badge,
+  .owned-badge {
     display: grid;
     place-items: center;
     width: 18px;
     height: 18px;
-    border: 1px solid color-mix(in srgb, var(--unlock) 55%, transparent);
     border-radius: 50%;
+  }
+
+  /* An unlockable champion: a padlock on the hex's top tip. */
+  .lock-badge {
+    top: -5px;
+    border: 1px solid color-mix(in srgb, var(--unlock) 55%, transparent);
     background: var(--bg);
     color: var(--unlock);
     font-size: 11px;
@@ -280,11 +284,6 @@
 
   .owned-badge {
     top: -6px;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
     background: var(--picked);
     color: var(--picked-ink);
   }

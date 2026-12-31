@@ -37,8 +37,7 @@
 
   const icons = useIcons();
   const { active } = props.routes;
-  const { available, sona, group, count, needed } = props.finishes;
-  const known = computed(() => group.value.length > 0);
+  const { available, sona, known, count, needed } = props.finishes;
   /** One for each emblem the plan counts, all its copies together. */
   const chips = computed(() =>
     props.index.emblems.flatMap((e) => {

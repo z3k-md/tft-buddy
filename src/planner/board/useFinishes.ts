@@ -48,10 +48,9 @@ export function useFinishes({ open, index, plan, collab, held, bridge }: FinishO
     const ids = group === null ? [] : (groups[group] ?? []);
     return cheapest(ids);
   });
+  const known = computed(() => group.value.length > 0);
   /** There's a match or a board to list them for. */
-  const available = computed(
-    () => sona.value !== null && (group.value.length > 0 || plan.value.teamSize > 0)
-  );
+  const available = computed(() => sona.value !== null && (known.value || plan.value.teamSize > 0));
   /** The Collab that counts towards unlocking her: 20 times inspired, so it has to be on. */
   const needed = computed(
     () => index.value.trait(collab.value?.trait_id ?? '')?.breakpoints[0] ?? 3
@@ -96,5 +95,5 @@ export function useFinishes({ open, index, plan, collab, held, bridge }: FinishO
   watch([open, () => group.value.join()], refresh);
   onMounted(() => void keep(bridge.onStats(refresh)));
 
-  return { available, sona, group, needed, count, mine, found, rows };
+  return { available, sona, group, known, needed, count, mine, found, rows };
 }

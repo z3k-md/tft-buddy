@@ -1,8 +1,6 @@
-// The 4×7 board's rules and geometry, as pure functions: whether a hex is free, which hexes
-// neighbour it, and where each hex sits on screen. Every unit stands on one hex, Baron Nashor
-// too (he takes two team slots, not two hexes). Rust owns the real
-// rules (crates/planner); the board uses these to draw and to aim drops. Auto-placement, which
-// only the mock bridge needs, is in mockBoard.ts.
+// The 4×7 board's rules and geometry, as pure functions. Every unit stands on one hex, Baron Nashor
+// too (he takes two team slots, not two hexes). Rust owns the real rules (crates/planner); the board
+// uses these to draw and to aim drops.
 import type { Hex, PlanSummon, PlanUnit } from '../contract/types';
 import { BOARD_COLS, BOARD_ROWS } from '../contract/types';
 
