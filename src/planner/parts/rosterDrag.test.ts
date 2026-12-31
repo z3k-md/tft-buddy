@@ -23,13 +23,7 @@ describe('rosterDrag', () => {
   test('a press becomes a drag at 4 client pixels, whatever the zoom', () => {
     rosterDrag.begin('DA_Jinx19', at(100, 100), 2);
     rosterDrag.move(at(103, 100));
-    expect(rosterDrag.state.value).toEqual({
-      unitId: 'DA_Jinx19',
-      x: 100,
-      y: 100,
-      zoom: 2,
-      moved: false,
-    });
+    expect(rosterDrag.state.value).toMatchObject({ x: 100, y: 100, zoom: 2, moved: false });
     rosterDrag.move(at(104, 100));
     expect(rosterDrag.state.value).toMatchObject({ x: 104, y: 100, moved: true });
     // Past the threshold every move counts, however small.

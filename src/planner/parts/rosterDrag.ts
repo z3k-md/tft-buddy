@@ -1,6 +1,7 @@
-// A champion dragged from a list toward the board. useUnitDrag.ts presses, moves and releases it; HexBoard aims it (board.ts `aimRosterDrop`: the hex it would land on
-// and what dropping there does); DragGhost draws the portrait under the pointer; the release
-// says what to drop where. A press is a click until the pointer moves DRAG_THRESHOLD away.
+// A champion dragged from a list toward the board. useUnitDrag.ts presses, moves and releases it;
+// HexBoard aims it (board.ts `aimRosterDrop`: the hex it would land on and what dropping there
+// does); DragGhost draws the portrait under the pointer; the release says what to drop where. A
+// press is a click until the pointer moves DRAG_THRESHOLD away.
 //
 // The press and the aim are kept apart: the board's aim follows the press, so an aim written
 // into the press would set the board aiming again.
@@ -14,8 +15,10 @@ export const DRAG_THRESHOLD = 4;
 /** What a drag reads from a pointer event. */
 export type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
 
-export interface RosterPress {
+interface RosterPress {
   unitId: string;
+  /** The pointer that pressed, and where, in client pixels. Any other is ignored. */
+  by: Pointer;
   /** The pointer, in client pixels. */
   x: number;
   y: number;
@@ -29,9 +32,6 @@ const NO_AIM: RosterAim = { hex: null, verdict: 'none', bumps: [] };
 
 const press = shallowRef<RosterPress | null>(null);
 const aimed = shallowRef<RosterAim>(NO_AIM);
-let pointerId = -1;
-let startX = 0;
-let startY = 0;
 
 function sameAim(a: RosterAim, b: RosterAim) {
   return (
@@ -55,27 +55,21 @@ export const rosterDrag = {
   ghost: computed(() => {
     const p = press.value;
     if (!p?.moved) return null;
-    return {
-      unitId: p.unitId,
-      left: p.x / p.zoom,
-      top: p.y / p.zoom,
-    };
+    return { unitId: p.unitId, left: p.x / p.zoom, top: p.y / p.zoom };
   }),
 
   /** A press on a champion; forgets any earlier aim. */
   begin(unitId: string, e: Pointer, zoom: number) {
-    pointerId = e.pointerId;
-    startX = e.clientX;
-    startY = e.clientY;
-    press.value = { unitId, x: e.clientX, y: e.clientY, zoom, moved: false };
+    press.value = { unitId, by: e, x: e.clientX, y: e.clientY, zoom, moved: false };
     aimed.value = NO_AIM;
   },
 
-  /** The pressing pointer moved (others are ignored). */
+  /** A pointer moved. */
   move(e: Pointer) {
     const p = press.value;
-    if (!p || e.pointerId !== pointerId) return;
-    if (!p.moved && Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD) return;
+    if (!p || e.pointerId !== p.by.pointerId) return;
+    const [dx, dy] = [e.clientX - p.by.clientX, e.clientY - p.by.clientY];
+    if (!p.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     press.value = { ...p, moved: true, x: e.clientX, y: e.clientY };
   },
 
@@ -92,7 +86,7 @@ export const rosterDrag = {
    */
   finish(e: Pointer): { dragged: boolean; drop: { unitId: string; hex: Hex } | null } {
     const p = press.value;
-    if (!p || e.pointerId !== pointerId) return { dragged: false, drop: null };
+    if (!p || e.pointerId !== p.by.pointerId) return { dragged: false, drop: null };
     const a = aimed.value;
     clear();
     if (!p.moved) return { dragged: false, drop: null };
