@@ -7,12 +7,11 @@
 //! and level.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use super::super::items::{SLOTS, distinct};
 use super::super::numbers::ItemNo;
 use super::super::{Boards, UnitCopy};
-use super::index::ItemWorth;
 use super::levels::Levels;
 use super::sets::{Atom, PART, Set, Starred, pulled};
 use super::{Build, ItemOn, UnitBuilds, rounded};
@@ -200,20 +199,13 @@ impl Boards {
     }
 
     /// What each item adds on a champion, whatever else is on the board.
-    fn item_worth(&self, asked: Starred) -> ItemWorth {
-        let kept = || {
-            let kept = self.explorer.item_worth.lock();
-            kept.unwrap_or_else(PoisonError::into_inner)
-        };
-        if let Some(worth) = kept().get(&asked) {
-            return worth.clone();
-        }
-        let nothing = vec![0.0; self.columns.items.len()];
-        let set = self.set(Levels::default(), &[Atom::Unit(asked)]);
-        let fitted = self.fitted(&set, asked, &nothing);
-        let worth = Arc::new(fitted.map_or(nothing, |f| f.worth));
-        kept().insert(asked, worth.clone());
-        worth
+    fn item_worth(&self, asked: Starred) -> Arc<Vec<f64>> {
+        self.explorer.item_worth.get(asked, |&asked| {
+            let nothing = vec![0.0; self.columns.items.len()];
+            let set = self.set(Levels::default(), &[Atom::Unit(asked)]);
+            let fitted = self.fitted(&set, asked, &nothing);
+            fitted.map_or(nothing, |f| f.worth)
+        })
     }
 
     /// A champion's `top` builds on the set's boards, best first. `with`: items typed too, which a
@@ -287,7 +279,7 @@ impl Boards {
     }
 
     /// What the items there are weighed from: how each does on the champion anywhere.
-    pub(super) fn prior(&self, set: &Set, asked: Starred) -> ItemWorth {
+    pub(super) fn prior(&self, set: &Set, asked: Starred) -> Arc<Vec<f64>> {
         if set.atoms.len() > 1 || set.levels != Levels::default() {
             self.item_worth(asked)
         } else {

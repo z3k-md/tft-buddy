@@ -5,8 +5,7 @@
 //! it. `average`, `top4` and `win` are plain counts. `adjusted` is what [`super::sets`] makes of
 //! them, so what only late boards reach gets no credit there for being late.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -22,8 +21,6 @@ use super::{MIN_BOARDS, Term, rounded};
 /// The most filters at once, and the most terms in one: all that a search's components can make.
 const MAX_FILTERS: usize = 16;
 const MAX_ANY: usize = 16;
-/// Tallies kept to answer the next question faster.
-const KEPT: usize = 200;
 /// Item numbers are a byte.
 const ITEMS: usize = 255;
 
@@ -98,7 +95,7 @@ pub struct Finishes {
 
 /// Boards counted both ways.
 #[derive(Debug, Clone, Copy, Default)]
-struct Count {
+pub(super) struct Count {
     sum: Sum,
     places: u32,
     top4: u32,
@@ -128,46 +125,8 @@ impl Count {
 }
 
 type Counts = Arc<Vec<Count>>;
-/// By the set's levels and terms, and whose items for what one champion holds.
-type Key = (Levels, Vec<Atom>, Option<UnitNo>);
-
-/// Counted before, and when each was last asked for.
-#[derive(Debug, Default)]
-pub(super) struct KeptCounts(Mutex<Kept>);
-
-#[derive(Debug, Default)]
-struct Kept {
-    counts: HashMap<Key, (Counts, u64)>,
-    asks: u64,
-}
-
-impl KeptCounts {
-    fn get(&self, key: Key, count: impl FnOnce() -> Vec<Count>) -> Counts {
-        let lock = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        {
-            let mut kept = lock();
-            kept.asks += 1;
-            let now = kept.asks;
-            if let Some((counts, last)) = kept.counts.get_mut(&key) {
-                *last = now;
-                return counts.clone();
-            }
-        }
-        let counts = Arc::new(count());
-        let mut kept = lock();
-        let now = kept.asks;
-        let kept = &mut kept.counts;
-        // The one not asked for the longest makes room.
-        while kept.len() >= KEPT
-            && let Some((oldest, _)) = kept.iter().min_by_key(|(_, (_, last))| *last)
-        {
-            let oldest = oldest.clone();
-            kept.remove(&oldest);
-        }
-        kept.insert(key, (counts.clone(), now));
-        counts
-    }
-}
+/// The set they're counted on, by its levels and terms, and whose items for what one champion holds.
+pub(super) type CountsOf = (Levels, Vec<Atom>, Option<UnitNo>);
 
 /// Where each thing's count is: champions at each star, items, then trait steps.
 struct Places {
@@ -375,7 +334,7 @@ impl Boards {
         let there = |a: &Atom| matches!(a, Atom::Unit(u) if Some(u.unit) == on && u.is_any());
         let atoms = set.atoms.iter().filter(|a| !there(a)).cloned().collect();
         let key = (set.levels, atoms, on);
-        self.explorer.counts.get(key, || match on {
+        self.explorer.counts.get(key, |_| match on {
             Some(unit) => self.count_held(set, unit),
             None => self.count_all(set),
         })

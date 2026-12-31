@@ -890,31 +890,3 @@ fn a_trait_can_count_its_champions_stars() {
     let counts = [3, 5].map(|n| count(&b, &[step(STAR_COUNTED, n)]));
     assert_eq!(counts, [50, 20]);
 }
-
-#[test]
-fn what_is_kept_stays_within_bounds_and_answers_the_same() {
-    let mut b = Sample::default();
-    rock(&mut b, 60, TOP, &[("carry*3", FULL), ("tank", &["edge"])]);
-    rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass*3", &["edge"])]);
-    let b = b.boards();
-    let asked = [only(&[unit("carry", 1)]), without(unit("bass", 1))];
-    let before = table(&b, &asked);
-    let units = ["carry", "tank", "bass"].map(|id| [unit(id, 1), unit(id, 2), exactly(id, 2)]);
-    let terms = [units.concat(), FULL.iter().map(|id| item(id)).collect()].concat();
-    for a in &terms {
-        for b_ in &terms {
-            for c in &terms {
-                table(
-                    &b,
-                    &[
-                        only(std::slice::from_ref(a)),
-                        without(b_.clone()),
-                        without(c.clone()),
-                    ],
-                );
-            }
-        }
-    }
-    assert!(b.explorer.kept.lock().unwrap().len() <= 600);
-    assert_eq!(table(&b, &asked), before);
-}

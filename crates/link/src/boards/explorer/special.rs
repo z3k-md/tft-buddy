@@ -4,7 +4,7 @@
 //! places with it against all its finished builds there, so that one who does well anyway gets no
 //! credit for it.
 
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use super::super::items::ItemFacts;
 use super::super::numbers::{ItemNo, UnitNo};
@@ -39,31 +39,26 @@ impl Boards {
 
     /// Every one on a champion, on the boards with all of `atoms`, it among them.
     fn special_of(&self, levels: Levels, atoms: &[Atom], asked: Starred) -> Arc<UnitSpecial> {
-        let kept = || {
-            let kept = self.explorer.special.lock();
-            kept.unwrap_or_else(PoisonError::into_inner)
+        let work_out = || {
+            let set = self.set(levels, atoms);
+            let fitted = self.fitted(&set, asked, &self.prior(&set, asked));
+            let those = |listed: fn(ItemFacts) -> bool| {
+                fitted.as_ref().map_or_else(ItemsOn::default, |f| ItemsOn {
+                    average: f.all(),
+                    items: self.items_on(f, |i, n| listed(self.about(i)) && n >= MIN_BUILDS),
+                })
+            };
+            UnitSpecial {
+                unit_id: self.unit_id(asked.unit).to_owned(),
+                artifacts: those(|kind| kind.artifact),
+                radiants: those(|kind| kind.radiant),
+            }
         };
-        let anywhere = levels == Levels::default() && atoms == [Atom::Unit(asked)];
-        if anywhere && let Some(special) = kept().get(&asked) {
-            return special.clone();
+        if levels == Levels::default() && atoms == [Atom::Unit(asked)] {
+            self.explorer.special.get(asked, |_| work_out())
+        } else {
+            Arc::new(work_out())
         }
-        let set = self.set(levels, atoms);
-        let fitted = self.fitted(&set, asked, &self.prior(&set, asked));
-        let those = |listed: fn(ItemFacts) -> bool| {
-            fitted.as_ref().map_or_else(ItemsOn::default, |f| ItemsOn {
-                average: f.all(),
-                items: self.items_on(f, |i, n| listed(self.about(i)) && n >= MIN_BUILDS),
-            })
-        };
-        let special = Arc::new(UnitSpecial {
-            unit_id: self.unit_id(asked.unit).to_owned(),
-            artifacts: those(|kind| kind.artifact),
-            radiants: those(|kind| kind.radiant),
-        });
-        if anywhere {
-            kept().insert(asked, special.clone());
-        }
-        special
     }
 
     /// The `top` champions each artifact and radiant among `atoms` does most for, or with too few

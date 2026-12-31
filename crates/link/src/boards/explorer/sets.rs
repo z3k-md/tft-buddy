@@ -5,7 +5,6 @@
 //! did. Each is moved towards the one before by as many boards as it takes for a thin set not to
 //! look good by luck, measured on halves of the ranked boards held against each other.
 
-use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use super::super::Boards;
@@ -24,9 +23,6 @@ const MORE_ITEM: f64 = 1600.0;
 pub(super) const PART: f64 = 60.0;
 /// How much of the pairs still counts with so many champions and traits: they overlap.
 const SHARE: [f64; 7] = [1.0, 1.0, 1.0, 0.69, 0.37, 0.3, 0.3];
-/// Sets kept to answer the next question faster, and the boards in all of them: four bytes each.
-const KEPT: usize = 600;
-const KEPT_BOARDS: usize = 15_000_000;
 
 /// A term as a set of boards.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -169,44 +165,12 @@ struct Alone {
     with: Arc<[Sum]>,
 }
 
-/// Sets counted before, and when each was last asked for.
-#[derive(Debug, Default)]
-pub(super) struct Kept {
-    sets: HashMap<(Levels, Vec<Atom>), (Arc<Set>, u64)>,
-    asks: u64,
-}
-
-impl Kept {
-    fn get(&mut self, asked: &(Levels, Vec<Atom>)) -> Option<Arc<Set>> {
-        self.asks += 1;
-        let (set, last) = self.sets.get_mut(asked)?;
-        *last = self.asks;
-        Some(set.clone())
-    }
-
-    #[cfg(test)]
-    pub(super) fn len(&self) -> usize {
-        self.sets.len()
-    }
-
-    /// Those not asked for the longest make room. The sets of every board stay: all else is
-    /// measured against them.
-    fn insert(&mut self, asked: (Levels, Vec<Atom>), set: &Arc<Set>) {
-        self.asks += 1;
-        self.sets.insert(asked, (set.clone(), self.asks));
-        let mut boards: usize = self.sets.values().map(|(set, _)| set.len()).sum();
-        while self.sets.len() > KEPT || boards > KEPT_BOARDS {
-            let some = self.sets.iter().filter(|((_, atoms), _)| !atoms.is_empty());
-            let Some(oldest) = some.min_by_key(|(_, (_, last))| *last) else {
-                return;
-            };
-            let oldest = oldest.0.clone();
-            boards -= self.sets.remove(&oldest).map_or(0, |(set, _)| set.len());
-        }
-    }
-}
-
 impl Set {
+    /// The bytes it takes, all but what's only worked out once asked.
+    pub fn size(&self) -> usize {
+        size_of_val(&self.boards[..]) + size_of_val(&self.with[..])
+    }
+
     /// As some of all the `n` boards.
     pub fn mask(&self, n: usize) -> &Mask {
         self.mask.get_or_init(|| {
@@ -317,19 +281,10 @@ impl Boards {
         let mut atoms = atoms.to_vec();
         atoms.sort_unstable();
         atoms.dedup();
-        let asked = (levels, atoms);
-        if let Some(set) = self.lock_kept().get(&asked) {
-            return set.clone();
-        }
-        let set = Arc::new(self.count(levels, asked.1.clone()));
-        self.lock_kept().insert(asked, &set);
-        set
-    }
-
-    fn lock_kept(&self) -> std::sync::MutexGuard<'_, Kept> {
-        let kept = self.explorer.kept.lock();
-        // It only ever holds whole sets.
-        kept.unwrap_or_else(std::sync::PoisonError::into_inner)
+        let sets = &self.explorer.sets;
+        sets.get((levels, atoms), |(levels, atoms)| {
+            self.count(*levels, atoms.clone())
+        })
     }
 
     fn count(&self, levels: Levels, atoms: Vec<Atom>) -> Set {

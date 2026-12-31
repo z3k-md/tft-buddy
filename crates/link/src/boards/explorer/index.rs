@@ -4,8 +4,7 @@
 //! the same level with as many items. So what only late boards reach gets no credit for being late.
 //! Asked about some final levels only, a comp's average is that of its boards there ([`Baseline`]).
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use buddy_set::{Catalog, Role, STAR_COUNTED};
 
@@ -14,9 +13,10 @@ use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
 use super::super::{Boards, items, run};
 use super::UnitSpecial;
+use super::kept::Kept;
 use super::levels::Levels;
-use super::sets::{Kept, Mask, Starred};
-use super::table::KeptCounts;
+use super::sets::{Atom, Mask, Set, Starred};
+use super::table::{Count, CountsOf};
 
 /// A trait's place in the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -78,9 +78,6 @@ impl TraitInfo {
     }
 }
 
-/// By item number, what each adds on a champion.
-pub(super) type ItemWorth = Arc<Vec<f64>>;
-
 /// What a comp is known by, from all its boards.
 #[derive(Debug, Default)]
 pub(super) struct CompInfo {
@@ -112,7 +109,7 @@ pub(in super::super) struct Index {
     pub(super) steps: Vec<Step>,
     /// By group and final level, how its boards placed.
     placed: Vec<[Placed; LEVELS]>,
-    baselines: Mutex<HashMap<Levels, Arc<Baseline>>>,
+    baselines: Kept<Levels, Baseline>,
     // By board.
     /// Its comp, twice over, and one more for the side of it that rerolls.
     group: Vec<u16>,
@@ -129,12 +126,12 @@ pub(in super::super) struct Index {
     /// By champion, the boards with it, and those where it holds something.
     pub(super) with: Vec<Mask>,
     pub(super) holding: Vec<Mask>,
-    pub(super) kept: Mutex<Kept>,
-    pub(super) counts: KeptCounts,
-    /// What each item adds on a champion, over all the boards.
-    pub(super) item_worth: Mutex<HashMap<Starred, ItemWorth>>,
+    pub(super) sets: Kept<(Levels, Vec<Atom>), Set>,
+    pub(super) counts: Kept<CountsOf, Vec<Count>>,
+    /// By item number, what each adds on a champion, over all the boards.
+    pub(super) item_worth: Kept<Starred, Vec<f64>>,
     /// The artifacts and radiants on a champion, over all the boards.
-    pub(super) special: Mutex<HashMap<Starred, Arc<UnitSpecial>>>,
+    pub(super) special: Kept<Starred, UnitSpecial>,
 }
 
 /// Three is four too.
@@ -211,6 +208,10 @@ impl Index {
     }
 
     fn catalog(boards: &Boards) -> Self {
+        /// Bytes kept of the sets and of what a table counts on them: the last few dozen questions
+        /// about most of the boards, or hundreds about fewer.
+        const SETS: usize = 64 << 20;
+        const COUNTS: usize = 6 << 20;
         let catalog = &boards.catalog;
         let number = |id: &String| TraitNo::of(catalog, id);
         let units: Vec<UnitInfo> = boards
@@ -263,6 +264,8 @@ impl Index {
             units,
             traits,
             steps,
+            sets: Kept::within(SETS, Set::size),
+            counts: Kept::within(COUNTS, |counts| size_of_val(&counts[..])),
             ..Self::default()
         }
     }
@@ -394,11 +397,7 @@ impl Index {
     pub(super) fn baseline(&self, levels: Levels) -> Arc<Baseline> {
         /// Boards of the whole comp's average that a side of it is moved towards that by.
         const SIDE: f64 = 100.0;
-        let mut kept = self
-            .baselines
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let baseline = kept.entry(levels).or_insert_with(|| {
+        self.baselines.get(levels, |levels| {
             let placed: Vec<Placed> = self
                 .placed
                 .iter()
@@ -414,12 +413,11 @@ impl Index {
                 let theirs = f64::from(side.places) + SIDE * all;
                 [average(main), theirs / (f64::from(side.boards) + SIDE)]
             });
-            Arc::new(Baseline {
+            Baseline {
                 average: average(placed.iter().copied().sum()),
                 comps: comps.collect(),
-            })
-        });
-        baseline.clone()
+            }
+        })
     }
 
     /// A board's two parts: what its comp averages, and how it did against that comp's boards alike.
