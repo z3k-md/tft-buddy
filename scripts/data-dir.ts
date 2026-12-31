@@ -1,5 +1,5 @@
 // Where the dev build keeps what it collects: its logs, its dataset. `collected` in
-// crates/gamestate/src/bench.rs is the same folder.
+// crates/gamestate/src/bench/files.rs is the same folder.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
