@@ -48,8 +48,7 @@ impl Pipeline for UnitPanelPipeline {
         let ink = ink(&cut.in_units());
         let mut unit = None;
         for scale in SCALES {
-            let read = self.unit(&ink, scale);
-            unit = read.or(unit);
+            unit = self.unit(&ink, scale).or(unit);
             if unit.as_ref().is_some_and(|u| u.collab.is_some()) {
                 break;
             }
@@ -63,12 +62,11 @@ impl UnitPanelPipeline {
     fn unit(&self, ink: &RgbaImage, scale: f32) -> Option<PanelUnit> {
         let words = text::read(self.ocr.as_ref(), ink, scale);
         let unit_id = named(&line(&words, NAME_Y))?;
-        let mut lines = TRAIT_Y.map(|y| line(&words, y)).to_vec();
+        let lines = TRAIT_Y.map(|y| line(&words, y));
         // The last is Collab's when it has it, so without that one nothing says it hasn't.
-        let last_read = lines.last().is_some_and(|l| !l.is_empty());
-        lines.retain(|l| !l.is_empty());
-        let groups = set::collab().filter(|_| last_read);
-        let collab = groups.and_then(|g| g.says(set::catalog(), &unit_id, &lines));
+        let groups = set::collab().filter(|_| !lines[2].is_empty());
+        let read: Vec<String> = lines.into_iter().filter(|l| !l.is_empty()).collect();
+        let collab = groups.and_then(|g| g.says(set::catalog(), &unit_id, &read));
         Some(PanelUnit { unit_id, collab })
     }
 }
