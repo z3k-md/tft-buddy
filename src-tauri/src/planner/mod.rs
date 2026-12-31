@@ -13,7 +13,7 @@
 //! when the next one starts, and an empty plan becomes active when the last one is over and when a
 //! new game process opens; the last game seen is kept in `MATCH_FILE` for the app's next
 //! start. Frames come tagged with the game process they were captured from, and a read of an ended
-//! capture never arrives (`crate::live::service`), so the last game's reads can't land in the next one's.
+//! capture never arrives (`crate::live::handoff`), so the last game's reads can't land in the next one's.
 
 mod board;
 mod marks;

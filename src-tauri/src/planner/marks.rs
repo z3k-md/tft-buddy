@@ -16,7 +16,7 @@ use serde::Serialize;
 use tauri::Emitter;
 
 use super::{Notify, Planner, wanted};
-use crate::live::service::{FrameInfo, ShopSink};
+use crate::live::shop_worker::{FrameInfo, ShopSink};
 use crate::locks::lock;
 use crate::status::{Shared, now_ms};
 use crate::threads;
@@ -370,7 +370,7 @@ mod tests {
         let mut matcher = ShopMatcher::new();
         let mut keys = FrameKeys::default();
         let info = |generation: u64, size: (u32, u32)| FrameInfo {
-            run: crate::live::service::Run { generation, pid: 7 },
+            run: crate::live::Run { generation, pid: 7 },
             t_ms: 0,
             captured_at: UNIX_EPOCH,
             size,
