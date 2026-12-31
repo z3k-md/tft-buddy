@@ -29,9 +29,8 @@ test('a refused change says why and redraws its control, and the next one is sav
   expect(settings.value).not.toBe(before);
 
   rust.refuses = '';
-  const server = { ...settings.value!.server, server_url: 'off' };
-  expect(await change({ server })).toBe('');
-  expect(rust.saved.server.server_url).toBe('off');
+  expect(await change({ server: { server_url: 'off' } })).toBe('');
+  expect(rust.saved.server).toEqual({ ...fixture.server, server_url: 'off' } as Settings['server']);
   expect(settings.value).toEqual(rust.saved);
 });
 

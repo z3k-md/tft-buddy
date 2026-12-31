@@ -29,7 +29,7 @@
 </script>
 
 <template>
-  <div class="update">
+  <div class="update item">
     <span>{{ ready ? `Version ${ready}` : 'Updates' }}</span>
     <span class="outcome" role="status">{{
       outcome || (ready ? 'Installs after your game' : '')

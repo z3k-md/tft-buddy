@@ -5,17 +5,16 @@
 </script>
 
 <template>
-  <button class="switch-row" role="switch" :aria-checked="on" @click="$emit('set', !on)">
-    <span>{{ label }}</span>
-    <span class="track" :class="{ on }" aria-hidden="true"><span class="knob" /></span>
-  </button>
+  <div class="item">
+    <button class="switch-row row" role="switch" :aria-checked="on" @click="$emit('set', !on)">
+      <span>{{ label }}</span>
+      <span class="track" :class="{ on }" aria-hidden="true"><span class="knob" /></span>
+    </button>
+  </div>
 </template>
 
 <style scoped>
   .switch-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     width: 100%;
     padding: 0;
     border: 0;

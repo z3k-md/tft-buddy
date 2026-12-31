@@ -2,26 +2,20 @@
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
   import { computed, onMounted, ref } from 'vue';
-  import { getSettings, HAS_BACKEND, quit, setSettings } from '../api';
-  import {
-    MAX_FPS,
-    MIN_FPS,
-    SERVER_OFF,
-    type Settings,
-    type StatsOverview,
-    type Status,
-  } from '../contract';
+  import { getSettings, quit, setSettings } from '../api';
+  import { MAX_FPS, MIN_FPS, SERVER_OFF, type StatsOverview, type Status } from '../contract';
   import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../ui/Glyph.vue';
   import { useNow } from '../planner/stats';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
+  import SettingChoice from './SettingChoice.vue';
   import SettingChord from './SettingChord.vue';
   import SettingSample from './SettingSample.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import SettingUpdate from './SettingUpdate.vue';
-  import { holdSettings } from './settings';
+  import { holdSettings, type Patch } from './settings';
   import { readText, statsText } from './settingsText';
 
   const props = defineProps<{
@@ -45,7 +39,6 @@
   const read = computed(() => readText(props.status));
 
   onMounted(async () => {
-    if (!HAS_BACKEND) return;
     try {
       await load();
     } catch (e) {
@@ -53,11 +46,9 @@
     }
   });
 
-  async function save(patch: Partial<Settings>) {
+  async function save(patch: Patch) {
     error.value = await change(patch);
   }
-  const saveServer = (patch: Partial<Settings['server']>) =>
-    save({ server: { ...settings.value!.server, ...patch } });
 
   // The catalog server: TFT Buddy's own (saved as an empty address), another, or none ("off").
   type Server = 'own' | 'custom' | 'off';
@@ -68,23 +59,17 @@
   ];
   /** Custom is picked, but no address typed yet: nothing is saved until there is one. */
   const naming = ref(false);
+  const url = computed(() => settings.value?.server.server_url);
   const server = computed<Server>(() => {
-    const url = settings.value?.server.server_url;
     if (naming.value) return 'custom';
-    return !url ? 'own' : url === SERVER_OFF ? 'off' : 'custom';
-  });
-  /** The custom address as saved; empty for the other two. */
-  const customUrl = computed(() => {
-    const url = settings.value?.server.server_url ?? '';
-    return url === SERVER_OFF ? '' : url;
+    return !url.value ? 'own' : url.value === SERVER_OFF ? 'off' : 'custom';
   });
   function pickServer(next: Server) {
-    if (next === server.value) return;
     naming.value = next === 'custom';
-    if (next !== 'custom') void saveServer({ server_url: next === 'off' ? SERVER_OFF : '' });
+    if (next !== 'custom') void save({ server: { server_url: next === 'off' ? SERVER_OFF : '' } });
   }
-  async function nameServer(url: string) {
-    await saveServer({ server_url: url });
+  async function nameServer(server_url: string) {
+    await save({ server: { server_url } });
     naming.value = false;
   }
 </script>
@@ -99,49 +84,37 @@
     </header>
 
     <main>
-      <p v-if="!HAS_BACKEND" class="meta">Settings need the app.</p>
-      <template v-else-if="settings">
+      <template v-if="settings">
         <section>
           <h3>General</h3>
           <SettingChord
-            class="item"
             label="Planner shortcut"
             :chord="settings.hotkey"
             :problem="status?.hotkey_problem ?? null"
             :save="(chord) => change({ hotkey: chord })"
           />
           <SettingChord
-            class="item"
             label="Snapshot shortcut"
             :chord="settings.board_hotkey"
             :problem="status?.board_hotkey_problem ?? null"
             :save="(chord) => change({ board_hotkey: chord })"
           />
-          <div class="item">
-            <SettingSwitch
-              class="row"
-              :label="MAC ? 'Open at login' : 'Start with Windows'"
-              :on="settings.start_with_windows ?? true"
-              @set="(on) => save({ start_with_windows: on })"
-            />
-          </div>
-          <div class="item">
-            <SettingSwitch
-              class="row"
-              label="Show planning strip"
-              :on="settings.plan_strip"
-              @set="(on) => save({ plan_strip: on })"
-            />
-          </div>
-          <div class="item">
-            <SettingSwitch
-              class="row"
-              label="Show Collab badge"
-              :on="settings.collab_badge"
-              @set="(on) => save({ collab_badge: on })"
-            />
-          </div>
-          <SettingUpdate class="item" :ready="status?.update ?? null" />
+          <SettingSwitch
+            :label="MAC ? 'Open at login' : 'Start with Windows'"
+            :on="settings.start_with_windows ?? true"
+            @set="(on) => save({ start_with_windows: on })"
+          />
+          <SettingSwitch
+            label="Show planning strip"
+            :on="settings.plan_strip"
+            @set="(on) => save({ plan_strip: on })"
+          />
+          <SettingSwitch
+            label="Show Collab badge"
+            :on="settings.collab_badge"
+            @set="(on) => save({ collab_badge: on })"
+          />
+          <SettingUpdate :ready="status?.update ?? null" />
         </section>
 
         <p v-if="status?.notice" class="meta notice">{{ status.notice }}</p>
@@ -150,7 +123,7 @@
           <h3>Stats</h3>
           <SettingSample
             :sample="settings.server.sample"
-            @set="(sample) => saveServer({ sample })"
+            @set="(sample) => save({ server: { sample } })"
           />
           <p v-if="serverText" class="meta">{{ serverText }}</p>
         </section>
@@ -179,23 +152,17 @@
           <div class="item">
             <div class="row">
               <span>Stats server</span>
-              <div class="segments" role="radiogroup" aria-label="Stats server">
-                <button
-                  v-for="[kind, label] in SERVERS"
-                  :key="kind"
-                  role="radio"
-                  :aria-checked="server === kind"
-                  :class="{ on: server === kind }"
-                  @click="pickServer(kind)"
-                >
-                  {{ label }}
-                </button>
-              </div>
+              <SettingChoice
+                aria-label="Stats server"
+                :options="SERVERS"
+                :picked="server"
+                @pick="pickServer"
+              />
             </div>
             <input
               v-if="server === 'custom'"
               class="box address"
-              :value="customUrl"
+              :value="url === SERVER_OFF ? '' : url"
               placeholder="https://"
               aria-label="Stats server address"
               spellcheck="false"
@@ -206,30 +173,21 @@
 
         <section v-if="status?.stats_window_available">
           <h3>Developer</h3>
-          <div class="item">
-            <SettingSwitch
-              class="row"
-              label="Show debug panel"
-              :on="settings.show_stats_window"
-              @set="(on) => save({ show_stats_window: on })"
-            />
-          </div>
-          <div class="item">
-            <SettingSwitch
-              class="row"
-              label="Read timer, gold, XP, streak and augments"
-              :on="settings.read_extras"
-              @set="(on) => save({ read_extras: on })"
-            />
-          </div>
-          <div class="item">
-            <SettingSwitch
-              class="row"
-              label="Enable performance logging"
-              :on="settings.log_performance"
-              @set="(on) => save({ log_performance: on })"
-            />
-          </div>
+          <SettingSwitch
+            label="Show debug panel"
+            :on="settings.show_stats_window"
+            @set="(on) => save({ show_stats_window: on })"
+          />
+          <SettingSwitch
+            label="Read timer, gold, XP, streak and augments"
+            :on="settings.read_extras"
+            @set="(on) => save({ read_extras: on })"
+          />
+          <SettingSwitch
+            label="Enable performance logging"
+            :on="settings.log_performance"
+            @set="(on) => save({ log_performance: on })"
+          />
         </section>
       </template>
     </main>
@@ -248,7 +206,7 @@
       >
         What’s new
       </button>
-      <button v-if="HAS_BACKEND" class="quit" @click="quit()">Exit TFT Buddy</button>
+      <button class="quit" @click="quit()">Exit TFT Buddy</button>
     </footer>
   </div>
 </template>
@@ -312,6 +270,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  /* A setting's line, in here or in a component of its own. */
   main :deep(.item) {
     padding: 2px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.055);

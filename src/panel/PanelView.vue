@@ -17,17 +17,12 @@
   import { listen } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { Sample, Status } from '../contract';
-  import {
-    getSettings,
-    HAS_BACKEND,
-    setSettings,
-    shopMarks,
-    watchStatus,
-  } from '../api';
+  import { getSettings, setSettings, shopMarks, watchStatus } from '../api';
   import { chordRecording } from '../chord';
   import { useSubscriptions } from '../lifecycle';
   import { followClosed } from './closed';
   import { fitPage } from './fit';
+  import { holdSettings } from './settings';
 
   const bridge = tauriBridge();
   /** The stats pack, for the planner and Settings. */
@@ -36,39 +31,27 @@
   /** The app's status, once a second: the planner says why the marks can't work, Settings the rest. */
   const status = ref<Status | null>(null);
 
+  // Read again after Settings, which holds its own, might have changed them.
+  const { settings, load, change } = holdSettings(getSettings, setSettings);
+  const readSettings = () => void load().catch(() => undefined);
+  onMounted(readSettings);
+  watch(settingsOpen, (open) => open || readSettings());
+
   /** A new install, until its welcome has been read. */
-  const welcome = ref(false);
-  function welcomed() {
-    welcome.value = false;
-    getSettings()
-      .then((s) => setSettings({ ...s, welcomed: true }))
-      .catch(() => undefined);
+  const welcome = computed(() => settings.value?.welcomed === false && !welcomed.value);
+  const welcomed = ref(false);
+  function endWelcome() {
+    welcomed.value = true;
+    void change({ welcomed: true });
   }
 
-  /** Whose games are counted, for Explorer to change too: asked again after Settings might have. */
-  const sample = ref<Sample | null>(null);
-  function readSample() {
-    if (!HAS_BACKEND) return;
-    getSettings()
-      .then((s) => (sample.value = s.server.sample))
-      .catch(() => undefined);
-  }
-  watch(settingsOpen, (open) => open || readSample());
-  function setSample(next: Sample) {
-    sample.value = next;
-    getSettings()
-      .then((s) => setSettings({ ...s, server: { ...s.server, sample: next } }))
-      .catch(() => undefined)
-      .finally(readSample);
-  }
+  /** Whose games are counted, for Explorer to change too. */
+  const sample = computed(() => settings.value?.server.sample);
+  const setSample = (sample: Sample) => void change({ server: { sample } });
 
   // The header drags the panel; Rust remembers where over the game it was left.
-  function dragPanel() {
-    if (HAS_BACKEND) void getCurrentWindow().startDragging();
-  }
-  function resetSpot() {
-    if (HAS_BACKEND) void invoke('planner_reset_spot');
-  }
+  const dragPanel = () => void getCurrentWindow().startDragging();
+  const resetSpot = () => void invoke('planner_reset_spot');
 
   const fit = ref(fitPage(innerWidth, innerHeight));
   const onResize = () => (fit.value = fitPage(innerWidth, innerHeight));
@@ -88,9 +71,7 @@
   }
   const keep = useSubscriptions();
   onMounted(() => {
-    if (HAS_BACKEND)
-      void followClosed(bridge, keep, () => getCurrentWindow().isVisible(), setClosed);
-    readSample();
+    void followClosed(bridge, keep, () => getCurrentWindow().isVisible(), setClosed);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
     // Each opening starts at the planner, even if Settings were open when it last closed.
@@ -98,12 +79,7 @@
     void keep(bridge.onSnapshot(() => (settingsOpen.value = false)));
     void keep(watchStatus((s) => (status.value = s)));
     // The tray's Settings item opens the panel, then this (after `opened`).
-    if (HAS_BACKEND) {
-      void keep(listen('panel://settings', () => (settingsOpen.value = true)));
-      getSettings()
-        .then((s) => (welcome.value = !s.welcomed))
-        .catch(() => undefined);
-    }
+    void keep(listen('panel://settings', () => (settingsOpen.value = true)));
   });
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKey, true);
@@ -149,7 +125,7 @@
         </div>
       </div>
     </Transition>
-    <WelcomeCard v-if="welcome" :hotkey="status?.hotkey ?? ''" @done="welcomed" />
+    <WelcomeCard v-if="welcome" :hotkey="status?.hotkey ?? ''" @done="endWelcome" />
   </div>
 </template>
 

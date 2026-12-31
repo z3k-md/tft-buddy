@@ -57,7 +57,7 @@
 </script>
 
 <template>
-  <div>
+  <div class="item">
     <div class="row">
       <span>{{ label }}</span>
       <div class="controls">
@@ -89,13 +89,6 @@
 </template>
 
 <style scoped>
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 44px;
-  }
   .controls {
     display: flex;
     align-items: center;
