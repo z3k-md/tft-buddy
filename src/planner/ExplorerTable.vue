@@ -15,6 +15,8 @@
   const props = defineProps<{
     index: CatalogIndex;
     explorer: Explorer;
+    /** How far the list is scrolled, in its own pixels. */
+    scrolled: number;
     pack: OverviewPack | null;
     plan: PlanView;
     actions: PlanActions;
@@ -24,7 +26,20 @@
     /** A comp, by its key. */
     openComp: [key: string];
   }>();
-  const { rows, tab, sort, on, sortBy, add } = props.explorer;
+  const { rows, tab, sort, on, sortBy, add, fits } = props.explorer;
+
+  /** A row's height, in the page's pixels. */
+  const ROW = 37;
+  /** Champions star by star are hundreds of rows, slow to lay out: only those in sight are there,
+   * with some to scroll to on either side. They change so many at a time. */
+  const STEP = 10;
+  const SHOWN = 5 * STEP;
+  const first = computed(() => {
+    const at = Math.floor(props.scrolled / ROW / STEP) * STEP - STEP;
+    return Math.max(0, Math.min(at, rows.value.length - SHOWN));
+  });
+  const shown = computed(() => rows.value.slice(first.value, first.value + SHOWN));
+  const after = computed(() => rows.value.length - first.value - shown.value.length);
 
   const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
   const COLUMNS: { by: Column; label: string; title: string }[] = [
@@ -68,10 +83,13 @@
 </script>
 
 <template>
-  <table :class="tab">
+  <table :class="tab" :aria-rowcount="rows.length + 1">
     <thead>
       <tr>
-        <th class="name" :aria-sort="sort.by === 'name' ? 'other' : undefined">
+        <th
+          class="name"
+          :aria-sort="sort.by === 'name' ? (sort.up ? 'ascending' : 'descending') : undefined"
+        >
           <button @click="sortBy('name')">{{ NAMES[tab] }} {{ arrow('name') }}</button>
         </th>
         <th v-if="between" class="between">{{ between }}</th>
@@ -86,7 +104,8 @@
       </tr>
     </thead>
     <tbody>
-      <tr v-for="row in rows" :key="row.key">
+      <tr v-if="first" aria-hidden="true" :style="{ height: `${first * ROW}px` }" />
+      <tr v-for="(row, i) in shown" :key="row.key" :aria-rowindex="first + i + 2">
         <td class="name">
           <div>
             <TraitHex
@@ -123,8 +142,15 @@
         </td>
         <td class="does">
           <div v-if="row.term">
-            <button title="Only games with it" @click="add(row.term)">With</button>
-            <button class="no" title="Only games without it" @click="add(row.term, true)">
+            <button :disabled="!fits(row.term)" title="Only games with it" @click="add(row.term)">
+              With
+            </button>
+            <button
+              class="no"
+              :disabled="!fits(row.term, true)"
+              title="Only games without it"
+              @click="add(row.term, true)"
+            >
               Without
             </button>
             <template v-for="put in [placing(row)]" :key="0">
@@ -146,6 +172,7 @@
           </div>
         </td>
       </tr>
+      <tr v-if="after" aria-hidden="true" :style="{ height: `${after * ROW}px` }" />
     </tbody>
   </table>
 </template>
@@ -153,14 +180,15 @@
 <style scoped>
   table {
     width: 100%;
-    border-collapse: collapse;
+    border-spacing: 0;
     font-size: var(--fs-small);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   th {
     position: sticky;
-    top: 0;
+    /* Zooming would leave a sliver of a row showing over it. */
+    top: -1px;
     z-index: 2;
     height: 32px;
     padding: 0;
@@ -187,7 +215,7 @@
     color: var(--gold-bright);
   }
   td {
-    height: 37px;
+    height: v-bind('`${ROW}px`');
     padding: 0 9px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.045);
     text-align: right;
@@ -225,6 +253,11 @@
     font-weight: 600;
     text-overflow: ellipsis;
   }
+  /* Comps with the same trait and carry differ only at the end. */
+  .comps .text {
+    line-height: 16px;
+    white-space: normal;
+  }
   .star {
     color: var(--gold-bright);
     font-size: 12px;
@@ -259,11 +292,11 @@
   tr:hover .does button {
     color: var(--muted);
   }
-  tr:hover .does button:hover {
+  tr:hover .does button:hover:enabled {
     background: rgba(255, 255, 255, 0.08);
     color: var(--gold-bright);
   }
-  tr:hover .does .no:hover {
+  tr:hover .does .no:hover:enabled {
     color: var(--loss);
   }
   .does .put {

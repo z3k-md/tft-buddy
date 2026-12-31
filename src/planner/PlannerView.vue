@@ -14,7 +14,7 @@
   import { useFinder } from './finder';
   import FinderBar from './FinderBar.vue';
   import FinderPane from './FinderPane.vue';
-  import { keyAction, type KeyAction } from './keys';
+  import { isForPage, keyAction, type KeyAction } from './keys';
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
@@ -248,11 +248,14 @@
   function onKey(e: KeyboardEvent) {
     // Not the active element: a field that ends on this press is already gone.
     if (props.paused || isOtherField(e.target as Element)) return;
-    searchBox.value?.input?.focus();
     const [typed, matches] = exploring.value
       ? [!!explorer.text.value, explorer.hits.value.length > 0]
       : [!!finder.text.value, !!finder.hit.value];
     const action = keyAction(e, { typed, matches });
+    // Clicks leave the keyboard in the search box, so it's on a button only to go through them.
+    const onButton = e.target instanceof HTMLButtonElement;
+    if (isForPage(e, action, onButton)) return;
+    searchBox.value?.input?.focus();
     if (!action) return;
     e.preventDefault();
     const act = (exploring.value && exploringKeys[action]) || keys[action];
@@ -361,6 +364,7 @@
       />
       <BoardArea
         v-show="!exploring"
+        :visible="!exploring"
         :index="index"
         :plan="plan"
         :boards="boards"

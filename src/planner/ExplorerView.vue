@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Explorer (explorer.ts): the filters on the left, and how the games they leave went, with
   // everything on their boards to sort through.
-  import { computed, ref, watch } from 'vue';
+  import { computed, provide, ref, watch } from 'vue';
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
   import {
@@ -16,7 +16,7 @@
   import Face from './Face.vue';
   import type { PlanView } from './planView';
   import Pop from './Pop.vue';
-  import { fmtCount, fmtShare, statsLine, useNow } from './stats';
+  import { AVERAGE, fmtCount, fmtShare, statsLine, useNow } from './stats';
   import type { StatsOverview } from './statsTypes';
   import { tips } from './tips';
   import type { PlanActions } from './usePlanActions';
@@ -53,6 +53,11 @@
   const FACES = 5;
   const pack = computed(() => props.overview?.pack ?? null);
   const total = computed(() => table.value?.total ?? null);
+  // An average is good or bad beside these boards', which aren't all the pack's.
+  provide(
+    AVERAGE,
+    computed(() => ({ avg_place: table.value?.overall ?? undefined }))
+  );
   const now = useNow();
   /** Whose games these are; or why they aren't the newest, which the line would be about. */
   const source = computed(() => {
@@ -73,9 +78,11 @@
   });
 
   const body = ref<HTMLElement | null>(null);
+  const scrolled = ref(0);
   watch([tab, split, kind, on, sort, filters, levels], () => {
     tips.close();
     if (body.value) body.value.scrollTop = 0;
+    scrolled.value = 0;
   });
 </script>
 
@@ -100,10 +107,10 @@
             <Average :of="total.adjusted" />
           </div>
           <div>
-            <small>Top 4</small><b>{{ fmtShare(total.top4) }}</b>
+            <small>Top 4</small><b>{{ total.boards ? fmtShare(total.top4) : '–' }}</b>
           </div>
           <div>
-            <small>Win</small><b>{{ fmtShare(total.win) }}</b>
+            <small>Win</small><b>{{ total.boards ? fmtShare(total.win) : '–' }}</b>
           </div>
           <div>
             <small>Games</small><b>{{ fmtCount(total.boards) }}</b>
@@ -200,18 +207,27 @@
           </Pop>
         </div>
       </div>
-      <div ref="body" class="rows" :aria-busy="busy && !!table">
+      <div
+        ref="body"
+        class="rows"
+        :aria-busy="busy && !!table"
+        @scroll="scrolled = body?.scrollTop ?? 0"
+      >
         <p v-if="missing">{{ missing }}</p>
         <p v-else-if="error" role="alert">
           <b>{{ error }}</b> <button @click="retry">Retry</button>
         </p>
         <p v-else-if="table && !rows.length">
-          {{ table.total.boards ? 'Too few games' : 'No games' }}
+          {{ table.total.boards ? `Nothing with ${fmtCount(least)}+ games` : 'No games' }}
+          <button v-if="hidden" class="pill" @click="fewest = FEWEST[0]">
+            Show {{ fmtCount(hidden) }} with {{ FEWEST[0] }}+
+          </button>
         </p>
         <ExplorerTable
           v-else-if="table"
           :index="index"
           :explorer="explorer"
+          :scrolled="scrolled"
           :pack="pack"
           :plan="plan"
           :actions="actions"
@@ -352,6 +368,9 @@
   }
   .rows p {
     color: var(--muted);
+  }
+  .rows p .pill {
+    margin-left: 8px;
   }
   footer {
     flex: none;

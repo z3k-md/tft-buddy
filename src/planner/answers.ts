@@ -23,7 +23,10 @@ export function useAnswers<Q, A>(
     [() => keyOf(question()), attempt, boards, active],
     async ([id, , from, on], previous, onCleanup) => {
       if (previous[2] !== from) cache.clear();
-      if (!on) return;
+      if (!on) {
+        busy.value = false;
+        return;
+      }
       // As it is now: by its turn it may have changed.
       const now = question();
       let current = true;
@@ -43,9 +46,11 @@ export function useAnswers<Q, A>(
         asked = asking.catch(() => undefined);
         const answer = await asking;
         // New boards may have come while it was on its way.
-        if (boards() === from) cache.set(id, answer);
+        if (boards() === from) {
+          cache.set(id, answer);
+          if (cache.size > 20) cache.delete(cache.keys().next().value!);
+        }
         if (!current) return;
-        if (cache.size > 20) cache.delete(cache.keys().next().value!);
         result.value = answer;
       } catch (e) {
         if (!current) return;

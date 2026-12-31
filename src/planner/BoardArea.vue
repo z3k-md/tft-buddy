@@ -25,6 +25,8 @@
   import { useRoutes } from './useRoutes';
 
   const props = defineProps<{
+    /** False while Explorer is over it. */
+    visible: boolean;
     index: CatalogIndex;
     plan: PlanView;
     boards: OpenBoard[];
@@ -78,6 +80,7 @@
     bridge: props.bridge,
   });
   const { breakdown, busy } = useBreakdown({
+    visible: toRef(props, 'visible'),
     plan: toRef(props, 'plan'),
     pack: toRef(props, 'pack'),
     bridge: props.bridge,

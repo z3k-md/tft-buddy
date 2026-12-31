@@ -6,6 +6,13 @@
   defineProps<{ title?: string }>();
   const open = ref(false);
   const root = ref<HTMLElement | null>(null);
+  const opener = ref<HTMLButtonElement | null>(null);
+
+  /** The keyboard goes back to where it opened it from. */
+  function close() {
+    if (root.value?.contains(document.activeElement)) opener.value?.focus();
+    open.value = false;
+  }
 
   function away(e: PointerEvent) {
     if (!root.value?.contains(e.target as Node)) open.value = false;
@@ -14,7 +21,7 @@
     if (e.key !== 'Escape') return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    open.value = false;
+    close();
   }
   function listen(on: boolean) {
     const change = on ? 'addEventListener' : 'removeEventListener';
@@ -27,10 +34,10 @@
 
 <template>
   <div ref="root" class="pop">
-    <button class="pill" :title="title" :aria-expanded="open" @click="open = !open">
+    <button ref="opener" class="pill" :title="title" :aria-expanded="open" @click="open = !open">
       <slot name="label" /><span class="more" aria-hidden="true">▾</span>
     </button>
-    <div v-if="open" class="sheet"><slot :close="() => (open = false)" /></div>
+    <div v-if="open" class="sheet"><slot :close="close" /></div>
   </div>
 </template>
 

@@ -69,9 +69,10 @@ export function fmtCount(n: number, short = false): string {
   return n.toLocaleString('en-US');
 }
 
-/** "70%", and "0.7%" under one. */
+/** "70%", "0.7%" under one, and "<0.1%" for next to none. */
 export function fmtShare(share: number): string {
   const percent = share * 100;
+  if (percent > 0 && percent < 0.05) return '<0.1%';
   return `${percent < 0.95 ? percent.toFixed(1) : Math.round(percent)}%`;
 }
 
@@ -217,7 +218,8 @@ export const shadeOf = (off: number): (typeof GRADES)[number] =>
   GRADES[[-2, -0.5, 0.5, 2].filter((step) => off >= step).length];
 
 /** What the averages in the planner are held against: how all of the boards counted placed. */
-export const AVERAGE: InjectionKey<Readonly<Ref<SampleAverage | null>>> = Symbol('average');
+export const AVERAGE: InjectionKey<Readonly<Ref<Partial<SampleAverage> | null>>> =
+  Symbol('average');
 
 /** A colour class for one of a comp's numbers, or a change in one, from red through yellow (an
  * average player's, or `average`'s) to green. */

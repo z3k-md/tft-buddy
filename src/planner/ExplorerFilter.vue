@@ -2,7 +2,7 @@
   // One of Explorer's filters: the terms it takes any of, or for "Without", none of. Each has its own
   // control: a champion's stars, who holds an item, a trait's breakpoint.
   import type { CatalogIndex } from './catalog';
-  import type { Explorer } from './explorer';
+  import { MAX_ANY, type Explorer } from './explorer';
   import Face from './Face.vue';
   import type { Filter, Term } from './statsTypes';
   import TermIcon from './TermIcon.vue';
@@ -32,7 +32,7 @@
     put(props.at, nth, { ...term, exact: !term.exact });
   function starsTitle({ star, exact }: UnitTerm) {
     if (star === 1 && !exact) return 'Any star';
-    return exact || star === 3 ? `Only ${star}★` : `${star}★ or better`;
+    return exact && star < 3 ? `Only ${star}★` : `${star}★ or better`;
   }
   const nameOf = (term: Term) =>
     term.kind === 'trait'
@@ -101,7 +101,14 @@
     <div class="foot">
       <button :aria-pressed="!filter.without" @click="filter.without && flip(at)">With</button>
       <button :aria-pressed="filter.without" @click="filter.without || flip(at)">Without</button>
-      <button class="or" :aria-pressed="into === at" @click="askOr">or…</button>
+      <button
+        v-if="filter.any.length < MAX_ANY"
+        class="or"
+        :aria-pressed="into === at"
+        @click="askOr"
+      >
+        or…
+      </button>
     </div>
   </div>
 </template>

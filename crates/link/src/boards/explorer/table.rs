@@ -44,6 +44,8 @@ pub struct TooManyFilters;
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Table {
     pub total: Finishes,
+    /// How every board there is placed, whatever is asked: what an average is good or bad beside.
+    pub overall: Option<f64>,
     /// Really placed, at each of [`Levels::EACH`], whichever were asked about.
     pub levels: Vec<LevelCell>,
     /// Champions at any star, and at each.
@@ -232,6 +234,7 @@ impl Boards {
         }
         let mut table = Table {
             total: whole.finishes(set.average),
+            overall: rounded(self.every(Levels::default()).average),
             levels: self.levels_placed(&atoms),
             ..Table::default()
         };

@@ -35,6 +35,7 @@ const row = (id: string, boards: number, adjusted: number, more: Partial<TableRo
   ...more,
 });
 const table: Table = {
+  overall: 4.5,
   total: { boards: 1000, average: 4.4, adjusted: 4.3, top4: 0.5, win: 0.1 },
   levels: [0, 0, 0, 0].map(() => ({ average: null, boards: 0 })),
   units: [row(KAYLE, 1000, 4.3), row(SMEECH, 300, 4.1), row(YORICK, 9, 2), row('gone', 500, 1)],
@@ -62,21 +63,25 @@ const said = (filters: readonly Filter[]) =>
 
 describe('filters', () => {
   test('what is wanted already changes instead of being there twice', () => {
-    let all = withFilter([wants(kayle)], { ...kayle, star: 2, exact: true } as Term);
+    const put = (...of: Parameters<typeof withFilter>) => withFilter(...of) ?? [];
+    let all = put([wants(kayle)], { ...kayle, star: 2, exact: true } as Term);
     expect(said(all)).toEqual(['Kayle 2']);
-    all = withFilter(all, { ...kayle, star: 2, exact: true } as Term, true);
+    all = put(all, { ...kayle, star: 2, exact: true } as Term, true);
     expect(said(all)).toEqual(['not Kayle 2']);
     // Another star of it can be wanted with that.
-    expect(said(withFilter(all, kayle))).toEqual(['not Kayle 2', 'Kayle 1+']);
+    expect(said(put(all, kayle))).toEqual(['not Kayle 2', 'Kayle 1+']);
     // The same item twice is two of it.
     const blade: Term = { kind: 'item', id: RAGEBLADE, on: null };
-    expect(withFilter([wants(blade)], blade)).toHaveLength(2);
-    expect(withFilter(withFilter([], blade, true), blade, true)).toHaveLength(1);
+    expect(put([wants(blade)], blade)).toHaveLength(2);
+    expect(put(put([], blade, true), blade, true)).toHaveLength(1);
   });
 
   test('there are only so many', () => {
-    const many = index.units.reduce((all, u) => withFilter(all, anyStar(u.id)), [] as Filter[]);
-    expect(many).toHaveLength(MAX_FILTERS);
+    const many = index.units.slice(0, MAX_FILTERS).map((u) => wants(anyStar(u.id)));
+    const [first] = many[0].any;
+    expect(withFilter(many, anyStar(index.units[MAX_FILTERS].id))).toBeNull();
+    // Changing one of them needs no room.
+    expect(withFilter(many, { ...first, star: 3 } as Term)).toHaveLength(MAX_FILTERS);
   });
 
   test('one takes any of its terms, and goes with the last', () => {
@@ -219,6 +224,28 @@ describe('useExplorer', () => {
     expect(filters()).toEqual(['Infinity Edge']);
     explorer.enter([part('B.F. Sword')], null);
     expect(filters()).toEqual(['B.F. Sword']);
+  });
+
+  test('what there is no room for is not added, not even in part', () => {
+    const { explorer, type, filters } = setup();
+    const others = index.units.filter((u) => u.id !== KAYLE && u.id !== SMEECH).map((u) => u.id);
+    explorer.addUnits(others.slice(0, MAX_FILTERS - 1));
+    const before = filters();
+    expect(before).toHaveLength(MAX_FILTERS - 1);
+    type('kayle smeech');
+    expect([explorer.full.value, filters()]).toEqual([true, before]);
+    explorer.addUnits([KAYLE, SMEECH]);
+    expect([filters(), explorer.withUnits([KAYLE, SMEECH])]).toEqual([before, null]);
+    type('kayle');
+    expect(filters()).toHaveLength(MAX_FILTERS);
+    const smeech = anyStar(SMEECH);
+    expect([explorer.fits(smeech), explorer.fits(smeech, true)]).toEqual([false, false]);
+    // But as one of two it goes into a filter that's there.
+    explorer.into.value = 0;
+    expect(explorer.fits(smeech)).toBe(true);
+    type('smeech');
+    expect(filters()).toHaveLength(MAX_FILTERS);
+    expect(filters()[0]).toContain('Smeech 1+');
   });
 
   test('one of two in an "or" is still to be asked for by itself', () => {

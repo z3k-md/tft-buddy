@@ -4,7 +4,7 @@
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
   import type { Explorer } from './explorer';
-  import { MAX_FILTERS, unitsAlone } from './explorer';
+  import { unitsAlone } from './explorer';
   import ExplorerFilter from './ExplorerFilter.vue';
   import Face from './Face.vue';
   import { covers, LEVELS } from './levels';
@@ -19,11 +19,13 @@
     styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{ search: [] }>();
-  const { filters, levels, table, pickLevel, clear, toggleUnit, addUnits } = props.explorer;
+  const { filters, levels, table, pickLevel, clear } = props.explorer;
+  const { toggleUnit, addUnits, withUnits } = props.explorer;
 
   const team = computed(() => [...props.plan.copies.keys()].filter((id) => props.index.unit(id)));
   const wanted = computed(() => new Set(unitsAlone(filters.value)));
-  const room = computed(() => filters.value.length < MAX_FILTERS);
+  /** Whether there's room for all of them. */
+  const room = computed(() => !!withUnits(team.value));
 </script>
 
 <template>

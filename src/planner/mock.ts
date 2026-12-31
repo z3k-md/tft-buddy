@@ -995,6 +995,7 @@ function madeUpTable(
   const held = [...new Set(wanted.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))];
   return {
     total: finishes(every, base, base),
+    overall: 4.5,
     levels: madeUpGrid(base, every, null).all,
     units: index.units.map((u) => row(u.id)),
     stars: index.units.flatMap((u) => [1, 2, 3].map((star) => row(u.id, star))),

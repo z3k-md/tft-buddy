@@ -1,22 +1,22 @@
 // `bun test`. What each key does.
 import { describe, expect, test } from 'bun:test';
-import { keyAction, type KeyContext, type KeyPress } from './keys';
+import { isForPage, keyAction, type KeyContext, type KeyPress } from './keys';
 
 const idle: KeyContext = { typed: false, matches: false };
 const typing: KeyContext = { typed: true, matches: true };
 
 /** "ctrl+shift+s" or "Enter", with `held` for a press that repeats. */
-function press(chord: string, at: KeyContext, held = false) {
+function of(chord: string, held = false): KeyPress {
   const keys = chord.split('+');
-  const e: KeyPress = {
+  return {
     key: keys.at(-1)!,
     ctrlKey: keys.includes('ctrl'),
     metaKey: keys.includes('cmd'),
     shiftKey: keys.includes('shift'),
     repeat: held,
   };
-  return keyAction(e, at);
 }
+const press = (chord: string, at: KeyContext, held = false) => keyAction(of(chord, held), at);
 
 describe('keyAction', () => {
   test('the shortcuts work with Ctrl or Cmd, typing or not, and with Caps Lock on', () => {
@@ -62,4 +62,19 @@ describe('keyAction', () => {
     expect(press('k', idle)).toBeNull();
     expect(press('ctrl+a', typing)).toBeNull();
   });
+});
+
+test('Tab goes through the controls, and one it is on is pressed', () => {
+  const forPage = (chord: string, at: KeyContext, onButton: boolean) =>
+    isForPage(of(chord), press(chord, at), onButton);
+  // A match is taken from the search box alone.
+  expect([forPage('Tab', idle, false), forPage('Tab', typing, false)]).toEqual([true, false]);
+  expect(forPage('Tab', typing, true)).toBe(true);
+  expect(forPage('shift+Tab', typing, false)).toBe(true);
+  expect(forPage('ctrl+Tab', idle, true)).toBe(false);
+  for (const key of ['Enter', ' '])
+    expect([forPage(key, idle, true), forPage(key, idle, false)]).toEqual([true, false]);
+  // The rest is typed into the search, wherever the keyboard is.
+  expect(forPage('k', idle, true)).toBe(false);
+  expect(forPage('Escape', idle, true)).toBe(false);
 });

@@ -23,6 +23,8 @@ export function heldBy(units: readonly PlanUnit[], breakdown: Breakdown | null):
 /** The breakdown of the plan's board; null for one hardly begun, or one hardly anyone plays. The last
  * stays up while the next is worked out (`busy`). */
 export function useBreakdown(opts: {
+  /** Whether anyone sees it; nothing is asked meanwhile. */
+  visible?: Readonly<Ref<boolean>>;
   plan: Readonly<Ref<PlanView>>;
   pack: Readonly<Ref<OverviewPack | null>>;
   bridge: Pick<PlannerBridge, 'breakdown'>;
@@ -33,7 +35,9 @@ export function useBreakdown(opts: {
     return { unit_ids: units.map((u) => u.unit_id).sort(), bonus_traits };
   });
   const boards = () => opts.pack.value?.explorer_boards ?? null;
-  const active = computed(() => opts.plan.value.copies.size >= MIN_TEAM && !!boards());
+  const active = computed(
+    () => opts.visible?.value !== false && opts.plan.value.copies.size >= MIN_TEAM && !!boards()
+  );
   const { result, busy } = useAnswers(
     ({ unit_ids, bonus_traits }) => opts.bridge.breakdown(unit_ids, bonus_traits),
     () => board.value,

@@ -373,6 +373,7 @@ const tableRows = array(
 );
 export const table = object({
   total: object(finishes),
+  overall: nullable(num),
   levels: levelCells,
   units: tableRows,
   stars: tableRows,

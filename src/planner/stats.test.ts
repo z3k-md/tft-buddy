@@ -91,6 +91,7 @@ test('a delta reads with a real minus sign and never as -0', () => {
 
 test('a share under one percent keeps a decimal', () => {
   expect([0.699, 0.0149, 0.0072].map(fmtShare)).toEqual(['70%', '1%', '0.7%']);
+  expect([0.0003, 0].map(fmtShare)).toEqual(['<0.1%', '0.0%']);
 });
 
 test('the lobby and the age read as a player says them', () => {

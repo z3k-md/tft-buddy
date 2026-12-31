@@ -65,3 +65,13 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | null {
       return null;
   }
 }
+
+/** Whether a press is the page's to act on where the keyboard is, rather than the search box's: Tab
+ * moves on from it, unless it takes a match, and on a button Enter and Space press it. */
+export function isForPage(e: KeyPress, action: KeyAction | null, onButton: boolean): boolean {
+  // Alone, or on the way to a shortcut.
+  if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return true;
+  if (e.ctrlKey || e.metaKey) return false;
+  if (e.key === 'Tab') return onButton || !action;
+  return onButton && (e.key === 'Enter' || e.key === ' ');
+}

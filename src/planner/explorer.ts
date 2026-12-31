@@ -68,9 +68,13 @@ export const unitsWanted = (filters: readonly Filter[]): string[] => [
   ),
 ];
 
-/** `filters` with one more. What is wanted already changes instead: a champion its star, a trait
- * its breakpoint, and the very same thing to being left out, or back. */
-export function withFilter(filters: readonly Filter[], term: Term, without = false): Filter[] {
+/** `filters` with one more; null when there's no room for it. What is wanted already changes instead:
+ * a champion its star, a trait its breakpoint, and the very same thing to being left out, or back. */
+export function withFilter(
+  filters: readonly Filter[],
+  term: Term,
+  without = false
+): Filter[] | null {
   const added: Filter = { any: [term], without };
   const same = filters.findIndex((f) => filterKey(f) === filterKey(added));
   // Twice an item is two of it.
@@ -82,7 +86,7 @@ export function withFilter(filters: readonly Filter[], term: Term, without = fal
     return !without && there.kind === term.kind && there.id === term.id && term.kind !== 'item';
   });
   if (at >= 0) return filters.map((f, i) => (i === at ? added : f));
-  return filters.length < MAX_FILTERS ? [...filters, added] : [...filters];
+  return filters.length < MAX_FILTERS ? [...filters, added] : null;
 }
 
 /** One filter with another term it takes. */
@@ -257,7 +261,22 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
       hits: hits.map((h): TermHit => ({ ...h, term: loose(h.term) })),
     };
   });
-  const hits = computed(() => reading.value.hits);
+  /** The filters with all of `terms`, each one's items on it; null when there's no room for them. */
+  const withAll = (terms: readonly Term[]) =>
+    terms.reduce<Filter[] | null>(
+      (all, term) => all && withFilter(all, placed(term, all)),
+      filters.value
+    );
+  /** There's no room for what's typed. */
+  const full = computed(() => {
+    const { done, hits } = reading.value;
+    const hit = hits[lit.value];
+    return !!hit && into.value === null && !withAll([...done, hit.term]);
+  });
+  const hits = computed(() => (full.value ? [] : reading.value.hits));
+  /** Whether a row's With or Without can be added. */
+  const fits = (term: Term, without = false) =>
+    (into.value !== null && !without) || !!withFilter(filters.value, term, without);
 
   function change(next: Filter[]) {
     if (next.length < filters.value.length) into.value = null;
@@ -273,13 +292,20 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   }
   function add(term: Term, without = false) {
     const at = into.value;
-    if (at === null || without) return change(withFilter(filters.value, term, without));
+    if (at === null || without) {
+      const next = withFilter(filters.value, term, without);
+      return next ? change(next) : undefined;
+    }
     change(orTerm(filters.value, at, term));
     into.value = null;
   }
   function take(hit: TermHit | undefined = hits.value[lit.value]) {
     if (!hit) return;
-    for (const term of [...reading.value.done, hit.term]) add(placed(term, filters.value));
+    const terms = [...reading.value.done, hit.term];
+    if (into.value === null) {
+      const next = withAll(terms);
+      if (next) change(next);
+    } else for (const term of terms) add(placed(term, filters.value));
   }
   const put = (at: number, nth: number, term: Term) =>
     change(
@@ -310,18 +336,19 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     }
   }
 
+  /** All of them, or null when there's no room. */
+  const withUnits = (ids: readonly string[]) =>
+    withAll(ids.filter((id) => !unitsAlone(filters.value).includes(id)).map(anyStar));
+  function addUnits(ids: readonly string[]) {
+    const next = withUnits(ids);
+    if (next) change(next);
+  }
   /** A champion as a filter of its own, or no longer. */
   function toggleUnit(id: string) {
     const at = filters.value.findIndex((f) => unitsAlone([f]).includes(id));
     if (at >= 0) drop(at, 0);
-    else change(withFilter(filters.value, anyStar(id)));
+    else addUnits([id]);
   }
-  const addUnits = (ids: readonly string[]) =>
-    change(
-      ids
-        .filter((id) => !unitsAlone(filters.value).includes(id))
-        .reduce((all, id) => withFilter(all, anyStar(id)), filters.value)
-    );
 
   /** What the last search brought along was. */
   let brought = '';
@@ -393,6 +420,9 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     into,
     text,
     hits,
+    full,
+    fits,
+    withUnits,
     lit,
     on,
     held,

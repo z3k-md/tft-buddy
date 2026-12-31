@@ -85,6 +85,8 @@ export interface Filter {
 /** The boards every filter leaves, and everything on them. The rows are in no order. */
 export interface Table {
   total: Finishes;
+  /** How every board there is placed, whatever is asked. */
+  overall: number | null;
   /** Really placed, at every level, whichever were picked. */
   levels: LevelCell[];
   /** Champions at any star, and at each. */

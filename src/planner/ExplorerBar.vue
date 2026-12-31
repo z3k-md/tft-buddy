@@ -3,7 +3,7 @@
   // was asked for.
   import { computed, ref } from 'vue';
   import type { CatalogIndex } from './catalog';
-  import type { Explorer } from './explorer';
+  import { MAX_FILTERS, type Explorer } from './explorer';
   import SearchBox from './SearchBox.vue';
   import TermIcon from './TermIcon.vue';
   import { termKey, termText } from './terms';
@@ -18,7 +18,7 @@
     code: [code: string];
     named: [name: string | null];
   }>();
-  const { text, hits, lit, into, take } = props.explorer;
+  const { text, hits, full, lit, into, take } = props.explorer;
 
   const placeholder = computed(() =>
     into.value === null ? 'Add a filter: champion, item, trait' : 'or…'
@@ -52,7 +52,9 @@
         <span class="kind">{{ hit.kind }}</span>
         <kbd v-if="i === lit">↵</kbd>
       </button>
-      <p v-if="!hits.length" class="muted">Nothing matches</p>
+      <p v-if="!hits.length" class="muted">
+        {{ full ? `${MAX_FILTERS} filters at most` : 'Nothing matches' }}
+      </p>
     </div>
   </div>
 </template>
