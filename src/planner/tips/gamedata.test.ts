@@ -5,15 +5,8 @@ import { describe, expect, test } from 'bun:test';
 import bundled from '../../../data/gamedata.json';
 import setpack from '../../../data/setpack.json';
 import set19 from '../../../crates/planner/tests/fixtures/gamedata.set19.json';
-import {
-  curveAt,
-  formatValue,
-  GameText,
-  render,
-  STATS,
-  withLiveBreakpoints,
-  type Span,
-} from './gamedata';
+import { GameText, withLiveBreakpoints } from './gamedata';
+import { curveAt, formatValue, render, STATS, type Span } from './template';
 import type { GameData } from '../../contract';
 
 const text = new GameText(set19 as unknown as GameData);

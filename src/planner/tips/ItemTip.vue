@@ -8,7 +8,7 @@
   import type { GameText } from './gamedata';
   import { plural } from '../messages';
   import { fmtCount, fmtDelta, tone } from '../stats';
-  import StatIcon from '../parts/StatIcon.vue';
+  import StatIcon from './StatIcon.vue';
   import type { CatalogItem, HeldBy } from '../../contract';
   import TipText from './TipText.vue';
   import type { TipTarget } from '../../ui/tips';
