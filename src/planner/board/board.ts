@@ -11,7 +11,7 @@ export const HEXES: readonly Hex[] = Array.from({ length: BOARD_ROWS * BOARD_COL
   col: key % BOARD_COLS,
 }));
 
-export function onBoard(h: Hex): boolean {
+function onBoard(h: Hex): boolean {
   return h.row >= 0 && h.row < BOARD_ROWS && h.col >= 0 && h.col < BOARD_COLS;
 }
 
@@ -22,17 +22,6 @@ export function occupancy(units: readonly PlanUnit[]): Map<number, number> {
     if (u.hex) out.set(hexKey(u.hex), i);
   });
   return out;
-}
-
-/** Whether `hex` is on the board and free of units other than `ignore`. */
-export function fits(
-  units: readonly PlanUnit[],
-  hex: Hex,
-  ignore: readonly number[] = []
-): boolean {
-  if (!onBoard(hex)) return false;
-  const at = occupancy(units).get(hexKey(hex));
-  return at === undefined || ignore.includes(at);
 }
 
 /**

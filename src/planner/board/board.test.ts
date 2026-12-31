@@ -4,7 +4,6 @@ import catalog from '../../../crates/planner/tests/fixtures/catalog.json';
 import neighbourCases from '../../../crates/planner/tests/fixtures/neighbours.json';
 import {
   aimRosterDrop,
-  fits,
   geometry,
   hexAt,
   hexOrigin,
@@ -29,10 +28,6 @@ describe('placement', () => {
     expect(index.slots('DA_Jinx19')).toBe(1);
     const occ = occupancy([at('DA_BaronNashor19', 1, 2)]);
     expect([...occ]).toEqual([[1 * 7 + 2, 0]]);
-    expect(fits([], { row: 0, col: 6 })).toBe(true);
-    expect(fits([at('DA_Elise19', 0, 4)], { row: 0, col: 4 })).toBe(false);
-    expect(fits([at('DA_Elise19', 0, 4)], { row: 0, col: 4 }, [0])).toBe(true);
-    expect(fits([], { row: 0, col: 7 })).toBe(false);
   });
 });
 
