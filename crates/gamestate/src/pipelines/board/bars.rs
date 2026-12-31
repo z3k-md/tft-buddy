@@ -204,8 +204,8 @@ impl FillFinder {
         for y in 0..h {
             row_start.push(runs.len());
             let line = &raw[(y * w * 4) as usize..((y + 1) * w * 4) as usize];
-            let mut current: Option<Run> = None;
             let line = line.as_chunks::<4>().0;
+            let mut current: Option<Run> = None;
             // Hardly any of a board is a fill, so most of it is only looked at in passing.
             may_fill(line, looks);
             let filled = looks.iter().flat_map(|&i| {
@@ -261,21 +261,19 @@ impl FillFinder {
         blobs.resize(self.runs.len(), None);
         for (i, r) in self.runs.iter().enumerate() {
             let root = find_root(&mut self.parent, i);
-            let entry = blobs[root].get_or_insert((
-                BarFill {
-                    color: r.color,
-                    x0: r.x0,
-                    y0: r.y,
-                    x1: r.x1,
-                    y1: r.y,
-                },
-                0,
-            ));
-            entry.0.x0 = entry.0.x0.min(r.x0);
-            entry.0.x1 = entry.0.x1.max(r.x1);
-            entry.0.y0 = entry.0.y0.min(r.y);
-            entry.0.y1 = entry.0.y1.max(r.y);
-            entry.1 += r.pixels;
+            let run = BarFill {
+                color: r.color,
+                x0: r.x0,
+                y0: r.y,
+                x1: r.x1,
+                y1: r.y,
+            };
+            let (blob, pixels) = blobs[root].get_or_insert((run, 0));
+            blob.x0 = blob.x0.min(run.x0);
+            blob.x1 = blob.x1.max(run.x1);
+            blob.y0 = blob.y0.min(run.y0);
+            blob.y1 = blob.y1.max(run.y1);
+            *pixels += r.pixels;
         }
     }
 }
@@ -352,18 +350,10 @@ pub fn is_hurt(img: &RgbaImage, fill: &BarFill, s: f32) -> bool {
 /// Whether the bar's dark empty part follows its fill.
 fn empty_after(img: &RgbaImage, fill: &BarFill, s: f32) -> bool {
     let y = (fill.y0 + fill.y1) / 2;
-    let (x0, x1) = (
-        fill.x1 + (2.0 * s).ceil() as u32,
-        fill.x1 + (8.0 * s).ceil() as u32,
-    );
-    let xs: Vec<u32> = (x0..=x1).filter(|&x| x < img.width()).collect();
-    !xs.is_empty()
-        && xs
-            .iter()
-            .filter(|&&x| is_bar_frame(&img.get_pixel(x, y).0))
-            .count()
-            * 4
-            >= xs.len() * 3
+    let after = |units: f32| fill.x1 + (units * s).ceil() as u32;
+    let xs = after(2.0)..(after(8.0) + 1).min(img.width());
+    let is_empty = |x: &u32| is_bar_frame(&img.get_pixel(*x, y).0);
+    !xs.is_empty() && xs.clone().filter(is_empty).count() * 4 >= xs.len() * 3
 }
 
 /// The furthest a bar's frame ends past its fill's left end, reference units.
