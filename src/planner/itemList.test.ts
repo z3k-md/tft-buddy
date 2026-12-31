@@ -20,7 +20,7 @@ const pack = { ...stats, items: crafted, explorer_boards: 'boards' } as unknown 
 const slams = (answers as unknown as Explored[]).find((a) => a.slams.length)!;
 const unit = unitTerm(index, all.unit_id);
 
-function setup(explored = slams) {
+function setup(explored = slams, sure = false) {
   const asked: string[][] = [];
   const { finder, list } = mountSetup(() => {
     const pk = shallowRef(pack);
@@ -33,6 +33,7 @@ function setup(explored = slams) {
       index: () => index,
       pack: pk,
       finder,
+      sure,
       bridge: {
         statsBuilds: async (unit_id, holding) => {
           asked.push(holding);
@@ -112,7 +113,7 @@ describe('useItemList', () => {
       artifacts: { average: 4, items: [on('worse', 4.2), on('better', 3.8)] },
       radiants: { average: 4.1, items: [on(other, 3.9), on(of, 4)] },
     };
-    const { finder, list } = setup({ ...slams, special: [its] });
+    const { finder, list } = setup({ ...slams, special: its });
     finder.toggle(unit);
     await settled();
     const listed = () => list.items.value.map((i) => [i.id, i.delta]);
@@ -131,6 +132,44 @@ describe('useItemList', () => {
     list.pick(plain.id);
     await settled();
     expect(list.items.value.map((i) => i.id)).toEqual([of]);
+    // Made of the one it holds, not one more.
+    for (const id of crafted.filter((i) => i !== plain.id).slice(0, 2)) list.pick(id);
+    list.pick(of);
+    const [, ...items] = finder.terms.value;
+    expect(items.map((t) => t.id)).toEqual([
+      of,
+      ...crafted.filter((i) => i !== plain.id).slice(0, 2),
+    ]);
+    // Still three at most.
+    list.pick('better');
+    expect(finder.terms.value.map((t) => t.id)).toEqual([unit.id, of, items[1].id, 'better']);
+  });
+
+  test("another champion's artifacts are never listed as this one's", async () => {
+    const its = {
+      unit_id: 'someone',
+      artifacts: { average: 4, items: [{ item_id: 'some', average: 3.9, boards: 200 }] },
+      radiants: { average: 4, items: [] },
+    };
+    const { finder, list } = setup({ ...slams, special: its });
+    finder.toggle(unit);
+    finder.showItems('artifacts');
+    await settled();
+    expect([list.kinds.value, list.kind.value]).toEqual([[], 'craftable']);
+  });
+
+  test('with no numbers for craftable items, Top starts on what there is', async () => {
+    const its = {
+      unit_id: all.unit_id,
+      artifacts: { average: 4, items: [{ item_id: 'some', average: 3.9, boards: 200 }] },
+      radiants: { average: 4, items: [] },
+    };
+    const none = { ...slams, slams: [], items: [], builds: [], special: its };
+    const { finder, list } = setup(none, true);
+    finder.toggle({ ...unit, star: 3 } as typeof unit);
+    await settled();
+    expect(list.kinds.value.map((k) => k.none)).toEqual([true, false, true]);
+    expect(list.items.value.map((i) => i.id)).toEqual(['some']);
   });
 
   test('a kind there is none of falls back to the craftable items, and a new search starts there', async () => {
@@ -139,7 +178,7 @@ describe('useItemList', () => {
       artifacts: { average: 4, items: [{ item_id: 'some', average: 3.9, boards: 200 }] },
       radiants: { average: 4, items: [] },
     };
-    const { finder, list } = setup({ ...slams, special: [its] });
+    const { finder, list } = setup({ ...slams, special: its });
     expect(list.kinds.value).toEqual([]);
     finder.toggle(unit);
     await settled();

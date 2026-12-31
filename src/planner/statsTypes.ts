@@ -69,7 +69,8 @@ export interface Explored {
   carries: ItemHolder[];
   /** By champion typed. */
   builds: UnitBuilds[];
-  special: UnitSpecial[];
+  /** Of a champion typed with no other. */
+  special: UnitSpecial | null;
   comps: CompGroup[];
   units: WithUnit[];
   items: Slam[];
@@ -133,10 +134,11 @@ export interface Slam {
 }
 export interface HeldItem {
   item_id: string;
-  /** The boards these are of. */
-  boards: number;
-  /** Most often first. For an artifact or a radiant, those it does most for, on boards of every
+  /** The boards these are of, and their average. For an artifact or a radiant, boards of every
    * rank. */
+  boards: number;
+  average: number | null;
+  /** Most often first, or those an artifact or a radiant does most for, with their `usual`. */
   holders: ItemHolder[];
 }
 export interface ItemHolder {
@@ -157,7 +159,7 @@ export interface UnitBuilds {
   /** What its builds with each item average. */
   items: ItemOn[];
 }
-/** The artifacts and radiants on a champion typed, on boards of every rank. */
+/** The artifacts and radiants on a champion, on boards of every rank. */
 export interface UnitSpecial {
   unit_id: string;
   artifacts: ItemsOn;

@@ -30,7 +30,7 @@
     "held": [],
     "carries": [],
     "builds": [],
-    "special": [],
+    "special": null,
     "comps": [
       {
         "without": [],
@@ -251,7 +251,7 @@
     "held": [],
     "carries": [],
     "builds": [],
-    "special": [],
+    "special": null,
     "comps": [
       {
         "without": [],
@@ -529,19 +529,17 @@
     "held": [],
     "carries": [],
     "builds": [],
-    "special": [
-      {
-        "unit_id": "A1",
-        "artifacts": {
-          "average": 4.57,
-          "items": []
-        },
-        "radiants": {
-          "average": 4.49,
-          "items": []
-        }
+    "special": {
+      "unit_id": "A1",
+      "artifacts": {
+        "average": 4.57,
+        "items": []
+      },
+      "radiants": {
+        "average": 4.49,
+        "items": []
       }
-    ],
+    },
     "comps": [
       {
         "without": [],
@@ -764,30 +762,7 @@
     "held": [],
     "carries": [],
     "builds": [],
-    "special": [
-      {
-        "unit_id": "A1",
-        "artifacts": {
-          "average": null,
-          "items": []
-        },
-        "radiants": {
-          "average": null,
-          "items": []
-        }
-      },
-      {
-        "unit_id": "B1",
-        "artifacts": {
-          "average": null,
-          "items": []
-        },
-        "radiants": {
-          "average": null,
-          "items": []
-        }
-      }
-    ],
+    "special": null,
     "comps": [
       {
         "without": [
@@ -914,6 +889,7 @@
       {
         "item_id": "Sword",
         "boards": 810,
+        "average": 4.5,
         "holders": [
           {
             "unit_id": "B1",
@@ -986,7 +962,7 @@
     ],
     "carries": [],
     "builds": [],
-    "special": [],
+    "special": null,
     "comps": [
       {
         "without": [],
@@ -1265,7 +1241,7 @@
       }
     ],
     "builds": [],
-    "special": [],
+    "special": null,
     "comps": [
       {
         "without": [],

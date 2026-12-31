@@ -518,8 +518,8 @@ fn catalog_rules(catalog: &Catalog) -> CatalogRules {
     }
 }
 
-/// `ask` of the ranked boards. Tens of milliseconds over every board: off the threads that keep
-/// the panel moving.
+/// `ask` of the ranked boards. Tens of milliseconds over every board, and a few hundred the first
+/// time some artifact is asked about: off the threads that keep the panel moving.
 async fn on_boards<R: Send + 'static>(
     stats: &Stats,
     span: &'static str,

@@ -89,7 +89,8 @@ pub struct Explored {
     pub carries: Vec<Holder>,
     /// By champion typed.
     pub builds: Vec<UnitBuilds>,
-    pub special: Vec<UnitSpecial>,
+    /// Of a champion typed with no other.
+    pub special: Option<UnitSpecial>,
     pub comps: Vec<CompGroup>,
     pub units: Vec<WithUnit>,
     pub items: Vec<Slam>,
@@ -126,10 +127,11 @@ pub struct Slam {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct HeldItem {
     pub item_id: String,
-    /// The boards these are of.
-    pub boards: u32,
-    /// Most often first. For an artifact or a radiant, those it does most for, on boards of every
+    /// The boards these are of, and their average. For an artifact or a radiant, boards of every
     /// rank.
+    pub boards: u32,
+    pub average: Option<f64>,
+    /// Most often first, or those an artifact or a radiant does most for, with their `usual`.
     pub holders: Vec<Holder>,
 }
 
@@ -154,7 +156,7 @@ pub struct UnitBuilds {
     pub items: Vec<ItemOn>,
 }
 
-/// The artifacts and radiants on a champion typed, on boards of every rank.
+/// The artifacts and radiants on a champion, on boards of every rank.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct UnitSpecial {
     pub unit_id: String,
@@ -298,7 +300,7 @@ impl Boards {
         let special = everyone.atoms(terms)?.all;
         let top = if items.len() == 1 { 10 } else { 4 };
         if units.is_empty() {
-            explored.held = everyone.best_on(levels, &special, top);
+            explored.held = everyone.held_special(levels, &special, top);
         } else {
             explored.special = everyone.special_on(levels, &special);
         }
@@ -311,13 +313,8 @@ impl Boards {
         if !units.is_empty() {
             // Their builds say who holds what.
         } else if !items.is_empty() {
-            let ranked = |item: &ItemNo| {
-                explored
-                    .held
-                    .iter()
-                    .any(|h| h.item_id == self.item_id(*item))
-            };
-            let others: Vec<ItemNo> = items.iter().copied().filter(|i| !ranked(i)).collect();
+            let others = items.iter().copied().filter(|&i| !self.kind(i).special());
+            let others: Vec<ItemNo> = others.collect();
             explored.held.extend(self.held_by(&set, &others, top));
         } else if !steps.is_empty() {
             explored.carries = self.carriers(&set, 6);

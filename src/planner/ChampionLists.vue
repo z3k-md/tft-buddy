@@ -28,21 +28,28 @@
 
   const explored = computed(() => answer.value?.explored);
   const lists = computed(() => {
-    const { boards = 0, held = [], carries = [], units = [] } = explored.value ?? {};
+    const {
+      boards = 0,
+      average = null,
+      held = [],
+      carries = [],
+      units = [],
+    } = explored.value ?? {};
     type Row = WithUnit & Partial<ItemHolder>;
     const holding = ({ item_id, holders }: HeldItem) => {
       const what = holders.some((h) => h.usual !== null) ? 'Best on' : 'Held by';
       return held.length > 1 ? `${props.index.nameOf(item_id)} ${what.toLowerCase()}` : what;
     };
-    const all: { title: string; own: string[]; of: number; rows: Row[] }[] = [
+    const all: { title: string; own: string[]; of: number; than: number | null; rows: Row[] }[] = [
       ...held.map((h) => ({
         title: holding(h),
         own: [h.item_id],
         of: h.boards,
+        than: h.average,
         rows: h.holders,
       })),
-      { title: 'Carries', own: [], of: boards, rows: carries },
-      { title: 'Goes with', own: [], of: boards, rows: props.brief ? [] : units },
+      { title: 'Carries', own: [], of: boards, than: average, rows: carries },
+      { title: 'Goes with', own: [], of: boards, than: average, rows: props.brief ? [] : units },
     ];
     return all
       .map((l) => (props.brief ? { ...l, rows: l.rows.slice(0, BRIEF) } : l))
@@ -61,7 +68,7 @@
       :key="r.unit_id"
       :index="index"
       :average="r.average"
-      :than="r.usual ?? explored!.average"
+      :than="r.usual ?? l.than"
       :share="r.boards / Math.max(1, l.of)"
       :on-board="plan.copies.has(r.unit_id)"
       :steps="steps"

@@ -38,11 +38,17 @@ export function inComponentOrder(items: readonly CatalogItem[]): CatalogItem[] {
     .sort((a, b) => componentRank(a.id) - componentRank(b.id) || a.name.localeCompare(b.name));
 }
 
-/** It takes all three slots. */
-const THIEFS_GLOVES = 'DA_ThiefsGloves';
+/** They take all three slots. */
+const THIEFS_GLOVES = ['DA_ThiefsGloves', 'DA_ThiefsGlovesRadiant'];
 
-/** Holds one more item, a repeat included; with no slot left it takes the last one's place. */
+/** What a radiant is made of: their ids differ by the word. Any other item is itself. */
+export const plainOf = (id: string) => id.replace(/_?Radiant$/, '');
+
+/** Holds one more item, a repeat included. A radiant takes the place of the item it's made of, and
+ * with no slot left one takes the last one's. */
 export function holdItem(held: readonly string[], id: string): string[] {
-  if (id === THIEFS_GLOVES || held.includes(THIEFS_GLOVES)) return [id];
+  if ([id, ...held].some((i) => THIEFS_GLOVES.includes(i))) return [id];
+  const made = plainOf(id) === id ? -1 : held.indexOf(plainOf(id));
+  if (made >= 0) return held.with(made, id);
   return [...held.slice(0, MAX_HELD - 1), id];
 }

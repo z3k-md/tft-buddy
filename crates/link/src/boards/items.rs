@@ -66,6 +66,13 @@ pub(super) struct ItemKind {
     pub thiefs_gloves: bool,
 }
 
+impl ItemKind {
+    /// Few games offer one.
+    pub fn special(self) -> bool {
+        self.artifact || self.radiant
+    }
+}
+
 impl CatalogRules {
     pub(super) fn kind(&self, id: &str) -> ItemKind {
         ItemKind {

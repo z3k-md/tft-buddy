@@ -53,7 +53,7 @@ pub fn rules() -> CatalogRules {
             emblem("stars", "Stars"),
         ],
         artifacts: strings(&["fishbones", "hydra"]),
-        radiants: strings(&["blade radiant", "edge radiant"]),
+        radiants: strings(&["blade radiant", "edge radiant", THIEFS_GLOVES[1]]),
         champions: vec![
             champion("carry", 4, &["Rock"]),
             champion("tank", 4, &["Jazz"]),

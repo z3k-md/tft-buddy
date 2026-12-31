@@ -11,6 +11,7 @@ use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::super::tally::{Finish, Placed};
 use super::super::units::Units;
 use super::super::{Boards, UnitCopy, items, run};
+use super::UnitSpecial;
 use super::levels::Levels;
 use super::sets::{Kept, Starred};
 use super::table::KeptCounts;
@@ -118,6 +119,8 @@ pub(in super::super) struct Index {
     pub(super) counts: KeptCounts,
     /// What each item adds on a champion, over all the boards.
     pub(super) item_worth: Mutex<HashMap<Starred, ItemWorth>>,
+    /// The artifacts and radiants on a champion, over all the boards.
+    pub(super) special: Mutex<HashMap<Starred, Arc<UnitSpecial>>>,
 }
 
 /// Every board's placement, on average, where there are none to ask.

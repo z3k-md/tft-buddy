@@ -341,7 +341,9 @@ export const explored = object({
   without: array(nullable(num)),
   depths: array(traitDepths),
   slams: array(slam),
-  held: array(object({ item_id: str, boards: uint, holders: array(itemHolder) })),
+  held: array(
+    object({ item_id: str, boards: uint, average: nullable(num), holders: array(itemHolder) })
+  ),
   carries: array(itemHolder),
   builds: array(
     object({
@@ -351,7 +353,7 @@ export const explored = object({
       items: array(itemOn),
     })
   ),
-  special: array(object({ unit_id: str, artifacts: itemsOn, radiants: itemsOn })),
+  special: nullable(object({ unit_id: str, artifacts: itemsOn, radiants: itemsOn })),
   comps: array(object({ without: array(uint), average: nullable(num), rows: array(compRow) })),
   units: array(object({ unit_id: str, average: nullable(num), boards: uint })),
   items: array(slam),

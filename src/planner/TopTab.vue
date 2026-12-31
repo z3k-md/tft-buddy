@@ -16,7 +16,7 @@
   import Glyph from './Glyph.vue';
   import ItemGrid from './ItemGrid.vue';
   import ItemKindSwitch from './ItemKindSwitch.vue';
-  import { emblemsOn, useItemList, type ListedItem } from './itemList';
+  import { emblemsOn, useItemList } from './itemList';
   import ItemRow from './ItemRow.vue';
   import { plural } from './messages';
   import { planFaces } from './plans';
@@ -55,6 +55,7 @@
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
     finder: props.finder,
+    sure: true,
   });
 
   const changes = useFit({
@@ -97,9 +98,9 @@
   const its = computed(() => {
     const alone = units.value.length === 1;
     const crafted = kind.value === 'craftable';
-    const sure = (i: ListedItem) => i.delta !== null && i.games >= THIN;
-    const best = (crafted ? items.value.filter(sure) : items.value).slice(0, ITEMS);
-    const plain = question.value.length === 1 && !hit.value?.comp;
+    const best = items.value.slice(0, ITEMS);
+    // The switch leaves little room for a name, and there's one champion.
+    const plain = kinds.value.length || (question.value.length === 1 && !hit.value?.comp);
     return units.value
       .map((id) => ({
         id,

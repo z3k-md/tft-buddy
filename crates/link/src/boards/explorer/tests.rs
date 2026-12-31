@@ -210,7 +210,7 @@ fn artifacts_and_radiants_are_listed_apart_best_first() {
         artifacts,
         radiants,
         ..
-    } = &explored.special[0];
+    } = explored.special.as_ref().unwrap();
     assert_eq!(ids(&artifacts.items), ["fishbones", "hydra"]);
     assert_eq!(artifacts.items[0].boards, 400);
     let usual = artifacts.average.unwrap();
@@ -225,7 +225,9 @@ fn artifacts_and_radiants_are_listed_apart_best_first() {
     );
 
     // No board has the item and what it was made into: the radiants are of them all.
-    let held = &explore(&b, &[unit("carry", 2), item("blade")]).special[0];
+    let held = &explore(&b, &[unit("carry", 2), item("blade")])
+        .special
+        .unwrap();
     assert_eq!(held.radiants, *radiants);
     assert_eq!(ids(&held.artifacts.items), ["fishbones", "hydra"]);
 }
@@ -258,7 +260,10 @@ fn an_artifact_is_best_on_who_it_does_most_for() {
     assert!(carry.average < tank.average && tank.average < tank.usual);
     assert_eq!(tank.item_ids[0], "fishbones");
     // The same number as in the champion's own list.
-    let its = &explore(&fishbones(100).boards(), &[unit("tank", 2)]).special[0].artifacts;
+    let its = &explore(&fishbones(100).boards(), &[unit("tank", 2)])
+        .special
+        .unwrap()
+        .artifacts;
     assert_eq!(Some(its.items[0].average), tank.average);
     assert_eq!(its.average, tank.usual);
 }
@@ -268,7 +273,9 @@ fn artifacts_are_asked_of_every_rank() {
     let few = || fishbones(4).boards();
     let terms = [unit("tank", 2)];
     assert!(
-        explore(&few(), &terms).special[0]
+        explore(&few(), &terms)
+            .special
+            .unwrap()
             .artifacts
             .items
             .is_empty()
@@ -281,10 +288,65 @@ fn artifacts_are_asked_of_every_rank() {
     let some = few().among(fishbones(100).boards());
     let explored = explore(&some, &terms);
     assert_eq!(explored.boards, 44);
-    assert_eq!(explored.special[0].artifacts.items[0].boards, 100);
+    assert_eq!(explored.special.unwrap().artifacts.items[0].boards, 100);
     let held = &explore(&some, &[item("fishbones")]).held;
     assert_eq!((held.len(), held[0].boards), (1, 300));
     assert_eq!(held[0].holders[0].unit_id, "tank");
+
+    // Too few for a best at any rank: still who holds it at them all.
+    let some = fishbones(1).boards().among(fishbones(20).boards());
+    let held = &explore(&some, &[item("fishbones")]).held;
+    assert_eq!((held.len(), held[0].boards), (1, 60));
+    let holders: Vec<_> = held[0].holders.iter().map(|h| h.boards).collect();
+    assert_eq!(holders, [40, 20]);
+    assert!(held[0].average.is_some() && held[0].holders[0].usual.is_none());
+}
+
+#[test]
+fn an_artifact_goes_with_a_trait_and_final_levels() {
+    let mut b = fishbones(100);
+    let with = ["blade", "edge", "fishbones"];
+    b.add(100, "Rock carry", 9, TOP, &[("tank", &with)]);
+    let b = b.boards();
+    let at = |level| {
+        let levels = Levels {
+            from: level,
+            to: level,
+        };
+        b.explore(&[item("fishbones")], levels).unwrap()
+    };
+    let of = |explored: Explored| -> Vec<_> {
+        let holders = explored.held.into_iter().flat_map(|h| h.holders);
+        holders.map(|h| (h.unit_id, h.boards)).collect()
+    };
+    assert_eq!(of(at(8)), [("tank".into(), 100), ("carry".into(), 200)]);
+    assert_eq!(of(at(9)), [("tank".into(), 100)]);
+}
+
+#[test]
+fn radiant_gloves_are_a_radiant() {
+    let mut b = Sample::default();
+    rock(&mut b, 400, ALL, &[("carry", FULL)]);
+    rock(&mut b, 100, ALL, &[("carry", &["DA_ThiefsGloves"])]);
+    rock(&mut b, 100, TOP, &[("carry", &["DA_ThiefsGlovesRadiant"])]);
+    let b = b.boards();
+    let explored = explore(&b, &[unit("carry", 2)]);
+    let gloves = explored.builds[0].builds.iter();
+    let gloves: Vec<_> = gloves.filter(|b| b.item_ids.len() == 1).collect();
+    assert_eq!((gloves.len(), gloves[0].boards), (1, 100));
+    assert_eq!(gloves[0].item_ids, ["DA_ThiefsGloves"]);
+    let special = explored.special.unwrap();
+    let [radiant] = &special.radiants.items[..] else {
+        panic!("{special:?}")
+    };
+    assert_eq!(
+        (radiant.boards, &radiant.item_id[..]),
+        (100, "DA_ThiefsGlovesRadiant")
+    );
+    assert!(Some(radiant.average) < special.radiants.average);
+    let held = &explore(&b, &[item("DA_ThiefsGlovesRadiant")]).held[0];
+    assert_eq!(held.holders[0].average, Some(radiant.average));
+    assert_eq!(held.holders[0].usual, special.radiants.average);
 }
 
 #[test]

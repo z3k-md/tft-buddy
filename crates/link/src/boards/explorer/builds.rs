@@ -76,7 +76,8 @@ impl Made {
 /// A champion's finished builds, star and level evened out.
 pub(super) struct Fitted {
     each: Vec<Made>,
-    gloves: Option<Made>,
+    /// Thief's Gloves, plain and radiant apart.
+    gloves: Vec<Made>,
     /// All of them.
     n: f64,
     /// The own part and the comps' of the usual build.
@@ -89,6 +90,9 @@ pub(super) struct Fitted {
 impl Fitted {
     /// What the build averages.
     fn average(&self, build: &Made) -> f64 {
+        if build.items.len() < SLOTS {
+            return build.comp / build.n + pulled(build.own / build.n, self.usual, build.n, GLOVES);
+        }
         let items = build.items.iter().map(|i| self.worth[usize::from(i.0)]);
         let prior = self.usual + items.sum::<f64>();
         build.comp / build.n + pulled(build.own / build.n, prior, build.n, BUILD)
@@ -140,7 +144,7 @@ fn worth(each: &[Made], usual: f64, from: &[f64]) -> Vec<f64> {
 impl Boards {
     pub(super) fn fitted(&self, set: &Set, asked: Starred, from: &[f64]) -> Option<Fitted> {
         let mut each: BTreeMap<[ItemNo; SLOTS], Made> = BTreeMap::new();
-        let mut gloves: Option<Made> = None;
+        let mut gloves: BTreeMap<ItemNo, Made> = BTreeMap::new();
         let mut all = Made::new(Vec::new());
         let (mut comp_cuts, mut own_cuts) = ([0.0; CUTS], [0.0; CUTS]);
         // As the whole set was counted, so that the builds add up to it.
@@ -163,7 +167,10 @@ impl Boards {
                         let new = || Made::new(build.to_vec());
                         each.entry(build).or_insert_with(new)
                     }
-                    Err(_) => gloves.get_or_insert_with(|| Made::new(items.to_vec())),
+                    Err(_) => {
+                        let new = || Made::new(items.to_vec());
+                        gloves.entry(items[0]).or_insert_with(new)
+                    }
                 };
                 made.add(cut, comp, own);
             }
@@ -174,6 +181,7 @@ impl Boards {
         let comp = cut_effects(&all, &comp_cuts);
         let own = cut_effects(&all, &own_cuts);
         let mut each: Vec<Made> = each.into_values().collect();
+        let mut gloves: Vec<Made> = gloves.into_values().collect();
         each.iter_mut()
             .chain(&mut gloves)
             .for_each(|m| m.even(&comp, &own));
@@ -239,14 +247,10 @@ impl Boards {
             boards: build.n as u32,
         };
 
-        let gloves = fitted
-            .gloves
-            .as_ref()
-            .filter(|g| must.is_empty() && g.n >= 20.0 && g.n >= MIN_GLOVES * fitted.n);
-        let gloves = gloves.map(|g| {
-            let own = pulled(g.own / g.n, fitted.usual, g.n, GLOVES);
-            shown(g, g.comp / g.n + own)
-        });
+        let gloves = fitted.gloves.iter().find(|g| completed(g.items[0]));
+        let gloves = gloves
+            .filter(|g| must.is_empty() && g.n >= 20.0 && g.n >= MIN_GLOVES * fitted.n)
+            .map(|g| shown(g, fitted.average(g)));
         let floor = (MIN_BUILD * built).clamp(8.0, 60.0);
         let mut builds: Vec<Build> = fitted
             .each
@@ -272,7 +276,7 @@ impl Boards {
 
         let floor = (MIN_ITEM * built).max(20.0);
         let items = self.items_on(&fitted, |i, n| {
-            completed(i) && !with.contains(&i) && n >= floor
+            completed(i) && !self.kind(i).thiefs_gloves && !with.contains(&i) && n >= floor
         });
         Some(UnitBuilds {
             unit_id: self.unit_id(asked.unit).to_owned(),
@@ -298,7 +302,7 @@ impl Boards {
         listed: impl Fn(ItemNo, f64) -> bool,
     ) -> Vec<ItemOn> {
         let mut on = vec![(0.0, 0.0); fitted.worth.len()];
-        for m in &fitted.each {
+        for m in fitted.each.iter().chain(&fitted.gloves) {
             let average = fitted.average(m);
             for item in distinct(&m.items) {
                 let (n, sum) = &mut on[usize::from(item.0)];

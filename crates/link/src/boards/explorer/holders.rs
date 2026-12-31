@@ -158,6 +158,7 @@ impl Boards {
             HeldItem {
                 item_id: self.item_id(*item).to_owned(),
                 boards: set.len() as u32,
+                average: self.average(set),
                 holders: self.as_holders(set, sums, &holders, builds),
             }
         });

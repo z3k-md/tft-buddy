@@ -4,57 +4,86 @@
 //! places with it against all its finished builds there, so that one who does well anyway gets no
 //! credit for it.
 
+use std::sync::{Arc, PoisonError};
+
+use super::super::items::ItemKind;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::{Boards, UnitCopy};
 use super::holders::{BUILDS_FROM, thin};
 use super::levels::Levels;
 use super::sets::{Atom, Set, Starred};
-use super::{HeldItem, Holder, ItemsOn, UnitSpecial, as_item, as_unit};
+use super::{HeldItem, Holder, ItemOn, ItemsOn, UnitSpecial, as_item, as_unit};
 
 /// Fewest builds with one to list it. On fewer, how they rank in one region's games says little
 /// about another's.
 const MIN_BUILDS: f64 = 50.0;
 
 impl Boards {
-    /// What they do on each champion among `atoms`.
-    pub(super) fn special_on(&self, levels: Levels, atoms: &[Atom]) -> Vec<UnitSpecial> {
-        let typed: Vec<ItemNo> = atoms.iter().filter_map(as_item).collect();
+    /// What they do on the champion among `atoms`, when there's just one.
+    pub(super) fn special_on(&self, levels: Levels, atoms: &[Atom]) -> Option<UnitSpecial> {
+        let mut units = atoms.iter().filter_map(as_unit);
+        let asked = units.next().filter(|_| units.next().is_none())?;
         let no_item = |a: &&Atom| as_item(a).is_none();
         let others: Vec<Atom> = atoms.iter().filter(no_item).cloned().collect();
+        let mut special = (*self.special_of(levels, atoms, asked)).clone();
+        if others.len() < atoms.len() {
+            let typed = atoms.iter().filter_map(as_item);
+            let typed: Vec<&str> = typed.map(|i| self.item_id(i)).collect();
+            let more = |i: &ItemOn| !typed.contains(&&i.item_id[..]);
+            special.artifacts.items.retain(more);
+            special.radiants = self.special_of(levels, &others, asked).radiants.clone();
+        }
+        Some(special)
+    }
+
+    /// Every one on a champion, on the boards with all of `atoms`, it among them.
+    fn special_of(&self, levels: Levels, atoms: &[Atom], asked: Starred) -> Arc<UnitSpecial> {
+        let kept = || {
+            let kept = self.explorer.special.lock();
+            kept.unwrap_or_else(PoisonError::into_inner)
+        };
+        let anywhere = levels == Levels::default() && atoms == [Atom::Unit(asked)];
+        if anywhere && let Some(special) = kept().get(&asked) {
+            return special.clone();
+        }
         let set = self.set(levels, atoms);
-        let without = self.set(levels, &others);
-        let each = atoms.iter().filter_map(as_unit).map(|asked| {
-            let artifact = |i| self.kind(i).artifact && !typed.contains(&i);
-            UnitSpecial {
-                unit_id: self.unit_id(asked.unit).to_owned(),
-                artifacts: self.those_on(&set, asked, artifact),
-                radiants: self.those_on(&without, asked, |i| self.kind(i).radiant),
-            }
+        let fitted = self.fitted(&set, asked, &self.prior(&set, asked));
+        let those = |listed: fn(ItemKind) -> bool| {
+            fitted.as_ref().map_or_else(ItemsOn::default, |f| ItemsOn {
+                average: f.all(),
+                items: self.items_on(f, |i, n| listed(self.kind(i)) && n >= MIN_BUILDS),
+            })
+        };
+        let special = Arc::new(UnitSpecial {
+            unit_id: self.unit_id(asked.unit).to_owned(),
+            artifacts: those(|kind| kind.artifact),
+            radiants: those(|kind| kind.radiant),
         });
-        each.collect()
+        if anywhere {
+            kept().insert(asked, special.clone());
+        }
+        special
     }
 
-    fn those_on(&self, set: &Set, asked: Starred, listed: impl Fn(ItemNo) -> bool) -> ItemsOn {
-        let fitted = self.fitted(set, asked, &self.prior(set, asked));
-        fitted.map_or_else(ItemsOn::default, |fitted| ItemsOn {
-            average: fitted.all(),
-            items: self.items_on(&fitted, |i, n| listed(i) && n >= MIN_BUILDS),
-        })
-    }
-
-    /// The `top` champions each artifact and radiant among `atoms` does most for.
-    pub(super) fn best_on(&self, levels: Levels, atoms: &[Atom], top: usize) -> Vec<HeldItem> {
-        let special = |i: &ItemNo| self.kind(*i).artifact || self.kind(*i).radiant;
+    /// The `top` champions each artifact and radiant among `atoms` does most for, or with too few
+    /// builds to say, who holds it most.
+    pub(super) fn held_special(&self, levels: Levels, atoms: &[Atom], top: usize) -> Vec<HeldItem> {
+        let special = |i: &ItemNo| self.kind(*i).special();
         let items = atoms.iter().filter_map(as_item).filter(special);
-        let each = items.map(|item| {
+        let each = items.flat_map(|item| {
             let set = self.set(levels, atoms);
-            HeldItem {
+            let holders = self.best_with(&set, item, top);
+            if holders.is_empty() {
+                return self.held_by(&set, &[item], top);
+            }
+            vec![HeldItem {
                 item_id: self.item_id(item).to_owned(),
                 boards: set.len() as u32,
-                holders: self.best_with(&set, item, top),
-            }
+                average: self.average(&set),
+                holders,
+            }]
         });
-        each.filter(|h| !h.holders.is_empty()).collect()
+        each.collect()
     }
 
     fn best_with(&self, set: &Set, item: ItemNo, top: usize) -> Vec<Holder> {
@@ -74,8 +103,13 @@ impl Boards {
             .filter_map(|(unit, _)| {
                 let asked = self.usual(unit);
                 let atoms = [&others[..], &[Atom::Unit(asked)]].concat();
-                let its = self.those_on(&self.set(set.levels, &atoms), asked, |i| i == item);
-                let with = its.items.first()?;
+                let special = self.special_of(set.levels, &atoms, asked);
+                let its = if self.kind(item).artifact {
+                    &special.artifacts
+                } else {
+                    &special.radiants
+                };
+                let with = its.items.iter().find(|i| i.item_id == self.item_id(item))?;
                 let holder = Holder {
                     unit_id: self.unit_id(unit).to_owned(),
                     average: Some(with.average),
