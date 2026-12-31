@@ -3,7 +3,7 @@
 //! the one it uses, so they stay apart.
 
 use buddy_vision::Frame;
-use image::Rgba;
+use image::{Rgba, RgbaImage};
 
 /// `f32::round`, for the hot loops: that is a call on the CPUs we build for. Right for anything
 /// that fits an `i32`.
@@ -16,6 +16,12 @@ pub fn round(v: f32) -> f32 {
     }
 }
 
+/// `f32::floor`, likewise.
+fn floor(v: f32) -> f32 {
+    let whole = v as i32 as f32;
+    if whole > v { whole - 1.0 } else { whole }
+}
+
 /// The pixel nearest a point, if it's inside the image.
 pub fn at<'a>(image: impl Into<Frame<'a>>, x: f32, y: f32) -> Option<&'a Rgba<u8>> {
     let image = image.into();
@@ -23,6 +29,52 @@ pub fn at<'a>(image: impl Into<Frame<'a>>, x: f32, y: f32) -> Option<&'a Rgba<u8
     let (x, y) = (round(x), round(y));
     let inside = x >= 0.0 && y >= 0.0 && x < w as f32 && y < h as f32;
     inside.then(|| image.get_pixel(x as u32, y as u32))
+}
+
+/// The brightness (0 to 1) at a point of the image, between its pixels; a mean over the `u`
+/// pixels around it when the image is drawn larger than a pixel to the unit. `None` when it's
+/// hidden or off the image.
+pub fn sample(
+    image: &RgbaImage,
+    x: f32,
+    y: f32,
+    u: f32,
+    hidden: &impl Fn(u32, u32) -> bool,
+) -> Option<f32> {
+    let light = |x: f32, y: f32| {
+        if x < 0.0 || y < 0.0 || x >= image.width() as f32 || y >= image.height() as f32 {
+            return None;
+        }
+        let (x, y) = (x as u32, y as u32);
+        (!hidden(x, y)).then(|| luma_fast(image.get_pixel(x, y)) as f32)
+    };
+    if u > 1.25 {
+        let q = u / 4.0;
+        let mut sum = 0.0;
+        for (dx, dy) in [(-q, -q), (q, -q), (-q, q), (q, q)] {
+            sum += light(round(x + dx), round(y + dy))?;
+        }
+        return Some(sum / (4.0 * 255.0));
+    }
+    let (x0, y0) = (floor(x), floor(y));
+    let (tx, ty) = (x - x0, y - y0);
+    if tx == 0.0 && ty == 0.0 {
+        // Right on a pixel, as nearly every point is at 1440 pixels tall.
+        return light(x, y).map(|v| v / 255.0);
+    }
+    // The four pixels around it, each by its nearness.
+    let mut sum = 0.0;
+    for (dx, dy, k) in [
+        (0.0, 0.0, (1.0 - tx) * (1.0 - ty)),
+        (1.0, 0.0, tx * (1.0 - ty)),
+        (0.0, 1.0, (1.0 - tx) * ty),
+        (1.0, 1.0, tx * ty),
+    ] {
+        if k >= 1e-3 {
+            sum += k * light(x0 + dx, y0 + dy)?;
+        }
+    }
+    Some(sum / 255.0)
 }
 
 /// Rec. 601 luma in floating point: 0.299 R + 0.587 G + 0.114 B.
@@ -130,8 +182,6 @@ impl Stretch {
 
 #[cfg(test)]
 mod tests {
-    use image::RgbaImage;
-
     use super::*;
 
     #[test]

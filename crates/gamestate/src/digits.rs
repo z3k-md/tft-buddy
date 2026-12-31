@@ -11,11 +11,13 @@
 //! brightness in sixteenths. Spots are in reference units like all the others, so the number is
 //! sampled at the picture's size whatever the window's.
 
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use image::RgbaImage;
 
-use crate::pixel::{luma_fast, round};
+use crate::correlation::Sums;
+use crate::pixel::sample;
 
 /// The ten digits of one size of number, and its minus sign if it has one.
 pub struct Font {
@@ -30,7 +32,6 @@ pub struct Font {
     /// Each picture's sum and sum of squares.
     sums: PerGlyph,
     squares: PerGlyph,
-    has_minus: bool,
 }
 
 /// The minus sign's index among a font's pictures.
@@ -53,7 +54,7 @@ pub type Layout = [i32; 3];
 
 /// A number as read.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Read {
+pub struct Number {
     /// 0 for one below it.
     pub value: u32,
     /// How well its picture fits, 1 for pixel for pixel.
@@ -62,8 +63,6 @@ pub struct Read {
     pub lead: f32,
 }
 
-/// The largest number read.
-const MAX: u32 = 100;
 /// How far up or down a number may sit from its spot, reference units.
 const SLACK: i32 = 2;
 /// How well a minus sign must fit to be one.
@@ -71,7 +70,11 @@ const MINUS_FIT: f32 = 0.6;
 /// A fit this good can't be bettered elsewhere.
 const PLAIN: f32 = 0.97;
 
+/// How far a number sits from its spot, in samples.
+type Moved = (i32, i32);
+
 impl Font {
+    /// Blocks of a digit and the rows of its picture, in hexadecimal with `.` for 0.
     fn parse(text: &str, advance: i32) -> Self {
         let blocks: Vec<Vec<&str>> = text
             .split("\n\n")
@@ -96,7 +99,6 @@ impl Font {
             glyphs,
             sums,
             squares,
-            has_minus: blocks.len() > MINUS,
         }
     }
 
@@ -111,64 +113,62 @@ impl Font {
         layout: Layout,
         u: f32,
         hidden: impl Fn(u32, u32) -> bool,
-    ) -> Option<Read> {
+    ) -> Option<Number> {
         // At 1440 pixels tall a number sits on whole units; in a window of another size it can
         // sit between two.
         let fine = (u - 1.0).abs() > 0.01;
         let per = if fine { 2 } else { 1 };
         let grid = self.sampled(image, at, &layout, u, per, &hidden);
-        let mut best: Vec<(u32, f32)> = Vec::new();
-        let (mut top, mut from) = (f32::MIN, (0, 0));
-        let mut attempt = |d: (i32, i32)| {
-            let fits = self.fits(&grid, &layout, d);
-            let fit = fits.iter().map(|f| f.1).fold(f32::MIN, f32::max);
-            if fit > top {
-                (top, from, best) = (fit, d, fits);
-            }
-            (top, from)
-        };
         // A unit at a time, out from its spot, until it plainly fits: at 1440 pixels tall it
         // does where it should be, or a pixel up or down.
-        let mut near: Vec<(i32, i32)> = (-SLACK..=SLACK)
+        let mut near: Vec<Moved> = (-SLACK..=SLACK)
             .flat_map(|y| (-1..=1).map(move |x| (x, y)))
             .collect();
         near.sort_by_key(|(x, y)| x * x + y * y);
-        let mut middle = (0, 0);
-        for &(x, y) in &near {
-            let (fit, d) = attempt((x * per, y * per));
-            middle = d;
-            if fit >= PLAIN {
+        let units = near.iter().map(|&(x, y)| (x * per, y * per));
+        let (mut number, mut moved) = self.search(&grid, &layout, units, PLAIN)?;
+        if fine {
+            let close = near.iter().filter(|(_, y)| y.abs() <= 1);
+            let halves = close.map(|&(x, y)| (moved.0 + x, moved.1 + y));
+            (number, moved) = self.search(&grid, &layout, halves, f32::INFINITY)?;
+        }
+        // A minus sign is too small to tell in the whole: it's looked for by itself.
+        if number.value > 0 && self.minus(&grid, &layout, moved, number.value) {
+            number.value = 0;
+        }
+        Some(number)
+    }
+
+    /// The number that fits best in any of these places, and where, once one fits this well or
+    /// they have all been tried.
+    fn search(
+        &self,
+        grid: &Grid,
+        layout: &Layout,
+        places: impl Iterator<Item = Moved>,
+        enough: f32,
+    ) -> Option<(Number, Moved)> {
+        let mut best: Option<(Number, Moved)> = None;
+        for moved in places {
+            let Some(number) = self.fitted(grid, layout, moved) else {
+                continue;
+            };
+            if best.is_none_or(|(b, _)| number.fit > b.fit) {
+                best = Some((number, moved));
+            }
+            if number.fit >= enough {
                 break;
             }
         }
-        if fine {
-            for &(x, y) in near.iter().filter(|(_, y)| y.abs() <= 1) {
-                attempt((middle.0 + x, middle.1 + y));
-            }
-        }
-        let &(value, fit) = best.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
-        let next = best
-            .iter()
-            .filter(|b| b.0 != value)
-            .map(|b| b.1)
-            .fold(0.0, f32::max);
-        // A minus sign is too small to tell in the whole: it's looked for by itself.
-        let below = value > 0 && self.minus(&grid, &layout, from, value);
-        Some(Read {
-            value: if below { 0 } else { value },
-            fit,
-            lead: fit - next,
-        })
+        best
     }
 
-    /// Whether a minus sign stands left of a number found moved by `d` samples.
-    fn minus(&self, grid: &Grid, layout: &Layout, d: (i32, i32), value: u32) -> bool {
-        let digits = value.ilog10() as i32 + 1;
-        let left = layout[digits as usize - 1] - self.advance * digits;
-        self.has_minus && {
-            let cell = self.cell(grid, left, d);
-            Spread::of(&[&cell]).fits(&[], &cell)[MINUS] >= MINUS_FIT
-        }
+    /// Whether a minus sign stands left of a number found there.
+    fn minus(&self, grid: &Grid, layout: &Layout, moved: Moved, value: u32) -> bool {
+        let digits = value.ilog10() + 1;
+        let left = layout[digits as usize - 1] - self.advance * digits as i32;
+        let cell = self.cell(grid, left, moved);
+        Spread::of(&[&cell]).fits(&[], &cell)[MINUS] >= MINUS_FIT
     }
 
     /// The part of the image any number tried can cover, `per` samples to the unit.
@@ -205,56 +205,52 @@ impl Font {
         }
     }
 
-    /// How well every number fits, moved by `d` samples.
-    fn fits(&self, grid: &Grid, layout: &Layout, d: (i32, i32)) -> Vec<(u32, f32)> {
-        // Lengths set against the same edge share their digits' places.
-        let mut cells: Vec<(i32, Cell)> = Vec::new();
-        let mut cell = |x: i32| -> usize {
-            if let Some(i) = cells.iter().position(|c| c.0 == x) {
-                return i;
-            }
-            cells.push((x, self.cell(grid, x, d)));
-            cells.len() - 1
+    /// The number that fits best in one place, or `None` when too much of it is hidden.
+    fn fitted(&self, grid: &Grid, layout: &Layout, moved: Moved) -> Option<Number> {
+        // Each length's digits by their places from the last, the first one first. Nothing stands
+        // left of a shorter number, so the place there comes last: without it, "0" fits a "100"
+        // as well.
+        const PLACES: [&[i32]; 3] = [&[0, 1], &[1, 0, 2], &[2, 1, 0]];
+        let lefts = |digits: usize| {
+            let left = move |place| layout[digits - 1] - self.advance * place;
+            PLACES[digits - 1].iter().map(left)
         };
-        // Each length's places, its first digit's first. Nothing stands left of a shorter number,
-        // so the place there comes last: without it, "0" fits a "100" as well.
-        let mut lengths: Vec<Vec<usize>> = Vec::new();
-        for (digits, last) in (1..=3).zip(layout) {
-            let before = (digits < 3).then_some(digits);
-            let places = (0..digits).rev().chain(before);
-            lengths.push(places.map(|k| cell(last - self.advance * k)).collect());
+        // Lengths set against the same edge share their digits' places.
+        let mut cells: BTreeMap<i32, Cell> = BTreeMap::new();
+        for left in (1..=3).flat_map(lefts) {
+            cells
+                .entry(left)
+                .or_insert_with(|| self.cell(grid, left, moved));
         }
-        let mut out = Vec::with_capacity(MAX as usize + 1);
-        for (digits, places) in (1usize..).zip(lengths) {
-            let at: Vec<&Cell> = places.iter().map(|&i| &cells[i].1).collect();
+
+        let mut best = Best::default();
+        for digits in 1..=3 {
+            let at: Vec<&Cell> = lefts(digits).map(|left| &cells[&left]).collect();
             let seen = Spread::of(&at);
             // Half its pixels at least must show.
-            if seen.n < (self.w * self.h) as f32 * digits as f32 * 0.5 {
+            if seen.n < (self.w * self.h * digits) as f32 * 0.5 {
                 continue;
             }
             let ones = at[digits - 1];
-            let mut push = |tens: u32, fits: PerGlyph, ones: std::ops::Range<u32>| {
-                out.extend(ones.map(|one| (tens * 10 + one, fits[one as usize])));
-            };
             match digits {
-                1 => push(0, seen.fits(&[], ones), 0..10),
+                1 => best.take(0, &seen.fits(&[], ones)[..10]),
                 2 => (1..10).for_each(|ten| {
-                    push(ten, seen.fits(&[(at[0], ten as usize)], ones), 0..10);
+                    best.take(10 * ten as u32, &seen.fits(&[(at[0], ten)], ones)[..10]);
                 }),
                 // A hundred, and no more.
-                _ => push(10, seen.fits(&[(at[0], 1), (at[1], 0)], ones), 0..1),
+                _ => best.take(100, &seen.fits(&[(at[0], 1), (at[1], 0)], ones)[..1]),
             }
         }
-        out
+        best.number()
     }
 
     /// One digit's place, its left edge at `left`, laid against all ten digits.
-    fn cell(&self, grid: &Grid, left: i32, (dx, dy): (i32, i32)) -> Cell {
+    fn cell(&self, grid: &Grid, left: i32, moved: Moved) -> Cell {
         let mut seen = vec![0.0f32; self.w * self.h];
         let mut covered: Vec<usize> = Vec::new();
         for (i, s) in seen.iter_mut().enumerate() {
             let (x, y) = (left + (i % self.w) as i32, (i / self.w) as i32);
-            match grid.at(x, y, (dx, dy)) {
+            match grid.at(x, y, moved) {
                 Some(v) => *s = v,
                 None => covered.push(i),
             }
@@ -296,14 +292,41 @@ struct Grid {
 }
 
 impl Grid {
-    /// The sample at a unit, moved by `d` samples.
-    fn at(&self, x: i32, y: i32, d: (i32, i32)) -> Option<f32> {
-        let (i, j) = (
-            (x - self.x0) * self.per + d.0,
-            (y - self.y0) * self.per + d.1,
-        );
-        let inside = i >= 0 && j >= 0 && (i as usize) < self.w;
-        inside.then(|| self.v.get(j as usize * self.w + i as usize).copied()?)?
+    /// The sample at a unit of a number that sits there.
+    fn at(&self, x: i32, y: i32, moved: Moved) -> Option<f32> {
+        let i = usize::try_from((x - self.x0) * self.per + moved.0).ok()?;
+        let j = usize::try_from((y - self.y0) * self.per + moved.1).ok()?;
+        let inside = i < self.w;
+        inside.then(|| self.v.get(j * self.w + i).copied()?)?
+    }
+}
+
+/// The best of the numbers tried so far, and how well the next best fits.
+#[derive(Default)]
+struct Best {
+    first: Option<(u32, f32)>,
+    next: f32,
+}
+
+impl Best {
+    /// Takes in how well the numbers from `from` on fit.
+    fn take(&mut self, from: u32, fits: &[f32]) {
+        for (value, &fit) in (from..).zip(fits) {
+            let behind = match self.first {
+                Some((_, best)) if fit <= best => fit,
+                passed => {
+                    self.first = Some((value, fit));
+                    passed.map_or(0.0, |(_, fit)| fit)
+                }
+            };
+            self.next = self.next.max(behind);
+        }
+    }
+
+    fn number(self) -> Option<Number> {
+        let (value, fit) = self.first?;
+        let lead = fit - self.next;
+        Some(Number { value, fit, lead })
     }
 }
 
@@ -349,118 +372,19 @@ impl Spread {
             ab += cell.ab[*digit];
         }
         let Self { n, a, aa } = *self;
-        let va = aa - a * a / n;
-        let mut fits = PerGlyph::default();
-        if n <= 0.0 || va <= n * 1e-4 {
-            return fits;
-        }
-        for (i, fit) in fits.iter_mut().enumerate() {
+        std::array::from_fn(|i| {
             let (b, bb, ab) = (b + last.b[i], bb + last.bb[i], ab + last.ab[i]);
-            let vb = bb - b * b / n;
-            let like = (ab - a * b / n) / (va * vb).sqrt();
-            *fit = if vb <= n * 1e-4 { 0.0 } else { like };
-        }
-        fits
+            Sums {
+                n,
+                a,
+                b,
+                aa,
+                bb,
+                ab,
+            }
+            .correlation()
+        })
     }
-}
-
-/// What a correlation of two pictures `a` and `b` is made of, summed over their pixels.
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct Sums {
-    pub n: f32,
-    pub a: f32,
-    pub b: f32,
-    pub aa: f32,
-    pub bb: f32,
-    pub ab: f32,
-}
-
-impl Sums {
-    /// Their normalized correlation: 1 for the same picture whatever its brightness and
-    /// contrast (a list dimmed behind a panel), 0 for unrelated ones or a flat one.
-    pub fn correlation(&self) -> f32 {
-        if self.n <= 0.0 {
-            return 0.0;
-        }
-        let va = self.aa - self.a * self.a / self.n;
-        let vb = self.bb - self.b * self.b / self.n;
-        if va <= self.n * 1e-4 || vb <= self.n * 1e-4 {
-            return 0.0;
-        }
-        (self.ab - self.a * self.b / self.n) / (va * vb).sqrt()
-    }
-}
-
-/// The brightness (0 to 1) at a point of the image, between its pixels; a mean over the `u`
-/// pixels around it when the image is drawn larger than the pictures. `None` when it's hidden or
-/// off the image.
-pub(crate) fn sample(
-    image: &RgbaImage,
-    x: f32,
-    y: f32,
-    u: f32,
-    hidden: &(impl Fn(u32, u32) -> bool + ?Sized),
-) -> Option<f32> {
-    if u <= 1.25 && is_whole(x) && is_whole(y) {
-        // Right on a pixel, as nearly every point is at 1440 pixels tall.
-        return pixel(image, x, y, hidden).map(|v| v / 255.0);
-    }
-    if u > 1.25 {
-        let q = u / 4.0;
-        let mut sum = 0.0;
-        for (dx, dy) in [(-q, -q), (q, -q), (-q, q), (q, q)] {
-            sum += pixel(image, round(x + dx), round(y + dy), hidden)?;
-        }
-        return Some(sum / (4.0 * 255.0));
-    }
-    between(image, x, y, hidden)
-}
-
-fn is_whole(v: f32) -> bool {
-    v as i32 as f32 == v
-}
-
-/// The brightness at a point between pixels: the four around it, each by its nearness.
-fn between(
-    image: &RgbaImage,
-    x: f32,
-    y: f32,
-    hidden: &(impl Fn(u32, u32) -> bool + ?Sized),
-) -> Option<f32> {
-    // `f32::floor`, without the call it is on the CPUs we build for.
-    let floor = |v: f32| {
-        let whole = v as i32 as f32;
-        if whole > v { whole - 1.0 } else { whole }
-    };
-    let (fx, fy) = (floor(x), floor(y));
-    let (tx, ty) = (x - fx, y - fy);
-    let mut sum = 0.0;
-    for (dx, dy, k) in [
-        (0.0, 0.0, (1.0 - tx) * (1.0 - ty)),
-        (1.0, 0.0, tx * (1.0 - ty)),
-        (0.0, 1.0, (1.0 - tx) * ty),
-        (1.0, 1.0, tx * ty),
-    ] {
-        if k < 1e-3 {
-            continue;
-        }
-        sum += k * pixel(image, fx + dx, fy + dy, hidden)?;
-    }
-    Some(sum / 255.0)
-}
-
-/// One pixel's brightness, 0 to 255.
-fn pixel(
-    image: &RgbaImage,
-    x: f32,
-    y: f32,
-    hidden: &(impl Fn(u32, u32) -> bool + ?Sized),
-) -> Option<f32> {
-    if x < 0.0 || y < 0.0 || x >= image.width() as f32 || y >= image.height() as f32 {
-        return None;
-    }
-    let (x, y) = (x as u32, y as u32);
-    (!hidden(x, y)).then(|| luma_fast(image.get_pixel(x, y)) as f32)
 }
 
 #[cfg(test)]
@@ -495,7 +419,7 @@ mod tests {
         image
     }
 
-    fn read(font: &Font, image: &RgbaImage, y: f32, u: f32) -> Option<Read> {
+    fn read(font: &Font, image: &RgbaImage, y: f32, u: f32) -> Option<Number> {
         font.read(image, (0.0, y), LAYOUT, u, |_, _| false)
     }
 

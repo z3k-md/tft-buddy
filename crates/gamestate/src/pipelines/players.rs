@@ -14,7 +14,7 @@ use buddy_vision::ocr::TextReader;
 use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
-use crate::digits::{self, Layout, sample};
+use crate::digits::{self, Layout};
 use crate::layout::{PLAYER_ROW, PLAYER_SLOTS, player_row};
 use crate::names;
 use crate::pipeline::Pipeline;
@@ -362,7 +362,7 @@ fn big_hp(list: &List, y: f32) -> (Option<u32>, f32) {
     if covered.0.is_some() { covered } else { open }
 }
 
-fn hp(read: Option<digits::Read>) -> (Option<u32>, f32) {
+fn hp(read: Option<digits::Number>) -> (Option<u32>, f32) {
     let Some(r) = read else { return (None, 0.0) };
     let sure = r.fit >= HP_FIT && r.lead >= HP_LEAD;
     (sure.then_some(r.value), r.fit)
@@ -432,7 +432,7 @@ fn look(list: &List, row: &Row) -> Option<Look> {
     let point = |x: usize, y: f32| (x0 + (x as f32 + 0.5) * u - 0.5, y0 + (y + 0.5) * u - 0.5);
     let light = |x: usize, y: f32| {
         let (x, y) = point(x, y);
-        sample(image, x, y, u, &|_, _| false).map(|v| v * 255.0)
+        pixel::sample(image, x, y, u, &|_, _| false).map(|v| v * 255.0)
     };
     let badged = |x: usize, y: f32, r: f32| {
         let (x, y) = point(x, y);

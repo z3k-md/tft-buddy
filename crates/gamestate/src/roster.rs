@@ -18,7 +18,7 @@ use image::RgbaImage;
 
 use buddy_vision::wide;
 
-use crate::digits::Sums;
+use crate::correlation::Sums;
 use crate::text::edits;
 
 /// The other players in a match.
