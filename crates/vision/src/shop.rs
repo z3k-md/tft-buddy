@@ -45,11 +45,11 @@ use std::time::{Duration, Instant};
 
 use image::RgbaImage;
 
-use crate::band::{Band, level_at, luma};
-use crate::enlarge::level;
+use crate::band::Band;
 use crate::hud::HudLock;
 pub use crate::hud::hud_offset;
-use crate::layout::{self, Px, Area, SHOP_SLOTS, Screen};
+use crate::layout::{self, Area, Px, SHOP_SLOTS, Screen};
+use crate::light::{level, level_at, luma};
 use crate::ocr::{OcrLine, TextReader, lines_in, text_in};
 use crate::{Bbox, VisionError};
 
@@ -983,10 +983,7 @@ mod tests {
                     card.h,
                 );
                 fill(gap, Rgba([18, 30, 34, 255]));
-                fill(
-                    layout::card_part(i, layout::CARD_NAME),
-                    Rgba([*shade; 4]),
-                );
+                fill(layout::card_part(i, layout::CARD_NAME), Rgba([*shade; 4]));
                 // The name: a light bar whose place goes with the shade. An empty slot has none.
                 if *shade > 0 {
                     fill(name_bar(i, *shade), Rgba([255; 4]));

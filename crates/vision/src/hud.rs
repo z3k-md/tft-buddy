@@ -4,10 +4,10 @@
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use crate::band::{Band, level_at};
-use crate::enlarge::level;
+use crate::band::Band;
 use crate::frame::Frame;
-use crate::layout::{self, Px, Area, SHOP_SLOTS, Screen};
+use crate::layout::{self, Area, Px, SHOP_SLOTS, Screen};
+use crate::light::{level, level_at};
 use crate::{Bbox, wide};
 
 /// Where the bottom HUD sits in a whole frame: reference units right of the window's centre, or

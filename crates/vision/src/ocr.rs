@@ -1,6 +1,11 @@
 //! Text recognition by the operating system's own engine (Windows.Media.Ocr, or Apple's Vision),
 //! which runs on the device and needs nothing shipped with the app.
 
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
 use std::sync::Arc;
 
 use image::RgbaImage;
@@ -8,6 +13,11 @@ use image::RgbaImage;
 use crate::enlarge::inverted_gray;
 use crate::layout::Px;
 use crate::{Bbox, VisionError};
+
+#[cfg(target_os = "macos")]
+pub use self::macos::OsOcr;
+#[cfg(windows)]
+pub use self::windows::OsOcr;
 
 /// A recognized word, in the coordinates of the image passed to the reader.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,19 +30,13 @@ pub struct OcrWord {
 }
 
 impl OcrWord {
-    pub fn centre(&self) -> (f32, f32) {
-        (self.x + self.w / 2.0, self.y + self.h / 2.0)
-    }
-
-    /// The word's centre falls inside `b`, edges included.
-    pub fn centre_in(&self, b: &Bbox) -> bool {
-        let (cx, cy) = self.centre();
-        b.contains(cx, cy)
-    }
-
     /// The word's centre falls inside `r`, edges included.
     pub fn inside(&self, r: Px) -> bool {
         self.centre_in(&r.into())
+    }
+
+    fn centre_in(&self, b: &Bbox) -> bool {
+        b.contains(self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
 }
 
@@ -41,8 +45,8 @@ pub struct OcrLine {
     pub words: Vec<OcrWord>,
 }
 
-/// Words whose centres fall inside a region, joined left to right.
-pub fn text_in(lines: &[OcrLine], b: &Bbox) -> String {
+/// The words whose centres fall inside `b`, joined left to right.
+pub(crate) fn text_in(lines: &[OcrLine], b: &Bbox) -> String {
     joined(
         lines
             .iter()
@@ -52,9 +56,8 @@ pub fn text_in(lines: &[OcrLine], b: &Bbox) -> String {
     )
 }
 
-/// Each line's words whose centres fall inside a region, joined left to right: one string per
-/// line that has any, top to bottom.
-pub fn lines_in(lines: &[OcrLine], b: &Bbox) -> Vec<String> {
+/// [`text_in`] of each line that has any, top to bottom.
+pub(crate) fn lines_in(lines: &[OcrLine], b: &Bbox) -> Vec<String> {
     let mut out: Vec<(f32, String)> = lines
         .iter()
         .filter_map(|l| {
@@ -111,114 +114,6 @@ pub fn prepare(crop: &RgbaImage, scale: f32) -> RgbaImage {
         h = ((h as f32) * scale).round().max(1.0) as u32;
     }
     inverted_gray(crop, w, h)
-}
-
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(target_os = "macos")]
-pub use macos::OsOcr;
-#[cfg(windows)]
-pub use windows_ocr::OsOcr;
-
-#[cfg(windows)]
-mod windows_ocr {
-    use windows::Globalization::Language;
-    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
-    use windows::Media::Ocr::OcrEngine;
-    use windows::Storage::Streams::DataWriter;
-    use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
-    use windows::core::HSTRING;
-
-    use super::{OcrLine, OcrWord, TextReader};
-    use crate::VisionError;
-    use image::RgbaImage;
-
-    fn win(e: windows::core::Error) -> VisionError {
-        VisionError::Ocr(e.message().to_string())
-    }
-
-    pub struct OsOcr {
-        engine: OcrEngine,
-        max_dimension: u32,
-    }
-
-    impl OsOcr {
-        /// An English OCR engine, falling back to the user's profile languages.
-        pub fn new() -> Result<Self, VisionError> {
-            // Harmless if this thread already joined an apartment.
-            unsafe {
-                let _ = RoInitialize(RO_INIT_MULTITHREADED);
-            }
-            let engine = Language::CreateLanguage(&HSTRING::from("en-US"))
-                .and_then(|lang| OcrEngine::TryCreateFromLanguage(&lang))
-                .or_else(|_| OcrEngine::TryCreateFromUserProfileLanguages())
-                .map_err(win)?;
-            let max_dimension = OcrEngine::MaxImageDimension().map_err(win)?;
-            Ok(Self {
-                engine,
-                max_dimension,
-            })
-        }
-    }
-
-    impl TextReader for OsOcr {
-        fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
-            let (w, h) = image.dimensions();
-            if w == 0 || h == 0 {
-                return Ok(Vec::new());
-            }
-            if w > self.max_dimension || h > self.max_dimension {
-                return Err(VisionError::Ocr(format!(
-                    "image {w}x{h} exceeds the OCR limit of {}",
-                    self.max_dimension
-                )));
-            }
-            let _span = buddy_perf::span("ocr").size((w, h));
-            let mut bgra = image.as_raw().clone();
-            for px in bgra.as_chunks_mut::<4>().0 {
-                px.swap(0, 2);
-            }
-            let writer = DataWriter::new().map_err(win)?;
-            writer.WriteBytes(&bgra).map_err(win)?;
-            let buffer = writer.DetachBuffer().map_err(win)?;
-            let bitmap = SoftwareBitmap::CreateCopyFromBuffer(
-                &buffer,
-                BitmapPixelFormat::Bgra8,
-                w as i32,
-                h as i32,
-            )
-            .map_err(win)?;
-            // It runs on Windows' own threads: its CPU time shows in theirs.
-            let recognize = buddy_perf::span("ocr.recognize").size((w, h));
-            let result = self
-                .engine
-                .RecognizeAsync(&bitmap)
-                .map_err(win)?
-                .join()
-                .map_err(win)?;
-            drop(recognize);
-            let mut lines = Vec::new();
-            for line in result.Lines().map_err(win)? {
-                let mut words = Vec::new();
-                for word in line.Words().map_err(win)? {
-                    let rect = word.BoundingRect().map_err(win)?;
-                    words.push(OcrWord {
-                        text: word.Text().map_err(win)?.to_string(),
-                        x: rect.X,
-                        y: rect.Y,
-                        w: rect.Width,
-                        h: rect.Height,
-                    });
-                }
-                lines.push(OcrLine { words });
-            }
-            Ok(lines)
-        }
-    }
-
-    // SAFETY: OcrEngine is an agile WinRT object; recognition calls are independent.
-    unsafe impl Send for OsOcr {}
-    unsafe impl Sync for OsOcr {}
 }
 
 /// Stand-in for platforms without an OCR engine: reads nothing.

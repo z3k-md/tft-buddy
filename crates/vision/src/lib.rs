@@ -6,6 +6,7 @@ mod enlarge;
 pub mod frame;
 mod hud;
 pub mod layout;
+mod light;
 pub mod ocr;
 pub mod shop;
 mod wide;

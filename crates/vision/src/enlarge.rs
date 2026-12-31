@@ -4,6 +4,7 @@
 
 use image::RgbaImage;
 
+use crate::light::level;
 use crate::wide;
 #[cfg(test)]
 use image::imageops;
@@ -102,19 +103,6 @@ fn catmull_rom(x: f32) -> f32 {
     k / 6.0
 }
 
-/// A channel's value or a luma rounded to a whole level, halves up, as `f32::round` does it: that
-/// is a call on the CPUs we build for, and this is a few plain instructions.
-#[inline(always)]
-pub fn level(v: f32) -> u8 {
-    // Past this a float has no room for a fraction: adding it rounds, halves to the even level,
-    // and leaves the level in the lowest bits.
-    const WHOLE: f32 = 8_388_608.0;
-    let v = v.clamp(0.0, 255.0);
-    let sum = v + WHOLE;
-    let halfway_down = v - (sum - WHOLE) >= 0.5;
-    (sum.to_bits() as u8).wrapping_add(u8::from(halfway_down))
-}
-
 /// A pixel's luma as `image` weighs it, inverted.
 #[inline(always)]
 fn shade([r, g, b]: [u8; 3]) -> [u8; 4] {
@@ -166,16 +154,6 @@ mod tests {
                     inverted_gray(&crop, to_w, to_h) == by_image(&crop, to_w, to_h),
                     "{w}x{h} to {to_w}x{to_h}"
                 );
-            }
-        }
-    }
-
-    #[test]
-    fn a_level_is_the_nearest_whole_one() {
-        for eighths in 0..=255 * 8 {
-            let v = eighths as f32 / 8.0;
-            for v in [v.next_down(), v, v.next_up()] {
-                assert_eq!(level(v), v.round().clamp(0.0, 255.0) as u8, "{v}");
             }
         }
     }
