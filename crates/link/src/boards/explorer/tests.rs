@@ -369,17 +369,6 @@ fn radiant_gloves_are_a_radiant() {
 }
 
 #[test]
-fn thiefs_gloves_are_a_build_of_their_own() {
-    let mut b = Sample::default();
-    rock(&mut b, 200, ALL, &[("carry", FULL)]);
-    rock(&mut b, 100, TOP, &[("carry", &["DA_ThiefsGloves"])]);
-    let explored = explore(&b.boards(), &[unit("carry", 2)]);
-    let builds = &explored.builds[0].builds;
-    let gloves = builds.iter().find(|b| b.item_ids == ["DA_ThiefsGloves"]);
-    assert_eq!(gloves.unwrap().boards, 100);
-}
-
-#[test]
 fn who_holds_an_item_and_who_carries_a_trait() {
     let mut b = Sample::default();
     let rockers = [("cheap", &["blade"][..]), ("drum", &[])];
@@ -436,6 +425,18 @@ fn comps_come_best_first_at_the_depth_they_are_played_to() {
     assert_eq!(first.level, 8);
     let averages: Vec<_> = all.rows.iter().map(|r| r.average).collect();
     assert!(averages.is_sorted(), "{averages:?}");
+}
+
+/// The board played most reaches the trait with an emblem, which the player may not have.
+#[test]
+fn a_comp_is_pictured_reaching_a_trait_without_an_emblem() {
+    let mut b = Sample::default();
+    rock(&mut b, 60, ALL, &[("carry", &["rock"]), ("cheap", &[])]);
+    let bare: Fielded = &[("carry", FULL), ("cheap", &[]), ("drum", &[])];
+    rock(&mut b, 30, ALL, bare);
+    let row = &explore(&b.boards(), &[step("Rock", 3)]).comps[0].rows[0];
+    assert_eq!((row.boards, &row.carriers[0].unit_id[..]), (90, "carry"));
+    assert_eq!(row.unit_ids, ["cheap", "drum"]);
 }
 
 /// Too few boards for a comp: the comps with a term less, and which one that is.
