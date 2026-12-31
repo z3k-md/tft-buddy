@@ -53,19 +53,6 @@
     const target = { kind: 'unit', id: props.unit.id, build: true } as const;
     if (!rosterDrag.state.value) tips.enter(target, tile, false, tile.closest('.roster'));
   }
-
-  /** A 7-cost's rim turns only while its tile is near the view: a skipped tile isn't drawn, but its
-   * running animation would still wake the page every frame. */
-  function onDrawn(e: ContentVisibilityAutoStateChangeEvent) {
-    const tile = e.currentTarget as Element;
-    tile.toggleAttribute('data-drawn', !e.skipped);
-    // A skipped tile isn't restyled either, so its rim is stopped by hand.
-    for (const a of tile.getAnimations({ subtree: true })) {
-      if (!(a instanceof CSSAnimation)) continue;
-      if (e.skipped) a.pause();
-      else a.play();
-    }
-  }
 </script>
 
 <template>
@@ -80,7 +67,6 @@
     @contextmenu.prevent="emit('remove')"
     @pointerenter="tip"
     @pointerleave="tips.leave()"
-    @contentvisibilityautostatechange="unit.cost === 7 && onDrawn($event)"
   >
     <span class="face">
       <span class="face-art"><Art :src="icons.unit(unit.id, unit.icon)" :label="unit.name" /></span>
@@ -118,9 +104,9 @@
     border: 0;
     background: transparent;
     cursor: pointer;
-    /* Only the tiles near the view are drawn (onDrawn stops the rest's rims): the whole roster in
-       the page made every frame of a drag dearer. The size stands in for a tile not drawn yet;
-       the margin leaves room for the outline and the hover lift. */
+    /* Only the tiles near the view are drawn: the whole roster in the page made every frame of a
+       drag dearer. The size stands in for a tile not drawn yet; the margin leaves room for the
+       outline and the hover lift. */
     content-visibility: auto;
     contain-intrinsic-size: auto 94px auto 123px;
     overflow-clip-margin: 4px;
@@ -205,10 +191,6 @@
     mask:
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
-  }
-
-  .tile.prismatic[data-drawn] .face::after {
-    animation: var(--prism-motion);
   }
 
   .tile.prismatic:hover .face::after {

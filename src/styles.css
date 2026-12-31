@@ -65,10 +65,10 @@
   --cost-4: #c46cf0;
   --cost-5: #f5b93a;
   /* 7-costs are prismatic, as in the game: --cost-7 where one flat colour will do, and the
-     rainbow rim (background: var(--prismatic); animation: var(--prism-motion)) on cards and hexes. */
+     rainbow rim on cards and hexes. */
   --cost-7: #8f7cff;
   --prismatic: conic-gradient(
-    from var(--prism-angle),
+    from -30deg,
     #fff1cf,
     #ff9bd6 60deg,
     #a97cff 120deg,
@@ -175,36 +175,6 @@ h2 {
   border-radius: 999px;
 }
 
-/* The prismatic rim of a 7-cost champion: its colours turn slowly round the frame. */
-@property --prism-angle {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: -30deg;
-}
-
-@keyframes prism-turn {
-  to {
-    --prism-angle: 330deg;
-  }
-}
-
-:root {
-  --prism-motion: prism-turn 7s linear infinite;
-}
-
-/* The panel's window is hidden (PanelView.vue): the rims stop, or they'd go on costing a steady share
-   of a core over the game. Not paused: a roster tile's, once played by hand (UnitTile.vue), no longer
-   listens to that. */
-:root[data-closed] {
-  --prism-motion: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --prism-motion: none;
-  }
-}
-
 /* A champion's hex portrait: a frame in its cost colour (--c; prismatic for 7-costs) and the
    art inset in it. Each user clips both to its hex. */
 .hex-frame {
@@ -214,7 +184,6 @@ h2 {
 
 .prismatic .hex-frame {
   background: var(--prismatic);
-  animation: var(--prism-motion);
 }
 
 .hex-face {
