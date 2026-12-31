@@ -24,7 +24,7 @@ fn refreshes_with_the_cached_etag_and_keeps_its_copy_when_the_server_is_down() {
     ]);
     let client = fake.client();
 
-    let (first, new) = cache.refresh(&client, None).unwrap();
+    let (first, new) = cache.refresh(&client).unwrap();
     assert!(new);
     assert_eq!(first.etag.as_deref(), Some(ETAG));
     assert_eq!(first.pack, setpack());
@@ -41,7 +41,8 @@ fn refreshes_with_the_cached_etag_and_keeps_its_copy_when_the_server_is_down() {
         fetched_ms: 1,
         ..first.clone()
     };
-    let (second, new) = cache.refresh(&client, Some(old)).unwrap();
+    cache.store(&old).unwrap();
+    let (second, new) = cache.refresh(&client).unwrap();
     assert!(!new);
     assert_eq!(fake.next().header("if-none-match"), Some(ETAG));
     assert_eq!(second.pack, first.pack);
@@ -49,19 +50,32 @@ fn refreshes_with_the_cached_etag_and_keeps_its_copy_when_the_server_is_down() {
     assert_eq!(cache.load().as_ref(), Some(&second));
 
     let down = Client::new(&closed_port_url()).unwrap();
-    let e = cache.refresh(&down, cache.load()).unwrap_err();
+    let e = cache.refresh(&down).unwrap_err();
     assert!(e.is_unreachable(), "{e:?}");
     assert_eq!(cache.load(), Some(second));
 }
 
 #[test]
-fn a_stats_pack_is_kept_with_its_server() {
+fn a_stats_pack_is_good_only_for_the_server_and_route_it_came_from() {
     let cache = Cache::<StatsPack>::new(&temp_dir("server"));
-    let fake = Fake::start(vec![json_reply("200 OK", &fixture("stats.json"))]);
-    let (got, _) = cache.refresh(&fake.client(), None).unwrap();
-    assert_eq!(fake.next().target, "/api/pack");
-    assert_eq!(got.server, Some(fake.url));
-    assert_eq!(cache.load(), Some(got));
+    let pack = || {
+        let etag = [("etag", ETAG)];
+        http("200 OK", "application/json", &fixture("stats.json"), &etag)
+    };
+    let ours = Fake::start(vec![pack()]);
+    let (got, _) = cache.refresh(&ours.client()).unwrap();
+    assert_eq!(ours.next().target, "/api/pack");
+    assert_eq!(got.server.as_ref(), Some(&ours.url));
+    let kept = cache.load_from(&ours.client(), "/api/pack");
+    assert_eq!(kept.as_ref(), Some(&got));
+
+    let masters = "/api/packs/master-na-euw-kr";
+    assert_eq!(cache.load_from(&ours.client(), masters), None);
+    let other = Fake::start(vec![pack()]);
+    assert_eq!(cache.load_from(&other.client(), "/api/pack"), None);
+    // Its ETag would say another server's pack is the one kept.
+    cache.refresh(&other.client()).unwrap();
+    assert_eq!(other.next().header("if-none-match"), None);
 }
 
 #[test]
@@ -85,37 +99,40 @@ fn part_of_the_sample_is_kept_with_where_it_came_from() {
         "200 OK",
         &serde_json::to_string(&pack).unwrap(),
     )]);
-    let (got, _) = cache.refresh_at(&route, &fake.client(), None).unwrap();
+    let (got, _) = cache.refresh_at(&fake.client(), &route).unwrap();
     assert_eq!(fake.next().target, "/api/packs/lobby-master-na-kr");
     assert_eq!(got.route.as_ref(), Some(&route));
     assert_eq!(got.pack, pack);
-    assert_eq!(cache.load(), Some(got));
+    assert_eq!(cache.load_from(&fake.client(), &route), Some(got));
 }
 
 #[test]
 fn a_pack_an_older_build_kept_is_fetched_again_though_the_servers_is_unchanged() {
     let cache = Cache::<StatsPack>::new(&temp_dir("older-build"));
-    let kept = |finishes| Cached {
-        server: None,
-        route: None,
-        etag: Some(ETAG.into()),
-        fetched_ms: 1,
-        pack: StatsPack {
-            collab: Some(vec![]),
-            finishes,
-            ..serde_json::from_str(&fixture("stats.json")).unwrap()
-        },
-    };
     let fake = Fake::start(vec![
         json_reply("200 OK", &fixture("stats.json")),
         http("304 Not Modified", "", "", &[("etag", ETAG)]),
     ]);
+    let keep = |finishes| {
+        let kept = Cached {
+            server: Some(fake.url.clone()),
+            route: None,
+            etag: Some(ETAG.into()),
+            fetched_ms: 1,
+            pack: StatsPack {
+                collab: Some(vec![]),
+                finishes,
+                ..serde_json::from_str(&fixture("stats.json")).unwrap()
+            },
+        };
+        cache.store(&kept).unwrap();
+    };
     // That build didn't know of finishes, so its copy is without them.
-    cache.refresh(&fake.client(), Some(kept(None))).unwrap();
+    keep(None);
+    cache.refresh(&fake.client()).unwrap();
     assert_eq!(fake.next().header("if-none-match"), None);
-    let (_, new) = cache
-        .refresh(&fake.client(), Some(kept(Some(vec![]))))
-        .unwrap();
+    keep(Some(vec![]));
+    let (_, new) = cache.refresh(&fake.client()).unwrap();
     assert_eq!(fake.next().header("if-none-match"), Some(ETAG));
     assert!(!new);
 }
@@ -138,7 +155,7 @@ fn an_unusable_payload_is_refused_from_the_server_and_from_disk() {
         "200 OK",
         &serde_json::to_string(&bad).unwrap(),
     )]);
-    let e = cache.refresh(&fake.client(), None).unwrap_err();
+    let e = cache.refresh(&fake.client()).unwrap_err();
     assert!(
         matches!(&e, LinkError::Decode(m) if m.starts_with("GET /api/pack: ") && m.contains("past the item list")),
         "{e:?}"
@@ -154,8 +171,8 @@ fn a_set_pack_without_champions_doesnt_displace_the_one_kept() {
         json_reply("200 OK", &fixture("setpack.json")),
         json_reply("200 OK", &serde_json::to_string(&empty).unwrap()),
     ]);
-    let (kept, _) = cache.refresh(&fake.client(), None).unwrap();
-    let e = cache.refresh(&fake.client(), cache.load()).unwrap_err();
+    let (kept, _) = cache.refresh(&fake.client()).unwrap();
+    let e = cache.refresh(&fake.client()).unwrap_err();
     assert!(
         matches!(&e, LinkError::Decode(m) if m.contains("no champions")),
         "{e:?}"
@@ -167,7 +184,7 @@ fn a_set_pack_without_champions_doesnt_displace_the_one_kept() {
 fn a_304_with_nothing_cached_is_an_error() {
     let cache = Cache::<SetPack>::new(&temp_dir("304"));
     let fake = Fake::start(vec![http("304 Not Modified", "", "", &[])]);
-    let e = cache.refresh(&fake.client(), None).unwrap_err();
+    let e = cache.refresh(&fake.client()).unwrap_err();
     assert_eq!(
         e.to_string(),
         "the server sent something unexpected: GET /api/setpack answered 304 to a request without an ETag"
@@ -182,7 +199,7 @@ fn a_payload_that_cant_be_written_is_still_returned() {
     std::fs::write(&folder, b"in the way").unwrap();
     let cache = Cache::<SetPack>::new(&folder);
     let fake = Fake::start(vec![json_reply("200 OK", &fixture("setpack.json"))]);
-    let (got, new) = cache.refresh(&fake.client(), None).unwrap();
+    let (got, new) = cache.refresh(&fake.client()).unwrap();
     assert!(new);
     assert_eq!(got.pack, setpack());
     assert_eq!(cache.load(), None);

@@ -134,9 +134,7 @@ struct Inner {
     sample: Sample,
     /// Bumped on each change of either, so an answer from the last one is dropped.
     generation: u64,
-    /// The last pack this server sent, whatever its set: its ETag makes the next ask a 304.
-    last: Option<Arc<Cached<StatsPack>>>,
-    /// The pack shown: `last` when it is for the catalog's set.
+    /// The pack shown: the last this server sent, when it is for the catalog's set.
     current: Option<Arc<Cached<StatsPack>>>,
     /// [`Builds::preferred`] of `current`.
     preferred: BTreeMap<String, Vec<String>>,
@@ -208,7 +206,6 @@ impl Stats {
                 client: None,
                 sample: Sample::default(),
                 generation: 0,
-                last: None,
                 current: None,
                 preferred: BTreeMap::new(),
                 held_by: Holders::new(),
@@ -245,20 +242,17 @@ impl Stats {
                 }
             },
         };
-        // Only this server's own pack of this sample, read before the lock (a disk read, no network).
-        let last = client.as_ref().and_then(|c| {
-            self.cache
-                .load()
-                .filter(|cached| cached.is_from(c.base_url(), &settings.sample))
-                .map(Arc::new)
-        });
+        // Read before the lock (a disk read, no network).
+        let kept = client
+            .as_ref()
+            .and_then(|c| self.cache.load_from(c, &StatsPack::route(&settings.sample)))
+            .filter(|kept| self.fits(kept));
         {
             let mut inner = lock(&self.inner);
             inner.generation += 1;
             inner.client = client;
             inner.sample = settings.sample.clone();
-            inner.show(last.clone().filter(|c| self.fits(c)));
-            inner.last = last;
+            inner.show(kept.map(Arc::new));
             inner.boards = None;
             inner.boards_error = None;
             inner.status = status;
@@ -336,16 +330,14 @@ impl Stats {
     }
 
     fn refresh_pack(&self) {
-        let (client, generation, last, sample) = {
+        let (client, generation, sample) = {
             let inner = lock(&self.inner);
             let Some(client) = inner.client.clone() else {
                 return;
             };
-            let last = inner.last.as_deref().cloned();
-            (client, inner.generation, last, inner.sample.clone())
+            (client, inner.generation, inner.sample.clone())
         };
-        let route = StatsPack::route(&sample);
-        let result = self.cache.refresh_at(&route, &client, last);
+        let result = self.cache.refresh_at(&client, &StatsPack::route(&sample));
         {
             let mut inner = lock(&self.inner);
             // The server changed while this one was asked: its answer no longer counts.
@@ -354,7 +346,6 @@ impl Stats {
             }
             match result {
                 Ok((cached, new)) => {
-                    let cached = Arc::new(cached);
                     if !self.fits(&cached) {
                         log::info!(
                             "stats pack: for set {}, not the catalog's {}; not shown",
@@ -375,10 +366,9 @@ impl Stats {
                                 cached.pack.builds.len()
                             );
                         }
-                        inner.show(Some(cached.clone()));
+                        inner.show(Some(Arc::new(cached)));
                         inner.status = StatsStatus::Ready;
                     }
-                    inner.last = Some(cached);
                 }
                 Err(e) => {
                     if e.is_unreachable() {

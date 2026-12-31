@@ -13,7 +13,7 @@ use common::*;
 fn ask(client: &Client) -> LinkError {
     // A failure writes nothing, so the folder is never made.
     let cache = Cache::<SetPack>::new(Path::new("no-folder"));
-    cache.refresh(client, None).unwrap_err()
+    cache.refresh(client).unwrap_err()
 }
 
 #[test]

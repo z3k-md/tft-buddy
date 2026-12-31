@@ -59,7 +59,7 @@ impl SetPacks {
     /// Asks the server for a newer pack than the cached one and puts it to use when it is
     /// [`newer`] than the pack in use. Blocks on the network.
     pub fn refresh(&self, client: &Client) -> Result<(), LinkError> {
-        let (cached, updated) = self.cache.refresh(client, self.cache.load())?;
+        let (cached, updated) = self.cache.refresh(client)?;
         let current = self.pack();
         if newer(&cached.pack, &current) {
             log::info!(

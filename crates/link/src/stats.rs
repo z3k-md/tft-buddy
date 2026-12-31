@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::cache::{Cached, Payload};
+use crate::cache::Payload;
 use crate::collab::{StatsCollab, StatsFinish};
 use crate::sample::{Rank, RankedBy, Sample};
 
@@ -173,14 +173,6 @@ impl ExplorerFiles {
     }
 }
 
-impl Cached<StatsPack> {
-    /// Whether it came from where `server` has the pack of `sample`.
-    pub fn is_from(&self, server: &str, sample: &Sample) -> bool {
-        self.server.as_deref() == Some(server)
-            && self.route.as_deref().unwrap_or(StatsPack::ROUTE) == StatsPack::route(sample)
-    }
-}
-
 impl StatsPack {
     /// Where the server has the pack of `sample`.
     pub fn route(sample: &Sample) -> String {
@@ -196,8 +188,7 @@ impl Payload for StatsPack {
     const ROUTE: &str = "/api/pack";
     const SCHEMA: u32 = 1;
     const FILE: &str = "stats.json";
-    /// A pack is only ever shown for its own server.
-    const NOTES_SERVER: bool = true;
+    const PER_SERVER: bool = true;
 
     fn schema(&self) -> u32 {
         self.schema

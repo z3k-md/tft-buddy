@@ -8,7 +8,8 @@ impl Payload for SetPack {
     const ROUTE: &str = "/api/setpack";
     const SCHEMA: u32 = SetPack::SCHEMA;
     const FILE: &str = "setpack.json";
-    const NOTES_SERVER: bool = false;
+    /// The newest is the one to have, whoever sent it.
+    const PER_SERVER: bool = false;
 
     fn schema(&self) -> u32 {
         self.schema

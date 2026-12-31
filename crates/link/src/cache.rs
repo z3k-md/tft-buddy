@@ -17,8 +17,8 @@ pub trait Payload: Serialize + DeserializeOwned {
     const SCHEMA: u32;
     /// The cache file's name.
     const FILE: &str;
-    /// Whether the cache file says which server it came from.
-    const NOTES_SERVER: bool;
+    /// Whether a copy is good only for the server it came from, which its file then names.
+    const PER_SERVER: bool;
 
     fn schema(&self) -> u32;
 
@@ -37,7 +37,7 @@ pub trait Payload: Serialize + DeserializeOwned {
 /// What a cache file holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Cached<P> {
-    /// `Client::base_url` of the server it came from, for a payload that notes it.
+    /// `Client::base_url` of the server it came from, for a payload that is [`Payload::PER_SERVER`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub server: Option<String>,
     /// Where on it, when not at [`Payload::ROUTE`].
@@ -48,6 +48,13 @@ pub struct Cached<P> {
     /// When it was last confirmed current (fetched, or answered 304), Unix ms.
     pub fetched_ms: u64,
     pub pack: P,
+}
+
+impl<P: Payload> Cached<P> {
+    fn is_from(&self, client: &Client, route: &str) -> bool {
+        (!P::PER_SERVER || self.server.as_deref() == Some(client.base_url()))
+            && self.route.as_deref().unwrap_or(P::ROUTE) == route
+    }
 }
 
 pub struct Cache<P> {
@@ -64,7 +71,7 @@ impl<P: Payload> Cache<P> {
         }
     }
 
-    /// `None` when there is no copy, or none this app can use.
+    /// The copy kept, wherever it came from; `None` when there is none this app can use.
     pub fn load(&self) -> Option<Cached<P>> {
         let cached: Cached<P> = read_json(&self.path, "cache")?;
         let (found, ours) = (cached.pack.schema(), P::SCHEMA);
@@ -80,37 +87,34 @@ impl<P: Payload> Cache<P> {
         Some(cached)
     }
 
+    /// The copy of what `client`'s server has at `route`.
+    pub fn load_from(&self, client: &Client, route: &str) -> Option<Cached<P>> {
+        self.load().filter(|kept| kept.is_from(client, route))
+    }
+
     pub fn store(&self, cached: &Cached<P>) -> io::Result<()> {
         write_json(&self.path, cached)
     }
 
     /// [`Cache::refresh_at`] the payload's own route.
-    pub fn refresh(
-        &self,
-        client: &Client,
-        cached: Option<Cached<P>>,
-    ) -> Result<(Cached<P>, bool), LinkError> {
-        self.refresh_at(P::ROUTE, client, cached)
+    pub fn refresh(&self, client: &Client) -> Result<(Cached<P>, bool), LinkError> {
+        self.refresh_at(client, P::ROUTE)
     }
 
-    /// Asks the server at `route` for a newer payload than `cached`, which came from there, and
-    /// stores what is now current. Returns it, with whether it is new, even when it couldn't be
-    /// written: the app is better off with it in memory than without.
-    pub fn refresh_at(
-        &self,
-        route: &str,
-        client: &Client,
-        cached: Option<Cached<P>>,
-    ) -> Result<(Cached<P>, bool), LinkError> {
-        let known = cached.as_ref().filter(|c| c.pack.complete());
+    /// Asks the server at `route` for a newer payload than the copy from there, and stores what is
+    /// now current. Returns it, with whether it is new, even when it couldn't be written: the app is
+    /// better off with it in memory than without.
+    pub fn refresh_at(&self, client: &Client, route: &str) -> Result<(Cached<P>, bool), LinkError> {
+        let kept = self.load_from(client, route);
+        let known = kept.as_ref().filter(|c| c.pack.complete());
         let etag = known.and_then(|c| c.etag.as_deref());
-        let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA)?, cached) {
+        let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA)?, kept) {
             (Fetched::New { value: pack, etag }, _) => {
                 if let Some(problem) = pack.problem() {
                     return Err(LinkError::Decode(format!("GET {route}: {problem}")));
                 }
                 let current = Cached {
-                    server: P::NOTES_SERVER.then(|| client.base_url().to_owned()),
+                    server: P::PER_SERVER.then(|| client.base_url().to_owned()),
                     route: (route != P::ROUTE).then(|| route.to_owned()),
                     etag,
                     fetched_ms: now_ms(),
@@ -118,15 +122,9 @@ impl<P: Payload> Cache<P> {
                 };
                 (current, true)
             }
-            (Fetched::NotModified, Some(cached)) => {
-                let fetched_ms = now_ms();
-                (
-                    Cached {
-                        fetched_ms,
-                        ..cached
-                    },
-                    false,
-                )
+            (Fetched::NotModified, Some(mut kept)) => {
+                kept.fetched_ms = now_ms();
+                (kept, false)
             }
             // The server ignored that it was sent no ETag.
             (Fetched::NotModified, None) => {
