@@ -49,7 +49,7 @@ use crate::band::{Band, level_at, luma};
 use crate::enlarge::level;
 use crate::hud::HudLock;
 pub use crate::hud::hud_offset;
-use crate::layout::{self, Px, Region, SHOP_SLOTS, Screen};
+use crate::layout::{self, Px, Area, SHOP_SLOTS, Screen};
 use crate::ocr::{OcrLine, TextReader, lines_in, text_in};
 use crate::{Bbox, VisionError};
 
@@ -68,7 +68,7 @@ type Ink = [u8; INK_W * INK_H];
 
 /// The part of a card the letters are looked for in: the name strip without its frame, where
 /// the glow runs, and the cost.
-const INK_PART: Region = Region::new(
+const INK_PART: Area = Area::new(
     layout::CARD_NAME.x + 4.0,
     layout::CARD_NAME.y + 6.0,
     layout::CARD_NAME.w * 0.75,
@@ -193,7 +193,7 @@ struct Looks {
 
 impl Looks {
     fn of(img: Band<'_>, screen: &Screen, with_traits: bool) -> Self {
-        let part = |i, part| layout::card_part(layout::shop_card(i), part);
+        let part = |i, part| layout::card_part(i, part);
         let sigs = |of| std::array::from_fn(|i| signature(img, screen, part(i, of)));
         Self {
             inks: std::array::from_fn(|i| ink(img, screen, part(i, INK_PART))),
@@ -498,10 +498,9 @@ impl ShopReader {
         let _span = buddy_perf::span("shop.names");
         let lines = self.ocr_row(img, screen, row_of(layout::CARD_NAME))?;
         for (i, slot) in self.cached.names.iter_mut().enumerate() {
-            let card = layout::shop_card(i);
             let name = text_in(
                 &lines,
-                &screen.bbox(layout::card_part(card, layout::CARD_NAME)),
+                &screen.bbox(layout::card_part(i, layout::CARD_NAME)),
             );
             let name = clean_name(&name);
             // A miss says nothing about letters that haven't moved.
@@ -523,10 +522,9 @@ impl ShopReader {
         let _span = buddy_perf::span("shop.traits");
         let lines = self.ocr_row(img, screen, row_of(layout::CARD_TRAITS))?;
         for (i, t) in self.cached.traits.iter_mut().enumerate() {
-            let card = layout::shop_card(i);
             t.lines = lines_in(
                 &lines,
-                &screen.bbox(layout::card_part(card, layout::CARD_TRAITS)),
+                &screen.bbox(layout::card_part(i, layout::CARD_TRAITS)),
             );
             t.reads = reads_after(t.reads, t.is_of(&looks.inks[i]));
             t.from = Some((looks.inks[i], looks.traits[i]));
@@ -548,7 +546,7 @@ impl ShopReader {
         let strips: Vec<Option<RgbaImage>> = cards
             .iter()
             .map(|&i| {
-                let r = layout::card_part(layout::shop_card(i), CHECK_PART);
+                let r = layout::card_part(i, CHECK_PART);
                 img.crop_to_read(screen.pixels(r))
                     .map(|c| isolate(&c, scale))
             })
@@ -580,7 +578,7 @@ impl ShopReader {
         &self,
         img: Band<'_>,
         screen: &Screen,
-        row: Region,
+        row: Area,
     ) -> Result<Vec<OcrLine>, VisionError> {
         let r = screen.pixels(row);
         let Some(crop) = img.crop_to_read(r) else {
@@ -633,7 +631,7 @@ fn norm_rect(b: Bbox, width: u32, height: u32) -> [f32; 4] {
 
 /// The part of a card the isolated name read looks at: the name strip without the cost digit
 /// at its right end.
-const CHECK_PART: Region = Region::new(
+const CHECK_PART: Area = Area::new(
     layout::CARD_NAME.x,
     layout::CARD_NAME.y,
     layout::CARD_NAME.w * 0.75,
@@ -700,7 +698,7 @@ fn isolate(crop: &RgbaImage, scale: f32) -> RgbaImage {
 }
 
 /// A card is in this name strip's slot: see [`EMPTY_MAX_MEDIAN`].
-fn occupied(img: Band<'_>, screen: &Screen, strip: Region) -> bool {
+fn occupied(img: Band<'_>, screen: &Screen, strip: Area) -> bool {
     let Px { x, y, w, h } = screen.pixels(strip);
     let mut hist = [0u32; 256];
     let mut n = 0u32;
@@ -719,8 +717,8 @@ fn occupied(img: Band<'_>, screen: &Screen, strip: Region) -> bool {
 
 /// The strip across all five cards, and the gaps between them, that holds that part of each: the
 /// names' takes in the cost digits, which aren't read.
-fn row_of(part: Region) -> Region {
-    Region::new(
+fn row_of(part: Area) -> Area {
+    Area::new(
         layout::SHOP_CARD.x,
         layout::SHOP_CARD.y + part.y,
         layout::SHOP_CARD_PITCH * SHOP_SLOTS as f32,
@@ -741,7 +739,7 @@ pub fn rows(width: u32, height: u32) -> Range<u32> {
 const ROWS_MARGIN: u32 = 4;
 
 /// The region's mean luminance on a [`SIG_W`]×[`SIG_H`] grid.
-fn signature(img: Band<'_>, screen: &Screen, region: Region) -> Sig {
+fn signature(img: Band<'_>, screen: &Screen, region: Area) -> Sig {
     let Px { x, y, w, h } = screen.pixels(region);
     let mut sig = [0u8; (SIG_W * SIG_H) as usize];
     if w < SIG_W || h < SIG_H {
@@ -778,7 +776,7 @@ fn differs(a: &Sig, b: &Sig) -> bool {
 
 /// Where the letters are in `region`: its pixels nearer the brightest few than the plate, whose
 /// shade is the median. None without letters (an empty slot).
-fn ink(img: Band<'_>, screen: &Screen, region: Region) -> Ink {
+fn ink(img: Band<'_>, screen: &Screen, region: Area) -> Ink {
     let Px { x, y, w, h } = screen.pixels(region);
     let mut out = [0u8; INK_W * INK_H];
     let mut hist = [0u32; 256];
@@ -962,23 +960,23 @@ mod tests {
     /// the shop's dark gaps, the cards' name strips, and the Buy XP and Reroll buttons.
     fn frame_on(screen: Screen, shop: bool, name_shade: [u8; SHOP_SLOTS]) -> RgbaImage {
         let mut img = RgbaImage::from_pixel(screen.width, screen.height, Rgba([140, 90, 200, 255]));
-        let mut fill = |r: Region, colour: Rgba<u8>| paint(&mut img, screen, r, colour);
+        let mut fill = |r: Area, colour: Rgba<u8>| paint(&mut img, screen, r, colour);
         if shop {
             let first = layout::shop_card(0);
             let [left, right] = HUD_BUTTON_EDGES;
             fill(
-                Region::new(first.x + left, first.y, right - left, first.h),
+                Area::new(first.x + left, first.y, right - left, first.h),
                 Rgba([210, 180, 60, 255]),
             );
             // The Reroll button's label: dark text on the button.
             let label = reroll_text();
             fill(
-                Region::new(label.x + 10.0, label.y + 10.0, label.w / 2.0, label.h / 2.0),
+                Area::new(label.x + 10.0, label.y + 10.0, label.w / 2.0, label.h / 2.0),
                 Rgba([30, 20, 10, 255]),
             );
             for (i, shade) in name_shade.iter().enumerate() {
                 let card = layout::shop_card(i);
-                let gap = Region::new(
+                let gap = Area::new(
                     card.x + card.w,
                     card.y,
                     layout::SHOP_CARD_PITCH - card.w,
@@ -986,7 +984,7 @@ mod tests {
                 );
                 fill(gap, Rgba([18, 30, 34, 255]));
                 fill(
-                    layout::card_part(card, layout::CARD_NAME),
+                    layout::card_part(i, layout::CARD_NAME),
                     Rgba([*shade; 4]),
                 );
                 // The name: a light bar whose place goes with the shade. An empty slot has none.
@@ -999,9 +997,9 @@ mod tests {
     }
 
     /// The bar standing for card `i`'s name at that shade.
-    fn name_bar(i: usize, shade: u8) -> Region {
-        let strip = layout::card_part(layout::shop_card(i), layout::CARD_NAME);
-        Region::new(
+    fn name_bar(i: usize, shade: u8) -> Area {
+        let strip = layout::card_part(i, layout::CARD_NAME);
+        Area::new(
             strip.x + 10.0 + f32::from(shade) / 2.0,
             strip.y + 12.0,
             30.0,
@@ -1010,7 +1008,7 @@ mod tests {
     }
 
     /// Paints `r` of `img` one colour, as `screen` places it.
-    fn paint(img: &mut RgbaImage, screen: Screen, r: Region, colour: Rgba<u8>) {
+    fn paint(img: &mut RgbaImage, screen: Screen, r: Area, colour: Rgba<u8>) {
         let Px { x, y, w, h } = screen.pixels(r);
         for yy in y..y + h {
             for xx in x..x + w {
@@ -1033,7 +1031,7 @@ mod tests {
         let screen = Screen::new(3440, 1440);
         let mut img = frame(false, [50; 5]);
         let first = layout::shop_card(0);
-        let bar = Region::new(
+        let bar = Area::new(
             first.x + HUD_BUTTON_EDGES[0] - 10.0,
             first.y - 10.0,
             layout::SHOP_CARD_PITCH * SHOP_SLOTS as f32 - HUD_BUTTON_EDGES[0] + 20.0,
@@ -1049,12 +1047,12 @@ mod tests {
         let screen = Screen::new(3440, 1440);
         let mut img = frame(true, [50; 5]);
         let card = layout::shop_card(0);
-        let unit = Region::new(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
+        let unit = Area::new(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
         paint(&mut img, screen, unit, Rgba([230, 120, 200, 255]));
         assert!(Rig::new(NAMES).read(&img).visible);
         // Two covered gaps are something else on screen.
         let card = layout::shop_card(2);
-        let unit = Region::new(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
+        let unit = Area::new(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
         paint(&mut img, screen, unit, Rgba([230, 120, 200, 255]));
         assert!(!Rig::new(NAMES).read(&img).visible);
     }
@@ -1155,9 +1153,9 @@ mod tests {
         // The plate brighter, a glow along its frame, the letters where they were.
         let lit = |shade: u8, glow: f32| {
             let mut img = shop.clone();
-            let strip = layout::card_part(layout::shop_card(2), layout::CARD_NAME);
+            let strip = layout::card_part(2, layout::CARD_NAME);
             paint(&mut img, screen, strip, Rgba([shade, shade, shade, 255]));
-            let edge = Region::new(strip.x + glow, strip.y + strip.h - 5.0, 80.0, 5.0);
+            let edge = Area::new(strip.x + glow, strip.y + strip.h - 5.0, 80.0, 5.0);
             paint(&mut img, screen, edge, Rgba([180, 230, 255, 255]));
             paint(&mut img, screen, name_bar(2, 50), Rgba([255; 4]));
             img
@@ -1335,7 +1333,7 @@ mod tests {
         let screen = Screen::new(3440, 1440);
         let shop = frame(true, [50; 5]);
         let mut covered = shop.clone();
-        let lines = layout::card_part(layout::shop_card(1), layout::CARD_TRAITS);
+        let lines = layout::card_part(1, layout::CARD_TRAITS);
         paint(&mut covered, screen, lines, Rgba([240, 240, 240, 255]));
         let mut rig = Rig::new(NAMES);
         for _ in 0..3 {
@@ -1457,13 +1455,13 @@ mod tests {
         // As a tooltip once did: its own shade in three gaps, and dark columns that pass for
         // gaps 16 px over.
         let mut covered = shop.clone();
-        let mut fill = |r: Region, shade: u8| {
+        let mut fill = |r: Area, shade: u8| {
             paint(&mut covered, base, r, Rgba([shade, shade, shade, 255]));
         };
         for i in 0..3 {
             let card = layout::shop_card(i);
             let width = layout::SHOP_CARD_PITCH - card.w;
-            let gap = Region::new(card.x + card.w, card.y, width, card.h);
+            let gap = Area::new(card.x + card.w, card.y, width, card.h);
             fill(gap, 60);
             fill(gap.offset(16.0, 0.0), 20);
         }

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use crate::band::{Band, level_at};
 use crate::enlarge::level;
 use crate::frame::Frame;
-use crate::layout::{self, Px, Region, SHOP_SLOTS, Screen};
+use crate::layout::{self, Px, Area, SHOP_SLOTS, Screen};
 use crate::{Bbox, wide};
 
 /// Where the bottom HUD sits in a whole frame: reference units right of the window's centre, or
@@ -278,9 +278,9 @@ fn shop_at(img: Band<'_>, screen: &Screen, dx: f32) -> bool {
 }
 
 /// The Reroll button's label and cost, the lower of the two buttons left of the cards.
-pub fn reroll_text() -> Region {
+pub fn reroll_text() -> Area {
     let card = layout::shop_card(0);
-    Region::new(
+    Area::new(
         card.x + HUD_BUTTON_EDGES[0] + 8.0,
         card.y + 110.0,
         150.0,
@@ -298,10 +298,10 @@ const GAP_MIN_FLAT: f32 = 0.6;
 
 /// The dark column between card `i` and card `i + 1`, in reference units: the middle of the gap,
 /// a few units wide, away from the cards' rounded corners.
-fn gap(i: usize) -> Region {
+fn gap(i: usize) -> Area {
     let card = layout::shop_card(i);
     let gap_w = layout::SHOP_CARD_PITCH - card.w;
-    Region::new(
+    Area::new(
         card.x + card.w + gap_w / 2.0 - 2.0,
         card.y + 24.0,
         4.0,

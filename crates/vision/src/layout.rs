@@ -1,20 +1,9 @@
-//! Where things are on screen, and the rectangles and screen geometry the game-state reader
-//! shares with the shop reader.
+//! Where things are on screen, for the shop reader and the game-state reader.
 //!
-//! The game's UI scales with the window height, so regions are written in a 1440-pixel-tall
-//! reference frame, with x measured from the centre of the window: on a 3440×1440 window an x of
-//! -550 means 1720 − 550 = 1170 pixels.
-//!
-//! The bottom HUD (the shop) is centred, but the game doesn't always draw it at the same spot: it
-//! has been seen ~90 px left of centre on the same window size. Every region is moved by the
-//! offset it was found at ([`Screen::hud_dx`]). The shop reader locks that offset
-//! (`hud::HudLock`) and then only checks that the shop is still there; the game-state reader
-//! looks for it in each frame (`shop::hud_offset`).
-//!
-//! A rectangle in reference units becomes a [`Bbox`] in frame pixels, then a whole-pixel [`Px`]
-//! clipped to the frame by one of two conventions, which callers pick explicitly because their
-//! crops were measured with it: [`Bbox::floored`] (the shop reader's) and [`Bbox::rounded`] (the
-//! game-state reader's).
+//! The game's UI scales with the window's height, so places are written in **reference units**: the
+//! pixels of a 1440-pixel-tall window, with x from the centre of the bottom HUD. The game doesn't
+//! always draw the HUD at the window's centre (it has been seen ~90 px left of it on the same window
+//! size), so how far off it is has to be found on screen first ([`Screen::hud_dx`]).
 
 /// A rectangle in frame pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -31,9 +20,9 @@ impl Bbox {
         x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
     }
 
-    /// Whole pixels clipped to a `width`×`height` frame, each edge clamped to the frame and then
-    /// rounded down.
-    pub fn floored(self, width: u32, height: u32) -> Px {
+    /// Whole pixels clipped to a `width`×`height` frame, each edge rounded down: what the shop
+    /// reader's areas were measured with.
+    pub(crate) fn floored(self, width: u32, height: u32) -> Px {
         let x0 = self.x.max(0.0).min(width as f32) as u32;
         let y0 = self.y.max(0.0).min(height as f32) as u32;
         let x1 = (self.x + self.w).max(0.0).min(width as f32) as u32;
@@ -41,8 +30,8 @@ impl Bbox {
         Px::span(x0, y0, x1, y1)
     }
 
-    /// Whole pixels clipped to a `width`×`height` frame, each edge rounded to the nearest pixel
-    /// and then clamped to the frame.
+    /// Whole pixels clipped to a `width`×`height` frame, each edge rounded to the nearest: what the
+    /// game-state reader's spots were measured with.
     pub fn rounded(self, width: u32, height: u32) -> Px {
         let clamp = |v: f32, max: u32| v.round().clamp(0.0, max as f32) as u32;
         let (x0, y0) = (clamp(self.x, width), clamp(self.y, height));
@@ -95,19 +84,19 @@ pub const REF_HEIGHT: f32 = 1440.0;
 
 /// A rectangle in reference units, x from the bottom HUD's centre.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Region {
+pub(crate) struct Area {
     pub x: f32,
     pub y: f32,
     pub w: f32,
     pub h: f32,
 }
 
-impl Region {
+impl Area {
     pub const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
         Self { x, y, w, h }
     }
 
-    /// Moves the region by reference units.
+    /// The same area moved by reference units.
     pub const fn offset(self, dx: f32, dy: f32) -> Self {
         Self {
             x: self.x + dx,
@@ -164,39 +153,39 @@ impl Screen {
         }
     }
 
-    /// A HUD region in frame pixels.
-    pub fn bbox(&self, r: Region) -> Bbox {
-        self.place(self.hud_x(), r.x, r.y, r.w, r.h)
+    /// An area in frame pixels.
+    pub(crate) fn bbox(&self, a: Area) -> Bbox {
+        self.place(self.hud_x(), a.x, a.y, a.w, a.h)
     }
 
-    /// A HUD region in whole pixels clipped to the frame, [`Bbox::floored`].
-    pub fn pixels(&self, r: Region) -> Px {
-        self.bbox(r).floored(self.width, self.height)
+    /// An area in whole pixels clipped to the frame, [`Bbox::floored`].
+    pub(crate) fn pixels(&self, a: Area) -> Px {
+        self.bbox(a).floored(self.width, self.height)
     }
 
     /// Reference units to pixels.
-    pub fn units(&self, u: f32) -> f32 {
+    pub(crate) fn units(&self, u: f32) -> f32 {
         u * self.scale
     }
 }
 
-/// The first shop card; the others follow at [`SHOP_CARD_PITCH`].
-pub const SHOP_CARD: Region = Region::new(-552.0, 1236.0, 258.0, 204.0);
-pub const SHOP_CARD_PITCH: f32 = 270.0;
 pub const SHOP_SLOTS: usize = 5;
-/// Champion name strip inside a card, relative to the card's top-left corner.
-pub const CARD_NAME: Region = Region::new(4.0, 155.0, 205.0, 42.0);
-/// The card's trait lines (icon and name, one trait a line, stacked above the name strip),
-/// relative to the card's top-left corner. Three lines fit: two of the unit's own and a
-/// lobby trait such as Set 19's Collab.
-pub const CARD_TRAITS: Region = Region::new(4.0, 30.0, 200.0, 122.0);
+/// The first shop card; the others follow at [`SHOP_CARD_PITCH`].
+pub(crate) const SHOP_CARD: Area = Area::new(-552.0, 1236.0, 258.0, 204.0);
+pub(crate) const SHOP_CARD_PITCH: f32 = 270.0;
+/// A card's name strip, from the card's top-left corner.
+pub(crate) const CARD_NAME: Area = Area::new(4.0, 155.0, 205.0, 42.0);
+/// A card's trait lines, from its top-left corner: one trait a line, stacked above the name strip.
+/// Three fit: two of the unit's own and a lobby trait such as Set 19's Collab.
+pub(crate) const CARD_TRAITS: Area = Area::new(4.0, 30.0, 200.0, 122.0);
 
-pub fn shop_card(index: usize) -> Region {
-    SHOP_CARD.offset(SHOP_CARD_PITCH * index as f32, 0.0)
+pub(crate) fn shop_card(slot: usize) -> Area {
+    SHOP_CARD.offset(SHOP_CARD_PITCH * slot as f32, 0.0)
 }
 
-/// A part of a card ([`CARD_NAME`], [`CARD_TRAITS`]) placed on that card.
-pub fn card_part(card: Region, part: Region) -> Region {
+/// A part of a card ([`CARD_NAME`], [`CARD_TRAITS`]) where that slot's card has it.
+pub(crate) fn card_part(slot: usize, part: Area) -> Area {
+    let card = shop_card(slot);
     part.offset(card.x, card.y)
 }
 
