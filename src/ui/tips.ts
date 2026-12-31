@@ -44,7 +44,7 @@ export const tips = {
   /**
    * The pointer came onto an anchor: open its tooltip (at once when one is already open). With
    * `grace`, an open tooltip waits out the close grace first, so the pointer can still reach it
-   * across the new anchor (a trait badge's tooltip, crossing its champion's portrait). With
+   * across the new anchor (an item's tooltip, crossing its champion's portrait). With
    * `beside`, it opens clear of that element's sides, level with the anchor.
    */
   enter(target: TipTarget, anchor: Element | null, grace = false, beside?: Element | null) {

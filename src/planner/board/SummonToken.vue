@@ -46,7 +46,9 @@
     <div class="frame hex-frame">
       <div class="portrait hex-face">
         <Art :src="src" :label="name" />
-        <span v-if="!summon?.empowers_adjacent" class="nameplate">{{ name }}</span>
+        <div v-if="!summon?.empowers_adjacent" class="foot">
+          <span class="name">{{ name }}</span>
+        </div>
       </div>
     </div>
   </div>

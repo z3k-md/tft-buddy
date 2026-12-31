@@ -1,6 +1,7 @@
 <script setup lang="ts">
-  // A champion on the board: the portrait framed in its cost's colour, its traits and its name, and
-  // round the rim what else there is to say of it. No star level: a plan picks champions.
+  // A champion on the board: the portrait framed in its cost's colour, with its name at the foot
+  // under what it holds, and round the rim what else there is to say of it. Its traits are in its
+  // tooltip and in the column beside the board. No star level: a plan picks champions.
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
   import { costVar, type CatalogIndex } from '../catalog';
@@ -32,29 +33,17 @@
   const unit = computed(() => props.index.unit(props.id));
   const name = computed(() => props.index.nameOf(props.id));
   const cost = computed(() => unit.value?.cost ?? 1);
-  const traits = computed(() =>
-    (unit.value?.traits ?? []).map((id) => ({
-      id,
-      src: icons.trait(id, props.index.trait(id)?.icon ?? null),
-    }))
-  );
-  /** Its items have the foot, where its tick would be. */
-  const ticksAbove = computed(() => props.done && props.items.length > 0);
 
-  // A champion's tooltip over its hex, a trait's over one of its badges.
+  // A champion's tooltip over its hex, an item's over the item (Face.vue).
   const target = computed(() => ({ kind: 'unit', id: props.id, build: true }) as const);
   function enter(e: PointerEvent) {
     if (!props.dragging) tips.enter(target.value, e.currentTarget as Element);
   }
-  function badgeEnter(id: string, e: PointerEvent) {
-    if (!props.dragging) tips.enter({ kind: 'trait', id }, e.currentTarget as Element);
-  }
-  /** Off a badge, still on its champion: back to the champion's tooltip. */
-  function badgeLeave(e: PointerEvent) {
+  /** Off an item, still on its champion: back to the champion's tooltip. */
+  function itemLeave(e: PointerEvent) {
     const hex = (e.currentTarget as Element).closest('.unit');
     const back = e.relatedTarget instanceof Node && hex?.contains(e.relatedTarget);
     if (back && !props.dragging) tips.enter(target.value, hex, true);
-    else tips.leave();
   }
 </script>
 
@@ -70,31 +59,29 @@
     <div class="frame hex-frame">
       <div class="portrait hex-face">
         <Art :src="icons.unit(id, unit?.icon ?? null)" :label="name" />
-        <span v-if="traits.length" class="badges">
-          <span
-            v-for="t in traits"
-            :key="t.id"
-            class="glyph"
-            @pointerenter="badgeEnter(t.id, $event)"
-            @pointerleave="badgeLeave"
-            ><img v-if="t.src" :src="t.src" alt="" draggable="false"
-          /></span>
-        </span>
-        <span class="nameplate" :class="{ long: name.length > 10 }">{{ name }}</span>
+        <div class="foot">
+          <span v-if="items.length" class="holds">
+            <Face
+              v-for="(item, n) in items"
+              :id="item"
+              :key="n"
+              :index="index"
+              @pointerleave="itemLeave"
+            />
+          </span>
+          <span class="name" :class="{ long: name.length > 10 }"
+            ><Lock v-if="index.unlockable.has(id)" />{{ name }}</span
+          >
+        </div>
       </div>
     </div>
-    <span v-if="index.unlockable.has(id) && !ticksAbove" class="lock-badge"><Lock /></span>
     <span v-if="joins" class="join-badge" :class="joins">{{ joins }}</span>
     <span v-if="owned" class="owned-badge" title="On your board"
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg
     ></span>
-    <span v-if="items.length" class="holds">
-      <Face v-for="(item, n) in items" :id="item" :key="n" :index="index" @pointerdown.stop />
-    </span>
     <button
       v-if="done"
       class="done-badge"
-      :class="{ above: ticksAbove }"
       title="Not highlighted this match. Click to highlight it again."
       :aria-label="`Highlight ${name} in the shop again`"
       @pointerdown.stop
@@ -141,86 +128,37 @@
     background: var(--gold-bright);
   }
 
-  .nameplate.long {
-    font-size: 9.5px;
-  }
-
-  /* Its traits' badges in a row across the top, clear of the nameplate however many it has; each
-     opens the trait's tooltip. Each badge is a `.glyph`. */
-  .badges {
-    position: absolute;
-    left: 50%;
-    top: 12%;
-    transform: translateX(-50%);
+  .holds {
     display: flex;
-    gap: 1px;
+    gap: 2px;
   }
 
-  /* A light rim, a dark hex inside it, and the icon small enough that the hex never clips it:
-     Data Dragon's trait icons run to the edge of their square. */
-  .glyph {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 15px;
-    height: 17px;
-    clip-path: var(--hex-clip);
-    background: rgba(220, 205, 160, 0.85);
-    cursor: help;
+  .holds .face {
+    width: calc(var(--hex-w) * 0.1875);
+    height: calc(var(--hex-w) * 0.1875);
+    border: 1px solid #050a10;
   }
 
-  .glyph::before {
-    content: '';
-    position: absolute;
-    inset: 1px;
-    clip-path: inherit;
-    background: #0b0e13;
+  .name.long {
+    font-size: calc(var(--hex-w) * 0.095);
+    letter-spacing: -0.02em;
   }
 
-  .glyph img {
-    position: relative;
-    width: 9px;
-    height: 9px;
-    object-fit: contain;
-  }
-
-  .small .badges {
-    display: none;
-  }
-
-  .dragging .glyph {
-    cursor: inherit;
+  /* A champion the game unlocks. */
+  .name .lock {
+    margin-right: 2px;
+    color: var(--unlock);
+    font-size: 0.9em;
   }
 
   /* The marks round its rim, each centred on a tip of the hex. */
-  .lock-badge,
   .done-badge,
   .owned-badge,
-  .join-badge,
-  .holds {
+  .join-badge {
     position: absolute;
     left: 50%;
     z-index: 2;
     transform: translateX(-50%);
-  }
-
-  .lock-badge,
-  .owned-badge {
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-  }
-
-  /* An unlockable champion: a padlock on the hex's top tip. */
-  .lock-badge {
-    top: -5px;
-    border: 1px solid color-mix(in srgb, var(--unlock) 55%, transparent);
-    background: var(--bg);
-    color: var(--unlock);
-    font-size: 11px;
-    pointer-events: none;
   }
 
   /* Ticked off: done with in the shop, so its tick hangs on the hex's bottom tip. */
@@ -241,11 +179,6 @@
     white-space: nowrap;
     cursor: pointer;
     pointer-events: auto;
-  }
-
-  .done-badge.above {
-    top: -5px;
-    bottom: auto;
   }
 
   .done-badge:hover {
@@ -269,21 +202,13 @@
     height: 10px;
   }
 
-  /* What it holds, over the hex's bottom tip. */
-  .holds {
-    bottom: -7px;
-    display: flex;
-    pointer-events: auto;
-  }
-
-  .holds .face {
-    width: 21px;
-    height: 21px;
-    border: 1px solid #050a10;
-  }
-
   .owned-badge {
     top: -6px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
     background: var(--picked);
     color: var(--picked-ink);
   }

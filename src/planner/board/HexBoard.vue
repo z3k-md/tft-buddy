@@ -183,7 +183,7 @@
   <div
     ref="wrap"
     class="board-wrap"
-    :class="{ dragging: !!aim || !!rosterAim, small: g.w < 64, tiny: g.w < 50, fixed }"
+    :class="{ dragging: !!aim || !!rosterAim, tiny: g.w < 50, fixed }"
     :style="{ '--hex-w': `${g.w}px`, '--hex-h': `${g.h}px` }"
   >
     <div ref="boardEl" class="board" :style="{ width: `${g.width}px`, height: `${g.height}px` }">
