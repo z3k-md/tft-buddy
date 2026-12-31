@@ -6,8 +6,8 @@
 //! header. Clicks pass through all but the header ([`follow_pointer`]). The app's own CPU and memory
 //! use (`crate::dev::usage`) is on it too.
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use buddy_capture::GameWindow;
@@ -17,10 +17,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::{CommandResult, save_settings};
 use crate::dev::usage::{Sampler, Usage};
-use crate::locks::lock;
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
 use crate::windows::native_window::{self, Rect};
+use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "stats";
 /// The latest state, to the stats window.
@@ -35,13 +35,11 @@ const MARGIN: f64 = 10.0;
 /// How often the app's own CPU and memory use is sampled; CPU is the average between samples.
 const USAGE_EVERY: Duration = Duration::from_secs(2);
 
-/// The stats window's native handle, once it exists; 0 before (and on Linux). Kept, because
-/// asking Tauri for it waits on the main thread.
-static HWND: AtomicIsize = AtomicIsize::new(0);
+static POPUP: Popup = Popup::display(LABEL, "TFT Buddy stats")
+    .dragged(|settings, client, at| settings.stats_pos = Some(corner_of(client, at)));
 
-/// Where the stats window was last put or dragged to, with its header's height, in physical
-/// pixels; `None` while it's hidden.
-static PLACED: Mutex<Option<(Rect, u32)>> = Mutex::new(None);
+/// Its header's height in physical pixels, where it was last shown.
+static HEADER_PX: AtomicU32 = AtomicU32::new(0);
 /// The pointer is on the stats window's header, so the window takes clicks.
 static ON_HEADER: AtomicBool = AtomicBool::new(false);
 
@@ -62,16 +60,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     if !crate::live::gamestate::DEV {
         return Ok(());
     }
-    let window = native_window::floating(app, LABEL, "stats", "TFT Buddy stats")
-        .focusable(false)
-        .inner_size(SIZE.0, SIZE.1)
-        .build()?;
-    native_window::click_through(&window)?;
-    if let Some(raw) = native_window::handle(&window) {
-        native_window::keep_drags_inside(raw);
-        HWND.store(raw, Ordering::SeqCst);
-    }
-    Ok(())
+    POPUP.create(app, SIZE)
 }
 
 /// What the reader shows its states with.
@@ -103,7 +92,7 @@ impl StatsWindow {
             self.asked = Instant::now();
             self.usage.ask();
         }
-        place(&self.app, shown.then(|| (game.client.into(), &settings)));
+        follow(&self.app, shown.then(|| game.client.into()));
         let _span = buddy_perf::span("reader.emit");
         let _ = self.app.emit_to(
             LABEL,
@@ -118,7 +107,7 @@ impl StatsWindow {
     }
 
     pub fn hide(&self) {
-        place(&self.app, None);
+        follow(&self.app, None);
     }
 }
 
@@ -128,32 +117,24 @@ fn in_front(game: &GameWindow) -> bool {
     native_window::in_front(game) || crate::windows::panel_over_game()
 }
 
-/// Shows the stats window over this client area, or hides it (`None`). Only touches the window when
-/// the spot changed, and never while the player drags it.
-fn place(app: &AppHandle, over: Option<(ClientRect, &Settings)>) {
-    let Some(window) = app.get_webview_window(LABEL) else {
-        return;
-    };
-    let hwnd = HWND.load(Ordering::SeqCst);
-    if hwnd == 0 || native_window::dragging(hwnd) {
+/// Shows the stats window over this client area, or hides it (`None`).
+fn follow(app: &AppHandle, client: Option<ClientRect>) {
+    // Asking for the scale waits on the main thread, so it's asked first, and never during a drag.
+    if POPUP.dragging() {
         return;
     }
-    let target = over.map(|(client, settings)| {
-        let scale = window.scale_factor().unwrap_or(1.0);
-        let header = (HEADER * scale).round() as u32;
-        (stats_rect(client, scale, settings), header)
-    });
-    let mut placed = lock(&PLACED);
-    if target == *placed {
-        return;
-    }
-    *placed = target;
-    drop(placed);
-    native_window::put(app, hwnd, target.map(|(rect, _)| rect));
+    let scale = app
+        .get_webview_window(LABEL)
+        .filter(|_| client.is_some())
+        .and_then(|window| window.scale_factor().ok())
+        .unwrap_or(1.0);
+    HEADER_PX.store((HEADER * scale).round() as u32, Ordering::SeqCst);
+    POPUP.follow(app, |settings| Some(stats_rect(client?, scale, settings)));
 }
 
 /// Where the stats window goes over this client area, kept inside it: its top-right corner at the
-/// spot it was dragged to, or else, open, it sits in the bottom-right corner. Collapsing keeps the corner, so the header doesn't move.
+/// spot it was dragged to, or else, open, it sits in the bottom-right corner. Collapsing keeps the
+/// corner, so the header doesn't move.
 fn stats_rect(client: ClientRect, scale: f64, settings: &Settings) -> Rect {
     let px = |logical: f64| (logical * scale).round() as i32;
     let (width, height) = (client.width as i32, client.height as i32);
@@ -188,43 +169,20 @@ fn corner_of(client: ClientRect, (x, y, w, _): Rect) -> Spot {
     }
 }
 
-/// The stats window moved. A move to anywhere but where we last put it is the player's drag: the
-/// new spot is remembered (and saved once the drag settles).
-pub fn moved(app: &AppHandle, x: i32, y: i32) {
-    let shared = app.state::<Arc<Shared>>();
-    let Some(client) = crate::windows::game_rect(&shared) else {
-        return;
-    };
-    let mut placed = lock(&PLACED);
-    let Some(((px, py, w, h), header)) = *placed else {
-        return;
-    };
-    if !native_window::dragged(HWND.load(Ordering::SeqCst), (px, py), (x, y)) {
-        return;
-    }
-    let dragged = (x, y, w, h);
-    *placed = Some((dragged, header));
-    drop(placed);
-    let spot = corner_of(client, dragged);
-    crate::windows::remember_spot(&shared, |s| s.stats_pos = Some(spot));
-}
-
 /// Has the stats window take clicks while the pointer is on its header, and let them through to
 /// the game anywhere else. Called on each follow tick (`crate::windows`).
 pub fn follow_pointer(app: &AppHandle) {
-    let hwnd = HWND.load(Ordering::SeqCst);
     // Held at the game's edge, the pointer may leave the header: it's still the header's.
-    if native_window::dragging(hwnd) {
+    if POPUP.dragging() {
         return;
     }
-    let placed = *lock(&PLACED);
-    let on = placed.is_some_and(|(rect, header)| {
-        native_window::pointer().is_some_and(|at| on_header(rect, header, at))
-    });
-    if ON_HEADER.swap(on, Ordering::SeqCst) == on {
-        return;
+    let header = HEADER_PX.load(Ordering::SeqCst);
+    let on = POPUP
+        .shown()
+        .is_some_and(|rect| native_window::pointer().is_some_and(|at| on_header(rect, header, at)));
+    if ON_HEADER.swap(on, Ordering::SeqCst) != on {
+        POPUP.take_clicks(app, on);
     }
-    let _ = app.run_on_main_thread(move || native_window::pass_clicks(hwnd, !on));
 }
 
 fn on_header((x, y, w, _): Rect, header: u32, at: (i32, i32)) -> bool {

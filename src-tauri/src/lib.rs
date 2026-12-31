@@ -25,7 +25,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use buddy_gamestate::bench;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 use crate::data::art::{ART_EVENT, ArtCache};
 use crate::data::setpack::SetPacks;
@@ -37,9 +37,7 @@ use crate::live::{gamestate, live_match};
 use crate::planner::{MarksFeed, Planner};
 use crate::settings::{SETTINGS_FILE, Settings};
 use crate::status::{STATUS_EVENT, Shared};
-use crate::windows::{
-    collab_badge, hotkey, native_window, overlay, stats_window, strip, ticks, update_toast,
-};
+use crate::windows::{collab_badge, hotkey, stats_window, strip};
 
 /// How often the status goes out to the windows.
 const STATUS_TICK: Duration = Duration::from_secs(1);
@@ -65,38 +63,6 @@ pub fn run() {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             setup(app.handle())?;
             Ok(())
-        })
-        .on_window_event(|window, event| match (window.label(), event) {
-            (label, WindowEvent::Moved(pos)) => {
-                let moved = match label {
-                    windows::BUTTON => windows::button_moved,
-                    windows::PANEL => windows::panel_moved,
-                    stats_window::LABEL => stats_window::moved,
-                    strip::LABEL => strip::moved,
-                    collab_badge::LABEL => collab_badge::moved,
-                    _ => return,
-                };
-                let (x, y) = native_window::moved_to(window, *pos);
-                moved(window.app_handle(), x, y);
-            }
-            (windows::PANEL, WindowEvent::Focused(on)) => {
-                native_window::keyboard_moved(window, *on);
-            }
-            // Alt+F4 on a window over the game hides it: the app has one of each, made at start.
-            (windows::PANEL, WindowEvent::CloseRequested { api, .. }) => {
-                api.prevent_close();
-                windows::close_panel(window.app_handle(), true);
-            }
-            (
-                windows::BUTTON
-                | stats_window::LABEL
-                | strip::LABEL
-                | collab_badge::LABEL
-                | ticks::LABEL
-                | update_toast::LABEL,
-                WindowEvent::CloseRequested { api, .. },
-            ) => api.prevent_close(),
-            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
@@ -145,7 +111,7 @@ pub fn run() {
         }
     };
     #[cfg(target_os = "macos")]
-    native_window::never_activate();
+    windows::native_window::never_activate();
     app.run(|app, event| {
         // Opened again while it runs, which on a Mac starts no second copy.
         #[cfg(target_os = "macos")]
@@ -223,17 +189,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     planner.place_by_items(stats);
     app.manage(planner.clone());
 
-    let made = |what: &str, created: tauri::Result<()>| {
-        if let Err(e) = created {
-            log::error!("couldn't create {what}: {e}");
-        }
-    };
-    made("the overlay", overlay::create(app));
-    made("the tick boxes", ticks::create(app));
-    made("the plan strip", strip::create(app));
-    made("the Collab badge", collab_badge::create(app));
-    made("the planner windows", windows::create(app));
-    made("the stats window", stats_window::create(app));
+    windows::create(app);
     tray::create(app)?;
 
     let match_on = {
@@ -305,6 +261,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::windows::{button, overlay, ticks, update_toast};
 
     /// A window listening for a name nothing sends hears nothing and says nothing, so each event
     /// sent from here must have the name its listener in the UI has. (The `planner://` events are
@@ -399,7 +356,7 @@ mod tests {
                 &[],
             ),
             (
-                windows::BUTTON,
+                button::LABEL,
                 include_str!("../capabilities/button.json"),
                 &["get_status", "planner_toggle", "set_shop_marks"],
             ),

@@ -22,7 +22,7 @@ use objc2_core_graphics::{
     CGDisplayBounds, CGEventSource, CGEventSourceStateID, CGMainDisplayID, CGMouseButton,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tauri::{AppHandle, PhysicalPosition, WebviewWindow, Window};
+use tauri::{AppHandle, PhysicalPosition, WebviewWindow};
 
 use super::{DRAGGED, Rect};
 use crate::locks::lock;
@@ -187,10 +187,7 @@ pub fn show_with_keyboard(app: &AppHandle, _: &WebviewWindow, raw: isize, on_des
 }
 
 /// Tauri says whether a window took the keyboard or lost it.
-pub fn keyboard_moved(window: &Window, focused: bool) {
-    let Ok(raw) = window.ns_window().map(|w| w as isize) else {
-        return;
-    };
+pub fn keyboard_moved(raw: isize, focused: bool) {
     if focused {
         KEYBOARD.store(raw, Ordering::SeqCst);
     } else {
@@ -282,7 +279,7 @@ pub fn still_dragged() -> bool {
 }
 
 /// Where a window Tauri says moved is, in the pixels the app counts in.
-pub fn moved_to(window: &Window, at: PhysicalPosition<i32>) -> (i32, i32) {
+pub fn moved_to(window: &WebviewWindow, at: PhysicalPosition<i32>) -> (i32, i32) {
     let ratio = scale() / window.scale_factor().unwrap_or(1.0);
     let px = |v: i32| (f64::from(v) * ratio).round() as i32;
     (px(at.x), px(at.y))

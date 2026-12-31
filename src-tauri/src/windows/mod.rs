@@ -28,10 +28,13 @@
 //! With no game the panel opens on the desk, centred on the primary monitor at its design size, and
 //! stays open until the player closes it.
 
+pub mod button;
 pub mod collab_badge;
 pub mod hotkey;
 pub mod native_window;
 pub mod overlay;
+mod popup;
+mod spot;
 pub mod stats_window;
 pub mod strip;
 pub mod ticks;
@@ -39,25 +42,21 @@ pub mod update_toast;
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use buddy_planner::api::events;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow, WindowEvent};
 
 use crate::locks::lock;
-use crate::settings::{Settings, Spot};
+use crate::settings::Spot;
 use crate::status::{ClientRect, Shared, now_ms};
 use hotkey::{Hotkey, Opens};
-use native_window::{Placed, Rect};
+use native_window::Rect;
+use spot::centred_at;
 
-pub const BUTTON: &str = "button";
 pub const PANEL: &str = "panel";
 
-/// The button's size as a share of the game's height. The game's UI scales with its height, so
-/// this keeps the hex level with the game's own buttons beside it (the Team Planner's, the
-/// settings cog) at any resolution: 89 pixels on a 1440-pixel-tall game.
-const BUTTON_SHARE: f64 = 0.062;
 /// The panel's height as a share of the game's, and its width per unit of height. The page is
 /// laid out 728 pixels tall and zooms to fit (src/panel/design.ts), so it looks the same at
 /// any size: a 1240×800 logical window on a 1440-pixel-tall game at 125%.
@@ -81,17 +80,8 @@ static PANEL_ON_DESK: AtomicBool = AtomicBool::new(false);
 static OPENED_AT: AtomicU64 = AtomicU64::new(0);
 /// The panel's native handle, once it exists; 0 before (and on Linux).
 static PANEL_HWND: AtomicIsize = AtomicIsize::new(0);
-/// The button's, likewise: kept, because asking Tauri for it on every follow tick wakes the main
-/// thread and waits on it.
-static BUTTON_HWND: AtomicIsize = AtomicIsize::new(0);
-/// Where the button was last put (physical), so its own moves aren't read as drags, and when it
-/// was last raised.
-static BUTTON_PLACED: Mutex<Placed> = Mutex::new(Placed::new());
 /// Where the panel was last put (physical), so its own moves aren't read as drags.
 static PANEL_PLACED: Mutex<Option<Rect>> = Mutex::new(None);
-/// A window's spot changed by a drag and isn't saved yet; when the drag last
-/// moved it.
-static SPOT_DIRTY_AT: AtomicU64 = AtomicU64::new(0);
 
 pub fn panel_open() -> bool {
     PANEL_OPEN.load(Ordering::SeqCst)
@@ -113,22 +103,44 @@ fn panel_has_focus() -> bool {
     native_window::has_keyboard(PANEL_HWND.load(Ordering::SeqCst))
 }
 
-/// Builds the button and the panel, hidden.
-pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let button = native_window::floating(app, BUTTON, "button", "TFT Buddy")
-        .focusable(false)
-        .inner_size(BUTTON_SHARE * 1440.0, BUTTON_SHARE * 1440.0)
-        .build()?;
-    if let Some(raw) = native_window::handle(&button) {
-        native_window::popup(raw, false);
-        native_window::keep_drags_inside(raw);
-        BUTTON_HWND.store(raw, Ordering::SeqCst);
+/// Builds every window over the game, hidden. The app does without one that fails.
+pub fn create(app: &AppHandle) {
+    for (what, made) in [
+        ("overlay", overlay::create(app)),
+        ("tick boxes", ticks::create(app)),
+        ("plan strip", strip::create(app)),
+        ("Collab badge", collab_badge::create(app)),
+        ("button", button::create(app)),
+        ("planner", create_panel(app)),
+        ("stats window", stats_window::create(app)),
+    ] {
+        if let Err(e) = made {
+            log::error!("couldn't create the {what}: {e}");
+        }
     }
+}
 
-    let panel = native_window::floating(app, PANEL, "panel", "TFT Buddy planner")
+fn create_panel(app: &AppHandle) -> tauri::Result<()> {
+    let window = native_window::floating(app, PANEL, "TFT Buddy planner")
         .inner_size(PANEL_W, PANEL_H)
         .build()?;
-    if let Some(raw) = native_window::handle(&panel) {
+    let moving = window.clone();
+    window.on_window_event(move |event| {
+        let app = moving.app_handle();
+        match event {
+            WindowEvent::Moved(to) => panel_moved(app, native_window::moved_to(&moving, *to)),
+            WindowEvent::Focused(on) => {
+                native_window::keyboard_moved(PANEL_HWND.load(Ordering::SeqCst), *on);
+            }
+            // Alt+F4: the app has one, made at start.
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                close_panel(app, true);
+            }
+            _ => {}
+        }
+    });
+    if let Some(raw) = native_window::handle(&window) {
         native_window::keyboard_panel(raw);
         PANEL_HWND.store(raw, Ordering::SeqCst);
     }
@@ -244,47 +256,23 @@ fn panel_rect(rect: ClientRect, spot: Option<Spot>) -> Rect {
     (x, y, w, h)
 }
 
-/// The top-left that puts a `w`×`h` window's centre at `spot`, kept inside the client area.
-pub fn centred_at(rect: ClientRect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
-    let cx = rect.x as f64 + spot.x as f64 * rect.width as f64;
-    let cy = rect.y as f64 + spot.y as f64 * rect.height as f64;
-    let max_x = (rect.x + rect.width as i32 - w as i32).max(rect.x);
-    let max_y = (rect.y + rect.height as i32 - h as i32).max(rect.y);
-    let x = ((cx - w as f64 / 2.0).round() as i32).clamp(rect.x, max_x);
-    let y = ((cy - h as f64 / 2.0).round() as i32).clamp(rect.y, max_y);
-    (x, y)
-}
-
-/// The spot of a window at `(x, y, w, h)`: its centre as fractions of the client area.
-pub fn spot_of(rect: ClientRect, (x, y, w, h): Rect) -> Spot {
-    let cx = x as f64 + w as f64 / 2.0 - rect.x as f64;
-    let cy = y as f64 + h as f64 / 2.0 - rect.y as f64;
-    Spot {
-        x: (cx / rect.width as f64).clamp(0.0, 1.0) as f32,
-        y: (cy / rect.height as f64).clamp(0.0, 1.0) as f32,
-    }
-}
-
-/// The panel moved. A move to anywhere but where we last put it is the player's drag: over the
-/// game, the new spot is remembered (and saved once the drag settles); on the desk it isn't.
-pub fn panel_moved(app: &AppHandle, x: i32, y: i32) {
+/// The panel moved. Over the game, the player's drag is kept; on the desk it isn't.
+fn panel_moved(app: &AppHandle, to: (i32, i32)) {
     let Some(shared) = shared(app) else { return };
-    let mut placed = lock(&PANEL_PLACED);
-    let Some((px, py, w, h)) = *placed else {
-        return;
-    };
-    let raw = PANEL_HWND.load(Ordering::SeqCst);
-    if !native_window::dragged(raw, (px, py), (x, y)) || PANEL_ON_DESK.load(Ordering::SeqCst) {
+    if PANEL_ON_DESK.load(Ordering::SeqCst) {
         return;
     }
-    let Some(rect) = game_rect(&shared) else {
-        return;
-    };
-    let dragged = (x, y, w, h);
-    *placed = Some(dragged);
-    drop(placed);
-    let spot = spot_of(rect, dragged);
-    remember_spot(&shared, |s| s.panel_pos = Some(spot));
+    if let Some(at) = &mut *lock(&PANEL_PLACED) {
+        spot::dragged(
+            &shared,
+            PANEL_HWND.load(Ordering::SeqCst),
+            at,
+            to,
+            |settings, client, at| {
+                settings.panel_pos = Some(spot::centre_of(client, at));
+            },
+        );
+    }
 }
 
 /// Forgets the panel's dragged spot and, while it's open, puts it back over the board.
@@ -332,55 +320,6 @@ pub fn close_panel(app: &AppHandle, refocus: bool) {
     let _ = app.emit_to(PANEL, events::CLOSED, ());
     if refocus && let Some(game) = shared(app).and_then(|s| s.window()) {
         native_window::focus(&game);
-    }
-}
-
-/// Where the button goes for this client area: its centre at the remembered fractions, kept
-/// inside the client area.
-fn button_rect(rect: ClientRect, pos: Spot) -> Rect {
-    let size = (BUTTON_SHARE * rect.height as f64).round() as u32;
-    let (x, y) = centred_at(rect, pos, size, size);
-    (x, y, size, size)
-}
-
-/// The button moved. A move to anywhere but where we last put it is the player's drag: the
-/// new spot is remembered (and saved once the drag settles).
-pub fn button_moved(app: &AppHandle, x: i32, y: i32) {
-    let Some(shared) = shared(app) else { return };
-    let mut placed = lock(&BUTTON_PLACED);
-    let Some((px, py, size, _)) = placed.rect() else {
-        return;
-    };
-    let raw = BUTTON_HWND.load(Ordering::SeqCst);
-    if !native_window::dragged(raw, (px, py), (x, y)) {
-        return;
-    }
-    let Some(rect) = game_rect(&shared) else {
-        return;
-    };
-    let dragged = (x, y, size, size);
-    placed.moved_to(dragged);
-    drop(placed);
-    let spot = spot_of(rect, dragged);
-    remember_spot(&shared, |s| s.button_pos = Some(spot));
-}
-
-/// The player dragged a window: `keep` puts its spot in the settings, saved once the drag
-/// settles.
-pub fn remember_spot(shared: &Shared, keep: impl FnOnce(&mut Settings)) {
-    shared.update_settings_unsaved(keep);
-    SPOT_DIRTY_AT.store(now_ms(), Ordering::SeqCst);
-}
-
-/// Saves the dragged windows' spots once a drag has settled.
-fn save_spots(shared: &Shared) {
-    let at = SPOT_DIRTY_AT.load(Ordering::SeqCst);
-    if at == 0 || now_ms().saturating_sub(at) < 600 {
-        return;
-    }
-    SPOT_DIRTY_AT.store(0, Ordering::SeqCst);
-    if let Err(e) = shared.save_settings() {
-        log::warn!("couldn't save a dragged spot: {e}");
     }
 }
 
@@ -454,7 +393,7 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 {
                     native_window::set_scale(window.scale.into());
                 }
-                native_window::set_drag_area(game.map(|g| (g.x, g.y, g.width, g.height)));
+                native_window::set_drag_area(game.map(Rect::from));
                 let game_front = game.is_some() && shared.game().is_some_and(|g| g.foreground);
                 // Asked once: a panel opening on another thread meanwhile hasn't had the focus yet.
                 let open = panel_open();
@@ -481,13 +420,13 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                     native_window::give_keyboard(panel);
                 }
                 let shown = seen.shown();
-                overlay::update(&app, shown.overlay);
-                place_button(&app, &settings, shown.button);
+                overlay::follow(&app, shown.overlay);
+                button::follow(&app, shown.button);
                 ticks::follow(&app, shown.ticks);
-                strip::follow(&app, &shared, shown.overlay);
-                collab_badge::follow(&app, &settings, shown.ticks);
+                strip::follow(&app, shown.overlay);
+                collab_badge::follow(&app, shown.ticks);
                 stats_window::follow_pointer(&app);
-                save_spots(&shared);
+                spot::save_settled(&shared);
 
                 // A new game process is a new match, read or no read.
                 if let Some(planner) = app.try_state::<Arc<crate::planner::Planner>>() {
@@ -504,36 +443,9 @@ pub fn start_following(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
     Ok(())
 }
 
-/// Shows the button over this client area, or hides it (`None`). It's only touched when something
-/// changed, and raised now and then in case another topmost window came up ([`Placed`]), but never
-/// while the player drags it.
-fn place_button(app: &AppHandle, settings: &Settings, rect: Option<ClientRect>) {
-    let hwnd = BUTTON_HWND.load(Ordering::SeqCst);
-    if hwnd == 0 || native_window::dragging(hwnd) {
-        return;
-    }
-    let mut placed = lock(&BUTTON_PLACED);
-    match rect {
-        Some(rect) => {
-            // Moved when it's shown again (the game came to the front, or the panel closed).
-            let shown = placed.show(button_rect(rect, settings.button()), Instant::now());
-            drop(placed);
-            if let Some((target, moved)) = shown {
-                let _ = app.run_on_main_thread(move || native_window::place(hwnd, target, moved));
-            }
-        }
-        None => {
-            let hide = placed.hide();
-            drop(placed);
-            if hide {
-                let _ = app.run_on_main_thread(move || native_window::hide(hwnd));
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::spot::centre_of;
     use super::*;
 
     const RECT: ClientRect = ClientRect {
@@ -565,7 +477,7 @@ mod tests {
         let (_, _, w, h) = panel_rect(RECT, None);
         // Dragged left and down, then opened again: the same spot.
         let dragged = (300, 400, w, h);
-        let spot = spot_of(RECT, dragged);
+        let spot = centre_of(RECT, dragged);
         assert_eq!(panel_rect(RECT, Some(spot)), dragged);
         // The same spot in a smaller game window: the same place, the panel scaled.
         let half = ClientRect {
@@ -578,17 +490,9 @@ mod tests {
         assert_eq!((hw, hh), (775, 500));
         assert!((x - (300 - 100) / 2).abs() <= 1 && (y - (400 - 50) / 2).abs() <= 1);
         // Dragged half off the game: it opens back inside it.
-        let off = spot_of(RECT, (3000, -300, w, h));
+        let off = centre_of(RECT, (3000, -300, w, h));
         let (x, y, _, _) = panel_rect(RECT, Some(off));
         assert_eq!((x, y), (100 + 3440 - w as i32, 50));
-    }
-
-    #[test]
-    fn the_button_sits_at_its_fractions_inside_the_client_area() {
-        let middle = button_rect(RECT, Spot { x: 0.5, y: 0.5 });
-        assert_eq!(middle, (100 + 1720 - 44, 50 + 720 - 44, 89, 89));
-        let corner = button_rect(RECT, Spot { x: 0.0, y: 1.0 });
-        assert_eq!(corner, (100, 50 + 1440 - 89, 89, 89));
     }
 
     /// The game in front, the panel closed.

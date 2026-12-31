@@ -15,8 +15,6 @@
 //! does: the planner's board is right there.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicIsize, Ordering};
-use std::time::Instant;
 
 use buddy_planner::{FlagColor, ShopMark, ShopMarks};
 use serde::Serialize;
@@ -24,7 +22,9 @@ use tauri::{AppHandle, Emitter};
 
 use crate::locks::lock;
 use crate::status::ClientRect;
-use crate::windows::native_window::{self, Placed, Rect};
+use crate::windows::native_window::Rect;
+use crate::windows::popup::{Change, Popup};
+use crate::windows::spot::unit;
 
 pub const LABEL: &str = "ticks";
 /// The boxes to draw, to the ticks window.
@@ -54,40 +54,31 @@ struct TickBox {
     h: f64,
 }
 
+static POPUP: Popup = Popup::control(LABEL, "TFT Buddy tick boxes");
+
+/// Two threads place the window, and its changes run in the order they were decided under this lock:
+/// nothing under it may wait on the main thread.
+static TICKS: Mutex<Ticks> = Mutex::new(Ticks {
+    marks: Vec::new(),
+    client: None,
+    boxes: Vec::new(),
+    region: Vec::new(),
+});
+
 struct Ticks {
     /// The marks on screen.
     marks: Vec<ShopMark>,
     /// The game's client area, while the boxes may show over it.
     client: Option<ClientRect>,
-    placed: Placed,
     /// The boxes last sent, and their place in the window in pixels.
     boxes: Vec<TickBox>,
     region: Vec<Rect>,
 }
 
-static TICKS: Mutex<Ticks> = Mutex::new(Ticks {
-    marks: Vec::new(),
-    client: None,
-    placed: Placed::new(),
-    boxes: Vec::new(),
-    region: Vec::new(),
-});
-
-/// The window's native handle, once it exists; 0 before (and on Linux). Kept, because asking
-/// Tauri for it waits on the main thread, which may itself be waiting for [`TICKS`].
-static HWND: AtomicIsize = AtomicIsize::new(0);
-
 /// Builds the window hidden, with an empty region.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let window = native_window::floating(app, LABEL, "ticks", "TFT Buddy tick boxes")
-        .focusable(false)
-        .inner_size(640.0, 40.0)
-        .build()?;
-    if let Some(raw) = native_window::handle(&window) {
-        native_window::popup(raw, false);
-        native_window::set_region(raw, &[]);
-        HWND.store(raw, Ordering::SeqCst);
-    }
+    POPUP.create(app, (640.0, 40.0))?;
+    POPUP.cut_to(app, Vec::new());
     Ok(())
 }
 
@@ -108,45 +99,24 @@ pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
     sync(app, &mut ticks);
 }
 
-/// Shows the boxes the marks call for, or hides the window. It only touches the window when
-/// something changed, and raises it now and then ([`Placed`]). Called with the lock held, so the
-/// window's changes run in the order they were decided; so nothing here may wait on the main
-/// thread.
+/// Shows the boxes the marks call for, or hides the window.
 fn sync(app: &AppHandle, ticks: &mut Ticks) {
     let layout = ticks.client.and_then(|c| layout(&ticks.marks, c));
-    let (target, boxes, region) = match layout {
+    let (window, boxes, region) = match layout {
         Some(l) => (Some(l.window), l.boxes, l.region),
         None => (None, Vec::new(), Vec::new()),
     };
+    if region != ticks.region {
+        POPUP.cut_to(app, region.clone());
+        ticks.region = region;
+    }
+    let placed = POPUP.follow(app, |_| window);
     let redraw = boxes != ticks.boxes;
-    let reshape = region != ticks.region;
-    let place = target.and_then(|rect| ticks.placed.show(rect, Instant::now()));
-    let hide = target.is_none() && ticks.placed.hide();
     ticks.boxes = boxes;
-    ticks.region = region;
     // Sent again with each raise too, so a page that loaded late catches up.
-    if redraw || place.is_some() {
+    if redraw || matches!(placed, Some(Change::Move | Change::Raise)) {
         let _ = app.emit_to(LABEL, EVENT, &ticks.boxes);
     }
-    if !reshape && place.is_none() && !hide {
-        return;
-    }
-    let hwnd = HWND.load(Ordering::SeqCst);
-    if hwnd == 0 {
-        return;
-    }
-    let region = reshape.then(|| ticks.region.clone());
-    let _ = app.run_on_main_thread(move || {
-        if hide {
-            native_window::hide(hwnd);
-        }
-        if let Some(region) = region {
-            native_window::set_region(hwnd, &region);
-        }
-        if let Some((rect, moved)) = place {
-            native_window::place(hwnd, rect, moved);
-        }
-    });
 }
 
 struct Layout {
@@ -161,7 +131,7 @@ struct Layout {
 /// window is the same whichever cards are marked.
 fn layout(marks: &[ShopMark], client: ClientRect) -> Option<Layout> {
     let (cw, ch) = (f64::from(client.width), f64::from(client.height));
-    let unit = ch / 1440.0;
+    let unit = unit(client);
     let (w, h, out) = (BOX_W * unit, BOX_H * unit, OUT * unit);
     let on_strip: Vec<(&ShopMark, &String, Rect)> = marks
         .iter()

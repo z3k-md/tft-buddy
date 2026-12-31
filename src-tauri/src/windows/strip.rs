@@ -8,17 +8,18 @@
 //! left of the shop. The planner says what it shows ([`shows`]), and the follow
 //! thread places it ([`follow`]), beneath the planner while that's open.
 
-use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use buddy_planner::PlanStrip;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use crate::locks::lock;
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared};
-use crate::windows::native_window::{self, Placed, Rect};
+use crate::windows::game_rect;
+use crate::windows::native_window::Rect;
+use crate::windows::popup::Popup;
+use crate::windows::spot::{self, unit};
 
 pub const LABEL: &str = "strip";
 
@@ -38,13 +39,14 @@ const SHOP_CLEAR: f64 = 926.0 + 2.0 * MARGIN;
 /// The least room it's given, on a narrow window.
 const MIN_WIDTH: f64 = 200.0;
 
-/// The window's native handle, once it exists; 0 before (and on Linux). Kept, because asking
-/// Tauri for it waits on the main thread.
-static HWND: AtomicIsize = AtomicIsize::new(0);
+static POPUP: Popup =
+    Popup::control(LABEL, "TFT Buddy plan strip").dragged(|settings, client, at| {
+        // As large as it was where it started, or it would change size under the pointer.
+        settings.strip_scale = shown_scale(client, shape(), settings);
+        settings.strip_pos = Some(spot_in_room(client, at));
+    });
 /// What's on the strip. Nothing is locked under it.
 static SHAPE: Mutex<Shape> = Mutex::new(Shape::NONE);
-/// Where it was last put, so its own moves aren't read as drags.
-static PLACED: Mutex<Placed> = Mutex::new(Placed::new());
 /// Where the strip was, and its scale, as the grip was last pressed.
 static GRIPPED: Mutex<Option<(Rect, f64)>> = Mutex::new(None);
 
@@ -85,18 +87,8 @@ impl Shape {
     }
 }
 
-/// Builds the window hidden.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let window = native_window::floating(app, LABEL, "strip", "TFT Buddy plan strip")
-        .focusable(false)
-        .inner_size(640.0, ROW)
-        .build()?;
-    if let Some(raw) = native_window::handle(&window) {
-        native_window::popup(raw, false);
-        native_window::keep_drags_inside(raw);
-        HWND.store(raw, Ordering::SeqCst);
-    }
-    Ok(())
+    POPUP.create(app, (640.0, ROW))
 }
 
 /// What the strip now shows.
@@ -108,68 +100,20 @@ fn shape() -> Shape {
     *lock(&SHAPE)
 }
 
-/// Shows the strip over this client area while it has a row, or hides it (`None`). Called on
-/// every follow tick; it only touches the window when something changed, and raises it now and then
-/// ([`Placed`]), but never while the player drags it.
-pub fn follow(app: &AppHandle, shared: &Shared, client: Option<ClientRect>) {
-    let hwnd = HWND.load(Ordering::SeqCst);
-    if hwnd == 0 || native_window::dragging(hwnd) {
-        return;
-    }
-    let mut placed = lock(&PLACED);
-    // The spot is read under the lock a drag keeps it under, so an old one never pulls it back.
-    let target = client.and_then(|c| strip_rect(c, shape(), &shared.settings()));
-    let place = target.and_then(|rect| placed.show(rect, Instant::now()));
-    let hide = target.is_none() && placed.hide();
-    drop(placed);
-    if let Some((_, moved)) = place {
-        // Where it's wanted by then: a resize may have placed it since.
-        let _ = app.run_on_main_thread(move || {
-            let rect = lock(&PLACED).rect();
-            match (rect, crate::windows::open_panel_handle()) {
-                (Some(rect), Some(panel)) => native_window::place_under(hwnd, rect, moved, panel),
-                (Some(rect), None) => native_window::place(hwnd, rect, moved),
-                (None, _) => {}
-            }
-        });
-    } else if hide {
-        let _ = app.run_on_main_thread(move || native_window::hide(hwnd));
-    }
+/// Shows the strip over this client area while it has a row, or hides it (`None`).
+pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
+    POPUP.follow(app, |settings| strip_rect(client?, shape(), settings));
 }
 
 /// The strip has the keyboard: a press on it takes that from the planner, a window of the same app,
 /// though never from the game.
 pub fn has_keyboard() -> bool {
-    native_window::has_keyboard(HWND.load(Ordering::SeqCst))
+    POPUP.has_keyboard()
 }
 
 /// The player is dragging the strip.
 pub fn dragging() -> bool {
-    native_window::dragging(HWND.load(Ordering::SeqCst))
-}
-
-/// The strip moved. A move to anywhere but where we last put it is the player's drag: the new spot
-/// is remembered (and saved once the drag settles).
-pub fn moved(app: &AppHandle, x: i32, y: i32) {
-    let shared = app.state::<Arc<Shared>>();
-    let Some(client) = crate::windows::game_rect(&shared) else {
-        return;
-    };
-    let mut placed = lock(&PLACED);
-    let Some((px, py, w, h)) = placed.rect() else {
-        return;
-    };
-    if !native_window::dragged(HWND.load(Ordering::SeqCst), (px, py), (x, y)) {
-        return;
-    }
-    let dragged = (x, y, w, h);
-    placed.moved_to(dragged);
-    let spot = spot_of(client, dragged);
-    crate::windows::remember_spot(&shared, |s| {
-        // As large as it was where it started, or it would change size under the pointer.
-        s.strip_scale = shown_scale(client, shape(), s);
-        s.strip_pos = Some(spot);
-    });
+    POPUP.dragging()
 }
 
 /// The player drags the grip: `start` as it's pressed, then `by`, the size wanted against the size
@@ -177,13 +121,13 @@ pub fn moved(app: &AppHandle, x: i32, y: i32) {
 /// the spot are remembered (and saved once the drag settles).
 #[tauri::command(rename_all = "snake_case")]
 pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool, by: f64) {
-    let Some(client) = crate::windows::game_rect(&shared) else {
+    let Some(client) = game_rect(&shared) else {
         return;
     };
     let shape = shape();
     if start {
-        let rect = lock(&PLACED).rect();
-        *lock(&GRIPPED) = rect.map(|r| (r, shown_scale(client, shape, &shared.settings())));
+        let scale = shown_scale(client, shape, &shared.settings());
+        *lock(&GRIPPED) = POPUP.shown().map(|rect| (rect, scale));
         return;
     }
     let Some((from, scale)) = *lock(&GRIPPED) else {
@@ -193,27 +137,24 @@ pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool,
         return;
     }
     let (scale, spot) = resized(client, shape, from, scale * by);
-    {
-        let _placed = lock(&PLACED);
-        crate::windows::remember_spot(&shared, |s| {
-            s.strip_scale = scale;
-            s.strip_pos = Some(spot);
-        });
-    }
+    spot::remember(&shared, |settings| {
+        settings.strip_scale = scale;
+        settings.strip_pos = Some(spot);
+    });
     // Now, not on the next tick, so it keeps up with the pointer.
-    follow(&app, &shared, Some(client));
+    follow(&app, Some(client));
 }
 
 /// The scale and spot of a strip that was at `from` and is wanted at this scale.
 fn resized(client: ClientRect, shape: Shape, from: Rect, scale: f64) -> (f64, Spot) {
     let scale = Settings::strip_scale_in_range(scale).min(widest(client, shape));
     let (w, h) = size(client, shape, scale);
-    (scale, spot_of(client, (from.0, from.1, w, h)))
+    (scale, spot_in_room(client, (from.0, from.1, w, h)))
 }
 
 /// The window's size at this scale, in physical pixels.
 fn size(client: ClientRect, shape: Shape, scale: f64) -> (u32, u32) {
-    let unit = f64::from(client.height) / 1440.0 * scale;
+    let unit = unit(client) * scale;
     let (w, h) = shape.full();
     ((w * unit).round() as u32, (h * unit).round() as u32)
 }
@@ -226,11 +167,11 @@ fn widest(client: ClientRect, shape: Shape) -> f64 {
 /// The scale it shows at: the one set, or less for a plan too long for the game or, where it
 /// starts, for the room left of the shop.
 fn shown_scale(client: ClientRect, shape: Shape, settings: &Settings) -> f64 {
-    let (cw, ch) = (f64::from(client.width), f64::from(client.height));
     let most = if settings.strip_pos.is_some() {
         widest(client, shape)
     } else {
-        let room = (cw / 2.0 * 1440.0 / ch - SHOP_CLEAR).max(MIN_WIDTH);
+        let left_half = f64::from(client.width) / 2.0 / unit(client);
+        let room = (left_half - SHOP_CLEAR).max(MIN_WIDTH);
         room / shape.full().0
     };
     settings.strip_scale.min(most)
@@ -246,7 +187,7 @@ fn strip_rect(client: ClientRect, shape: Shape, settings: &Settings) -> Option<R
     let (x, y) = match settings.strip_pos {
         Some(spot) => (f64::from(spot.x) * free_x, f64::from(spot.y) * free_y),
         None => {
-            let margin = MARGIN * f64::from(client.height) / 1440.0;
+            let margin = MARGIN * unit(client);
             (margin.min(free_x), (free_y - margin).max(0.0))
         }
     };
@@ -259,9 +200,9 @@ fn strip_rect(client: ClientRect, shape: Shape, settings: &Settings) -> Option<R
 }
 
 /// The spot of a strip at this rect, as shares of the room it has to move in: 0 is against the left
-/// or top edge and 1 the right or bottom, so it stays against an edge as
-/// its rows and their length change.
-fn spot_of(client: ClientRect, (x, y, w, h): Rect) -> Spot {
+/// or top edge and 1 the right or bottom, so it stays against an edge as its rows and their length
+/// change.
+fn spot_in_room(client: ClientRect, (x, y, w, h): Rect) -> Spot {
     let (free_x, free_y) = free(client, w, h);
     let share = |at: i32, free: f64| (f64::from(at) / free.max(1.0)).clamp(0.0, 1.0) as f32;
     Spot {
@@ -326,7 +267,7 @@ mod tests {
         assert_eq!(x + w as i32, 100 + 1280 - 926 - 12);
         // Dragged from there, it keeps the size it had.
         let kept = shown_scale(wide, one(9), &start);
-        let spot = spot_of(wide, (500, 300, w, h));
+        let spot = spot_in_room(wide, (500, 300, w, h));
         let dragged = strip_rect(wide, one(9), &at(Some(spot), kept));
         assert_eq!(dragged, Some((500, 300, w, h)));
     }
@@ -337,14 +278,14 @@ mod tests {
         // Every pixel comes back as itself, or the strip would creep as it's dragged.
         for x in 100..=3540 - w as i32 {
             let dragged = (x, 50 + x % 1300, w, h);
-            let spot = spot_of(CLIENT, dragged);
+            let spot = spot_in_room(CLIENT, dragged);
             assert_eq!(
                 strip_rect(CLIENT, one(9), &at(Some(spot), 0.7)),
                 Some(dragged)
             );
         }
         // Dragged off the game, it comes back in.
-        let off = spot_of(CLIENT, (-500, 3000, w, h));
+        let off = spot_in_room(CLIENT, (-500, 3000, w, h));
         let back = strip_rect(CLIENT, one(9), &at(Some(off), 0.7)).unwrap();
         assert_eq!((back.0, back.1), (100, 1490 - h as i32));
     }
@@ -352,8 +293,8 @@ mod tests {
     #[test]
     fn against_an_edge_it_stays_there_as_the_plan_changes() {
         let (w, h) = size(CLIENT, one(9), 0.7);
-        let right = at(Some(spot_of(CLIENT, (3540 - w as i32, 50, w, h))), 0.7);
-        let left = at(Some(spot_of(CLIENT, (100, 50, w, h))), 0.7);
+        let right = at(Some(spot_in_room(CLIENT, (3540 - w as i32, 50, w, h))), 0.7);
+        let left = at(Some(spot_in_room(CLIENT, (100, 50, w, h))), 0.7);
         for tiles in 1..=12 {
             let (x, y, w, _) = strip_rect(CLIENT, one(tiles), &right).unwrap();
             assert_eq!((x + w as i32, y), (3540, 50));
@@ -373,7 +314,10 @@ mod tests {
         let (x, y, _, h) = strip_rect(CLIENT, two, &Settings::default()).unwrap();
         assert_eq!((x, y + h as i32), (100 + 12, 1490 - 12));
         let (w, h) = size(CLIENT, one(9), 0.7);
-        let bottom = at(Some(spot_of(CLIENT, (100, 1490 - h as i32, w, h))), 0.7);
+        let bottom = at(
+            Some(spot_in_room(CLIENT, (100, 1490 - h as i32, w, h))),
+            0.7,
+        );
         let (_, y, _, h) = strip_rect(CLIENT, two, &bottom).unwrap();
         assert_eq!(y + h as i32, 1490);
     }

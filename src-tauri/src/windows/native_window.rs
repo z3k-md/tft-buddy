@@ -10,24 +10,23 @@
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
-use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, Wry};
 
 use crate::locks::lock;
+use crate::status::ClientRect;
 
-/// A window for the page's `view`: frameless, transparent, topmost and out of the taskbar, made
-/// hidden and unfocused.
+/// A window for the view its label names (src/main.ts): frameless, transparent, topmost and out of
+/// the taskbar, made hidden and unfocused.
 pub fn floating<'a>(
     app: &'a AppHandle,
     label: &str,
-    view: &str,
     title: &str,
 ) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
     WebviewWindowBuilder::new(
         app,
         label,
-        WebviewUrl::App(format!("index.html?view={view}").into()),
+        WebviewUrl::App(format!("index.html?view={label}").into()),
     )
     .title(title)
     .transparent(true)
@@ -43,25 +42,14 @@ pub fn floating<'a>(
     .visible(false)
 }
 
-/// Makes the window a popup that lets every click through to the game.
-pub fn click_through(window: &WebviewWindow) -> tauri::Result<()> {
-    window.set_ignore_cursor_events(true)?;
-    if let Some(raw) = handle(window) {
-        popup(raw, true);
-    }
-    Ok(())
-}
-
-/// Shows a popup at `target`, or hides it (`None`), on the main thread.
-pub fn put(app: &AppHandle, raw: isize, target: Option<Rect>) {
-    let _ = app.run_on_main_thread(move || match target {
-        Some(rect) => place(raw, rect, true),
-        None => hide(raw),
-    });
-}
-
 /// A window's spot on screen: (x, y, width, height) in physical pixels.
 pub type Rect = (i32, i32, u32, u32);
+
+impl From<ClientRect> for Rect {
+    fn from(r: ClientRect) -> Self {
+        (r.x, r.y, r.width, r.height)
+    }
+}
 
 /// The game's client area: a window that [`keep_drags_inside`] stays in it as it's dragged.
 static DRAG_AREA: Mutex<Option<Rect>> = Mutex::new(None);
@@ -86,69 +74,6 @@ fn inside((x, y, w, h): Rect, area: Rect) -> Rect {
         at.min(start + room as i32 - size as i32).max(start)
     };
     (fit(x, w, area.0, area.2), fit(y, h, area.1, area.3), w, h)
-}
-
-/// How often a shown popup is raised over other topmost windows while nothing moved: a fallback
-/// for a topmost window (a game overlay, a tooltip) that lands over it without moving it or
-/// changing the front window, which nothing else would notice.
-pub const RAISE_EVERY: Duration = Duration::from_secs(1);
-
-/// Where a popup was last put and when it was last raised, so it's only touched when something
-/// changed, or to raise it now and then: never 20 times a second.
-#[derive(Debug)]
-pub struct Placed {
-    /// Where it was last put; kept while hidden.
-    rect: Option<Rect>,
-    shown: bool,
-    raised_at: Option<Instant>,
-}
-
-impl Placed {
-    pub const fn new() -> Self {
-        Self {
-            rect: None,
-            shown: false,
-            raised_at: None,
-        }
-    }
-
-    /// Where it was last put.
-    pub fn rect(&self) -> Option<Rect> {
-        self.rect
-    }
-
-    /// Where it is, while it's shown.
-    pub fn shown(&self) -> Option<Rect> {
-        self.rect.filter(|_| self.shown)
-    }
-
-    /// The window was moved to `rect` by someone else (the player dragging it).
-    pub fn moved_to(&mut self, rect: Rect) {
-        self.rect = Some(rect);
-    }
-
-    /// The window is wanted at `target` (at `now`): `Some((target, moved))` when it should be
-    /// [`place`]d now. It moves when `target` changed or when it was hidden;
-    /// otherwise it's only raised, once every [`RAISE_EVERY`].
-    pub fn show(&mut self, target: Rect, now: Instant) -> Option<(Rect, bool)> {
-        let moved = !self.shown || self.rect != Some(target);
-        self.rect = Some(target);
-        self.shown = true;
-        let raise = moved
-            || self
-                .raised_at
-                .is_none_or(|at| now.saturating_duration_since(at) >= RAISE_EVERY);
-        if !raise {
-            return None;
-        }
-        self.raised_at = Some(now);
-        Some((target, moved))
-    }
-
-    /// The window isn't wanted: true when it should be [`hide`]n now (it was shown).
-    pub fn hide(&mut self) -> bool {
-        std::mem::replace(&mut self.shown, false)
-    }
 }
 
 #[cfg(target_os = "macos")]
@@ -184,7 +109,7 @@ mod native {
     };
 
     use buddy_capture::GameWindow;
-    use tauri::{AppHandle, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
+    use tauri::{AppHandle, PhysicalPosition, PhysicalSize, WebviewWindow};
 
     use super::{DRAG_AREA, DRAGGED, Rect, inside};
     use crate::locks::lock;
@@ -405,7 +330,7 @@ mod native {
     }
 
     /// Asked of Windows whenever it matters ([`has_keyboard`]).
-    pub fn keyboard_moved(_: &Window, _: bool) {}
+    pub fn keyboard_moved(_: isize, _: bool) {}
 
     /// The planner is an ordinary window here.
     pub fn keyboard_panel(_: isize) {}
@@ -427,7 +352,7 @@ mod native {
     /// Windows places windows in pixels.
     pub fn set_scale(_: f64) {}
 
-    pub fn moved_to(_: &Window, at: PhysicalPosition<i32>) -> (i32, i32) {
+    pub fn moved_to(_: &WebviewWindow, at: PhysicalPosition<i32>) -> (i32, i32) {
         (at.x, at.y)
     }
 
@@ -447,7 +372,7 @@ mod native {
 #[cfg(not(any(windows, target_os = "macos")))]
 mod native {
     use buddy_capture::GameWindow;
-    use tauri::{AppHandle, PhysicalPosition, WebviewWindow, Window};
+    use tauri::{AppHandle, PhysicalPosition, WebviewWindow};
 
     use super::Rect;
 
@@ -487,7 +412,7 @@ mod native {
 
     pub fn hand_over_keyboard() {}
 
-    pub fn keyboard_moved(_: &Window, _: bool) {}
+    pub fn keyboard_moved(_: isize, _: bool) {}
 
     pub fn keyboard_panel(_: isize) {}
 
@@ -500,7 +425,7 @@ mod native {
 
     pub fn set_scale(_: f64) {}
 
-    pub fn moved_to(_: &Window, at: PhysicalPosition<i32>) -> (i32, i32) {
+    pub fn moved_to(_: &WebviewWindow, at: PhysicalPosition<i32>) -> (i32, i32) {
         (at.x, at.y)
     }
 
@@ -516,32 +441,6 @@ mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const A: Rect = (10, 20, 89, 89);
-    const B: Rect = (30, 20, 89, 89);
-
-    #[test]
-    fn a_popup_moves_on_change_and_is_raised_once_a_second() {
-        let t0 = Instant::now();
-        let at = |ms: u64| t0 + Duration::from_millis(ms);
-        let mut p = Placed::new();
-        // Nothing to hide before it was ever shown.
-        assert!(!p.hide());
-        assert_eq!(p.show(A, at(0)), Some((A, true)));
-        // The same spot each follow tick: left alone, then raised once a second.
-        assert_eq!(p.show(A, at(50)), None);
-        assert_eq!(p.show(A, at(999)), None);
-        assert_eq!(p.show(A, at(1000)), Some((A, false)));
-        assert_eq!(p.show(A, at(1050)), None);
-        // A new spot moves it at once, and starts the second again.
-        assert_eq!(p.show(B, at(1100)), Some((B, true)));
-        assert_eq!(p.show(B, at(2000)), None);
-        // Hidden once; shown again it moves, even to the same spot.
-        assert!(p.hide());
-        assert!(!p.hide());
-        assert_eq!(p.rect(), Some(B));
-        assert_eq!(p.show(B, at(2100)), Some((B, true)));
-    }
 
     #[test]
     fn a_window_past_an_edge_comes_back_to_it() {
@@ -633,16 +532,5 @@ mod tests {
             let _ = DeleteObject(region.into());
             let _ = DestroyWindow(window);
         }
-    }
-
-    #[test]
-    fn a_drag_to_the_target_needs_no_move() {
-        let t0 = Instant::now();
-        let mut p = Placed::new();
-        assert_eq!(p.show(A, t0), Some((A, true)));
-        // The player dragged it to B, and B is where it's now wanted.
-        p.moved_to(B);
-        assert_eq!(p.show(B, t0 + Duration::from_millis(50)), None);
-        assert_eq!(p.show(B, t0 + RAISE_EVERY), Some((B, false)));
     }
 }

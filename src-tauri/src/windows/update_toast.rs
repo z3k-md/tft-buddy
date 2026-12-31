@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager, Monitor};
 use crate::status::Shared;
 use crate::windows;
 use crate::windows::native_window::{self, Rect};
+use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "update";
 /// What the card says, to its window.
@@ -31,18 +32,7 @@ struct Countdown<'a> {
     from_ms: u64,
 }
 
-/// Makes the card's window, hidden. Not on the main thread, which it waits for.
-fn create(app: &AppHandle) -> tauri::Result<()> {
-    let window = native_window::floating(app, LABEL, "update", "TFT Buddy update")
-        .focusable(false)
-        .inner_size(SIZE.0, SIZE.1)
-        .build()?;
-    app.run_on_main_thread(move || {
-        if let Err(e) = native_window::click_through(&window) {
-            log::warn!("the update card takes clicks: {e}");
-        }
-    })
-}
+static POPUP: Popup = Popup::display(LABEL, "TFT Buddy update");
 
 /// Counts down to installing `version`, on the calling thread. Returns whether it got to the end:
 /// it stops, and the card goes, once `stop` says so. Not on the main thread. An update doesn't
@@ -54,28 +44,21 @@ pub fn count_down(
     stop: impl Fn() -> bool,
 ) -> bool {
     if app.get_webview_window(LABEL).is_none() {
-        match create(app) {
+        match POPUP.create(app, SIZE) {
             Ok(()) => std::thread::sleep(PAGE_LOADS),
             Err(e) => log::error!("couldn't create the update card: {e}"),
         }
     }
-    let raw = handle(app);
     let corner = screen(app, shared).map(|m| {
         native_window::set_scale(m.scale_factor());
         let area = m.work_area();
         let (at, size) = (area.position, area.size);
         corner((at.x, at.y, size.width, size.height), m.scale_factor())
     });
-    let show = |target| {
-        if let Some(raw) = raw {
-            native_window::put(app, raw, target);
-        }
-    };
     let end = Instant::now() + COUNT_FROM;
-    let mut shown = false;
     loop {
         if stop() {
-            show(None);
+            hide(app);
             return false;
         }
         let left = end.saturating_duration_since(Instant::now());
@@ -88,23 +71,14 @@ pub fn count_down(
         if left.is_zero() {
             return true;
         }
-        if !shown && corner.is_some() {
-            show(corner);
-            shown = true;
-        }
+        POPUP.follow(app, |_| corner);
         std::thread::sleep(TICK);
     }
 }
 
 /// Takes the card down.
 pub fn hide(app: &AppHandle) {
-    if let Some(raw) = handle(app) {
-        native_window::put(app, raw, None);
-    }
-}
-
-fn handle(app: &AppHandle) -> Option<isize> {
-    native_window::handle(&app.get_webview_window(LABEL)?)
+    POPUP.follow(app, |_| None);
 }
 
 /// The screen TFT is on, or the main one.
