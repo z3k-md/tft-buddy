@@ -15,10 +15,10 @@ use ts_rs::TS;
 use crate::state::Player;
 
 /// Rows below full HP in one read that show the match is under way: more than a misread.
-pub const HURT_ROWS: usize = 3;
+const HURT_ROWS: usize = 3;
 /// Rows that must all show full HP, in [`FRESH_READS`] reads running, to start a new match.
-pub const FRESH_ROWS: usize = 7;
-pub const FRESH_READS: u32 = 2;
+const FRESH_ROWS: usize = 7;
+const FRESH_READS: u32 = 2;
 const FULL_HP: u32 = 100;
 
 /// Watches the player list for the start of a new match.
@@ -103,7 +103,7 @@ impl MatchWatch {
 }
 
 /// Of a player list's rows' HP: how many are full, and how many have lost some.
-pub fn hp_rows(hps: impl Iterator<Item = Option<u32>>) -> (usize, usize) {
+fn hp_rows(hps: impl Iterator<Item = Option<u32>>) -> (usize, usize) {
     hps.fold((0, 0), |(full, lost), hp| match hp {
         Some(FULL_HP) => (full + 1, lost),
         Some(hp) if hp < FULL_HP => (full, lost + 1),
@@ -120,60 +120,37 @@ pub fn shows_hurt(hps: impl Iterator<Item = Option<u32>>) -> bool {
 mod tests {
     use super::*;
 
-    fn rows(hps: &[Option<u32>]) -> Vec<Player> {
-        hps.iter()
-            .enumerate()
-            .map(|(slot, &hp)| Player {
-                slot,
-                name: None,
-                hp,
-                you: false,
-                id: None,
-            })
-            .collect()
+    /// A list whose rows start with these HPs, the rest of the eight at full HP.
+    fn list(hps: &[Option<u32>]) -> Vec<Player> {
+        let hps = hps.iter().copied().chain(std::iter::repeat(Some(FULL_HP)));
+        let row = |(slot, hp)| Player {
+            slot,
+            name: None,
+            hp,
+            you: false,
+            id: None,
+        };
+        (0..8).zip(hps).map(row).collect()
     }
-
-    const FRESH: [Option<u32>; 8] = [Some(100); 8];
-    const HURT: [Option<u32>; 8] = [
-        Some(90),
-        Some(80),
-        Some(70),
-        Some(60),
-        Some(100),
-        Some(100),
-        Some(100),
-        Some(100),
-    ];
 
     #[test]
     fn a_new_match_needs_a_match_under_way_then_two_fresh_reads() {
         let mut w = MatchWatch::default();
+        let mut see = |hps: &[Option<u32>], t_ms| w.observe(Some(&list(hps)), t_ms);
         // A first match starts at full HP: nothing to split from.
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 1_000), None);
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 2_000), None);
+        assert_eq!(see(&[], 1_000), None);
+        assert_eq!(see(&[], 2_000), None);
         // One misread row isn't a match under way.
-        let one = [
-            Some(100),
-            Some(10),
-            Some(100),
-            Some(100),
-            Some(100),
-            Some(100),
-            Some(100),
-            Some(100),
-        ];
-        assert_eq!(w.observe(Some(&rows(&one)), 3_000), None);
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 4_000), None);
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 5_000), None);
-        assert_eq!(w.observe(Some(&rows(&HURT)), 6_000), None);
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 7_000), None);
-        assert_eq!(
-            w.observe(Some(&rows(&FRESH)), 8_000),
-            Some(NewMatch {
-                since_ms: 6_000,
-                at_ms: 8_000
-            })
-        );
+        assert_eq!(see(&[Some(10)], 3_000), None);
+        assert_eq!(see(&[], 4_000), None);
+        assert_eq!(see(&[], 5_000), None);
+        assert_eq!(see(&[Some(90), Some(80), Some(70)], 6_000), None);
+        assert_eq!(see(&[], 7_000), None);
+        let new = NewMatch {
+            since_ms: 6_000,
+            at_ms: 8_000,
+        };
+        assert_eq!(see(&[], 8_000), Some(new));
         // The watch starts over on the new match.
         assert_eq!(w, MatchWatch::default());
     }
@@ -181,32 +158,14 @@ mod tests {
     #[test]
     fn a_missing_or_partial_list_breaks_the_fresh_run() {
         let mut w = MatchWatch::resume(Some(1_000));
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 2_000), None);
+        assert_eq!(w.observe(Some(&list(&[])), 2_000), None);
         assert_eq!(w.observe(None, 3_000), None);
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 4_000), None);
+        assert_eq!(w.observe(Some(&list(&[])), 4_000), None);
         // Six rows read at full HP, two unread: not enough to call it fresh.
-        let partial = [
-            Some(100),
-            Some(100),
-            Some(100),
-            Some(100),
-            Some(100),
-            Some(100),
-            None,
-            None,
-        ];
-        assert_eq!(w.observe(Some(&rows(&partial)), 5_000), None);
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 6_000), None);
-        assert!(w.observe(Some(&rows(&FRESH)), 7_000).is_some());
-    }
-
-    #[test]
-    fn a_resumed_watch_knows_the_hurt_and_wants_a_whole_fresh_run() {
-        let mut w = MatchWatch::resume(Some(1_000));
-        assert_eq!(w.observe(Some(&rows(&FRESH)), 3_000), None);
-        assert_eq!(
-            w.observe(Some(&rows(&FRESH)), 4_000).map(|m| m.since_ms),
-            Some(1_000)
-        );
+        assert_eq!(w.observe(Some(&list(&[None, None])), 5_000), None);
+        assert_eq!(w.observe(Some(&list(&[])), 6_000), None);
+        // Resumed, it knew the match had been under way.
+        let new = w.observe(Some(&list(&[])), 7_000);
+        assert_eq!(new.map(|m| m.since_ms), Some(1_000));
     }
 }
