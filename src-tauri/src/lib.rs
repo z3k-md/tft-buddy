@@ -42,6 +42,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use buddy_gamestate::bench;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 use crate::art::{ART_EVENT, ArtCache};
@@ -227,7 +228,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     ));
 
     let plans = planner::plans_path(app)?;
-    let star_log = gamestate::DEV.then(|| cache_dir.join(star_log::FILE));
+    let star_log = gamestate::DEV.then(|| bench::collected().join(star_log::FILE));
     let planner = Planner::start(app.clone(), catalog, plans, star_log);
     app.manage(planner.clone());
 
@@ -249,7 +250,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         Box::new(move || planner.match_on())
     };
     let catalog = planner.catalog().clone();
-    let reader = ScreenReader::start(shared.clone(), catalog, &cache_dir, match_on)
+    let reader = ScreenReader::start(shared.clone(), catalog, bench::dataset(), match_on)
         .map(Arc::new)
         .inspect_err(|e| shared.error(format!("couldn't start the game-state reader: {e}")))
         .ok();
@@ -261,11 +262,15 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => shared.error(format!("couldn't start the capture service: {e}")),
     }
     windows::start_following(app.clone(), shared.clone())?;
-    panel_shots::start(app.clone(), &cache_dir);
+    panel_shots::start(app.clone(), bench::collected().join(panel_shots::FOLDER));
     if let Some(reader) = reader {
         live_match::start(app, reader);
     }
-    perf::start(app.clone(), shared.clone(), &cache_dir);
+    perf::start(
+        app.clone(),
+        shared.clone(),
+        bench::collected().join(perf::FOLDER),
+    );
     start_status_ticker(app.clone(), shared.clone())?;
     // A new install shows itself: with TFT closed there's only the tray icon to find.
     if !shared.settings().welcomed {

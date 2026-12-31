@@ -23,11 +23,10 @@
 //! [`GLANCE`], only to see a match begin.
 //!
 //! No frame is kept, and a release build keeps nothing it reads. Dev builds save cuts with new
-//! pixels to a dataset, in `dataset` under the app's cache folder, a few per region per game
-//! (`buddy_gamestate::collector`), to be labelled and scored against. Hiding what's shown in
+//! pixels to a dataset ([`bench::dataset`]), a few per region per game (`buddy_gamestate::collector`), to be labelled and scored against. Hiding what's shown in
 //! Settings stops none of it.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -190,7 +189,7 @@ impl ScreenReader {
     pub fn start(
         shared: Arc<Shared>,
         catalog: Arc<Catalog>,
-        cache_dir: &Path,
+        dataset: PathBuf,
         match_on: MatchOn,
     ) -> std::io::Result<Self> {
         if !buddy_gamestate::set::use_catalog(catalog) {
@@ -198,7 +197,7 @@ impl ScreenReader {
         }
         let make: MakeOcr = Arc::new(make_ocr);
         // Where the collector keeps cuts, in dev builds.
-        let dataset = DEV.then(|| cache_dir.join("dataset"));
+        let dataset = DEV.then_some(dataset);
         if let Some(dir) = &dataset {
             log::info!("dev: collecting cuts into {}", dir.display());
         }
@@ -402,7 +401,8 @@ mod tests {
         let match_on = Arc::new(AtomicBool::new(false));
         let planner = match_on.clone();
         let on: MatchOn = Box::new(move || planner.load(Ordering::Relaxed));
-        let reader = ScreenReader::start(shared, Arc::new(catalog), &dir, on).expect("start");
+        let reader =
+            ScreenReader::start(shared, Arc::new(catalog), dir.join("dataset"), on).expect("start");
         let pixels = vec![0; 64 * 36 * 4];
         let see = || {
             reader.see(RawFrame {

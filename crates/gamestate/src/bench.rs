@@ -328,14 +328,20 @@ fn leaves(v: &Value) -> BTreeMap<String, Value> {
     out
 }
 
-/// Where the dev build collects its cuts: in the app's cache folder.
-pub fn dataset() -> PathBuf {
+/// Where dev builds keep what they collect. It isn't in the app's own folders, so nothing that clears
+/// those takes it along.
+pub fn collected() -> PathBuf {
     let caches = if cfg!(target_os = "macos") {
         Path::new(&std::env::var_os("HOME").unwrap_or_default()).join("Library/Caches")
     } else {
         PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
     };
-    caches.join("md.zee.tftbuddy").join("dataset")
+    caches.join("tft-buddy-lab")
+}
+
+/// Where dev builds collect their cuts.
+pub fn dataset() -> PathBuf {
+    collected().join("dataset")
 }
 
 /// The cuts (`.png` with a `.json` beside it) under `dir`, sorted. Dot folders are skipped:

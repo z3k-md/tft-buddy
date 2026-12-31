@@ -6,7 +6,7 @@
 //! The panel's own page is captured (WebView2's CapturePreview, or WKWebView's snapshot on a Mac):
 //! never the game or another window.
 //! A frame the same as the last one is skipped, and only the newest [`KEEP`] stay, as
-//! `<unix ms>.png` in `panel-shots` under the app's cache folder.
+//! `<unix ms>.png` in [`FOLDER`] beside the other things dev builds collect.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +22,7 @@ use crate::threads;
 
 /// Only dev builds record the panel.
 pub const ENABLED: bool = cfg!(debug_assertions);
+pub const FOLDER: &str = "panel-shots";
 /// How many screenshots are kept; older ones are deleted.
 pub const KEEP: usize = 300;
 const EVERY: Duration = Duration::from_secs(1);
@@ -40,11 +41,10 @@ pub fn panel_changed() {
 }
 
 /// Screenshots the panel, [`EVERY`] at most, while it's open and changes, for the life of the app.
-pub fn start(app: AppHandle, cache_dir: &Path) {
+pub fn start(app: AppHandle, dir: PathBuf) {
     if !ENABLED {
         return;
     }
-    let dir = cache_dir.join("panel-shots");
     let shown = dir.display().to_string();
     let started = threads::spawn("buddy-panel-shots", "the panel screenshots", move || {
         let mut last: Option<Vec<u8>> = None;

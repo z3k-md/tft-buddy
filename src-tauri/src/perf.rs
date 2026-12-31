@@ -1,9 +1,9 @@
 //! Dev builds: performance logging, turned on in Settings (`Settings::log_performance`).
 //!
 //! While it's on and the game is open, `buddy_perf` times everything instrumented with it, across
-//! every crate, into a log per game process in `perf` under the app's cache folder, the newest
-//! [`KEEP`] kept. This module opens and closes the log, says what was on screen, samples where the
-//! app's CPU and GPU time and memory go (its threads and the WebView2 processes that draw its
+//! every crate, into a log per game process in [`FOLDER`] beside the other things dev builds
+//! collect, the newest [`KEEP`] kept. This module opens and closes the log, says what was on screen,
+//! samples where the app's CPU and GPU time and memory go (its threads and the WebView2 processes that draw its
 //! windows) and how busy the whole machine is, and takes in what the windows time themselves
 //! (src/perf.ts), which they send at each [`EVENT`].
 //! `bun scripts/perf.ts` sums a log up.
@@ -30,6 +30,7 @@ use crate::{threads, usage};
 
 /// Only dev builds time themselves.
 pub const ENABLED: bool = crate::gamestate::DEV;
+pub const FOLDER: &str = "perf";
 /// To every window: `true` every window of the log, for what it timed since the last; `false`
 /// when the log closes.
 pub const EVENT: &str = "perf://beat";
@@ -53,12 +54,11 @@ static LOGGER: OnceLock<Thread> = OnceLock::new();
 static ENDED: AtomicBool = AtomicBool::new(false);
 
 /// Starts the logger's thread for the life of the app. Called on the main thread.
-pub fn start(app: AppHandle, shared: Arc<Shared>, cache_dir: &Path) {
+pub fn start(app: AppHandle, shared: Arc<Shared>, dir: PathBuf) {
     if !ENABLED {
         return;
     }
     MAIN_THREAD.store(current_thread(), Ordering::Relaxed);
-    let dir = cache_dir.join("perf");
     threads::spawn("buddy-perf", "the performance log", move || {
         run(&app, &shared, &dir)
     });

@@ -51,7 +51,7 @@ Dev builds don't update themselves or start with Windows. They also have:
 - a performance log: turn it on in Settings and play, and each run of the game leaves one, the newest 300 kept. `bun scripts/perf.ts` sums up the newest; `--all --by match` or `--by commit` compares them, `--by scene` tells the fights from the rest, `--by panel` or `--panel closed` the time with the planner open from the time without, and `--json` is for other tools
 - a rehearsal of an update: Check for updates in Settings always finds one, which waits out a game, counts down and installs nothing
 
-What they save is in `%LOCALAPPDATA%\md.zee.tftbuddy` (`~/Library/Caches/md.zee.tftbuddy` on a Mac).
+What they save is in `%LOCALAPPDATA%\tft-buddy-lab` (`~/Library/Caches/tft-buddy-lab` on a Mac), apart from the app's own folders.
 
 ## Set data
 
