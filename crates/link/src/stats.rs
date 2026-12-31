@@ -140,11 +140,12 @@ pub struct StatsPack {
     /// By unit id.
     pub builds: BTreeMap<String, Vec<StatsBuild>>,
     pub emblems: Vec<StatsEmblem>,
-    /// By Collab group, whatever the sample; `None` from a server that has none, or in a copy kept by a build that didn't
-    /// know of them.
+    /// By Collab group, whatever the sample; `None` from a server that has none, or in a copy kept by a
+    /// build that didn't know of them.
     #[serde(default)]
     pub collab: Option<Vec<StatsCollab>>,
-    /// The boards players end on with Sona, the most played first; whatever the sample, and `None`, as `collab`.
+    /// The boards players end on with Sona, the most played first; whatever the sample, and `None`, as
+    /// `collab`.
     #[serde(default)]
     pub finishes: Option<Vec<StatsFinish>>,
     /// The board files Explorer runs on; `None` from a server that has none.
@@ -159,8 +160,8 @@ pub struct ExplorerFiles {
     pub boards: Vec<String>,
     /// The comp of every board in them, in the same order.
     pub comps: String,
-    /// The region of every board, and its player's and lobby's rank, the same way; `None` from a server that has only
-    /// the whole sample.
+    /// The region of every board, and its player's and lobby's rank, the same way; `None` from a server
+    /// that has only the whole sample.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub samples: Option<String>,
 }

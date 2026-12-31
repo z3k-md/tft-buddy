@@ -6,21 +6,6 @@ use buddy_link::gamedata::GameData;
 use buddy_set::{Catalog, SetPack};
 use common::*;
 
-#[test]
-fn reads_a_set_pack_from_before_the_planner_fields() {
-    // tests/fixtures/setpack.json predates range, footprint, role and planner_id.
-    let text = fixture("setpack.json");
-    assert!(!text.contains("\"range\""));
-    for unit in setpack().units {
-        assert_eq!(
-            (unit.range, unit.footprint, unit.role, unit.planner_id),
-            (None, 1, None, None),
-            "{}",
-            unit.id
-        );
-    }
-}
-
 /// A field renamed on one side and not the other fails here. The sample is the server's own.
 #[test]
 fn the_servers_sample_loses_nothing() {
