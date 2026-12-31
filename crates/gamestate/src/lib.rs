@@ -30,7 +30,7 @@
 //! on a single frame. A pipeline whose crop hasn't changed since its
 //! last read is skipped, so a still screen costs almost nothing.
 //!
-//! Some pipelines have a memory. The player list's is a [`roster`] that knows each player by what
+//! Some pipelines have a memory. The player list's knows each player ([`players`]) by what
 //! their name looks like, whatever it says; the trait list's knows the names it has read by their
 //! pictures, and the board's holds a fight over until the next round.
 //!
@@ -38,7 +38,7 @@
 //! the unit in a picture, and [`lineup`], which works out who fits the trait list. [`units`] follows
 //! units through the match and names them by all three.
 //!
-//! Shared parts: [`digits`] reads numbers by the digits' pictures and [`names`] a player's name,
+//! Shared parts: [`digits`] reads numbers by the digits' pictures,
 //! [`mask`] splits ink into connected blobs, [`panel`] knows the game's tooltips by their shade,
 //! [`pixel`] measures pixels and their spread, and [`text`] reads text and redraws glyphs so the OS
 //! engine reads them.
@@ -63,15 +63,14 @@ pub mod lineup;
 pub mod mask;
 pub mod match_state;
 pub mod matches;
-pub mod names;
 mod numbers;
 pub mod odds;
 pub mod panel;
 pub mod pipeline;
 pub mod pipelines;
 pub mod pixel;
+pub mod players;
 pub mod replay;
-pub mod roster;
 pub mod rows;
 pub mod rules;
 pub mod set;

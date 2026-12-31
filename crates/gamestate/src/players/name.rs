@@ -1,5 +1,5 @@
 //! Reads a player's name from a clean picture of it: white ink on black, as the player list's
-//! [`crate::roster::Picture`] and the loading screen draw it.
+//! [`super::NamePicture::draw`] and the loading screen draw it.
 
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;

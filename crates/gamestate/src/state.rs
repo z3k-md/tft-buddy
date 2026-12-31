@@ -62,7 +62,7 @@ pub struct Player {
     pub hp: Option<u32>,
     /// The local player's row.
     pub you: bool,
-    /// Which of the other players this is ([`crate::roster`]): theirs for the whole match,
+    /// Which of the other players this is ([`crate::players`]): theirs for the whole match,
     /// whatever their place and whether or not their name reads. `None` for the local player,
     /// and for a row whose name is covered.
     pub id: Option<u32>,
@@ -413,7 +413,7 @@ impl Reading {
     }
 }
 
-/// A player list as its rows show it: without who the roster takes each player for, which no
+/// A player list as its rows show it: without who each player is taken for, which no
 /// one cut says.
 fn player_values(players: &[Player]) -> serde_json::Value {
     players

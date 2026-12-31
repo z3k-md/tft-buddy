@@ -22,7 +22,7 @@ A change the game couldn't have made (`rules.rs`) needs a second reading that ag
 
 ## Players
 
-`roster.rs` knows each player by the picture of their name, in any script, so a row only has to be matched. Text recognition reads a name once, until it's settled. HP is read by the digits' shapes (`digits.rs`).
+`players/` knows each player by the picture of their name, in any script, so a row only has to be matched. Text recognition reads a name once, until it's settled. HP is read by the digits' shapes (`digits.rs`).
 
 ## Units
 

@@ -4,7 +4,7 @@
 //!
 //! The names are the ones the player list shows, larger, and on screen for a good while before
 //! the match with nothing drawn over them. So they're read here, once, and the list's rows are
-//! held to them ([`crate::roster`]).
+//! held to them ([`crate::players`]).
 
 use std::sync::Arc;
 
@@ -17,11 +17,12 @@ use crate::layout::{
     LOADING_COLUMNS, LOADING_NAME, LOADING_PORTRAIT_DY, LOADING_PORTRAIT_R, LOADING_ROWS, Screen,
     Spot,
 };
-use crate::names;
 use crate::pipeline::Pipeline;
 use crate::pixel;
-use crate::roster::Names;
+use crate::players::{Extent, NameVotes, name};
 use crate::state::{Loading, LoadingCard, Reading};
+
+const CARDS: usize = LOADING_ROWS.len() * LOADING_COLUMNS.len();
 
 /// The gold of the local player's name, and the cream of the others'.
 const GOLD: [f32; 3] = [200.0, 157.0, 60.0];
@@ -45,7 +46,7 @@ const GOLD_RED: i32 = 100;
 /// The height of a name's capitals, reference units.
 const CAPITALS: f32 = 17.0;
 /// How much a name is scaled up for the OS engine, from its size at 1440 pixels tall.
-const SCALES: &[f32] = &[2.0, 1.5, 2.5, 3.0];
+const SCALES: [f32; 4] = [2.0, 1.5, 2.5, 3.0];
 /// Longer than this without a loading screen, and the next one is another match's.
 const SAME_SCREEN_MS: u64 = 45_000;
 
@@ -83,18 +84,31 @@ fn middles() -> impl Iterator<Item = (f32, f32)> {
 
 pub struct LoadingPipeline {
     ocr: Arc<dyn TextReader>,
-    /// When the loading screen on now was first and last seen, and the votes on each card's name.
-    seen: Option<(u64, u64)>,
-    names: Vec<Names>,
+    showing: Option<Showing>,
+}
+
+struct Showing {
+    /// When it was first and last seen.
+    since_ms: u64,
+    seen_ms: u64,
+    /// On what each card's name says.
+    votes: [NameVotes; CARDS],
 }
 
 impl LoadingPipeline {
     pub fn new(ocr: Arc<dyn TextReader>) -> Self {
-        Self {
-            ocr,
-            seen: None,
-            names: Vec::new(),
-        }
+        Self { ocr, showing: None }
+    }
+
+    fn showing(&mut self, t_ms: u64) -> &mut Showing {
+        let same = |s: &Showing| t_ms.saturating_sub(s.seen_ms) < SAME_SCREEN_MS;
+        let last = self.showing.take().filter(same);
+        let (since_ms, votes) = last.map_or((t_ms, Default::default()), |s| (s.since_ms, s.votes));
+        self.showing.insert(Showing {
+            since_ms,
+            seen_ms: t_ms,
+            votes,
+        })
     }
 }
 
@@ -105,54 +119,41 @@ impl Pipeline for LoadingPipeline {
 
     fn read(&mut self, cut: &Cut) -> Reading {
         let u = cut.screen().scale;
-        let t = cut.meta.t_ms;
-        let since_ms = match self.seen {
-            Some((since, last)) if t.saturating_sub(last) < SAME_SCREEN_MS => since,
-            _ => {
-                self.names = vec![Names::default(); LOADING_ROWS.len() * LOADING_COLUMNS.len()];
-                t
-            }
-        };
-        self.seen = Some((since_ms, t));
+        let ocr = self.ocr.clone();
+        let showing = self.showing(cut.meta.t_ms);
         let spots: Vec<RgbaImage> = middles()
             .map(|(x, y)| cut.crop(cut.spot(LOADING_NAME.offset(x, y))))
             .collect();
         // The one name in gold.
-        let gold: Vec<bool> = spots.iter().map(in_gold).collect();
-        let you = gold
-            .iter()
-            .position(|&g| g)
-            .filter(|_| gold.iter().filter(|&&g| g).count() == 1);
+        let mut gold = (0..CARDS).filter(|&card| in_gold(&spots[card]));
+        let your_card = gold.next().filter(|_| gold.next().is_none());
         let mut cards = Vec::new();
-        for (i, spot) in spots.iter().enumerate() {
-            let you = you == Some(i);
-            let names = &mut self.names[i];
-            if !names.settled() {
+        for (card, (spot, votes)) in spots.iter().zip(&mut showing.votes).enumerate() {
+            let you = your_card == Some(card);
+            if !votes.settled() {
                 let image = ink(spot, if you { GOLD } else { CREAM });
-                for scale in SCALES {
-                    names.vote(
-                        names::read(self.ocr.as_ref(), &image, scale / u, CAPITALS * u),
-                        true,
-                    );
-                }
+                let read = |n| {
+                    let scale = SCALES[n % SCALES.len()] / u;
+                    name::read(ocr.as_ref(), &image, scale, CAPITALS * u)
+                };
+                votes.ask(SCALES.len(), Extent::Whole, read);
             }
             cards.push(LoadingCard {
-                name: names.text().map(str::to_string),
+                name: votes.text().map(str::to_string),
                 you,
             });
         }
         Reading::Loading {
             loading: Some(Loading {
-                since_ms,
-                seen_ms: t,
+                since_ms: showing.since_ms,
+                seen_ms: showing.seen_ms,
                 cards,
             }),
         }
     }
 
     fn reset(&mut self) {
-        self.seen = None;
-        self.names.clear();
+        self.showing = None;
     }
 }
 

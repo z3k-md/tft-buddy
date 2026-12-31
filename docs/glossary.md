@@ -47,7 +47,7 @@ Terms as TFT Buddy's code uses them.
 - **Marks switch**: the shop marks on or off, all at once (the floating button's right-click or the switch in the panel header). Every planned champion not **ticked off** is marked while it's on.
 - **Tick box**: the "☐ 2★" in a marked card's top-right corner. A click **ticks off** its champion: the shop stops marking it until the next match, or until its tick on the planner's board is clicked.
 - **Match state**: what is known of the match being played, each value with when it was last seen so. It's all a feature gets, whichever **source** found it out: today the game-state reader, the only one.
-- **Roster**: the other players in a match as the game-state reader knows them, each by the picture of their name in the player list, so a row is theirs wherever it moves. What the name says is a separate question, and may stay unknown.
+- **Opponents**: the other players in a match as the game-state reader knows them, each by the picture of their name in the player list, so a row is theirs wherever it moves. What the name says is a separate question, and may stay unknown.
 - **Scene**: what a captured frame shows, by the game's own signs: planning on your own board, scouting, a fight, a carousel, or a match dimmed by a menu or a choice.
 - **Gate**: the first step of the game-state reader. It tells a frame's scene and lets through only the parts worth reading: your board only while planning with nothing over it, the rest of the display in fights too. Whatever it closes keeps its last known value.
 - **Spot**: where one of the player's units stands, as guides write it: `A1` (the row nearest the middle of the board, its leftmost hex) to `D7`, or `bench1` to `bench9`.

@@ -2,8 +2,8 @@
 //! and an HP box. The local player's row is drawn larger, a big HP number and no name, and pushes
 //! the rows under it down a little; the row of a player being watched slides left a little.
 //!
-//! A row's name isn't read each time: the [`Roster`] knows whose it is by its picture, and says
-//! their name. The OS engine reads a name only until the roster has settled what it says.
+//! A row's name isn't read each time: [`Opponents`] knows whose it is by its picture, and says
+//! their name. The OS engine reads a name only until it's settled what it says.
 
 mod badge;
 mod list;
@@ -15,9 +15,8 @@ use buddy_vision::ocr::TextReader;
 
 use crate::cut::{Cut, Region};
 use crate::layout::{PLAYER_SLOTS, player_row};
-use crate::names;
 use crate::pipeline::Pipeline;
-use crate::roster::{Look, Roster};
+use crate::players::{Glimpse, Opponents};
 use crate::state::{GameState, Player, Reading};
 pub(crate) use list::List;
 use list::Row;
@@ -25,18 +24,10 @@ use list::Row;
 /// The local player's frame sits this far below the middle of its row's spot, reference units.
 const YOU_DY: f32 = 5.0;
 
-/// How much a name's picture is scaled up for the OS engine, from its size at 1440 pixels tall:
-/// it slips differently at each, so each read of a name is one of these in turn.
-const NAME_SCALES: &[f32] = &[2.5, 3.5, 1.5, 4.0];
-/// The height of a name's capitals.
-const CAPITALS: f32 = 14.0;
-/// Reads of an unsettled name made from one cut.
-const READS_PER_CUT: usize = 3;
-
 pub struct PlayersPipeline {
     ocr: Arc<dyn TextReader>,
-    roster: Roster,
-    /// The capture time of the loading screen the roster was told of.
+    opponents: Opponents,
+    /// The capture time of the loading screen the opponents were named by.
     loading: Option<u64>,
 }
 
@@ -44,34 +35,8 @@ impl PlayersPipeline {
     pub fn new(ocr: Arc<dyn TextReader>) -> Self {
         Self {
             ocr,
-            roster: Roster::default(),
+            opponents: Opponents::default(),
             loading: None,
-        }
-    }
-
-    /// Who the pipeline takes the rows for.
-    #[cfg(test)]
-    fn roster(&self) -> &Roster {
-        &self.roster
-    }
-
-    /// Votes on what an unsettled player's name says, off their picture.
-    fn read_name(&mut self, id: u32) {
-        let _span = buddy_perf::span("players.name");
-        let Some(e) = self.roster.get_mut(id) else {
-            return;
-        };
-        let whole = e.picture.whole();
-        let image = e.picture.draw();
-        for _ in 0..READS_PER_CUT {
-            if e.names.settled() {
-                break;
-            }
-            let scale = NAME_SCALES[e.names.tries() % NAME_SCALES.len()];
-            e.names.vote(
-                names::read(self.ocr.as_ref(), &image, scale, CAPITALS),
-                whole,
-            );
         }
     }
 }
@@ -82,17 +47,17 @@ impl Pipeline for PlayersPipeline {
     }
 
     /// Takes the names off the loading screen, once for each one seen: it comes before every
-    /// match, so whoever the roster knew before it is gone.
+    /// match, so whoever was known before it is gone.
     fn see(&mut self, state: &GameState) {
         let Some(loading) = &state.loading else {
             return;
         };
         if self.loading != Some(loading.since_ms) {
             self.loading = Some(loading.since_ms);
-            self.roster = Roster::default();
+            self.opponents = Opponents::default();
         }
         // Later looks at the same screen may have settled a name.
-        self.roster.expect(loading.others());
+        self.opponents.expect(loading.others());
     }
 
     fn read(&mut self, cut: &Cut) -> Reading {
@@ -109,20 +74,17 @@ impl Pipeline for PlayersPipeline {
         let ids = {
             let _span = buddy_perf::span("players.place");
             let others = rows.iter().filter(|r| !r.you);
-            let looks: Vec<Option<Look>> = others.map(|r| name::look(&list, r)).collect();
-            self.roster.place(&looks)
+            let glimpses: Vec<Option<Glimpse>> = others.map(|r| name::glimpse(&list, r)).collect();
+            self.opponents.place(&glimpses)
         };
-        for id in ids.iter().flatten() {
-            self.read_name(*id);
-        }
-        self.roster.pair();
+        self.opponents.read_names(&ids, self.ocr.as_ref());
         let mut ids = ids.into_iter();
         let player = |(row, slot): (&Row, usize)| {
             let (id, name) = if row.you {
                 (None, Some(""))
             } else {
                 let id = ids.next().flatten();
-                (id, id.and_then(|id| self.roster.get(id)?.names.text()))
+                (id, id.and_then(|id| self.opponents.name(id)))
             };
             Player {
                 slot,
@@ -141,11 +103,11 @@ impl Pipeline for PlayersPipeline {
     /// The capture restarted: a new window, or the same match in one that was resized. The rows
     /// to come tell which.
     fn reset(&mut self) {
-        self.roster.doubt();
+        self.opponents.doubt();
     }
 
     fn new_match(&mut self) {
-        self.roster = Roster::default();
+        self.opponents = Opponents::default();
         self.loading = None;
     }
 }
@@ -416,9 +378,7 @@ mod tests {
         p.reset();
         assert_eq!(ids(&read(&mut p, &ROWS, 1.5)), before);
         p.new_match();
-        p.read(&cut(&ROWS, 1.0));
-        assert_eq!(p.roster().entries().len(), 7);
-        assert!(p.roster().get(0).is_some_and(|e| !e.names.settled()));
+        assert_eq!(p.opponents.name(0), None);
     }
 
     #[test]
@@ -450,6 +410,6 @@ mod tests {
             l.since_ms = 900;
         }
         p.see(&next);
-        assert!(p.roster().entries().is_empty());
+        assert_eq!(p.opponents.name(0), None);
     }
 }

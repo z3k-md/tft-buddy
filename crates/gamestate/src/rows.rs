@@ -1,8 +1,8 @@
 //! The player list as the state knows it: each place's row on its own, so one a panel covers is
 //! held while the rest go on being read.
 //!
-//! Players trade places as they lose HP. Who stands in a row is known by the roster's `id`
-//! ([`crate::roster`]), so a held row stops being a player's as soon as they're seen in another
+//! Players trade places as they lose HP. Who stands in a row is known by their `id`
+//! ([`crate::players`]), so a held row stops being a player's as soon as they're seen in another
 //! place. A row whose name is covered has no `id`, and says who it is only as far as its HP does:
 //! a held player never goes beside an HP they weren't read with.
 
