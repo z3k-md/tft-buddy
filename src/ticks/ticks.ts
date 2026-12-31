@@ -1,7 +1,7 @@
 // The tick boxes on marked shop cards (src-tauri/src/ticks.rs): what Rust sends, and which clicks
 // on them count.
 
-import type { FlagColor } from '../planner/types';
+import type { FlagColor } from '../planner/contract/types';
 
 /** The boxes to draw now, each replacing the last whole. */
 export const BOXES_EVENT = 'ticks://boxes';

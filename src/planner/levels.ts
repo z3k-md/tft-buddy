@@ -1,5 +1,5 @@
 // Final levels in the search: the ones told apart, and the run of them the player picks.
-import type { LevelCell, Levels } from './statsTypes';
+import type { LevelCell, Levels } from './contract/statsTypes';
 
 /** As the ranked boards' answers have them, in order (crates/link/src/boards/explorer/levels.rs). */
 export const LEVELS: readonly (Levels & { label: string })[] = [

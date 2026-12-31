@@ -5,17 +5,17 @@
   // The page is laid out for DESIGN_H pixels of height and zoomed to the window, which Rust sizes
   // as a share of the game's (windows.rs), so it looks the same over any game window.
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-  import Glyph from '../planner/Glyph.vue';
+  import Glyph from '../ui/Glyph.vue';
   import PlannerView from '../planner/PlannerView.vue';
   import SampleMenu from './SampleMenu.vue';
   import SettingsView from './SettingsView.vue';
   import WelcomeCard from './WelcomeCard.vue';
-  import { tauriBridge } from '../planner/bridge';
+  import { tauriBridge } from '../planner/contract/bridge';
   import { useStats } from '../planner/stats';
   import { invoke } from '../perf';
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { COMMANDS } from '../planner/types';
+  import { COMMANDS } from '../planner/contract/types';
   import {
     getSettings,
     HAS_BACKEND,

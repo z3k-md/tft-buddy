@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
 
 const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
 const names = (ts: { name: string }[]) => ts.map((t) => t.name);

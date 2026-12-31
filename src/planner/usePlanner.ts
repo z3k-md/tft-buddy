@@ -5,12 +5,12 @@
 import { shallowRef } from 'vue';
 import { errorText } from '../errors';
 import { useSubscriptions } from '../lifecycle';
-import type { PlannerBridge } from './bridge';
-import { asEditError } from './bridge';
+import type { PlannerBridge } from './contract/bridge';
+import { asEditError } from './contract/bridge';
 import { CatalogIndex } from './catalog';
-import { withCollab } from './collab';
-import { GameText, withLiveBreakpoints } from './gamedata';
-import { latest } from './latest';
+import { withCollab } from './finder/collab';
+import { GameText, withLiveBreakpoints } from './tips/gamedata';
+import { latest } from '../ui/latest';
 import type {
   BoardSeen,
   Catalog,
@@ -20,7 +20,7 @@ import type {
   PlanEdit,
   PlanState,
   SnapshotOutcome,
-} from './types';
+} from './contract/types';
 
 /**
  * What becomes of an edit when the plan changed first. `retry`: it means the same on any board, so

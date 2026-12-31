@@ -1,6 +1,6 @@
 // `bun test`. The stats window's Collab line.
 import { describe, expect, test } from 'bun:test';
-import type { CollabStatus } from '../planner/types';
+import type { CollabStatus } from '../planner/contract/types';
 import { track, view, type Step } from './collab';
 
 const groups = [

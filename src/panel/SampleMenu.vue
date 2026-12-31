@@ -2,7 +2,7 @@
   // Whose ranked games are counted, beside what they say: the same choice as in Settings.
   import { computed } from 'vue';
   import type { Sample } from '../api';
-  import Pop from '../planner/Pop.vue';
+  import Pop from '../ui/Pop.vue';
   import SettingSample from './SettingSample.vue';
   import { sampleText } from './settingsText';
 

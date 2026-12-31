@@ -323,14 +323,14 @@ mod tests {
     /// `buddy_planner::api`'s.)
     #[test]
     fn the_ui_listens_for_the_events_sent() {
-        let bridge = include_str!("../../src/planner/bridge.ts");
+        let bridge = include_str!("../../src/planner/contract/bridge.ts");
         for (event, listener) in [
             (ART_EVENT, include_str!("../../src/art/index.ts")),
             (STATUS_EVENT, include_str!("../../src/api.ts")),
             (gamedata::GAMEDATA_EVENT, bridge),
             (
                 stats::STATS_EVENT,
-                include_str!("../../src/planner/statsTypes.ts"),
+                include_str!("../../src/planner/contract/statsTypes.ts"),
             ),
             (
                 tray::SETTINGS_EVENT,

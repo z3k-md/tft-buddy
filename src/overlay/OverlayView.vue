@@ -10,7 +10,7 @@
   import { useSubscriptions } from '../lifecycle';
   import { timePaint, type Timing } from '../perf';
   import ShopMarks from './ShopMarks.vue';
-  import { EVENTS, type ShopMarks as Marks } from '../planner/types';
+  import { EVENTS, type ShopMarks as Marks } from '../planner/contract/types';
 
   // Replaced whole with every event: nothing in them needs tracking.
   const marks = shallowRef<Marks | null>(null);

@@ -15,7 +15,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { useSubscriptions } from '../lifecycle';
-  import { COMMANDS, EVENTS, type CollabStatus } from '../planner/types';
+  import { COMMANDS, EVENTS, type CollabStatus } from '../planner/contract/types';
   import CollabLine from './CollabLine.vue';
   import { track, view, type Step } from './collab';
   import { seen, show } from './known';

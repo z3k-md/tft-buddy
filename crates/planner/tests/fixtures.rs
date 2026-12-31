@@ -1,6 +1,6 @@
 //! Every shared fixture parses into the contract's types and writes back to the same JSON, and
 //! the bundled data keeps the invariants the types document. The TS side parses the same files
-//! (src/planner/types.test.ts).
+//! (src/planner/contract/types.test.ts).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
@@ -295,7 +295,7 @@ fn every_refusal_appears() {
 #[test]
 fn the_ui_listens_on_the_events_rust_sends() {
     use buddy_planner::api::events;
-    let types = include_str!("../../../src/planner/types.ts");
+    let types = include_str!("../../../src/planner/contract/types.ts");
     for (key, event) in [
         ("state", events::STATE),
         ("marks", events::MARKS),

@@ -1,4 +1,4 @@
-// The app's own commands: status and settings. The planner's live in planner/bridge.ts.
+// The app's own commands: status and settings. The planner's live in planner/contract/bridge.ts.
 import { invoke } from './perf';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { createMarksSwitch } from './marks';

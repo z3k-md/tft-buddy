@@ -2,7 +2,7 @@
 // the shop rules groups out, full only once the game's group is known; then its champions and
 // the round it became known. Shop reads that disagree with the group are named, in red. (The
 // window is click-through, so nothing can wait in a tooltip; the dev log has each change.)
-import type { CollabStatus } from '../planner/types';
+import type { CollabStatus } from '../planner/contract/types';
 import { championName } from './units';
 
 /** One narrowing: which groups were left (their indices, in order), how many, and the round shown

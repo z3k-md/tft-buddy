@@ -2,10 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { createMockBridge } from './mock';
+import { createMockBridge } from './mock/mock';
 import { viewPlan } from './planView';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Plan } from './types';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import type { Plan } from './contract/types';
 
 const catalog = catalogFromSetpack(pack as SetPackJson);
 const index = new CatalogIndex(catalog);

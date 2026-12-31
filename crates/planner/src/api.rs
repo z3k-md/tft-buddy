@@ -1,5 +1,5 @@
 //! The Tauri commands and events the planner speaks, with their arguments. The names are
-//! mirrored in `src/planner/types.ts`.
+//! mirrored in `src/planner/contract/types.ts`.
 //!
 //! The planner's commands are in `src-tauri/src/planner/mod.rs`; the app's others (status,
 //! settings, art, the game text, the chord, quit) are in `src-tauri/src`, and

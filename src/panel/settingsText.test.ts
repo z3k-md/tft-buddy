@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import statuses from '../../src-tauri/tests/fixtures/statuses.json';
 import type { Sample, Status } from '../api';
-import type { OverviewPack, StatsStatus } from '../planner/statsTypes';
+import type { OverviewPack, StatsStatus } from '../planner/contract/statsTypes';
 import { readText, sampleText, statsText, toggleRegion } from './settingsText';
 
 const NOW = 100 * 60_000;

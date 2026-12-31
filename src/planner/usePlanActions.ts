@@ -3,11 +3,11 @@
 import { ref } from 'vue';
 import { errorText } from '../errors';
 import type { MarksSwitch } from '../marks';
-import type { CompBoard } from './comp';
+import type { CompBoard } from './finder/comp';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith } from './plans';
-import type { Hex, PlanSummary, TeamCodeExport } from './types';
+import type { Hex, PlanSummary, TeamCodeExport } from './contract/types';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */

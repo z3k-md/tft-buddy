@@ -1,6 +1,6 @@
 // Whether the panel is closed, for what its page must stop then: hiding the window doesn't stop the
 // page from drawing.
-import type { PlannerBridge } from '../planner/bridge';
+import type { PlannerBridge } from '../planner/contract/bridge';
 import type { Keep } from '../lifecycle';
 
 /**

@@ -2,14 +2,14 @@
 // against the revision the user saw, and the others retry once on a fresh state.
 import { describe, expect, test } from 'bun:test';
 import { mountSetup, pending, settled } from '../testing';
-import type { PlannerBridge } from './bridge';
+import type { PlannerBridge } from './contract/bridge';
 import statuses from '../../crates/planner/tests/fixtures/collab_statuses.json';
 import gamedata from '../../crates/planner/tests/fixtures/gamedata.set19.json';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
-import type { GameData } from './gamedata';
-import { createMockBridge } from './mock';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { BoardSeen, CollabStatus, EditError, PlanState } from './types';
+import type { GameData } from './tips/gamedata';
+import { createMockBridge } from './mock/mock';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import type { BoardSeen, CollabStatus, EditError, PlanState } from './contract/types';
 import { usePlanner } from './usePlanner';
 
 const status = (name: string) =>

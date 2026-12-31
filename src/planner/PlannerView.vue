@@ -3,25 +3,25 @@
   // right, or Explorer over both. Every change is an edit through `bridge`, and the screen renders
   // the state Rust sends back. The search box keeps the keyboard (keys.ts).
   import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-  import BoardArea from './BoardArea.vue';
-  import { openBoards, tabBeside } from './boardTabs';
-  import type { PlannerBridge } from './bridge';
-  import { boardOf, fromPack, useCompList, type ListedComp } from './compList';
-  import DragGhost from './DragGhost.vue';
-  import { useExplorer } from './explorer';
-  import ExplorerBar from './ExplorerBar.vue';
-  import ExplorerView from './ExplorerView.vue';
-  import { useFinder } from './finder';
-  import FinderBar from './FinderBar.vue';
-  import FinderPane from './FinderPane.vue';
+  import BoardArea from './board/BoardArea.vue';
+  import { openBoards, tabBeside } from './board/boardTabs';
+  import type { PlannerBridge } from './contract/bridge';
+  import { boardOf, fromPack, useCompList, type ListedComp } from './finder/compList';
+  import DragGhost from './parts/DragGhost.vue';
+  import { useExplorer } from './explorer/explorer';
+  import ExplorerBar from './explorer/ExplorerBar.vue';
+  import ExplorerView from './explorer/ExplorerView.vue';
+  import { useFinder } from './finder/finder';
+  import FinderBar from './finder/FinderBar.vue';
+  import FinderPane from './finder/FinderPane.vue';
   import { isForPage, keyAction, type KeyAction } from './keys';
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
   import { AVERAGE, type Stats } from './stats';
   import { unitTerm } from './terms';
-  import TipLayer from './TipLayer.vue';
-  import { tips } from './tips';
+  import TipLayer from './tips/TipLayer.vue';
+  import { tips } from '../ui/tips';
   import Toast from './Toast.vue';
   import { usePlanActions } from './usePlanActions';
   import { usePlanner } from './usePlanner';

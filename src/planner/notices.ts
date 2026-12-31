@@ -2,7 +2,7 @@
 // that fades on its own, and a storage problem (a restored backup, a failed write) as a banner
 // under the header until dismissed.
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue';
-import type { PlanState } from './types';
+import type { PlanState } from './contract/types';
 
 export type ToastKind = 'ok' | 'error' | 'info';
 export type Toast = (text: string, kind: ToastKind) => void;

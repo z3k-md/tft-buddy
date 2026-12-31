@@ -15,7 +15,7 @@
 //! - [`team_code`]: the game's Team Planner codes, in and out;
 //! - [`api`]: the Tauri commands and events, and the events' names.
 //!
-//! Every contract type is mirrored by hand in `src/planner/types.ts`, and the JSON
+//! Every contract type is mirrored by hand in `src/planner/contract/types.ts`, and the JSON
 //! fixtures in `tests/fixtures/` are parsed by both sides, so a change here that isn't made there
 //! fails a test. The JSON is snake_case; enums with data are internally tagged with `kind`; plain
 //! enums are snake_case strings. `Option` fields are always present and `null` when empty.

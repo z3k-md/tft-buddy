@@ -1,8 +1,8 @@
 // The player's own boards in a list: one row a board, and what a row shows.
 import type { CatalogIndex } from './catalog';
 import { byCarries, compMatches } from './stats';
-import type { Term } from './statsTypes';
-import type { PlanSummary } from './types';
+import type { Term } from './contract/statsTypes';
+import type { PlanSummary } from './contract/types';
 
 /** The same for any two boards with the same champions and emblems, however ordered; a champion's
  * copies don't count. */

@@ -7,7 +7,7 @@ import type {
   CatalogTrait,
   CatalogUnit,
   TraitKind,
-} from './types';
+} from './contract/types';
 
 /** An emblem and the trait it grants. */
 export interface Emblem {

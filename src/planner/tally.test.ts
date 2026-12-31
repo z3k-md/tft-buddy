@@ -4,7 +4,7 @@ import catalog from '../../crates/planner/tests/fixtures/catalog.json';
 import plans from '../../crates/planner/tests/fixtures/plans.json';
 import { CatalogIndex } from './catalog';
 import { activeTraits, nextSteps, styleFor, tallyTraits } from './tally';
-import type { Catalog, Plan, PlanUnit } from './types';
+import type { Catalog, Plan, PlanUnit } from './contract/types';
 
 const index = new CatalogIndex(catalog as Catalog);
 const plan = (name: string) =>

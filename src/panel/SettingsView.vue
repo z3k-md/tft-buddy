@@ -5,9 +5,9 @@
   import { getSettings, HAS_BACKEND, quit, setSettings, type Settings, type Status } from '../api';
   import { errorText } from '../errors';
   import { MAC } from '../platform';
-  import Glyph from '../planner/Glyph.vue';
+  import Glyph from '../ui/Glyph.vue';
   import { useNow } from '../planner/stats';
-  import type { StatsOverview } from '../planner/statsTypes';
+  import type { StatsOverview } from '../planner/contract/statsTypes';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
   import SettingChord from './SettingChord.vue';

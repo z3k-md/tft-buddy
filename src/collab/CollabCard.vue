@@ -5,7 +5,7 @@
   // game.
   import { computed } from 'vue';
   import { useIcons } from '../art';
-  import Art from '../planner/Art.vue';
+  import Art from '../ui/Art.vue';
   import { costVar } from '../planner/catalog';
   import { fmtShare } from '../planner/stats';
   import { top2, versus, type CollabCard } from './types';

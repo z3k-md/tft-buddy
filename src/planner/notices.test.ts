@@ -4,10 +4,10 @@ import { describe, expect, test } from 'bun:test';
 import { nextTick, shallowRef } from 'vue';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup } from '../testing';
-import { createMockBridge } from './mock';
+import { createMockBridge } from './mock/mock';
 import { useStorageNotice } from './notices';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { PlanState } from './types';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import type { PlanState } from './contract/types';
 
 const base = await createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) }).state();
 const FAILED = 'Could not save the plans: disk full';

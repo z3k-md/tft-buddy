@@ -1,5 +1,5 @@
 {
-  "about": "Every fixture file and its shape (Rust: tests/common/mod.rs; TS: src/planner/types.test.ts). Files under \"others\" belong to other tests and are skipped here.",
+  "about": "Every fixture file and its shape (Rust: tests/common/mod.rs; TS: src/planner/contract/types.test.ts). Files under \"others\" belong to other tests and are skipped here.",
   "files": {
     "catalog.json": "Catalog",
     "plans.json": "Case<Plan>[]",
@@ -17,7 +17,7 @@
     "snapshot_outcomes.json": "Case<SnapshotOutcome>[]"
   },
   "others": {
-    "team_codes.json": "Team-code vectors (docs/team-codes.md), read by tests/store/team_codes.rs and src/planner/teamCodes.test.ts",
+    "team_codes.json": "Team-code vectors (docs/team-codes.md), read by tests/store/team_codes.rs and src/planner/mock/teamCodes.test.ts",
     "setpack.set19.json": "A frozen copy of data/setpack.json: the set pack the logic tests run on, in Rust and TS, so a refresh of the bundled data changes no test",
     "gamedata.set19.json": "A frozen copy of data/gamedata.json: the game text the tooltip tests run on"
   }

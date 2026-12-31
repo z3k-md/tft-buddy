@@ -3,9 +3,9 @@ import { expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
 import { planFaces, planWith, renamed, savedBoards } from './plans';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Term } from './statsTypes';
-import type { PlanSummary } from './types';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import type { Term } from './contract/statsTypes';
+import type { PlanSummary } from './contract/types';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
 const plan = (id: string, ...unit_ids: string[]): PlanSummary => ({

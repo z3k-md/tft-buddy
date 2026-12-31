@@ -4,7 +4,7 @@
   import { onBeforeUnmount, ref } from 'vue';
   import { setChordRecording } from '../api';
   import { chordLabel, chordRecording, modifierNames, readChord } from '../chord';
-  import Glyph from '../planner/Glyph.vue';
+  import Glyph from '../ui/Glyph.vue';
 
   const props = defineProps<{
     label: string;

@@ -38,5 +38,5 @@ if (load) {
     void import('./panel/shots').then((m) => m.tellChanges());
 } else if (import.meta.env.DEV) {
   // A plain browser (`bun run vite`): the planner with a mock backend.
-  void import('./planner/MockHarness.vue').then((m) => mount(m.default));
+  void import('./planner/mock/MockHarness.vue').then((m) => mount(m.default));
 }

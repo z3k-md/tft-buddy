@@ -13,18 +13,18 @@ import {
   type InjectionKey,
   type Ref,
 } from 'vue';
-import type { PlannerBridge } from './bridge';
+import type { PlannerBridge } from './contract/bridge';
 import { byCostThenName, nameKey, type CatalogIndex } from './catalog';
-import { latest } from './latest';
-import { nicknames } from './search';
+import { latest } from '../ui/latest';
+import { nicknames } from './parts/search';
 import type {
   OverviewPack,
   SampleAverage,
   StatsComp,
   StatsLineup,
   StatsOverview,
-} from './statsTypes';
-import type { PlanSummary } from './types';
+} from './contract/statsTypes';
+import type { PlanSummary } from './contract/types';
 import type { Rank, RankedBy } from '../api';
 import { useSubscriptions } from '../lifecycle';
 

@@ -9,7 +9,7 @@
   import { shopMarks, toggleMarks, watchStatus } from '../api';
   import { chordLabel } from '../chord';
   import { useSubscriptions } from '../lifecycle';
-  import { COMMANDS } from '../planner/types';
+  import { COMMANDS } from '../planner/contract/types';
   import { createPress } from '../press';
   import BuddyHex from './BuddyHex.vue';
 

@@ -3,9 +3,9 @@
   // planner adds. A press on its bare space drags that window. A storage
   // problem hangs under it as a banner, then stays as a chip while changes are off disk.
   import { toRef } from 'vue';
-  import Glyph from './Glyph.vue';
+  import Glyph from '../ui/Glyph.vue';
   import { useStorageNotice } from './notices';
-  import type { PlanState } from './types';
+  import type { PlanState } from './contract/types';
 
   const props = defineProps<{
     state: PlanState | null;

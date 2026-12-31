@@ -786,7 +786,7 @@ fn a_table_and_a_search_agree() {
     );
 }
 
-/// What a row says is what its **With** answers: planner/explorer.ts `withFilter`.
+/// What a row says is what its **With** answers: planner/explorer/explorer.ts `withFilter`.
 #[test]
 fn a_row_says_what_a_filter_for_it_would() {
     let mut b = Sample::default();

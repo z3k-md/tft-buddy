@@ -26,10 +26,10 @@ import {
   statsEmblem,
   statsOverview,
   table,
-} from './types.check';
+} from './contract/types.check';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { catalogFromSetpack, type SetPackJson } from './setpack';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
 import {
   ago,
   byCarries,
@@ -43,9 +43,9 @@ import {
   statsLine,
   useStats,
 } from './stats';
-import type { PlannerBridge } from './bridge';
-import type { StatsComp, StatsOverview } from './statsTypes';
-import type { PlanSummary } from './types';
+import type { PlannerBridge } from './contract/bridge';
+import type { StatsComp, StatsOverview } from './contract/statsTypes';
+import type { PlanSummary } from './contract/types';
 
 test("a real pack's comps and emblems match statsTypes.ts", () => {
   array(statsComp)(pack.comps, 'stats.json comps');

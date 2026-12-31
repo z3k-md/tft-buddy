@@ -72,8 +72,8 @@ strings; `Option` is always present and `null` when empty.
 - Rust, `tests/fixtures.rs`: each file parses and writes back to the same JSON, and every edit,
   error code and refusal appears in one; the expected `ShopMarks` are checked against the real
   `ShopMatcher` in `tests/store/marks.rs`.
-- TS, `src/planner/types.test.ts` (`bun test`) runs a validator per type over every file. The
-  validators live in `src/planner/types.check.ts`, where the compiler checks each against
+- TS, `src/planner/contract/types.test.ts` (`bun test`) runs a validator per type over every file. The
+  validators live in `src/planner/contract/types.check.ts`, where the compiler checks each against
   `types.ts` both ways (`bun run typecheck`).
 
 `setpack.set19.json` and `gamedata.set19.json` are frozen copies of the bundled `data/` files.

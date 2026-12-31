@@ -14,7 +14,7 @@
     type DoneArgs,
     type PlanStrip as Strip,
     type StripUnit,
-  } from '../planner/types';
+  } from '../planner/contract/types';
   import { createPress } from '../press';
   import PlanStrip from './PlanStrip.vue';
   import { wanted } from './grip';

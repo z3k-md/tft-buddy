@@ -7,7 +7,7 @@
   import { invoke } from '../perf';
   import { listen } from '@tauri-apps/api/event';
   import { useSubscriptions } from '../lifecycle';
-  import { COMMANDS, type DoneArgs } from '../planner/types';
+  import { COMMANDS, type DoneArgs } from '../planner/contract/types';
   import { BOXES_EVENT, createAim, type TickBox } from './ticks';
 
   const boxes = shallowRef<TickBox[]>([]);

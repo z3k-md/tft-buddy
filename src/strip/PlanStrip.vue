@@ -9,9 +9,9 @@
   // Mount it in a container as wide as src-tauri/src/strip.rs makes its window for the plans.
   import { computed } from 'vue';
   import { useIcons } from '../art';
-  import Art from '../planner/Art.vue';
+  import Art from '../ui/Art.vue';
   import { costVar } from '../planner/catalog';
-  import type { PlanStrip, StripRow, StripUnit } from '../planner/types';
+  import type { PlanStrip, StripRow, StripUnit } from '../planner/contract/types';
 
   const props = defineProps<{ strip: PlanStrip | null }>();
   const emit = defineEmits<{ press: [event: PointerEvent, unit: StripUnit] }>();
