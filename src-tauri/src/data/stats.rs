@@ -105,6 +105,8 @@ struct Loaded {
 
 impl Loaded {
     fn new(files: ExplorerFiles, sample: Sample, boards: Boards) -> Self {
+        // What Explorer opens on, kept from here: its first ask is the slow one.
+        let _ = boards.table(&[], Levels::default());
         let _span = buddy_perf::span("stats.special_holders");
         Self {
             holders: boards.special_holders(),
