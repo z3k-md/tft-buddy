@@ -5,8 +5,8 @@ import { computed, type Ref } from 'vue';
 import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
-import { ITEM_KINDS, type Finder, type ItemKinds } from './finder';
-import { byComponents, byPlain, holdItem, plainOf } from './items';
+import type { Finder, HeldKind } from './finder';
+import { byComponents, byPlain, holdItem, MAX_HELD, plainOf } from '../items';
 import type { Shown } from './shown';
 import {
   THIN_COPIES,
@@ -51,10 +51,13 @@ function holdingOf(
   const [unit, ...more] = unitsOf(question.value);
   const items = question.value.filter((t) => t.kind !== 'unit');
   const its = (t: Term) => t.kind === 'item' && t.on === unit?.id && crafted.has(t.id);
-  const fits = items.length <= 3 && items.every(its);
+  const fits = items.length <= MAX_HELD && items.every(its);
   const usual = unit && !unit.exact && unit.star === usualStar(index.unit(unit.id) ?? { cost: 1 });
   return usual && !more.length && fits ? { unit, items: items.map((t) => t.id) } : null;
 }
+
+/** In the order they're switched between. */
+const KINDS: readonly HeldKind[] = ['completed', 'artifact', 'radiant'];
 
 const sorted = <T extends { delta: number | null }>(rows: T[]) =>
   [...rows].sort((a, b) => (a.delta ?? Infinity) - (b.delta ?? Infinity));
@@ -185,19 +188,19 @@ export function useItemList(opts: {
     return opts.sure ? rows.filter((i) => i.delta !== null && i.games >= THIN_COPIES) : rows;
   });
 
-  const lists = { craftable, artifacts, radiants };
+  const lists = { completed: craftable, artifact: artifacts, radiant: radiants };
   /** The kinds to switch between, `none` with nothing known of them. Empty when there's only
    * craftable items to list. */
   const kinds = computed(() => {
     if (!artifacts.value.length && !radiants.value.length) return [];
-    const none = (kind: ItemKinds) =>
-      !lists[kind].value.length && !(kind === 'craftable' && builds.value.length);
-    return ITEM_KINDS.map((kind) => ({ kind, none: none(kind) }));
+    const none = (kind: HeldKind) =>
+      !lists[kind].value.length && !(kind === 'completed' && builds.value.length);
+    return KINDS.map((kind) => ({ kind, none: none(kind) }));
   });
   /** The kind picked, or the first there's any of. */
-  const kind = computed((): ItemKinds => {
+  const kind = computed((): HeldKind => {
     const some = kinds.value.filter((k) => !k.none).map((k) => k.kind);
-    return some.includes(itemKind.value) ? itemKind.value : (some[0] ?? 'craftable');
+    return some.includes(itemKind.value) ? itemKind.value : (some[0] ?? 'completed');
   });
   const items = computed(() => lists[kind.value].value);
 

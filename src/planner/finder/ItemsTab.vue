@@ -4,7 +4,7 @@
   // for. An emblem also goes on the board, with Ctrl and a click, and comes off with a right-click.
   import { computed, toRef } from 'vue';
   import type { PlannerBridge } from '../bridge';
-  import type { CatalogIndex } from '../catalog';
+  import { ITEM_HEADINGS, type CatalogIndex } from '../catalog';
   import BuildRow from './BuildRow.vue';
   import type { Finder } from './finder';
   import { useItemList, type ListedItem } from './itemList';
@@ -63,11 +63,11 @@
       // Nothing to look up without the ranked games.
       ...(ranked.value && others.value
         ? [
-            { title: 'Radiants', rows: others.value.radiants, kinds: [] },
-            { title: 'Artifacts', rows: others.value.artifacts, kinds: [] },
+            { title: ITEM_HEADINGS.radiant, rows: others.value.radiants, kinds: [] },
+            { title: ITEM_HEADINGS.artifact, rows: others.value.artifacts, kinds: [] },
           ]
         : []),
-      { title: 'Emblems', rows: emblems.value, kinds: [] },
+      { title: ITEM_HEADINGS.emblem, rows: emblems.value, kinds: [] },
     ].filter((g) => g.rows.length)
   );
   /** With levels picked and nothing searched, the numbers are of no question asked here. */

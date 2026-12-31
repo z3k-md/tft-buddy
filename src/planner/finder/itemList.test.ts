@@ -9,7 +9,7 @@ import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFinder } from './finder';
 import { useItemList } from './itemList';
-import { plainOf } from './items';
+import { plainOf } from '../items';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import type { Builds, Explored, OverviewPack } from '../../contract';
 import { itemTerm, unitTerm } from '../terms';
@@ -143,12 +143,12 @@ describe('useItemList', () => {
     const listed = () => list.items.value.map((i) => [i.id, i.delta]);
     expect(list.kinds.value.map((k) => k.none)).toEqual([false, false, false]);
     expect(listed()).toHaveLength(crafted.length);
-    finder.showItems('artifacts');
+    finder.showItems('artifact');
     expect(listed()).toEqual([
       ['better', -0.2],
       ['worse', 0.2],
     ]);
-    finder.showItems('radiants');
+    finder.showItems('radiant');
     expect(listed()).toEqual([
       [other, -0.2],
       [of, -0.1],
@@ -177,9 +177,9 @@ describe('useItemList', () => {
     };
     const { finder, list } = setup({ ...slams, special: its });
     finder.toggle(unit);
-    finder.showItems('artifacts');
+    finder.showItems('artifact');
     await settled();
-    expect([list.kinds.value, list.kind.value]).toEqual([[], 'craftable']);
+    expect([list.kinds.value, list.kind.value]).toEqual([[], 'completed']);
   });
 
   test('with no numbers for craftable items, Top starts on what there is', async () => {
@@ -206,16 +206,16 @@ describe('useItemList', () => {
     expect(list.kinds.value).toEqual([]);
     finder.toggle(unit);
     await settled();
-    finder.showItems('radiants');
-    expect(list.kinds.value.filter((k) => k.none).map((k) => k.kind)).toEqual(['radiants']);
-    expect(list.kind.value).toBe('craftable');
-    finder.showItems('artifacts');
-    expect(list.kind.value).toBe('artifacts');
+    finder.showItems('radiant');
+    expect(list.kinds.value.filter((k) => k.none).map((k) => k.kind)).toEqual(['radiant']);
+    expect(list.kind.value).toBe('completed');
+    finder.showItems('artifact');
+    expect(list.kind.value).toBe('artifact');
     finder.back();
     finder.toggle(unit);
     await settled();
     expect(list.kinds.value).toHaveLength(3);
-    expect(list.kind.value).toBe('craftable');
+    expect(list.kind.value).toBe('completed');
   });
 
   test('a champion at another star is a question for the ranked boards', async () => {

@@ -1,16 +1,11 @@
 <script setup lang="ts">
   // Which of a champion's items are listed: the craftable ones, its artifacts or its radiants. Goes
   // in the list's heading.
-  import type { ItemKinds } from './finder';
+  import { ITEM_HEADINGS } from '../catalog';
+  import type { HeldKind } from './finder';
 
-  defineProps<{ kinds: readonly { kind: ItemKinds; none: boolean }[]; kind: ItemKinds }>();
-  const emit = defineEmits<{ pick: [kind: ItemKinds] }>();
-
-  const LABELS: Record<ItemKinds, string> = {
-    craftable: 'Craftable',
-    artifacts: 'Artifacts',
-    radiants: 'Radiants',
-  };
+  defineProps<{ kinds: readonly { kind: HeldKind; none: boolean }[]; kind: HeldKind }>();
+  const emit = defineEmits<{ pick: [kind: HeldKind] }>();
 </script>
 
 <template>
@@ -23,7 +18,7 @@
       :disabled="k.none"
       @click="emit('pick', k.kind)"
     >
-      {{ LABELS[k.kind] }}
+      {{ ITEM_HEADINGS[k.kind] }}
     </button>
   </div>
 </template>

@@ -5,7 +5,7 @@
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../bridge';
-import type { CatalogIndex } from '../catalog';
+import { ITEM_HEADINGS, type CatalogIndex } from '../catalog';
 import {
   anyStar,
   cardOf,
@@ -15,7 +15,6 @@ import {
   isAboutHolders,
   isAnyStar,
   joinCard,
-  MAX_HELD,
   moveCard,
   termsAlone,
   toFilters,
@@ -26,11 +25,11 @@ import {
   withTerm,
   type Card,
 } from './cards';
+import { MAX_HELD } from '../items';
 import { toggleLevel } from '../levels';
 import {
   MAX_FILTERS,
   type HolderRow,
-  type ItemKind,
   type Levels,
   type OverviewPack,
   type Table,
@@ -49,13 +48,10 @@ export const ADJUSTED =
 export const EXPLORER_TABS = ['champions', 'items', 'traits', 'comps'] as const;
 export type ExplorerTab = (typeof EXPLORER_TABS)[number];
 /** What the items listed can be; the rest are under all of them. */
-export type ListedKind = Extract<ItemKind, 'completed' | 'emblem' | 'artifact' | 'radiant'> | 'all';
+export type ListedKind = keyof typeof ITEM_HEADINGS | 'all';
 export const ITEM_LABELS: Record<ListedKind, string> = {
   all: 'All',
-  completed: 'Craftable',
-  emblem: 'Emblems',
-  artifact: 'Artifacts',
-  radiant: 'Radiants',
+  ...ITEM_HEADINGS,
 };
 
 /** One line of the table. */

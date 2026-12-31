@@ -8,7 +8,15 @@ import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../bridge';
 import { nameKey, type CatalogIndex } from '../catalog';
 import { averageAt, LEVELS, toggleLevel } from '../levels';
-import type { Explored, LevelCell, Levels, OverviewPack, StatsComp, Term } from '../../contract';
+import type {
+  Explored,
+  ItemKind,
+  LevelCell,
+  Levels,
+  OverviewPack,
+  StatsComp,
+  Term,
+} from '../../contract';
 import { joinTerms, letGo, stepTo, toggleTerm, unitsOf, unitTerm } from '../terms';
 import { TermSearch, type Reading, type TermHit } from './termSearch';
 
@@ -16,9 +24,8 @@ const BROWSE_TABS = ['champions', 'comps', 'items', 'traits'] as const;
 type BrowseTab = (typeof BROWSE_TABS)[number];
 export type FinderTab = 'top' | BrowseTab;
 
-/** Which of a champion's items are listed. */
-export const ITEM_KINDS = ['craftable', 'artifacts', 'radiants'] as const;
-export type ItemKinds = (typeof ITEM_KINDS)[number];
+/** The kinds of a champion's items, listed one at a time. */
+export type HeldKind = Extract<ItemKind, 'completed' | 'artifact' | 'radiant'>;
 
 export interface FinderOptions {
   index: Readonly<Ref<CatalogIndex | null>>;
@@ -91,14 +98,14 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     searching.value ? ['top', ...BROWSE_TABS] : BROWSE_TABS
   );
   /** The same in every tab, and from one champion to the next. */
-  const itemKind = ref<ItemKinds>('craftable');
+  const itemKind = ref<HeldKind>('completed');
   // Typing starts at the top; something clicked in a tab is about that tab.
   watch(
     searching,
     (on) => {
       if (!on) return;
       found.value = typed.value.trim() ? 'top' : browsed.value;
-      itemKind.value = 'craftable';
+      itemKind.value = 'completed';
     },
     { flush: 'sync' }
   );
@@ -282,7 +289,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     tabs,
     step,
     itemKind,
-    showItems: (kind: ItemKinds) => (itemKind.value = kind),
+    showItems: (kind: HeldKind) => (itemKind.value = kind),
     terms,
     text,
     hits,

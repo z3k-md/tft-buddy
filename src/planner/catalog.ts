@@ -6,6 +6,7 @@ import type {
   CatalogSummon,
   CatalogTrait,
   CatalogUnit,
+  ItemKind,
   TraitKind,
 } from '../contract';
 
@@ -29,6 +30,14 @@ export const TRAIT_KINDS = [
   ['origin', 'Origins'],
   ['class', 'Classes'],
 ] as const;
+
+/** The headings of the kinds of item the screens list. */
+export const ITEM_HEADINGS = {
+  completed: 'Craftable',
+  emblem: 'Emblems',
+  artifact: 'Artifacts',
+  radiant: 'Radiants',
+} as const satisfies Partial<Record<ItemKind, string>>;
 
 export class CatalogIndex {
   readonly catalog: Catalog;

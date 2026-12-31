@@ -2,6 +2,7 @@
   // A build, the items typed ringed. Thief's Gloves fill the other slots with items nobody picks.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
+  import { isThiefsGloves, MAX_HELD } from '../items';
   import Face from './Face.vue';
 
   const props = defineProps<{
@@ -18,7 +19,7 @@
     });
   });
   const random = computed(() =>
-    props.items.length === 1 && props.items[0].startsWith('DA_ThiefsGloves') ? 2 : 0
+    props.items.length === 1 && isThiefsGloves(props.items[0]) ? MAX_HELD - 1 : 0
   );
 </script>
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import pack from '../../../crates/link/tests/fixtures/stats.json';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import pack from '../../crates/link/tests/fixtures/stats.json';
+import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
+import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
 import { byComponents, holdItem } from './items';
 
 test('items sit by component, the sword ones first and gloves on gloves last', () => {

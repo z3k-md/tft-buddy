@@ -2,10 +2,10 @@
 // one before by "and" or "or". "or" binds first, so a run of it is one choice among the rest.
 import type { CatalogIndex } from '../catalog';
 import { MAX_FILTERS, type Filter, type Part, type Table, type Term } from '../../contract';
+import { MAX_HELD } from '../items';
 import { termKey } from '../terms';
 
-/** What one champion can hold, and how many items a card can name with those it's without. */
-export const MAX_HELD = 3;
+/** How many items a card can name, held or not. */
 const MAX_ITEMS = 12;
 /** The kinds an item can be picked from, in order. */
 const PICKED = ['completed', 'emblem', 'artifact', 'radiant'] as const;

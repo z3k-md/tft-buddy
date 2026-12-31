@@ -105,7 +105,7 @@
    * radiants are there in place of them both. */
   const its = computed(() => {
     const alone = units.value.length === 1;
-    const crafted = kind.value === 'craftable';
+    const crafted = kind.value === 'completed';
     const best = items.value.slice(0, ITEMS);
     // The switch leaves little room for a name, and there's one champion.
     const plain = kinds.value.length || (question.value.length === 1 && !hit.value?.comp);

@@ -32,7 +32,8 @@ const ITEM_NICKNAMES: Readonly<Record<string, readonly string[]>> = {
   'Frying Pan': ['pan'],
 };
 
-const ITEM_KINDS: Record<ItemKind, string> = {
+/** What a match says an item is. */
+const ITEM_NAMES: Record<ItemKind, string> = {
   completed: 'Item',
   component: 'Component',
   emblem: 'Emblem',
@@ -119,7 +120,7 @@ export class TermSearch {
     this.entries = [
       ...index.units.map((u) => entry(unitTerm(index, u.id), u.name, 'Champion')),
       ...index.catalog.items.map(({ id, name, kind }) =>
-        entry(itemTerm(index, id), name, ITEM_KINDS[kind])
+        entry(itemTerm(index, id), name, ITEM_NAMES[kind])
       ),
       ...index.traits
         // Nobody brings the ones only an augment gives, so no ranked board can be found by them.
