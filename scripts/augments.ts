@@ -8,12 +8,11 @@
 // Dragon leaves out: one of those that shares its art with an augment that has an icon goes by
 // that, in its own tier's colour, and the rest are listed, as the reader won't know them.
 
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const REPO = join(import.meta.dir, '..');
+import setpack from '../data/setpack.json';
+import { drawPack, get } from './reader-pack';
+
 const CDN = 'https://ddragon.leagueoflegends.com/cdn';
 const AT_ONCE = 12;
 
@@ -58,56 +57,31 @@ export function entries(all: Exported[], published: Set<string>): [Entry[], Expo
   return [found, missing];
 }
 
-async function get(url: string): Promise<Response> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res;
-}
-
 async function main() {
-  const pack = JSON.parse(readFileSync(join(REPO, 'data', 'setpack.json'), 'utf8')) as {
-    set: number;
-    version: string;
-  };
+  const { set, version } = setpack;
   const [listed, exported] = await Promise.all([
-    get(`${CDN}/${pack.version}/data/en_US/tft-augments.json`).then((r) => r.json()),
-    get(`https://data.metatft.com/lookups/TFTSet${pack.set}_latest_en_us.json`).then((r) =>
-      r.json()
-    ),
+    get(`${CDN}/${version}/data/en_US/tft-augments.json`).then((r) => r.json()),
+    get(`https://data.metatft.com/lookups/TFTSet${set}_latest_en_us.json`).then((r) => r.json()),
   ]);
   const { data } = listed as { data: Record<string, { id: string; image: { full: string } }> };
-  const files = new Map(Object.values(data).map((a) => [a.id, a.image.full]));
-  const [found, missing] = entries(
-    (exported as { augments: Exported[] }).augments,
-    new Set(files.keys())
-  );
+  const published = new Map(Object.values(data).map((a) => [a.id, a.image.full]));
+  const { augments } = exported as { augments: Exported[] };
+  const [found, missing] = entries(augments, new Set(published.keys()));
 
-  const dir = mkdtempSync(join(tmpdir(), 'augments-'));
-  try {
-    const icons = [...new Set(found.map((e) => e.icon))];
-    const art = new Map(icons.map((id, i) => [id, `${i}.png`]));
-    const queue = [...icons];
+  await drawPack('augment_pack', async (dir) => {
+    const queue = [...new Set(found.map((e) => e.icon))];
     const fetchSome = async () => {
       for (let id = queue.pop(); id; id = queue.pop()) {
-        const file = encodeURIComponent(files.get(id) ?? '');
-        const res = await get(`${CDN}/${pack.version}/img/tft-augment/${file}`);
-        writeFileSync(join(dir, art.get(id) ?? ''), Buffer.from(await res.arrayBuffer()));
+        const file = encodeURIComponent(published.get(id) ?? '');
+        const icon = await get(`${CDN}/${version}/img/tft-augment/${file}`);
+        await Bun.write(join(dir, `${id}.png`), icon);
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, fetchSome));
-    const list = found.map(({ info, icon, recoloured }) => ({
-      info,
-      art: art.get(icon),
-      recoloured,
-    }));
-    writeFileSync(join(dir, 'augments.json'), JSON.stringify(list));
-    const cargo = ['run', '-q', '-p', 'buddy-gamestate', '--example', 'augment_pack'];
-    const drawn = spawnSync('cargo', [...cargo, '--', dir], { cwd: REPO, stdio: 'inherit' });
-    if (drawn.status !== 0) throw new Error('augment_pack failed');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-  console.log(`${found.length} augments of ${pack.version}`);
+    const list = found.map(({ icon, ...entry }) => ({ ...entry, art: `${icon}.png` }));
+    await Bun.write(join(dir, 'augments.json'), JSON.stringify(list));
+  });
+  console.log(`${found.length} augments of ${version}`);
   if (missing.length) console.log(`No icon: ${missing.map((a) => a.name).join(', ')}`);
 }
 
