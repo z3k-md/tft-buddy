@@ -65,7 +65,7 @@ export interface Commands {
   set_shop_marks(args: { on: boolean }): boolean;
   /**
    * How the board in the planner placed in past ranked games, the best items on it and what would change
-   * it; `None` when hardly anyone plays it. Runs on the boards in memory; nothing is sent.
+   * it; `None` when hardly anyone plays it.
    */
   stats_breakdown(args: { unit_ids: Array<string>; bonus_traits: Array<string> }): Breakdown | null;
   /** The builds for one unit, holding `holding` (completed item ids); `None` with no pack. */
@@ -79,8 +79,7 @@ export interface Commands {
   stats_emblem_split(): Array<EmblemSplit>;
   /**
    * Everything about the past ranked boards with all the player typed, at the final levels picked
-   * (`None` for all). Refused with text while the boards aren't here, as are the four below. Runs on
-   * the boards in memory; nothing is sent.
+   * (`None` for all).
    */
   stats_explore(args: { terms: Array<Term>; levels: Levels | null }): Explored;
   /**
@@ -90,13 +89,13 @@ export interface Commands {
   stats_finishes(args: { unit_ids: Array<string> }): Array<Finish>;
   /**
    * What a champion would change on the board in the planner, by the past ranked boards that ended at
-   * `levels`. Runs on the boards in memory; nothing is sent.
+   * `levels`.
    */
   stats_fit(args: { team: Array<string>; unit_id: string; levels: Levels | null }): Fit;
   stats_overview(): StatsOverview;
   /**
    * Everything on the past ranked boards the player's filters leave, at the final levels picked, for
-   * Explorer to list. Runs on the boards in memory; nothing is sent.
+   * Explorer to list.
    */
   stats_table(args: { filters: Array<Filter>; levels: Levels | null }): Table;
   /**
@@ -1487,7 +1486,7 @@ export type StatsLineup = {
 
 /**
  * What the panel shows of the stats: everything but the ranked builds, which it asks for one unit at
- * a time ([`stats_builds`]).
+ * a time (`stats_builds`).
  */
 export type StatsOverview = {
   status: StatsStatus;

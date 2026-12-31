@@ -35,7 +35,8 @@ use tauri::{AppHandle, Manager, RunEvent};
 
 use crate::data::art::ArtCache;
 use crate::data::setpack::SetPacks;
-use crate::data::{gamedata, setpack, stats};
+use crate::data::stats::{Stats, commands as stats_commands};
+use crate::data::{gamedata, setpack};
 use crate::dev::perf::page_times;
 use crate::dev::{panel_shots, star_log};
 use crate::live::gamestate::ScreenReader;
@@ -142,7 +143,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     // The stats pack, from the same server: the cache now, the server's in the background.
     let stats_app = app.clone();
-    let stats = stats::Stats::start(
+    let stats = Stats::start(
         move || {
             events::STATS.send(&stats_app, &());
             collab_badge::stats_changed(&stats_app);
