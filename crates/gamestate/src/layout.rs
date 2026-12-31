@@ -66,9 +66,8 @@ impl Spot {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// The regions the ingress cuts out, one per pipeline (`Region::px`). A pipeline that reads
-// several spots in its region finds them in its own crop with `Cut::spot`.
+// The regions the ingress cuts out (`Region::px`), and the spots a pipeline finds in its own crop
+// with `Cut::spot`.
 
 /// The stage and round ("2-1"), at the left end of the round bar at the top centre. The label
 /// moves with the bar's layout: about -296..-261 when the bar is collapsed, -254..-215 when it's
@@ -89,10 +88,8 @@ pub const GOLD: Spot = Spot::new(Anchor::Hud, 40.0, 1170.0, 135.0, 48.0);
 /// The win or loss streak, right of the flame.
 pub const STREAK: Spot = Spot::new(Anchor::Hud, 220.0, 1170.0, 70.0, 48.0);
 
-// The shop's band is cut by `buddy_vision::shop::rows`, which the shop reader is built around.
-
-/// The player list down the right edge: eight rows at a fixed pitch, ordered by HP. The local
-/// player's row is drawn larger (a big HP number and no name) but keeps its slot.
+/// The rows of the player list down the right edge, at a fixed pitch and ordered by HP. The local
+/// player's is drawn larger (a big HP number and no name) but keeps its slot.
 pub const PLAYER_SLOTS: usize = 8;
 /// The centre of the first row, and the pitch between rows.
 pub const PLAYER_FIRST_Y: f32 = 265.0;
@@ -114,8 +111,8 @@ pub fn player_row(i: usize) -> Spot {
     PLAYER_ROW.offset(0.0, PLAYER_FIRST_Y + PLAYER_PITCH * i as f32)
 }
 
-/// The trait list down the left edge, right of the item bench: a row a trait at a fixed pitch, the
-/// active ones first, and under a full list a badge with how many more there are ("3+").
+/// The rows of the trait list down the left edge, right of the item bench: one a trait at a fixed
+/// pitch, the active ones first. Under a full list a badge says how many more there are ("3+").
 pub const TRAIT_ROWS: usize = 9;
 /// The middle of the first row, and the pitch between rows.
 pub const TRAIT_FIRST_Y: f32 = 378.0;
@@ -123,8 +120,8 @@ pub const TRAIT_PITCH: f32 = 70.9;
 /// The rows and the badge, and the longest names.
 pub const TRAITS: Spot = Spot::new(Anchor::Left, 80.0, 340.0, 340.0, 710.0);
 
-/// The player's augments, a strip of square cells over the item bench left of the board. It hangs
-/// by its middle, which on another player's board is 18 further right.
+/// A cell of the player's augments, a strip over the item bench left of the board. It hangs by its
+/// middle, which on another player's board is 18 further right.
 pub const AUGMENT_CELL: f32 = 50.7;
 pub const AUGMENT_MIDDLE: f32 = -599.0;
 pub const AUGMENT_TOP: f32 = 303.0;
@@ -136,8 +133,8 @@ pub const AUGMENTS: Spot = Spot::new(Anchor::Center, -760.0, 290.0, 322.0, 76.0)
 /// bodies, and room to see a unit cross the middle in a fight.
 pub const BOARD: Spot = Spot::new(Anchor::Center, -900.0, 250.0, 1800.0, 860.0);
 
-/// The loading screen's cards, one a player, in two rows of four: the middle of each card's
-/// name, x from the window's centre, y from its top.
+/// The middle of each player's name on the loading screen's cards, two rows of four: x from the
+/// window's centre, y from its top.
 pub const LOADING_COLUMNS: [f32; 4] = [-573.0, -191.0, 191.0, 573.0];
 pub const LOADING_ROWS: [f32; 2] = [446.0, 1088.0];
 /// The room a name has around that point: the card's width, less its frame.

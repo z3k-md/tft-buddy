@@ -12,10 +12,12 @@
 //! anywhere.
 
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use buddy_gamestate::cut::{CutMeta, Region};
 use buddy_gamestate::layout::Screen;
+use serde_json::Value;
 
 /// The region folders, sorted.
 fn region_dirs(root: &Path) -> Vec<PathBuf> {
@@ -33,13 +35,17 @@ fn stems(dir: &Path, ext: &str) -> BTreeSet<String> {
         .expect("a region's cases")
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x == ext))
-        .map(|p| {
-            p.file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned()
-        })
+        .map(|p| name(p.file_stem()))
         .collect()
+}
+
+fn name(part: Option<&OsStr>) -> String {
+    part.unwrap_or_default().to_string_lossy().into_owned()
+}
+
+fn json_of(dir: &Path, stem: &str) -> Value {
+    let text = std::fs::read_to_string(dir.join(format!("{stem}.json"))).expect("a case");
+    serde_json::from_str(&text).expect("a case's json")
 }
 
 #[test]
@@ -50,11 +56,7 @@ fn every_locked_case_is_whole_and_listed_and_every_region_has_one() {
     let mut problems = Vec::new();
     let mut locked_here = BTreeSet::new();
     for dir in region_dirs(&root) {
-        let region = dir
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+        let region = name(dir.file_name());
         let (pngs, jsons) = (stems(&dir, "png"), stems(&dir, "json"));
         for s in pngs.difference(&jsons) {
             problems.push(format!("{region}/{s}.png has no .json"));
@@ -63,9 +65,7 @@ fn every_locked_case_is_whole_and_listed_and_every_region_has_one() {
             problems.push(format!("{region}/{s}.json has no .png"));
         }
         for s in &jsons {
-            let text = std::fs::read_to_string(dir.join(format!("{s}.json"))).expect("a case");
-            let json: serde_json::Value = serde_json::from_str(&text).expect("a case's json");
-            if json["locked"] == true {
+            if json_of(&dir, s)["locked"] == true {
                 locked_here.insert(format!("{region}/{s}"));
             }
         }
@@ -109,9 +109,8 @@ fn every_case_lies_inside_its_region() {
     for dir in region_dirs(&root) {
         for stem in stems(&dir, "png") {
             let png = dir.join(format!("{stem}.png"));
-            let text = std::fs::read_to_string(png.with_extension("json")).expect("a case");
-            let json: serde_json::Value = serde_json::from_str(&text).expect("a case's json");
-            let meta: CutMeta = serde_json::from_value(json["meta"].clone()).expect("its meta");
+            let meta = json_of(&dir, &stem)["meta"].take();
+            let meta: CutMeta = serde_json::from_value(meta).expect("its meta");
             let (w, h) = image::image_dimensions(&png).expect("its size");
             let screen = Screen::new(meta.frame_width, meta.frame_height).with_hud(meta.hud_dx);
             let r = meta.region.px(&screen);
