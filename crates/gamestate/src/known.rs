@@ -98,8 +98,11 @@ impl<T> Known<T> {
     /// whether it left the field in doubt.
     pub(crate) fn read(&mut self, read: Option<Field<T>>, t_ms: u64, rule: &Rule<T>) -> bool {
         match read {
-            None => self.lost(Sight::Hidden, String::new()),
-            Some(Field { value: None, raw }) => self.lost(Sight::Unreadable, raw),
+            None => self.lost(Sight::Hidden),
+            Some(Field { value: None, raw }) => {
+                self.lost(Sight::Unreadable);
+                self.raw = raw;
+            }
             Some(Field {
                 value: Some(value),
                 raw,
@@ -113,9 +116,9 @@ impl<T> Known<T> {
 
     /// The newest cut gave no value. The trusted one stands, and so does a doubt: the next read
     /// that makes a value settles it.
-    pub(crate) fn lost(&mut self, sight: Sight, raw: String) {
+    pub(crate) fn lost(&mut self, sight: Sight) {
         self.sight = sight;
-        self.raw = raw;
+        self.raw = String::new();
     }
 
     fn take(&mut self, value: T, t_ms: u64, rule: &Rule<T>) {
@@ -155,6 +158,49 @@ impl<T> Known<T> {
             self.value = None;
             self.confirmed_ms = 0;
             self.changed_ms = 0;
+        }
+    }
+}
+
+/// When a field last changed, and since when it has been read as something not trusted yet, if it
+/// has: by capture time, Unix ms, the first 0 without a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Since {
+    pub changed_ms: u64,
+    pub doubt_ms: Option<u64>,
+}
+
+/// What a reading did to a field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Same,
+    /// It has another value.
+    Changed,
+    /// It was read as something not trusted yet.
+    Doubted,
+    /// What was doubted is trusted now: it was first read from the frame of then, Unix ms.
+    Seconded(u64),
+}
+
+impl Since {
+    /// What happened since it was `was`.
+    pub fn after(&self, was: &Self) -> Outcome {
+        let changed = self.changed_ms > 0 && self.changed_ms != was.changed_ms;
+        // A value taken at its second reading counts from the first.
+        match was.doubt_ms {
+            Some(first) if changed && self.changed_ms == first => Outcome::Seconded(first),
+            _ if changed => Outcome::Changed,
+            _ if self.doubt_ms.is_some() && self.doubt_ms != was.doubt_ms => Outcome::Doubted,
+            _ => Outcome::Same,
+        }
+    }
+}
+
+impl<T> From<&Known<T>> for Since {
+    fn from(field: &Known<T>) -> Self {
+        Self {
+            changed_ms: field.changed_ms,
+            doubt_ms: field.doubt.as_ref().map(|d| d.t_ms),
         }
     }
 }
@@ -245,6 +291,23 @@ mod tests {
         assert_eq!(k.value, Some(4));
         assert!(!read(&mut k, 2, 50));
         assert_eq!(at(&k), (Some(2), 50, 20, Sight::Seen));
+    }
+
+    #[test]
+    fn a_read_leaves_a_field_the_same_changed_doubted_or_seconded() {
+        let mut k = Known::default();
+        let mut outcome = |value, t_ms| {
+            let was = Since::from(&k);
+            read(&mut k, value, t_ms);
+            Since::from(&k).after(&was)
+        };
+        assert_eq!(outcome(4, 10), Outcome::Changed);
+        assert_eq!(outcome(4, 11), Outcome::Same);
+        assert_eq!(outcome(7, 20), Outcome::Doubted);
+        assert_eq!(outcome(7, 21), Outcome::Seconded(20));
+        assert_eq!(outcome(7, 22), Outcome::Same);
+        assert_eq!(outcome(4, 30), Outcome::Doubted);
+        assert_eq!(outcome(7, 31), Outcome::Same);
     }
 
     #[test]

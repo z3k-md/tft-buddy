@@ -6,8 +6,9 @@
 use std::time::{Duration, Instant};
 
 use crate::cut::Region;
+use crate::known::Outcome;
 use crate::matches::{Cause, Epoch, MatchWatch};
-use crate::state::{GameState, Outcome, Reading, ShopSlot};
+use crate::state::{GameState, Reading, ShopSlot};
 
 #[derive(Default)]
 pub(super) struct Live {

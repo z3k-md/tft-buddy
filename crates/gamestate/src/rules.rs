@@ -101,8 +101,8 @@ fn any<T>(_: &T, _: &T) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::Px;
-    use crate::state::{BoardUnit, Place, Spot};
+    use crate::state::{BoardUnit, Spot};
+    use crate::testing;
 
     #[test]
     fn the_round_goes_to_the_next_one_only() {
@@ -149,35 +149,27 @@ mod tests {
 
     #[test]
     fn a_board_is_its_units_wherever_they_stand() {
-        let unit = |place, column, star, id: Option<&str>| BoardUnit {
-            place,
-            spot: Spot::Hex { row: 0, column },
-            star,
+        let unit = |spot, star, id: Option<&str>| BoardUnit {
             unit_id: id.map(Into::into),
-            look: None,
-            bar: Px::default(),
-            body: Px::default(),
+            ..testing::unit(spot, star)
         };
+        let hex = |column| Spot::Hex { row: 0, column };
         let board = |t_ms, units| BoardRead {
             t_ms,
-            enemies: false,
-            covered: false,
-            dragging: false,
-            in_hand: None,
             units,
-            instruments: None,
+            ..BoardRead::default()
         };
-        let jinx = |column| unit(Place::Board, column, Some(2), Some("DA_Jinx19"));
-        let unnamed = |column| unit(Place::Board, column, Some(1), None);
+        let jinx = |column| unit(hex(column), 2, Some("DA_Jinx19"));
+        let unnamed = |column| unit(hex(column), 1, None);
         let was = board(1, vec![jinx(0), unnamed(3)]);
         let same = |units| (BOARD.same)(&was, &board(2, units));
         assert!(same(vec![unnamed(1), jinx(5)]));
         assert!(!same(vec![jinx(0)]), "a unit gone");
-        let lux = unit(Place::Board, 0, Some(2), Some("DA_Lux19"));
+        let lux = unit(hex(0), 2, Some("DA_Lux19"));
         assert!(!same(vec![lux, unnamed(3)]), "another unit");
-        let starred = unit(Place::Board, 3, Some(2), None);
+        let starred = unit(hex(3), 2, None);
         assert!(!same(vec![jinx(0), starred]), "a star up");
-        let benched = unit(Place::Bench, 3, Some(1), None);
+        let benched = unit(Spot::Bench(3), 1, None);
         assert!(!same(vec![jinx(0), benched]), "a unit benched");
     }
 

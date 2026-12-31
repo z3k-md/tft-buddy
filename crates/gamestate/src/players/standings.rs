@@ -9,7 +9,7 @@
 use crate::known::{Known, Sight};
 use crate::layout::PLAYER_SLOTS;
 use crate::rules;
-use crate::state::{Field, Player};
+use crate::state::Player;
 
 /// Each place's row, first place first.
 pub type Standings = [Known<Player>; PLAYER_SLOTS];
@@ -26,12 +26,12 @@ pub(crate) fn read(rows: &mut Standings, read: Option<Vec<Player>>, t_ms: u64) -
             (None, _) => row.read(None, t_ms, &rules::PLAYER),
             // A place's HP without its number is the last one read.
             (Some(Player { hp: None, .. }), Some(_)) => {
-                row.lost(Sight::Unreadable, String::new());
+                row.lost(Sight::Unreadable);
                 false
             }
             (Some(new), held) => {
                 let new = with_player(new.clone(), held.as_ref());
-                row.read(Some(Field::new("", Some(new))), t_ms, &rules::PLAYER)
+                row.read(Some(new.into()), t_ms, &rules::PLAYER)
             }
         };
     }

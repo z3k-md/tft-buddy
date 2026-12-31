@@ -109,11 +109,11 @@ mod tests {
     use buddy_match::{Checker, ShopSlot, Stage};
 
     use super::*;
-    use crate::layout::Px;
     use crate::matches::NewMatch;
     use crate::pipelines::board::instruments::Instrument;
     use crate::pipelines::board::{Phase, RoundKind};
-    use crate::state::{BoardRead, BoardUnit, Field, Place, Reading, TraitRow, TraitsRead};
+    use crate::state::{BoardRead, Reading, TraitRow, TraitsRead};
+    use crate::testing::unit;
 
     fn checker() -> Checker {
         let set = set::catalog();
@@ -127,13 +127,13 @@ mod tests {
 
     fn stage(stage: u8, round: u8) -> Reading {
         Reading::Stage {
-            stage: Some(Field::new("", Some(Stage { stage, round }))),
+            stage: Some(Stage { stage, round }.into()),
         }
     }
 
     fn gold(gold: u32) -> Reading {
         Reading::Gold {
-            gold: Some(Field::new("", Some(gold))),
+            gold: Some(gold.into()),
         }
     }
 
@@ -141,23 +141,12 @@ mod tests {
         Reading::Board {
             board: Some(BoardRead {
                 t_ms,
-                enemies: false,
-                covered: false,
-                dragging: false,
-                in_hand: None,
-                units: vec![BoardUnit {
-                    place: Place::Bench,
-                    spot: Spot::Bench(2),
-                    star: Some(1),
-                    unit_id: None,
-                    look: None,
-                    bar: Px::default(),
-                    body: Px::default(),
-                }],
+                units: vec![unit(Spot::Bench(2), 1)],
                 instruments: Some(vec![Instrument {
                     spot: Spot::Hex { row: 1, column: 2 },
                     band: 0,
                 }]),
+                ..BoardRead::default()
             }),
             phase: Phase::Planning,
             round: RoundKind::Unknown,
