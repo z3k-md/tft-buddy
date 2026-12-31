@@ -54,7 +54,7 @@
     pointer-events: none;
   }
 
-  /* Its shadow, drawn once into its layer, as HexBoard's lifted unit has. */
+  /* Its shadow, drawn once into its layer, as a unit lifted on the board has. */
   .drag-ghost::before {
     content: '';
     position: absolute;

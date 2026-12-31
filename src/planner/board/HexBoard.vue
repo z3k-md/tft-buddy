@@ -11,6 +11,7 @@
     geometry,
     hexKey,
     hexOrigin,
+    HEXES,
     neighbours,
     unitKeys,
     type Geometry,
@@ -18,7 +19,7 @@
   import BoardUnit from './BoardUnit.vue';
   import type { BoardView } from './boardView';
   import type { CatalogIndex } from '../catalog';
-  import { BOARD_COLS, BOARD_ROWS, type Hex, type PlanEdit } from '../contract/types';
+  import { BOARD_COLS, type Hex, type PlanEdit } from '../contract/types';
   import { rosterDrag } from '../parts/rosterDrag';
   import SummonToken from './SummonToken.vue';
   import type { TraitTally } from '../tally';
@@ -169,10 +170,7 @@
   });
 
   const cells = computed(() =>
-    Array.from({ length: BOARD_ROWS * BOARD_COLS }, (_, key) => {
-      const hex = { row: Math.floor(key / BOARD_COLS), col: key % BOARD_COLS };
-      return { key, front: hex.row < 2, ...hexOrigin(g.value, hex) };
-    })
+    HEXES.map((hex) => ({ key: hexKey(hex), front: hex.row < 2, ...hexOrigin(g.value, hex) }))
   );
   function cellClass(key: number) {
     const instruments = reach.value.get(key) ?? 0;

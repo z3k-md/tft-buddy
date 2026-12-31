@@ -8,6 +8,12 @@ import { BOARD_COLS, BOARD_ROWS } from '../contract/types';
 
 export const hexKey = (h: Hex) => h.row * BOARD_COLS + h.col;
 
+/** Every hex, in the order of their keys. */
+export const HEXES: readonly Hex[] = Array.from({ length: BOARD_ROWS * BOARD_COLS }, (_, key) => ({
+  row: Math.floor(key / BOARD_COLS),
+  col: key % BOARD_COLS,
+}));
+
 export function onBoard(h: Hex): boolean {
   return h.row >= 0 && h.row < BOARD_ROWS && h.col >= 0 && h.col < BOARD_COLS;
 }
@@ -86,25 +92,22 @@ export function hexOrigin(g: Geometry, h: Hex): { x: number; y: number } {
   return { x: h.col * (g.w + g.gap) + shift, y: h.row * g.pitch };
 }
 
-/** The hex nearest a point in board coordinates, or null when it's off the board. */
-export function hexAt(g: Geometry, x: number, y: number): Hex | null {
-  let best: Hex | null = null;
-  let bestD = Infinity;
-  for (let row = 0; row < BOARD_ROWS; row++) {
-    for (let col = 0; col < BOARD_COLS; col++) {
-      const o = hexOrigin(g, { row, col });
-      const dx = x - (o.x + g.w / 2);
-      const dy = y - (o.y + g.h / 2);
-      const d = dx * dx + dy * dy;
-      if (d < bestD) {
-        bestD = d;
-        best = { row, col };
-      }
-    }
+/** Which of `hexes` has its box nearest to one with its top-left corner here, and how far it is. */
+function nearest(g: Geometry, hexes: readonly Hex[], x: number, y: number) {
+  let best: { hex: Hex; far: number } | null = null;
+  for (const hex of hexes) {
+    const o = hexOrigin(g, hex);
+    const far = Math.hypot(o.x - x, o.y - y);
+    if (!best || far < best.far) best = { hex, far };
   }
+  return best;
+}
+
+/** The hex at a point in board coordinates, or null when it's off the board. */
+export function hexAt(g: Geometry, x: number, y: number): Hex | null {
+  const near = nearest(g, HEXES, x - g.w / 2, y - g.h / 2);
   // Inside the hex's inscribed circle, plus a little slack so drops between hexes still land.
-  const r = (g.w + g.gap) * 0.62;
-  return bestD <= r * r ? best : null;
+  return near && near.far <= (g.w + g.gap) * 0.62 ? near.hex : null;
 }
 
 export function sameHex(a: Hex, b: Hex) {
@@ -122,18 +125,11 @@ export function withJoining(
   const out = [...units];
   for (const { unit_id, hex: want } of joining) {
     if (!want) continue;
-    const at = hexOrigin(g, want);
-    let best: Hex | null = null;
-    let nearest = Infinity;
-    for (let row = 0; row < BOARD_ROWS; row++)
-      for (let col = 0; col < BOARD_COLS; col++) {
-        const o = hexOrigin(g, { row, col });
-        const far = Math.hypot(o.x - at.x, o.y - at.y);
-        if (far < nearest && !taken.has(hexKey({ row, col })))
-          [best, nearest] = [{ row, col }, far];
-      }
-    if (best) taken.add(hexKey(best));
-    out.push({ unit_id, hex: best });
+    const free = HEXES.filter((h) => !taken.has(hexKey(h)));
+    const { x, y } = hexOrigin(g, want);
+    const hex = nearest(g, free, x, y)?.hex ?? null;
+    if (hex) taken.add(hexKey(hex));
+    out.push({ unit_id, hex });
   }
   return out;
 }
