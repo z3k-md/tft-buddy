@@ -1,4 +1,4 @@
-// The JSONL logs the app writes (perf.ts and star-log.ts read them).
+// The JSONL logs the app writes (perf/log.ts and star-log.ts read them).
 
 /** A log's lines, skipping one cut short by a crash. */
 export function parseJsonl<T>(text: string): T[] {

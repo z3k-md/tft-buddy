@@ -8,7 +8,7 @@ use std::time::Duration;
 const PARTS: u64 = 8;
 
 /// Counts by slot. Slot `i` starts at `i` µs under 8, then at `(8 + i % 8) << (i / 8 - 1)` µs
-/// (`slotStart` in scripts/perf.ts).
+/// (`slotStart` in scripts/perf/calls.ts).
 #[derive(Debug, Default)]
 pub struct Spread {
     counts: Vec<u32>,

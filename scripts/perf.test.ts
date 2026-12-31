@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
-import {
-  matches,
-  parse,
-  reads,
-  render,
-  report,
-  slotStart,
-  summarize,
-  trend,
-  type Line,
-} from './perf';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { slotStart } from './perf/calls';
+import { parse, type Line } from './perf/log';
+import { reads, render } from './perf/print';
+import { report } from './perf/report';
+import { Tally, tallyMatches, type Only } from './perf/tally';
+
+const summarize = (lines: Line[], only?: Only) => report(Tally.of(tallyMatches(lines, only)));
 
 const sum = (t: number, span: string, more = {}) =>
   ({
@@ -211,7 +211,7 @@ test("a change's way to the features is split up, and what it was in vain counte
   expect(r.main.units_named_at_once_pct).toBe(75);
   expect(r.main.shop_gap_after_look_p95_ms).toBeGreaterThan(30);
   expect(render(r, 40)).toMatch(/board +92 +18 +1 +30 +100 +241 +5 +3 +120/);
-  expect(reads('scene', [['home', r]])).toContain('1.0/1.0');
+  expect(reads('scene', [{ name: 'home', report: r }])).toContain('1.0/1.0');
 });
 
 test('a log is told apart by its matches, from when each began', () => {
@@ -223,10 +223,7 @@ test('a log is told apart by its matches, from when each began', () => {
     { k: 'changed', t: 33, shop_fps: 30, frame: [3440, 1440] },
     { k: 'window', t: 40, s: 10, scene: 'home', panel: false },
   ];
-  const all = matches(two);
-  expect(all.map((m) => m.s)).toEqual([20, 20]);
-  const reports = all.map((m, i): [string, ReturnType<typeof report>] => [`#${i + 1}`, report(m)]);
-  expect(trend('match', reports).split('\n')).toHaveLength(3);
+  expect(tallyMatches(two).map((m) => m.s)).toEqual([20, 20]);
   const shown = render(summarize(two), 40);
   expect(shown).toContain('shop_fps 60 (changed since)');
   expect(shown).toContain('frame 3440x1440 ');
@@ -244,4 +241,27 @@ test('a log cut short still reads, and renders against another', () => {
 test('a log from before histograms has costs and no percentiles', () => {
   const r = summarize(log.map((l) => (l.k === 'sum' ? { ...l, h: undefined } : l)));
   expect(r.steps[0]).toMatchObject({ own: 0.5, p50: null, max: 20 });
+});
+
+test('by match, each has its own numbers, and a lobby is none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'perf-'));
+  const path = join(dir, 'evening.jsonl');
+  const lines: Line[] = [
+    { k: 'window', t: 10, s: 10, scene: 'off', panel: false },
+    { k: 'epoch', t: 10, new_match: true },
+    { k: 'window', t: 30, s: 20, scene: 'home', panel: false },
+    { k: 'epoch', t: 30, new_match: true },
+    { k: 'window', t: 60, s: 30, scene: 'fight', panel: false },
+  ];
+  try {
+    writeFileSync(path, lines.map((l) => JSON.stringify(l)).join('\n'));
+    const command = ['bun', join(import.meta.dir, 'perf.ts'), path, '--by', 'match', '--json'];
+    const groups = JSON.parse(Bun.spawnSync(command).stdout.toString());
+    expect(groups.map((g: { match: string; s: number }) => [g.match, g.s])).toEqual([
+      ['evening #2', 20],
+      ['evening #3', 30],
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
