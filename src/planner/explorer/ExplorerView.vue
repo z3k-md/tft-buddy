@@ -18,6 +18,7 @@
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
   import Pop from '../../ui/Pop.vue';
+  import Tabs from '../parts/Tabs.vue';
   import { AVERAGE, fmtCount, fmtShare, statsLine, useNow } from '../stats';
   import type { StatsOverview } from '../../contract';
   import { tips } from '../../ui/tips';
@@ -112,17 +113,7 @@
         <div class="sample"><slot name="sample" /></div>
       </div>
       <div class="bar">
-        <nav role="tablist">
-          <button
-            v-for="t in EXPLORER_TABS"
-            :key="t"
-            role="tab"
-            :aria-selected="tab === t"
-            @click="tab = t"
-          >
-            {{ LABELS[t] }}
-          </button>
-        </nav>
+        <Tabs v-model="tab" :tabs="EXPLORER_TABS" :labels="LABELS" />
         <div class="options">
           <button
             v-if="tab === 'champions' && !holding"
@@ -292,30 +283,10 @@
     justify-content: space-between;
     border-bottom: 1px solid var(--line);
   }
-  nav {
+  .tabs {
+    --tab: 38px;
     display: flex;
     gap: 22px;
-  }
-  nav button {
-    height: 38px;
-    margin-bottom: -1px;
-    padding: 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--muted);
-    font-family: var(--display);
-    font-size: var(--fs-small);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  nav button:hover {
-    color: var(--text);
-  }
-  nav button[aria-selected='true'] {
-    color: var(--text);
-    border-bottom-color: var(--accent);
   }
   .options,
   .whose {

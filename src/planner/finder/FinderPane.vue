@@ -12,6 +12,7 @@
   import FinderHit from './FinderHit.vue';
   import ItemsTab from './ItemsTab.vue';
   import LevelGrid from '../parts/LevelGrid.vue';
+  import Tabs from '../parts/Tabs.vue';
   import { covers, LEVELS, levelsText } from '../levels';
   import { plural } from '../messages';
   import type { PlanView } from '../planView';
@@ -113,11 +114,7 @@
 
 <template>
   <aside class="finder">
-    <nav class="tabs" role="tablist">
-      <button v-for="t in tabs" :key="t" role="tab" :aria-selected="tab === t" @click="tab = t">
-        {{ LABELS[t] }}
-      </button>
-    </nav>
+    <Tabs v-model="tab" :tabs="tabs" :labels="LABELS" />
     <div v-if="hits.length" class="hits">
       <FinderHit
         v-for="(hit, i) in hits"
@@ -244,33 +241,6 @@
     grid-auto-flow: column;
     margin-bottom: 6px;
     border-bottom: 1px solid var(--line);
-  }
-
-  .tabs button {
-    height: var(--ctl-lg);
-    /* The underline sits on the divider, not above it. */
-    margin-bottom: -1px;
-    padding: 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--muted);
-    font-family: var(--display);
-    font-size: var(--fs-small);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    line-height: 1;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .tabs button:hover {
-    color: var(--text);
-  }
-
-  .tabs button[aria-selected='true'] {
-    color: var(--text);
-    border-bottom-color: var(--accent);
   }
 
   .hits {
