@@ -15,9 +15,7 @@
 //! - [`team_code`]: the game's Team Planner codes, in and out.
 //!
 //! The types that reach the UI derive `TS`, and src/contract.ts is written from them
-//! (src-tauri/src/contract.rs). The JSON is snake_case; enums with data are internally tagged with
-//! `kind`; plain enums are snake_case strings. `Option` fields are always present and `null` when
-//! empty.
+//! (src-tauri/src/contract.rs).
 //!
 //! **Only Rust writes plan state.** The UI sends a [`PlanEdit`] with the revision it last saw
 //! and renders the [`PlanState`] it gets back (and every `planner://state` event). Search and
@@ -31,10 +29,12 @@ pub mod collab;
 pub mod disk;
 pub mod edit;
 pub mod emblems;
+mod hexes;
 pub mod holding;
 pub mod last_board;
 pub mod marks;
 pub mod plan;
+mod repair;
 pub mod shop;
 mod shop_away;
 pub mod snapshot;
@@ -60,7 +60,7 @@ pub use plan::{
 };
 pub use shop::{NormRect, ShopFrame, ShopSlot, SlotKind};
 pub use snapshot::{BoardSeen, Copied, SnapshotOutcome};
-pub use store::{NewTeam, PlanStore, UNDO_DEPTH};
+pub use store::{PlanStore, UNDO_DEPTH};
 pub use strip::{PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};

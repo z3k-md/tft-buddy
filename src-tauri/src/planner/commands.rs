@@ -85,7 +85,10 @@ pub async fn planner_arrange(
     teams: Vec<Vec<String>>,
 ) -> Result<Vec<Vec<Option<Hex>>>, String> {
     let _span = buddy_perf::span("planner.arrange");
-    Ok(teams.iter().map(|team| planner.arrange(team)).collect())
+    Ok(teams
+        .into_iter()
+        .map(|team| planner.arrange(team))
+        .collect())
 }
 
 /// Hides the panel and gives TFT the focus back.

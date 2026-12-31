@@ -58,4 +58,4 @@ frozen set pack, and `tests/store/catalog.rs` checks it against that pack. `team
 team-code vectors from docs/team-codes.md, read by `tests/store/team_codes.rs`. The rest are what
 Rust sends the UI in cases its tests and its browser mock use, held to the types by
 `tests/fixtures.rs`; the marks in `shop_scenarios.json` are checked against the real `ShopMarker` in
-`tests/store/marks.rs`.
+`tests/store/marks.rs`. `neighbours.json` holds the UI's hex neighbours to Rust's.

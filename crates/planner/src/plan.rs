@@ -8,20 +8,6 @@
 //! Exactly one plan is active, the one edits change. Those open in tabs, and which of them the shop
 //! marks, are in [`crate::tabs`]. There is always at least one plan.
 //!
-//! # Loading repairs, it doesn't refuse
-//!
-//! Edits are checked and refused ([`crate::EditError`]), but a plan read from `plans.json` is
-//! repaired, and never loses a unit silently:
-//!
-//! - the name is trimmed, cut to [`MAX_NAME_CHARS`] characters and trimmed again; an empty
-//!   name becomes "Plan";
-//! - a unit whose id the catalog doesn't know is dropped, and `PlanState::error` says how many;
-//! - copies of a champion past [`MAX_COPIES`] (plans saved before the cap) are dropped, later
-//!   ones first, and `PlanState::error` says how many;
-//! - a hex off the board, or one a unit earlier in the list already stands on, is dropped,
-//!   and the unit is auto-placed like an added one (off the board only when the board is full);
-//! - a +1 trait the catalog doesn't know, or that has no emblem, is dropped.
-//!
 //! # Summons
 //!
 //! A trait that summons a unit (Rock's Infernal Idol at 3, Beach Pop's Maracas at 3 and Pan Flute
@@ -41,6 +27,8 @@ use crate::team_code::TeamCodeExport;
 /// The version of [`Plan`]'s JSON, in `plans.json`. Bumped on a change an older reader can't
 /// parse.
 pub const PLAN_SCHEMA: u32 = 2;
+/// What a new plan is called when nobody names it.
+pub(crate) const NEW_PLAN: &str = "New board";
 /// Rows on the board: 0..=3.
 pub const BOARD_ROWS: u8 = 4;
 /// Hexes in each row: 0..=6.
@@ -143,6 +131,13 @@ fn kept() -> bool {
     true
 }
 
+impl Plan {
+    /// It has no units and no +1 traits.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.units.is_empty() && self.bonus_traits.is_empty()
+    }
+}
+
 /// A plan in the plan list, without its board.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanSummary {
@@ -155,6 +150,19 @@ pub struct PlanSummary {
     pub unit_ids: Vec<String>,
     /// As [`Plan::bonus_traits`]: the same champions with another emblem are another board.
     pub bonus_traits: Vec<String>,
+}
+
+impl PlanSummary {
+    pub(crate) fn of(plan: &Plan) -> PlanSummary {
+        PlanSummary {
+            id: plan.id.clone(),
+            name: plan.name.clone(),
+            source: plan.source,
+            saved: plan.saved,
+            unit_ids: plan.units.iter().map(|u| u.unit_id.clone()).collect(),
+            bonus_traits: plan.bonus_traits.clone(),
+        }
+    }
 }
 
 /// Everything the planner UI shows, sent whole after every change (`planner_state`,

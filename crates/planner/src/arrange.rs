@@ -5,7 +5,8 @@
 
 use std::cmp::Reverse;
 
-use crate::board::{Occupancy, trait_count};
+use crate::board::summoned;
+use crate::hexes::Occupancy;
 use crate::plan::{BACK_FILL, BOARD_COLS, FRONT_FILL, Hex};
 use buddy_set::{Catalog, CatalogUnit, Role};
 
@@ -17,14 +18,12 @@ const LEAST_FRONT: usize = 3;
 const ENDS: usize = 2;
 
 /// Who is to be placed together.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Team<'a> {
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Team {
     /// The first of the ranged ones gets a corner.
-    pub unit_ids: &'a [String],
+    pub unit_ids: Vec<String>,
     /// As [`crate::Plan::bonus_traits`]: they count towards what a trait summons.
-    pub bonus_traits: &'a [String],
-    /// The units with a full build. Without any, cost alone says who matters most.
-    pub holders: &'a [String],
+    pub bonus_traits: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,12 +56,13 @@ fn front_cols(units: usize, summon: bool) -> Vec<u8> {
 }
 
 /// A hex for each of a team's units, by its place in [`Team::unit_ids`]. `None` for a unit the
-/// catalog lacks, and once the board is full.
-pub fn arrange(catalog: &Catalog, team: &Team) -> Vec<Option<Hex>> {
+/// catalog lacks, and once the board is full. `holders` are the units with a full build: without any,
+/// cost alone says who matters most.
+pub fn arrange(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<Option<Hex>> {
     let known: Vec<(usize, &CatalogUnit)> = (team.unit_ids.iter().enumerate())
         .filter_map(|(at, id)| Some((at, catalog.unit(id)?)))
         .collect();
-    let bare = |unit: &CatalogUnit| !team.holders.contains(&unit.id);
+    let bare = |unit: &CatalogUnit| !holders.contains(&unit.id);
     // Each line by its places in the list, whoever matters most first.
     let of = |wanted: Line| {
         let mut units = known.clone();
@@ -71,11 +71,8 @@ pub fn arrange(catalog: &Catalog, team: &Team) -> Vec<Option<Hex>> {
         units.into_iter().map(|(at, _)| at).collect::<Vec<_>>()
     };
     let (mut front, mut melee) = (of(Line::Tank), of(Line::Melee));
-    let ids = || team.unit_ids.iter().map(String::as_str);
-    let summon = catalog.summons.iter().any(|s| {
-        !s.empowers_adjacent
-            && trait_count(catalog, ids(), team.bonus_traits, &s.trait_id) >= s.count
-    });
+    let ids = team.unit_ids.iter().map(String::as_str);
+    let summon = summoned(catalog, ids, &team.bonus_traits).any(|s| !s.empowers_adjacent);
 
     let tanks = front.len();
     loop {
@@ -116,7 +113,7 @@ pub fn arrange(catalog: &Catalog, team: &Team) -> Vec<Option<Hex>> {
     let mut stand = |units: Vec<usize>, row: u8, cols: Vec<u8>| {
         for at in units {
             let mut own = cols.iter().map(|&col| Hex { row, col });
-            let free = own.find(|&hex| taken.check(hex).is_ok());
+            let free = own.find(|&hex| taken.is_free(hex));
             hexes[at] = free.or_else(|| taken.auto_hex(row < 2));
             if let Some(hex) = hexes[at] {
                 taken.take(hex);
@@ -146,11 +143,10 @@ mod tests {
     fn rows(names: &[&str], holders: &[&str]) -> [String; 4] {
         let catalog = Catalog::bundled();
         let team = Team {
-            unit_ids: &ids(&catalog, names),
-            holders: &ids(&catalog, holders),
+            unit_ids: ids(&catalog, names),
             ..Team::default()
         };
-        let hexes = arrange(&catalog, &team);
+        let hexes = arrange(&catalog, &team, &ids(&catalog, holders));
         std::array::from_fn(|row| {
             let at = |col| {
                 let hex = Hex {
@@ -233,10 +229,10 @@ mod tests {
 
     fn stand(catalog: &Catalog, unit_ids: &[String]) -> Vec<Option<Hex>> {
         let team = Team {
-            unit_ids,
+            unit_ids: unit_ids.to_vec(),
             ..Team::default()
         };
-        arrange(catalog, &team)
+        arrange(catalog, &team, &[])
     }
 
     #[test]

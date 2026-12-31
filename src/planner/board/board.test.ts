@@ -1,6 +1,7 @@
 // `bun test`. Board rules and geometry over the fixture catalog.
 import { describe, expect, test } from 'bun:test';
 import catalog from '../../../crates/planner/tests/fixtures/catalog.json';
+import neighbourCases from '../../../crates/planner/tests/fixtures/neighbours.json';
 import {
   aimRosterDrop,
   fits,
@@ -9,6 +10,7 @@ import {
   hexOrigin,
   judgeSummon,
   judgeUnit,
+  neighbours,
   occupancy,
   withJoining,
 } from './board';
@@ -32,6 +34,11 @@ describe('placement', () => {
     expect(fits([at('DA_Elise19', 0, 4)], { row: 0, col: 4 }, [0])).toBe(true);
     expect(fits([], { row: 0, col: 7 })).toBe(false);
   });
+});
+
+test("a hex's neighbours are Rust's", () => {
+  for (const { hex, neighbours: expected } of neighbourCases)
+    expect(neighbours(hex)).toEqual(expected);
 });
 
 describe('geometry', () => {

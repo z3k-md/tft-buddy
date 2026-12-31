@@ -116,22 +116,23 @@ impl Planner {
         let _span = buddy_perf::span("planner.edit");
         let team = lock(&self.store).team_of(&args.edit);
         // Goes through every ranked board, so not under the lock that the shop's marks wait on.
-        let holders = team.map_or_else(Vec::new, |team| {
-            self.stats.holders(&team.unit_ids, &team.bonus_traits)
-        });
+        let holders = team.map_or_else(Vec::new, |team| self.holders(&team));
         let (report, state) =
             self.change(|store| store.edit(args.expected_revision, args.edit, &holders, now_ms()))?;
         Ok(EditOutcome { state, report })
     }
 
     /// Where a team would stand as a new board.
-    fn arrange(&self, unit_ids: &[String]) -> Vec<Option<Hex>> {
+    fn arrange(&self, unit_ids: Vec<String>) -> Vec<Option<Hex>> {
         let team = Team {
             unit_ids,
-            bonus_traits: &[],
-            holders: &self.stats.holders(unit_ids, &[]),
+            ..Team::default()
         };
-        buddy_planner::arrange(&self.catalog, &team)
+        buddy_planner::arrange(&self.catalog, &team, &self.holders(&team))
+    }
+
+    fn holders(&self, team: &Team) -> Vec<String> {
+        self.stats.holders(&team.unit_ids, &team.bonus_traits)
     }
 
     /// Lights the plan that's up when none is, so turning the highlights on shows some.

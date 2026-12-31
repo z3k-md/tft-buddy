@@ -1,396 +1,332 @@
-//! The hex board's rules: whether a hex is free, auto-placement, and the repair a loaded plan
-//! goes through (see [`crate::plan`]), and keeping summons in step. Every unit stands on one
-//! hex, Baron Nashor too: he takes two team slots, not two hexes.
+//! A plan's board, the part of a plan that undo covers: every edit of it, and what follows from one
+//! by itself (a unit without a hex lands, a trait's summon comes or goes).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use crate::edit::EditErrorCode;
-use crate::plan::{
-    BACK_FILL, BOARD_COLS, BOARD_ROWS, FRONT_FILL, Hex, MAX_COPIES, MAX_NAME_CHARS, PLAN_SCHEMA,
-    Plan, PlanSummon, PlanUnit,
-};
-use buddy_set::{Catalog, CatalogUnit};
+use crate::arrange::{Team, arrange};
+use crate::edit::{EditError, EditErrorCode};
+use crate::hexes::{Occupancy, neighbours};
+use crate::last_board::FieldedUnit;
+use crate::plan::{BOARD_ROWS, FRONT_FILL, Hex, MAX_COPIES, Plan, PlanSummon, PlanUnit};
+use crate::snapshot::Copied;
+use buddy_set::{Catalog, CatalogSummon, CatalogUnit, is_dummy};
 
-/// Which hexes of the board are taken.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Occupancy([[bool; BOARD_COLS as usize]; BOARD_ROWS as usize]);
+/// An edit changes it, then [`Board::settle`] brings the rest in step.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Board {
+    pub units: Vec<PlanUnit>,
+    pub summons: Vec<PlanSummon>,
+    /// As [`Plan::bonus_traits`].
+    pub bonus: Vec<String>,
+}
 
-impl Occupancy {
-    /// The hexes the units stand on.
-    pub(crate) fn of(units: &[PlanUnit]) -> Occupancy {
-        let mut occ = Occupancy::default();
-        for hex in units.iter().filter_map(|u| u.hex) {
-            occ.take(hex);
+impl Board {
+    pub fn of(plan: &Plan) -> Board {
+        Board {
+            units: plan.units.clone(),
+            summons: plan.summons.clone(),
+            bonus: plan.bonus_traits.clone(),
         }
-        occ
     }
 
-    /// Marks the summons' hexes as taken too.
-    pub(crate) fn with_summons(mut self, summons: &[PlanSummon]) -> Occupancy {
-        for h in summons.iter().filter_map(|s| s.hex) {
-            self.take(h);
-        }
-        self
+    pub fn put(self, plan: &mut Plan) {
+        plan.units = self.units;
+        plan.summons = self.summons;
+        plan.bonus_traits = self.bonus;
     }
 
-    /// Whether a unit can stand at `hex`: [`EditErrorCode::BadHex`] when it is off the board,
-    /// [`EditErrorCode::Occupied`] when it is taken.
-    pub(crate) fn check(&self, hex: Hex) -> Result<(), EditErrorCode> {
-        if !on_board(hex) {
-            return Err(EditErrorCode::BadHex);
+    /// A whole team on a board of its own.
+    pub fn of_team(catalog: &Catalog, team: Team, holders: &[String]) -> Board {
+        let mut board = Board {
+            units: arranged(catalog, &team, holders),
+            summons: Vec::new(),
+            bonus: team.bonus_traits,
+        };
+        board.settle(catalog);
+        board
+    }
+
+    /// The board seen in the game, each on its own hex. Refused when it knows no champion there.
+    pub fn seen(
+        catalog: &Catalog,
+        seen: &[FieldedUnit],
+        emblems: Vec<String>,
+    ) -> Result<(Board, Copied), EditError> {
+        let mut board = Board {
+            bonus: tidy_bonus(catalog, emblems),
+            ..Board::default()
+        };
+        let mut copied = Copied::default();
+        let mut taken = Occupancy::default();
+        for unit in seen {
+            let id = unit.unit_id.as_deref().unwrap_or_default();
+            if is_dummy(id) {
+                continue;
+            }
+            if catalog.summon(id).is_some() {
+                board.summons.push(PlanSummon {
+                    summon_id: id.to_owned(),
+                    hex: Some(unit.hex),
+                });
+            } else if catalog.unit(id).is_none() {
+                copied.unread += 1;
+            } else if board.copies(id) >= MAX_COPIES {
+                copied.extra += 1;
+            } else {
+                // Two units share a hex while one is dragged over the other: the second is
+                // auto-placed.
+                let hex = Some(unit.hex).filter(|&hex| taken.take(hex));
+                board.units.push(PlanUnit::new(id, hex));
+            }
         }
-        if self.0[usize::from(hex.row)][usize::from(hex.col)] {
-            return Err(EditErrorCode::Occupied);
+        copied.added = board.units.len();
+        if copied.added > 0 {
+            return Ok((board, copied));
+        }
+        let why = if copied.unread == 0 {
+            "No champions on your board"
+        } else {
+            "Couldn't read the units on your board"
+        };
+        Err(EditError::new(EditErrorCode::NoKnownUnits, why))
+    }
+
+    pub fn add(
+        &mut self,
+        catalog: &Catalog,
+        unit_id: String,
+        hex: Option<Hex>,
+    ) -> Result<(), EditError> {
+        self.room_for(catalog, &unit_id)?;
+        if let Some(hex) = hex {
+            // A unit standing there steps aside to where auto-placement puts it.
+            for unit in self.units.iter_mut().filter(|u| u.hex == Some(hex)) {
+                unit.hex = None;
+            }
+            Occupancy::of(&self.units).check(hex)?;
+        }
+        self.units.push(PlanUnit::new(unit_id, hex));
+        Ok(())
+    }
+
+    pub fn remove(&mut self, index: usize) -> Result<(), EditError> {
+        self.unit(index)?;
+        self.units.remove(index);
+        Ok(())
+    }
+
+    pub fn replace(
+        &mut self,
+        catalog: &Catalog,
+        index: usize,
+        unit_id: String,
+    ) -> Result<(), EditError> {
+        let old = self.unit(index)?.clone();
+        let new = self.room_for(catalog, &unit_id)?;
+        let alike = catalog
+            .unit(&old.unit_id)
+            .is_some_and(|old| old.front_liner() == new.front_liner());
+        self.units[index] = PlanUnit::new(unit_id, old.hex.filter(|_| alike));
+        Ok(())
+    }
+
+    pub fn place(&mut self, index: usize, hex: Hex) -> Result<(), EditError> {
+        self.unit(index)?.hex = None;
+        Occupancy::of(&self.units).check(hex)?;
+        self.units[index].hex = Some(hex);
+        Ok(())
+    }
+
+    pub fn swap(&mut self, a: usize, b: usize) -> Result<(), EditError> {
+        let (at_a, at_b) = (self.unit(a)?.hex, self.unit(b)?.hex);
+        if a == b {
+            return Err(EditError::new(
+                EditErrorCode::BadIndex,
+                "Can't swap a unit with itself",
+            ));
+        }
+        self.units[a].hex = at_b;
+        self.units[b].hex = at_a;
+        Ok(())
+    }
+
+    pub fn place_summon(&mut self, index: usize, hex: Hex) -> Result<(), EditError> {
+        let Some(summon) = self.summons.get_mut(index) else {
+            return Err(EditError::new(
+                EditErrorCode::BadIndex,
+                format!("No summon at index {index}"),
+            ));
+        };
+        summon.hex = None;
+        Occupancy::of(&self.units)
+            .with_summons(&self.summons)
+            .check(hex)?;
+        self.summons[index].hex = Some(hex);
+        Ok(())
+    }
+
+    pub fn adjust_bonus(
+        &mut self,
+        catalog: &Catalog,
+        trait_id: String,
+        add: bool,
+    ) -> Result<(), EditError> {
+        let refused = |why| Err(EditError::new(EditErrorCode::UnknownTrait, why));
+        let Some(known) = catalog.trait_(&trait_id) else {
+            return refused(format!("No trait {trait_id} in Set {}", catalog.set));
+        };
+        if !catalog.has_emblem(&trait_id) {
+            return refused(format!("{} has no emblem", known.name));
+        }
+        if add {
+            self.bonus.push(trait_id);
+            self.bonus = tidy_bonus(catalog, std::mem::take(&mut self.bonus));
+        } else if let Some(i) = self.bonus.iter().position(|b| *b == trait_id) {
+            self.bonus.remove(i);
         }
         Ok(())
     }
 
-    /// Marks `hex` as taken (when it is on the board).
-    pub(crate) fn take(&mut self, hex: Hex) {
-        if on_board(hex) {
-            self.0[usize::from(hex.row)][usize::from(hex.col)] = true;
+    /// Puts these units in place of the ones there.
+    pub fn fill(&mut self, catalog: &Catalog, unit_ids: Vec<String>, holders: &[String]) {
+        let team = Team {
+            unit_ids,
+            bonus_traits: self.bonus.clone(),
+        };
+        self.units = arranged(catalog, &team, holders);
+    }
+
+    /// Brings the rest of the board in step with a change to it: a unit without a hex goes where
+    /// auto-placement puts it, once there's room, and the summons are those its traits call for.
+    pub fn settle(&mut self, catalog: &Catalog) {
+        self.place_units(catalog);
+        self.sync_summons(catalog);
+    }
+
+    /// Steps around the summons' hexes. When nothing else is free a unit takes one, and the summon
+    /// moves.
+    fn place_units(&mut self, catalog: &Catalog) {
+        let mut taken = Occupancy::of(&self.units);
+        for unit in self.units.iter_mut().filter(|u| u.hex.is_none()) {
+            let Some(known) = catalog.unit(&unit.unit_id) else {
+                continue;
+            };
+            let front = known.front_liner();
+            let clear = taken.clone().with_summons(&self.summons);
+            unit.hex = clear.auto_hex(front).or_else(|| taken.auto_hex(front));
+            if let Some(hex) = unit.hex {
+                taken.take(hex);
+            }
         }
     }
 
-    /// Auto-placement (see [`crate::PlanEdit::Add`]): front-liners on rows 0, 1, then 2, 3 in
-    /// [`FRONT_FILL`] order, the rest on rows 3, 2, then 1, 0 in [`BACK_FILL`] order; the first
-    /// free hex. A full side spills into the other one; `None` only when the board is full.
-    pub(crate) fn auto_hex(&self, front: bool) -> Option<Hex> {
-        let (rows, cols) = if front {
-            ([0, 1, 2, 3], FRONT_FILL)
-        } else {
-            ([3, 2, 1, 0], BACK_FILL)
-        };
-        rows.into_iter()
-            .flat_map(|row| cols.into_iter().map(move |col| Hex { row, col }))
-            .find(|&hex| self.check(hex).is_ok())
+    /// Each keeps its hex while that is free of units.
+    fn sync_summons(&mut self, catalog: &Catalog) {
+        let mut taken = Occupancy::of(&self.units);
+        let ids = self.units.iter().map(|u| u.unit_id.as_str());
+        let mut called: Vec<(&CatalogSummon, Option<Hex>)> = summoned(catalog, ids, &self.bonus)
+            .map(|summon| {
+                let before = self.summons.iter().find(|s| s.summon_id == summon.id);
+                let stood = before.and_then(|s| s.hex);
+                (summon, stood.filter(|&hex| taken.take(hex)))
+            })
+            .collect();
+        for (summon, hex) in called.iter_mut().filter(|(_, hex)| hex.is_none()) {
+            *hex = Some(summon)
+                .filter(|s| s.empowers_adjacent)
+                .and_then(|s| self.beside(catalog, &taken, &s.trait_id))
+                .or_else(|| taken.auto_hex(true));
+            if let Some(hex) = *hex {
+                taken.take(hex);
+            }
+        }
+        let stand = called.into_iter().map(|(summon, hex)| PlanSummon {
+            summon_id: summon.id.clone(),
+            hex,
+        });
+        self.summons = stand.collect();
     }
 
-    /// [`Occupancy::auto_hex`] for `unit`, stepping around the summons' hexes; when nothing
-    /// else is free it takes a summon's hex (the summon then moves, see [`sync_summons`]).
-    pub(crate) fn auto_hex_around(
+    /// Where a summon that empowers its neighbours lands: the free hex next to the most units that
+    /// list `trait_id`, then next to the most units of any kind, then first in front-liner fill
+    /// order. `None` when no free hex is next to a unit with the trait.
+    fn beside(&self, catalog: &Catalog, taken: &Occupancy, trait_id: &str) -> Option<Hex> {
+        let score = |hex: Hex| {
+            let near = |u: &&PlanUnit| u.hex.is_some_and(|on| neighbours(hex).any(|n| n == on));
+            let near: Vec<&PlanUnit> = self.units.iter().filter(near).collect();
+            let with_trait = near.iter().filter(|u| catalog.lists(&u.unit_id, trait_id));
+            (with_trait.count(), near.len())
+        };
+        (0..BOARD_ROWS)
+            .flat_map(|row| FRONT_FILL.map(|col| Hex { row, col }))
+            .filter(|&hex| taken.is_free(hex))
+            .map(|hex| (score(hex), hex))
+            .filter(|((with_trait, _), _)| *with_trait > 0)
+            // `max_by_key` keeps the last of equals, which is then the first in fill order.
+            .rev()
+            .max_by_key(|(score, _)| *score)
+            .map(|(_, hex)| hex)
+    }
+
+    fn unit(&mut self, index: usize) -> Result<&mut PlanUnit, EditError> {
+        self.units.get_mut(index).ok_or_else(|| {
+            EditError::new(EditErrorCode::BadIndex, format!("No unit at index {index}"))
+        })
+    }
+
+    pub fn copies(&self, unit_id: &str) -> usize {
+        self.units.iter().filter(|u| u.unit_id == unit_id).count()
+    }
+
+    /// The champion, when the board can take one more of it.
+    fn room_for<'a>(
         &self,
-        summons: &[PlanSummon],
-        unit: &CatalogUnit,
-    ) -> Option<Hex> {
-        let front = unit.front_liner();
-        self.clone()
-            .with_summons(summons)
-            .auto_hex(front)
-            .or_else(|| self.auto_hex(front))
-    }
-}
-
-/// Whether `hex` is on the board.
-pub(crate) fn on_board(hex: Hex) -> bool {
-    hex.row < BOARD_ROWS && hex.col < BOARD_COLS
-}
-
-/// Where auto-placement puts `unit_id` on a board with `units` and `summons`: see
-/// [`Occupancy::auto_hex_around`].
-pub(crate) fn auto_place(
-    catalog: &Catalog,
-    units: &[PlanUnit],
-    summons: &[PlanSummon],
-    unit_id: &str,
-) -> Option<Hex> {
-    let unit = catalog.unit(unit_id)?;
-    Occupancy::of(units).auto_hex_around(summons, unit)
-}
-
-/// Puts every unit that has no hex where auto-placement puts it, in plan order, stepping around
-/// summons as [`auto_place`] does. A unit stays off the board only while the board is full, and
-/// lands the first time a hex frees up (after a removal, say).
-pub(crate) fn place_unplaced(catalog: &Catalog, units: &mut [PlanUnit], summons: &[PlanSummon]) {
-    let mut occ = Occupancy::of(units);
-    for u in units.iter_mut().filter(|u| u.hex.is_none()) {
-        let Some(cu) = catalog.unit(&u.unit_id) else {
-            continue;
+        catalog: &'a Catalog,
+        unit_id: &str,
+    ) -> Result<&'a CatalogUnit, EditError> {
+        let Some(unit) = catalog.unit(unit_id) else {
+            return Err(EditError::new(
+                EditErrorCode::UnknownUnit,
+                format!("No unit {unit_id} in Set {}", catalog.set),
+            ));
         };
-        u.hex = occ.auto_hex_around(summons, cu);
-        if let Some(h) = u.hex {
-            occ.take(h);
+        if self.copies(unit_id) >= MAX_COPIES {
+            return Err(EditError::new(
+                EditErrorCode::TooManyCopies,
+                format!("Cannot add a third {}", unit.name),
+            ));
         }
+        Ok(unit)
     }
 }
 
-/// How many of a trait a board counts, as the tallies count it: each distinct unit that lists
-/// it once, plus one per matching emblem.
-pub(crate) fn trait_count<'a>(
-    catalog: &Catalog,
+fn arranged(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<PlanUnit> {
+    let hexes = arrange(catalog, team, holders);
+    let stand = |(id, hex): (&String, _)| PlanUnit::new(id, hex);
+    team.unit_ids.iter().zip(hexes).map(stand).collect()
+}
+
+/// The summons these units and emblems call for, in catalog order. A trait counts each distinct unit
+/// that lists it, and each of its emblems.
+pub(crate) fn summoned<'a>(
+    catalog: &'a Catalog,
     unit_ids: impl Iterator<Item = &'a str>,
     bonus: &[String],
-    trait_id: &str,
-) -> u32 {
-    let mut seen = HashSet::new();
-    let mut n = bonus.iter().filter(|t| *t == trait_id).count() as u32;
-    for id in unit_ids {
-        if catalog.lists(id, trait_id) {
-            n += u32::from(seen.insert(id));
-        }
-    }
-    n
-}
-
-/// +1 traits as a plan keeps them: one entry per emblem, in catalog order.
-pub(crate) fn tidy_bonus(catalog: &Catalog, bonus: &mut Vec<String>) {
-    bonus.retain(|id| catalog.has_emblem(id) && catalog.trait_(id).is_some());
-    bonus.sort_by_key(|id| catalog.traits.iter().position(|t| t.id == *id));
-}
-
-/// The hexes next to `hex` that are on the board: two on its row, two above and two below.
-/// Rows 1 and 3 sit half a hex right, so an odd row's neighbours above and below are at `col`
-/// and `col + 1`, an even row's at `col - 1` and `col`.
-pub(crate) fn neighbours(hex: Hex) -> Vec<Hex> {
-    let (row, col) = (i16::from(hex.row), i16::from(hex.col));
-    let shift = row % 2;
-    [
-        (row, col - 1),
-        (row, col + 1),
-        (row - 1, col - 1 + shift),
-        (row - 1, col + shift),
-        (row + 1, col - 1 + shift),
-        (row + 1, col + shift),
-    ]
-    .into_iter()
-    .filter(|&(r, c)| {
-        (0..i16::from(BOARD_ROWS)).contains(&r) && (0..i16::from(BOARD_COLS)).contains(&c)
+) -> impl Iterator<Item = &'a CatalogSummon> {
+    let distinct: HashSet<&str> = unit_ids.collect();
+    catalog.summons.iter().filter(move |summon| {
+        let units = distinct
+            .iter()
+            .filter(|id| catalog.lists(id, &summon.trait_id));
+        let emblems = bonus.iter().filter(|id| **id == summon.trait_id);
+        units.count() + emblems.count() >= summon.count as usize
     })
-    .map(|(r, c)| Hex {
-        row: r as u8,
-        col: c as u8,
-    })
-    .collect()
 }
 
-/// Where a summon that empowers its neighbours lands: the free hex next to the most units that
-/// list `trait_id`, then next to the most units of any kind, then first in front-liner fill
-/// order. `None` when no free hex is next to a unit with the trait.
-fn beside_trait(
-    catalog: &Catalog,
-    units: &[PlanUnit],
-    occ: &Occupancy,
-    trait_id: &str,
-) -> Option<Hex> {
-    let at: HashMap<Hex, &PlanUnit> = units.iter().filter_map(|u| Some((u.hex?, u))).collect();
-    let mut best: Option<(Hex, (usize, usize))> = None;
-    for row in 0..BOARD_ROWS {
-        for col in FRONT_FILL {
-            let hex = Hex { row, col };
-            if occ.check(hex).is_err() {
-                continue;
-            }
-            let near: Vec<&PlanUnit> = neighbours(hex)
-                .iter()
-                .filter_map(|n| at.get(n).copied())
-                .collect();
-            let with_trait = near.iter().filter(|u| catalog.lists(&u.unit_id, trait_id));
-            let score = (with_trait.count(), near.len());
-            if score.0 > 0 && best.is_none_or(|(_, b)| score > b) {
-                best = Some((hex, score));
-            }
-        }
-    }
-    best.map(|(hex, _)| hex)
-}
-
-/// Brings `summons` in step with `units` (see [`crate::plan`]'s summons): each catalog summon
-/// whose trait count is reached, in catalog order, keeping its hex while that is on the board
-/// and free. One without a free hex goes next to its trait's units when it empowers its
-/// neighbours ([`beside_trait`]), else where auto-placement puts a front-liner.
-pub(crate) fn sync_summons(
-    catalog: &Catalog,
-    units: &[PlanUnit],
-    bonus: &[String],
-    summons: &mut Vec<PlanSummon>,
-) {
-    let ids = || units.iter().map(|u| u.unit_id.as_str());
-    let mut next: Vec<PlanSummon> = catalog
-        .summons
-        .iter()
-        .filter(|s| trait_count(catalog, ids(), bonus, &s.trait_id) >= s.count)
-        .map(|s| PlanSummon {
-            summon_id: s.id.clone(),
-            hex: summons
-                .iter()
-                .find(|p| p.summon_id == s.id)
-                .and_then(|p| p.hex),
-        })
-        .collect();
-    let mut occ = Occupancy::of(units);
-    for s in &mut next {
-        s.hex = s.hex.filter(|&h| occ.check(h).is_ok());
-        if let Some(h) = s.hex {
-            occ.take(h);
-        }
-    }
-    for s in next.iter_mut().filter(|s| s.hex.is_none()) {
-        s.hex = catalog
-            .summon(&s.summon_id)
-            .filter(|c| c.empowers_adjacent)
-            .and_then(|c| beside_trait(catalog, units, &occ, &c.trait_id))
-            .or_else(|| occ.auto_hex(true));
-        if let Some(h) = s.hex {
-            occ.take(h);
-        }
-    }
-    *summons = next;
-}
-
-/// A loaded name, repaired: trimmed, cut to [`MAX_NAME_CHARS`] characters and trimmed again;
-/// "Plan" when nothing is left.
-pub(crate) fn repair_name(name: &str) -> String {
-    let cut: String = name.trim().chars().take(MAX_NAME_CHARS).collect();
-    match cut.trim_end() {
-        "" => "Plan".to_owned(),
-        n => n.to_owned(),
-    }
-}
-
-/// A name from an edit: trimmed, refused when empty or longer than [`MAX_NAME_CHARS`].
-pub(crate) fn edit_name(name: &str) -> Option<String> {
-    let n = name.trim();
-    (!n.is_empty() && n.chars().count() <= MAX_NAME_CHARS).then(|| n.to_owned())
-}
-
-/// What [`repair_plan`] dropped from a plan.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Repair {
-    /// Ids of units the catalog doesn't have, in order.
-    pub unknown: Vec<String>,
-    /// Copies past [`MAX_COPIES`] of one champion (plans saved before the cap).
-    pub extra: usize,
-}
-
-/// Repairs a loaded plan as [`crate::plan`] describes, in place, and says what it dropped.
-/// The id and `updated_ms` are left to the caller.
-pub(crate) fn repair_plan(catalog: &Catalog, plan: &mut Plan) -> Repair {
-    plan.name = repair_name(&plan.name);
-    plan.schema = PLAN_SCHEMA;
-    let mut dropped = Repair::default();
-    let mut copies: HashMap<String, usize> = HashMap::new();
-    let mut occ = Occupancy::default();
-    plan.units.retain_mut(|u| {
-        if catalog.unit(&u.unit_id).is_none() {
-            dropped.unknown.push(u.unit_id.clone());
-            return false;
-        }
-        let n = copies.entry(u.unit_id.clone()).or_insert(0);
-        *n += 1;
-        if *n > MAX_COPIES {
-            dropped.extra += 1;
-            return false;
-        }
-        u.hex = u.hex.filter(|&h| occ.check(h).is_ok());
-        if let Some(h) = u.hex {
-            occ.take(h);
-        }
-        true
-    });
-    tidy_bonus(catalog, &mut plan.bonus_traits);
-    // Units that lost their hex (or never had one) go where auto-placement puts them, around
-    // the summons as they were saved.
-    place_unplaced(catalog, &mut plan.units, &plan.summons);
-    sync_summons(catalog, &plan.units, &plan.bonus_traits, &mut plan.summons);
-    dropped
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The frozen Set 19 catalog, a copy of the bundled one (tests/fixtures).
-    fn set19() -> Catalog {
-        let pack = include_str!("../tests/fixtures/setpack.set19.json");
-        Catalog::from_setpack(&serde_json::from_str(pack).unwrap())
-    }
-
-    fn unit(id: &str, row: u8, col: u8) -> PlanUnit {
-        PlanUnit::new(id, Some(Hex { row, col }))
-    }
-
-    #[test]
-    fn the_front_row_fills_from_the_middle_out() {
-        let mut occ = Occupancy::default();
-        for col in [3, 2, 4, 1, 5, 0, 6] {
-            assert_eq!(occ.auto_hex(true), Some(Hex { row: 0, col }));
-            occ.take(Hex { row: 0, col });
-        }
-        assert_eq!(occ.auto_hex(true), Some(Hex { row: 1, col: 3 }));
-    }
-
-    #[test]
-    fn neighbours_follow_the_shifted_rows() {
-        let h = |row, col| Hex { row, col };
-        assert_eq!(neighbours(h(0, 0)), [h(0, 1), h(1, 0)]);
-        // Row 1 sits half a hex right: its neighbours above and below are at col and col + 1.
-        assert_eq!(
-            neighbours(h(1, 0)),
-            [h(1, 1), h(0, 0), h(0, 1), h(2, 0), h(2, 1)]
-        );
-        assert_eq!(
-            neighbours(h(2, 3)),
-            [h(2, 2), h(2, 4), h(1, 2), h(1, 3), h(3, 2), h(3, 3)]
-        );
-        assert_eq!(neighbours(h(3, 6)), [h(3, 5), h(2, 6)]);
-    }
-
-    #[test]
-    fn repair_keeps_units_and_replaces_lost_hexes() {
-        let c = set19();
-        let mut p = Plan {
-            id: "p".into(),
-            name: "   ".into(),
-            source: Default::default(),
-            saved: true,
-            units: vec![
-                unit("DA_BaronNashor19", 0, 3),
-                unit("DA_Jinx19", 0, 3),  // on Baron's hex
-                unit("DA_Lux19", 2, 6),   // fine
-                unit("DA_Gone17", 3, 3),  // another set's unit
-                unit("DA_Annie19", 9, 0), // off the board
-            ],
-            summons: vec![],
-            // Only traits with an emblem stay, all copies in catalog (name) order.
-            bonus_traits: vec![
-                "DA_Frontman19".into(),
-                "nope".into(),
-                "DA_Arcanist19".into(),
-                "DA_Frontman19".into(),
-            ],
-            updated_ms: 1,
-            schema: 0,
-        };
-        let dropped = repair_plan(&c, &mut p);
-        assert_eq!(dropped.unknown, ["DA_Gone17"]);
-        assert_eq!(dropped.extra, 0);
-        assert_eq!(p.name, "Plan");
-        assert_eq!(p.schema, PLAN_SCHEMA);
-        let hexes: Vec<_> = p.units.iter().map(|u| u.hex).collect();
-        assert_eq!(
-            hexes,
-            [
-                Some(Hex { row: 0, col: 3 }),
-                // Jinx lost her hex to Baron and Annie was off the board: both auto-placed.
-                Some(Hex { row: 3, col: 0 }),
-                Some(Hex { row: 2, col: 6 }),
-                Some(Hex { row: 0, col: 2 }),
-            ]
-        );
-        assert_eq!(
-            p.bonus_traits,
-            ["DA_Arcanist19", "DA_Frontman19", "DA_Frontman19"]
-        );
-    }
-
-    #[test]
-    fn names() {
-        assert_eq!(repair_name("  Jinx  "), "Jinx");
-        let long = format!("{} x", "a".repeat(59));
-        assert_eq!(repair_name(&long), "a".repeat(59));
-        assert_eq!(edit_name("  ok "), Some("ok".into()));
-        assert_eq!(edit_name(" \t "), None);
-        assert_eq!(edit_name(&"é".repeat(60)), Some("é".repeat(60)));
-        assert_eq!(edit_name(&"é".repeat(61)), None);
-    }
+/// +1 traits as a plan keeps them: those with an emblem, one entry for each, in catalog order.
+pub(crate) fn tidy_bonus(catalog: &Catalog, mut bonus: Vec<String>) -> Vec<String> {
+    let place = |id: &String| catalog.traits.iter().position(|t| t.id == *id);
+    bonus.retain(|id| catalog.has_emblem(id) && place(id).is_some());
+    bonus.sort_by_key(place);
+    bonus
 }
