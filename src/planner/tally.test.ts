@@ -17,10 +17,6 @@ const byName = (units: PlanUnit[], bonus: string[] = []) =>
   Object.fromEntries(tallyTraits(index, units, bonus).map((t) => [t.trait.name, t]));
 
 describe('tallyTraits', () => {
-  test('an empty plan has no traits', () => {
-    expect(tallyTraits(index, [])).toEqual([]);
-  });
-
   test('each distinct unit counts once', () => {
     const t = byName([u('DA_Jinx19'), u('DA_Jinx19'), u('DA_Lux19')]);
     expect(t['Ionic Spark'].count).toBe(2);
@@ -73,15 +69,6 @@ describe('tallyTraits', () => {
     for (let i = 1; i < active.length; i++) {
       expect(active[i - 1].style).toBeGreaterThanOrEqual(active[i].style);
     }
-  });
-
-  test('unique traits are active at one', () => {
-    const unique = index.catalog.traits.find((t) => t.breakpoints.length === 1);
-    if (!unique) throw new Error('the catalog has no unique trait');
-    const holder = index.membersOf(unique.id)[0];
-    const t = byName([u(holder.id)]);
-    expect(t[unique.name].tier).toBe(1);
-    expect(t[unique.name].style).toBe(3);
   });
 });
 

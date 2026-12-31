@@ -57,9 +57,6 @@ export class CatalogIndex {
   readonly catalog: Catalog;
   readonly units: readonly CatalogUnit[];
   readonly traits: readonly CatalogTrait[];
-  /** Traits an emblem grants, in catalog (name) order: the ones a plan can add one to
-   * (Rust's `Catalog::has_emblem`). */
-  readonly emblemTraits: readonly CatalogTrait[];
   /** Every emblem with its trait, by the trait's name. */
   readonly emblems: readonly Emblem[];
   /** Every trait has a kind, so the screens can split origins from classes. */
@@ -91,10 +88,6 @@ export class CatalogIndex {
         this.members.set(t, list);
       }
     }
-    const granted = new Set(
-      catalog.items.filter((i) => i.kind === 'emblem').map((i) => i.grants_trait)
-    );
-    this.emblemTraits = catalog.traits.filter((t) => granted.has(t.id));
     this.emblems = catalog.items
       .flatMap((item) => {
         const t =
@@ -139,7 +132,7 @@ export class CatalogIndex {
 
   /** Whether a plan can add one to this trait. */
   hasEmblem(traitId: string): boolean {
-    return this.emblemTraits.some((t) => t.id === traitId);
+    return this.emblems.some((e) => e.trait.id === traitId);
   }
 
   summon(id: string): CatalogSummon | undefined {
