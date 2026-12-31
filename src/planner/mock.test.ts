@@ -30,6 +30,7 @@ const KINDS: Record<PlanEdit['kind'], true> = {
   swap: true,
   place_summon: true,
   adjust_bonus: true,
+  fill: true,
   clear: true,
   undo: true,
   new: true,
@@ -57,6 +58,7 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
   () => ({ kind: 'replace', index: 0, unit_id: 'DA_Jinx19' }),
   () => ({ kind: 'remove', index: 0 }),
   () => ({ kind: 'undo' }),
+  () => ({ kind: 'fill', unit_ids: ['DA_Lux19', 'DA_Jinx19'] }),
   () => ({ kind: 'clear' }),
   () => ({ kind: 'import', code: '0243f4434383f43fb41e412400407000TFTSet19', name: null }),
   () => ({ kind: 'save_as', name: 'Saved' }),
@@ -74,6 +76,7 @@ const STEPS: ((s: PlanState) => PlanEdit)[] = [
     name: null,
     unit_ids: ['DA_Olaf19', 'DA_Jinx19', 'DA_NotAUnit'],
     bonus_traits: ['DA_Arcanist19'],
+    browsed: true,
   }),
 ];
 
@@ -160,7 +163,7 @@ test('tabs are lit and closed, as in Rust, and each keeps its colour', async () 
   const b = createMockBridge({ plans: [], catalog: catalogFromSetpack(pack as SetPackJson) });
   const edit = async (e: PlanEdit) => (await b.edit((await b.state()).revision, e)).state;
   const comp = (name: string) =>
-    edit({ kind: 'add_comp', name, unit_ids: ['DA_Olaf19'], bonus_traits: [] });
+    edit({ kind: 'add_comp', name, unit_ids: ['DA_Olaf19'], bonus_traits: [], browsed: false });
   const tabs = (s: PlanState) =>
     s.tabs.map((t) => s.saved.find((p) => p.id === t.plan_id)!.name + (t.lit ? '*' : ''));
   const a = (await comp('A')).active.id;
@@ -179,4 +182,23 @@ test('tabs are lit and closed, as in Rust, and each keeps its colour', async () 
   await comp('E');
   expect(await colors('F')).toEqual(['blue', 'red', 'green', 'purple', 'orange']);
   await expect(comp('G')).rejects.toMatchObject({ code: 'too_many_tabs' });
+});
+
+test('comps browsed share one tab until something is done with it, as in Rust', async () => {
+  const b = createMockBridge({ plans: [], catalog: catalogFromSetpack(pack as SetPackJson) });
+  const edit = async (e: PlanEdit) => (await b.edit((await b.state()).revision, e)).state;
+  const browse = (name: string, id: string) =>
+    edit({ kind: 'add_comp', name, unit_ids: [id], bonus_traits: [], browsed: true });
+  const tabs = (s: PlanState) =>
+    s.tabs.map((t) => s.saved.find((p) => p.id === t.plan_id)!.name + (t.browsed ? '?' : ''));
+  expect(tabs(await browse('A', 'DA_Olaf19'))).toEqual(['A?']);
+  const [{ color }] = (await b.state()).tabs;
+  const second = await browse('B', 'DA_Jinx19');
+  expect(tabs(second)).toEqual(['B?']);
+  expect(second.tabs[0].color).toBe(color);
+  expect(tabs(await edit({ kind: 'add', unit_id: 'DA_Lux19', hex: null }))).toEqual(['B']);
+  const third = await browse('C', 'DA_Olaf19');
+  expect(tabs(third)).toEqual(['B', 'C?']);
+  await edit({ kind: 'rename', plan_id: third.active.id, name: 'C' });
+  expect(tabs(await browse('D', 'DA_Lux19'))).toEqual(['B', 'C', 'D?']);
 });

@@ -12,7 +12,7 @@ export type KeyAction =
   | 'down'
   | 'previousTab'
   | 'nextTab'
-  /** Opens the comp that's up, or puts the lit match on the board. */
+  /** Opens the comp the keyboard is on, or puts the lit match on the board. */
   | 'enter'
   /** As `enter`, but what's typed stays. */
   | 'enterMore'

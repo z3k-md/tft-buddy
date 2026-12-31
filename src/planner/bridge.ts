@@ -6,9 +6,8 @@ import { errorText } from '../errors';
 import { invoke } from '../perf';
 import { listen } from '@tauri-apps/api/event';
 import type {
+  Breakdown,
   Builds,
-  CompAsk,
-  CompView,
   EmblemSplit,
   Finish,
   Fit,
@@ -79,8 +78,9 @@ export interface PlannerBridge {
   explore(terms: Term[], levels: Levels | null): Promise<Explored>;
   /** What a champion would change on a board. */
   fit(team: string[], unit_id: string, levels: Levels | null): Promise<Fit>;
-  /** A comp's board with the player's picks, and what else changes it. */
-  openComp(ask: CompAsk): Promise<CompView>;
+  /** How a board placed, the best items on it and what would change it; null when hardly anyone
+   * plays it. */
+  breakdown(unit_ids: string[], bonus_traits: string[]): Promise<Breakdown | null>;
   /** Every comp's numbers with an emblem on the board and without. */
   emblemSplit(): Promise<EmblemSplit[]>;
   /** A unit's ranked builds holding `holding`; null when there is no pack. */
@@ -137,7 +137,8 @@ export function tauriBridge(): PlannerBridge {
     arrange: (teams) => invoke<(Hex | null)[][]>(COMMANDS.arrange, { teams }),
     explore: (terms, levels) => invoke<Explored>(STATS_COMMANDS.explore, { terms, levels }),
     fit: (team, unit_id, levels) => invoke<Fit>(STATS_COMMANDS.fit, { team, unit_id, levels }),
-    openComp: (ask) => invoke<CompView>(STATS_COMMANDS.openComp, { ask }),
+    breakdown: (unit_ids, bonus_traits) =>
+      invoke<Breakdown | null>(STATS_COMMANDS.breakdown, { unit_ids, bonus_traits }),
     emblemSplit: () => invoke<EmblemSplit[]>(STATS_COMMANDS.emblemSplit),
     statsBuilds: (unit_id, holding) =>
       invoke<Builds | null>(STATS_COMMANDS.builds, { unit_id, holding }),

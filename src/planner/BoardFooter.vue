@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The strip under the board: the emblems the plan counts, each chip adjusting one copy at a
-  // time, then, once a unit is on the board, how many units and active traits the plan has. The
+  // time, what components such a board uses, then, once a unit is on the board, how many units and active traits the plan has. The
   // traits open the routes to Smeech, whom enough of them unlock, and Collab the boards to end on
   // with Sona, whom it unlocks: hers is there once the match's Collab is known, too. With nothing to
   // show it isn't there.
@@ -11,6 +11,7 @@
   import { plural } from './messages';
   import type { PlanView } from './planView';
   import { SMEECH, TRAITS_NEEDED } from './routes';
+  import type { Breakdown } from './statsTypes';
   import type { FinishList } from './useFinishes';
   import type { RouteList } from './useRoutes';
   import { useIcons } from '../art';
@@ -20,6 +21,8 @@
     plan: PlanView;
     routes: RouteList;
     finishes: FinishList;
+    /** Null while there's nothing to say of the board. */
+    breakdown: Breakdown | null;
   }>();
   const emit = defineEmits<{
     adjust: [traitId: string, add: boolean];
@@ -43,7 +46,7 @@
 
 <template>
   <div v-if="chips.length || plan.teamSize || available" class="board-foot">
-    <div class="held">
+    <div v-if="chips.length" class="held">
       <span
         v-for="e in chips"
         :key="e.item.id"
@@ -58,6 +61,11 @@
           :count="e.count"
           @adjust="(add) => emit('adjust', e.trait.id, add)"
         />
+      </span>
+    </div>
+    <div class="uses" title="Components a board uses">
+      <span v-for="c in breakdown?.components" :key="c.item_id">
+        <Face :id="c.item_id" :index="index" />{{ c.per_board.toFixed(1) }}
       </span>
     </div>
     <div class="totals">
@@ -111,7 +119,7 @@
   }
 
   .held {
-    flex: 1;
+    flex: 0 1 auto;
     display: flex;
     gap: 6px;
     min-width: 0;
@@ -153,6 +161,33 @@
   .held-count {
     flex: none;
     margin-left: auto;
+  }
+
+  /* The most used first; those there's no room for wrap out of sight. */
+  .uses {
+    flex: 1 1 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    min-width: 0;
+    height: 24px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--fs-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .uses span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+  }
+
+  .uses .face {
+    width: 22px;
+    height: 22px;
+    border-width: 1px;
   }
 
   /* The plan's two totals, the largest figures on the board. */

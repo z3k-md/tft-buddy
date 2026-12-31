@@ -11,7 +11,7 @@ import type { CompRow, OverviewPack, StatsComp, Term } from './statsTypes';
 import { termName } from './terms';
 import type { PlanSummary } from './types';
 
-/** A ranked comp as the list and its preview show it. */
+/** A ranked comp as the list shows it. */
 export interface ListedComp extends Record<Exclude<CompSort, 'top4_rate' | 'win_rate'>, number> {
   /** Its own in the list: a comp can be there at two depths of its trait. */
   id: string;

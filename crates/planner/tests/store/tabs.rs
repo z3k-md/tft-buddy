@@ -17,6 +17,18 @@ fn comp(s: &mut PlanStore, name: &str, unit_ids: &[&str]) -> String {
         name: Some(name.into()),
         unit_ids: unit_ids.iter().map(|id| id.to_string()).collect(),
         bonus_traits: Vec::new(),
+        browsed: false,
+    };
+    ok(s, edit).active.id
+}
+
+/// As [`comp`], to have a look at.
+fn browse(s: &mut PlanStore, name: &str, unit_id: &str) -> String {
+    let edit = PlanEdit::AddComp {
+        name: Some(name.into()),
+        unit_ids: vec![unit_id.into()],
+        bonus_traits: Vec::new(),
+        browsed: true,
     };
     ok(s, edit).active.id
 }
@@ -233,6 +245,7 @@ fn a_sixth_tab_is_refused_whatever_would_open_it() {
             name: None,
             unit_ids: vec!["DA_Zoe19".into()],
             bonus_traits: Vec::new(),
+            browsed: false,
         },
     ];
     for edit in openers {
@@ -250,6 +263,51 @@ fn a_sixth_tab_is_refused_whatever_would_open_it() {
     ok(&mut s, load(&before.tabs[0].plan_id));
     ok(&mut s, close(&last));
     assert_eq!(ok(&mut s, load(&closed)).tabs.len(), MAX_TABS);
+}
+
+#[test]
+fn comps_browsed_share_a_tab_until_one_is_used() {
+    let dir = TempDir::new("tabs-browsed");
+    let mut s = open(&dir);
+    let mine = comp(&mut s, "Mine", &["DA_Zoe19"]);
+    browse(&mut s, "A", "DA_Jinx19");
+    let before = s.state().tabs;
+    let b = browse(&mut s, "B", "DA_Lux19");
+    let st = s.state();
+    assert_eq!(
+        (tabs(&st), st.saved.len()),
+        (vec!["Mine*".into(), "B*".into()], 2)
+    );
+    // Its flag and place are the last one's.
+    assert_eq!(
+        (st.tabs[1].color, st.tabs[1].browsed),
+        (before[1].color, true)
+    );
+    // From another tab, too.
+    ok(&mut s, load(&mine));
+    let c = browse(&mut s, "C", "DA_Ashe19");
+    assert_eq!(tabs(&s.state()), ["Mine*", "C*"]);
+    assert_eq!(refused(&mut s, load(&b)), EditErrorCode::UnknownPlan);
+
+    // Changed, even back again, saved, or its flag clicked, it's the player's.
+    ok(&mut s, add("DA_Jinx19"));
+    ok(&mut s, PlanEdit::Undo);
+    let d = browse(&mut s, "D", "DA_Elise19");
+    let keep = PlanEdit::Rename {
+        plan_id: d,
+        name: "D".into(),
+    };
+    ok(&mut s, keep);
+    let e = browse(&mut s, "E", "DA_Olaf19");
+    ok(&mut s, light(&e, true));
+    assert_eq!(s.state().tabs.len(), MAX_TABS - 1);
+    browse(&mut s, "F", "DA_Lux19");
+    assert_eq!(tabs(&s.state()), ["Mine", "C*", "D", "E*", "F"]);
+    // Every tab taken, one browsed still makes way.
+    browse(&mut s, "G", "DA_Ashe19");
+    assert_eq!(tabs(&s.state()), ["Mine", "C*", "D", "E*", "G"]);
+    ok(&mut s, load(&c));
+    assert_eq!(open(&dir).state().tabs, s.state().tabs);
 }
 
 #[test]

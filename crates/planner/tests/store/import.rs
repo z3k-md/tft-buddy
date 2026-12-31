@@ -169,6 +169,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
             name: Some("Swiftstriker Kayle".into()),
             unit_ids,
             bonus_traits: vec!["DA_Arcanist19".into(), "DA_NotATrait".into()],
+            browsed: false,
         },
     )
     .unwrap();
@@ -206,6 +207,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
             name: None,
             unit_ids: vec!["DA_Jinx19".into()],
             bonus_traits: vec![],
+            browsed: false,
         },
     )
     .unwrap();
@@ -217,6 +219,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
             name: None,
             unit_ids: vec!["DA_NotAUnit".into()],
             bonus_traits: vec![],
+            browsed: false,
         },
     )
     .unwrap_err();
@@ -227,6 +230,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
         name: Some(" ".into()),
         unit_ids: vec!["DA_NotAUnit".into()],
         bonus_traits: vec![],
+        browsed: false,
     };
     assert_eq!(refused(&mut s, both), EditErrorCode::BadName);
 }

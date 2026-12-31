@@ -18,8 +18,6 @@
     heads: readonly LevelHead[];
     /** Whether a cell is among what's picked. */
     lit?: (star: number, at: number) => boolean;
-    /** Only the levels can be picked. */
-    fixed?: boolean;
   }>();
   const emit = defineEmits<{
     level: [at: number];
@@ -33,7 +31,7 @@
 </script>
 
 <template>
-  <div class="level-grid" :class="{ fixed }">
+  <div class="level-grid">
     <span class="corner">Final level</span>
     <button
       v-for="(head, at) in props.heads"
@@ -51,25 +49,20 @@
       <span v-if="head.note" class="note">{{ head.note }}</span>
     </button>
     <template v-for="row in grid.stars" :key="row.star">
-      <component
-        :is="fixed ? 'span' : 'button'"
-        class="star"
-        :aria-label="`${row.star} star`"
-        @click="fixed || emit('star', row.star)"
-        >{{ stars(row.star) }}<i>{{ stars(3 - row.star) }}</i></component
-      >
-      <component
-        :is="fixed ? 'span' : 'button'"
+      <button class="star" :aria-label="`${row.star} star`" @click="emit('star', row.star)">
+        {{ stars(row.star) }}<i>{{ stars(3 - row.star) }}</i>
+      </button>
+      <button
         v-for="(cell, at) in row.cells"
         :key="at"
         class="cell"
         :class="{ thin: thin(cell), lit: lit?.(row.star, at) }"
         :title="title(cell)"
-        @click="fixed || emit('cell', row.star, at)"
+        @click="emit('cell', row.star, at)"
       >
         <Average :of="cell.average" />
         <span class="note">{{ fmtCount(cell.boards, true) }}</span>
-      </component>
+      </button>
     </template>
   </div>
 </template>

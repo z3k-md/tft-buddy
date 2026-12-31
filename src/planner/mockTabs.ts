@@ -22,21 +22,31 @@ export function lightTab(tabs: readonly Tab[], id: string, on: boolean, activeId
   const full = on && !tabs.some((t) => t.plan_id === id && t.lit) && lit(tabs).length >= MAX_LIT;
   const out = full && lit(tabs).find((t) => t.plan_id !== activeId);
   return tabs.map((t) =>
-    t.plan_id === id ? { ...t, lit: on } : t === out ? { ...t, lit: false } : t
+    t.plan_id === id ? { ...t, lit: on, browsed: false } : t === out ? { ...t, lit: false } : t
   );
 }
 
 export const lightOnly = (tabs: readonly Tab[], id: string): Tab[] =>
-  tabs.map((t) => ({ ...t, lit: t.plan_id === id }));
+  tabs.map((t) => {
+    const lit = t.plan_id === id;
+    return { ...t, lit, browsed: t.browsed && !lit };
+  });
+
+export const setBrowsed = (tabs: readonly Tab[], id: string, browsed: boolean): Tab[] =>
+  tabs.map((t) => (t.plan_id === id ? { ...t, browsed } : t));
 
 export function settleTabs(was: readonly Tab[], plans: readonly Plan[], activeId: string): Tab[] {
-  const tabs = was.filter((t) => plans.some((p) => p.id === t.plan_id)).map((t) => ({ ...t }));
+  const tabs = was.flatMap((t) => {
+    const plan = plans.find((p) => p.id === t.plan_id);
+    return plan ? [{ ...t, browsed: t.browsed && !plan.saved }] : [];
+  });
   for (const p of plans)
     if ((!p.saved || p.id === activeId) && !tabs.some((t) => t.plan_id === p.id))
       tabs.push({
         plan_id: p.id,
         color: freeColor(tabs),
         lit: p.id === activeId && lit(tabs).length < MAX_LIT,
+        browsed: false,
       });
   return tabs;
 }

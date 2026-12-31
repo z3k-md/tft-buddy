@@ -21,7 +21,7 @@ One box searches for everything, and the tabs under it show what's known of it: 
 
 - While something is searched, a **Top** tab comes first with the best of the others: what a champion would change on your board, up to three comps, then a champion's builds, items and emblems, who holds an item, a trait's champions, or what components make. Clear the search and it goes, back to the tab you were on.
 - **On your board** is for a champion you don't have there: the best ones to put it in for, then adding it as one more. The change in placement is against ranked boards with the board as it is, at the same final level with as many items. They needn't be exactly your board, only have the rest of it. A click makes the change and `Ctrl+Z` takes it back. It's the same for any board, a Snapshot too. A change seen on fewer than 25 boards is left out.
-- The start of a comp's name (`jazz jinx`) finds the comp. `Enter` tries it on the board, `Shift+Enter` opens it.
+- The start of a comp's name (`jazz jinx`) finds the comp. `Enter` or a click opens it.
 
 - Names, parts of names, nicknames (`tf`, `ie`) and initials, with a typo or two forgiven. `@` finds emblems alone.
 - One line can hold several things (`kayle ie`), a star (`kayle 3`) and a trait at a count (`6 slayer`).
@@ -33,16 +33,15 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - **Final level** says how those games placed by the level they ended at, and by the last champion's stars. Click a level, a star or a cell and everything under it counts only those games. Under **Top** it shows once a level is picked. Levels side by side add up: `≤7` and `8` are the games that never reached 9. They stay picked while the search changes.
 - Click a champion on the board to search for its items, or a trait beside the board for its champions.
 - `←` and `→` change tabs while the box is empty.
-- `Backspace` in an empty box takes off the last term, then the last champion. `Esc` closes a comp being tried, then clears the text, then the terms and levels, then closes the planner.
+- `Backspace` in an empty box takes off the last term, then the last champion. `Esc` clears the text, then the terms and levels, then closes the planner.
 
 ## Comps
 
 - Your saved boards come first, then the ranked comps. A search narrows both.
-- `↓` goes on from the matches into the comps, and a click picks one. A saved board opens. A ranked comp is tried on the board, and your plan is left as it is. **Open**, which shows under the pointer, skips the trying.
+- A click opens one in a tab. `↓` goes on from the matches into the comps, and `Enter` opens the one it's on. Your own board keeps its tab.
+- A ranked comp you only look at has its name in italics, and the next one takes its tab. It stays once you change it, save it or click its flag.
 - With no search, a final level ranks the comps by the games that ended there, coloured against all games that did.
-- While it's tried, a grid says how the comp placed by final level and by its main carry's stars.
-- Pick its level, an emblem, a swap or who joins, and the board and its average follow. The average is of games with exactly that board.
-- `Enter` opens it in a tab of its own. `Esc` goes back to your board.
+- One that a plan already has opens that plan.
 - Champions already on your board are underlined, and ones searched for are ringed.
 
 ## Champions, items and traits
@@ -60,16 +59,27 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - New units are placed by role: melee in front, ranged at the back.
 - Drag to move or swap. Right-click removes.
 - `Ctrl+Z` undoes, as far back as you like.
-- Plans hold no items and no star levels.
+- Plans hold no items and no star levels. The items on the board are what its champions do best with.
 - An emblem adds one to its trait. Copies add up.
 - Each champion counts once toward a trait, as in the game's planner. K/DA counts its champions' stars, once a Snapshot has read them.
 - Summons appear by themselves when their trait reaches its count, and never count as units.
 - Baron takes two team slots.
 
+## How a board places
+
+From six champions on, the planner says how the board that's up did in ranked games, whether it's a comp, your own or a Snapshot. A board hardly anyone plays shows nothing.
+
+- Over the board are its average and games. They're of games with exactly that board and its emblems. With under 25 of those they're of boards that size with a champion or two changed, marked `≈`.
+- Champions who usually hold items show their best build, and the strip under the board has the components such a board uses, most first.
+- **Final level** says how it and boards close to it placed by the level they ended at. Click one for the board played most there.
+- **Emblems**, the next unit and **Swaps** have what would place better, best first. A click makes the change.
+- Every click is a change to the board, so `Ctrl+Z` takes it back.
+- The lists for Smeech and Sona take its place while they're open.
+
 ## Plans
 
 - The open plans are tabs over the board, up to five. `＋` or `Ctrl+T` opens an empty one. `Ctrl+Tab` goes to the next. When they don't all fit, the wheel scrolls them.
-- `×` or a middle click closes a tab. A saved plan stays under Comps. One that isn't saved is gone, and so is a saved one that was cleared, so their `×` turns into **Close?** and waits for a second click.
+- `×` or a middle click closes a tab. A saved plan stays under Comps. One that isn't saved is gone, and so is a saved one that was cleared, so their `×` turns into **Close?** and waits for a second click. A comp you only looked at closes at once.
 - Each tab keeps its own undo. A saved plan that was cleared stays until its tab closes, so undo can bring it back.
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
 - A right-click on a tab, or the `▾` on the one that's up, saves or renames its board, duplicates it, or copies its team code.

@@ -8,9 +8,9 @@
   // Maracas and Pan Flute) stands in a sea-blue frame and tints the hexes it empowers, and the
   // allies standing there get a sea-blue ring. Every change goes out as an event: the plan only
   // changes when Rust's new state comes back. A click (a press that doesn't drag) selects a unit.
-  // A ranked comp tried on the board stands on it `fixed`, with the items its champions hold.
+  // Each champion can wear the items it does best with, over the hex's bottom tip.
   // Units carry no star level: a plan picks champions. One the player ticked off in the shop wears
-  // a tick at its foot until the match ends; a click on it has the shop mark the champion again.
+  // a tick at its foot, or its top when items are there, until the match ends; a click on it has the shop mark the champion again.
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import Art from './Art.vue';
   import {
@@ -324,6 +324,9 @@
   }
 
   /** Whether the unit (or summon) with this key is the one being dragged. */
+  /** Its items have the foot, where its tick would be. */
+  const ticksAbove = (id: string) => !!props.done?.has(id) && !!props.items?.get(id)?.length;
+
   function lifted(key: string) {
     const d = drag.value;
     return !!d && d.moved && d.key === key;
@@ -447,7 +450,11 @@
             <span class="nameplate" :class="{ long: k.name.length > 10 }">{{ k.name }}</span>
           </div>
         </div>
-        <span v-if="index.unlockable.has(k.u.unit_id)" class="lock-badge"><Lock /></span>
+        <span
+          v-if="index.unlockable.has(k.u.unit_id) && !ticksAbove(k.u.unit_id)"
+          class="lock-badge"
+          ><Lock
+        /></span>
         <span v-if="joins?.has(k.u.unit_id)" class="join-badge" :class="joins.get(k.u.unit_id)">{{
           joins.get(k.u.unit_id)
         }}</span>
@@ -466,6 +473,7 @@
         <button
           v-if="done?.has(k.u.unit_id)"
           class="done-badge"
+          :class="{ above: ticksAbove(k.u.unit_id) }"
           title="Not highlighted this match. Click to highlight it again."
           :aria-label="`Highlight ${k.name} in the shop again`"
           @pointerdown.stop
@@ -692,6 +700,11 @@
     white-space: nowrap;
     cursor: pointer;
     pointer-events: auto;
+  }
+
+  .done-badge.above {
+    top: -5px;
+    bottom: auto;
   }
 
   .done-badge:hover {

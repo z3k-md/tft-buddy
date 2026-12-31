@@ -64,7 +64,7 @@ impl std::iter::Sum for Placed {
 }
 
 /// How some boards placed, by [`Cell`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub(super) struct Tally([Placed; Cell::COUNT]);
 
 impl Default for Tally {
@@ -97,6 +97,14 @@ impl Tally {
     /// These boards and those of `other`.
     pub fn plus(&self, other: &Self) -> Self {
         Self(std::array::from_fn(|cell| self.0[cell].plus(other.0[cell])))
+    }
+
+    /// These boards but for `some`, which are all among them.
+    pub fn less(&self, some: &Self) -> Self {
+        Self(std::array::from_fn(|cell| Placed {
+            boards: self.0[cell].boards - some.0[cell].boards,
+            places: self.0[cell].places - some.0[cell].places,
+        }))
     }
 
     /// These boards against `others`, which hold none of them.

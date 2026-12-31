@@ -223,35 +223,18 @@ fn the_explorer_fixture_is_what_explorer_answers() {
     kept("explorer.json", &now);
 }
 
-/// A comp opened up and picked from, and the emblem split, kept in `comp_views.json` and
+/// The boards broken down, one with an emblem, and the emblem split, kept in `breakdowns.json` and
 /// `emblem_split.json` as `explorer.json` is.
 #[test]
-fn the_comp_fixtures_are_what_the_boards_answer() {
+fn the_breakdown_fixtures_are_what_the_boards_answer() {
     let boards = &*BOARDS;
     let comp = &explore(boards, &[]).comps[0].rows[0];
     let carriers = comp.carriers.iter().map(|c| &c.unit_id);
     let lineup: Vec<String> = carriers.chain(&comp.unit_ids).cloned().collect();
-    let open = |emblem: Option<&str>, adds: Vec<String>| {
-        let ask = CompAsk {
-            key: comp.key.clone(),
-            lineup: lineup.clone(),
-            emblem: emblem.map(String::from),
-            adds,
-            ..CompAsk::default()
-        };
-        boards.open_comp(&ask).unwrap()
-    };
-    let plain = open(None, vec![]);
+    let of = |bonus: &[String]| boards.breakdown(&lineup, bonus).unwrap();
+    let (plain, worn) = (of(&[]), of(&["Jazz".into()]));
     assert!(!plain.emblems.is_empty() && !plain.components.is_empty());
-    let next: Vec<String> = plain
-        .adds
-        .iter()
-        .map(|a| a.units[0].unit_id.clone())
-        .collect();
-    kept(
-        "comp_views.json",
-        &vec![open(Some("Jazz_Emblem"), next), plain],
-    );
+    kept("breakdowns.json", &vec![plain, worn]);
     kept("emblem_split.json", &boards.emblem_split());
 }
 

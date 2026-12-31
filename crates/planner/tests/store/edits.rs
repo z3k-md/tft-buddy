@@ -484,6 +484,7 @@ fn a_new_match_starts_on_an_empty_plan() {
         name: Some("Reroll Lux".into()),
         unit_ids: vec!["DA_Lux19".into()],
         bonus_traits: Vec::new(),
+        browsed: false,
     };
     ok(&mut s, add("DA_Elise19"));
     ok(&mut s, comp.clone());

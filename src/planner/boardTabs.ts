@@ -9,8 +9,8 @@ export interface OpenBoard extends Tab {
   active: boolean;
   /** It has no champions. */
   empty: boolean;
-  /** Closing it loses something: champions that aren't saved, or the undo that brings a cleared
-   * saved board back. */
+  /** Closing it loses something: champions that aren't saved, but for a comp only browsed, or the
+   * undo that brings a cleared saved board back. */
   loses: boolean;
   code: TeamCodeExport;
 }
@@ -23,7 +23,7 @@ export function openBoards(state: PlanState, highlights: boolean): OpenBoard[] {
     const active = tab.plan_id === state.active.id;
     const empty = !plan.unit_ids.length;
     const lit = tab.lit && highlights;
-    const loses = saved === empty;
+    const loses = saved === empty && !tab.browsed;
     return [{ ...tab, lit, name, saved, active, empty, loses, code: state.team_codes[i] }];
   });
 }

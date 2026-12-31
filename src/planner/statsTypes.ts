@@ -14,8 +14,8 @@ export const STATS_COMMANDS = {
   explore: 'stats_explore',
   /** ({ team, unit_id, levels }) => Fit; refused as `explore` is. */
   fit: 'stats_fit',
-  /** ({ ask }) => CompView; refused as `explore` is. */
-  openComp: 'stats_open_comp',
+  /** ({ unit_ids, bonus_traits }) => Breakdown | null; refused as `explore` is. */
+  breakdown: 'stats_breakdown',
   /** () => EmblemSplit[]; refused as `explore` is. */
   emblemSplit: 'stats_emblem_split',
 } as const;
@@ -155,74 +155,38 @@ export interface Change {
   delta: number;
   games: number;
 }
-/** A comp opened up, and the player's picks (crates/link/src/boards/comp). */
-export interface CompAsk {
-  key: string;
-  /** The board it starts from. */
-  lineup: string[];
-  /** Only its boards with an emblem, or only those without; null for all. */
-  with_emblem: boolean | null;
-  /** An emblem's item id. */
-  emblem: string | null;
-  swap: CompSwap | null;
-  /** Champions who join, in order. */
-  adds: string[];
+/** What the ranked boards say of one board, whoever built it (crates/link/src/boards/breakdown). Its
+ * lists of changes are best first. */
+export interface Breakdown {
+  /** The ranked boards with exactly it; when they're too few, those like it. */
+  games: number;
+  exact: boolean;
+  avg_place: number;
+  units: { unit_id: string; item_ids: string[] }[];
+  /** By final level (levels.ts). */
+  levels: LevelBoard[];
+  emblems: EmblemPick[];
+  /** Who joins as one more. */
+  joins: JoinPick[];
+  swaps: SwapPick[];
+  /** What a board uses, the most first. */
+  components: { item_id: string; per_board: number }[];
 }
-export interface CompSwap {
+export interface LevelBoard extends LevelCell {
+  /** The one played most there; empty when none stands out. */
+  unit_ids: string[];
+}
+export interface EmblemPick extends Change {
+  item_id: string;
+  /** Who holds it most. */
+  holder: string | null;
+}
+export interface JoinPick extends Change {
+  unit_id: string;
+}
+export interface SwapPick extends Change {
   out: string;
   into: string;
-}
-/** Deltas compare the comp's own boards at the same level and number of items; null when too few
- * compare. Every list is best first. */
-export interface CompView {
-  /** The board the picks make. */
-  board: BoardUnit[];
-  /** The ranked boards with exactly it. */
-  games: number;
-  avg_place: number | null;
-  /** All the comp's boards, by the stars of its main carry. */
-  levels: LevelGrid;
-  emblems: EmblemPick[];
-  swaps: SwapPick[];
-  /** Who joins at the next team size, then after each one picked. */
-  adds: AddList[];
-  /** What a board uses, the most first. */
-  components: ComponentUse[];
-}
-export interface BoardUnit {
-  unit_id: string;
-  /** Its best build, a picked emblem last; empty for one that seldom holds items. */
-  item_ids: string[];
-  /** There because of a pick. */
-  new: boolean;
-}
-export interface EmblemPick {
-  item_id: string;
-  games: number;
-  delta: number | null;
-  /** Who holds it most, at most two. */
-  holders: { unit_id: string; share: number }[];
-}
-export interface SwapPick extends CompSwap {
-  games: number;
-  delta: number | null;
-}
-export interface AddPick {
-  unit_id: string;
-  games: number;
-  /** Of the boards that size. */
-  share: number;
-  delta: number | null;
-}
-export interface AddList {
-  /** The team's size with one of these. */
-  size: number;
-  picked: string | null;
-  units: AddPick[];
-}
-export interface ComponentUse {
-  item_id: string;
-  per_board: number;
 }
 export interface CompSlice {
   count: number;

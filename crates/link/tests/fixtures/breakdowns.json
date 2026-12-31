@@ -1,0 +1,264 @@
+[
+  {
+    "games": 44,
+    "exact": true,
+    "avg_place": 6.863636363636363,
+    "units": [
+      {
+        "unit_id": "B1",
+        "item_ids": [
+          "Bow",
+          "Sword",
+          "Rod"
+        ]
+      },
+      {
+        "unit_id": "B2",
+        "item_ids": [
+          "Bow",
+          "Sword",
+          "Rod"
+        ]
+      },
+      {
+        "unit_id": "Flex3",
+        "item_ids": []
+      },
+      {
+        "unit_id": "Flex1",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B3",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B4",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B5",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B6",
+        "item_ids": []
+      }
+    ],
+    "levels": [
+      {
+        "average": 8.0,
+        "boards": 15,
+        "unit_ids": []
+      },
+      {
+        "average": 6.7,
+        "boards": 168,
+        "unit_ids": [
+          "Flex3",
+          "Flex1",
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5",
+          "B6"
+        ]
+      },
+      {
+        "average": 4.01,
+        "boards": 176,
+        "unit_ids": [
+          "Flex2",
+          "Flex3",
+          "Flex1",
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5",
+          "B6"
+        ]
+      },
+      {
+        "average": 1.69,
+        "boards": 137,
+        "unit_ids": []
+      }
+    ],
+    "emblems": [
+      {
+        "item_id": "Jazz_Emblem",
+        "games": 285,
+        "delta": -0.007290094994703572,
+        "holder": "B1"
+      }
+    ],
+    "joins": [
+      {
+        "unit_id": "Flex2",
+        "games": 87,
+        "delta": -0.0875087794997184
+      }
+    ],
+    "swaps": [
+      {
+        "out": "Flex3",
+        "into": "Flex2",
+        "games": 104,
+        "delta": -0.16302347905313966
+      },
+      {
+        "out": "Flex1",
+        "into": "Flex2",
+        "games": 90,
+        "delta": -0.01395107777477218
+      }
+    ],
+    "components": [
+      {
+        "item_id": "Wood",
+        "per_board": 1.497983870967742
+      },
+      {
+        "item_id": "Iron",
+        "per_board": 1.4737903225806452
+      },
+      {
+        "item_id": "Silk",
+        "per_board": 1.4314516129032258
+      }
+    ]
+  },
+  {
+    "games": 25,
+    "exact": true,
+    "avg_place": 6.72,
+    "units": [
+      {
+        "unit_id": "B1",
+        "item_ids": [
+          "Bow",
+          "Sword",
+          "Jazz_Emblem"
+        ]
+      },
+      {
+        "unit_id": "B2",
+        "item_ids": [
+          "Bow",
+          "Sword",
+          "Rod"
+        ]
+      },
+      {
+        "unit_id": "Flex3",
+        "item_ids": []
+      },
+      {
+        "unit_id": "Flex1",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B3",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B4",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B5",
+        "item_ids": []
+      },
+      {
+        "unit_id": "B6",
+        "item_ids": []
+      }
+    ],
+    "levels": [
+      {
+        "average": 8.0,
+        "boards": 11,
+        "unit_ids": []
+      },
+      {
+        "average": 6.6,
+        "boards": 102,
+        "unit_ids": [
+          "Flex3",
+          "Flex1",
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5",
+          "B6"
+        ]
+      },
+      {
+        "average": 4.09,
+        "boards": 93,
+        "unit_ids": [
+          "Flex2",
+          "Flex3",
+          "Flex1",
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5",
+          "B6"
+        ]
+      },
+      {
+        "average": 1.68,
+        "boards": 79,
+        "unit_ids": []
+      }
+    ],
+    "emblems": [
+      {
+        "item_id": "Jazz_Emblem",
+        "games": 285,
+        "delta": -0.007290094994703572,
+        "holder": "B1"
+      }
+    ],
+    "joins": [
+      {
+        "unit_id": "Flex2",
+        "games": 45,
+        "delta": -0.06525285481239804
+      }
+    ],
+    "swaps": [
+      {
+        "out": "Flex3",
+        "into": "Flex2",
+        "games": 59,
+        "delta": -0.15559749306866108
+      },
+      {
+        "out": "Flex1",
+        "into": "Flex2",
+        "games": 56,
+        "delta": 0.013549048446762151
+      }
+    ],
+    "components": [
+      {
+        "item_id": "Silk",
+        "per_board": 1.3719298245614036
+      },
+      {
+        "item_id": "Wood",
+        "per_board": 1.3614035087719298
+      },
+      {
+        "item_id": "Iron",
+        "per_board": 1.3017543859649123
+      }
+    ]
+  }
+]

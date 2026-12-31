@@ -11,7 +11,12 @@ const board = (id: string, saved: boolean, unit_ids: string[]): PlanSummary => (
   saved,
   unit_ids,
 });
-const tab = (plan_id: string, color: Tab['color'], lit: boolean): Tab => ({ plan_id, color, lit });
+const tab = (plan_id: string, color: Tab['color'], lit: boolean): Tab => ({
+  plan_id,
+  color,
+  lit,
+  browsed: false,
+});
 const code = (code: string): TeamCodeExport => ({ kind: 'ok', code });
 const base = states[0].value as unknown as PlanState;
 const state: PlanState = {
@@ -37,6 +42,11 @@ test('the open boards come in tab order, and an unsaved one with champions is lo
 
 test('no flag is up while the highlights are off', () => {
   expect(openBoards(state, false).map((b) => b.lit)).toEqual([false, false, false]);
+});
+
+test('a comp only browsed is no loss', () => {
+  const tabs = state.tabs.map((t) => ({ ...t, browsed: t.plan_id === 'b' }));
+  expect(openBoards({ ...state, tabs }, true)[0].loses).toBe(false);
 });
 
 test('a saved one that was cleared is lost too', () => {

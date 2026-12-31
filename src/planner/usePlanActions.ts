@@ -55,6 +55,11 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     );
   }
 
+  /** Another team in the place of the board's own. */
+  function fill(unit_ids: string[]) {
+    void edit({ kind: 'fill', unit_ids });
+  }
+
   function undo() {
     void edit((s) => {
       if (s.can_undo) return { kind: 'undo' };
@@ -78,28 +83,32 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     return !state.value?.active.units.length;
   }
 
-  /** A comp's board as a new plan. One that already has its champions and emblems opens instead. */
-  async function addComp(comp: { name: string }, board: CompBoard | null): Promise<boolean> {
+  /** A comp's board as a new plan, or as one to have a look at (`browsed`, Tab). A plan that already
+   * has its champions and emblems opens instead. */
+  async function addComp(
+    comp: { name: string },
+    board: CompBoard,
+    browsed = false
+  ): Promise<boolean> {
     const idx = index.value;
-    if (!board || !idx) return false;
+    if (!idx) return false;
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
     const name = comp.name.trim() || null;
     let same = undefined as PlanSummary | undefined;
     const out = await edit((s) => {
       same = planWith(s.saved, known, bonus_traits, s.active.id);
-      if (!same) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits };
+      if (!same) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
       return same.id === s.active.id ? null : { kind: 'load', plan_id: same.id };
     });
     if (same) {
       if (state.value?.active.id !== same.id) return false;
-      toast(`Opened “${same.name}”, which has the same board`, 'info');
+      if (same.name !== name) toast(`Opened “${same.name}”, which has the same board`, 'info');
       return true;
     }
     if (out?.report?.kind !== 'add_comp') return false;
     const { skipped } = out.report;
-    const missing = skipped.length ? ` · ${skipped.length} not in this set` : '';
-    toast(`Added ${comp.name}${missing}`, 'ok');
+    if (skipped.length) toast(`Added ${comp.name} · ${skipped.length} not in this set`, 'info');
     return true;
   }
 
@@ -184,6 +193,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     replaceUnit,
     removeLast,
     adjustEmblem,
+    fill,
     undo,
     loadPlan,
     newPlan,

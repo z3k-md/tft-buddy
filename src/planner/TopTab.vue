@@ -36,8 +36,6 @@
     plan: PlanView;
     finder: Shown<Finder>;
     comps: Shown<CompList>;
-    /** The comp tried on the board, by its place in the list. */
-    previewed: string | null;
     overview: StatsOverview | null;
     pack: OverviewPack | null;
     actions: PlanActions;
@@ -47,7 +45,6 @@
     /** The tab with the rest of a section. */
     go: [tab: FinderTab];
     open: [planId: string];
-    preview: [comp: ListedComp];
     openComp: [comp: ListedComp];
     light: [traitId: string | null];
   }>();
@@ -181,8 +178,7 @@
         :searched="searched"
         :in-plan="plan.copies"
         :overview="overview"
-        :aria-current="markedId === c.id || previewed === c.id"
-        @preview="emit('preview', c)"
+        :aria-current="markedId === c.id"
         @open="emit('openComp', c)"
       />
     </template>

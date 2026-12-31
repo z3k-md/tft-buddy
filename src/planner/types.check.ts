@@ -132,7 +132,7 @@ const planState = object({
   revision: uint,
   active: plan,
   saved: array(planSummary),
-  tabs: array(object({ plan_id: str, color: flagColor, lit: bool })),
+  tabs: array(object({ plan_id: str, color: flagColor, lit: bool, browsed: bool })),
   dirty: bool,
   error: nullable(str),
   can_undo: bool,
@@ -147,6 +147,7 @@ const planEdit = tagged({
   swap: { a: uint, b: uint },
   place_summon: { index: uint, hex },
   adjust_bonus: { trait_id: str, add: bool },
+  fill: { unit_ids: array(str) },
   clear: {},
   undo: {},
   new: { name: nullable(str) },
@@ -159,7 +160,12 @@ const planEdit = tagged({
   light: { plan_id: str, on: bool },
   light_only: { plan_id: str },
   import: { code: str, name: nullable(str) },
-  add_comp: { name: nullable(str), unit_ids: array(str), bonus_traits: array(str) },
+  add_comp: {
+    name: nullable(str),
+    unit_ids: array(str),
+    bonus_traits: array(str),
+    browsed: bool,
+  },
 });
 export const plannerEditArgs = object({ expected_revision: uint, edit: planEdit });
 const importShape = { added: array(str), unknown_ids: array(uint), set: str };
@@ -350,27 +356,16 @@ export const explored = object({
   traits: array(object({ trait_id: str, count: uint, average: nullable(num), boards: uint })),
 });
 
-export const compView = object({
-  board: array(object({ unit_id: str, item_ids: array(str), new: bool })),
+const levelBoard = object({ average: nullable(num), boards: uint, unit_ids: array(str) });
+export const breakdown = object({
   games: uint,
-  avg_place: nullable(num),
-  levels: levelGrid,
-  emblems: array(
-    object({
-      item_id: str,
-      games: uint,
-      delta: nullable(num),
-      holders: array(object({ unit_id: str, share: num })),
-    })
-  ),
-  swaps: array(object({ out: str, into: str, games: uint, delta: nullable(num) })),
-  adds: array(
-    object({
-      size: uint,
-      picked: nullable(str),
-      units: array(object({ unit_id: str, games: uint, share: num, delta: nullable(num) })),
-    })
-  ),
+  exact: bool,
+  avg_place: num,
+  units: array(object({ unit_id: str, item_ids: array(str) })),
+  levels: array(levelBoard),
+  emblems: array(object({ item_id: str, holder: nullable(str), ...change })),
+  joins: array(object({ unit_id: str, ...change })),
+  swaps: array(object({ out: str, into: str, ...change })),
   components: array(object({ item_id: str, per_board: num })),
 });
 const compSlice = object({
@@ -447,7 +442,7 @@ export const typesMatch = [
   same<Out<typeof statsOverview>, S.StatsOverview>(true),
   same<Out<typeof explored>, S.Explored>(true),
   same<Out<typeof fit>, S.Fit>(true),
-  same<Out<typeof compView>, S.CompView>(true),
+  same<Out<typeof breakdown>, S.Breakdown>(true),
   same<Out<typeof emblemSplit>, S.EmblemSplit>(true),
   same<Out<typeof finish>, S.Finish>(true),
   same<Out<typeof outcome>, S.Outcome>(true),

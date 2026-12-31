@@ -240,7 +240,23 @@
           "DA_Kayle19",
           "DA_Olaf19"
         ],
-        "bonus_traits": []
+        "bonus_traits": [],
+        "browsed": true
+      }
+    }
+  },
+  {
+    "name": "fill",
+    "note": "Puts another board in place of the plan's, as a comp's at another level.",
+    "value": {
+      "expected_revision": 12,
+      "edit": {
+        "kind": "fill",
+        "unit_ids": [
+          "DA_Bard19",
+          "DA_Galio19",
+          "DA_Kayle19"
+        ]
       }
     }
   },

@@ -1,7 +1,7 @@
 //! The ranked boards on this machine, and every question asked of them: what the player selects
 //! never leaves the app, and the answers work offline.
 
-mod comp;
+mod breakdown;
 mod emblem_split;
 mod explorer;
 mod file;
@@ -17,7 +17,7 @@ mod units;
 
 use std::ops::Range;
 
-pub use comp::{CompAsk, CompView, Swap};
+pub use breakdown::Breakdown;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};

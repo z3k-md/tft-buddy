@@ -273,6 +273,8 @@ export interface Tab {
   color: FlagColor;
   /** Its flag is up: the shop marks its champions while the highlights are on. At most two are. */
   lit: boolean;
+  /** A comp the player opened and has done nothing with yet: the next one browsed takes its tab. */
+  browsed: boolean;
 }
 
 export interface PlanState {
@@ -314,6 +316,8 @@ export type PlanEdit =
   | { kind: 'place_summon'; index: number; hex: Hex }
   /** Adds one emblem or removes one copy if present. */
   | { kind: 'adjust_bonus'; trait_id: string; add: boolean }
+  /** Puts these champions on the board in place of its own; its +1 traits stay. */
+  | { kind: 'fill'; unit_ids: string[] }
   /** Removes every unit (and so every summon) and every +1 trait. */
   | { kind: 'clear' }
   | { kind: 'undo' }
@@ -333,8 +337,14 @@ export type PlanEdit =
   /** `code`: the pasted text; the team code may sit anywhere in it. */
   | { kind: 'import'; code: string; name: string | null }
   /** A comp from the stats pack as a new plan, with its emblems' traits. Rust places the units;
-   * `name` null picks one. */
-  | { kind: 'add_comp'; name: string | null; unit_ids: string[]; bonus_traits: string[] };
+   * `name` null picks one. `browsed` for one to have a look at (Tab). */
+  | {
+      kind: 'add_comp';
+      name: string | null;
+      unit_ids: string[];
+      bonus_traits: string[];
+      browsed: boolean;
+    };
 
 export interface EditOutcome {
   state: PlanState;

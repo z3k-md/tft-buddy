@@ -1,6 +1,5 @@
 <script setup lang="ts">
-  // A ranked comp in a list, led by one of its numbers. A click tries it on the board; Open, which
-  // comes with the pointer, makes it a board right away.
+  // A ranked comp in a list, led by one of its numbers. A click opens it as a board.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import type { ListedComp } from './compList';
@@ -19,9 +18,14 @@
     inPlan: ReadonlyMap<string, number>;
     overview: StatsOverview | null;
   }>();
-  const emit = defineEmits<{ preview: []; open: [] }>();
+  const emit = defineEmits<{ open: [] }>();
 
   const percent = (rate: number) => `${Math.round(rate * 100)}%`;
+  /** The board that's up has its champions. */
+  const open = computed(() => {
+    const { comp, inPlan } = props;
+    return comp.unit_ids.length === inPlan.size && comp.unit_ids.every((id) => inPlan.has(id));
+  });
   /** The number it leads with: the one they're sorted by, or the average. */
   const lead = computed(() => {
     const by = props.sort === 'count' ? 'avg_place' : props.sort;
@@ -41,30 +45,17 @@
     :unit-ids="comp.unit_ids"
     :searched="searched"
     :in-plan="inPlan"
-    :note="fmtCount(comp.count, true)"
+    :note="open ? 'Open' : fmtCount(comp.count, true)"
     :title="`${fmtCount(comp.count)} games`"
     :class="{ thin: comp.thin }"
-    @open="emit('preview')"
+    @open="emit('open')"
   >
     <b :class="lead.class">{{ lead.text }}</b>
-    <template #end>
-      <button class="open" title="Open in a tab" @click.stop="emit('open')">Open</button>
-    </template>
   </CompRow>
 </template>
 
 <style scoped>
   .thin {
     opacity: 0.5;
-  }
-  .open {
-    height: 20px;
-    padding: 0 9px;
-    background: none;
-    border-color: var(--accent);
-    color: var(--accent);
-    font-size: var(--fs-caption);
-    font-weight: 600;
-    line-height: 1;
   }
 </style>

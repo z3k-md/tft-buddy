@@ -3,8 +3,8 @@
   // the ▾ on the one that's up, opens what's done with that board as a whole (BoardMenu.vue). The
   // flag keeps the board's colour and is filled while the shop marks the board; a click lights it or
   // puts it out, whichever board is up. A tab is as wide as its name needs; when they don't all fit
-  // they narrow to a least width, then scroll. A comp tried on the board has a tab of its own
-  // meanwhile.
+  // they narrow to a least width, then scroll. A comp only browsed has its name in italics: the next one
+  // takes its tab.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
@@ -19,13 +19,9 @@
 
   const props = defineProps<{
     boards: OpenBoard[];
-    /** The comp tried on the board, by name. */
-    trying: string | null;
     actions: PlanActions;
   }>();
   const emit = defineEmits<{
-    /** Back from the comp tried to the boards. */
-    back: [];
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
@@ -35,16 +31,6 @@
 
   const full = computed(() => props.boards.length >= MAX_TABS);
   const FLAG_TIP = { kind: 'label', text: 'Toggle tracking of this comp' } as const;
-  const up = (b: OpenBoard) => b.active && props.trying === null;
-
-  function open({ plan_id }: OpenBoard) {
-    emit('back');
-    void loadPlan(plan_id);
-  }
-  function add() {
-    emit('back');
-    void newPlan();
-  }
 
   function rename(board: OpenBoard, typed: string | null, entered: boolean) {
     naming.value = null;
@@ -118,7 +104,7 @@
     row.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     measure();
   }
-  watch(() => [props.trying, ...props.boards.map((b) => b.plan_id + b.active)].join(), show);
+  watch(() => props.boards.map((b) => b.plan_id + b.active).join(), show);
   let observer: ResizeObserver | null = null;
   onMounted(() => {
     observer = new ResizeObserver(measure);
@@ -143,7 +129,7 @@
         v-for="b in boards"
         :key="b.plan_id"
         class="tab"
-        :class="{ on: up(b), asked: b === asked }"
+        :class="{ on: b.active, asked: b === asked, browsed: b.browsed }"
         :style="{ '--flag': `var(--flag-${b.color})` }"
         @auxclick.middle="close(b)"
         @mouseleave="letGo"
@@ -173,15 +159,15 @@
           <button
             class="name"
             role="tab"
-            :aria-selected="up(b)"
+            :aria-selected="b.active"
             :title="b.name"
-            @click="open(b)"
+            @click="loadPlan(b.plan_id)"
             @dblclick="naming = b.plan_id"
           >
             <span>{{ b.name }}</span>
           </button>
           <button
-            v-if="up(b) && closing !== b.plan_id"
+            v-if="b.active && closing !== b.plan_id"
             class="more"
             :class="{ on: b === asked }"
             aria-haspopup="menu"
@@ -205,21 +191,13 @@
           </button>
         </template>
       </div>
-      <div v-if="trying !== null" class="tab on trying">
-        <span class="name" role="tab" aria-selected="true" :title="trying"
-          ><span>{{ trying }}</span></span
-        >
-        <button class="close" title="Back (Esc)" aria-label="Back" @click="emit('back')">
-          <Glyph name="close" />
-        </button>
-      </div>
     </div>
     <button
       class="add"
       :disabled="full"
       :title="full ? `${MAX_TABS} boards at most` : `New board (${CTRL}+T)`"
       aria-label="New board"
-      @click="add"
+      @click="newPlan"
     >
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
     </button>
@@ -309,7 +287,7 @@
   }
 
   /* Room for its ▾ when five share the row. */
-  .tab.on:not(.trying) {
+  .tab.on {
     min-width: 140px;
   }
 
@@ -321,8 +299,7 @@
     width: 22px;
   }
 
-  .trying {
-    padding-left: 12px;
+  .browsed .name {
     font-style: italic;
   }
 

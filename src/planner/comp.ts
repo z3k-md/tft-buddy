@@ -1,9 +1,7 @@
-// A comp opened up: what the player picked to change its board, and the question that asks Rust
-// (crates/link/src/boards/comp). Only what they click here: nothing from a live match.
-import { shallowRef, watch, type Ref } from 'vue';
+// The ranked comps' boards: which of them count, and one to open as a plan.
+import { shallowRef, watch } from 'vue';
 import type { PlannerBridge } from './bridge';
-import { useAnswers } from './answers';
-import type { AddList, CompAsk, CompSwap, EmblemSplit, StatsComp } from './statsTypes';
+import type { EmblemSplit, StatsComp } from './statsTypes';
 
 /** Which of a comp's boards count: all, those with an emblem, or those without. */
 export type EmblemFilter = 'any' | 'without' | 'with';
@@ -25,64 +23,11 @@ export function filterComps(
   });
 }
 
-export interface CompPicks {
-  emblem: string | null;
-  swap: CompSwap | null;
-  adds: string[];
-}
-export const NO_PICKS: CompPicks = { emblem: null, swap: null, adds: [] };
-
-/** A pick clicked, or let go of when it was already on. */
-export const toggleEmblem = (p: CompPicks, id: string): CompPicks => ({
-  ...p,
-  emblem: p.emblem === id ? null : id,
-});
-export const toggleSwap = (p: CompPicks, { out, into }: CompSwap): CompPicks => ({
-  ...p,
-  swap: p.swap?.out === out && p.swap.into === into ? null : { out, into },
-});
-/** Champions who join: one a list, and changing one lets go of those picked after it. */
-export function toggleAdd(p: CompPicks, lists: readonly AddList[], at: number, id: string) {
-  const before = lists.slice(0, at).flatMap((l) => l.picked ?? []);
-  return { ...p, adds: lists[at].picked === id ? before : [...before, id] };
-}
-
-export function compAsk(
-  key: string,
-  lineup: readonly string[],
-  filter: EmblemFilter,
-  picks: CompPicks
-): CompAsk {
-  return {
-    key,
-    lineup: [...lineup],
-    with_emblem: filter === 'any' ? null : filter === 'with',
-    ...picks,
-    emblem: filter === 'without' ? null : picks.emblem,
-  };
-}
-
 /** A board to open as a plan: its champions, and its emblems' traits. */
 export interface CompBoard {
   unit_ids: string[];
   bonus_traits: string[];
 }
-
-/** Rust's answer for an opened comp, with the board it starts from. The last one stays up while the
- * next is worked out. */
-export const useOpenComp = (
-  bridge: Pick<PlannerBridge, 'openComp'>,
-  ask: () => CompAsk,
-  boards: () => string | null,
-  active: Ref<boolean>
-) =>
-  useAnswers(
-    async (a: CompAsk) => ({ key: a.key, lineup: a.lineup, view: await bridge.openComp(a) }),
-    ask,
-    JSON.stringify,
-    boards,
-    active
-  );
 
 /** Every comp split by emblem, asked for once the ranked boards are here and again on new ones.
  * Null until then, or when it can't be had. */

@@ -6,7 +6,7 @@
 import { expect, test } from 'bun:test';
 import pack from '../../crates/link/tests/fixtures/stats.json';
 import fits from '../../crates/link/tests/fixtures/board_fits.json';
-import compViews from '../../crates/link/tests/fixtures/comp_views.json';
+import breakdowns from '../../crates/link/tests/fixtures/breakdowns.json';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import answers from '../../crates/link/tests/fixtures/explorer.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
@@ -15,8 +15,8 @@ import overviews from '../../src-tauri/tests/fixtures/stats_overviews.json';
 import { array } from '../check';
 import { mountSetup, pending, settled } from '../testing';
 import {
+  breakdown,
   builds,
-  compView,
   emblemSplit,
   explored,
   finish,
@@ -62,7 +62,7 @@ test('the overviews Rust sends match statsTypes.ts', () => {
 test("the ranked boards' answers match statsTypes.ts", () => {
   array(explored)(answers, 'explorer.json');
   array(fit)(fits, 'board_fits.json');
-  array(compView)(compViews, 'comp_views.json');
+  array(breakdown)(breakdowns, 'breakdowns.json');
   array(emblemSplit)(split, 'emblem_split.json');
 });
 

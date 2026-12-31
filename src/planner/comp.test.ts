@@ -1,19 +1,11 @@
-// `bun test`. A comp opened up: the emblem filter, the picks, and the question they ask.
+// `bun test`. The comps' boards with an emblem and without.
 import { expect, test } from 'bun:test';
 import { effectScope, nextTick, ref } from 'vue';
 import split from '../../crates/link/tests/fixtures/emblem_split.json';
 import pack from '../../crates/link/tests/fixtures/stats.json';
 import { pending, settled } from '../testing';
-import {
-  compAsk,
-  filterComps,
-  NO_PICKS,
-  toggleAdd,
-  toggleEmblem,
-  toggleSwap,
-  useEmblemSplit,
-} from './comp';
-import type { AddList, EmblemSplit, StatsComp } from './statsTypes';
+import { filterComps, useEmblemSplit } from './comp';
+import type { EmblemSplit, StatsComp } from './statsTypes';
 
 const comps = pack.comps as StatsComp[];
 
@@ -31,30 +23,6 @@ test("the emblem filter shows each comp's numbers over the boards it keeps", () 
   expect([only.name, only.count, only.avg_place]).toEqual([a.name, side.count, side.avg_place]);
   expect(only.lineups).toEqual(a.lineups);
   expect(filterComps([a, b], sides, 'without')[1].lineups).toEqual([side.lineup!]);
-});
-
-test('a pick clicked again lets go, and changing who joins drops those after', () => {
-  const held = toggleEmblem(NO_PICKS, 'jazz');
-  expect(held.emblem).toBe('jazz');
-  expect(toggleEmblem(held, 'rock').emblem).toBe('rock');
-  expect(toggleEmblem(held, 'jazz')).toEqual(NO_PICKS);
-  const swap = { out: 'a', into: 'b' };
-  expect(toggleSwap(toggleSwap(NO_PICKS, swap), swap)).toEqual(NO_PICKS);
-
-  const list = (size: number, picked: string | null): AddList => ({ size, picked, units: [] });
-  const lists = [list(9, 'x'), list(10, 'y')];
-  expect(toggleAdd(NO_PICKS, [list(9, null)], 0, 'x').adds).toEqual(['x']);
-  expect(toggleAdd(NO_PICKS, lists, 1, 'z').adds).toEqual(['x', 'z']);
-  expect(toggleAdd(NO_PICKS, lists, 1, 'y').adds).toEqual(['x']);
-  expect(toggleAdd(NO_PICKS, lists, 0, 'z').adds).toEqual(['z']);
-  expect(toggleAdd(NO_PICKS, lists, 0, 'x').adds).toEqual([]);
-
-  // Boards without an emblem can't be asked for one.
-  expect(compAsk('k', [], 'without', held)).toMatchObject({
-    with_emblem: false,
-    emblem: null,
-  });
-  expect(compAsk('k', [], 'any', held)).toMatchObject({ with_emblem: null, emblem: 'jazz' });
 });
 
 test('the emblem split is for the boards here now, and none when it fails', async () => {

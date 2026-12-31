@@ -419,11 +419,6 @@ impl Index {
         }
     }
 
-    /// Who a comp's boards are told apart by.
-    pub(in super::super) fn carry(&self, comp: CompNo) -> Option<UnitNo> {
-        self.comp_info(comp).carry
-    }
-
     pub(super) fn comp_info(&self, comp: CompNo) -> &CompInfo {
         &self.comps[usize::from(comp.0)]
     }

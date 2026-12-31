@@ -207,6 +207,34 @@ fn add_unit(catalog: &Catalog, plan: &mut Plan, unit_id: &str) {
     sync_summons(catalog, &plan.units, &plan.bonus_traits, &mut plan.summons);
 }
 
+/// A comp's champions the catalog knows, no more of one than a plan holds, and the rest. Refused when
+/// none is known.
+fn pick_units(catalog: &Catalog, unit_ids: Vec<String>) -> Result<AddCompReport, EditError> {
+    let (mut added, mut skipped) = (Vec::new(), Vec::new());
+    for id in unit_ids {
+        let there = added.iter().filter(|a| **a == id).count();
+        if catalog.unit(&id).is_some() && there < MAX_COPIES {
+            added.push(id);
+        } else {
+            skipped.push(id);
+        }
+    }
+    if added.is_empty() {
+        return Err(EditError::new(
+            EditErrorCode::NoKnownUnits,
+            "None of the comp's champions are in this set",
+        ));
+    }
+    Ok(AddCompReport { added, skipped })
+}
+
+/// A whole team, each standing where [`arrange`] puts them.
+fn placed_units(catalog: &Catalog, unit_ids: &[String]) -> Vec<PlanUnit> {
+    let hexes = arrange(catalog, unit_ids);
+    let unit = |(id, hex): (&String, _)| PlanUnit::new(id, hex);
+    unit_ids.iter().zip(hexes).map(unit).collect()
+}
+
 /// How many of a champion there are among `units`.
 fn copies(units: &[PlanUnit], unit_id: &str) -> usize {
     units.iter().filter(|u| u.unit_id == unit_id).count()
@@ -599,6 +627,10 @@ impl PlanStore {
                     Ok(())
                 })
             }
+            PlanEdit::Fill { unit_ids } => self.board(now_ms, |c, Board { units, .. }| {
+                *units = placed_units(c, &pick_units(c, unit_ids)?.added);
+                Ok(())
+            }),
             PlanEdit::Clear => self.board(now_ms, |_, Board { units, bonus, .. }| {
                 units.clear();
                 bonus.clear();
@@ -707,35 +739,14 @@ impl PlanStore {
                 name,
                 unit_ids,
                 bonus_traits,
+                browsed,
             } => {
                 let name = name_or(name, "Comp")?;
                 let mut plan = self.empty_plan(name, now_ms);
                 plan.bonus_traits = bonus_traits;
                 tidy_bonus(&self.catalog, &mut plan.bonus_traits);
-                let mut report = AddCompReport {
-                    added: Vec::new(),
-                    skipped: Vec::new(),
-                };
-                for unit_id in unit_ids {
-                    if self.catalog.unit(&unit_id).is_none()
-                        || copies(&plan.units, &unit_id) >= MAX_COPIES
-                    {
-                        report.skipped.push(unit_id);
-                        continue;
-                    }
-                    plan.units.push(PlanUnit::new(&unit_id, None));
-                    report.added.push(unit_id);
-                }
-                if report.added.is_empty() {
-                    return Err(EditError::new(
-                        EditErrorCode::NoKnownUnits,
-                        "None of the comp's champions are in this set",
-                    ));
-                }
-                let hexes = arrange(&self.catalog, &report.added);
-                for (unit, hex) in plan.units.iter_mut().zip(hexes) {
-                    unit.hex = hex;
-                }
+                let report = pick_units(&self.catalog, unit_ids)?;
+                plan.units = placed_units(&self.catalog, &report.added);
                 let Plan {
                     units,
                     bonus_traits,
@@ -743,7 +754,11 @@ impl PlanStore {
                     ..
                 } = &mut plan;
                 sync_summons(&self.catalog, units, bonus_traits, summons);
-                self.open_new(plan)?;
+                if browsed {
+                    self.browse(plan)?;
+                } else {
+                    self.open_new(plan)?;
+                }
                 Ok(Some(EditReport::AddComp(report)))
             }
         }
@@ -777,6 +792,7 @@ impl PlanStore {
                 undo.pop_front();
             }
             undo.push_back(before);
+            self.tabs.set_browsed(&plan.id, false);
         }
         Ok(None)
     }
@@ -818,6 +834,21 @@ impl PlanStore {
     fn open_new(&mut self, plan: Plan) -> Result<(), EditError> {
         self.room()?;
         self.push_active(plan);
+        Ok(())
+    }
+
+    /// Opens a comp to have a look at: in the tab of the last one, if nothing was done with it.
+    fn browse(&mut self, plan: Plan) -> Result<(), EditError> {
+        let id = plan.id.clone();
+        if let Some(last) = self.tabs.browsed().map(str::to_owned) {
+            self.tabs.hand_over(&last, &id);
+            self.push_active(plan);
+            self.keep(|p| p.id != last);
+        } else {
+            self.open_new(plan)?;
+            self.settle();
+            self.tabs.set_browsed(&id, true);
+        }
         Ok(())
     }
 

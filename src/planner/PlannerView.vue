@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
-  // right, where a ranked comp can be tried before it's opened. Every change is an edit through
+  // right. Every change is an edit through
   // `bridge`, and the screen renders the state Rust sends back. The search box keeps the keyboard
   // (keys.ts).
   import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
@@ -16,7 +16,6 @@
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
-  import { usePreview } from './preview';
   import { AVERAGE, type Stats } from './stats';
   import { unitTerm } from './terms';
   import TipLayer from './TipLayer.vue';
@@ -85,46 +84,22 @@
     plans: computed(() => state.value?.saved ?? []),
     finder,
   });
-  const preview = usePreview({ index, bridge, pack, emblems: comps.emblems });
   /** The trait the pointer is on, whose champions light up on the board. */
   const light = ref<string | null>(null);
 
-  /** Back from the comp tried to the plan; false when none is up. */
-  function leave(): boolean {
-    comps.mark(null);
-    return preview.close();
-  }
-  /** Tries a comp on the board; the one that's up again, goes back. */
-  function tryComp(comp: ListedComp) {
-    tips.close();
-    if (preview.comp.value?.id === comp.id) return void leave();
-    comps.mark(comp.id);
-    preview.show(comp);
-  }
-  // The plan changed, or another search began: that's what is to be seen.
-  watch(() => {
-    const { active } = state.value ?? {};
-    return (
-      active && [active.id, ...active.units.map((u) => u.unit_id), ...active.bonus_traits].join()
-    );
-  }, leave);
-  watch(finder.text, (typed) => typed && leave());
-  watch(pack, leave);
+  // Another search began: Enter is for what it finds.
+  watch(finder.text, (typed) => typed && comps.mark(null));
 
-  /** Opens the comp that's up as a board of its own, with what was picked. */
-  async function keepComp() {
-    const { name = '' } = preview.comp.value ?? {};
-    if (await actions.addComp({ name }, await preview.board())) leave();
-    focusSearch();
-  }
-  /** Opens a comp as it's listed, without trying it. */
+  /** Opens a comp as a board to have a look at, with the emblems searched for that it holds. */
   async function openComp(comp: ListedComp) {
-    preview.show(comp);
-    await keepComp();
-  }
-  async function openPlan(id: string) {
-    await actions.loadPlan(id);
-    leave();
+    const idx = index.value;
+    if (!idx) return;
+    tips.close();
+    comps.mark(comp.id);
+    const asked = new Set(finder.question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
+    const held = [...comp.items.values()].flat().filter((id) => asked.has(id));
+    const bonus_traits = held.flatMap((id) => idx.item(id)?.grants_trait ?? []);
+    await actions.addComp(comp, { unit_ids: comp.unit_ids, bonus_traits }, true);
   }
 
   /** A champion clicked on the board: its items. */
@@ -139,18 +114,13 @@
     else if (member) askUnit(member.id);
   }
 
-  /** The comp the lit match names. */
-  const namedComp = () => {
-    const key = finder.hit.value?.comp;
-    return key ? comps.named(key) : null;
-  };
-  /** The lit match on the board, or tried there; one that doesn't go there is searched for. */
+  /** The lit match on the board, or opened as one; one that doesn't go there is searched for. */
   function enterHit(keeps: boolean) {
     const { hit, undecided } = finder;
     const idx = index.value;
     if (!hit.value || !idx) return;
-    const comp = namedComp();
-    if (comp) return tryComp(comp);
+    const comp = hit.value.comp && comps.named(hit.value.comp);
+    if (comp) return void openComp(comp);
     if (!finder.addable(hit.value)) return finder.take(hit.value);
     if (undecided.value) return toast(`Two ${undecided.value}s: ↓ to pick one`, 'info');
     const { id } = hit.value.term;
@@ -161,27 +131,19 @@
   }
   function enter(keeps: boolean) {
     const row = comps.marked.value;
-    const named = keeps && namedComp();
-    if (row && 'board' in row) void openPlan(row.board.id);
-    else if (preview.comp.value) void keepComp();
-    else if (named) void openComp(named);
+    if (row) void ('board' in row ? actions.loadPlan(row.board.id) : openComp(row.comp));
     else if (finder.hit.value) enterHit(keeps);
     else if (finder.text.value.trim()) down();
   }
-  /** ↑/↓ go through the matches, then on through the comps, trying each. */
-  function moveComps(step: 1 | -1) {
-    const row = comps.move(step);
-    preview.show(row && 'comp' in row ? row.comp : null);
-  }
+  // ↑/↓ go through the matches, then on through the comps.
   const listed = () => finder.tab.value === 'comps' || finder.tab.value === 'top';
-  // Another match is lit: a comp tried from the last one goes, or Enter would open it.
   function down() {
-    if (!comps.marked.value && finder.move(1)) return void leave();
-    if (listed()) moveComps(1);
+    if (!comps.marked.value && finder.move(1)) return;
+    if (listed()) comps.move(1);
   }
   function up() {
-    if (listed() && comps.marked.value) moveComps(-1);
-    else if (finder.move(-1)) leave();
+    if (listed() && comps.marked.value) comps.move(-1);
+    else finder.move(-1);
   }
 
   /** The name suggested for a copy, while the search box asks for one. */
@@ -201,7 +163,6 @@
     const taken = actions.takeSnapshot();
     if (!taken) return;
     naming.value = null;
-    leave();
     await taken;
     focusSearch();
   }
@@ -224,14 +185,11 @@
   }
 
   function switchBoard(step: 1 | -1) {
-    if (state.value) void openPlan(tabBeside(state.value, step));
-  }
-  async function newBoard() {
-    if (await actions.newPlan()) leave();
+    if (state.value) void actions.loadPlan(tabBeside(state.value, step));
   }
   const keys: Record<KeyAction, () => void> = {
     nothing: () => undefined,
-    newBoard,
+    newBoard: () => void actions.newPlan(),
     nextBoard: () => switchBoard(1),
     previousBoard: () => switchBoard(-1),
     saveAs: askName,
@@ -244,10 +202,10 @@
     enterMore: () => enter(true),
     filter: () => finder.take(finder.hit.value),
     erase: () => {
-      if (!finder.erase() && !leave()) actions.removeLast();
+      if (!finder.erase()) actions.removeLast();
     },
     back: () => {
-      if (!leave() && !finder.back()) void bridge.close();
+      if (!finder.back()) void bridge.close();
     },
   };
   function onKey(e: KeyboardEvent) {
@@ -271,7 +229,7 @@
     // Each opening starts on the board with nothing typed; what was searched for is still there.
     void keep(
       bridge.onOpened(() => {
-        leave();
+        comps.mark(null);
         finder.text.value = '';
         focusSearch();
       })
@@ -311,15 +269,13 @@
         :plan="plan"
         :finder="finder"
         :comps="comps"
-        :previewed="preview.comp.value?.id ?? null"
         :collab="collab"
         :stats="stats"
         :actions="actions"
         :bridge="bridge"
         :style-at="styleAt"
         @enter="enterHit(true)"
-        @open-plan="openPlan"
-        @preview="tryComp"
+        @open-plan="actions.loadPlan"
         @open-comp="openComp"
         @light="(id) => (light = id)"
       />
@@ -331,7 +287,7 @@
         :held="held"
         :collab="collab"
         :done="done"
-        :preview="preview"
+        :pack="pack"
         :terms="finder.terms.value"
         :light="light"
         :actions="actions"
@@ -341,7 +297,6 @@
         @light="(id) => (light = id)"
         @ask="askUnit"
         @ask-trait="askTrait"
-        @keep="keepComp"
         @focus-search="focusSearch()"
       />
     </template>

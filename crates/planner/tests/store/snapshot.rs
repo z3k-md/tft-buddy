@@ -28,6 +28,7 @@ fn a_snapshot_takes_the_plan_over_in_one_step() {
         name: Some("Jinx".into()),
         unit_ids: vec!["DA_Jinx19".into()],
         bonus_traits: vec!["DA_DemonVision19".into()],
+        browsed: false,
     };
     let before = ok(&mut s, comp).active;
     let (plans, revision) = (s.plans().len(), s.revision());

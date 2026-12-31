@@ -14,12 +14,20 @@ import statsFinishes from '../../crates/link/tests/fixtures/stats_finishes.json'
 import { fits, hexKey, occupancy, onBoard } from './board';
 import type { PlannerBridge } from './bridge';
 import { CatalogIndex } from './catalog';
-import { closeTab, lightOnly, lightTab, nextTo, settleTabs } from './mockTabs';
+import { closeTab, lightOnly, lightTab, nextTo, setBrowsed, settleTabs } from './mockTabs';
 import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
 import type { GameData } from './gamedata';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import { covers } from './levels';
-import type { Builds, Explored, LevelGrid, Levels, StatsOverview, Term } from './statsTypes';
+import type {
+  Breakdown,
+  Builds,
+  Explored,
+  LevelGrid,
+  Levels,
+  StatsOverview,
+  Term,
+} from './statsTypes';
 import type {
   Catalog,
   CatalogUnit,
@@ -267,6 +275,33 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
     makeActive(plan);
   }
 
+  /** As Rust's `browse`: a comp takes the tab of the last one browsed. */
+  function browse(plan: Plan) {
+    const last = tabs.find((t) => t.browsed);
+    if (last) {
+      tabs = tabs.map((t) => (t === last ? { ...t, plan_id: plan.id } : t));
+      plans = [...plans.filter((p) => p.id !== last.plan_id), plan];
+      makeActive(plan);
+    } else {
+      openNew(plan);
+      tabs = setBrowsed(settleTabs(tabs, plans, activeId), plan.id, true);
+    }
+  }
+
+  /** A comp's champions the set has, and the rest. */
+  function pickUnits(unit_ids: readonly string[]) {
+    const added: string[] = [];
+    const skipped: string[] = [];
+    for (const id of unit_ids) {
+      const fits = index.unit(id) && added.filter((a) => a === id).length < MAX_COPIES;
+      (fits ? added : skipped).push(id);
+    }
+    if (!added.length)
+      throw new Refused('no_known_units', "None of the comp's champions are in this set");
+    const hexes = arrange(index, added);
+    return { added, skipped, units: added.map((unit_id, i) => ({ unit_id, hex: hexes[i] })) };
+  }
+
   /** As Rust's `leave`: the tab beside this one takes over, or a new empty board. */
   function leave(id: string) {
     if (id === activeId) {
@@ -313,6 +348,7 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       plan.summons = after.summons;
       plan.bonus_traits = after.bonus_traits;
       plan.updated_ms = Date.now();
+      tabs = setBrowsed(tabs, plan.id, false);
     };
     const roomFor = (id: string) => {
       const unit = index.unit(id);
@@ -390,6 +426,11 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         });
         return null;
       }
+      case 'fill': {
+        const { units } = pickUnits(edit.unit_ids);
+        board((u) => void u.splice(0, u.length, ...units));
+        return null;
+      }
       case 'clear':
         board((u) => {
           u.splice(0);
@@ -464,23 +505,11 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
       case 'add_comp': {
         const p = emptyPlan(newId(), edit.name === null ? 'Comp' : checkName(edit.name));
         p.bonus_traits = tidyBonus(edit.bonus_traits);
-        const added: string[] = [];
-        const skipped: string[] = [];
-        for (const id of edit.unit_ids) {
-          const unit = index.unit(id);
-          if (!unit || p.units.filter((u) => u.unit_id === id).length >= MAX_COPIES) {
-            skipped.push(id);
-            continue;
-          }
-          p.units.push({ unit_id: id, hex: null });
-          added.push(id);
-        }
-        if (!added.length)
-          throw new Refused('no_known_units', "None of the comp's champions are in this set");
-        const hexes = arrange(index, added);
-        p.units.forEach((u, i) => (u.hex = hexes[i]));
+        const { added, skipped, units } = pickUnits(edit.unit_ids);
+        p.units = units;
         p.summons = syncSummons(index, p.units, [], p.bonus_traits);
-        openNew(p);
+        if (edit.browsed) browse(p);
+        else openNew(p);
         return { kind: 'add_comp', added, skipped };
       }
     }
@@ -647,63 +676,9 @@ export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
         replaces: replaces.sort((a, b) => a.delta - b.delta),
       };
     },
-    async openComp(ask) {
-      // Made-up numbers too, that change with the picks.
+    async breakdown(unit_ids, bonus_traits) {
       await wait();
-      const comp = statsPack.comps.find((c) => c.key === ask.key)!;
-      const made = index.catalog.items.filter((i) => i.kind === 'completed' && i.components);
-      const parts = index.catalog.items.filter((i) => i.kind === 'component').slice(0, 8);
-      const step = (i: number) => -0.62 + i * 0.17;
-      const board = ask.lineup.map((id) => (id === ask.swap?.out ? ask.swap.into : id));
-      const others = index.units
-        .map((u) => u.id)
-        .filter((id) => !board.includes(id) && !ask.lineup.includes(id));
-      const adds = [];
-      for (let at = 0; at <= ask.adds.length && board.length < 10; at++) {
-        const picked = ask.adds.at(at) ?? null;
-        const units = others.slice(-6).map((unit_id, i) => ({
-          unit_id,
-          games: 4000 >> i,
-          share: 0.53 / (i + 1),
-          delta: step(i),
-        }));
-        adds.push({
-          size: board.length + 1,
-          picked,
-          units: units.filter((u) => !board.includes(u.unit_id)).slice(0, 5),
-        });
-        if (picked) board.push(picked);
-      }
-      const holders = comp.carries.length ? comp.carries : board.slice(0, 1);
-      return {
-        board: board.map((unit_id, i) => {
-          const items = holders.includes(unit_id) ? made.slice(i, i + 3).map((m) => m.id) : [];
-          if (ask.emblem && unit_id === holders[0]) items.splice(2, 1, ask.emblem);
-          return { unit_id, item_ids: items, new: !ask.lineup.includes(unit_id) };
-        }),
-        games: 7450 >> (2 * (ask.adds.length + Number(!!ask.emblem) + Number(!!ask.swap))),
-        avg_place: 5.2 - (board.length - ask.lineup.length) * 1.4,
-        levels: madeUpGrid(comp.avg_place, comp.count, comp.carries[0] ?? null),
-        emblems:
-          ask.with_emblem === false
-            ? []
-            : index.emblems.slice(0, 8).map((e, i) => ({
-                item_id: e.item.id,
-                games: 4600 >> i,
-                delta: step(i),
-                holders: holders
-                  .slice(0, 2)
-                  .map((unit_id, h) => ({ unit_id, share: 0.45 - h * 0.2 })),
-              })),
-        swaps: others.slice(0, 3).map((into, i) => ({
-          out: ask.lineup[i],
-          into,
-          games: 1000 >> i,
-          delta: 0.06 + i * 0.2,
-        })),
-        adds,
-        components: parts.map((c, i) => ({ item_id: c.id, per_board: 3.6 - i * 0.25 })),
-      };
+      return unit_ids.length < 6 ? null : madeUpBreakdown(index, unit_ids, bonus_traits);
     },
     async emblemSplit() {
       await wait();
@@ -770,6 +745,48 @@ function madeUpGrid(average: number, boards: number, unit_id: string | null): Le
     { star: 1, cells: cells(0.8, 0.12) },
   ];
   return { unit_id, all: cells(0, 1), stars: unit_id ? stars : [] };
+}
+
+/** Made-up numbers for a board, that change with it. */
+function madeUpBreakdown(
+  index: CatalogIndex,
+  unit_ids: readonly string[],
+  bonus: readonly string[]
+): Breakdown {
+  const team = [...new Set(unit_ids)];
+  const place = average([...team, ...bonus].map((id) => ({ kind: 'component', id })));
+  const items = index.catalog.items;
+  const made = items.filter((i) => i.kind === 'completed' && i.components);
+  const dearest = [...team].sort((a, b) => (index.unit(b)?.cost ?? 0) - (index.unit(a)?.cost ?? 0));
+  const others = index.units.map((u) => u.id).filter((id) => !team.includes(id));
+  const change = (i: number) => ({ delta: round(-0.62 + i * 0.17), games: 4600 >> i });
+  const at = (size: number) =>
+    size <= team.length
+      ? dearest.slice(0, size)
+      : [...team, ...others.slice(-(size - team.length))];
+  return {
+    games: 7450 >> bonus.length,
+    exact: team.some((id) => (index.unit(id)?.cost ?? 0) > 4),
+    avg_place: place,
+    units: unit_ids.map((unit_id) => {
+      const i = dearest.indexOf(unit_id);
+      return { unit_id, item_ids: i < 3 ? made.slice(i * 3, i * 3 + 3).map((m) => m.id) : [] };
+    }),
+    levels: madeUpGrid(place, 7450, null).all.map((cell, i) => ({
+      ...cell,
+      unit_ids: i < 3 ? at(7 + i) : [],
+    })),
+    emblems: index.emblems
+      .slice(0, 5)
+      .map((e, i) => ({ item_id: e.item.id, holder: dearest[i % 2], ...change(i) })),
+    joins:
+      team.length < 10 ? others.slice(-5).map((unit_id, i) => ({ unit_id, ...change(i) })) : [],
+    swaps: others.slice(0, 3).map((into, i) => ({ out: dearest.at(-1 - i)!, into, ...change(i) })),
+    components: items
+      .filter((i) => i.kind === 'component')
+      .slice(0, 8)
+      .map((c, i) => ({ item_id: c.id, per_board: 3.6 - i * 0.25 })),
+  };
 }
 
 /** The browser mock has no ranked boards: the fixture pack's comps with the champions typed, and

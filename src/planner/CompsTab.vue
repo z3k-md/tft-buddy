@@ -1,6 +1,6 @@
 <script setup lang="ts">
-  // The Comps tab: the player's saved boards, then the ranked comps (compList.ts). A saved board
-  // opens; a ranked comp is tried on the board first.
+  // The Comps tab: the player's saved boards, then the ranked comps (compList.ts). Either
+  // opens with a click.
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
   import type { CatalogIndex } from './catalog';
   import type { EmblemFilter } from './comp';
@@ -24,12 +24,10 @@
     par: number | null;
     inPlan: ReadonlyMap<string, number>;
     activeId: string;
-    previewed: string | null;
     overview: StatsOverview | null;
   }>();
   const emit = defineEmits<{
     open: [planId: string];
-    preview: [comp: ListedComp];
     openComp: [comp: ListedComp];
     remove: [planId: string];
   }>();
@@ -166,8 +164,7 @@
         :searched="searched"
         :in-plan="inPlan"
         :overview="overview"
-        :aria-current="markedId === c.id || previewed === c.id"
-        @preview="emit('preview', c)"
+        :aria-current="markedId === c.id"
         @open="emit('openComp', c)"
       />
     </template>

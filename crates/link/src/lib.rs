@@ -13,9 +13,8 @@ pub mod setpack;
 pub mod stats;
 
 pub use boards::{
-    BoardStore, Boards, CatalogRules, Champion, Change, CompAsk, CompView, Emblem, EmblemSplit,
-    Explored, Fit, LevelCell, LevelGrid, Levels, Recipe, Replaced, StarRow, Swap, Term, TooMany,
-    Trait,
+    BoardStore, Boards, Breakdown, CatalogRules, Champion, Change, Emblem, EmblemSplit, Explored,
+    Fit, LevelCell, LevelGrid, Levels, Recipe, Replaced, StarRow, Term, TooMany, Trait,
 };
 pub use builds::Builds;
 pub use cache::{Cache, Cached};

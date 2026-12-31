@@ -1,0 +1,65 @@
+// `bun test`. When the board that's up is asked about, and what stays up meanwhile.
+import { expect, test } from 'bun:test';
+import { shallowRef } from 'vue';
+import breakdowns from '../../crates/link/tests/fixtures/breakdowns.json';
+import { mountSetup, pending, settled } from '../testing';
+import { useBreakdown } from './breakdown';
+import type { PlanView } from './planView';
+import type { Breakdown, OverviewPack } from './statsTypes';
+
+const board = (ids: string, bonus_traits: string[] = []) => {
+  const units = [...ids].map((unit_id, col) => ({ unit_id, hex: { row: 0, col } }));
+  return {
+    units,
+    bonus_traits,
+    copies: new Map([...ids].map((id) => [id, 1])),
+  } as Partial<PlanView> as PlanView;
+};
+
+test('a board is asked about from six champions on, and once wherever they stand', async () => {
+  const asked: { board: string; answer: ReturnType<typeof pending<Breakdown | null>> }[] = [];
+  const plan = shallowRef(board('abcde'));
+  const pack = shallowRef<OverviewPack | null>(null);
+  const { breakdown } = mountSetup(() =>
+    useBreakdown({
+      plan,
+      pack,
+      bridge: {
+        breakdown: (unit_ids, bonus) => {
+          asked.push({ board: [...unit_ids, ...bonus].join(''), answer: pending() });
+          return asked.at(-1)!.answer.promise;
+        },
+      },
+    })
+  ).result;
+  const [first] = breakdowns as Breakdown[];
+  const put = async (next: PlanView) => {
+    plan.value = next;
+    await settled();
+  };
+  await put(board('fedcba'));
+  expect(asked).toEqual([]);
+  pack.value = { explorer_boards: 'boards' } as OverviewPack;
+  await put(board('abcde'));
+  expect(asked).toEqual([]);
+
+  await put(board('fedcba'));
+  asked[0].answer.resolve(first);
+  await settled();
+  expect(breakdown.value).toBe(first);
+  await put(board('abcdef'));
+  expect(asked.map((a) => a.board)).toEqual(['abcdef']);
+
+  // The last one stays until the next is here, and none is there for a board hardly anyone plays.
+  await put(board('abcdef', ['!']));
+  expect(asked.at(-1)!.board).toBe('abcdef!');
+  expect(breakdown.value).toBe(first);
+  asked[1].answer.resolve(null);
+  await settled();
+  expect(breakdown.value).toBeNull();
+
+  await put(board('abcdef'));
+  expect(breakdown.value).toBe(first);
+  await put(board('abcde'));
+  expect(breakdown.value).toBeNull();
+});

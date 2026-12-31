@@ -8,7 +8,7 @@
 //! # Undo
 //!
 //! The edits that change the active plan's board (`add`, `remove`, `replace`, `place`,
-//! `swap`, `place_summon`, `adjust_bonus`, `clear`) and a snapshot of the player's board
+//! `swap`, `place_summon`, `adjust_bonus`, `fill`, `clear`) and a snapshot of the player's board
 //! ([`crate::PlanStore::snapshot`]) can be undone, newest first, [`crate::UNDO_DEPTH`] deep; undo
 //! restores the units, summons and +1 traits, not the name. Each open plan has a history of its own,
 //! which goes when its tab closes or the match ends ([`crate::PlanStore::start_empty`]). Undo is itself an edit and bumps the revision. An
@@ -57,6 +57,9 @@ pub enum PlanEdit {
     /// Moves the summon at `index` in the active plan's `summons` to `hex`, which must be on
     /// the board and free of units and other summons.
     PlaceSummon { index: usize, hex: Hex },
+    /// Puts these champions on the active plan's board in place of its own, picked and placed as
+    /// [`PlanEdit::AddComp`] does. Its +1 traits stay. Refused when none is known.
+    Fill { unit_ids: Vec<String> },
     /// Removes every unit and +1 trait from the active plan.
     Clear,
     /// Reverts the newest undoable edit (see the module docs).
@@ -96,12 +99,16 @@ pub enum PlanEdit {
     /// times, standing where [`crate::arrange`] puts them. Ids the catalog lacks are skipped and
     /// listed in [`EditReport::AddComp`]; refused when none is known. Without a name, it's
     /// "Comp". It isn't saved until the player names it. `bonus_traits` are the traits of its emblems, as
-    /// [`crate::Plan::bonus_traits`]; one with no emblem is dropped.
+    /// [`crate::Plan::bonus_traits`]; one with no emblem is dropped. `browsed` for one the player is
+    /// having a look at: it takes the tab of the last one opened so, if that's still
+    /// [`crate::Tab::browsed`].
     AddComp {
         name: Option<String>,
         unit_ids: Vec<String>,
         #[serde(default)]
         bonus_traits: Vec<String>,
+        #[serde(default)]
+        browsed: bool,
     },
 }
 
@@ -181,7 +188,7 @@ pub enum EditErrorCode {
     /// `import`: a code for another set, or an old-format (`01`) code. Planner ids are reused
     /// across sets, so it can't load. The message names the set.
     OtherSet,
-    /// `import` or `add_comp`: no unit in it is in the catalog. A snapshot: no champion on the
+    /// `import`, `add_comp` or `fill`: no unit in it is in the catalog. A snapshot: no champion on the
     /// board could be told, or no board has been seen this match.
     NoKnownUnits,
 }

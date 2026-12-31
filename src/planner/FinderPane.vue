@@ -29,8 +29,6 @@
     plan: PlanView;
     finder: Finder;
     comps: CompList;
-    /** The comp tried on the board, by its place in the list. */
-    previewed: string | null;
     collab: CollabStatus | null;
     stats: Stats;
     actions: PlanActions;
@@ -41,8 +39,6 @@
     /** A match clicked: as Enter on it. */
     enter: [];
     openPlan: [id: string];
-    preview: [comp: ListedComp];
-    /** A comp opened as a board, without trying it. */
     openComp: [comp: ListedComp];
     /** The trait whose champions light up on the board. */
     light: [traitId: string | null];
@@ -170,14 +166,12 @@
           :plan="plan"
           :finder="forTop"
           :comps="topComps"
-          :previewed="previewed"
           :overview="overview"
           :pack="pack"
           :actions="actions"
           :bridge="bridge"
           @go="(to) => (tab = to)"
           @open="(id) => emit('openPlan', id)"
-          @preview="(comp) => emit('preview', comp)"
           @open-comp="(comp) => emit('openComp', comp)"
           @light="(id) => emit('light', id)"
         />
@@ -189,10 +183,8 @@
           :par="par"
           :in-plan="plan.copies"
           :active-id="plan.id"
-          :previewed="previewed"
           :overview="overview"
           @open="(id) => emit('openPlan', id)"
-          @preview="(comp) => emit('preview', comp)"
           @open-comp="(comp) => emit('openComp', comp)"
           @remove="(id) => actions.edit({ kind: 'delete', plan_id: id })"
         />

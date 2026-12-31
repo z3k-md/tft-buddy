@@ -36,6 +36,27 @@ fn undo_goes_back_one_board_edit_at_a_time() {
 }
 
 #[test]
+fn another_team_takes_the_boards_place_and_undo_brings_it_back() {
+    let dir = TempDir::new("undo-fill");
+    let mut s = open(&dir);
+    ok(&mut s, add("DA_Jinx19"));
+    let was = ok(&mut s, bonus("DA_Frontman19", true)).active;
+    let team = |ids: &[&str]| PlanEdit::Fill {
+        unit_ids: ids.iter().map(|id| id.to_string()).collect(),
+    };
+    let now = ok(&mut s, team(&["DA_Lux19", "DA_NotAUnit", "DA_Ashe19"])).active;
+    let ids: Vec<&str> = now.units.iter().map(|u| u.unit_id.as_str()).collect();
+    assert_eq!(ids, ["DA_Lux19", "DA_Ashe19"]);
+    assert!(now.units.iter().all(|u| u.hex.is_some()));
+    assert_eq!((&now.id, &now.bonus_traits), (&was.id, &was.bonus_traits));
+    assert_eq!(
+        refused(&mut s, team(&["DA_NotAUnit"])),
+        EditErrorCode::NoKnownUnits
+    );
+    assert_eq!(ok(&mut s, PlanEdit::Undo).active.units, was.units);
+}
+
+#[test]
 fn undo_is_at_least_100_deep() {
     let dir = TempDir::new("undo-depth");
     let mut s = open(&dir);

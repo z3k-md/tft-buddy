@@ -1,22 +1,22 @@
 <script setup lang="ts">
   // The right side of the planner: the boards' tabs, then the traits of the one that's up beside it
-  // and what it adds up to, with the routes to Smeech or the boards to end on with Sona under it when
-  // asked, or a ranked comp tried in its place.
+  // and what it adds up to. Under it is what the ranked boards say of it, or, when asked, the routes to
+  // Smeech or the boards to end on with Sona.
   import { computed, ref, shallowRef, toRef, watch } from 'vue';
   import { withJoining } from './board';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
+  import BoardStats from './BoardStats.vue';
   import BoardTabs from './BoardTabs.vue';
   import BoardTools from './BoardTools.vue';
+  import { useBreakdown } from './breakdown';
   import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
-  import CompPreview from './CompPreview.vue';
   import FinishList from './FinishList.vue';
   import HexBoard from './HexBoard.vue';
   import type { PlanView } from './planView';
-  import type { Preview } from './preview';
   import { SMEECH, type Route } from './routes';
-  import type { Term } from './statsTypes';
+  import type { OverviewPack, Term } from './statsTypes';
   import { tallyTraits } from './tally';
   import TraitColumn from './TraitColumn.vue';
   import type { BoardSeen, CollabStatus, PlanUnit } from './types';
@@ -37,7 +37,7 @@
     collab: CollabStatus | null;
     /** The champions ticked off this match. */
     done: ReadonlySet<string>;
-    preview: Preview;
+    pack: OverviewPack | null;
     /** What's searched: its champions are ringed, and its trait's lit. */
     terms: readonly Term[];
     /** The trait the pointer is on, in a list. */
@@ -53,13 +53,10 @@
     ask: [unitId: string];
     /** A trait clicked, with the count it's at. */
     askTrait: [traitId: string, count: number];
-    /** The comp tried becomes a board. */
-    keep: [];
     /** The search box can have the keyboard back. */
     focusSearch: [];
   }>();
   const { edit, adjustEmblem, resume } = props.actions;
-  const { comp, close } = props.preview;
 
   /** The board being named, on its tab. */
   const naming = ref<string | null>(null);
@@ -81,6 +78,14 @@
     held: toRef(props, 'held'),
     bridge: props.bridge,
   });
+  const { breakdown, busy } = useBreakdown({
+    plan: toRef(props, 'plan'),
+    pack: toRef(props, 'pack'),
+    bridge: props.bridge,
+  });
+  const items = computed(
+    () => new Map(breakdown.value?.units.map((u) => [u.unit_id, u.item_ids] as const))
+  );
   // There's room for one list under the board.
   watch(routes.open, (on) => on && (finishes.open.value = false));
   watch(finishes.open, (on) => on && (routes.open.value = false));
@@ -88,7 +93,7 @@
   const pointed = shallowRef<Route | null>(null);
   const ending = shallowRef<FinishRow | null>(null);
   watch(
-    [routes.open, finishes.open, finishes.available, comp],
+    [routes.open, finishes.open, finishes.available],
     () => (pointed.value = ending.value = null)
   );
   // The row under the pointer stays when its route is in the next answer too.
@@ -170,24 +175,10 @@
     <BoardTabs
       v-model:naming="naming"
       :boards="boards"
-      :trying="comp?.name ?? null"
       :actions="actions"
-      @back="close"
       @focus-search="emit('focusSearch')"
     />
-    <CompPreview
-      v-if="comp"
-      :index="index"
-      :preview="preview"
-      :mine="plan.copies"
-      :held="held"
-      :style-at="styleAt"
-      @keep="emit('keep')"
-      @back="close"
-      @ask="(id) => emit('ask', id)"
-      @ask-trait="(id, count) => emit('askTrait', id, count)"
-    />
-    <div v-else class="board-row">
+    <div class="board-row">
       <TraitColumn
         :tallies="shown?.tallies ?? plan.tallies"
         :pinned="searched"
@@ -195,7 +186,13 @@
         @pin="(id) => emit('askTrait', id, plan.byTrait.get(id)?.count ?? 0)"
       />
       <div class="board-col">
-        <BoardTools :plan="plan" :board="board" :actions="actions" @snapshot="emit('snapshot')" />
+        <BoardTools
+          :plan="plan"
+          :board="board"
+          :breakdown="breakdown"
+          :actions="actions"
+          @snapshot="emit('snapshot')"
+        />
         <HexBoard
           :index="index"
           :units="shown?.units ?? plan.units"
@@ -204,6 +201,7 @@
           :highlight="highlight"
           :selected="selected"
           :done="done"
+          :items="shown ? undefined : items"
           :sits="shown?.sits"
           :joins="shown?.joins"
           :owned="shown?.owned"
@@ -220,6 +218,7 @@
           :plan="plan"
           :routes="routes"
           :finishes="finishes"
+          :breakdown="breakdown"
           @adjust="adjustEmblem"
         />
         <FinishList
@@ -230,12 +229,20 @@
           @hold="holdFinish"
         />
         <UnlockRoutes
-          v-if="routes.open.value && plan.teamSize"
+          v-else-if="routes.open.value && plan.teamSize"
           :index="index"
           :routes="routes"
           :style-at="styleAt"
           @show="(route) => (pointed = route)"
           @hold="hold"
+        />
+        <BoardStats
+          v-else-if="breakdown"
+          :index="index"
+          :plan="plan"
+          :breakdown="breakdown"
+          :actions="actions"
+          :aria-busy="busy"
         />
       </div>
     </div>
@@ -256,14 +263,14 @@
   }
 
   /* The traits in a column beside the board (TraitColumn.vue), then the board. */
-  .board-area :deep(.board-row) {
+  .board-row {
     flex: 1;
     display: flex;
     gap: 8px;
     min-height: 0;
   }
 
-  .board-area :deep(.board-col) {
+  .board-col {
     position: relative;
     flex: 1;
     display: flex;

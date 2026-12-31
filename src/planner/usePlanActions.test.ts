@@ -115,17 +115,20 @@ describe('usePlanActions', () => {
     await actions.newPlan();
     actions.addUnit(LUX);
     await settled();
+    // Its own name says enough.
     expect(await actions.addComp({ name: 'Duo' }, board)).toBe(true);
     expect(planner.state.value!.active.id).toBe(added);
+    await actions.newPlan();
+    expect(await actions.addComp({ name: 'Pair' }, board)).toBe(true);
+    expect(planner.state.value!.active.id).toBe(added);
     expect(said).toEqual([
-      ['Added Duo · 1 not in this set', 'ok'],
+      ['Added Duo · 1 not in this set', 'info'],
       ['Opened “Duo”, which has the same board', 'info'],
     ]);
   });
 
-  test('a comp with no board, or no known champion, opens nothing', async () => {
+  test('a comp with no known champion opens nothing', async () => {
     const { actions, said } = await setup();
-    expect(await actions.addComp({ name: 'Duo' }, null)).toBe(false);
     expect(await actions.addComp({ name: 'Duo' }, { unit_ids: ['gone'], bonus_traits: [] })).toBe(
       false
     );
@@ -224,6 +227,6 @@ describe('usePlanActions', () => {
     expect(active.name).toBe('Sona');
     expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([other, active.id]);
     expect(tabs[0]).toMatchObject({ plan_id: first, lit: false });
-    expect(said.at(-1)).toEqual(['Added Sona', 'ok']);
+    expect(said).toEqual([]);
   });
 });

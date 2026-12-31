@@ -39,6 +39,7 @@ const WHEN_STALE: Record<PlanEdit['kind'], 'retry' | 'refuse' | 'pinned'> = {
   rename: 'retry',
   import: 'retry',
   add_comp: 'retry',
+  fill: 'refuse',
   clear: 'refuse',
   undo: 'refuse',
   delete: 'refuse',

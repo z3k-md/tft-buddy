@@ -1,5 +1,5 @@
 //! The stats pack: comps, item builds and emblem deltas from the catalog server, and the ranked
-//! boards a search and an opened comp run on, shown only for what the player picks by hand or
+//! boards a search and a board's breakdown run on, shown only for what the player picks by hand or
 //! has on the planner's board, but for the match's Collab group (`collab_badge.rs`,
 //! docs/compliance.md).
 //!
@@ -19,9 +19,9 @@ use std::time::Duration;
 
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
-    BoardStore, Boards, Builds, Cache, Cached, CatalogRules, Champion, Client, CompAsk, CompView,
-    Emblem, EmblemSplit, Explored, ExplorerFiles, Finish, Fit, Late, Levels, LinkError, Rank,
-    RankedBy, Recipe, Sample, SampleAverage, StatsPack, Term, Trait,
+    BoardStore, Boards, Breakdown, Builds, Cache, Cached, CatalogRules, Champion, Client, Emblem,
+    EmblemSplit, Explored, ExplorerFiles, Finish, Fit, Late, Levels, LinkError, Rank, RankedBy,
+    Recipe, Sample, SampleAverage, StatsPack, Term, Trait,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -534,18 +534,18 @@ pub async fn stats_fit(
     .await
 }
 
-/// A comp's board with the player's picks and the best items on it, and what else changes it, by past
-/// ranked boards. Runs on the boards in memory; nothing is sent.
+/// How the board in the planner placed in past ranked games, the best items on it and what would change
+/// it; `None` when hardly anyone plays it. Runs on the boards in memory; nothing is sent.
 #[tauri::command(rename_all = "snake_case")]
-pub async fn stats_open_comp(
+pub async fn stats_breakdown(
     stats: State<'_, Arc<Stats>>,
-    ask: CompAsk,
-) -> Result<CompView, String> {
-    on_boards(&stats, "stats.open_comp", move |boards| {
-        boards.open_comp(&ask)
+    unit_ids: Vec<String>,
+    bonus_traits: Vec<String>,
+) -> Result<Option<Breakdown>, String> {
+    on_boards(&stats, "stats.breakdown", move |boards| {
+        boards.breakdown(&unit_ids, &bonus_traits)
     })
-    .await?
-    .ok_or_else(|| "The ranked boards don't have this comp yet.".into())
+    .await
 }
 
 /// Every comp's numbers with an emblem on the board, and without.

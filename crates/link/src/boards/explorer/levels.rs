@@ -131,35 +131,6 @@ impl Boards {
         LevelGrid::new(unit_id, cells(atoms), stars.unwrap_or_default())
     }
 
-    /// How a comp's boards placed at each level, and at each star of its carry.
-    pub(in super::super) fn comp_levels(
-        &self,
-        carry: Option<UnitNo>,
-        boards: impl Iterator<Item = BoardNo>,
-    ) -> LevelGrid {
-        let mut all = [Placed::default(); Levels::EACH.len()];
-        // By star, from one.
-        let mut stars = [all; 3];
-        for b in boards {
-            let (level, place) = (self.level(b), self.finish(b).place);
-            let Some(at) = Levels::EACH.iter().position(|l| l.has(level)) else {
-                continue;
-            };
-            all[at].add(place);
-            let star = carry.and_then(|unit| self.best_star(b, unit));
-            if let Some(star @ 1..) = star {
-                stars[usize::from(star.min(3)) - 1][at].add(place);
-            }
-        }
-        let cells = |placed: [Placed; 4]| placed.map(LevelCell::from).to_vec();
-        let rows = STARS.map(|star| StarRow {
-            star,
-            cells: cells(stars[usize::from(star) - 1]),
-        });
-        let unit_id = carry.map(|u| self.unit_id(u).to_owned());
-        LevelGrid::new(unit_id, cells(all), rows.to_vec())
-    }
-
     /// The star of its best copy there.
     pub(super) fn best_star(&self, b: BoardNo, unit: UnitNo) -> Option<u8> {
         let copies = self.copies_of(b).filter(|c| c.unit == unit);

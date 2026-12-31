@@ -6,6 +6,9 @@
 //! Up to two tabs are lit: the shop marks the champions of a lit board. The board that's up starts lit
 //! when it gets its tab, unless two are lit already. From then on only the player lights a tab or
 //! puts it out, whichever is up, and none may be lit.
+//!
+//! A comp opened to have a look at it is [`Tab::browsed`] until the player does something with it: the
+//! next one opened so takes its tab, and its flag as it is, so going through comps leaves one tab.
 
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +50,9 @@ pub struct Tab {
     pub color: FlagColor,
     /// The shop marks its champions.
     pub lit: bool,
+    /// A comp the player opened and has done nothing with: not changed, saved nor its flag clicked.
+    #[serde(default)]
+    pub browsed: bool,
 }
 
 /// The open boards, in the order they were opened. The store calls [`Tabs::settle`] after every
@@ -97,18 +103,43 @@ impl Tabs {
             }
         }
         self.0[i].lit = on;
+        self.0[i].browsed = false;
     }
 
     /// Lights this tab and puts out every other.
     pub fn light_only(&mut self, plan_id: &str) {
         for tab in &mut self.0 {
             tab.lit = tab.plan_id == plan_id;
+            tab.browsed &= !tab.lit;
+        }
+    }
+
+    /// The comp being browsed.
+    pub fn browsed(&self) -> Option<&str> {
+        let tab = self.0.iter().find(|t| t.browsed)?;
+        Some(&tab.plan_id)
+    }
+
+    pub fn set_browsed(&mut self, plan_id: &str, browsed: bool) {
+        for tab in self.0.iter_mut().filter(|t| t.plan_id == plan_id) {
+            tab.browsed = browsed;
+        }
+    }
+
+    /// Gives a plan's tab to another plan.
+    pub fn hand_over(&mut self, plan_id: &str, to: &str) {
+        for tab in self.0.iter_mut().filter(|t| t.plan_id == plan_id) {
+            to.clone_into(&mut tab.plan_id);
         }
     }
 
     /// Brings the tabs in step with the plans.
     pub fn settle(&mut self, plans: &[Plan], active: &str) {
-        self.0.retain(|t| plans.iter().any(|p| p.id == t.plan_id));
+        self.0.retain_mut(|t| {
+            let plan = plans.iter().find(|p| p.id == t.plan_id);
+            t.browsed &= plan.is_some_and(|p| !p.saved);
+            plan.is_some()
+        });
         for plan in plans {
             if (!plan.saved || plan.id == active) && self.position(&plan.id).is_none() {
                 let color = self.free_color();
@@ -117,6 +148,7 @@ impl Tabs {
                     plan_id: plan.id.clone(),
                     color,
                     lit,
+                    browsed: false,
                 });
             }
         }

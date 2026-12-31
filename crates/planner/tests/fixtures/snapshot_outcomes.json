@@ -169,12 +169,14 @@
           {
             "plan_id": "pl_0001",
             "color": "green",
-            "lit": false
+            "lit": false,
+            "browsed": false
           },
           {
             "plan_id": "pl_0002",
             "color": "blue",
-            "lit": true
+            "lit": true,
+            "browsed": false
           }
         ],
         "dirty": true,

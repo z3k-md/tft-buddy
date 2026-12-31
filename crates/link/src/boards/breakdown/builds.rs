@@ -1,4 +1,4 @@
-//! What a comp's champions hold.
+//! What the champions of a board hold.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -9,7 +9,7 @@ use super::super::tally::{Finish, Tally};
 use super::super::{Boards, UnitCopy};
 use super::{ComponentUse, Game, MIN_BOARDS};
 
-/// How far a build usually moves a comp's placement (a standard deviation).
+/// How far a build usually moves a board's placement (a standard deviation).
 const SPREAD: f64 = 0.2;
 /// The best build is one of this many most played: among hundreds, the best by its numbers is a
 /// lucky one.
@@ -19,7 +19,7 @@ const MIN_FILLED: f64 = 1.0;
 /// A component is listed when a board uses this many.
 const MIN_COMPONENTS: f64 = 0.5;
 
-/// The picked emblem and the champion it goes on.
+/// An emblem of the board and the champion it goes on.
 #[derive(Clone, Copy)]
 pub(super) struct Worn {
     pub emblem: ItemNo,
@@ -63,14 +63,14 @@ impl Builds {
     }
 }
 
-/// What a champion's finished builds in the comp say.
+/// What a champion's finished builds say.
 #[derive(Default)]
 struct Held {
     copies: u32,
     /// Slots filled on them.
     filled: u32,
     whole: Builds,
-    /// The other two items beside the picked emblem.
+    /// The other two items beside its emblem.
     beside: Builds,
 }
 
@@ -86,7 +86,7 @@ impl Held {
         self.whole.best().or_else(most).unwrap_or_default()
     }
 
-    /// The build with the picked emblem in one slot: the best two beside it, else the best two of
+    /// The build with its emblem in one slot: the best two beside it, else the best two of
     /// the build without it.
     fn build_beside(&self) -> Vec<ItemNo> {
         self.beside.best().unwrap_or_else(|| {
@@ -103,25 +103,25 @@ impl Held {
 }
 
 impl Boards {
-    /// The best build in the comp on each champion of the board, the picked emblem last on its
-    /// holder; empty for a champion that seldom holds items.
+    /// The best build on each champion of the board, the emblem one wears last; empty for a champion
+    /// that seldom holds items.
     pub(super) fn best_builds(
         &self,
-        pool: &[&Game],
+        near: &[Game],
         board: &[UnitNo],
-        worn: Option<Worn>,
+        worn: &[Worn],
     ) -> Vec<Vec<ItemNo>> {
-        let held = self.held(pool, board, worn);
-        let build = |unit: &UnitNo| match worn.filter(|w| w.by == *unit) {
+        let held = self.held(near, board, worn);
+        let build = |unit: &UnitNo| match worn.iter().find(|w| w.by == *unit) {
             Some(worn) => [held[unit].build_beside(), vec![worn.emblem]].concat(),
             None => held[unit].build(),
         };
         board.iter().map(build).collect()
     }
 
-    fn held(&self, pool: &[&Game], board: &[UnitNo], worn: Option<Worn>) -> BTreeMap<UnitNo, Held> {
+    fn held(&self, near: &[Game], board: &[UnitNo], worn: &[Worn]) -> BTreeMap<UnitNo, Held> {
         let mut held: BTreeMap<_, _> = board.iter().map(|&u| (u, Held::default())).collect();
-        for g in pool {
+        for g in near {
             for UnitCopy { unit, items, .. } in self.copies_of(g.board) {
                 let Some(own) = held.get_mut(&unit) else {
                     continue;
@@ -134,7 +134,7 @@ impl Boards {
                 own.filled += SLOTS as u32;
                 let mut build = items.to_vec();
                 build.sort_unstable();
-                let worn = worn.filter(|w| w.by == unit);
+                let worn = worn.iter().find(|w| w.by == unit);
                 let builds = match worn.and_then(|w| build.iter().position(|&i| i == w.emblem)) {
                     Some(at) => {
                         build.remove(at);
