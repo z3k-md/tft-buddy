@@ -15,7 +15,7 @@ use super::super::{Boards, UnitCopy};
 use super::index::ItemWorth;
 use super::levels::Levels;
 use super::sets::{Atom, PART, Set, Starred, pulled};
-use super::{Build, ItemOn, Radiants, UnitBuilds, rounded};
+use super::{Build, ItemOn, UnitBuilds, rounded};
 
 /// How many boards an item's own effect, a build's items and all glove holders are weighed as.
 /// Measured on half the ranked boards against the other half.
@@ -30,9 +30,6 @@ const CUTS: usize = 16;
 const MIN_BUILD: f64 = 0.015;
 const MIN_ITEM: f64 = 0.04;
 const MIN_GLOVES: f64 = 0.05;
-/// Fewest builds with an artifact or a radiant to list it. On fewer, how they rank in one region's
-/// games says little about another's.
-const MIN_SPECIAL: f64 = 50.0;
 
 /// Boards with a build, their parts added up, and how many at each star and level.
 #[derive(Clone)]
@@ -77,7 +74,7 @@ impl Made {
 }
 
 /// A champion's finished builds, star and level evened out.
-struct Fitted {
+pub(super) struct Fitted {
     each: Vec<Made>,
     gloves: Option<Made>,
     /// All of them.
@@ -98,7 +95,7 @@ impl Fitted {
     }
 
     /// What they all average, as shown.
-    fn all(&self) -> Option<f64> {
+    pub fn all(&self) -> Option<f64> {
         rounded(Some(self.comp + self.usual))
     }
 }
@@ -141,7 +138,7 @@ fn worth(each: &[Made], usual: f64, from: &[f64]) -> Vec<f64> {
 }
 
 impl Boards {
-    fn fitted(&self, set: &Set, asked: Starred, from: &[f64]) -> Option<Fitted> {
+    pub(super) fn fitted(&self, set: &Set, asked: Starred, from: &[f64]) -> Option<Fitted> {
         let mut each: BTreeMap<[ItemNo; SLOTS], Made> = BTreeMap::new();
         let mut gloves: Option<Made> = None;
         let mut all = Made::new(Vec::new());
@@ -277,33 +274,16 @@ impl Boards {
         let items = self.items_on(&fitted, |i, n| {
             completed(i) && !with.contains(&i) && n >= floor
         });
-        let artifacts = self.items_on(&fitted, |i, n| {
-            self.kind(i).artifact && !with.contains(&i) && n >= MIN_SPECIAL
-        });
         Some(UnitBuilds {
             unit_id: self.unit_id(asked.unit).to_owned(),
             average: fitted.all(),
             builds,
             items,
-            artifacts,
-            radiants: self.radiants_of(&fitted),
         })
     }
 
-    pub(super) fn radiants_on(&self, set: &Set, asked: Starred) -> Radiants {
-        let fitted = self.fitted(set, asked, &self.prior(set, asked));
-        fitted.map_or_else(Radiants::default, |f| self.radiants_of(&f))
-    }
-
-    fn radiants_of(&self, fitted: &Fitted) -> Radiants {
-        Radiants {
-            average: fitted.all(),
-            items: self.items_on(fitted, |i, n| self.kind(i).radiant && n >= MIN_SPECIAL),
-        }
-    }
-
     /// What the items there are weighed from: how each does on the champion anywhere.
-    fn prior(&self, set: &Set, asked: Starred) -> ItemWorth {
+    pub(super) fn prior(&self, set: &Set, asked: Starred) -> ItemWorth {
         if set.atoms.len() > 1 || set.levels != Levels::default() {
             self.item_worth(asked)
         } else {
@@ -312,7 +292,11 @@ impl Boards {
     }
 
     /// What every build with an item averages, best first, for those `listed` by how many there are.
-    fn items_on(&self, fitted: &Fitted, listed: impl Fn(ItemNo, f64) -> bool) -> Vec<ItemOn> {
+    pub(super) fn items_on(
+        &self,
+        fitted: &Fitted,
+        listed: impl Fn(ItemNo, f64) -> bool,
+    ) -> Vec<ItemOn> {
         let mut on = vec![(0.0, 0.0); fitted.worth.len()];
         for m in &fitted.each {
             let average = fitted.average(m);

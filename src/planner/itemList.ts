@@ -8,7 +8,7 @@ import type { CatalogIndex } from './catalog';
 import { ITEM_KINDS, type Finder, type ItemKinds } from './finder';
 import { byComponents, holdItem } from './items';
 import type { Shown } from './shown';
-import type { Builds, ItemOn, OverviewPack, Term } from './statsTypes';
+import type { Builds, ItemsOn, OverviewPack, Term } from './statsTypes';
 import { itemTerm, less, unitsOf, usualStar } from './terms';
 
 export interface ListedBuild {
@@ -113,12 +113,12 @@ export function useItemList(opts: {
     return out;
   });
   const only = computed(() => {
-    const [its, ...more] = answer.value?.explored.builds ?? [];
+    const [its, ...more] = answer.value?.explored.special ?? [];
     return its && !more.length ? its : null;
   });
-  const onIt = (rows: readonly ItemOn[], average: number | null) =>
+  const onIt = ({ items, average }: ItemsOn) =>
     sorted(
-      rows.map((i): ListedItem => ({
+      items.map((i): ListedItem => ({
         id: i.item_id,
         delta: less(i.average, average),
         games: i.boards,
@@ -127,9 +127,7 @@ export function useItemList(opts: {
       }))
     );
   /** What the artifacts do for a champion searched alone. */
-  const artifacts = computed(() =>
-    only.value ? onIt(only.value.artifacts, only.value.average) : []
-  );
+  const artifacts = computed(() => (only.value ? onIt(only.value.artifacts) : []));
   /** And the radiants: with items it holds, what those can be made into. */
   const radiants = computed(() => {
     if (!only.value) return [];
@@ -138,7 +136,7 @@ export function useItemList(opts: {
       t.kind === 'item' && crafted.value.has(t.id) ? [t.id] : []
     );
     const rows = items.filter((i) => !plain.length || plain.includes(plainOf(i.item_id)));
-    return onIt(rows, average);
+    return onIt({ average, items: rows });
   });
   const held = (id: string) => question.value.filter((t) => t.id === id).length;
 

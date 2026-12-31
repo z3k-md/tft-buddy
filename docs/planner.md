@@ -66,7 +66,8 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - With nothing searched, **Champions** is the whole roster, by cost. Otherwise it lists who goes with the search, and who carries.
 - The traits beside a champion light up with the count it would bring them to on your board.
 - For a champion, **Items** has its best builds and what each item does for it. Click items it holds to rank the rest around them; a right-click lets go of one.
-- **Artifacts** and **Radiants** beside its items switch to those found on at least 50 of its builds, against its usual build. With items held, the radiants are only what those can be made into. A new search is back on **Craftable**.
+- **Artifacts** and **Radiants** beside its items switch to those found on at least 50 of its builds, against its usual build. They count games of every rank, whichever Settings has, since few games offer one. With items held, the radiants are only what those can be made into. A new search is back on **Craftable**.
+- Search for an artifact or a radiant and **Best on** has the champions it does most for, each against its own usual build.
 - For components, **Items** has what they make. Emblems are added to the board there too.
 - **Traits** has your board's traits and Collab, and for a trait searched, how each of its counts placed.
 - Rows rank by how much better they placed, less for few games.

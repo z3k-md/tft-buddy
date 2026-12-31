@@ -55,6 +55,10 @@ static BOARDS: LazyLock<Boards> = LazyLock::new(|| {
 
 /// A store with all the server's files.
 fn copied(name: &str) -> (BoardStore, ExplorerFiles) {
+    copied_for(name, rules())
+}
+
+fn copied_for(name: &str, rules: CatalogRules) -> (BoardStore, ExplorerFiles) {
     let (dir, files) = (temp_dir(name), expected().explorer);
     for name in files
         .boards
@@ -64,7 +68,7 @@ fn copied(name: &str) -> (BoardStore, ExplorerFiles) {
     {
         std::fs::write(dir.join(name), bytes(name)).unwrap();
     }
-    (BoardStore::new(dir, rules()), files)
+    (BoardStore::new(dir, rules), files)
 }
 
 /// `unit:<id>`, `item:<id>` and `part:<id>`, a component.
@@ -162,6 +166,32 @@ fn each_sample_holds_the_boards_the_server_counts() {
         // Each kept board still has its own champions.
         let with = |boards: &Boards| explore(boards, &typed(&["unit:A1"])).boards;
         assert!(with(&boards) > 0 && with(&boards) < with(&BOARDS));
+    }
+}
+
+#[test]
+fn a_ranks_boards_come_with_every_ranks_for_artifacts() {
+    let rules = CatalogRules {
+        artifacts: vec!["Sword".into()],
+        recipes: vec![],
+        ..rules()
+    };
+    let (store, files) = copied_for("boards-artifacts", rules);
+    let of = |rank, regions: &[Region]| {
+        let regions = regions.to_vec();
+        let sample = Sample {
+            rank,
+            regions,
+            ..Sample::default()
+        };
+        let boards = store.load(&files, &sample).unwrap();
+        explore(&boards, &typed(&["item:Sword"]))
+    };
+    for regions in [&Region::ALL[..], &[Region::Na, Region::Kr]] {
+        let (some, all) = (of(Rank::Master, regions), of(Rank::Emerald, regions));
+        assert!(some.boards < all.boards);
+        assert!(!all.held.is_empty());
+        assert_eq!(some.held, all.held);
     }
 }
 

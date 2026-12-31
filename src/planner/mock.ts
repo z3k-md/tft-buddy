@@ -859,6 +859,7 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
     index.units.slice(20, 24).map((u, i) => ({
       unit_id: u.id,
       average: at(unit(u.id)),
+      usual: null,
       boards: boards >> i,
       item_ids: [...items, ...build(i)].slice(0, 3),
     }));
@@ -897,7 +898,14 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
     slams: byAverage(makes.slice(0, 8).map((i, n) => slam(i.id, n))),
     held: typed('unit').length
       ? []
-      : typed('item').map((i) => ({ item_id: i.id, holders: holders([i.id]) })),
+      : typed('item').map((i) => {
+          const special = ['artifact', 'radiant'].includes(index.item(i.id)?.kind ?? '');
+          const best = holders([i.id]).map((h, n) => ({
+            ...h,
+            usual: special ? round((h.average ?? 0) + 0.21 - n * 0.09) : null,
+          }));
+          return { item_id: i.id, boards, holders: best };
+        }),
     carries:
       typed('trait').length && !typed('unit').length && !typed('item').length ? holders([]) : [],
     builds: typed('unit').map((u, n) => ({
@@ -913,7 +921,10 @@ function madeUp(index: CatalogIndex, terms: readonly Term[], levels: Levels | nu
         average: round(base - 0.15 + k * 0.03),
         boards: 5100 >> k,
       })),
-      artifacts: some('artifact', n),
+    })),
+    special: typed('unit').map((u, n) => ({
+      unit_id: u.id,
+      artifacts: { average: base, items: some('artifact', n) },
       radiants: { average: base, items: some('radiant', n) },
     })),
     comps: comps.length ? [{ without: [], average: base, rows: comps.slice(0, 12) }] : [],

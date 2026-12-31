@@ -205,14 +205,19 @@ fn artifacts_and_radiants_are_listed_apart_best_first() {
     let b = b.boards();
     let ids = |on: &[ItemOn]| -> Vec<String> { on.iter().map(|i| i.item_id.clone()).collect() };
 
-    let builds = &explore(&b, &[unit("carry", 2)]).builds[0];
-    assert_eq!(ids(&builds.artifacts), ["fishbones", "hydra"]);
-    assert_eq!(builds.artifacts[0].boards, 400);
-    let usual = builds.average.unwrap();
-    assert!(builds.artifacts[0].average < usual && usual < builds.artifacts[1].average);
-    assert_eq!(ids(&builds.radiants.items), ["blade radiant"]);
-    assert_eq!(builds.radiants.average, builds.average);
-    let crafted = ids(&builds.items);
+    let explored = explore(&b, &[unit("carry", 2)]);
+    let UnitSpecial {
+        artifacts,
+        radiants,
+        ..
+    } = &explored.special[0];
+    assert_eq!(ids(&artifacts.items), ["fishbones", "hydra"]);
+    assert_eq!(artifacts.items[0].boards, 400);
+    let usual = artifacts.average.unwrap();
+    assert!(artifacts.items[0].average < usual && usual < artifacts.items[1].average);
+    assert_eq!(ids(&radiants.items), ["blade radiant"]);
+    assert_eq!(radiants.average, artifacts.average);
+    let crafted = ids(&explored.builds[0].items);
     assert!(
         crafted
             .iter()
@@ -220,9 +225,66 @@ fn artifacts_and_radiants_are_listed_apart_best_first() {
     );
 
     // No board has the item and what it was made into: the radiants are of them all.
-    let held = &explore(&b, &[unit("carry", 2), item("blade")]).builds[0];
-    assert_eq!(held.radiants, builds.radiants);
-    assert_eq!(ids(&held.artifacts), ["fishbones", "hydra"]);
+    let held = &explore(&b, &[unit("carry", 2), item("blade")]).special[0];
+    assert_eq!(held.radiants, *radiants);
+    assert_eq!(ids(&held.artifacts.items), ["fishbones", "hydra"]);
+}
+
+/// Boards where "carry" does well whatever it holds, and "tank" badly but with "fishbones".
+fn fishbones(n: usize) -> Sample {
+    let with = ["blade", "edge", "fishbones"];
+    let mut b = Sample::default();
+    rock(&mut b, 10 * n, TOP, &[("carry", FULL)]);
+    rock(&mut b, 2 * n, TOP, &[("carry", &with)]);
+    rock(&mut b, 10 * n, BOTTOM, &[("tank", FULL)]);
+    rock(&mut b, n, TOP, &[("tank", &with)]);
+    b
+}
+
+#[test]
+fn an_artifact_is_best_on_who_it_does_most_for() {
+    let explored = explore(&fishbones(100).boards(), &[item("fishbones")]);
+    let [held] = &explored.held[..] else {
+        panic!("{:?}", explored.held)
+    };
+    let of = |h: &Holder| (h.unit_id.clone(), h.boards);
+    let holders: Vec<_> = held.holders.iter().map(of).collect();
+    assert_eq!(holders, [("tank".into(), 100), ("carry".into(), 200)]);
+    assert_eq!(held.boards, 300);
+    let [tank, carry] = &held.holders[..] else {
+        unreachable!()
+    };
+    // The champion that places best with it is the other one.
+    assert!(carry.average < tank.average && tank.average < tank.usual);
+    assert_eq!(tank.item_ids[0], "fishbones");
+    // The same number as in the champion's own list.
+    let its = &explore(&fishbones(100).boards(), &[unit("tank", 2)]).special[0].artifacts;
+    assert_eq!(Some(its.items[0].average), tank.average);
+    assert_eq!(its.average, tank.usual);
+}
+
+#[test]
+fn artifacts_are_asked_of_every_rank() {
+    let few = || fishbones(4).boards();
+    let terms = [unit("tank", 2)];
+    assert!(
+        explore(&few(), &terms).special[0]
+            .artifacts
+            .items
+            .is_empty()
+    );
+    // Too few there for a best: who holds it most.
+    let held = &explore(&few(), &[item("fishbones")]).held[0];
+    assert_eq!(held.holders[0].unit_id, "carry");
+    assert_eq!(held.holders[0].usual, None);
+
+    let some = few().among(fishbones(100).boards());
+    let explored = explore(&some, &terms);
+    assert_eq!(explored.boards, 44);
+    assert_eq!(explored.special[0].artifacts.items[0].boards, 100);
+    let held = &explore(&some, &[item("fishbones")]).held;
+    assert_eq!((held.len(), held[0].boards), (1, 300));
+    assert_eq!(held[0].holders[0].unit_id, "tank");
 }
 
 #[test]

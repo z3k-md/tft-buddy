@@ -1,5 +1,6 @@
 <script setup lang="ts">
-  // The champions of a search's games: who holds the items, who carries, and who else they had.
+  // The champions of a search's games: who holds the items, or does best with an artifact or a
+  // radiant, who carries, and who else they had.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import ChampionRow from './ChampionRow.vue';
@@ -7,7 +8,7 @@
   import type { PlanView } from './planView';
   import SectionHead from './SectionHead.vue';
   import type { Shown } from './shown';
-  import type { ItemHolder, WithUnit } from './statsTypes';
+  import type { HeldItem, ItemHolder, WithUnit } from './statsTypes';
   import { nextSteps } from './tally';
   import { unitTerm } from './terms';
   import type { PlanActions } from './usePlanActions';
@@ -27,16 +28,21 @@
 
   const explored = computed(() => answer.value?.explored);
   const lists = computed(() => {
-    const { held = [], carries = [], units = [] } = explored.value ?? {};
+    const { boards = 0, held = [], carries = [], units = [] } = explored.value ?? {};
     type Row = WithUnit & Partial<ItemHolder>;
-    const all: { title: string; own: string[]; rows: Row[] }[] = [
+    const holding = ({ item_id, holders }: HeldItem) => {
+      const what = holders.some((h) => h.usual !== null) ? 'Best on' : 'Held by';
+      return held.length > 1 ? `${props.index.nameOf(item_id)} ${what.toLowerCase()}` : what;
+    };
+    const all: { title: string; own: string[]; of: number; rows: Row[] }[] = [
       ...held.map((h) => ({
-        title: held.length > 1 ? `${props.index.nameOf(h.item_id)} held by` : 'Held by',
+        title: holding(h),
         own: [h.item_id],
+        of: h.boards,
         rows: h.holders,
       })),
-      { title: 'Carries', own: [], rows: carries },
-      { title: 'Goes with', own: [], rows: props.brief ? [] : units },
+      { title: 'Carries', own: [], of: boards, rows: carries },
+      { title: 'Goes with', own: [], of: boards, rows: props.brief ? [] : units },
     ];
     return all
       .map((l) => (props.brief ? { ...l, rows: l.rows.slice(0, BRIEF) } : l))
@@ -55,8 +61,8 @@
       :key="r.unit_id"
       :index="index"
       :average="r.average"
-      :than="explored!.average"
-      :share="r.boards / Math.max(1, explored!.boards)"
+      :than="r.usual ?? explored!.average"
+      :share="r.boards / Math.max(1, l.of)"
       :on-board="plan.copies.has(r.unit_id)"
       :steps="steps"
       :items="r.item_ids"

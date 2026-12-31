@@ -102,6 +102,14 @@ impl Sample {
         self.rank == Rank::Emerald && self.regions == Region::ALL
     }
 
+    /// Everyone in its regions; `None` when it is that already.
+    pub(crate) fn every_rank(&self) -> Option<Self> {
+        (self.rank != Rank::Emerald).then(|| Self {
+            regions: self.regions.clone(),
+            ..Self::default()
+        })
+    }
+
     /// Whether lobbies are picked by their average: at Emerald, that is everyone either way.
     pub(crate) fn picks_lobbies(&self) -> bool {
         self.by == RankedBy::Lobby && self.rank != Rank::Emerald

@@ -11,6 +11,7 @@ mod holders;
 mod index;
 mod levels;
 mod sets;
+mod special;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -82,12 +83,13 @@ pub struct Explored {
     pub depths: Vec<Depths>,
     /// What the components make.
     pub slams: Vec<Slam>,
-    /// Who holds the items typed, when no champion was.
+    /// Who holds the items typed, when no champion was. Artifacts and radiants first.
     pub held: Vec<HeldItem>,
     /// Who carries with the traits typed, most often first.
     pub carries: Vec<Holder>,
     /// By champion typed.
     pub builds: Vec<UnitBuilds>,
+    pub special: Vec<UnitSpecial>,
     pub comps: Vec<CompGroup>,
     pub units: Vec<WithUnit>,
     pub items: Vec<Slam>,
@@ -124,7 +126,10 @@ pub struct Slam {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct HeldItem {
     pub item_id: String,
-    /// Most often first.
+    /// The boards these are of.
+    pub boards: u32,
+    /// Most often first. For an artifact or a radiant, those it does most for, on boards of every
+    /// rank.
     pub holders: Vec<Holder>,
 }
 
@@ -132,6 +137,8 @@ pub struct HeldItem {
 pub struct Holder {
     pub unit_id: String,
     pub average: Option<f64>,
+    /// What all its finished builds average, when that is what to compare with.
+    pub usual: Option<f64>,
     pub boards: u32,
     /// Its usual build.
     pub item_ids: Vec<String>,
@@ -145,14 +152,20 @@ pub struct UnitBuilds {
     pub builds: Vec<Build>,
     /// What its builds with each item average.
     pub items: Vec<ItemOn>,
-    pub artifacts: Vec<ItemOn>,
-    pub radiants: Radiants,
 }
 
-/// The radiants on a champion, whatever items are typed: one is made of an item it holds, so boards
-/// that still have the plain one say nothing of it.
+/// The artifacts and radiants on a champion typed, on boards of every rank.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UnitSpecial {
+    pub unit_id: String,
+    pub artifacts: ItemsOn,
+    /// Whatever items are typed: one is made of an item it holds, so boards that still have the
+    /// plain one say nothing of it.
+    pub radiants: ItemsOn,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct Radiants {
+pub struct ItemsOn {
     /// All its finished builds there: what these compare with.
     pub average: Option<f64>,
     pub items: Vec<ItemOn>,
@@ -281,26 +294,31 @@ impl Boards {
             comps: self.comp_groups(&atoms, &set, &asked),
             ..Explored::default()
         };
+        let everyone = self.everyone();
+        let special = everyone.atoms(terms)?.all;
+        let top = if items.len() == 1 { 10 } else { 4 };
+        if units.is_empty() {
+            explored.held = everyone.best_on(levels, &special, top);
+        } else {
+            explored.special = everyone.special_on(levels, &special);
+        }
         if set.len() < MIN_BOARDS as usize {
             return Ok(explored);
         }
-        let typed: Vec<usize> = (0..atoms.all.len())
-            .filter(|&at| as_item(&atoms.all[at]).is_some())
-            .collect();
-        let any_items = (!typed.is_empty()).then(|| self.set(levels, &atoms.without(&typed)));
-        let builds = units.iter().filter_map(|&asked| {
-            let mut builds = self.builds_of(&set, asked, &items, BUILDS)?;
-            if let Some(set) = &any_items {
-                builds.radiants = self.radiants_on(set, asked);
-            }
-            Some(builds)
-        });
+        let builds = units.iter();
+        let builds = builds.filter_map(|&asked| self.builds_of(&set, asked, &items, BUILDS));
         explored.builds = builds.collect();
         if !units.is_empty() {
             // Their builds say who holds what.
         } else if !items.is_empty() {
-            let top = if items.len() == 1 { 10 } else { 4 };
-            explored.held = self.held_by(&set, &items, top);
+            let ranked = |item: &ItemNo| {
+                explored
+                    .held
+                    .iter()
+                    .any(|h| h.item_id == self.item_id(*item))
+            };
+            let others: Vec<ItemNo> = items.iter().copied().filter(|i| !ranked(i)).collect();
+            explored.held.extend(self.held_by(&set, &others, top));
         } else if !steps.is_empty() {
             explored.carries = self.carriers(&set, 6);
         }

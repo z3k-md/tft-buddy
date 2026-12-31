@@ -109,13 +109,10 @@ describe('useItemList', () => {
     const on = (item_id: string, average: number) => ({ item_id, average, boards: 200 });
     const its = {
       unit_id: all.unit_id,
-      average: 4,
-      builds: [],
-      items: [],
-      artifacts: [on('worse', 4.2), on('better', 3.8)],
+      artifacts: { average: 4, items: [on('worse', 4.2), on('better', 3.8)] },
       radiants: { average: 4.1, items: [on(other, 3.9), on(of, 4)] },
     };
-    const { finder, list } = setup({ ...slams, builds: [its] });
+    const { finder, list } = setup({ ...slams, special: [its] });
     finder.toggle(unit);
     await settled();
     const listed = () => list.items.value.map((i) => [i.id, i.delta]);
@@ -139,13 +136,10 @@ describe('useItemList', () => {
   test('a kind there is none of falls back to the craftable items, and a new search starts there', async () => {
     const its = {
       unit_id: all.unit_id,
-      average: 4,
-      builds: [],
-      items: [],
-      artifacts: [{ item_id: 'some', average: 3.9, boards: 200 }],
+      artifacts: { average: 4, items: [{ item_id: 'some', average: 3.9, boards: 200 }] },
       radiants: { average: 4, items: [] },
     };
-    const { finder, list } = setup({ ...slams, builds: [its] });
+    const { finder, list } = setup({ ...slams, special: [its] });
     expect(list.kinds.value).toEqual([]);
     finder.toggle(unit);
     await settled();

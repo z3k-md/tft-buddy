@@ -311,6 +311,7 @@ const slam = object({
 const itemHolder = object({
   unit_id: str,
   average: nullable(num),
+  usual: nullable(num),
   boards: uint,
   item_ids: array(str),
 });
@@ -332,6 +333,7 @@ const levelGrid = object({
   stars: array(object({ star: uint, cells: levelCells })),
 });
 const itemOn = object({ item_id: str, average: num, boards: uint });
+const itemsOn = object({ average: nullable(num), items: array(itemOn) });
 export const explored = object({
   boards: uint,
   average: nullable(num),
@@ -339,7 +341,7 @@ export const explored = object({
   without: array(nullable(num)),
   depths: array(traitDepths),
   slams: array(slam),
-  held: array(object({ item_id: str, holders: array(itemHolder) })),
+  held: array(object({ item_id: str, boards: uint, holders: array(itemHolder) })),
   carries: array(itemHolder),
   builds: array(
     object({
@@ -347,10 +349,9 @@ export const explored = object({
       average: nullable(num),
       builds: array(object({ item_ids: array(str), average: num, boards: uint })),
       items: array(itemOn),
-      artifacts: array(itemOn),
-      radiants: object({ average: nullable(num), items: array(itemOn) }),
     })
   ),
+  special: array(object({ unit_id: str, artifacts: itemsOn, radiants: itemsOn })),
   comps: array(object({ without: array(uint), average: nullable(num), rows: array(compRow) })),
   units: array(object({ unit_id: str, average: nullable(num), boards: uint })),
   items: array(slam),

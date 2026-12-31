@@ -10,7 +10,7 @@ use super::sets::{Set, Sum};
 use super::{HeldItem, Holder, rounded};
 
 /// Boards read to see what somebody usually holds, and who usually holds something.
-const BUILDS_FROM: usize = 8000;
+pub(super) const BUILDS_FROM: usize = 8000;
 const HOLDERS_FROM: usize = 6000;
 /// Fewest boards somebody holds something on, and carries on, to be listed.
 const MIN_BOARDS: f64 = 8.0;
@@ -157,6 +157,7 @@ impl Boards {
             let builds = self.usual_builds(&few, &asks);
             HeldItem {
                 item_id: self.item_id(*item).to_owned(),
+                boards: set.len() as u32,
                 holders: self.as_holders(set, sums, &holders, builds),
             }
         });
@@ -212,6 +213,7 @@ impl Boards {
             Holder {
                 unit_id: self.unit_id(unit).to_owned(),
                 average: rounded(self.some_of(set, on)),
+                usual: None,
                 boards: on.n,
                 item_ids: self.item_ids(&builds.next().flatten().unwrap_or_default()),
             }

@@ -26,8 +26,8 @@ impl BoardStore {
         Self { dir, rules }
     }
 
-    /// The boards of `sample` in the listed files, from disk alone; `None` when a file is missing or
-    /// can't be read.
+    /// The boards of `sample` in the listed files, with every rank's beside them, from disk alone;
+    /// `None` when a file is missing or can't be read.
     pub fn load(&self, files: &ExplorerFiles, sample: &Sample) -> Option<Boards> {
         self.read(files, sample, |_, path| Ok(std::fs::read(path)?))
             .inspect_err(|e| log::info!("ranked boards: not all on disk ({e})"))
@@ -66,6 +66,7 @@ impl BoardStore {
             ));
         }
         let mut columns = Columns::default();
+        let mut everyone = None;
         for name in files.listed(sample) {
             // The name comes from the server and becomes a path here.
             if !is_file_name(name) {
@@ -78,7 +79,10 @@ impl BoardStore {
             let read = if *name == files.comps {
                 columns.set_comps(&bytes)
             } else if files.samples.as_ref() == Some(name) {
-                columns.keep(&bytes, sample)
+                everyone = sample.every_rank().map(|all| (columns.clone(), all));
+                let all = everyone.as_mut().map(|(c, all)| c.keep(&bytes, all));
+                all.unwrap_or(Ok(()))
+                    .and_then(|()| columns.keep(&bytes, sample))
             } else {
                 columns.push_file(&bytes)
             };
@@ -93,7 +97,11 @@ impl BoardStore {
                 log::warn!("ranked boards {}: couldn't write: {e}", path.display());
             }
         }
-        Ok(Boards::new(columns, self.rules.clone()))
+        let boards = Boards::new(columns, self.rules.clone());
+        Ok(match everyone {
+            Some((columns, _)) => boards.among(Boards::new(columns, self.rules.clone())),
+            None => boards,
+        })
     }
 
     fn keep_only(&self, files: &ExplorerFiles) {

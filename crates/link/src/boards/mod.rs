@@ -44,6 +44,8 @@ pub struct Boards {
     cells: Vec<Cell>,
     has_emblem: Vec<bool>,
     explorer: Index,
+    /// Those of every rank, when these are only some: for what few games have.
+    everyone: Option<Box<Self>>,
 }
 
 /// One champion on a board.
@@ -76,6 +78,7 @@ impl Boards {
             cells: Vec::with_capacity(columns.len()),
             has_emblem: Vec::with_capacity(columns.len()),
             explorer: Index::default(),
+            everyone: None,
             columns,
             rules,
         };
@@ -94,6 +97,16 @@ impl Boards {
         }
         boards.explorer = Index::of(&boards);
         boards
+    }
+
+    /// These boards as some of `everyone`'s.
+    fn among(self, everyone: Self) -> Self {
+        let everyone = Some(Box::new(everyone));
+        Self { everyone, ..self }
+    }
+
+    fn everyone(&self) -> &Self {
+        self.everyone.as_deref().unwrap_or(self)
     }
 
     pub fn len(&self) -> usize {

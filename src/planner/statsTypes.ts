@@ -63,12 +63,13 @@ export interface Explored {
   depths: TraitDepths[];
   /** What the components make. */
   slams: Slam[];
-  /** Who holds the items typed, when no champion was. */
-  held: { item_id: string; holders: ItemHolder[] }[];
+  /** Who holds the items typed, when no champion was. Artifacts and radiants first. */
+  held: HeldItem[];
   /** Who carries with the traits typed, most often first. */
   carries: ItemHolder[];
   /** By champion typed. */
   builds: UnitBuilds[];
+  special: UnitSpecial[];
   comps: CompGroup[];
   units: WithUnit[];
   items: Slam[];
@@ -130,9 +131,19 @@ export interface Slam {
   boards: number;
   holder: string | null;
 }
+export interface HeldItem {
+  item_id: string;
+  /** The boards these are of. */
+  boards: number;
+  /** Most often first. For an artifact or a radiant, those it does most for, on boards of every
+   * rank. */
+  holders: ItemHolder[];
+}
 export interface ItemHolder {
   unit_id: string;
   average: number | null;
+  /** What all its finished builds average, when that is what to compare with. */
+  usual: number | null;
   boards: number;
   /** Its usual build. */
   item_ids: string[];
@@ -145,9 +156,18 @@ export interface UnitBuilds {
   builds: { item_ids: string[]; average: number; boards: number }[];
   /** What its builds with each item average. */
   items: ItemOn[];
-  artifacts: ItemOn[];
-  /** Whatever items are typed, with what all its builds there average. */
-  radiants: { average: number | null; items: ItemOn[] };
+}
+/** The artifacts and radiants on a champion typed, on boards of every rank. */
+export interface UnitSpecial {
+  unit_id: string;
+  artifacts: ItemsOn;
+  /** Whatever items are typed. */
+  radiants: ItemsOn;
+}
+export interface ItemsOn {
+  /** All its finished builds there: what these compare with. */
+  average: number | null;
+  items: ItemOn[];
 }
 export interface ItemOn {
   item_id: string;
