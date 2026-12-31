@@ -71,6 +71,7 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - For components, **Items** has what they make. Emblems are added to the board there too.
 - **Traits** has your board's traits and Collab, and for a trait searched, how each of its counts placed.
 - Rows rank by how much better they placed, less for few games.
+- Point at any item for its tooltip: the game's stats and text, its recipe, and the champions who hold it most, each with how it changes their placement. Artifacts and radiants have the champions they do most for, as in Explorer.
 
 ## Board
 

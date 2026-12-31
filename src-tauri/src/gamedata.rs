@@ -1,4 +1,4 @@
-//! The game's tooltip text for the planner (trait effects, roles, unlocks), kept current with
+//! The game's tooltip text for the planner (trait and item effects, roles, unlocks), kept current with
 //! the live patch.
 //!
 //! At start it is the cached copy when there is one for the catalog's set, else the bundled
@@ -31,7 +31,7 @@ const MAX_BYTES: u64 = 32 * 1024 * 1024;
 
 /// The trimmed form's version. A cache in an older one is ignored, and its ETag with it, so the
 /// next download fills the fields it lacks instead of being answered 304.
-const CACHE_FORMAT: u32 = 2;
+const CACHE_FORMAT: u32 = 3;
 
 /// What the cache file holds.
 #[derive(Serialize, Deserialize)]
@@ -158,7 +158,11 @@ impl GameDataStore {
 
 /// The same text, whenever it was downloaded.
 fn same_text(a: &GameData, b: &GameData) -> bool {
-    a.release == b.release && a.roles == b.roles && a.traits == b.traits && a.units == b.units
+    a.release == b.release
+        && a.roles == b.roles
+        && a.traits == b.traits
+        && a.units == b.units
+        && a.items == b.items
 }
 
 #[tauri::command]
@@ -180,6 +184,7 @@ mod tests {
             roles: Default::default(),
             traits: vec![],
             units: vec![],
+            items: vec![],
         }
     }
 

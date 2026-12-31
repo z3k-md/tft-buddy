@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // One champion or item in a stats view: its art in a frame, in its cost's colour for a champion.
-  // A champion opens its tooltip; an item says its name.
+  // Either opens its tooltip.
   import { computed } from 'vue';
   import Art from './Art.vue';
   import { costVar, type CatalogIndex } from './catalog';
@@ -12,6 +12,8 @@
     id: string;
     /** A comp's carry: ringed in gold. */
     carry?: boolean;
+    /** An item's: the games counted by the number beside it. */
+    games?: number;
   }>();
   const icons = useIcons();
   const unit = computed(() => props.index.unit(props.id));
@@ -25,18 +27,22 @@
       : icons.item(props.id, icon);
   });
   function enter(e: PointerEvent) {
-    if (unit.value) tips.enter({ kind: 'unit', id: props.id }, e.currentTarget as Element);
+    const { id, games } = props;
+    const on = e.currentTarget as Element;
+    if (unit.value) tips.enter({ kind: 'unit', id }, on);
+    else if (item.value) tips.enter({ kind: 'item', id, games }, on);
   }
 </script>
 
 <template>
+  <!-- The empty title keeps one of whatever it's in from opening over the tooltip. -->
   <span
     class="face"
     :class="{ carry }"
     :style="unit && { '--rim': costVar(unit.cost) }"
-    :title="unit ? undefined : name"
+    title=""
     @pointerenter="enter"
-    @pointerleave="unit && tips.leave()"
+    @pointerleave="tips.leave()"
     ><Art :src="src" :label="name"
   /></span>
 </template>

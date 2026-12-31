@@ -20,8 +20,8 @@ use std::time::Duration;
 use buddy_link::stats::{StatsComp, StatsEmblem};
 use buddy_link::{
     BoardStore, Boards, Breakdown, Builds, Cache, Cached, CatalogRules, Champion, Client, Emblem,
-    EmblemSplit, Explored, ExplorerFiles, Filter, Finish, Fit, Late, Levels, LinkError, Rank,
-    RankedBy, Recipe, Sample, SampleAverage, StatsPack, Table, Term, Trait,
+    EmblemSplit, Explored, ExplorerFiles, Filter, Finish, Fit, Holders, Late, Levels, LinkError,
+    Rank, RankedBy, Recipe, Sample, SampleAverage, StatsPack, Table, Term, Trait, holders,
 };
 use buddy_planner::Catalog;
 use buddy_planner::catalog::{CatalogItem, CatalogTrait, CatalogUnit, ItemKind, Role};
@@ -85,6 +85,9 @@ pub struct OverviewPack {
     pub items: Vec<String>,
     /// The three items each champion does best with, by unit id: the tooltips'.
     pub preferred: BTreeMap<String, Vec<String>>,
+    /// Who holds each item most, by item id: the tooltips' too. Artifacts and radiants, with whom
+    /// they do most for, are in it once the ranked boards are here.
+    pub held_by: Holders,
     pub emblems: Vec<StatsEmblem>,
     /// Which ranked boards a search and an opened comp have to work with, as a name that changes
     /// when they do; `None` until they are here.
@@ -98,9 +101,21 @@ struct Loaded {
     files: ExplorerFiles,
     sample: Sample,
     boards: Boards,
+    /// [`Boards::special_holders`] of them.
+    holders: Holders,
 }
 
 impl Loaded {
+    fn new(files: ExplorerFiles, sample: Sample, boards: Boards) -> Self {
+        let _span = buddy_perf::span("stats.special_holders");
+        Self {
+            holders: boards.special_holders(),
+            files,
+            sample,
+            boards,
+        }
+    }
+
     /// A name that changes when the boards do.
     fn name(&self) -> String {
         if self.sample.is_whole() {
@@ -125,6 +140,8 @@ struct Inner {
     current: Option<Arc<Cached<StatsPack>>>,
     /// [`Builds::preferred`] of `current`.
     preferred: BTreeMap<String, Vec<String>>,
+    /// [`holders`] of `current`.
+    held_by: Holders,
     /// The boards for `current`, or for the pack before it while the new ones download.
     boards: Option<Arc<Loaded>>,
     /// Why the last ones couldn't be fetched, until some are.
@@ -138,6 +155,7 @@ impl Inner {
             .as_ref()
             .map(|c| Builds::preferred(&c.pack))
             .unwrap_or_default();
+        self.held_by = pack.as_ref().map(|c| holders(&c.pack)).unwrap_or_default();
         self.current = pack;
     }
 
@@ -193,6 +211,7 @@ impl Stats {
                 last: None,
                 current: None,
                 preferred: BTreeMap::new(),
+                held_by: Holders::new(),
                 boards: None,
                 boards_error: None,
             }),
@@ -293,16 +312,13 @@ impl Stats {
         };
         match get(&client, &files, &sample) {
             Ok(Some(boards)) => {
+                let loaded = Arc::new(Loaded::new(files, sample, boards));
                 let mut inner = lock(&self.inner);
                 if inner.generation != generation {
                     return;
                 }
-                log::info!("ranked boards: {} loaded", boards.len());
-                inner.boards = Some(Arc::new(Loaded {
-                    files,
-                    sample,
-                    boards,
-                }));
+                log::info!("ranked boards: {} loaded", loaded.boards.len());
+                inner.boards = Some(loaded);
                 inner.boards_error = None;
             }
             Ok(None) => return,
@@ -386,6 +402,10 @@ impl Stats {
 
     pub fn overview(&self) -> StatsOverview {
         let inner = lock(&self.inner);
+        let mut held_by = inner.held_by.clone();
+        if let Some(loaded) = &inner.boards {
+            held_by.extend(loaded.holders.clone());
+        }
         StatsOverview {
             status: inner.status.clone(),
             fetched_ms: inner.current.as_ref().map(|c| c.fetched_ms),
@@ -403,6 +423,7 @@ impl Stats {
                     comps: p.comps.clone(),
                     items: p.items.clone(),
                     preferred: inner.preferred.clone(),
+                    held_by,
                     emblems: p.emblems.clone(),
                     explorer_boards: inner.boards.as_ref().map(|b| b.name()),
                     explorer_status: inner.boards_status(),
@@ -616,7 +637,7 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     use super::*;
-    use buddy_link::{LateBoards, StatsCollab};
+    use buddy_link::{HeldBy, LateBoards, StatsCollab};
 
     const SET: u32 = 19;
 
@@ -811,6 +832,21 @@ mod tests {
                     ["DA_InfinityEdge", "DA_InfinityEdge", "DA_LastWhisper"]
                         .map(String::from)
                         .to_vec(),
+                )]),
+                held_by: Holders::from([(
+                    "DA_InfinityEdge".into(),
+                    vec![
+                        HeldBy {
+                            unit_id: "DA_Jhin19".into(),
+                            count: 5569,
+                            delta: -0.03,
+                        },
+                        HeldBy {
+                            unit_id: "DA_Draven19".into(),
+                            count: 1200,
+                            delta: 0.12,
+                        },
+                    ],
                 )]),
                 emblems: vec![],
                 explorer_boards: Some("comps-1.bin".into()),

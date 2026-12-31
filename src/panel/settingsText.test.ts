@@ -18,6 +18,7 @@ const pack: OverviewPack = {
   comps: [],
   items: [],
   preferred: {},
+  held_by: {},
   emblems: [],
   explorer_boards: null,
   explorer_status: { kind: 'loading' },

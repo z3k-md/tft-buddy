@@ -60,10 +60,9 @@
           :key="e.item_id"
           class="pick"
           :aria-pressed="e.on"
-          :title="about(e.item_id, e.games)"
           @click="adjustEmblem(e.trait, !e.on)"
         >
-          <Face :id="e.item_id" :index="index" />
+          <Face :id="e.item_id" :index="index" :games="e.games" />
           <span class="name">{{ index.shortNameOf(e.item_id) }}</span>
           <Face v-if="e.holder" :id="e.holder" :index="index" class="holder" />
           <b :class="tone(e.delta)">{{ fmtDelta(e.delta) }}</b>

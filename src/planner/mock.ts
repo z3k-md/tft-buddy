@@ -26,6 +26,7 @@ import type {
   Explored,
   Filter,
   Finishes,
+  HeldBy,
   LevelGrid,
   Levels,
   StatsOverview,
@@ -76,6 +77,17 @@ export interface MockOptions {
   done?: string[];
 }
 
+/** Who holds what, of the few champions with builds in the fixture and of its emblems. */
+function heldBy(): Record<string, HeldBy[]> {
+  const all: Record<string, HeldBy[]> = {};
+  for (const { unit_id, holding, items } of statsBuilds as Builds[])
+    for (const { item_ids, count, delta } of holding.length ? [] : items)
+      (all[item_ids[0]] ??= []).push({ unit_id, count, delta });
+  for (const { item_id, holders } of statsPack.emblems) all[item_id] = clone(holders);
+  for (const on of Object.values(all)) on.sort((a, b) => b.count - a.count).splice(5);
+  return all;
+}
+
 /** The fixture pack as `stats_overview` sends it. */
 function statsOverview(): StatsOverview {
   const p = statsPack;
@@ -99,6 +111,7 @@ function statsOverview(): StatsOverview {
           return !b.holding.length && three ? [[b.unit_id, three.item_ids]] : [];
         })
       ),
+      held_by: heldBy(),
       emblems: clone(p.emblems),
       explorer_boards: 'mock',
       explorer_status: { kind: 'ready' },

@@ -13,6 +13,7 @@ use super::holders::{BUILDS_FROM, thin};
 use super::levels::Levels;
 use super::sets::{Atom, Set, Starred};
 use super::{HeldItem, Holder, ItemOn, ItemsOn, UnitSpecial, as_item, as_unit};
+use crate::held_by::{HeldBy, Holders, MOST};
 
 /// Fewest builds with one to list it. On fewer, how they rank in one region's games says little
 /// about another's.
@@ -136,6 +137,32 @@ impl Boards {
                 ..holder
             });
         holders.collect()
+    }
+
+    /// The champions each artifact and radiant does most for, on boards of every rank: the first of
+    /// what a search for it alone finds, from one look at each champion.
+    pub fn special_holders(&self) -> Holders {
+        let everyone = self.everyone();
+        let mut all = Holders::new();
+        for unit in (0u8..).map(UnitNo).take(everyone.columns.units.len()) {
+            let asked = everyone.usual(unit);
+            let its = everyone.special_of(Levels::default(), &[Atom::Unit(asked)], asked);
+            let Some(usual) = its.artifacts.average else {
+                continue;
+            };
+            for on in its.artifacts.items.iter().chain(&its.radiants.items) {
+                all.entry(on.item_id.clone()).or_default().push(HeldBy {
+                    unit_id: everyone.unit_id(unit).to_owned(),
+                    count: on.boards,
+                    delta: on.average - usual,
+                });
+            }
+        }
+        for on in all.values_mut() {
+            on.sort_by(|a, b| a.delta.total_cmp(&b.delta));
+            on.truncate(MOST);
+        }
+        all
     }
 
     /// The champion as it's mostly played.

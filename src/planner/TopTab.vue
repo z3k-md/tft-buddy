@@ -231,19 +231,15 @@
     </template>
     <template v-if="emblems.length">
       <SectionHead title="Emblems" />
-      <div class="cells" @pointerleave="emit('light', null)">
+      <div class="cells emblems" @pointerleave="emit('light', null)">
         <button
           v-for="e in emblems"
           :key="e.id"
           :class="{ thin: e.games < THIN }"
-          :title="`${index.nameOf(e.id)} · ${fmtCount(e.games)} games`"
           :aria-label="`Add one ${index.nameOf(e.id)}`"
           @pointerenter="
             emit('light', e.trait);
-            tips.enter(
-              { kind: 'trait', id: e.trait, emblem: e.id },
-              $event.currentTarget as Element
-            );
+            tips.enter({ kind: 'item', id: e.id, games: e.games }, $event.currentTarget as Element);
           "
           @pointerleave="tips.leave()"
           @click="
@@ -314,6 +310,10 @@
     padding: 0;
     background: var(--raised);
     border-color: var(--line);
+  }
+  /* The whole cell opens the emblem's tooltip. */
+  .emblems .face {
+    pointer-events: none;
   }
   .changes .face {
     width: 24px;

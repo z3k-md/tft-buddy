@@ -109,6 +109,7 @@ test('the lobby and the age read as a player says them', () => {
       emblems: [],
       items: [],
       preferred: {},
+      held_by: {},
       explorer_boards: null,
       explorer_status: { kind: 'loading' },
       rank: null,

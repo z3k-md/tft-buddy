@@ -12,6 +12,7 @@
   import type { PlanView } from './planView';
   import { SMEECH, TRAITS_NEEDED } from './routes';
   import type { Breakdown } from './statsTypes';
+  import { tips } from './tips';
   import type { FinishList } from './useFinishes';
   import type { RouteList } from './useRoutes';
   import { useIcons } from '../art';
@@ -53,7 +54,17 @@
         class="held-chip"
         :title="`Counting your ${e.item.name}`"
       >
-        <img v-if="e.src" :src="e.src" alt="" draggable="false" />
+        <img
+          v-if="e.src"
+          :src="e.src"
+          alt=""
+          title=""
+          draggable="false"
+          @pointerenter="
+            tips.enter({ kind: 'item', id: e.item.id }, $event.currentTarget as Element)
+          "
+          @pointerleave="tips.leave()"
+        />
         <span v-if="chips.length <= NAMED || !e.src" class="held-name">{{ e.trait.name }}</span>
         <EmblemCounter
           class="held-count"

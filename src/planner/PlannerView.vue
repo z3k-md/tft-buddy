@@ -73,7 +73,8 @@
   // The tooltips' items: a tooltip comes up whole.
   watch([index, pack], ([idx, p]) => {
     if (!idx || !p) return;
-    const ids = new Set(Object.values(p.preferred).flat());
+    const parts = idx.catalog.items.filter((i) => i.kind === 'component').map((i) => i.id);
+    const ids = new Set([...parts, ...Object.values(p.preferred).flat()]);
     preloadImages([...ids].map((id) => icons.item(id, idx.item(id)?.icon ?? null)));
   });
 
@@ -393,6 +394,7 @@
       :tallies="plan?.tallies ?? []"
       :in-plan="plan?.copies ?? new Map()"
       :preferred="pack?.preferred ?? {}"
+      :held-by="pack?.held_by ?? {}"
       @add="actions.addUnit"
       @remove="actions.removeCopy"
     />

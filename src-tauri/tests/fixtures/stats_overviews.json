@@ -16,6 +16,12 @@
       "comps": [],
       "items": ["DA_InfinityEdge"],
       "preferred": { "DA_Jhin19": ["DA_InfinityEdge", "DA_InfinityEdge", "DA_LastWhisper"] },
+      "held_by": {
+        "DA_InfinityEdge": [
+          { "unit_id": "DA_Jhin19", "count": 5569, "delta": -0.03 },
+          { "unit_id": "DA_Draven19", "count": 1200, "delta": 0.12 }
+        ]
+      },
       "emblems": [],
       "explorer_boards": "comps-1.bin",
       "explorer_status": { "kind": "ready" }

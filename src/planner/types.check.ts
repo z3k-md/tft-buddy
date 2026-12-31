@@ -286,6 +286,7 @@ const overviewPack = object({
   comps: array(statsComp),
   items: array(str),
   preferred: record(array(str)),
+  held_by: record(array(object({ unit_id: str, count: uint, delta: num }))),
   emblems: array(statsEmblem),
   explorer_boards: nullable(str),
   explorer_status: statsStatus,

@@ -2,22 +2,25 @@
   // The open hover tooltip (tips.ts), drawn beside its anchor inside the planner.
   //
   // A trait's: the game's description and tiers, the reached ones lit, then every champion with
-  // the trait, those in the plan in colour. Opened from an emblem, it starts with its recipe. Unlike
-  // the game's, the champions are buttons: a click adds one to the plan, a right-click takes one
-  // off, and hovering one shows a small card with its name and every trait it has. A champion's:
-  // name, role, traits, for a champion the game unlocks the level and condition, and on the board
-  // and in the roster the three finished items it does best with.
-  // Without the game text (none bundled for the set) both still show names, traits and tiers.
+  // the trait, those in the plan in colour. Unlike the game's, the champions are buttons: a click
+  // adds one to the plan, a right-click takes one off, and hovering one shows a small card with its
+  // name and every trait it has. A champion's is UnitTip.vue, on the board and in the roster with
+  // the three finished items it does best with; an item's ItemTip.vue, an emblem's with its trait's
+  // under it. Pointing at a champion or an item in one of those opens its own beside it.
+  // Without the game text (none bundled for the set) they still show names, traits and tiers.
   // A control's is a line under it, saying what it does.
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import Art from './Art.vue';
   import type { CatalogIndex } from './catalog';
   import { costVar } from './catalog';
   import type { GameText } from './gamedata';
+  import ItemTip from './ItemTip.vue';
+  import type { HeldBy } from './statsTypes';
   import type { TraitTally } from './tally';
   import TipText from './TipText.vue';
   import type { CatalogUnit } from './types';
-  import { placeLabel, placeTip, tips } from './tips';
+  import { placeLabel, placeTip, tips, type TipTarget } from './tips';
+  import UnitTip from './UnitTip.vue';
   import { useIcons } from '../art';
   import { clientRect, cssZoom } from './zoom';
 
@@ -29,6 +32,8 @@
     inPlan: ReadonlyMap<string, number>;
     /** The items each champion does best with, by unit id. */
     preferred: Readonly<Record<string, readonly string[]>>;
+    /** Who holds each item most, by item id. */
+    heldBy: Readonly<Record<string, readonly HeldBy[]>>;
   }>();
   const emit = defineEmits<{
     add: [unitId: string];
@@ -39,18 +44,14 @@
   const open = tips.open;
 
   const traitTip = computed(() => {
-    const o = open.value;
-    if (o?.target.kind !== 'trait') return null;
-    const trait = props.index.trait(o.target.id);
+    const target = open.value?.target;
+    const id = target?.kind === 'trait' ? target.id : itemTip.value?.item.grants_trait;
+    const trait = id && props.index.trait(id);
     if (!trait) return null;
     const count = props.tallies.find((t) => t.trait.id === trait.id)?.count ?? 0;
     const text = props.text?.trait(trait.id) ?? null;
-    const emblem = o.target.emblem ? props.index.item(o.target.emblem) : undefined;
     return {
       trait,
-      emblem,
-      /** What the emblem is made of; empty for one that can't be crafted. */
-      recipe: (emblem?.components ?? []).map(itemOf),
       icon: icons.trait(trait.id, trait.icon),
       count,
       text,
@@ -65,11 +66,6 @@
       })),
     };
   });
-
-  function itemOf(id: string) {
-    const item = props.index.item(id);
-    return { name: item?.name ?? id, src: icons.item(id, item?.icon ?? null) };
-  }
 
   /** A champion's traits, each with its icon. */
   function traitsOf(unit: CatalogUnit) {
@@ -102,21 +98,28 @@
   }
   watch(open, leaveFace);
 
-  const unitTip = computed(() => {
-    const o = open.value;
-    if (o?.target.kind !== 'unit') return null;
-    const unit = props.index.unit(o.target.id);
+  /** What a champion's or an item's tooltip shows. */
+  function unitOf(target: TipTarget | undefined) {
+    const unit = target?.kind === 'unit' && props.index.unit(target.id);
     if (!unit) return null;
-    const text = props.text?.unit(unit.id) ?? null;
-    return {
-      unit,
-      role: text?.role ?? null,
-      unlock: text?.unlock ?? null,
-      traits: traitsOf(unit),
-      /** Empty without stats. */
-      items: o.target.build ? (props.preferred[unit.id] ?? []).map(itemOf) : [],
-    };
-  });
+    return { unit, items: target.build ? (props.preferred[unit.id] ?? []) : [] };
+  }
+  function itemOf(target: TipTarget | undefined) {
+    const item = target?.kind === 'item' && props.index.item(target.id);
+    if (!item) return null;
+    return { item, games: target.games, heldBy: props.heldBy[item.id] ?? [] };
+  }
+  const unitTip = computed(() => unitOf(open.value?.target));
+  const itemTip = computed(() => itemOf(open.value?.target));
+
+  // The one beside it, of what's pointed at in it.
+  const peeked = shallowRef<{ target: TipTarget; on: Element } | null>(null);
+  const peekUnit = computed(() => unitOf(peeked.value?.target));
+  const peekItem = computed(() => itemOf(peeked.value?.target));
+  function peek(target: TipTarget | null, on: Element) {
+    peeked.value = target && { target, on };
+  }
+  watch(open, () => (peeked.value = null));
 
   const label = computed(() => {
     const target = open.value?.target;
@@ -126,6 +129,19 @@
   // Rects are client pixels; the planner may be zoomed (the panel zooms to the game's size).
   const box = ref<HTMLElement | null>(null);
   const pos = ref<{ left: number; top: number } | null>(null);
+  const peekBox = ref<HTMLElement | null>(null);
+  const peekPos = ref<{ left: number; top: number } | null>(null);
+  /** A client rect in the planner's own pixels, for a tooltip in it. */
+  function within(root: HTMLElement, rect: DOMRect) {
+    const zoom = cssZoom(root);
+    const r = clientRect(root);
+    return {
+      left: (rect.left - r.left) / zoom,
+      right: (rect.right - r.left) / zoom,
+      top: (rect.top - r.top) / zoom,
+      bottom: (rect.bottom - r.top) / zoom,
+    };
+  }
   async function place() {
     pos.value = null;
     await nextTick();
@@ -133,14 +149,7 @@
     const el = box.value;
     const root = el?.offsetParent as HTMLElement | null;
     if (!o || !el || !root) return;
-    const zoom = cssZoom(el);
-    const r = clientRect(root);
-    const anchor = {
-      left: (o.rect.left - r.left) / zoom,
-      right: (o.rect.right - r.left) / zoom,
-      top: (o.rect.top - r.top) / zoom,
-      bottom: (o.rect.bottom - r.top) / zoom,
-    };
+    const anchor = within(root, o.rect);
     const room = { w: root.clientWidth, h: root.clientHeight };
     pos.value =
       o.target.kind === 'label'
@@ -148,6 +157,20 @@
         : placeTip(anchor, { w: el.offsetWidth, h: el.offsetHeight }, room);
   }
   watch(open, place);
+  watch(peeked, async (p) => {
+    peekPos.value = null;
+    await nextTick();
+    const el = peekBox.value;
+    const root = el?.offsetParent as HTMLElement | null;
+    if (!p || peeked.value !== p || !el || !root || !box.value) return;
+    const { left, right } = within(root, clientRect(box.value));
+    const { top } = within(root, clientRect(p.on));
+    peekPos.value = placeTip(
+      { left, right, top },
+      { w: el.offsetWidth, h: el.offsetHeight },
+      { w: root.clientWidth, h: root.clientHeight }
+    );
+  });
   // The plan changing under an open trait tooltip (a champion added) can change its height.
   watch(
     () => props.inPlan,
@@ -176,31 +199,23 @@
 
 <template>
   <div
-    v-if="traitTip || unitTip || label"
+    v-if="traitTip || unitTip || itemTip || label"
     ref="box"
     class="tip"
-    :class="{ wide: !!traitTip, says: !!label }"
+    :class="{ wide: !!traitTip, item: !!itemTip, says: !!label }"
     role="tooltip"
     :style="pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { visibility: 'hidden' }"
     @pointerenter="tips.hold()"
     @pointerleave="tips.leave()"
   >
+    <ItemTip v-if="itemTip" v-bind="itemTip" :index="index" :text="text" @peek="peek" />
+    <div v-if="itemTip && traitTip" class="rule" />
+    <UnitTip v-if="unitTip" v-bind="unitTip" :index="index" :text="text" @peek="peek" />
     <template v-if="traitTip">
       <div class="head">
         <img v-if="traitTip.icon" class="ticon" :src="traitTip.icon" alt="" draggable="false" />
-        <span class="name">{{ traitTip.emblem?.name ?? traitTip.trait.name }}</span>
+        <span class="name">{{ traitTip.trait.name }}</span>
       </div>
-      <template v-if="traitTip.emblem">
-        <div v-if="traitTip.recipe.length" class="recipe">
-          <template v-for="(c, i) in traitTip.recipe" :key="i">
-            <span v-if="i" class="label">+</span>
-            <span class="item"><Art :src="c.src" :label="c.name" /></span>
-            <span>{{ c.name }}</span>
-          </template>
-        </div>
-        <div v-else class="label">Can’t be crafted</div>
-        <div class="rule" />
-      </template>
       <p v-if="traitTip.text?.desc.length" class="desc"><TipText :spans="traitTip.text.desc" /></p>
       <p
         v-for="(e, i) in traitTip.tiers"
@@ -264,54 +279,19 @@
       </div>
       <div class="hint">Click to add · right-click to remove</div>
     </template>
-
-    <template v-else-if="unitTip">
-      <div class="head between">
-        <span class="name">
-          {{ unitTip.unit.name }}
-          <svg
-            v-if="unitTip.unlock"
-            class="ulock"
-            viewBox="0 0 12 12"
-            width="12"
-            height="12"
-            aria-label="unlockable"
-          >
-            <path
-              d="M3.5 5V3.6a2.5 2.5 0 0 1 5 0V5M2.5 5h7v5.5h-7z"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.2"
-            />
-          </svg>
-        </span>
-        <span v-if="unitTip.role" class="role">{{ unitTip.role }}</span>
-      </div>
-      <div class="traits">
-        <span v-for="t in unitTip.traits" :key="t.id" class="trait">
-          <img v-if="t.icon" :src="t.icon" alt="" draggable="false" />{{ t.name }}
-        </span>
-      </div>
-      <template v-if="unitTip.unlock">
-        <div class="rule" />
-        <div class="between">
-          <span class="label">Unlock</span>
-          <span v-if="unitTip.unlock.level" class="level">Req. Lv {{ unitTip.unlock.level }}</span>
-        </div>
-        <p v-if="unitTip.unlock.text" class="desc">{{ unitTip.unlock.text }}</p>
-      </template>
-      <template v-if="unitTip.items.length">
-        <div class="rule" />
-        <span class="label">Preferred items</span>
-        <div class="items">
-          <span v-for="(i, k) in unitTip.items" :key="k" class="item" :title="i.name">
-            <Art :src="i.src" :label="i.name" />
-          </span>
-        </div>
-      </template>
-    </template>
-
-    <template v-else>{{ label }}</template>
+    <template v-if="label">{{ label }}</template>
+  </div>
+  <div
+    v-if="peekUnit || peekItem"
+    ref="peekBox"
+    class="tip peek"
+    :class="{ item: !!peekItem }"
+    :style="
+      peekPos ? { left: `${peekPos.left}px`, top: `${peekPos.top}px` } : { visibility: 'hidden' }
+    "
+  >
+    <UnitTip v-if="peekUnit" v-bind="peekUnit" :index="index" :text="text" />
+    <ItemTip v-if="peekItem" v-bind="peekItem" :index="index" :text="text" />
   </div>
 </template>
 
@@ -319,7 +299,9 @@
   .tip {
     position: absolute;
     z-index: 60;
-    width: 236px;
+    /* As wide as this, or as its longest line that can't wrap. */
+    width: min-content;
+    min-width: 236px;
     padding: 10px 12px 11px;
     border: 1px solid rgba(201, 170, 113, 0.5);
     border-radius: 2px;
@@ -331,62 +313,31 @@
     pointer-events: auto;
   }
 
+  .tip.item {
+    min-width: 270px;
+  }
+
   .tip.wide {
-    width: 310px;
+    min-width: 310px;
+  }
+
+  .tip.peek {
+    pointer-events: none;
   }
 
   /* The pointer goes through it to what it covers. */
   .tip.says {
     width: max-content;
+    min-width: 0;
     padding: 5px 10px 6px;
     font-weight: 600;
     white-space: nowrap;
     pointer-events: none;
   }
 
-  .head {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin-bottom: 6px;
-  }
-
-  .between {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .name {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: var(--fs-body);
-    font-weight: 700;
-  }
-
   .ticon {
     width: 18px;
     height: 18px;
-  }
-
-  .ulock {
-    color: var(--muted);
-  }
-
-  .role {
-    color: #c9b37a;
-    font-size: var(--fs-caption);
-    white-space: nowrap;
-  }
-
-  p {
-    margin: 0 0 5px;
-  }
-
-  .desc {
-    color: #cfd6de;
   }
 
   .tier {
@@ -395,6 +346,10 @@
 
   .tier.on {
     color: var(--text);
+  }
+
+  .tier:not(.on) :deep(.stat-icon) {
+    opacity: 0.5;
   }
 
   .post {
@@ -484,63 +439,69 @@
     color: var(--faint);
     font-size: var(--fs-caption);
   }
+</style>
 
-  .traits {
+<!-- What the tooltips share. -->
+<style>
+  .tip .head {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 6px;
   }
 
-  .trait {
+  .tip .between {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .tip .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: var(--fs-body);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .tip .aside {
+    color: #c9b37a;
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+  }
+
+  .tip p {
+    margin: 0 0 5px;
+  }
+
+  .tip p:last-child {
+    margin-bottom: 0;
+  }
+
+  .tip .desc {
+    color: #cfd6de;
+  }
+
+  .tip .trait {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     color: #cfd6de;
   }
 
-  .trait img {
+  .tip .trait img {
     width: 14px;
     height: 14px;
   }
 
-  .rule {
+  .tip .rule {
     margin: 8px 0 6px;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
 
-  .label {
+  .tip .label {
     color: var(--muted);
-  }
-
-  .recipe {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-weight: 600;
-    line-height: 1.2;
-  }
-
-  .items {
-    display: flex;
-    gap: 5px;
-    margin-top: 5px;
-  }
-
-  .item {
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--outline);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-
-  .level {
-    color: #f07171;
-    font-size: var(--fs-caption);
-  }
-
-  .tip .desc:last-child {
-    margin-bottom: 0;
   }
 </style>

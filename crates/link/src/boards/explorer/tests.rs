@@ -1,5 +1,6 @@
 use super::super::testing::{Fielded, Sample};
 use super::*;
+use crate::held_by::{HeldBy, Holders};
 
 fn unit(id: &str, star: u8) -> Term {
     Term::Unit {
@@ -266,6 +267,22 @@ fn an_artifact_is_best_on_who_it_does_most_for() {
         .artifacts;
     assert_eq!(Some(its.items[0].average), tank.average);
     assert_eq!(its.average, tank.usual);
+}
+
+#[test]
+fn a_tooltip_has_an_artifacts_best_as_a_search_for_it_does() {
+    let boards = || fishbones(100).boards();
+    let found = &explore(&boards(), &[item("fishbones")]).held[0].holders;
+    let of = |h: &Holder| HeldBy {
+        unit_id: h.unit_id.clone(),
+        count: h.boards,
+        delta: h.average.unwrap() - h.usual.unwrap(),
+    };
+    let best = Holders::from([("fishbones".to_owned(), found.iter().map(of).collect())]);
+    assert_eq!(boards().special_holders(), best);
+    // Of every rank's, as there.
+    let some = fishbones(4).boards().among(boards());
+    assert_eq!(some.special_holders(), best);
 }
 
 #[test]

@@ -1,17 +1,20 @@
 // The planner's hover tooltips, one at a time, as the game shows them: a trait's (its text, tiers
-// and champions) and a champion's (role, traits, unlock, preferred items), and what a small control
-// does, in a line. Anything that names a trait or a champion, and such a control, calls `tips.enter` on hover and `tips.leave` after; TipLayer.vue draws the open one.
+// and champions), a champion's (role, traits, unlock, preferred items) and an item's (stats, text,
+// recipe, who holds it), and what a small control does, in a line. Anything that shows one of them,
+// and such a control, calls `tips.enter` on hover and `tips.leave` after; TipLayer.vue draws the
+// open one.
 // A tooltip opens after a short rest, moves at once from one anchor to the next, and stays open
 // while the pointer crosses into it, so its champions can be clicked.
 import { shallowRef } from 'vue';
 import { clientRect } from './zoom';
 
 export type TipTarget =
-  /** `emblem`: the item id of the emblem hovered, for its recipe over the trait's text. */
-  | { kind: 'trait'; id: string; emblem?: string }
+  | { kind: 'trait'; id: string }
   /** `build`: with the items it does best with (a champion on the board or in
    * the roster). */
   | { kind: 'unit'; id: string; build?: boolean }
+  /** An emblem's has its trait's under it. `games`: how many the number beside it counts. */
+  | { kind: 'item'; id: string; games?: number }
   /** What a control does. It opens under it. */
   | { kind: 'label'; text: string };
 

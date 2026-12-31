@@ -3,6 +3,7 @@
 // reads the bundled file itself.
 import { describe, expect, test } from 'bun:test';
 import bundled from '../../data/gamedata.json';
+import setpack from '../../data/setpack.json';
 import set19 from '../../crates/planner/tests/fixtures/gamedata.set19.json';
 import {
   curveAt,
@@ -38,6 +39,7 @@ describe('curves and values', () => {
     expect(formatValue(0.38, 'percent')).toBe('38%');
     expect(formatValue(0.015, 'percent')).toBe('1.5%');
     expect(formatValue(1.38, 'minus1')).toBe('38%');
+    expect(formatValue(0.95, 'inverted')).toBe('5%');
     expect(formatValue(6, 'plain')).toBe('6');
     expect(formatValue(1.256, 'plain')).toBe('1.26');
   });
@@ -108,6 +110,53 @@ describe('the Set 19 game text', () => {
       unlock: { level: 8, text: 'Only 1 champion in the 2 front rows of the battlefield.' },
     });
     expect(text.unit('DA_Jhin19')?.unlock).toBeNull();
+  });
+});
+
+describe('items', () => {
+  const live = new GameText(bundled as unknown as GameData);
+  const id = (name: string) => setpack.items.find((i) => i.name === name)!.id;
+  const tip = (name: string) => live.item(id(name))!;
+  const said = (name: string) => tip(name).desc.map(plain);
+  const stats = (name: string) => tip(name).stats.map((s) => `${s.value} ${s.stat}`);
+
+  test('an item gives its stats, each with its icon', () => {
+    expect(stats('Edge of Night')).toEqual(['10% ad', '10% ap', '20 armor', '15% as']);
+    expect(stats('Void Gauntlet')).toEqual(['300 health', '10% dura']);
+    // One the export works out itself.
+    expect(stats('Steadfast Heart')).toEqual(['300 health', '20 armor', '20% critchance']);
+    expect(stats('Spatula')).toEqual([]);
+  });
+
+  test('what grows with the stage is a range, and what only the game knows is left out', () => {
+    expect(said('Lich Bane')).toEqual([
+      'The holder’s first attack after each Ability cast deals 175–575 bonus magic damage.',
+      'Damage increases based on Stage.',
+    ]);
+    expect(said("Nashor's Tooth")).toEqual([
+      'Attacks grant 2 bonus Mana, increased to 4 if they critically strike.',
+    ]);
+    expect(said('Aegis of Dawn')[0]).toEndWith("heal some of the holder's Armor.");
+    expect(said('Cappa Juice').join()).not.toContain('Current Hats');
+    expect(said('Hextech Gunblade')).toEqual([
+      'Heal the lowest percent Health ally for 20% of damage dealt.',
+    ]);
+  });
+
+  test("an item's values are its own, not its radiant's", () => {
+    expect(said('Adaptive Helm').join()).toContain('Gain 35 Armor and Magic Resistance.');
+    expect(said('Radiant Adaptive Helm').join()).toContain('Gain 85 Armor');
+  });
+
+  // Over the bundled file, as for the traits.
+  test('every item of the set has text, and no value or tag is left in it', () => {
+    for (const item of setpack.items) {
+      const { stats, desc } = live.item(item.id)!;
+      const all = [...desc.map(plain), ...stats.map((s) => s.value)].join('\n');
+      const bad =
+        !desc.length || stats.some((s) => !s.value) || /(?<!\w)\?|[<>@{}]|\(\s*\)/.test(all);
+      expect({ item: item.name, bad }).toEqual({ item: item.name, bad: false });
+    }
   });
 });
 

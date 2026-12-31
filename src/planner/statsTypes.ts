@@ -318,12 +318,23 @@ export interface OverviewPack {
   /** The three items each champion does best with, by unit id; one nobody finished three on has
    * none. */
   preferred: Record<string, string[]>;
+  /** Who holds each item most, most often first, by item id. Artifacts and radiants have whom they
+   * do most for, best first, once the ranked boards are downloaded. */
+  held_by: Record<string, HeldBy[]>;
   emblems: StatsEmblem[];
   /** Which ranked boards there are to search, as a name that changes when they do; null
    * until they're downloaded. */
   explorer_boards: string | null;
   /** Whether those are this pack's: while they download, or can't be, the ones before it stay. */
   explorer_status: StatsStatus;
+}
+
+/** A champion an item's tooltip lists (crates/link/src/held_by.rs). */
+export interface HeldBy {
+  unit_id: string;
+  count: number;
+  /** How it places with the item, against its others. */
+  delta: number;
 }
 
 export interface StatsLineup {

@@ -53,10 +53,7 @@
         :aria-label="held(e) + ' held. Add one ' + e.item.name"
         @pointerenter="
           emit('hover', e.trait.id);
-          tips.enter(
-            { kind: 'trait', id: e.trait.id, emblem: e.item.id },
-            $event.currentTarget as Element
-          );
+          tips.enter({ kind: 'item', id: e.item.id }, $event.currentTarget as Element);
         "
         @pointerleave="tips.leave()"
         @click="click(e, $event)"

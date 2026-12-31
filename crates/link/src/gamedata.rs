@@ -1,8 +1,8 @@
 //! The game's own text for the planner's tooltips: each trait's description and tier effects, each
-//! champion's role and unlock condition. It changes with every balance patch, so it comes from an
+//! champion's role and unlock condition, each item's stats and effect. It changes with every balance patch, so it comes from an
 //! export of the game client's files rather than the set pack.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,8 @@ pub struct GameData {
     pub roles: BTreeMap<String, String>,
     pub traits: Vec<TraitText>,
     pub units: Vec<UnitText>,
+    #[serde(default)]
+    pub items: Vec<ItemText>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +80,24 @@ pub struct Unlock {
     pub text: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ItemText {
+    pub id: String,
+    /// The line of stats it gives, a template like a trait's `desc`: values with stat icons.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stats: String,
+    /// What it does, a template too.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub desc: String,
+    /// The curve table rows the templates read, by the name they use.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub curves: BTreeMap<String, Curve>,
+    /// What is known of the templates' `<TFTAttribute>` values, by attribute id. One that grows with
+    /// the game's stages has a value for each.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attributes: BTreeMap<String, Vec<f64>>,
+}
+
 impl GameData {
     /// Trims MetaTFT's export of a set. Refuses a file that isn't one, or that describes another
     /// set than `set`.
@@ -109,6 +129,7 @@ impl GameData {
             roles: raw.roles,
             traits,
             units,
+            items: raw.items.into_iter().filter_map(SourceItem::trim).collect(),
         })
     }
 
@@ -134,6 +155,8 @@ struct MetaTft {
     traits: Vec<SourceTrait>,
     #[serde(default)]
     units: Vec<SourceUnit>,
+    #[serde(default)]
+    items: Vec<SourceItem>,
 }
 
 #[derive(Deserialize)]
@@ -166,6 +189,17 @@ struct SourceEffect {
     desc: Option<String>,
     #[serde(default)]
     variables: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceItem {
+    api_name: Option<String>,
+    desc: Option<String>,
+    stat_line: Option<String>,
+    curve_values: Option<BTreeMap<String, Curve>>,
+    curve_table: Option<BTreeMap<String, Curve>>,
+    attribute_values: Option<BTreeMap<String, serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -204,21 +238,68 @@ impl SourceTrait {
             effects: self.effects.into_iter().map(SourceEffect::trim).collect(),
             post_desc: self.post_tier_desc.unwrap_or_default(),
             curves,
-            attributes: self
-                .attribute_values
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|(k, v)| {
-                    let values: Option<Vec<f64>> = v
-                        .as_array()?
-                        .iter()
-                        .map(serde_json::Value::as_f64)
-                        .collect();
-                    Some((k, values?))
-                })
-                .collect(),
+            attributes: numbers(self.attribute_values),
         })
     }
+}
+
+/// The attributes that are lists of numbers.
+fn numbers(values: Option<BTreeMap<String, serde_json::Value>>) -> BTreeMap<String, Vec<f64>> {
+    let list = |v: &serde_json::Value| -> Option<Vec<f64>> {
+        v.as_array()?
+            .iter()
+            .map(serde_json::Value::as_f64)
+            .collect()
+    };
+    let values = values.unwrap_or_default().into_iter();
+    values.filter_map(|(k, v)| Some((k, list(&v)?))).collect()
+}
+
+impl SourceItem {
+    /// `None` without an id.
+    fn trim(self) -> Option<ItemText> {
+        let stats = self.stat_line.unwrap_or_default();
+        let desc = self.desc.unwrap_or_default();
+        let table = self.curve_table.unwrap_or_default();
+        let mut attributes = numbers(self.attribute_values);
+        let used = attributes_in(&stats).chain(attributes_in(&desc));
+        let used: BTreeSet<&str> = used.collect();
+        attributes.retain(|id, _| used.contains(id.as_str()));
+        // The export can't work out damage that grows with the stage, but the item's table has it:
+        // its one row that isn't the same throughout.
+        let mut grows = table.values().filter(|c| c.iter().any(|p| p.1 != c[0].1));
+        let mut unknown = used.iter().filter(|id| !attributes.contains_key(**id));
+        if let (Some(curve), None, Some(&id), None) =
+            (grows.next(), grows.next(), unknown.next(), unknown.next())
+        {
+            attributes.insert(id.to_owned(), curve.iter().map(|p| p.1).collect());
+        }
+        // The game's row names ignore case. The export's don't, and where the two spellings differ it
+        // reads another item's row: the item's own table goes first.
+        let own = |row: &String| {
+            let mut rows = table.iter();
+            rows.find(|(name, _)| name.eq_ignore_ascii_case(row))
+                .map(|(_, curve)| curve.clone())
+        };
+        let read = self.curve_values.unwrap_or_default().into_iter();
+        let curves = read.map(|(row, curve)| (own(&row).unwrap_or(curve), row));
+        Some(ItemText {
+            id: self.api_name?,
+            curves: curves.map(|(curve, row)| (row, curve)).collect(),
+            attributes,
+            stats,
+            desc,
+        })
+    }
+}
+
+/// The ids of a template's `<TFTAttribute>` tags.
+fn attributes_in(template: &str) -> impl Iterator<Item = &str> {
+    template.split("<TFTAttribute ").skip(1).filter_map(|tag| {
+        let tag = tag.split_once('>')?.0;
+        let at = tag.to_ascii_lowercase().find("attributeid=\"")?;
+        tag[at..].split('"').nth(1)
+    })
 }
 
 impl SourceEffect {
@@ -319,6 +400,35 @@ mod tests {
         let r = gd.unit("DA_Rakan19").unwrap().unlock.as_ref().unwrap();
         assert_eq!((r.level, r.text.as_str()), (None, "Win 4 / Lose 3"));
         assert!(gd.unit("DA_Jhin19").unwrap().unlock.is_none());
+    }
+
+    #[test]
+    fn an_items_values_come_from_its_own_table_and_grow_with_the_stage() {
+        let items = r#"{ "_metadata": { "set": "TFTSet19" },
+          "traits": [{ "apiName": "T" }], "units": [{ "apiName": "U" }],
+          "items": [
+            { "apiName": "Helm", "statLine": "<TFTCurveTable row=\"MR\"/>",
+              "desc": "Gain <TFTCurveTable row=\"ArmorAndMR\"/>.",
+              "curveValues": { "MR": [[1, 20]], "ArmorAndMR": [[1, 85]] },
+              "curveTable": { "ArmorandMR": [[1, 35]], "Unread": [[1, 6]] } },
+            { "apiName": "Bane", "statLine": null,
+              "desc": "Deals <TFTAttribute attributeID=\"Calc1\"/> damage.",
+              "curveValues": {}, "attributeValues": { "Other": [1, 1] },
+              "curveTable": { "Damage": [[1, 175], [3, 275]], "Speed": [[1, 2], [8, 2]] } },
+            { "apiName": "Hat", "desc": "Hats: <TFTAttribute attributeId=\"Stack\"/>",
+              "curveTable": { "PerHat": [[1, 0.01]] } },
+            { "desc": "No id" }
+          ] }"#;
+        let gd = GameData::from_metatft(items, 19, 0).unwrap();
+        let [helm, bane, hat] = &gd.items[..] else {
+            panic!("{:?}", gd.items);
+        };
+        let rows = [("ArmorAndMR", 35.0), ("MR", 20.0)];
+        let rows = rows.map(|(row, v)| (row.to_owned(), vec![(1.0, v)]));
+        assert_eq!(helm.curves, BTreeMap::from(rows));
+        let damage = ("Calc1".to_owned(), vec![175.0, 275.0]);
+        assert_eq!(bane.attributes, BTreeMap::from([damage]));
+        assert!(hat.attributes.is_empty());
     }
 
     #[test]

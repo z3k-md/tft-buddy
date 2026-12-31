@@ -3,7 +3,7 @@
   import type { CatalogIndex } from './catalog';
   import Face from './Face.vue';
   import type { ListedItem } from './itemList';
-  import { fmtCount, fmtDelta, THIN, tone } from './stats';
+  import { fmtDelta, THIN, tone } from './stats';
 
   defineProps<{
     index: CatalogIndex;
@@ -23,11 +23,10 @@
       :class="{ rare: compares && r.delta === null, thin: r.games < THIN }"
       :aria-pressed="r.held > 0"
       :aria-label="index.nameOf(r.id)"
-      :title="r.games ? `${index.nameOf(r.id)} · ${fmtCount(r.games)} games` : undefined"
       @click="emit('pick', r.id)"
       @contextmenu.prevent="emit('letGo', r.id)"
     >
-      <Face :id="r.id" :index="index" />
+      <Face :id="r.id" :index="index" :games="r.games" />
       <Face v-if="r.holder" :id="r.holder" :index="index" class="holder" />
       <span v-if="r.held > 1" class="copies">×{{ r.held }}</span>
       <b v-if="compares" :class="tone(r.delta ?? 0)">{{
