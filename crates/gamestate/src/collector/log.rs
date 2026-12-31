@@ -1,29 +1,37 @@
-//! What a region has kept of the current match, and which of its cuts are new enough to keep.
+//! What a region has kept of the current match, and what else it wants of it.
+//!
+//! A cut is wanted when its *pixels* are new, whatever its pipeline read: a pipeline stuck on a wrong
+//! answer still gets the cuts it fails on. A region keeps at most one every [`MIN_GAP_MS`], and never
+//! one that looks like another it kept ([`DUPLICATE_BELOW`]), so a long stretch of the same screen
+//! costs one cut. Once it has [`PER_GAME`] it drops every other one and doubles its gap, so they span
+//! the whole game however long it runs.
+//!
+//! A board cut is wanted only when it was read as a planning board: fights and scouting move too fast
+//! to label and show other players' units, and the board is the largest cut. So that its misses still
+//! get labelled, a few read as anything else go in a sample of their own, which is never thinned.
 
-use std::collections::BTreeSet;
+use std::fs;
 use std::path::Path;
 
-use super::folders::{kept_cuts, protected, remove_cut};
-use crate::bench::cut_id;
-use crate::cut::difference;
+use super::folders::reading_in;
+use crate::cut::{Cut, difference};
 use crate::state::Reading;
 
 /// The least time between two kept cuts of a region at the start of a game.
 pub const MIN_GAP_MS: u64 = 25_000;
 /// The most cuts a region keeps from one game; reaching it thins them out.
-pub const PER_GAME: usize = 80;
+pub(super) const PER_GAME: usize = 80;
 /// A cut no cell of which is this far from one already kept is the same picture.
-pub const DUPLICATE_BELOW: u8 = 12;
+const DUPLICATE_BELOW: u8 = 12;
 
-/// The most board cuts not read as a planning board kept from one game for each reason, and in
-/// all.
-pub const REJECTED_PER_REASON: usize = 2;
-pub const REJECTED_PER_GAME: usize = 8;
-/// The least time between two kept board cuts not read as a planning board.
-pub const REJECTED_GAP_MS: u64 = 60_000;
+/// The most board cuts not read as a planning board kept from one game for each reason
+/// ([`crate::pipelines::board::Phase`]), and in all.
+const REJECTED_PER_REASON: usize = 2;
+const REJECTED_PER_GAME: usize = 8;
+/// The least time between two of them.
+const REJECTED_GAP_MS: u64 = 60_000;
 
-/// Which sample a cut would go in, by what its pipeline read: a board cut not read as a planning
-/// board goes in the sample of those, under the reason; every other cut in its region's.
+/// Why a board cut wasn't read as a planning board; `None` for one that was, and for every other cut.
 pub(super) fn rejected_reason(reading: &Reading) -> Option<&'static str> {
     match reading {
         Reading::Board {
@@ -33,117 +41,116 @@ pub(super) fn rejected_reason(reading: &Reading) -> Option<&'static str> {
     }
 }
 
-/// The reason a kept cut's JSON says its board wasn't read, if it's in that sample.
-pub(super) fn rejected_reason_in(json: &serde_json::Value) -> Option<String> {
-    let reading = &json["reading"];
-    if reading["region"] != "board" || !reading["board"].is_null() {
-        return None;
-    }
-    let phase = &reading["phase"];
-    let name = phase.as_str().or_else(|| phase["not"].as_str())?;
-    Some(name.to_string())
-}
-
 /// What one region has kept of the current match.
 pub(super) struct RegionLog {
-    /// The kept cuts' times and fingerprints, oldest first.
-    pub kept: Vec<(u64, Vec<u8>)>,
-    /// The kept board cuts not read as a planning board, and why, oldest first: apart from
-    /// `kept`, never thinned.
-    pub rejected: Vec<(u64, Vec<u8>, String)>,
-    /// The least time between kept cuts now: [`MIN_GAP_MS`], doubled at each thinning.
+    /// Oldest first.
+    kept: Vec<Kept>,
+    /// The least time between two cuts of its own sample now: [`MIN_GAP_MS`], doubled at each thinning.
     gap: u64,
+}
+
+struct Kept {
+    t_ms: u64,
+    print: Vec<u8>,
+    /// The [`rejected_reason`] of one in that sample.
+    rejected: Option<&'static str>,
+}
+
+impl Kept {
+    fn looks_like(&self, print: &[u8]) -> bool {
+        difference(&self.print, print).is_some_and(|d| d < DUPLICATE_BELOW)
+    }
 }
 
 impl Default for RegionLog {
     fn default() -> Self {
-        Self {
-            kept: Vec::new(),
-            rejected: Vec::new(),
-            gap: MIN_GAP_MS,
-        }
+        Self::of(Vec::new())
     }
 }
 
 impl RegionLog {
-    /// What a region's folder already holds.
-    pub fn load(dir: &Path) -> Self {
-        let (mut kept, mut rejected) = (Vec::new(), Vec::new());
-        for (t, print, why) in kept_cuts(dir) {
-            match why {
-                Some(why) => rejected.push((t, print, why)),
-                None => kept.push((t, print)),
-            }
-        }
-        let gap = gap_for(&kept);
+    fn of(mut kept: Vec<Kept>) -> Self {
+        kept.sort_by_key(|k| k.t_ms);
+        let own = kept.iter().filter(|k| k.rejected.is_none());
+        let times: Vec<u64> = own.map(|k| k.t_ms).collect();
         Self {
             kept,
-            rejected,
-            gap,
+            gap: gap_for(&times),
         }
     }
 
-    /// Whether a board cut at `t` that looks like `print`, not read as a planning board for
-    /// `why`, is wanted in the sample of those: its reason and the sample have room, it isn't
-    /// too soon after the last, and it looks like no cut kept.
-    pub fn wants_rejected(&self, t: u64, print: &[u8], why: &str) -> bool {
-        let of_reason = self.rejected.iter().filter(|(_, _, w)| w == why).count();
-        let too_soon = self
-            .rejected
-            .last()
-            .is_some_and(|(last, _, _)| t < last + REJECTED_GAP_MS);
-        let seen = self
-            .kept
-            .iter()
-            .map(|(_, p)| p)
-            .chain(self.rejected.iter().map(|(_, p, _)| p))
-            .any(|p| looks_like(p, print));
-        of_reason < REJECTED_PER_REASON
-            && self.rejected.len() < REJECTED_PER_GAME
-            && !too_soon
-            && !seen
+    /// What a region's folder holds.
+    pub fn load(dir: &Path) -> Self {
+        let files = fs::read_dir(dir).into_iter().flatten().flatten();
+        let kept = files
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "png"))
+            .filter_map(|p| Cut::load(&p).ok())
+            .map(|(cut, json)| Kept {
+                t_ms: cut.meta.t_ms,
+                print: cut.fingerprint(),
+                rejected: reading_in(&json).as_ref().and_then(rejected_reason),
+            });
+        Self::of(kept.collect())
     }
 
-    /// Whether a cut at `t` that looks like `print` is new enough to keep.
-    pub fn wants(&self, t: u64, print: &[u8]) -> bool {
-        let too_soon = self
-            .kept
-            .last()
-            .is_some_and(|(last, _)| t < last + self.gap);
-        let seen = self.kept.iter().any(|(_, p)| looks_like(p, print));
-        !too_soon && !seen
+    /// Whether a cut captured at `t_ms`, with this print, is new enough to keep: in the region's own
+    /// sample, or in that of the boards `rejected` for a reason, if that has room.
+    pub fn wants(&self, t_ms: u64, print: &[u8], rejected: Option<&str>) -> bool {
+        let Some(why) = rejected else {
+            let mut own = self.kept.iter().filter(|k| k.rejected.is_none());
+            return !own.any(|k| t_ms < k.t_ms + self.gap || k.looks_like(print));
+        };
+        let others = || self.kept.iter().filter_map(|k| Some((k.t_ms, k.rejected?)));
+        others().count() < REJECTED_PER_GAME
+            && others().filter(|(_, w)| *w == why).count() < REJECTED_PER_REASON
+            && !others().any(|(last, _)| t_ms < last + REJECTED_GAP_MS)
+            && !self.kept.iter().any(|k| k.looks_like(print))
     }
 
-    /// Drops every other kept cut, from its folder too, and doubles the gap. A cut with a label
-    /// or a vote is never dropped, nor one out to be labelled (`asked`, [`being_labelled`]) or
-    /// whose JSON can't be read: a game can be labelled while it's still being collected.
-    pub fn thin(&mut self, dir: &Path, asked: &BTreeSet<String>) {
-        let mut i = 0;
-        self.kept.retain(|(t, _)| {
-            i += 1;
-            let json = dir.join(format!("{t}.json"));
-            i % 2 == 1 || asked.contains(&cut_id(&json)) || protected(&json) || !remove_cut(dir, *t)
+    pub fn add(&mut self, t_ms: u64, print: &[u8], rejected: Option<&'static str>) {
+        self.kept.push(Kept {
+            t_ms,
+            print: print.to_vec(),
+            rejected,
         });
+    }
+
+    /// If the region's own sample is full, doubles its gap and gives the cuts to drop: every other one.
+    pub fn thin(&mut self) -> Vec<u64> {
+        let own = self.kept.iter().filter(|k| k.rejected.is_none());
+        let times: Vec<u64> = own.map(|k| k.t_ms).collect();
+        if times.len() < PER_GAME {
+            return Vec::new();
+        }
         self.gap *= 2;
+        times.into_iter().skip(1).step_by(2).collect()
+    }
+
+    /// Forgets the cuts captured at `times`: they aren't in the folder after all.
+    pub fn forget(&mut self, times: &[u64]) {
+        self.kept.retain(|k| !times.contains(&k.t_ms));
+    }
+
+    /// Goes on with the next match, which has only what was captured after `since_ms`.
+    pub fn turn_to_match(&mut self, since_ms: u64) {
+        let mut kept = std::mem::take(&mut self.kept);
+        kept.retain(|k| k.t_ms > since_ms);
+        *self = Self::of(kept);
     }
 }
 
-/// Whether two cuts' fingerprints are of the same picture ([`DUPLICATE_BELOW`]).
-fn looks_like(a: &[u8], b: &[u8]) -> bool {
-    difference(a, b).is_some_and(|d| d < DUPLICATE_BELOW)
-}
-
-/// The gap a region's kept cuts were taken at: [`MIN_GAP_MS`] doubled as often as their mean
+/// The gap at which cuts captured at `times` were kept: [`MIN_GAP_MS`] doubled as often as their mean
 /// spacing allows, so a restart mid-game carries on as before. Only a thinned region's gap was
 /// ever doubled, and thinning leaves half of [`PER_GAME`]: fewer cuts than that are far apart
 /// because the screen was still, or some came over from the match before.
-fn gap_for(kept: &[(u64, Vec<u8>)]) -> u64 {
+fn gap_for(times: &[u64]) -> u64 {
     let mut gap = MIN_GAP_MS;
-    if kept.len() < PER_GAME / 2 {
+    if times.len() < PER_GAME / 2 {
         return gap;
     }
-    if let [(first, _), .., (last, _)] = kept {
-        let mean = (last - first) / (kept.len() as u64 - 1);
+    if let [first, .., last] = times {
+        let mean = (last - first) / (times.len() as u64 - 1);
         while gap * 2 <= mean {
             gap *= 2;
         }
@@ -157,9 +164,7 @@ mod tests {
 
     #[test]
     fn only_a_thinned_region_carries_on_at_a_wider_gap() {
-        let kept = |n: u64, gap: u64| -> Vec<(u64, Vec<u8>)> {
-            (0..n).map(|i| (i * gap, Vec::new())).collect()
-        };
+        let kept = |n: u64, gap: u64| (0..n).map(|i| i * gap).collect::<Vec<_>>();
         let thinned = PER_GAME as u64 / 2;
         assert_eq!(gap_for(&kept(thinned, MIN_GAP_MS * 2)), MIN_GAP_MS * 2);
         assert_eq!(gap_for(&kept(thinned, MIN_GAP_MS)), MIN_GAP_MS);

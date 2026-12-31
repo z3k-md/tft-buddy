@@ -501,6 +501,13 @@ impl Hub {
         };
         self.shared.clear_inboxes();
     }
+
+    /// Waits until what the collector has kept so far is written, at exit.
+    pub fn flush(&self) {
+        if let Some(collector) = &self.shared.collector {
+            collector.flush();
+        }
+    }
 }
 
 #[cfg(test)]
@@ -616,10 +623,8 @@ impl Shared {
         live.state.new_match(m);
         live.news += 1;
         live.shop_read = None;
-        if let Some(collector) = &self.collector
-            && let Err(e) = collector.new_match(live.state.epoch.generation, m)
-        {
-            eprintln!("new match: {e}");
+        if let Some(collector) = &self.collector {
+            collector.new_match(live.state.epoch.generation, m);
         }
         self.clear_inboxes();
     }
@@ -744,12 +749,8 @@ impl Worker {
         self.failures = 0;
 
         let collect = buddy_perf::span("lane.collect");
-        // The loading screen is nothing but players' names, and nothing labels it.
-        if region != Region::Loading
-            && let Some(collector) = &shared.collector
-            && let Err(e) = collector.offer(generation, cut, print, &reading)
-        {
-            eprintln!("couldn't keep a {} cut: {e}", region.name());
+        if let Some(collector) = &shared.collector {
+            collector.offer(generation, cut, print, &reading);
         }
         drop(collect);
         let doubt = {
@@ -1060,6 +1061,7 @@ mod tests {
         // Only the new run's read counts, and only it was kept.
         assert_eq!(s.lanes["stage"].reads, 1);
         assert!(s.stage.now().is_some());
+        collector.flush();
         let stage = |game: &str, t: u64| root.join(game).join("stage").join(format!("{t}.json"));
         assert!(!stage(&old_game, 1_000).exists());
         assert!(!stage(&new_game, 1_000).exists());

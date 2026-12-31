@@ -178,9 +178,13 @@ impl Service {
         std::thread::Builder::new()
             .name("buddy-capture".into())
             .spawn(move || {
+                let screen = reader.clone();
                 Supervisor::new(shared, worker_tx, slot, gate, rows, reader).run(control_rx);
                 if worker.join().is_err() {
                     log::error!("the shop thread panicked");
+                }
+                if let Some(screen) = screen {
+                    screen.flush();
                 }
                 let _ = done_tx.send(());
             })?;

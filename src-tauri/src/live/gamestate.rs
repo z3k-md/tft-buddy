@@ -257,6 +257,11 @@ impl ScreenReader {
         let cards = || read.cards.iter().zip(changed).map(slot).collect();
         self.hub.shop(read.visible.then(cards), t_ms, read.ms);
     }
+
+    /// Waits until the cuts kept so far are written, at exit.
+    pub fn flush(&self) {
+        self.hub.flush();
+    }
 }
 
 impl Watcher for ScreenReader {
