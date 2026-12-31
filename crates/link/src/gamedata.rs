@@ -265,35 +265,39 @@ impl SourceItem {
         let desc = self.desc.unwrap_or_default();
         let table = self.curve_table.unwrap_or_default();
         let mut attributes = numbers(self.attribute_values);
-        let used = attributes_in(&stats).chain(attributes_in(&desc));
-        let used: BTreeSet<&str> = used.collect();
+        let used: BTreeSet<&str> = attributes_in(&stats).chain(attributes_in(&desc)).collect();
         attributes.retain(|id, _| used.contains(id.as_str()));
         // The export can't work out damage that grows with the stage, but the item's table has it:
         // its one row that isn't the same throughout.
-        let mut grows = table.values().filter(|c| c.iter().any(|p| p.1 != c[0].1));
-        let mut unknown = used.iter().filter(|id| !attributes.contains_key(**id));
-        if let (Some(curve), None, Some(&id), None) =
-            (grows.next(), grows.next(), unknown.next(), unknown.next())
-        {
+        let grows = only(table.values().filter(|c| c.iter().any(|p| p.1 != c[0].1)));
+        let unknown = only(used.iter().filter(|id| !attributes.contains_key(**id)));
+        if let (Some(curve), Some(&id)) = (grows, unknown) {
             attributes.insert(id.to_owned(), curve.iter().map(|p| p.1).collect());
         }
         // The game's row names ignore case. The export's don't, and where the two spellings differ it
         // reads another item's row: the item's own table goes first.
-        let own = |row: &String| {
-            let mut rows = table.iter();
-            rows.find(|(name, _)| name.eq_ignore_ascii_case(row))
-                .map(|(_, curve)| curve.clone())
-        };
-        let read = self.curve_values.unwrap_or_default().into_iter();
-        let curves = read.map(|(row, curve)| (own(&row).unwrap_or(curve), row));
+        let mut curves = self.curve_values.unwrap_or_default();
+        for (row, curve) in &mut curves {
+            if let Some((_, own)) = table
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case(row))
+            {
+                curve.clone_from(own);
+            }
+        }
         Some(ItemText {
             id: self.api_name?,
-            curves: curves.map(|(curve, row)| (row, curve)).collect(),
+            curves,
             attributes,
             stats,
             desc,
         })
     }
+}
+
+/// The one there is; `None` when there are more.
+fn only<T>(mut all: impl Iterator<Item = T>) -> Option<T> {
+    all.next().filter(|_| all.next().is_none())
 }
 
 /// The ids of a template's `<TFTAttribute>` tags.
