@@ -1,80 +1,30 @@
-//! Game art: the set pack's unit, trait, emblem and completed item icons, kept on disk so every
-//! screen and the overlay show them instantly and without the internet.
+//! Game art: the set pack's unit, trait, emblem, component and completed item icons, kept on disk so
+//! every screen and the overlay show them instantly and without the internet.
 //!
 //! The set pack names each icon by its Data Dragon URL. When a pack is put to use, the icons not
-//! yet on disk are downloaded once, on background threads, into
-//! `<app cache>/art/<version>/<kind>/<file>`, and folders for other Data Dragon versions are
-//! removed. The frontend asks for [`ArtManifest`]: each unit's name, cost and icon and each
-//! trait's, emblem's and completed item's icon, by id; an icon is a file path when the file is here
-//! (shown through Tauri's asset protocol) and its URL until then. When a download round finishes,
-//! [`crate::events::ART`] tells the windows to ask again.
+//! yet on disk are downloaded on background threads into `<app cache>/art/<version>/<kind>/<file>`,
+//! and the folders it keeps none in are removed. The windows draw the file when it is here (through
+//! Tauri's asset protocol) and the URL until then; [`crate::events::ART`] tells them to ask again
+//! after each round.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use buddy_link::write_atomic;
-use buddy_set::{ItemKind, SetPack, SetPackItem};
+use buddy_set::{ItemKind, SetPack, SetPackUnit};
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::latest::Latest;
-use crate::locks::lock;
 
 const DDRAGON_CDN: &str = "https://ddragon.leagueoflegends.com/cdn/";
 /// Data Dragon's icons are a few kilobytes; anything far bigger isn't an icon.
 const MAX_ICON_BYTES: u64 = 1024 * 1024;
 const DOWNLOAD_THREADS: usize = 6;
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
-
-/// Where an icon URL is kept under the cache folder: Data Dragon's
-/// `.../cdn/<version>/img/<kind>/<file>.png` becomes `<version>/<kind>/<file>.png`. `None` for
-/// any other URL, or one whose parts could step out of the folder.
-pub fn relative_path(url: &str) -> Option<PathBuf> {
-    let rest = url.strip_prefix(DDRAGON_CDN)?;
-    match rest.split('/').collect::<Vec<_>>().as_slice() {
-        [version, "img", kind, file]
-            if safe_part(version)
-                && safe_part(kind)
-                && safe_part(file)
-                && file.ends_with(".png") =>
-        {
-            Some(Path::new(version).join(kind).join(file))
-        }
-        _ => None,
-    }
-}
-
-fn safe_part(part: &str) -> bool {
-    !part.is_empty()
-        && !part.starts_with('.')
-        && part
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
-}
-
-/// Every unit, trait, emblem, component and completed item icon URL in the pack, each once. Other
-/// items' icons (radiants, artifacts) load when a search shows them.
-fn icon_urls(pack: &SetPack) -> Vec<&str> {
-    use ItemKind::{Completed, Component, Emblem};
-    let units = pack.units.iter().map(|u| &u.icon);
-    let traits = pack.traits.iter().map(|t| &t.icon);
-    let items = [Emblem, Component, Completed]
-        .into_iter()
-        .flat_map(|category| items(pack, category))
-        .map(|i| &i.icon);
-    let icons = units.chain(traits).chain(items);
-    let mut urls: Vec<&str> = icons.filter_map(|icon| icon.as_deref()).collect();
-    urls.sort_unstable();
-    urls.dedup();
-    urls
-}
-
-/// The pack's items of one category. The planner always shows the art of three.
-fn items(pack: &SetPack, category: ItemKind) -> impl Iterator<Item = &SetPackItem> {
-    pack.items.iter().filter(move |i| i.category == category)
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ArtUnit {
@@ -102,6 +52,47 @@ pub struct ArtManifest {
     pub items: Vec<ArtIcon>,
 }
 
+/// The icons kept of a pack, by URL, and where each goes under the cache folder. The other items'
+/// (radiants, artifacts) load when a search shows them.
+fn icons(pack: &SetPack) -> BTreeMap<&str, PathBuf> {
+    use ItemKind::{Completed, Component, Emblem};
+    let units = pack.units.iter().map(|u| &u.icon);
+    let traits = pack.traits.iter().map(|t| &t.icon);
+    let items = pack.items.iter();
+    let items = items
+        .filter(|i| matches!(i.category, Emblem | Component | Completed))
+        .map(|i| &i.icon);
+    let urls = units.chain(traits).chain(items).flatten();
+    urls.filter_map(|url| Some((url.as_str(), relative_path(url)?)))
+        .collect()
+}
+
+/// Where an icon URL is kept under the cache folder: Data Dragon's
+/// `.../cdn/<version>/img/<kind>/<file>.png` becomes `<version>/<kind>/<file>.png`. `None` for
+/// any other URL, or one whose parts could step out of the folder.
+fn relative_path(url: &str) -> Option<PathBuf> {
+    let rest = url.strip_prefix(DDRAGON_CDN)?;
+    match rest.split('/').collect::<Vec<_>>().as_slice() {
+        [version, "img", kind, file]
+            if safe_part(version)
+                && safe_part(kind)
+                && safe_part(file)
+                && file.ends_with(".png") =>
+        {
+            Some(Path::new(version).join(kind).join(file))
+        }
+        _ => None,
+    }
+}
+
+fn safe_part(part: &str) -> bool {
+    !part.is_empty()
+        && !part.starts_with('.')
+        && part
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
 type OnReady = Box<dyn Fn() + Send + Sync>;
 
 pub struct ArtCache {
@@ -122,63 +113,38 @@ impl ArtCache {
         }
     }
 
-    /// The cached file for an icon URL, when it's here.
-    pub fn local(&self, url: &str) -> Option<PathBuf> {
-        let path = self.root.join(relative_path(url)?);
-        path.is_file().then_some(path)
+    pub fn manifest(&self, pack: &SetPack) -> ArtManifest {
+        let icon = |id: &str, url: &Option<String>| ArtIcon {
+            id: id.to_owned(),
+            icon: self.resolve(url.as_deref()),
+        };
+        let items = |kind| {
+            let items = pack.items.iter().filter(move |i| i.category == kind);
+            items.map(|i| icon(&i.id, &i.icon))
+        };
+        let unit = |u: &SetPackUnit| ArtUnit {
+            id: u.id.clone(),
+            name: u.name.clone(),
+            cost: u.cost,
+            icon: self.resolve(u.icon.as_deref()),
+        };
+        ArtManifest {
+            units: pack.units.iter().map(unit).collect(),
+            traits: pack.traits.iter().map(|t| icon(&t.id, &t.icon)).collect(),
+            emblems: items(ItemKind::Emblem).collect(),
+            items: items(ItemKind::Component)
+                .chain(items(ItemKind::Completed))
+                .collect(),
+        }
     }
 
     /// What to draw for an icon: the cached file's path, else the URL itself.
     fn resolve(&self, url: Option<&str>) -> Option<String> {
         let url = url?;
-        Some(
-            self.local(url)
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_else(|| url.to_owned()),
-        )
-    }
-
-    pub fn manifest(&self, pack: &SetPack) -> ArtManifest {
-        let icon = |id: &str, url: Option<&str>| ArtIcon {
-            id: id.to_owned(),
-            icon: self.resolve(url),
-        };
-        let icons = |category| -> Vec<ArtIcon> {
-            items(pack, category)
-                .map(|i| icon(&i.id, i.icon.as_deref()))
-                .collect()
-        };
-        ArtManifest {
-            units: pack
-                .units
-                .iter()
-                .map(|u| ArtUnit {
-                    id: u.id.clone(),
-                    name: u.name.clone(),
-                    cost: u.cost,
-                    icon: self.resolve(u.icon.as_deref()),
-                })
-                .collect(),
-            traits: pack
-                .traits
-                .iter()
-                .map(|t| icon(&t.id, t.icon.as_deref()))
-                .collect(),
-            emblems: icons(ItemKind::Emblem),
-            items: [ItemKind::Component, ItemKind::Completed]
-                .into_iter()
-                .flat_map(icons)
-                .collect(),
-        }
-    }
-
-    /// The pack's icon URLs that can be cached and aren't yet.
-    pub fn missing(&self, pack: &SetPack) -> Vec<String> {
-        icon_urls(pack)
-            .into_iter()
-            .filter(|u| relative_path(u).is_some() && self.local(u).is_none())
-            .map(str::to_owned)
-            .collect()
+        let here = relative_path(url)
+            .map(|path| self.root.join(path))
+            .filter(|path| path.is_file());
+        Some(here.map_or_else(|| url.to_owned(), |p| p.to_string_lossy().into_owned()))
     }
 
     /// Downloads the pack's missing icons on background threads and clears out other
@@ -190,69 +156,67 @@ impl ArtCache {
     }
 
     fn fetch_round(&self, pack: &SetPack) {
-        let missing = self.missing(pack);
+        let icons = icons(pack);
+        let missing: Vec<(&str, &Path)> = icons
+            .iter()
+            .map(|(&url, path)| (url, path.as_path()))
+            .filter(|(_, path)| !self.root.join(path).is_file())
+            .collect();
         if !missing.is_empty() {
-            log::info!(
-                "art: downloading {} icons for Data Dragon {}",
-                missing.len(),
-                pack.version
-            );
-            let agent = agent();
-            let failed = Mutex::new(Vec::new());
-            let chunk = missing.len().div_ceil(DOWNLOAD_THREADS);
-            std::thread::scope(|scope| {
-                for urls in missing.chunks(chunk.max(1)) {
-                    let (agent, failed) = (&agent, &failed);
-                    scope.spawn(move || {
-                        for url in urls {
-                            if let Err(e) = self.fetch(agent, url) {
-                                lock(failed).push(format!("{url}: {e}"));
-                            }
-                        }
-                    });
-                }
-            });
-            let failed = failed.into_inner().unwrap_or_else(|e| e.into_inner());
-            let fetched = missing.len() - failed.len();
-            if failed.is_empty() {
-                log::info!("art: {fetched} icons downloaded");
-            } else {
-                log::warn!(
+            let (n, version) = (missing.len(), &pack.version);
+            log::info!("art: downloading {n} icons for Data Dragon {version}");
+            let failed = self.fetch_all(&missing);
+            let fetched = n - failed.len();
+            match failed.first() {
+                None => log::info!("art: {fetched} icons downloaded"),
+                Some(first) => log::warn!(
                     "art: {fetched} icons downloaded, {} failed (they show from the network \
-                     until the next try), first: {}",
-                    failed.len(),
-                    failed[0]
-                );
+                     until the next try), first: {first}",
+                    failed.len()
+                ),
             }
         }
-        self.prune(pack);
+        self.prune(&icons);
         // Also after a round with nothing to fetch: the pack itself may be new to the windows.
         (self.on_ready)();
     }
 
-    fn fetch(&self, agent: &ureq::Agent, url: &str) -> Result<(), String> {
-        let relative = relative_path(url).ok_or("not a Data Dragon icon")?;
-        let bytes = download(agent, url)?;
-        // Whole or not at all, so a half-written icon is never shown.
-        write_atomic(&self.root.join(relative), &bytes).map_err(|e| e.to_string())
+    /// Why each that failed did.
+    fn fetch_all(&self, icons: &[(&str, &Path)]) -> Vec<String> {
+        let agent = agent();
+        let fetch = |&(url, path): &(&str, &Path)| {
+            let problem = self.fetch(&agent, url, path).err()?;
+            Some(format!("{url}: {problem}"))
+        };
+        let share = icons.len().div_ceil(DOWNLOAD_THREADS);
+        std::thread::scope(|scope| {
+            let threads: Vec<_> = icons
+                .chunks(share)
+                .map(|some| scope.spawn(move || some.iter().filter_map(fetch).collect::<Vec<_>>()))
+                .collect();
+            let failed = threads.into_iter().flat_map(|t| t.join().unwrap());
+            failed.collect()
+        })
     }
 
-    /// Removes the folders the pack's icons don't use: other versions, and kinds of icon no
+    fn fetch(&self, agent: &ureq::Agent, url: &str, path: &Path) -> Result<(), String> {
+        let bytes = download(agent, url)?;
+        // Whole or not at all, so a half-written icon is never shown.
+        write_atomic(&self.root.join(path), &bytes).map_err(|e| e.to_string())
+    }
+
+    /// Removes the folders none of `icons` is in: other versions, and kinds of icon no
     /// longer kept (the other item icons earlier builds downloaded).
-    fn prune(&self, pack: &SetPack) {
+    fn prune(&self, icons: &BTreeMap<&str, PathBuf>) {
         // `<version>/<kind>` of every icon kept.
-        let keep: Vec<PathBuf> = icon_urls(pack)
-            .into_iter()
-            .filter_map(relative_path)
-            .filter_map(|p| p.parent().map(Path::to_path_buf))
-            .collect();
+        let keep: Vec<&Path> = icons.values().filter_map(|path| path.parent()).collect();
         prune_dirs(&self.root, |version| {
             keep.iter().any(|k| k.starts_with(version))
         });
         let versions = fs::read_dir(&self.root).into_iter().flatten().flatten();
         for version in versions.map(|e| PathBuf::from(e.file_name())) {
             prune_dirs(&self.root.join(&version), |kind| {
-                keep.contains(&version.join(kind))
+                keep.contains(&version.join(kind).as_path())
             });
         }
     }
@@ -295,18 +259,13 @@ fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use buddy_set::{SetPackTrait, SetPackUnit};
+    use crate::data::testing::{TempDir, answer, serve};
+    use buddy_set::{SetPackItem, SetPackTrait};
 
     const ASHE: &str =
         "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Ashe19.png";
     const BOW: &str =
         "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Component_RecurveBow.png";
-
-    fn temp_root(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("buddy-art-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        root
-    }
 
     fn pack() -> SetPack {
         SetPack {
@@ -372,10 +331,9 @@ mod tests {
 
     #[test]
     fn the_manifest_points_at_cached_files_and_falls_back_to_urls() {
-        let root = temp_root("manifest");
-        let art = ArtCache::new(&root, || ());
+        let root = TempDir::new("art-manifest");
+        let art = ArtCache::new(&*root, || ());
         let pack = pack();
-        assert_eq!(art.missing(&pack), vec![ASHE.to_owned(), BOW.to_owned()]);
         assert_eq!(art.manifest(&pack).units[0].icon.as_deref(), Some(ASHE));
 
         write_atomic(&root.join(relative_path(ASHE).unwrap()), PNG_MAGIC).unwrap();
@@ -383,74 +341,70 @@ mod tests {
         let ashe = m.units[0].icon.as_deref().unwrap();
         assert!(Path::new(ashe).is_file(), "{ashe}");
         assert_eq!(m.traits[0].icon, None);
-        assert_eq!(art.missing(&pack), vec![BOW.to_owned()]);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn emblem_icons_are_kept_and_in_the_manifest() {
-        const EMBLEM: &str =
-            "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_KDA19_Emblem.png";
-        let root = temp_root("emblems");
-        let art = ArtCache::new(&root, || ());
+    fn emblems_components_and_completed_items_are_kept_and_no_other_item() {
         let mut pack = pack();
-        pack.items.push(SetPackItem {
-            id: "DA_KDA19_Emblem".into(),
-            name: "K/DA Emblem".into(),
-            category: ItemKind::Emblem,
-            components: None,
-            r#trait: Some("DA_KDA19".into()),
-            icon: Some(EMBLEM.into()),
-        });
-        assert!(art.missing(&pack).contains(&EMBLEM.to_owned()));
-        let m = art.manifest(&pack);
-        assert_eq!(m.emblems.len(), 1);
-        assert_eq!(m.emblems[0].id, "DA_KDA19_Emblem");
-        assert_eq!(m.emblems[0].icon.as_deref(), Some(EMBLEM));
-        let _ = fs::remove_dir_all(&root);
+        let mut add = |id: &str, category| {
+            pack.items.push(SetPackItem {
+                id: id.into(),
+                name: id.into(),
+                category,
+                components: None,
+                r#trait: None,
+                icon: Some(BOW.replace("DA_Component_RecurveBow", id)),
+            });
+        };
+        add("Emblem", ItemKind::Emblem);
+        add("Completed", ItemKind::Completed);
+        add("Radiant", ItemKind::Radiant);
+        add("Artifact", ItemKind::Artifact);
+
+        let kept = icons(&pack).into_values();
+        let kept: Vec<_> = kept.map(|p| p.file_stem().unwrap().to_owned()).collect();
+        let items = ["Completed", "DA_Component_RecurveBow", "Emblem"];
+        assert_eq!(kept, [&["DA_Ashe19"][..], &items].concat());
+        let root = TempDir::new("art-items");
+        let m = ArtCache::new(&*root, || ()).manifest(&pack);
+        let ids = |icons: &[ArtIcon]| icons.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&m.emblems), ["Emblem"]);
+        assert_eq!(ids(&m.items), ["DA_Component_RecurveBow", "Completed"]);
     }
 
     #[test]
-    fn component_and_completed_item_icons_are_kept_and_in_the_manifest() {
-        const BLADE: &str = "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-item/DA_Item_GuinsoosRageblade.png";
-        let root = temp_root("items");
-        let art = ArtCache::new(&root, || ());
-        let mut pack = pack();
-        pack.items.push(SetPackItem {
-            id: "DA_Item_GuinsoosRageblade".into(),
-            name: "Guinsoo's Rageblade".into(),
-            category: ItemKind::Completed,
-            components: None,
-            r#trait: None,
-            icon: Some(BLADE.into()),
+    fn only_a_png_is_kept() {
+        let url = serve(|request| match request[0].contains("/icon") {
+            true => answer("200 OK", "", PNG_MAGIC),
+            false => answer("200 OK", "", b"<html>"),
         });
-        let urls = [ASHE, BOW, BLADE].map(str::to_owned);
-        assert_eq!(art.missing(&pack), urls);
-        let m = art.manifest(&pack);
-        assert!(m.emblems.is_empty());
-        let shown: Vec<_> = m.items.iter().map(|i| i.icon.as_deref()).collect();
-        assert_eq!(shown, [Some(BOW), Some(BLADE)]);
-        // The item folder stays while a completed item's icon is kept.
-        write_atomic(&root.join(relative_path(BLADE).unwrap()), PNG_MAGIC).unwrap();
-        art.prune(&pack);
-        assert!(root.join("16.23.1/tft-item").exists());
-        let _ = fs::remove_dir_all(&root);
+        let root = TempDir::new("art-fetch");
+        let art = ArtCache::new(&*root, || ());
+        let (icon, page) = (format!("{url}/icon"), format!("{url}/page"));
+        let icons = [
+            (&*icon, Path::new("1/unit/icon.png")),
+            (&*page, Path::new("1/unit/page.png")),
+        ];
+        assert_eq!(art.fetch_all(&icons), [format!("{page}: not a PNG")]);
+        assert_eq!(fs::read(root.join(icons[0].1)).unwrap(), PNG_MAGIC);
+        assert!(!root.join(icons[1].1).exists());
     }
 
     #[test]
-    fn old_versions_and_item_icons_are_pruned() {
-        let root = temp_root("prune");
-        let art = ArtCache::new(&root, || ());
+    fn a_round_removes_other_versions_and_item_icons_and_tells_the_windows() {
+        let root = TempDir::new("art-round");
+        let (ready, rounds) = std::sync::mpsc::channel();
+        let art = ArtCache::new(&*root, move || ready.send(()).unwrap());
         write_atomic(&root.join("16.22.1/tft-item/x.png"), PNG_MAGIC).unwrap();
         write_atomic(&root.join("16.23.1/tft-item/x.png"), PNG_MAGIC).unwrap();
         write_atomic(&root.join(relative_path(ASHE).unwrap()), PNG_MAGIC).unwrap();
-        // Nothing in this pack has an item icon.
+        // Nothing in this pack has an item icon, and the rest are here.
         let mut pack = pack();
         pack.items.clear();
-        art.prune(&pack);
+        art.fetch_round(&pack);
         assert!(!root.join("16.22.1").exists());
         assert!(root.join("16.23.1/tft-champion").exists());
         assert!(!root.join("16.23.1/tft-item").exists());
-        let _ = fs::remove_dir_all(&root);
+        assert_eq!(rounds.try_iter().count(), 1);
     }
 }
