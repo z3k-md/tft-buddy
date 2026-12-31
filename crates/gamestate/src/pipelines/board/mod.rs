@@ -54,7 +54,6 @@ pub mod bars;
 mod bench;
 pub mod grid;
 pub mod instruments;
-pub mod panel;
 pub mod plate;
 
 use buddy_set::is_dummy;
@@ -63,6 +62,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cut::{Cut, Region};
 use crate::layout::Px;
+use crate::panel;
 use crate::pipeline::Pipeline;
 use crate::pixel::luma;
 use crate::rules::LAST_ROUND;

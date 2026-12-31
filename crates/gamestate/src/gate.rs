@@ -26,7 +26,7 @@ use serde::Serialize;
 
 use crate::cut::Region;
 use crate::layout::{Anchor, BOARD, PLAYER_LIST, PLAYER_ROW, STAGE, Screen, Spot};
-use crate::pipelines::board::panel;
+use crate::panel;
 use crate::pipelines::players;
 use crate::pixel::{self, chroma, luma_fast};
 use crate::state::Stage;

@@ -22,8 +22,9 @@ use serde_json::Value;
 
 use crate::collector::MIN_GAP_MS;
 use crate::cut::{Cut, Region};
+use crate::panel;
 use crate::pipelines;
-use crate::pipelines::board::{BoardPipeline, Phase, ROUND_FRESH_MS, RoundKind, panel};
+use crate::pipelines::board::{BoardPipeline, Phase, ROUND_FRESH_MS, RoundKind};
 use crate::rules::LAST_ROUND;
 use crate::state::{Reading, Stage};
 
