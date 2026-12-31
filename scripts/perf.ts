@@ -22,6 +22,7 @@
 
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { DATA_DIR } from './data-dir';
 import { parse, sceneOf, type Line } from './perf/log';
@@ -32,6 +33,16 @@ import { Tally, tallyMatches, type Only } from './perf/tally';
 const DIR = join(DATA_DIR, 'perf');
 const BY = ['match', 'commit', 'log', 'scene', 'panel'] as const;
 const PANEL = ['closed', 'open'] as const;
+
+const OPTIONS = {
+  all: { type: 'boolean' },
+  json: { type: 'boolean' },
+  by: { type: 'string' },
+  scene: { type: 'string' },
+  panel: { type: 'string' },
+  against: { type: 'string' },
+  top: { type: 'string', default: '40' },
+} as const;
 
 type By = (typeof BY)[number];
 /** A match's windows, or those of one scene or one way of the panel, and what each `--by` calls it. */
@@ -78,10 +89,10 @@ function partsOf(path: string, only: Only, by?: By): Part[] {
   const panels = by === 'panel' && !only.panel ? PANEL : [only.panel];
   return [...scenes].flatMap((scene) =>
     panels.flatMap((panel) =>
-      tallyMatches(lines, { scene, panel }).map((tally, i) => ({
+      [...tallyMatches(lines, { scene, panel })].map(([match, tally]) => ({
         log,
         commit: commitOf(lines),
-        match: `${log} #${i + 1}`,
+        match: `${log} #${match}`,
         scene: scene ?? '',
         panel: panel ?? '',
         tally,
@@ -105,28 +116,28 @@ function groupBy(by: By, parts: Part[]): Group[] {
   }));
 }
 
-function main(args: string[]) {
-  const option = (name: string) => {
-    const at = args.indexOf(`--${name}`);
-    return at < 0 ? undefined : args.splice(at, 2)[1];
-  };
-  const flag = (name: string) => {
-    const at = args.indexOf(`--${name}`);
-    return at >= 0 && !!args.splice(at, 1);
-  };
-  const oneOf = <T extends string>(name: string, takes: readonly T[]) => {
-    const value = option(name);
-    const known = takes.find((v) => v === value);
-    if (value && !known) fail(`--${name} takes ${takes.join(', ')}`);
-    return known;
-  };
-  const [scene, against, top] = ['scene', 'against', 'top'].map(option);
-  const [all, json] = ['all', 'json'].map(flag);
-  const by = oneOf('by', BY);
-  const panel = oneOf('panel', PANEL);
+function optionsOf(args: string[]) {
+  try {
+    return parseArgs({ args, options: OPTIONS, allowPositionals: true });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : String(e));
+  }
+}
 
-  // What's left names logs.
-  const paths = all ? logs() : args.length ? [...new Set(args.flatMap(find))] : logs().slice(-1);
+function oneOf<T extends string>(name: string, value: string | undefined, takes: readonly T[]) {
+  const known = takes.find((v) => v === value);
+  if (value !== undefined && !known) fail(`--${name} takes ${takes.join(', ')}`);
+  return known;
+}
+
+function main(args: string[]) {
+  const { values, positionals: named } = optionsOf(args);
+  const { all, json, scene, against, top } = values;
+  const by = oneOf('by', values.by, BY);
+  const panel = oneOf('panel', values.panel, PANEL);
+  if (by && against) fail("--by has nowhere to put --against's numbers: give one or the other.");
+
+  const paths = all ? logs() : named.length ? [...new Set(named.flatMap(find))] : logs().slice(-1);
   if (!paths.length)
     fail(`No log in ${DIR}: turn on Enable performance logging in Settings and play a game.`);
   // One log in memory at a time.
@@ -149,7 +160,7 @@ function main(args: string[]) {
   console.log(
     paths.length > 3 ? `${paths.length} logs, ${paths[0]} to ${paths.at(-1)}` : paths.join('\n')
   );
-  console.log(render(now, Number(top ?? 40), was));
+  console.log(render(now, Number(top), was));
 }
 
 if (import.meta.main) main(process.argv.slice(2));

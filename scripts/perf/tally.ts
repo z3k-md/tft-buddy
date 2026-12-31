@@ -24,7 +24,7 @@ const add = (to: Shares, from: Iterable<[string, number]>, seconds = 1) => {
 const WHOSE = ['machine', 'app', 'webview'] as const;
 
 /** What `map` has for `key`, made when it has nothing. */
-function entry<V>(map: Map<string, V>, key: string, make: () => V): V {
+function entry<K, V>(map: Map<K, V>, key: K, make: () => V): V {
   let value = map.get(key);
   if (value === undefined) map.set(key, (value = make()));
   return value;
@@ -176,9 +176,10 @@ export interface Only {
   panel?: string;
 }
 
-/** Adds up one log's windows, those `only` asks for, in a tally for each of its matches: a
- * log lasts as long as the game's window, which TFT keeps from one match to the next. */
-export function tallyMatches(lines: Line[], only: Only = {}): Tally[] {
+/** Adds up one log's windows, those `only` asks for, in a tally for each of its matches that has any,
+ * by its number in the log, from 1: a log lasts as long as the game's window, which TFT keeps from
+ * one match to the next. */
+export function tallyMatches(lines: Line[], only: Only = {}): Map<number, Tally> {
   const session = lines.find((l) => l.k === 'session');
   const windows = lines.filter((l) => l.k === 'window');
   const starts = lines
@@ -188,12 +189,12 @@ export function tallyMatches(lines: Line[], only: Only = {}): Tally[] {
   const cores = Number(session?.cores ?? 0);
   const spanMs = Number(session?.span_ns ?? 0) / 1e6;
 
-  const tallies: Tally[] = [];
+  const tallies = new Map<number, Tally>();
   const tallyOf = (w: Window | undefined): Tally | undefined => {
     if (!w || (only.scene && sceneOf(w) !== only.scene)) return;
     if (only.panel && panelOf(w) !== only.panel) return;
-    const match = starts.filter((t) => t <= w.t - w.s / 2).length;
-    return (tallies[match] ??= new Tally());
+    const match = 1 + starts.filter((t) => t <= w.t - w.s / 2).length;
+    return entry(tallies, match, () => new Tally());
   };
 
   // The window whose line was last: its sums and counts come after it.
@@ -230,11 +231,9 @@ export function tallyMatches(lines: Line[], only: Only = {}): Tally[] {
     .flatMap(({ k: _, t: __, ...now }) => Object.entries(now))
     .filter(([name, v]) => JSON.stringify(v) !== JSON.stringify(session?.[name]))
     .map(([name]) => name);
-  // There's none for a match without such windows.
-  const found = tallies.filter(Boolean);
-  for (const tally of found) {
+  for (const tally of tallies.values()) {
     if (session) tally.sessions.push(session);
     tally.changed = new Set(changed);
   }
-  return found;
+  return tallies;
 }

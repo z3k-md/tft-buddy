@@ -9,7 +9,8 @@ import { reads, render } from './perf/print';
 import { report } from './perf/report';
 import { Tally, tallyMatches, type Only } from './perf/tally';
 
-const summarize = (lines: Line[], only?: Only) => report(Tally.of(tallyMatches(lines, only)));
+const summarize = (lines: Line[], only?: Only) =>
+  report(Tally.of([...tallyMatches(lines, only).values()]));
 
 const sum = (t: number, span: string, more = {}) =>
   ({
@@ -223,7 +224,10 @@ test('a log is told apart by its matches, from when each began', () => {
     { k: 'changed', t: 33, shop_fps: 30, frame: [3440, 1440] },
     { k: 'window', t: 40, s: 10, scene: 'home', panel: false },
   ];
-  expect(tallyMatches(two).map((m) => m.s)).toEqual([20, 20]);
+  expect([...tallyMatches(two)].map(([match, m]) => [match, m.s])).toEqual([
+    [1, 20],
+    [2, 20],
+  ]);
   const shown = render(summarize(two), 40);
   expect(shown).toContain('shop_fps 60 (changed since)');
   expect(shown).toContain('frame 3440x1440 ');
@@ -243,6 +247,19 @@ test('a log from before histograms has costs and no percentiles', () => {
   expect(r.steps[0]).toMatchObject({ own: 0.5, p50: null, max: 20 });
 });
 
+const perf = (...args: string[]) =>
+  Bun.spawnSync(['bun', join(import.meta.dir, 'perf.ts'), ...args]);
+
+test.each([
+  [['--by', 'match', '--against', 'abc'], '--against'],
+  [['--by', 'match', '--scene'], '--scene'],
+  [['--panel', 'shut'], '--panel takes closed, open'],
+])('%p is refused, not half done', (args, why) => {
+  const { exitCode, stderr } = perf(...args);
+  expect(exitCode).toBe(1);
+  expect(stderr.toString()).toContain(why);
+});
+
 test('by match, each has its own numbers, and a lobby is none', () => {
   const dir = mkdtempSync(join(tmpdir(), 'perf-'));
   const path = join(dir, 'evening.jsonl');
@@ -255,12 +272,15 @@ test('by match, each has its own numbers, and a lobby is none', () => {
   ];
   try {
     writeFileSync(path, lines.map((l) => JSON.stringify(l)).join('\n'));
-    const command = ['bun', join(import.meta.dir, 'perf.ts'), path, '--by', 'match', '--json'];
-    const groups = JSON.parse(Bun.spawnSync(command).stdout.toString());
-    expect(groups.map((g: { match: string; s: number }) => [g.match, g.s])).toEqual([
+    const matches = (...only: string[]) =>
+      JSON.parse(perf(path, '--by', 'match', '--json', ...only).stdout.toString()).map(
+        (g: { match: string; s: number }) => [g.match, g.s]
+      );
+    expect(matches()).toEqual([
       ['evening #2', 20],
       ['evening #3', 30],
     ]);
+    expect(matches('--scene', 'fight')).toEqual([['evening #3', 30]]);
   } finally {
     rmSync(dir, { recursive: true });
   }
