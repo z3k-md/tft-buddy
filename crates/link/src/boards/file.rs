@@ -73,7 +73,7 @@ impl Columns {
         self.place.len()
     }
 
-    /// Adds a boards file's boards after the ones already here.
+    /// Adds a boards file's boards after the ones already here. A damaged file adds nothing.
     pub fn push_file(&mut self, bytes: &[u8]) -> Result<(), String> {
         let (header, mut rest) = split::<BoardsHeader>(bytes)?;
         let mut column = |n: usize| {
@@ -85,7 +85,7 @@ impl Columns {
         let counts = column(header.boards)?;
         let units = column(header.copies)?;
         let copies = column(header.copies)?;
-        let items = column(header.held)?;
+        let mut items = column(header.held)?;
         if !rest.is_empty() {
             return Err("it is longer than its header says".into());
         }
@@ -95,31 +95,33 @@ impl Columns {
         if sum(counts, |n| n) != units.len() || sum(copies, |c| c >> 4) != items.len() {
             return Err("its counts don't add up".into());
         }
-        // Each file numbers its own ids.
-        let units = renumber(&mut self.units, header.units, units)?;
-        let items = renumber(&mut self.items, header.items, items)?;
+        let past =
+            |column: &[u8], ids: &[String]| column.iter().any(|&n| usize::from(n) >= ids.len());
+        if past(units, &header.units) || past(items, &header.items) {
+            return Err("it points past its ids".into());
+        }
 
-        let is_gloves: Vec<bool> = self
-            .items
-            .iter()
-            .map(|id| THIEFS_GLOVES.contains(&id.as_str()))
-            .collect();
-        let mut copies = units.into_iter().zip(copies);
-        let mut items = &items[..];
+        let is_gloves = |id: &String| THIEFS_GLOVES.contains(&id.as_str());
+        let is_gloves: Vec<bool> = header.items.iter().map(is_gloves).collect();
+        // Each file numbers its own ids.
+        let unit_no = numbers(&mut self.units, header.units)?;
+        let item_no = numbers(&mut self.items, header.items)?;
+        let mut copies = units.iter().zip(copies);
         for (&result, &count) in results.iter().zip(counts) {
             self.place.push((result & 7) + 1);
             self.level.push(result >> 3);
-            for (unit, copy) in copies.by_ref().take(usize::from(count)) {
+            for (&unit, copy) in copies.by_ref().take(usize::from(count)) {
                 let (mut on, after) = items.split_at(usize::from(copy >> 4));
                 items = after;
                 if let Some(at) = on.iter().position(|&i| is_gloves[usize::from(i)]) {
                     on = &on[at..=at];
                 }
-                self.unit.push(UnitNo(unit));
+                self.unit.push(UnitNo(unit_no[usize::from(unit)]));
                 // One on the board has a star.
                 self.star.push((copy & 15).max(1));
                 self.held.push(on.len() as u8);
-                self.item.extend(on.iter().map(|&i| ItemNo(i)));
+                let on = on.iter().map(|&i| ItemNo(item_no[usize::from(i)]));
+                self.item.extend(on);
             }
             self.unit_end.push(offset(self.unit.len())?);
             self.item_end.push(offset(self.item.len())?);
@@ -146,8 +148,8 @@ impl Columns {
         Ok(())
     }
 
-    /// Drops the boards outside `sample`, by a samples file over the ones here.
-    pub fn keep(&mut self, bytes: &[u8], sample: &Sample) -> Result<(), String> {
+    /// The boards in `sample`, by a samples file over the ones here.
+    pub fn sampled(&self, bytes: &[u8], sample: &Sample) -> Result<Self, String> {
         let (header, columns) = split::<SamplesHeader>(bytes)?;
         if header.boards != self.len() {
             return Err(format!(
@@ -196,33 +198,35 @@ impl Columns {
                 players[b] & 15
             }
         };
-        self.retain(|b| usize::from(rank(b)) >= lowest && regions[usize::from(players[b] >> 4)]);
-        Ok(())
+        Ok(self.only(|b| usize::from(rank(b)) >= lowest && regions[usize::from(players[b] >> 4)]))
     }
 
-    /// Keeps the boards `wanted` says to, by number, in their order.
-    fn retain(&mut self, wanted: impl Fn(usize) -> bool) {
-        let all = std::mem::take(self);
+    /// The boards `wanted` says to keep, by number, in their order.
+    fn only(&self, wanted: impl Fn(usize) -> bool) -> Self {
+        let mut some = Self {
+            units: self.units.clone(),
+            items: self.items.clone(),
+            comps: self.comps.clone(),
+            ..Self::default()
+        };
         let (mut units, mut items) = (0, 0);
-        for b in 0..all.len() {
-            let (unit_end, item_end) = (all.unit_end[b] as usize, all.item_end[b] as usize);
+        for b in 0..self.len() {
+            let (unit_end, item_end) = (self.unit_end[b] as usize, self.item_end[b] as usize);
             if wanted(b) {
-                self.place.push(all.place[b]);
-                self.level.push(all.level[b]);
-                self.comp.push(all.comp[b]);
-                self.unit.extend_from_slice(&all.unit[units..unit_end]);
-                self.star.extend_from_slice(&all.star[units..unit_end]);
-                self.held.extend_from_slice(&all.held[units..unit_end]);
-                self.item.extend_from_slice(&all.item[items..item_end]);
+                some.place.push(self.place[b]);
+                some.level.push(self.level[b]);
+                some.comp.push(self.comp[b]);
+                some.unit.extend_from_slice(&self.unit[units..unit_end]);
+                some.star.extend_from_slice(&self.star[units..unit_end]);
+                some.held.extend_from_slice(&self.held[units..unit_end]);
+                some.item.extend_from_slice(&self.item[items..item_end]);
                 // Neither run outgrows the one it came from.
-                self.unit_end.push(self.unit.len() as u32);
-                self.item_end.push(self.item.len() as u32);
+                some.unit_end.push(some.unit.len() as u32);
+                some.item_end.push(some.item.len() as u32);
             }
             (units, items) = (unit_end, item_end);
         }
-        self.units = all.units;
-        self.items = all.items;
-        self.comps = all.comps;
+        some
     }
 }
 
@@ -246,18 +250,12 @@ pub(super) fn number(all: &mut Vec<String>, id: String) -> Option<u8> {
     u8::try_from(at).ok().filter(|&n| n != u8::MAX)
 }
 
-/// A file's column in the numbering of `all`, which learns the file's new ids.
-fn renumber(all: &mut Vec<String>, ids: Vec<String>, column: &[u8]) -> Result<Vec<u8>, String> {
-    let to: Vec<u8> = ids
-        .into_iter()
+/// The numbers of a file's ids in `all`, which learns the new ones.
+fn numbers(all: &mut Vec<String>, ids: Vec<String>) -> Result<Vec<u8>, String> {
+    ids.into_iter()
         .map(|id| number(all, id))
         .collect::<Option<_>>()
-        .ok_or("over 255 different ids")?;
-    column
-        .iter()
-        .map(|&v| to.get(usize::from(v)).copied())
-        .collect::<Option<_>>()
-        .ok_or_else(|| "it points past its ids".into())
+        .ok_or_else(|| "over 255 different ids".into())
 }
 
 fn offset(n: usize) -> Result<u32, String> {
@@ -343,7 +341,9 @@ mod tests {
             &points_past,
             &miscounted,
         ] {
-            assert!(Columns::default().push_file(bad).is_err());
+            let mut columns = Columns::default();
+            assert!(columns.push_file(bad).is_err());
+            assert!(columns.units.is_empty() && columns.place.is_empty());
         }
         let mut b = Columns::default();
         b.push_file(&ok).unwrap();
@@ -366,8 +366,8 @@ mod tests {
                 rank: Rank::Master,
                 ..Sample::default()
             };
-            let kept = columns.keep(&file(header, column), &sample);
-            kept.map(|()| columns.len()).ok()
+            let sampled = columns.sampled(&file(header, column), &sample);
+            sampled.map(|c| c.len()).ok()
         };
         // A Master in an Emerald lobby.
         assert_eq!(kept(players, &[1], RankedBy::Player), Some(1));

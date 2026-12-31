@@ -48,28 +48,17 @@ fn reply(name: &str) -> Reply {
     file_reply(&bytes(name))
 }
 
-/// The server's boards, read from a copy: loading deletes a file it can't read.
+/// The server's boards.
 static BOARDS: LazyLock<Boards> = LazyLock::new(|| {
-    let (store, files) = copied("boards-fixture");
-    store.load(&files, &Sample::default()).unwrap()
+    let store = served(catalog("Completed"));
+    store
+        .load(&expected().explorer, &Sample::default())
+        .unwrap()
 });
 
-/// A store with all the server's files.
-fn copied(name: &str) -> (BoardStore, ExplorerFiles) {
-    copied_for(name, catalog("Completed"))
-}
-
-fn copied_for(name: &str, catalog: Arc<Catalog>) -> (BoardStore, ExplorerFiles) {
-    let (dir, files) = (temp_dir(name), expected().explorer);
-    for name in files
-        .boards
-        .iter()
-        .chain([&files.comps])
-        .chain(&files.samples)
-    {
-        std::fs::write(dir.join(name), bytes(name)).unwrap();
-    }
-    (BoardStore::new(dir, catalog), files)
+/// The server's files, only to load: a sync deletes the ones it doesn't list.
+fn served(catalog: Arc<Catalog>) -> BoardStore {
+    BoardStore::new(fixture_path("contract/boards"), catalog)
 }
 
 /// `unit:<id>`, `item:<id>` and `part:<id>`, a component.
@@ -139,8 +128,12 @@ fn the_boards_hold_what_the_server_says() {
 
 #[test]
 fn each_sample_holds_the_boards_the_server_counts() {
-    let (store, files) = copied("boards-samples");
-    let samples = expected().samples;
+    let store = served(catalog("Completed"));
+    let Expected {
+        explorer: files,
+        samples,
+        ..
+    } = expected();
     assert!(samples.len() > 2);
     for Sampled { sample, games, avg } in samples {
         let boards = store.load(&files, &sample).unwrap();
@@ -157,7 +150,7 @@ fn each_sample_holds_the_boards_the_server_counts() {
 
 #[test]
 fn a_ranks_boards_come_with_every_ranks_for_artifacts() {
-    let (store, files) = copied_for("boards-artifacts", catalog("Artifact"));
+    let (store, files) = (served(catalog("Artifact")), expected().explorer);
     let of = |rank, regions: &[Region]| {
         let regions = regions.to_vec();
         let sample = Sample {
@@ -178,7 +171,7 @@ fn a_ranks_boards_come_with_every_ranks_for_artifacts() {
 
 #[test]
 fn the_samples_file_is_fetched_only_for_part_of_the_sample() {
-    let (_, files) = copied("boards-samples-fetched");
+    let files = expected().explorer;
     let dir = temp_dir("boards-samples-sync");
     let store = BoardStore::new(&dir, catalog("Completed"));
     let masters = Sample {
@@ -329,6 +322,28 @@ fn a_dropped_connection_is_tried_once_more() {
         store.sync(&dropped.client(), &files, &Sample::default()),
         Err(LinkError::Unreachable { .. })
     ));
+}
+
+#[test]
+fn a_copy_damaged_on_disk_is_fetched_again_in_the_same_sync() {
+    let files = expected().explorer;
+    let dir = temp_dir("boards-damaged-copy");
+    let store = BoardStore::new(&dir, catalog("Completed"));
+    for name in files.names() {
+        std::fs::write(dir.join(name), bytes(name)).unwrap();
+    }
+    let mut points_past = bytes(&files.boards[1]);
+    *points_past.last_mut().unwrap() = 254;
+    std::fs::write(dir.join(&files.boards[1]), points_past).unwrap();
+    std::fs::write(dir.join(&files.comps), b"").unwrap();
+    assert!(store.load(&files, &Sample::default()).is_none());
+
+    let fake = Fake::start(vec![reply(&files.boards[1]), reply(&files.comps)]);
+    let boards = store
+        .sync(&fake.client(), &files, &Sample::default())
+        .unwrap();
+    assert_eq!(explore(&boards, &[]), explore(&BOARDS, &[]));
+    assert!(store.load(&files, &Sample::default()).is_some());
 }
 
 #[test]

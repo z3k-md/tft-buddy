@@ -1,18 +1,22 @@
-//! The board files on disk: the ones the stats pack names (`GET /api/boards/<name>`). A file never
-//! changes under its name, so [`BoardStore::sync`] fetches only the ones that are new.
+//! The board files on disk: the ones the stats pack names. A file never changes under its name, so
+//! [`BoardStore::sync`] fetches only the ones that are new.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use buddy_set::Catalog;
 
 use super::Boards;
 use super::file::Columns;
-use crate::client::{Client, LinkError};
+use crate::client::{Client, Fetched, LinkError};
 use crate::files::write_atomic;
 use crate::sample::Sample;
 use crate::stats::ExplorerFiles;
+
+/// For one file: 1 MB has to make it over a slow connection.
+const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The board files on disk, in a folder of their own.
 pub struct BoardStore {
@@ -32,27 +36,20 @@ impl BoardStore {
     /// The boards of `sample` in the listed files, with every rank's beside them, from disk alone;
     /// `None` when a file is missing or can't be read.
     pub fn load(&self, files: &ExplorerFiles, sample: &Sample) -> Option<Boards> {
-        self.read(files, sample, |_, path| Ok(std::fs::read(path)?))
+        self.read(files, sample, None)
             .inspect_err(|e| log::info!("ranked boards: not all on disk ({e})"))
             .ok()
     }
 
-    /// The boards of `sample` in the listed files, fetching the ones not on disk yet. Files no longer
-    /// listed are deleted once all it needs are here.
+    /// The boards of `sample` in the listed files, fetching the ones not on disk yet, or damaged
+    /// there. Files no longer listed are deleted once all it needs are here.
     pub fn sync(
         &self,
         client: &Client,
         files: &ExplorerFiles,
         sample: &Sample,
     ) -> Result<Boards, LinkError> {
-        let boards = self.read(files, sample, |name, path| match std::fs::read(path) {
-            Ok(bytes) => Ok(bytes),
-            // A first sync is dozens of requests: one dropped connection shouldn't end it.
-            Err(_) => match client.board_file(name) {
-                Err(LinkError::Unreachable { .. }) => client.board_file(name),
-                answer => answer,
-            },
-        })?;
+        let boards = self.read(files, sample, Some(client))?;
         self.keep_only(files);
         Ok(boards)
     }
@@ -61,61 +58,70 @@ impl BoardStore {
         &self,
         files: &ExplorerFiles,
         sample: &Sample,
-        get: impl Fn(&str, &Path) -> Result<Vec<u8>, LinkError>,
+        server: Option<&Client>,
     ) -> Result<Boards, LinkError> {
         let _span = buddy_perf::span("boards.read");
-        if !sample.is_whole() && files.samples.is_none() {
-            return Err(LinkError::Decode(
-                "it doesn't say which boards are whose".into(),
-            ));
-        }
+        let samples = match &files.samples {
+            _ if sample.is_whole() => None,
+            Some(name) => Some(name),
+            None => {
+                let problem = "it doesn't say which boards are whose";
+                return Err(LinkError::Decode(problem.into()));
+            }
+        };
         let mut columns = Columns::default();
-        let mut everyone = None;
-        for name in files.listed(sample) {
-            // The name comes from the server and becomes a path here.
-            if !is_file_name(name) {
-                return Err(LinkError::Decode(format!(
-                    "{name:?} isn't a board file's name"
-                )));
-            }
-            let path = self.dir.join(name);
-            let bytes = get(name, &path)?;
-            let read = if *name == files.comps {
-                columns.set_comps(&bytes)
-            } else if files.samples.as_ref() == Some(name) {
-                everyone = sample.every_rank().map(|all| (columns.clone(), all));
-                let all = everyone.as_mut().map(|(c, all)| c.keep(&bytes, all));
-                all.unwrap_or(Ok(()))
-                    .and_then(|()| columns.keep(&bytes, sample))
-            } else {
-                columns.push_file(&bytes)
-            };
-            if let Err(problem) = read {
-                // A damaged copy would fail every time: the next sync fetches it again.
-                let _ = std::fs::remove_file(&path);
-                return Err(LinkError::Decode(format!("{name}: {problem}")));
-            }
-            if !path.exists()
-                && let Err(e) = write_atomic(&path, &bytes)
-            {
-                log::warn!("ranked boards {}: couldn't write: {e}", path.display());
-            }
+        for name in &files.boards {
+            self.open(name, server, |bytes| columns.push_file(bytes))?;
         }
-        let boards = Boards::new(columns, self.catalog.clone());
+        self.open(&files.comps, server, |bytes| columns.set_comps(bytes))?;
+
+        let boards = |columns| Boards::new(columns, self.catalog.clone());
+        let Some(samples) = samples else {
+            return Ok(boards(columns));
+        };
+        let every_rank = sample.every_rank();
+        let (some, everyone) = self.open(samples, server, |bytes| {
+            let everyone = every_rank.as_ref().map(|all| columns.sampled(bytes, all));
+            Ok((columns.sampled(bytes, sample)?, everyone.transpose()?))
+        })?;
         Ok(match everyone {
-            Some((columns, _)) => boards.among(Boards::new(columns, self.catalog.clone())),
-            None => boards,
+            Some(everyone) => boards(some).among(boards(everyone)),
+            None => boards(some),
         })
     }
 
+    /// What `read` makes of the file called `name`: the copy on disk or, when that is missing or
+    /// damaged, the one on `server`, which is then kept.
+    fn open<T>(
+        &self,
+        name: &str,
+        server: Option<&Client>,
+        mut read: impl FnMut(&[u8]) -> Result<T, String>,
+    ) -> Result<T, LinkError> {
+        // The name comes from the server and becomes a path here.
+        if !is_file_name(name) {
+            let problem = format!("{name:?} isn't a board file's name");
+            return Err(LinkError::Decode(problem));
+        }
+        let mut read = |bytes: &[u8]| {
+            read(bytes).map_err(|problem| LinkError::Decode(format!("{name}: {problem}")))
+        };
+        let path = self.dir.join(name);
+        let kept = std::fs::read(&path).map_err(LinkError::from);
+        let server = match (kept.and_then(|bytes| read(&bytes)), server) {
+            (Err(_), Some(server)) => server,
+            (kept, _) => return kept,
+        };
+        let bytes = download(server, name)?;
+        let found = read(&bytes)?;
+        if let Err(e) = write_atomic(&path, &bytes) {
+            log::warn!("ranked boards {}: couldn't write: {e}", path.display());
+        }
+        Ok(found)
+    }
+
     fn keep_only(&self, files: &ExplorerFiles) {
-        let listed: HashSet<&str> = files
-            .boards
-            .iter()
-            .chain([&files.comps])
-            .chain(&files.samples)
-            .map(String::as_str)
-            .collect();
+        let listed: HashSet<&str> = files.names().map(String::as_str).collect();
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
             return;
         };
@@ -128,6 +134,22 @@ impl BoardStore {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
+    }
+}
+
+fn download(server: &Client, name: &str) -> Result<Vec<u8>, LinkError> {
+    let path = format!("/api/boards/{name}");
+    let ask = || server.file(&path, None, TIMEOUT);
+    let answer = match ask() {
+        // A first sync is dozens of requests: one dropped connection shouldn't end it.
+        Err(LinkError::Unreachable { .. }) => ask(),
+        answer => answer,
+    };
+    match answer? {
+        Fetched::New { value, .. } => Ok(value),
+        Fetched::NotModified => Err(LinkError::Decode(format!(
+            "GET {path} answered 304 to a request without an ETag"
+        ))),
     }
 }
 

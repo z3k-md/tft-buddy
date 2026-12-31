@@ -168,10 +168,8 @@ pub struct ExplorerFiles {
 }
 
 impl ExplorerFiles {
-    /// The ones that hold `sample`: the whole one doesn't need to know whose boards are whose.
-    pub(crate) fn listed(&self, sample: &Sample) -> impl Iterator<Item = &String> {
-        let samples = self.samples.iter().filter(|_| !sample.is_whole());
-        self.boards.iter().chain([&self.comps]).chain(samples)
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.boards.iter().chain([&self.comps]).chain(&self.samples)
     }
 }
 

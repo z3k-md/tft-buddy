@@ -20,8 +20,6 @@ pub const DEFAULT_SERVER_URL: &str = "https://tftbuddy-catalog.zee.md";
 /// over 1 MB; anything near this is something else.
 const MAX_BODY: u64 = 16 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
-/// For a board file: 1 MB has to make it over a slow connection.
-const BOARD_FILE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Shown to the player as it reads.
 #[derive(Debug, thiserror::Error)]
@@ -91,13 +89,6 @@ impl Client {
 
     pub fn base_url(&self) -> &str {
         &self.base_url
-    }
-
-    /// `GET /api/boards/<name>`: a board file the stats pack names.
-    pub(crate) fn board_file(&self, name: &str) -> Result<Vec<u8>, LinkError> {
-        let path = format!("/api/boards/{name}");
-        let mut response = self.get(&path, None, BOARD_FILE_TIMEOUT)?;
-        read_bytes(&mut response, &self.base_url)
     }
 
     /// GETs a file as it is, unless `etag` is still current.
