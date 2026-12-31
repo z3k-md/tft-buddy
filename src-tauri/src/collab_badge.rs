@@ -105,12 +105,15 @@ struct Group {
 struct Known {
     group: Option<Group>,
     badge: Option<Badge>,
+    /// The game's client area and the badge's place while the pointer is over it: its card is up.
+    pointed: Option<(ClientRect, Rect)>,
 }
 
 /// Taken after the planner's locks and before the stats'; never while [`PLACED`] is held.
 static KNOWN: Mutex<Known> = Mutex::new(Known {
     group: None,
     badge: None,
+    pointed: None,
 });
 /// The window's native handle, once it exists; 0 before (and on Linux).
 static HWND: AtomicIsize = AtomicIsize::new(0);
@@ -174,6 +177,9 @@ fn sync(app: &AppHandle, known: &mut Known) {
     if known.badge != badge {
         let _ = app.emit_to(LABEL, BADGE_EVENT, &badge);
         known.badge = badge;
+        if known.pointed.is_some() {
+            send_card(app, known);
+        }
     }
 }
 
@@ -256,7 +262,10 @@ pub fn follow(app: &AppHandle, settings: &Settings, client: Option<ClientRect>) 
         let _ = app.run_on_main_thread(move || native_window::place(hwnd, rect, moved));
     } else if hide {
         // Its window won't hear the pointer leave.
-        send_card(app, None);
+        let mut known = lock(&KNOWN);
+        known.pointed = None;
+        send_card(app, &known);
+        drop(known);
         let _ = app.run_on_main_thread(move || native_window::hide(hwnd));
     }
 }
@@ -295,8 +304,16 @@ fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
     (x, y, w, h)
 }
 
-fn send_card(app: &AppHandle, card: Option<Card>) {
-    let _ = app.emit_to(crate::overlay::LABEL, CARD_EVENT, card);
+fn send_card(app: &AppHandle, known: &Known) {
+    let _ = app.emit_to(crate::overlay::LABEL, CARD_EVENT, known.card());
+}
+
+impl Known {
+    /// The card to draw, while the pointer is over the badge.
+    fn card(&self) -> Option<Card<'_>> {
+        let (client, at) = self.pointed?;
+        Some(card(self.badge.as_ref()?, client, at))
+    }
 }
 
 /// The badge as it is now, for a window that just loaded.
@@ -309,13 +326,9 @@ pub fn collab_badge() -> Option<Badge> {
 #[tauri::command(rename_all = "snake_case")]
 pub fn collab_card(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, on: bool) {
     let client = crate::windows::game_rect(&shared).filter(|_| on);
-    let known = lock(&KNOWN);
-    let at = lock(&PLACED).shown();
-    let card = match (&known.badge, client, at) {
-        (Some(badge), Some(client), Some(at)) => Some(card(badge, client, at)),
-        _ => None,
-    };
-    send_card(&app, card);
+    let mut known = lock(&KNOWN);
+    known.pointed = client.zip(lock(&PLACED).shown());
+    send_card(&app, &known);
 }
 
 fn card(badge: &Badge, client: ClientRect, (x, y, w, h): Rect) -> Card<'_> {
@@ -428,6 +441,24 @@ mod tests {
         let group = of_group(&status(Some(0)), &Arc::new(Catalog::bundled())).unwrap();
         let card = card(&group.badge, CLIENT, (100 + 1720, 50 + 360, 344, 144));
         assert_eq!((card.x, card.y, card.w, card.h), (0.5, 0.25, 0.1, 0.1));
+    }
+
+    #[test]
+    fn the_card_is_up_only_while_the_badge_is_pointed_at_and_is_the_badge_as_it_is_now() {
+        let catalog = Arc::new(Catalog::bundled());
+        let badge = |i| of_group(&status(Some(i)), &catalog).unwrap().badge;
+        let mut known = Known {
+            group: None,
+            badge: Some(badge(0)),
+            pointed: None,
+        };
+        assert!(known.card().is_none());
+        known.pointed = Some((CLIENT, (100, 50, 112, 46)));
+        assert_eq!(known.card().unwrap().badge, &badge(0));
+        known.badge = Some(badge(1));
+        assert_eq!(known.card().unwrap().badge, &badge(1));
+        known.badge = None;
+        assert!(known.card().is_none());
     }
 
     #[test]

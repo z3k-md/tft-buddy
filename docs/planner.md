@@ -128,7 +128,7 @@ Sona unlocks at level 10 once Collab has inspired its champions 20 times, so Col
 - This match's Collab champions are ringed. The ones you had at the last Snapshot are underlined, or without one, those on the board that's up.
 - **Until Sona** is how many more Collab champions to play beside that board until she's unlocked, and who they can be.
 - Point at a board to see it above. **Hold** opens it in a tab of its own and highlights both it and the board you came from.
-- A board counts games that ended on it or with a champion or two changed. The server lists those with at least 40.
+- A board counts games that ended on it, or on one that shares at least seven champions with it besides Sona. The server lists those with at least 40.
 
 ## Highlights
 

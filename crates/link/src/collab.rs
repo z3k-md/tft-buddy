@@ -37,8 +37,8 @@ pub struct Late {
 pub struct StatsFinish {
     /// Sorted, with her.
     pub unit_ids: Vec<String>,
-    /// Boards that ended on it, or with a champion or two changed; then those that came first, and
-    /// first or second.
+    /// Boards that ended on it or shared at least seven more champions with it; then those that came
+    /// first, and first or second.
     pub count: u32,
     pub wins: u32,
     pub top2: u32,
@@ -60,10 +60,11 @@ impl LateBoards {
     /// played late, and a dozen boards alone say more about luck than about the group.
     const PRIOR: f64 = 20.0;
 
+    /// `None` without boards of both kinds: the prior alone says nothing of the group.
     fn shares(&self) -> Option<Late> {
         let total = |places: &Places<u32>| f64::from(places.iter().sum::<u32>());
         let (collab, others) = (total(&self.collab), total(&self.others));
-        if others == 0.0 {
+        if collab == 0.0 || others == 0.0 {
             return None;
         }
         let par = self.others.map(|n| f64::from(n) / others);
@@ -127,7 +128,7 @@ mod tests {
             let collab = [boards, 0, 0, 0, 0, 0, 0, 0];
             LateBoards { collab, others }.shares().unwrap().collab[0]
         };
-        assert_eq!(first(0), 0.5);
+        assert!((0.5..0.55).contains(&first(1)));
         assert_eq!(first(20), 0.75);
         assert!(first(2000) > 0.99);
         let shares = LateBoards {
@@ -137,6 +138,15 @@ mod tests {
         .shares()
         .unwrap();
         assert!((shares.collab.iter().sum::<f64>() - 1.0).abs() < 1e-9);
-        assert_eq!(LateBoards::default().shares(), None);
+    }
+
+    #[test]
+    fn a_group_nobody_played_late_has_no_shares() {
+        let (some, none) = ([5; 8], [0; 8]);
+        let shares = |collab, others| LateBoards { collab, others }.shares();
+        assert!(shares(some, some).is_some());
+        assert_eq!(shares(none, some), None);
+        assert_eq!(shares(some, none), None);
+        assert_eq!(shares(none, none), None);
     }
 }

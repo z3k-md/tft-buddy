@@ -2,8 +2,7 @@
   // The right side of the planner: the boards' tabs, then the traits of the one that's up beside it
   // and what it adds up to. Under it is what the ranked boards say of it, or, when asked, the routes to
   // Smeech or the boards to end on with Sona.
-  import { computed, ref, shallowRef, toRef, watch } from 'vue';
-  import { withJoining } from './board';
+  import { computed, ref, toRef, watch } from 'vue';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
   import BoardStats from './BoardStats.vue';
@@ -17,12 +16,12 @@
   import type { PlanView } from './planView';
   import { SMEECH, type Route } from './routes';
   import type { OverviewPack, Term } from './statsTypes';
-  import { tallyTraits } from './tally';
   import TraitColumn from './TraitColumn.vue';
-  import type { BoardSeen, CollabStatus, PlanUnit } from './types';
+  import type { BoardSeen, CollabStatus } from './types';
   import UnlockRoutes from './UnlockRoutes.vue';
   import { useFinishes, type FinishRow } from './useFinishes';
   import type { PlanActions } from './usePlanActions';
+  import { usePreview } from './usePreview';
   import { useRoutes } from './useRoutes';
 
   const props = defineProps<{
@@ -89,30 +88,18 @@
   // There's room for one list under the board.
   watch(routes.open, (on) => on && (finishes.open.value = false));
   watch(finishes.open, (on) => on && (routes.open.value = false));
-  /** The row the pointer is on, in either list. */
-  const pointed = shallowRef<Route | null>(null);
-  const ending = shallowRef<FinishRow | null>(null);
-  watch(
-    [routes.open, finishes.open, finishes.available],
-    () => (pointed.value = ending.value = null)
-  );
-  // The row under the pointer stays when its route is in the next answer too.
-  watch(routes.found, (now) => {
-    const team = pointed.value?.team.join();
-    pointed.value = now?.find((r) => r.team.join() === team) ?? null;
+  /** The row the pointer is on, in either list, on the board in the plan's place. */
+  const { route, finish, shown } = usePreview({
+    index: toRef(props, 'index'),
+    plan: toRef(props, 'plan'),
+    held: toRef(props, 'held'),
+    routes,
+    finishes,
+    bridge: props.bridge,
+    styleAt: props.styleAt,
   });
-
-  /** That row, as the board shows it. */
-  interface Shown {
-    units: PlanUnit[];
-    /** Where in `units` those who sit out are. */
-    sits?: ReadonlySet<number>;
-    joins?: ReadonlyMap<string, 'buy' | 'bench'>;
-    /** The player's, on a board that isn't the plan's. */
-    owned?: ReadonlyMap<string, number>;
-    tallies: ReturnType<typeof tallyTraits>;
-  }
-  const shown = shallowRef<Shown | null>(null);
+  /** What the ranked boards say of the plan, while it's the plan that's on the board. */
+  const placed = computed(() => (shown.value ? null : breakdown.value));
   /** Where the lit trait's units are on the board; null lights every one. */
   const highlight = computed(() => {
     // A route starts with the plan's own units; a board to end on has none of them.
@@ -121,44 +108,6 @@
     if (props.light) return of(props.light) ?? [];
     return (searched.value && of(searched.value)) || null;
   });
-  watch([pointed, ending], async ([route, finish], _, onCleanup) => {
-    let current = true;
-    onCleanup(() => (current = false));
-    const next = route ? await routeShown(route) : finish ? await finishShown(finish) : null;
-    if (current) shown.value = next;
-  });
-
-  async function finishShown({ unit_ids }: FinishRow): Promise<Shown> {
-    const [hexes] = await props.bridge.arrange([unit_ids]).catch(() => [[]]);
-    const units = unit_ids.map((unit_id, i) => ({ unit_id, hex: hexes[i] ?? null }));
-    return {
-      units,
-      owned: finishes.mine.value,
-      tallies: tallyTraits(props.index, units, [], props.styleAt, props.held),
-    };
-  }
-
-  async function routeShown(route: Route): Promise<Shown> {
-    const { units, summons, bonus_traits } = props.plan;
-    const joins = new Map([
-      ...route.bench.map((id) => [id, 'bench'] as const),
-      ...route.buys.map((b) => [b.id, 'buy'] as const),
-    ]);
-    // Without places the board shows only who sits out.
-    const [hexes] = await props.bridge.arrange([[...joins.keys()]]).catch(() => [[]]);
-    const joining = [...joins.keys()].map((unit_id, i) => ({ unit_id, hex: hexes[i] ?? null }));
-    // Of a champion's copies, the last go first.
-    const sits = new Set(units.flatMap((u, i) => (u.unit_id === SMEECH ? [i] : [])));
-    for (const id of route.sits)
-      sits.add(units.findLastIndex((u, i) => u.unit_id === id && !sits.has(i)));
-    const team = route.team.map((unit_id) => ({ unit_id, hex: null }));
-    return {
-      units: withJoining(units, summons, joining),
-      sits,
-      joins,
-      tallies: tallyTraits(props.index, team, bonus_traits, props.styleAt, props.held),
-    };
-  }
 
   function hold({ team }: Route) {
     const board = { unit_ids: team, bonus_traits: props.plan.bonus_traits };
@@ -189,7 +138,7 @@
         <BoardTools
           :plan="plan"
           :board="board"
-          :breakdown="breakdown"
+          :breakdown="placed"
           :actions="actions"
           @snapshot="emit('snapshot')"
         />
@@ -218,14 +167,14 @@
           :plan="plan"
           :routes="routes"
           :finishes="finishes"
-          :breakdown="breakdown"
+          :breakdown="placed"
           @adjust="adjustEmblem"
         />
         <FinishList
           v-if="finishes.open.value && finishes.available.value"
           :index="index"
           :finishes="finishes"
-          @show="(finish) => (ending = finish)"
+          @show="(row) => (finish = row)"
           @hold="holdFinish"
         />
         <UnlockRoutes
@@ -233,7 +182,7 @@
           :index="index"
           :routes="routes"
           :style-at="styleAt"
-          @show="(route) => (pointed = route)"
+          @show="(row) => (route = row)"
           @hold="hold"
         />
         <BoardStats
