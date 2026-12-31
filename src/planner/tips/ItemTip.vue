@@ -11,7 +11,7 @@
   import StatIcon from './StatIcon.vue';
   import type { CatalogItem, HeldBy } from '../../contract';
   import TipText from './TipText.vue';
-  import type { TipTarget } from '../../ui/tips';
+  import type { TipTarget } from './tips';
   import { useIcons } from '../../art';
 
   const props = defineProps<{

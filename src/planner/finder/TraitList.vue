@@ -9,7 +9,7 @@
   import { TRAIT_KINDS, type CatalogIndex } from '../catalog';
   import { styleVar, type TraitTally } from '../tally';
   import type { CatalogTrait } from '../../contract';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;

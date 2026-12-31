@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // How the games Explorer's filters leave went, over the table, with whose games they are beside it.
   import type { Finishes } from '../../contract';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import Average from '../parts/Average.vue';
   import { fmtCount, fmtShare } from '../stats';
   import { ADJUSTED } from './rows';

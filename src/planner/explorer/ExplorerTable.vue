@@ -10,7 +10,7 @@
   import { ADJUSTED, HOLDER_FACES, type Column, type ExplorerRow } from './rows';
   import { byCarries, fmtCount, fmtDelta, fmtShare, pickLineup, tone } from '../stats';
   import type { OverviewPack } from '../../contract';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import TraitHex from '../parts/TraitHex.vue';
   import type { PlanActions } from '../usePlanActions';
 

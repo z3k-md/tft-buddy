@@ -22,7 +22,7 @@
   import { AVERAGE, type Stats } from './stats';
   import { unitTerm } from './terms';
   import TipLayer from './tips/TipLayer.vue';
-  import { tips } from '../ui/tips';
+  import { tips } from './tips/tips';
   import Toast from './Toast.vue';
   import { usePlanActions } from './usePlanActions';
   import { usePlanner } from './usePlanner';

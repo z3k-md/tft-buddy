@@ -1,6 +1,6 @@
 // `bun test`. Where a tooltip goes.
 import { expect, test } from 'bun:test';
-import { placeLabel, placeTip } from './tips';
+import { placeLabel, placeTip } from './usePlaced';
 
 const room = { w: 1000, h: 700 };
 const tip = { w: 200, h: 300 };

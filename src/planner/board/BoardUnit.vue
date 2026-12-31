@@ -7,7 +7,7 @@
   import { costVar, type CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
   import Lock from '../../ui/Lock.vue';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import { useIcons } from '../../art';
 
   const props = defineProps<{

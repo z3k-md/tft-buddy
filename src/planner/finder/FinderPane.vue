@@ -20,7 +20,7 @@
   import type { FinderTab } from './tabs';
   import { fmtCount, type Stats } from '../stats';
   import { termKey, termText, unitsOf } from '../terms';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import TopTab from './TopTab.vue';
   import TraitsTab from './TraitsTab.vue';
   import type { CollabStatus, Levels, Term } from '../../contract';

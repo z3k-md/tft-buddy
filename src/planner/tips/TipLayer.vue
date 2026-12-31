@@ -10,7 +10,7 @@
   import type { HeldBy } from '../../contract';
   import type { TraitTally } from '../tally';
   import TraitTip from './TraitTip.vue';
-  import { besideRect, tips, type OpenTip, type TipTarget } from '../../ui/tips';
+  import { besideRect, tips, type OpenTip, type TipTarget } from './tips';
   import UnitTip from './UnitTip.vue';
   import { usePlaced } from './usePlaced';
 

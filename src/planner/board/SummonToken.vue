@@ -6,7 +6,7 @@
   import type { CatalogIndex } from '../catalog';
   import { bundledArt, useIcons } from '../../art';
   import { styleVar, type TraitTally } from '../tally';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;

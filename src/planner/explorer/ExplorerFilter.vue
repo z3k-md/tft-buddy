@@ -3,7 +3,7 @@
   // item. One the games are without is only its name: nothing else about it matters. So is an item on
   // anyone: the table is of who should hold it.
   import { computed } from 'vue';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import type { CatalogIndex } from '../catalog';
   import type { Term } from '../../contract';
   import Face from '../parts/Face.vue';

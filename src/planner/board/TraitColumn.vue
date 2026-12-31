@@ -7,7 +7,7 @@
   import { ref, watch } from 'vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { styleVar, type TraitTally } from '../tally';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import { useMoreBelow } from '../../ui/useMoreBelow';
 
   const props = defineProps<{

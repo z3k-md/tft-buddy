@@ -4,7 +4,7 @@
 // A tooltip opens after a short rest, moves at once from one anchor to the next, and stays open
 // while the pointer crosses into it, so its champions can be clicked.
 import { shallowRef } from 'vue';
-import { clientRect } from './zoom';
+import { clientRect } from '../../ui/zoom';
 
 export type TipTarget =
   | { kind: 'trait'; id: string }
@@ -80,30 +80,3 @@ export const tips = {
     open.value = null;
   },
 };
-
-const GAP = 8;
-
-/** Where a control's label goes: centred under it, and kept inside the planner. */
-export function placeLabel(
-  anchor: { left: number; right: number; bottom: number },
-  w: number,
-  room: { w: number }
-): { left: number; top: number } {
-  const left = (anchor.left + anchor.right - w) / 2;
-  return { left: Math.max(GAP, Math.min(left, room.w - w - GAP)), top: anchor.bottom };
-}
-
-/** Where a tooltip goes: beside its anchor, on its right unless there is no room, and kept inside
- * the planner (`room`). All in the planner's own pixels. */
-export function placeTip(
-  anchor: { left: number; right: number; top: number },
-  tip: { w: number; h: number },
-  room: { w: number; h: number }
-): { left: number; top: number } {
-  let left = anchor.right + GAP;
-  if (left + tip.w > room.w - GAP) left = anchor.left - GAP - tip.w;
-  return {
-    left: Math.max(GAP, Math.min(left, room.w - tip.w - GAP)),
-    top: Math.max(GAP, Math.min(anchor.top - 4, room.h - tip.h - GAP)),
-  };
-}

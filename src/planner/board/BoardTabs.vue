@@ -12,7 +12,7 @@
   import Glyph from '../../ui/Glyph.vue';
   import NameField from '../parts/NameField.vue';
   import { renamed } from '../plans';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import { MAX_TABS } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
   import { clientRect, cssZoom } from '../../ui/zoom';

@@ -5,7 +5,7 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import type { GameText } from './gamedata';
-  import type { TipTarget } from '../../ui/tips';
+  import type { TipTarget } from './tips';
   import TraitLines from './TraitLines.vue';
   import type { CatalogUnit } from '../../contract';
   import { useIcons } from '../../art';

@@ -10,7 +10,7 @@
   import type { Shown } from './shown';
   import type { OverviewPack } from '../../contract';
   import { itemTerm, unitsOf } from '../terms';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

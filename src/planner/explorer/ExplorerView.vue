@@ -13,7 +13,7 @@
   import type { PlanView } from '../planView';
   import { AVERAGE, fmtCount, statsLine, useNow } from '../stats';
   import type { StatsOverview } from '../../contract';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

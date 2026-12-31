@@ -4,7 +4,7 @@
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
   import { costVar, type CatalogIndex } from '../catalog';
-  import { tips } from '../../ui/tips';
+  import { tips } from '../tips/tips';
   import { useIcons } from '../../art';
 
   const props = defineProps<{
