@@ -1,9 +1,9 @@
 <script setup lang="ts">
   // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
   // right, or Explorer over both. Every change is an edit through `bridge`, and the screen renders
-  // the state Rust sends back. The search box keeps the keyboard (keys.ts).
+  // the state Rust sends back.
   import type { Levels, Term } from '../contract';
-  import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+  import { computed, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './board/BoardArea.vue';
   import { openBoards, tabBeside } from './board/boardTabs';
   import type { PlannerBridge } from './bridge';
@@ -15,7 +15,7 @@
   import { useFinder } from './finder/finder';
   import FinderBar from './finder/FinderBar.vue';
   import FinderPane from './finder/FinderPane.vue';
-  import { isForPage, keyAction, type KeyAction } from './keys';
+  import type { KeyAction } from './keys';
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
@@ -25,6 +25,7 @@
   import TipLayer from './tips/TipLayer.vue';
   import { tips } from './tips/tips';
   import Toast from './Toast.vue';
+  import { useKeyboard } from './useKeyboard';
   import { usePlanActions } from './usePlanActions';
   import { usePlanner } from './usePlanner';
   import { preloadImages, useIcons } from '../art';
@@ -193,23 +194,6 @@
     focusSearch();
   }
 
-  const searchBox = ref<InstanceType<typeof FinderBar | typeof ExplorerBar> | null>(null);
-  watch(searchBox, () => focusSearch());
-  function focusSearch() {
-    void nextTick(() => searchBox.value?.input?.focus());
-  }
-  /** Whether `at` is a field other than the search: a plan's name, the Collab filter. */
-  function isOtherField(at: Element | null): boolean {
-    const field = at?.closest('input, textarea');
-    return !!field && field !== searchBox.value?.input;
-  }
-  /** Clicks anywhere but a text field leave the keyboard where it is, except that one away from
-   * another field ends its typing. */
-  function keepFocus(e: MouseEvent) {
-    if (isOtherField(document.activeElement)) return;
-    if (!(e.target as Element).closest('input, textarea')) e.preventDefault();
-  }
-
   function switchBoard(step: 1 | -1) {
     if (state.value) void actions.loadPlan(tabBeside(state.value, step));
   }
@@ -250,31 +234,23 @@
   };
   /** What a board key or a pasted code changes is to be seen. */
   const onBoard = new Set<KeyAction>(['newBoard', 'nextBoard', 'previousBoard']);
-  function onKey(e: KeyboardEvent) {
-    // Not the active element: a field that ends on this press is already gone.
-    if (props.paused || isOtherField(e.target as Element)) return;
-    const [typed, matches] = exploring.value
-      ? [!!explorer.text.value, explorer.hits.value.length > 0]
-      : [!!finder.text.value, !!finder.hit.value];
-    const action = keyAction(e, { typed, matches });
-    // Clicks leave the keyboard in the search box, so it's on a button only to go through them.
-    const onButton = e.target instanceof HTMLButtonElement;
-    if (isForPage(e, action, onButton)) return;
-    searchBox.value?.input?.focus();
-    if (!action) return;
-    e.preventDefault();
-    const act = (exploring.value && exploringKeys[action]) || keys[action];
-    if (exploring.value && onBoard.has(action)) showExplorer(false);
-    act();
-  }
+  const searchBox = ref<InstanceType<typeof FinderBar | typeof ExplorerBar> | null>(null);
+  const { focusSearch, keepFocus } = useKeyboard({
+    box: searchBox,
+    paused: () => !!props.paused,
+    search: () =>
+      exploring.value
+        ? { typed: !!explorer.text.value, matches: explorer.hits.value.length > 0 }
+        : { typed: !!finder.text.value, matches: !!finder.hit.value },
+    act(action) {
+      const act = (exploring.value && exploringKeys[action]) || keys[action];
+      if (exploring.value && onBoard.has(action)) showExplorer(false);
+      act();
+    },
+  });
 
-  watch(
-    () => props.paused,
-    (paused) => !paused && focusSearch()
-  );
   const keep = useSubscriptions();
   onMounted(() => {
-    window.addEventListener('keydown', onKey);
     // Each opening starts on the board with nothing typed; what was searched for is still there.
     void keep(
       bridge.onOpened(() => {
@@ -287,7 +263,6 @@
     );
     void keep(bridge.onSnapshot(takeSnapshot));
   });
-  onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
