@@ -977,7 +977,7 @@ function madeUpTable(
   levels: Levels | null
 ): Table {
   const seed = (text: string) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
-  const wanted = filters.flatMap((f) => (f.without ? [] : f.any));
+  const wanted = filters.flatMap((f) => f.any.filter((t) => !t.without));
   const every = Math.round(464_120 / 4 ** Math.min(filters.length, 5) / (levels ? 3 : 1));
   const base = round(4.5 - Math.min(filters.length, 5) * 0.09);
   const finishes = (boards: number, average: number, adjusted: number): Finishes => {
@@ -997,7 +997,6 @@ function madeUpTable(
     total: finishes(every, base, base),
     overall: 4.5,
     levels: madeUpGrid(base, every, null).all,
-    units: index.units.map((u) => row(u.id)),
     stars: index.units.flatMap((u) => [1, 2, 3].map((star) => row(u.id, star))),
     items: items.map((id) => row(id)),
     held: held.map((unit_id, n) => ({

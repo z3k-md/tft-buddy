@@ -1,11 +1,11 @@
 <script setup lang="ts">
   // What Explorer counts: its filters, the final levels, and the planner's champions to filter by.
-  import { computed, ref, watch } from 'vue';
+  import { computed } from 'vue';
   import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
   import type { Explorer } from './explorer';
   import { MAX_FILTERS, unitsAlone } from './explorer';
-  import ExplorerFilter from './ExplorerFilter.vue';
+  import ExplorerChain from './ExplorerChain.vue';
   import Face from '../parts/Face.vue';
   import { covers, LEVELS } from '../levels';
   import type { PlanView } from '../planView';
@@ -18,44 +18,23 @@
     plan: PlanView;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
-  const emit = defineEmits<{ search: [] }>();
-  const { filters, levels, table, pickLevel, clear } = props.explorer;
+  const { cards, levels, table, pickLevel, clear } = props.explorer;
   const { toggleUnit, addUnits, withUnits } = props.explorer;
 
   const team = computed(() => [...props.plan.copies.keys()].filter((id) => props.index.unit(id)));
-  const wanted = computed(() => new Set(unitsAlone(filters.value)));
+  const wanted = computed(() => new Set(unitsAlone(cards.value)));
   /** Whether there's room for all of them. */
   const room = computed(() => !!withUnits(team.value));
-
-  /** What was just added is in sight, however many there are. */
-  const list = ref<HTMLElement | null>(null);
-  watch(
-    filters,
-    (now, last) => {
-      const at = now.findLastIndex((f, i) => f.any.length > (last[i]?.any.length ?? 0));
-      if (now.length >= last.length) list.value?.children[at]?.scrollIntoView({ block: 'nearest' });
-    },
-    { flush: 'post' }
-  );
 </script>
 
 <template>
   <aside class="rail">
-    <SectionHead :title="filters.length ? `Filters · ${filters.length}/${MAX_FILTERS}` : 'Filters'">
-      <button v-if="filters.length || levels" class="link" @click="clear">Clear</button>
+    <SectionHead :title="cards.length ? `Filters · ${cards.length}/${MAX_FILTERS}` : 'Filters'">
+      <button v-if="cards.length || levels" class="link" @click="clear">Clear</button>
     </SectionHead>
-    <div ref="list" class="filters">
-      <ExplorerFilter
-        v-for="(filter, at) in filters"
-        :key="at"
-        :index="index"
-        :explorer="explorer"
-        :filter="filter"
-        :at="at"
-        :style-at="styleAt"
-        @or="emit('search')"
-      />
-      <p v-if="!filters.length" class="muted">
+    <div class="filters">
+      <ExplorerChain v-if="cards.length" :index="index" :explorer="explorer" :style-at="styleAt" />
+      <p v-else class="muted">
         {{ levels ? 'Final level only' : 'All games' }}
       </p>
     </div>
@@ -114,21 +93,14 @@
     flex: none;
   }
   .rail > .filters {
-    display: flex;
     flex: 0 1 auto;
-    flex-direction: column;
-    gap: 6px;
     min-height: 40px;
-    padding-top: 8px;
+    padding: 8px 8px 0 0;
     /* The scrollbar is beside them, not over them. */
     margin-right: -8px;
-    padding-right: 8px;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--gold-dark) transparent;
-  }
-  .filters > * {
-    flex: none;
   }
   .filters p {
     margin: 4px 0;

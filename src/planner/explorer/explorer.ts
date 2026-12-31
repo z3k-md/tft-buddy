@@ -1,5 +1,6 @@
 // Explorer: the planner's other screen, a table of everything on the ranked boards some filters
-// leave. Every filter has to hold; one takes any of its terms, or none of them. Rust counts it
+// leave. They're a chain of cards, each with or without something, "and" or "or" between them: "or"
+// binds first, so a run of it is one choice among the rest. Rust counts it
 // (crates/link/src/boards/explorer/table.rs). Only what the player types or clicks: no shop, capture
 // or match state (docs/compliance.md). The planner's board is one of the things to click.
 import { computed, ref, shallowRef, type Ref } from 'vue';
@@ -14,7 +15,6 @@ import type { ItemKind } from '../contract/types';
 
 // crates/link/src/boards/explorer/table.rs
 export const MAX_FILTERS = 16;
-export const MAX_ANY = 16;
 
 /** With more champions whose items can be listed than this, they're a list by name. */
 export const HOLDER_FACES = 5;
@@ -33,6 +33,8 @@ export interface ExplorerRow {
   id: string;
   /** What filtering by it adds; null for a comp. */
   term: Term | null;
+  /** What leaving it out leaves out: a champion at any star, unless they're listed by star. */
+  out: Term | null;
   name: string;
   /** A champion's star, or a trait's breakpoint. */
   at: number | null;
@@ -55,71 +57,86 @@ export interface Sort {
 }
 const UP: readonly Column[] = ['name', 'average', 'adjusted', 'delta'];
 
-/** The champion a filter is about, when it's one alone. */
-const alone = (f: Filter) => (f.any.length === 1 && !f.without ? f.any[0] : null);
-/** A champion as a filter starts: at two stars or better, whatever it costs. */
-export const twoStars = (id: string): Term => ({ kind: 'unit', id, star: 2, exact: false });
-/** A champion's star as a filter with or without it starts: without it is without it at any. */
-function suited(term: Term, without: boolean): Term {
-  const [from, to] = without ? [2, 1] : [1, 2];
-  return term.kind === 'unit' && !term.exact && term.star === from ? { ...term, star: to } : term;
+/** One filter: only games with this, or without it. */
+export interface Card {
+  term: Term;
+  without: boolean;
+  /** Joined to the one before it by "or", not "and". */
+  or: boolean;
 }
-const filterKey = (f: Filter) => `${f.without} ${f.any.map(termKey).join(',')}`;
-/** The champions every game has because a filter says so. */
-export const unitsAlone = (filters: readonly Filter[]): string[] =>
-  filters.flatMap((f) => {
-    const term = alone(f);
-    return term?.kind === 'unit' ? [term.id] : [];
-  });
+export const wants = (term: Term): Card => ({ term, without: false, or: false });
+
+/** A champion at one star, as a filter with them starts. */
+export const twoStars = (id: string): Term => ({ kind: 'unit', id, star: 2, exact: true });
+/** As one without them starts: a champion at another star would still be there. */
+export const anyStar = (id: string): Term => ({ kind: 'unit', id, star: 1, exact: false });
+export const isAnyStar = (term: Term) => term.kind === 'unit' && !term.exact && term.star === 1;
+/** The star a search asks for, and no other. */
+const oneStar = (term: Term): Term => (term.kind === 'unit' ? { ...term, exact: true } : term);
+
+/** Whether an "or" joins it to one beside it. */
+export const isEither = (cards: readonly Card[], at: number) => cards[at].or || !!cards[at + 1]?.or;
+/** What every game has because a filter says so. */
+const alone = (cards: readonly Card[]) =>
+  cards.flatMap((c, at) => (c.without || isEither(cards, at) ? [] : [c.term]));
+export const unitsAlone = (cards: readonly Card[]): string[] =>
+  alone(cards).flatMap((t) => (t.kind === 'unit' ? [t.id] : []));
 /** The champions some filter wants, each once. */
-export const unitsWanted = (filters: readonly Filter[]): string[] => [
-  ...new Set(
-    filters.flatMap((f) =>
-      f.without ? [] : f.any.flatMap((t) => (t.kind === 'unit' ? [t.id] : []))
-    )
-  ),
+export const unitsWanted = (cards: readonly Card[]): string[] => [
+  ...new Set(cards.flatMap((c) => (!c.without && c.term.kind === 'unit' ? [c.term.id] : []))),
 ];
 
-/** `filters` with one more; null when there's no room for it. What is wanted already changes instead:
+/** The cards as Rust counts them: every run of "or" is one filter. */
+export function toFilters(cards: readonly Card[]): Filter[] {
+  const filters: Filter[] = [];
+  for (const { term, without, or } of cards) {
+    const choice = { ...term, without };
+    const last = filters.at(-1);
+    if (or && last) last.any.push(choice);
+    else filters.push({ any: [choice] });
+  }
+  return filters;
+}
+
+/** `cards` with one more; null when there's no room for it. What is wanted already changes instead:
  * a champion its star, a trait its breakpoint, and the very same thing to being left out, or back. */
-export function withFilter(
-  filters: readonly Filter[],
-  term: Term,
-  without = false
-): Filter[] | null {
-  const added: Filter = { any: [without ? suited(term, true) : term], without };
-  const same = filters.findIndex((f) => filterKey(f) === filterKey(added));
+export function withCard(cards: readonly Card[], term: Term, without = false): Card[] | null {
+  const is = (a: Term, b: Term) =>
+    termKey(a) === termKey(b) || (a.id === b.id && (isAnyStar(a) || isAnyStar(b)));
+  const single = (test: (c: Card) => boolean) =>
+    cards.findIndex((c, at) => !isEither(cards, at) && test(c));
+  const same = single((c) => c.without === without && termKey(c.term) === termKey(term));
   // Twice an item is two of it.
-  if (same >= 0 && (without || term.kind !== 'item')) return [...filters];
-  const at = filters.findIndex((f) => {
-    if (f.any.length !== 1) return false;
-    const [there] = f.any;
-    if (f.without !== without) return termKey(suited(there, true)) === termKey(suited(term, true));
+  if (same >= 0 && (without || term.kind !== 'item')) return [...cards];
+  const at = single(({ term: there, without: out }) => {
+    if (out !== without) return is(there, term);
     return !without && there.kind === term.kind && there.id === term.id && term.kind !== 'item';
   });
-  if (at >= 0) return filters.map((f, i) => (i === at ? added : f));
-  return filters.length < MAX_FILTERS ? [...filters, added] : null;
+  if (at >= 0) return cards.with(at, { term, without, or: false });
+  return cards.length < MAX_FILTERS ? [...cards, { term, without, or: false }] : null;
 }
 
-/** One filter with another term it takes. */
-export function orTerm(filters: readonly Filter[], at: number, term: Term): Filter[] {
-  if (filters[at]?.without) term = suited(term, true);
-  return filters.map((f, i) => {
-    const there = f.any.some((t) => termKey(t) === termKey(term));
-    return i !== at || there || f.any.length >= MAX_ANY ? f : { ...f, any: [...f.any, term] };
-  });
+/** "and" to "or" before one of them, or back. */
+export const joinCard = (cards: readonly Card[], at: number): Card[] =>
+  at > 0 ? cards.with(at, { ...cards[at], or: !cards[at].or }) : [...cards];
+
+/** Without one of them: those it stood between are joined as the looser of its two joins. */
+export function dropCard(cards: readonly Card[], at: number): Card[] {
+  const next = cards.at(at + 1);
+  const rest = cards.toSpliced(at, 1);
+  return next && at < rest.length ? rest.with(at, { ...next, or: next.or && cards[at].or }) : rest;
 }
 
-/** The filters without one term; a filter with none left goes. */
-export const dropTerm = (filters: readonly Filter[], at: number, nth: number): Filter[] =>
-  filters.flatMap((f, i) => {
-    if (i !== at) return [f];
-    const any = f.any.filter((_, n) => n !== nth);
-    return any.length ? [{ ...f, any }] : [];
-  });
+/** With one of them at another place, `to` counting without it. Between two that an "or" joins it's
+ * a choice too; anywhere else it's "and". */
+export function moveCard(cards: readonly Card[], from: number, to: number): Card[] {
+  if (to === from) return [...cards];
+  const rest = dropCard(cards, from);
+  return rest.toSpliced(to, 0, { ...cards[from], or: !!rest[to]?.or });
+}
 
-/** A search as filters. Its components are of one item, so they come as what they make. */
-export function filtersFor(index: CatalogIndex, terms: readonly Term[]): Filter[] {
+/** A search as cards. Its components are of one item, so they come as what they make. */
+export function cardsFor(index: CatalogIndex, terms: readonly Term[]): Card[] {
   const parts = terms.flatMap((t) => (t.kind === 'component' ? [t.id] : []));
   const spare = (id: string, but: string) => {
     const at = parts.indexOf(but);
@@ -130,10 +147,10 @@ export function filtersFor(index: CatalogIndex, terms: readonly Term[]): Filter[
     return a && b && parts.includes(a) && spare(b, a) ? [{ kind: 'item', id, on: null }] : [];
   });
   const rest = made.length ? terms.filter((t) => t.kind !== 'component') : terms;
-  const each = rest.map((term) => ({ any: [term], without: false }));
+  const each = rest.map(wants);
   // One that's asked for by name is already an item they make.
   const there = made.some((m) => rest.some((t) => t.kind === 'item' && t.id === m.id));
-  return made.length && !there ? [...each, { any: made, without: false }] : each;
+  return there ? each : [...each, ...made.map((term, i) => ({ ...wants(term), or: i > 0 }))];
 }
 
 /** The fewest games to be listed, to choose from. */
@@ -157,17 +174,18 @@ export interface TableView {
 export function rowsOf(
   index: CatalogIndex,
   pack: OverviewPack | null,
-  filters: readonly Filter[],
+  cards: readonly Card[],
   table: Table,
   { tab, split, on, kind }: TableView
 ): ExplorerRow[] {
-  const wanted = filters.flatMap((f) => alone(f) ?? []);
+  const wanted = alone(cards);
   const has = (kind: Term['kind'], id: string) =>
     wanted.some((t) => t.kind === kind && t.id === id && (t.kind !== 'item' || t.on === on));
-  const row = (of: TableRow, name: string, term: Term | null): ExplorerRow => ({
+  const row = (of: TableRow, name: string, term: Term | null, out = term): ExplorerRow => ({
     key: `${of.id} ${of.at ?? ''}`,
     id: of.id,
     term,
+    out,
     name,
     at: of.at,
     holder: of.holder,
@@ -181,11 +199,11 @@ export function rowsOf(
   });
   switch (tab) {
     case 'champions':
-      return (split ? table.stars : table.units).flatMap((r) => {
-        if (!index.unit(r.id) || (!split && has('unit', r.id))) return [];
-        const star = r.at ?? 2;
-        const exact = r.at !== null && star < 3;
-        return [row(r, index.nameOf(r.id), { kind: 'unit', id: r.id, star, exact })];
+      return table.stars.flatMap((r) => {
+        const star = r.at ?? 0;
+        if (!index.unit(r.id) || (!split && (star !== 2 || has('unit', r.id)))) return [];
+        const term: Term = { kind: 'unit', id: r.id, star, exact: true };
+        return [row(r, index.nameOf(r.id), term, split ? term : anyStar(r.id))];
       });
     case 'items': {
       const rows = on ? table.held.find((h) => h.unit_id === on)?.rows : table.items;
@@ -229,7 +247,7 @@ export interface ExplorerOptions {
 }
 
 interface Question {
-  filters: Filter[];
+  cards: Card[];
   levels: Levels | null;
 }
 
@@ -237,7 +255,7 @@ export type Explorer = ReturnType<typeof useExplorer>;
 
 export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   const open = ref(false);
-  const filters = shallowRef<Filter[]>([]);
+  const cards = shallowRef<Card[]>([]);
   const levels = shallowRef<Levels | null>(null);
   const tab = ref<ExplorerTab>('champions');
   const split = ref(false);
@@ -254,8 +272,6 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   });
   /** The fewest games picked; null for as many as suit. */
   const fewest = ref<number | null>(null);
-  /** The filter the next term goes into, as another it takes. */
-  const into = ref<number | null>(null);
 
   const typed = ref('');
   const lit = ref(0);
@@ -268,13 +284,12 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   });
   /** A 5-cost too is at two stars here unless another is typed. */
   const starred = (term: Term) =>
-    term.kind === 'unit' && !search.value?.hasStar(term) ? twoStars(term.id) : term;
+    term.kind === 'unit' && !search.value?.hasStar(term) ? twoStars(term.id) : oneStar(term);
   /** The ranked boards don't say whose Collab it was. */
   const known = (term: Term) =>
     term.kind !== 'trait' || !index.value?.trait(term.id)?.lobby_dependent;
   const reading = computed(() => {
-    const wanted = filters.value.flatMap((f) => alone(f) ?? []);
-    const read = typed.value.trim() ? search.value?.read(typed.value, wanted) : null;
+    const read = typed.value.trim() ? search.value?.read(typed.value, alone(cards.value)) : null;
     // A line that asks for what can't be answered isn't answered without it.
     const all = read && read.done.every(known) ? read.hits : [];
     const hits = all.filter((h) => !h.comp && known(h.term));
@@ -283,97 +298,77 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
       hits: hits.map((h): TermHit => ({ ...h, term: starred(h.term) })),
     };
   });
-  /** The filters with all of `terms`, each one's items on it; null when there's no room for them. */
+  /** The cards with all of `terms`, each one's items on it; null when there's no room for them. */
   const withAll = (terms: readonly Term[]) =>
-    terms.reduce<Filter[] | null>(
-      (all, term) => all && withFilter(all, placed(term, all)),
-      filters.value
+    terms.reduce<Card[] | null>(
+      (all, term) => all && withCard(all, placed(term, all)),
+      cards.value
     );
   /** There's no room for what's typed. */
   const full = computed(() => {
     const { done, hits } = reading.value;
     const hit = hits[lit.value];
-    return !!hit && into.value === null && !withAll([...done, hit.term]);
+    return !!hit && !withAll([...done, hit.term]);
   });
   const hits = computed(() => (full.value ? [] : reading.value.hits));
   /** Whether a row's With or Without can be added. */
-  const fits = (term: Term, without = false) =>
-    (into.value !== null && !without) || !!withFilter(filters.value, term, without);
+  const fits = (term: Term, without = false) => !!withCard(cards.value, term, without);
 
-  function change(next: Filter[]) {
-    if (next.length < filters.value.length) into.value = null;
-    filters.value = next;
+  function change(next: Card[] | null) {
+    if (!next) return;
+    cards.value = next;
     text.value = '';
   }
   /** An item searched for goes on the last champion wanted; an emblem says nothing of who. */
-  function placed(term: Term, among: readonly Filter[]): Term {
+  function placed(term: Term, among: readonly Card[]): Term {
     if (term.kind !== 'item' || term.on || index.value?.item(term.id)?.kind === 'emblem')
       return term;
-    const holder = among.flatMap((f) => alone(f) ?? []).findLast((t) => t.kind === 'unit');
-    return { ...term, on: holder?.id ?? null };
+    return { ...term, on: unitsAlone(among).at(-1) ?? null };
   }
-  function add(term: Term, without = false) {
-    const at = into.value;
-    if (at === null || without) {
-      const next = withFilter(filters.value, term, without);
-      return next ? change(next) : undefined;
-    }
-    change(orTerm(filters.value, at, term));
-    into.value = null;
-  }
+  const add = (term: Term, without = false) => change(withCard(cards.value, term, without));
   function take(hit: TermHit | undefined = hits.value[lit.value]) {
-    if (!hit) return;
-    const terms = [...reading.value.done, hit.term];
-    if (into.value === null) {
-      const next = withAll(terms);
-      if (next) change(next);
-    } else for (const term of terms) add(placed(term, filters.value));
+    if (hit) change(withAll([...reading.value.done, hit.term]));
   }
-  const put = (at: number, nth: number, term: Term) =>
-    change(
-      filters.value.map((f, i) =>
-        i === at ? { ...f, any: f.any.map((t, n) => (n === nth ? term : t)) } : f
-      )
-    );
-  /** Wanted, or left out. */
-  const flip = (at: number) =>
-    change(
-      filters.value.map((f, i) => {
-        const without = !f.without;
-        return i === at ? { any: f.any.map((t) => suited(t, without)), without } : f;
-      })
-    );
-  const drop = (at: number, nth: number) => change(dropTerm(filters.value, at, nth));
+  const put = (at: number, card: Partial<Card>) =>
+    change(cards.value.with(at, { ...cards.value[at], ...card }));
+  /** Wanted, or left out: a champion then at any star, unless it's one other than they start at. */
+  function flip(at: number) {
+    const { term, without } = cards.value[at];
+    const [from, to] = [twoStars, anyStar].map((of) => of(term.id));
+    const [is, then] = without ? [to, from] : [from, to];
+    put(at, { without: !without, term: termKey(term) === termKey(is) ? then : term });
+  }
+  const drop = (at: number) => change(dropCard(cards.value, at));
 
   /** Who an item can be on: the champions wanted, and whoever it's on. */
   function holders(term: Term): (string | null)[] {
     const on = term.kind === 'item' && term.on ? [term.on] : [];
-    return [...new Set([...unitsWanted(filters.value), ...on]), null];
+    return [...new Set([...unitsWanted(cards.value), ...on]), null];
   }
   /** A term's own next one: a trait's breakpoint, or who holds the item. */
-  function turn(at: number, nth: number) {
-    const term = filters.value[at].any[nth];
+  function turn(at: number) {
+    const { term } = cards.value[at];
     if (term.kind === 'item') {
       const all = holders(term);
-      put(at, nth, { ...term, on: all[(all.indexOf(term.on) + 1) % all.length] });
+      put(at, { term: { ...term, on: all[(all.indexOf(term.on) + 1) % all.length] } });
     } else if (term.kind === 'trait') {
       const steps = index.value?.trait(term.id)?.breakpoints ?? [];
       const count = steps[(steps.indexOf(term.count) + 1) % steps.length] ?? term.count;
-      put(at, nth, { ...term, count });
+      put(at, { term: { ...term, count } });
     }
   }
 
   /** All of them, or null when there's no room. */
   const withUnits = (ids: readonly string[]) =>
-    withAll(ids.filter((id) => !unitsAlone(filters.value).includes(id)).map(twoStars));
-  function addUnits(ids: readonly string[]) {
-    const next = withUnits(ids);
-    if (next) change(next);
-  }
+    withAll(ids.filter((id) => !unitsAlone(cards.value).includes(id)).map(twoStars));
+  const addUnits = (ids: readonly string[]) => change(withUnits(ids));
   /** A champion as a filter of its own, or no longer. */
   function toggleUnit(id: string) {
-    const at = filters.value.findIndex((f) => unitsAlone([f]).includes(id));
-    if (at >= 0) drop(at, 0);
+    const all = cards.value;
+    const at = all.findIndex(
+      (c, i) => !c.without && !isEither(all, i) && c.term.kind === 'unit' && c.term.id === id
+    );
+    if (at >= 0) drop(at);
     else addUnits([id]);
   }
 
@@ -386,15 +381,20 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     if (!index.value || (!terms.length && !at) || key === brought) return;
     brought = key;
     levels.value = at;
-    const all = terms.filter(known).map((t) => suited(t, false));
-    change(filtersFor(index.value, all));
+    // A search for any star doesn't say which.
+    const all = terms.filter(known).map((t) => (isAnyStar(t) ? twoStars(t.id) : oneStar(t)));
+    change(cardsFor(index.value, all));
   }
 
   const boards = () => pack.value?.explorer_boards ?? null;
   const ranked = computed(() => !!boards());
   const answers = useAnswers<Question, Question & { from: string | null; table: Table }>(
-    async (q) => ({ ...q, from: boards(), table: await bridge.table(q.filters, q.levels) }),
-    () => ({ filters: filters.value, levels: levels.value }),
+    async (q) => ({
+      ...q,
+      from: boards(),
+      table: await bridge.table(toFilters(q.cards), q.levels),
+    }),
+    () => ({ cards: cards.value, levels: levels.value }),
     JSON.stringify,
     boards,
     computed(() => open.value && ranked.value)
@@ -408,9 +408,9 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   /** The champion whose items are listed, among those the filters want; null for anyone's. */
   const picked = ref<string | null | undefined>(undefined);
   const held = computed(() => {
-    const { table, filters = [] } = answer.value ?? {};
+    const { table, cards = [] } = answer.value ?? {};
     const there = table?.held.map((h) => h.unit_id) ?? [];
-    return [...new Set([...unitsWanted(filters).filter((id) => there.includes(id)), ...there])];
+    return [...new Set([...unitsWanted(cards).filter((id) => there.includes(id)), ...there])];
   });
   const on = computed({
     get: () => {
@@ -425,7 +425,7 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     const { value } = answer;
     if (!index.value || !value) return [];
     const view = { tab: tab.value, split: split.value, on: on.value, kind: kind.value };
-    return rowsOf(index.value, pack.value, value.filters, value.table, view);
+    return rowsOf(index.value, pack.value, value.cards, value.table, view);
   });
   const least = computed(() => fewest.value ?? fewestFor(answer.value?.table.total.boards ?? 0));
   const rows = computed(() =>
@@ -437,7 +437,7 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
 
   return {
     open,
-    filters,
+    cards,
     levels,
     tab,
     split,
@@ -445,7 +445,6 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     sort,
     fewest,
     least,
-    into,
     text,
     hits,
     full,
@@ -468,6 +467,8 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     take,
     put,
     flip,
+    join: (at: number) => change(joinCard(cards.value, at)),
+    carry: (from: number, to: number) => change(moveCard(cards.value, from, to)),
     drop,
     turn,
     toggleUnit,
@@ -490,15 +491,13 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
       lit.value = Math.max(0, Math.min(hits.value.length - 1, lit.value + by));
     },
     erase: () => {
-      const at = filters.value.length - 1;
-      if (at >= 0) drop(at, filters.value[at].any.length - 1);
+      if (cards.value.length) drop(cards.value.length - 1);
     },
-    /** Esc: the text goes, then the "or"; false when there's neither. */
+    /** Esc: the text goes; false when there's none. */
     back: (): boolean => {
-      if (typed.value) text.value = '';
-      else if (into.value !== null) into.value = null;
-      else return false;
-      return true;
+      const some = !!typed.value;
+      text.value = '';
+      return some;
     },
   };
 }

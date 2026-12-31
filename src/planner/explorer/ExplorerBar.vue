@@ -1,6 +1,5 @@
 <script setup lang="ts">
-  // The search box over Explorer: what's typed becomes a filter, or another term of the one an "or"
-  // was asked for.
+  // The search box over Explorer: what's typed becomes a filter.
   import { computed, ref } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import { MAX_FILTERS, type Explorer } from './explorer';
@@ -19,16 +18,13 @@
     code: [code: string];
     named: [name: string | null];
   }>();
-  const { text, hits, full, lit, into, take } = props.explorer;
+  const { text, hits, full, lit, take } = props.explorer;
 
-  const placeholder = computed(() =>
-    into.value === null ? 'Add a filter: champion, item, trait' : 'or…'
-  );
   /** With a champion's star, unless it's the one a filter starts at. */
   function nameOf(term: Term) {
     const name = termName(props.index, term);
     if (term.kind !== 'unit' || term.star === 2) return name;
-    return `${name} ${term.star}★+`;
+    return `${name} ${term.star}★`;
   }
   const box = ref<InstanceType<typeof SearchBox> | null>(null);
   defineExpose({ input: computed(() => box.value?.input ?? null) });
@@ -39,7 +35,7 @@
     <SearchBox
       ref="box"
       v-model="text"
-      :placeholder="placeholder"
+      placeholder="Add a filter: champion, item, trait"
       :naming="naming"
       @code="(code) => emit('code', code)"
       @named="(name) => emit('named', name)"

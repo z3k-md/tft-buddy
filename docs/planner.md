@@ -40,12 +40,12 @@ One box searches for everything, and the tabs under it show what's known of it: 
 **Explorer**, beside the search box, puts a table of everything on the ranked boards in place of the board, to narrow down and sort. What's searched for comes along as its filters, components as what they make, and **Board** or `Esc` goes back.
 
 - What's typed becomes a filter. A game counts when every filter holds. `Enter`, `Tab` or a click adds the lit match, and `Backspace` in an empty box takes the last one off. There can be 16.
+- The filters are a chain, each joined to the next by **and**. A click on it makes it **or**, and puts the two in one frame: Kayle, and Smeech or Rakan. Drag a card to another place to join it to something else.
 - **Without** turns a filter round: only the games that don't have it.
-- **or…** adds another choice to a filter: Smeech or Rakan.
-- A champion is at 2★ or better unless a star is typed, and **Without** one is at any star. Click a star for that one or better, the lit one again for any, and the `+` for that one alone. An item is on the last champion there, whose face it shows; click the face for someone else, or anyone. A trait is at exactly its breakpoint: 3 isn't 5.
+- A champion is at 2★ and no other star, unless one is typed or clicked. **Without** one is at any star; click a star to leave out only that one, and again for any. An item is on the last champion there, whose face it shows; click the face for someone else, or anyone. A trait is at exactly its breakpoint: 3 isn't 5.
 - **Final level** counts only the games that ended there, as in the search.
 - **Your board** has the planner's champions. Click one to filter by it, or **Filter by all**. Nothing of the board counts until then.
-- **Champions**, **Items**, **Traits** and **Comps** list everything there is, 7-costs too. Champions are at 2★ or better, and **By star** splits them. **Other**, under Comps, is the boards of no known comp. Items are the ones on a champion filtered by, or on anyone.
+- **Champions**, **Items**, **Traits** and **Comps** list everything there is, 7-costs too. Champions are at 2★, and **By star** lists them at each. **Other**, under Comps, is the boards of no known comp. Items are the ones on a champion filtered by, or on anyone.
 - Click a heading to sort by it, and again to turn it round. Comps start by average and the rest by Delta, and each keeps its own.
 - **Avg**, **Top 4** and **Win** are how those games really placed. **Adjusted** is the average a search shows: against boards of the same comp at the same final level with as many items, moved towards what's usual when there are few games. So a champion only winning boards can afford gets no credit for that. **Delta** is Adjusted against that of all the games the filters leave: what adding the row does, and what **With** then shows.
 - Rows on few games are left out, and the foot of the table says how many more a lower choice would list. The fewest to be listed can be picked.

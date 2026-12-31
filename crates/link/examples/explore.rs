@@ -4,9 +4,9 @@
 //!
 //! The folder holds `stats.json`, `boards/` and the catalog, `setpack.json`. Each line of stdin is
 //! a question, a JSON list of terms: `[{"kind":"unit","id":"DA_Kayle19","star":2}]`, or that and
-//! some final levels: `[[…], {"from":8,"to":8}]`. Filters ask for Explorer's table instead:
-//! `{"filters":[{"any":[…],"without":true}],"levels":{"from":9,"to":9}}`. Each answer is a line of
-//! stdout.
+//! some final levels: `[[…], {"from":8,"to":8}]`. Filters ask for Explorer's table instead, each of
+//! any of its choices: `{"filters":[{"any":[…]}],"levels":{"from":9,"to":9}}`, a choice being a term
+//! that can have `"without":true`. Each answer is a line of stdout.
 
 mod common;
 

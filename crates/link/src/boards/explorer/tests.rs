@@ -581,16 +581,23 @@ fn a_term_says_only_what_it_needs_to() {
 
 fn only(any: &[Term]) -> Filter {
     Filter {
-        any: any.to_vec(),
-        without: false,
+        any: any.iter().cloned().map(with).collect(),
     }
 }
 
-fn without(any: &[Term]) -> Filter {
-    Filter {
-        any: any.to_vec(),
-        without: true,
-    }
+fn with(term: Term) -> Choice {
+    let without = false;
+    Choice { term, without }
+}
+
+fn not(term: Term) -> Choice {
+    let without = true;
+    Choice { term, without }
+}
+
+fn without(term: Term) -> Filter {
+    let any = vec![not(term)];
+    Filter { any }
 }
 
 fn table(boards: &Boards, filters: &[Filter]) -> Table {
@@ -602,7 +609,7 @@ fn find<'a>(rows: &'a [TableRow], id: &str, at: Option<u8>) -> Option<&'a TableR
 }
 
 #[test]
-fn filters_go_together_and_each_takes_any_of_its_terms_or_none() {
+fn filters_go_together_and_each_takes_any_of_its_choices() {
     let mut b = Sample::default();
     rock(&mut b, 10, ALL, &[("carry", &["edge"]), ("tank", &[])]);
     rock(&mut b, 20, ALL, &[("carry", &["blade"]), ("bass", &[])]);
@@ -615,21 +622,27 @@ fn filters_go_together_and_each_takes_any_of_its_terms_or_none() {
     assert_eq!(count(std::slice::from_ref(&carry)), 70);
     let either = only(&[unit("bass", 1), unit("legend", 1)]);
     assert_eq!(count(std::slice::from_ref(&either)), 60);
-    assert_eq!(count(&[either, without(&[unit("legend", 1)])]), 20);
-    let neither = without(&[unit("tank", 1), item("blade")]);
-    assert_eq!(count(&[carry.clone(), neither]), 40);
-    assert_eq!(count(&[carry, without(&[held("edge", "carry")])]), 60);
+    assert_eq!(count(&[either, without(unit("legend", 1))]), 20);
+    let neither = [without(unit("tank", 1)), without(item("blade"))];
+    assert_eq!(count(&[&[carry.clone()][..], &neither].concat()), 40);
+    assert_eq!(count(&[carry, without(held("edge", "carry"))]), 60);
+    // One can be with something or without something else, and without either isn't without both.
+    let of = |any: Vec<Choice>| count(&[Filter { any }]);
+    let [carry, tank] = [unit("carry", 1), unit("tank", 1)];
+    assert_eq!(of(vec![with(item("blade")), not(carry.clone())]), 100);
+    assert_eq!(of(vec![not(carry.clone()), not(tank)]), 140);
+    assert_eq!(of(vec![with(carry.clone()), not(carry)]), 150);
     // Twice is two of it, and what no board has leaves none, or all of them.
     assert_eq!(count(&[only(&[item("edge")]), only(&[item("edge")])]), 80);
     // But not of what is left out, or of one that takes something else too.
-    let no_edge = without(&[item("edge")]);
+    let no_edge = without(item("edge"));
     assert_eq!(count(&[no_edge.clone(), no_edge]), 60);
     let either = [item("edge"), item("blade")];
     let other_way = [item("blade"), item("edge")];
     assert_eq!(count(&[only(&either), only(&either)]), 110);
     assert_eq!(count(&[only(&either), only(&other_way)]), 110);
     assert_eq!(count(&[only(&[unit("gone", 1)])]), 0);
-    assert_eq!(count(&[without(&[unit("gone", 1)])]), 150);
+    assert_eq!(count(&[without(unit("gone", 1))]), 150);
     // One with nothing in it asks nothing.
     assert_eq!(count(&[only(&[])]), 150);
     let many = vec![only(&[item("edge")]); 17];
@@ -650,19 +663,24 @@ fn the_same_boards_are_the_same_answer_however_they_are_asked_for() {
     rock(&mut b, 50, BOTTOM, &[("tank", FULL), ("drum", &["blade"])]);
     let b = b.boards();
     let out = [unit("bass", 1), unit("drum", 1), item("whisper")];
-    let together = [only(&[unit("carry", 1)]), without(&out)];
+    let [bass, drum, whisper] = out.map(without);
+    let carry = only(&[unit("carry", 1)]);
+    let together = [&carry, &bass, &drum, &whisper].map(Clone::clone);
     let expected = table(&b, &together);
     assert_eq!(expected.total.boards, 40);
     // Added up from many parts it could be better than first.
     assert!(expected.total.adjusted >= Some(1.0));
-    let [bass, drum, whisper] = out.map(|t| without(&[t]));
-    let more = without(&[unit("bass", 2), unit("drum", 1)]);
-    for apart in [
-        vec![bass.clone(), drum.clone(), whisper.clone()],
-        vec![whisper.clone(), more, bass.clone()],
-        vec![drum, without(&[unit("bass", 1), item("whisper")])],
+    let more = without(unit("bass", 2));
+    for filters in [
+        vec![
+            whisper.clone(),
+            more,
+            bass.clone(),
+            carry.clone(),
+            drum.clone(),
+        ],
+        vec![drum.clone(), drum, bass, whisper, carry],
     ] {
-        let filters = [vec![only(&[unit("carry", 1)])], apart].concat();
         assert_eq!(table(&b, &filters), expected);
     }
     // A term that another in the same filter takes in changes nothing.
@@ -716,14 +734,12 @@ fn a_table_says_how_everything_really_placed() {
     let b = b.boards();
     let all = table(&b, &[only(&[unit("carry", 1)])]);
     assert_eq!(all.total.boards, 64);
-    let tank = find(&all.units, "tank", None).unwrap().finishes;
+    let tank = find(&all.stars, "tank", Some(2)).unwrap().finishes;
     assert_eq!((tank.boards, tank.average), (40, Some(4.0)));
     assert_eq!((tank.top4, tank.win), (0.75, 0.25));
-    // By champion they're at two stars or better.
-    assert_eq!(find(&all.units, "baron", None), None);
     let baron = find(&all.stars, "baron", Some(1)).unwrap().finishes;
     assert_eq!((baron.boards, baron.average), (20, Some(1.0)));
-    assert_eq!(find(&all.units, "bass", None), None);
+    assert_eq!(find(&all.stars, "bass", Some(2)), None);
     let stars = [1, 2, 3].map(|s| find(&all.stars, "carry", Some(s)).unwrap().finishes.average);
     assert_eq!(stars, [Some(6.0), Some(1.0), Some(2.0)]);
     let edge = find(&all.items, "edge", None).unwrap();
@@ -774,7 +790,10 @@ fn a_table_and_a_search_agree() {
     assert_eq!(all.total.adjusted, explore(&b, &asked).average);
     let also = |more: Term| explore(&b, &[asked[0].clone(), more]).average;
     let adjusted = |rows: &[TableRow], id: &str, at| find(rows, id, at).unwrap().finishes.adjusted;
-    assert_eq!(adjusted(&all.units, "bass", None), also(unit("bass", 2)));
+    assert_eq!(
+        adjusted(&all.stars, "bass", Some(2)),
+        also(exactly("bass", 2))
+    );
     assert_eq!(
         adjusted(&all.stars, "legend", Some(1)),
         also(exactly("legend", 1))
@@ -808,7 +827,10 @@ fn a_row_says_what_a_filter_for_it_would() {
         vec![only(&[unit("carry", 1), unit("tank", 1)])],
         vec![any("carry"), only(&[item("edge")])],
         vec![any("carry"), only(&[item("edge"), item("blade")])],
-        vec![any("carry"), without(&[unit("bass", 1)])],
+        vec![any("carry"), without(unit("bass", 1))],
+        vec![Filter {
+            any: vec![with(unit("carry", 2)), not(item("edge"))],
+        }],
     ];
     let mut rows = 0;
     for filters in asked {
@@ -816,8 +838,8 @@ fn a_row_says_what_a_filter_for_it_would() {
         let mut check = |row: &TableRow, term: Term| {
             let mut with = filters.clone();
             let same = |f: &Filter| match (&f.any[..], &term) {
-                ([Term::Unit { id, .. }], Term::Unit { id: other, .. }) => {
-                    !f.without && id == other
+                ([one], Term::Unit { id: other, .. }) => {
+                    !one.without && matches!(&one.term, Term::Unit { id, .. } if id == other)
                 }
                 _ => false,
             };
@@ -833,14 +855,6 @@ fn a_row_says_what_a_filter_for_it_would() {
             );
             rows += 1;
         };
-        // One asked for isn't listed, but by its stars.
-        let is_wanted = |id: &str| {
-            let one = |f: &Filter| matches!(&f.any[..], [Term::Unit { id: u, .. }] if u == id);
-            filters.iter().any(|f| !f.without && one(f))
-        };
-        for row in shown.units.iter().filter(|r| !is_wanted(&r.id)) {
-            check(row, unit(&row.id, 2));
-        }
         for row in &shown.stars {
             check(row, exactly(&row.id, row.at.unwrap()));
         }
@@ -883,7 +897,7 @@ fn what_is_kept_stays_within_bounds_and_answers_the_same() {
     rock(&mut b, 60, TOP, &[("carry*3", FULL), ("tank", &["edge"])]);
     rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass*3", &["edge"])]);
     let b = b.boards();
-    let asked = [only(&[unit("carry", 1)]), without(&[unit("bass", 1)])];
+    let asked = [only(&[unit("carry", 1)]), without(unit("bass", 1))];
     let before = table(&b, &asked);
     let units = ["carry", "tank", "bass"].map(|id| [unit(id, 1), unit(id, 2), exactly(id, 2)]);
     let terms = [units.concat(), FULL.iter().map(|id| item(id)).collect()].concat();
@@ -894,7 +908,8 @@ fn what_is_kept_stays_within_bounds_and_answers_the_same() {
                     &b,
                     &[
                         only(std::slice::from_ref(a)),
-                        without(&[b_.clone(), c.clone()]),
+                        without(b_.clone()),
+                        without(c.clone()),
                     ],
                 );
             }

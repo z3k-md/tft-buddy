@@ -14,8 +14,8 @@ mod setpack;
 pub mod stats;
 
 pub use boards::{
-    BoardStore, Boards, Breakdown, Change, EmblemSplit, Explored, Filter, Finishes, Fit, HeldRows,
-    LevelCell, LevelGrid, Levels, Replaced, StarRow, Table, TableRow, Term, TooMany,
+    BoardStore, Boards, Breakdown, Change, Choice, EmblemSplit, Explored, Filter, Finishes, Fit,
+    HeldRows, LevelCell, LevelGrid, Levels, Replaced, StarRow, Table, TableRow, Term, TooMany,
     TooManyFilters,
 };
 pub use builds::Builds;

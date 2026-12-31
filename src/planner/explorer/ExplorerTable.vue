@@ -44,7 +44,7 @@
 
   const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
   const heading = computed(() => {
-    if (tab.value === 'champions' && !split.value) return 'Champion · 2★+';
+    if (tab.value === 'champions' && !split.value) return 'Champion · 2★';
     // A longer list of them says whose items these are itself.
     const whose = tab.value === 'items' && held.value.length <= HOLDER_FACES ? on.value : null;
     return whose ? `Item on ${props.index.nameOf(whose)}` : NAMES[tab.value];
@@ -148,7 +148,7 @@
               :title="tab === 'comps' && !row.id ? 'Boards of no known comp' : row.name"
               >{{ row.name }}</span
             >
-            <span v-if="row.term?.kind === 'unit' && row.at" class="star">{{
+            <span v-if="split && row.term?.kind === 'unit' && row.at" class="star">{{
               '★'.repeat(row.at)
             }}</span>
           </div>
@@ -177,9 +177,9 @@
             </button>
             <button
               class="no"
-              :disabled="!fits(row.term, true)"
+              :disabled="!row.out || !fits(row.out, true)"
               title="Only games without it"
-              @click="add(row.term, true)"
+              @click="row.out && add(row.out, true)"
             >
               Without
             </button>

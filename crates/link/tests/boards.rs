@@ -239,8 +239,10 @@ fn the_explorer_fixture_is_what_explorer_answers() {
 #[test]
 fn the_table_fixture_is_what_the_boards_answer() {
     let filter = |terms: &[&str], without| Filter {
-        any: typed(terms),
-        without,
+        any: typed(terms)
+            .into_iter()
+            .map(|term| Choice { term, without })
+            .collect(),
     };
     let cases = [
         vec![],

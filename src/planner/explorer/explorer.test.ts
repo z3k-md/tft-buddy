@@ -7,15 +7,21 @@ import stats from '../../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import {
-  dropTerm,
+  anyStar,
+  dropCard,
   fewestFor,
+  isAnyStar,
+  joinCard,
   MAX_FILTERS,
-  orTerm,
+  moveCard,
   rowsOf,
   sortRows,
+  toFilters,
   twoStars,
   useExplorer,
-  withFilter,
+  wants,
+  withCard,
+  type Card,
   type TableView,
 } from './explorer';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
@@ -38,83 +44,110 @@ const table: Table = {
   overall: 4.5,
   total: { boards: 1000, average: 4.4, adjusted: 4.3, top4: 0.5, win: 0.1 },
   levels: [0, 0, 0, 0].map(() => ({ average: null, boards: 0 })),
-  units: [row(KAYLE, 1000, 4.3), row(SMEECH, 300, 4.1), row(YORICK, 9, 2), row('gone', 500, 1)],
-  stars: [1, 2, 3].map((at) => row(KAYLE, 300, 5 - at / 2, { at })),
+  stars: [
+    row(KAYLE, 300, 4.5, { at: 1 }),
+    row(KAYLE, 1000, 4.3, { at: 2 }),
+    row(KAYLE, 300, 3.5, { at: 3 }),
+    row(SMEECH, 300, 4.1, { at: 2 }),
+    row(YORICK, 9, 2, { at: 2 }),
+    row('gone', 500, 1, { at: 2 }),
+  ],
   items: [row(RAGEBLADE, 600, 4.2, { holder: KAYLE }), row(itemId('Recurve Bow'), 600, 4)],
   held: [{ unit_id: KAYLE, rows: [row(RAGEBLADE, 500, 4.25)] }],
   traits: [],
   comps: [row(pack.comps[0].key, 700, 4.2), row('unknown', 700, 4), row('', 100, 5.4)],
 };
 const view: TableView = { tab: 'champions', split: false, on: null, kind: 'all' };
-const wants = (...any: Term[]): Filter => ({ any, without: false });
 const kayle = twoStars(KAYLE);
 
-/** "Kayle 2+", "not Smeech 2+ | Yorick 2+". */
-const said = (filters: readonly Filter[]) =>
-  filters.map(({ any, without }) => {
-    const each = any.map((t) => {
-      if (t.kind === 'unit') return `${index.nameOf(t.id)} ${t.star}${t.exact ? '' : '+'}`;
-      return t.kind === 'item' && t.on
-        ? `${termName(index, t)} on ${index.nameOf(t.on)}`
-        : termName(index, t);
-    });
-    return `${without ? 'not ' : ''}${each.join(' | ')}`;
+/** "Kayle 2", "not Smeech", "or Yorick 3". */
+const said = (cards: readonly Card[]) =>
+  cards.map(({ term: t, without, or }) => {
+    let name = termName(index, t);
+    if (t.kind === 'unit' && !isAnyStar(t)) name += ` ${t.star}${t.exact ? '' : '+'}`;
+    if (t.kind === 'item' && t.on) name += ` on ${index.nameOf(t.on)}`;
+    return `${or ? 'or ' : ''}${without ? 'not ' : ''}${name}`;
   });
 
 describe('filters', () => {
+  const three = { ...kayle, star: 3 } as Term;
+
   test('what is wanted already changes instead of being there twice', () => {
-    const put = (...of: Parameters<typeof withFilter>) => withFilter(...of) ?? [];
-    let all = put([wants(kayle)], { ...kayle, star: 2, exact: true } as Term);
-    expect(said(all)).toEqual(['Kayle 2']);
-    all = put(all, { ...kayle, star: 2, exact: true } as Term, true);
-    expect(said(all)).toEqual(['not Kayle 2']);
+    const put = (...of: Parameters<typeof withCard>) => withCard(...of) ?? [];
+    let all = put([wants(kayle)], three);
+    expect(said(all)).toEqual(['Kayle 3']);
+    all = put(all, three, true);
+    expect(said(all)).toEqual(['not Kayle 3']);
     // Another star of it can be wanted with that.
-    expect(said(put(all, kayle))).toEqual(['not Kayle 2', 'Kayle 2+']);
+    expect(said(put(all, kayle))).toEqual(['not Kayle 3', 'Kayle 2']);
+    // But not beside being without them at any.
+    all = put([wants(kayle)], anyStar(KAYLE), true);
+    expect(said(all)).toEqual(['not Kayle']);
+    expect(said(put(all, three))).toEqual(['Kayle 3']);
     // The same item twice is two of it.
     const blade: Term = { kind: 'item', id: RAGEBLADE, on: null };
     expect(put([wants(blade)], blade)).toHaveLength(2);
     expect(put(put([], blade, true), blade, true)).toHaveLength(1);
   });
 
-  test('without a champion is without them at any star', () => {
-    const without = withFilter([wants(kayle)], kayle, true)!;
-    expect(said(without)).toEqual(['not Kayle 1+']);
-    expect(said(withFilter(without, kayle)!)).toEqual(['Kayle 2+']);
-    expect(said(orTerm(without, 0, twoStars(SMEECH)))).toEqual(['not Kayle 1+ | Smeech 1+']);
-    const three = { ...kayle, star: 3 } as Term;
-    expect(said(withFilter([], three, true)!)).toEqual(['not Kayle 3+']);
-  });
-
   test('there are only so many', () => {
     const many = index.units.slice(0, MAX_FILTERS).map((u) => wants(twoStars(u.id)));
-    const [first] = many[0].any;
-    expect(withFilter(many, twoStars(index.units[MAX_FILTERS].id))).toBeNull();
+    expect(withCard(many, twoStars(index.units[MAX_FILTERS].id))).toBeNull();
     // Changing one of them needs no room.
-    expect(withFilter(many, { ...first, star: 3 } as Term)).toHaveLength(MAX_FILTERS);
+    expect(withCard(many, { ...many[0].term, star: 3 } as Term)).toHaveLength(MAX_FILTERS);
   });
 
-  test('one takes any of its terms, and goes with the last', () => {
-    const either = orTerm([wants(kayle)], 0, twoStars(SMEECH));
-    expect(said(either)).toEqual(['Kayle 2+ | Smeech 2+']);
-    expect(orTerm(either, 0, kayle)).toEqual(either);
-    expect(said(dropTerm(either, 0, 0))).toEqual(['Smeech 2+']);
-    expect(dropTerm(dropTerm(either, 0, 0), 0, 0)).toEqual([]);
+  const [K, S, Y] = [KAYLE, SMEECH, YORICK].map((id) => wants(twoStars(id)));
+
+  test('a run of "or" is one choice among the rest', () => {
+    const all = joinCard([K, S, { ...Y, without: true }], 2);
+    expect(said(all)).toEqual(['Kayle 2', 'Smeech 2', 'or not Yorick 2']);
+    const choice = (c: Card) => ({ ...c.term, without: false });
+    expect(toFilters(all)).toEqual([
+      { any: [choice(K)] },
+      { any: [choice(S), { ...choice(Y), without: true }] },
+    ]);
+    expect(joinCard(joinCard(all, 1), 1)).toEqual(all);
+    // Nothing is before the first.
+    expect(joinCard(all, 0)).toEqual(all);
+  });
+
+  test('without one of them, an "or" still joins only what it did', () => {
+    const [andOr, orAnd] = [2, 1].map((at) => joinCard([K, S, Y], at));
+    expect(said(dropCard(andOr, 1))).toEqual(['Kayle 2', 'Yorick 2']);
+    expect(said(dropCard(orAnd, 1))).toEqual(['Kayle 2', 'Yorick 2']);
+    expect(said(dropCard(orAnd, 0))).toEqual(['Smeech 2', 'Yorick 2']);
+    const either = joinCard(andOr, 1);
+    expect(said(dropCard(either, 1))).toEqual(['Kayle 2', 'or Yorick 2']);
+    expect(said(dropCard(either, 0))).toEqual(['Smeech 2', 'or Yorick 2']);
+    expect(dropCard([K], 0)).toEqual([]);
+  });
+
+  test('one moved between two that an "or" joins is a choice too', () => {
+    const all = joinCard([K, S, Y], 1);
+    expect(said(moveCard(all, 2, 1))).toEqual(['Kayle 2', 'or Yorick 2', 'or Smeech 2']);
+    expect(said(moveCard(all, 2, 0))).toEqual(['Yorick 2', 'Kayle 2', 'or Smeech 2']);
+    expect(said(moveCard(all, 0, 2))).toEqual(['Smeech 2', 'Yorick 2', 'Kayle 2']);
+    expect(moveCard(all, 1, 1)).toEqual(all);
   });
 });
 
 describe('rows', () => {
-  const names = (filters: Filter[], v: Partial<TableView> = {}) =>
-    rowsOf(index, pack, filters, table, { ...view, ...v }).map((r) => r.name);
+  const names = (cards: Card[], v: Partial<TableView> = {}) =>
+    rowsOf(index, pack, cards, table, { ...view, ...v }).map((r) => r.name);
 
   test('every champion is listed but the ones a filter gives every game', () => {
     expect(names([])).toEqual(['Kayle', 'Smeech', 'Yorick']);
     expect(names([wants(kayle)])).toEqual(['Smeech', 'Yorick']);
     // Either of two isn't on every board, nor is one left out.
-    expect(names([wants(kayle, twoStars(SMEECH))])).toHaveLength(3);
+    expect(names([wants(kayle), { ...wants(twoStars(SMEECH)), or: true }])).toHaveLength(3);
     // Its stars still tell its games apart.
     const [one, , three] = rowsOf(index, pack, [wants(kayle)], table, { ...view, split: true });
-    expect(one.term).toEqual({ ...kayle, star: 1, exact: true } as Term);
-    expect(three.term).toEqual({ ...kayle, star: 3, exact: false } as Term);
+    expect([one.term, one.out]).toEqual([1, 1].map((star) => ({ ...kayle, star }) as Term));
+    expect(three.term).toEqual({ ...kayle, star: 3 } as Term);
+    // Listed without them, they're left out whole.
+    const [smeech] = rowsOf(index, pack, [wants(kayle)], table, view);
+    expect([smeech.term, smeech.out]).toEqual([twoStars(SMEECH), anyStar(SMEECH)]);
   });
 
   test('items are anyone’s, or those on one champion', () => {
@@ -170,7 +203,7 @@ function setup() {
     explorer.text.value = text;
     explorer.take();
   };
-  return { explorer, asked, type, filters: () => said(explorer.filters.value) };
+  return { explorer, asked, type, filters: () => said(explorer.cards.value) };
 }
 
 describe('useExplorer', () => {
@@ -192,26 +225,26 @@ describe('useExplorer', () => {
   test('what is typed becomes filters, a champion at two stars unless another is typed', () => {
     const { explorer, type, filters } = setup();
     type('kayle guinsoo');
-    expect(filters()).toEqual(['Kayle 2+', "Guinsoo's Rageblade on Kayle"]);
+    expect(filters()).toEqual(['Kayle 2', "Guinsoo's Rageblade on Kayle"]);
     type('kayle 1');
-    expect(filters()[0]).toBe('Kayle 1+');
+    expect(filters()[0]).toBe('Kayle 1');
     type('kayle 2');
-    expect(filters()[0]).toBe('Kayle 2+');
-    explorer.turn(1, 0);
+    expect(filters()[0]).toBe('Kayle 2');
+    explorer.turn(1);
     expect(filters()[1]).toBe("Guinsoo's Rageblade");
     explorer.erase();
     explorer.flip(0);
-    expect(filters()).toEqual(['not Kayle 1+']);
+    expect(filters()).toEqual(['not Kayle']);
     explorer.flip(0);
-    expect(filters()).toEqual(['Kayle 2+']);
+    expect(filters()).toEqual(['Kayle 2']);
   });
 
   test('a number beside a trait says nothing of the champion before it', () => {
     const { type, filters } = setup();
     type('kayle 5 pentakill');
-    expect(filters()).toEqual(['Kayle 2+', '5 Pentakill']);
+    expect(filters()).toEqual(['Kayle 2', '5 Pentakill']);
     type('smeech 2 pentakill');
-    expect(filters()[0]).toBe('Kayle 2+');
+    expect(filters()[0]).toBe('Kayle 2');
   });
 
   test('comps go by their average, and keep a sort of their own', () => {
@@ -234,7 +267,7 @@ describe('useExplorer', () => {
     expect(explorer.hits.value).toEqual([]);
     const collab = index.traits.find((t) => t.lobby_dependent)!;
     explorer.enter([kayle, { kind: 'trait', id: collab.id, count: 3 }], null);
-    expect(said(explorer.filters.value)).toEqual(['Kayle 2+']);
+    expect(said(explorer.cards.value)).toEqual(['Kayle 2']);
   });
 
   test('a search for a level alone comes along, and components as what they make', () => {
@@ -245,7 +278,7 @@ describe('useExplorer', () => {
     explorer.enter([part('B.F. Sword'), part('Sparring Gloves')], null);
     expect(filters()).toEqual(['Infinity Edge']);
     explorer.enter([part('B.F. Sword'), kayle, part('B.F. Sword')], null);
-    expect(filters()).toEqual(['Kayle 2+', 'Deathblade']);
+    expect(filters()).toEqual(['Kayle 2', 'Deathblade']);
     // They are of the one asked for by name, not of another.
     const edge: Term = { kind: 'item', id: itemId('Infinity Edge'), on: null };
     explorer.enter([edge, part('B.F. Sword'), part('Sparring Gloves')], null);
@@ -268,21 +301,14 @@ describe('useExplorer', () => {
     expect(filters()).toHaveLength(MAX_FILTERS);
     const smeech = twoStars(SMEECH);
     expect([explorer.fits(smeech), explorer.fits(smeech, true)]).toEqual([false, false]);
-    // But as one of two it goes into a filter that's there.
-    explorer.into.value = 0;
-    expect(explorer.fits(smeech)).toBe(true);
-    type('smeech');
-    expect(filters()).toHaveLength(MAX_FILTERS);
-    expect(filters()[0]).toContain('Smeech 2+');
   });
 
   test('one of two in an "or" is still to be asked for by itself', () => {
     const { explorer, filters } = setup();
-    explorer.add(kayle);
-    explorer.into.value = 0;
-    explorer.add(twoStars(SMEECH));
     explorer.addUnits([KAYLE, SMEECH]);
-    expect(filters()).toEqual(['Kayle 2+ | Smeech 2+', 'Kayle 2+', 'Smeech 2+']);
+    explorer.join(1);
+    explorer.addUnits([KAYLE, SMEECH]);
+    expect(filters()).toEqual(['Kayle 2', 'or Smeech 2', 'Kayle 2', 'Smeech 2']);
   });
 
   test('other boards take the table down until they have answered', async () => {
@@ -311,32 +337,35 @@ describe('useExplorer', () => {
     expect(explorer.table.value).toBeNull();
   });
 
-  test('an "or" takes the next term, once', () => {
-    const { explorer, type, filters } = setup();
-    type('smeech');
-    explorer.into.value = 0;
-    type('yorick');
+  test('what is typed goes on the end with an "and", whatever joins the rest', async () => {
+    const { explorer, asked, type, filters } = setup();
+    explorer.enter([], null);
+    type('smeech yorick');
+    explorer.join(1);
     type('kayle');
-    expect(filters()).toEqual(['Smeech 2+ | Yorick 2+', 'Kayle 2+']);
-    explorer.into.value = 0;
-    expect(explorer.back()).toBe(true);
-    expect(explorer.back()).toBe(false);
+    expect(filters()).toEqual(['Smeech 2', 'or Yorick 2', 'Kayle 2']);
+    await settled();
+    expect(asked.at(-1)!.map((f) => f.any.length)).toEqual([2, 1]);
+    explorer.carry(2, 1);
+    expect(filters()).toEqual(['Smeech 2', 'or Kayle 2', 'or Yorick 2']);
+    explorer.text.value = 'a';
+    expect([explorer.back(), explorer.back()]).toEqual([true, false]);
   });
 
   test('a search comes along once, and the board one champion at a time', () => {
     const { explorer, filters } = setup();
     // A search asks for any star until one is clicked.
-    explorer.enter([{ ...kayle, star: 1 } as Term], null);
+    explorer.enter([anyStar(KAYLE)], null);
     explorer.toggleUnit(SMEECH);
-    expect(filters()).toEqual(['Kayle 2+', 'Smeech 2+']);
+    expect(filters()).toEqual(['Kayle 2', 'Smeech 2']);
     // The same search again leaves what was made of it.
-    explorer.enter([{ ...kayle, star: 1 } as Term], null);
+    explorer.enter([anyStar(KAYLE)], null);
     expect(filters()).toHaveLength(2);
     explorer.addUnits([KAYLE, YORICK]);
     explorer.toggleUnit(KAYLE);
-    expect(filters()).toEqual(['Smeech 2+', 'Yorick 2+']);
+    expect(filters()).toEqual(['Smeech 2', 'Yorick 2']);
     explorer.enter([twoStars(YORICK)], { from: 9, to: 9 });
-    expect(filters()).toEqual(['Yorick 2+']);
+    expect(filters()).toEqual(['Yorick 2']);
     explorer.clear();
     expect([filters(), explorer.levels.value]).toEqual([[], null]);
   });

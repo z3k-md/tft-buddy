@@ -33,10 +33,9 @@
   }>();
   const emit = defineEmits<{
     openComp: [key: string];
-    search: [];
   }>();
   const { table, tab, split, kind, on, held, fewest, least, hidden, sort, rows } = props.explorer;
-  const { filters, levels, ranked, busy, error, retry } = props.explorer;
+  const { cards, levels, ranked, busy, error, retry } = props.explorer;
 
   const LABELS: Record<ExplorerTab, string> = {
     champions: 'Champions',
@@ -79,7 +78,7 @@
 
   const body = ref<HTMLElement | null>(null);
   const scrolled = ref(0);
-  watch([tab, split, kind, on, sort, filters, levels], () => {
+  watch([tab, split, kind, on, sort, cards, levels], () => {
     tips.close();
     if (body.value) body.value.scrollTop = 0;
     scrolled.value = 0;
@@ -88,13 +87,7 @@
 
 <template>
   <div class="explorer">
-    <ExplorerRail
-      :index="index"
-      :explorer="explorer"
-      :plan="plan"
-      :style-at="styleAt"
-      @search="emit('search')"
-    />
+    <ExplorerRail :index="index" :explorer="explorer" :plan="plan" :style-at="styleAt" />
     <section class="main">
       <div class="sum" :aria-busy="busy">
         <template v-if="total">

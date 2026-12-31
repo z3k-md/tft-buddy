@@ -27,10 +27,17 @@ const KEPT: usize = 200;
 /// Item numbers are a byte.
 const ITEMS: usize = 255;
 
-/// Boards with any of these terms, or for `without`, with none of them.
+/// Boards that any of these is true of.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Filter {
-    pub any: Vec<Term>,
+    pub any: Vec<Choice>,
+}
+
+/// Boards with a term, or without it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    #[serde(flatten)]
+    pub term: Term,
     #[serde(default)]
     pub without: bool,
 }
@@ -48,8 +55,7 @@ pub struct Table {
     pub overall: Option<f64>,
     /// Really placed, at each of [`Levels::EACH`], whichever were asked about.
     pub levels: Vec<LevelCell>,
-    /// Champions at two stars or better, as a filter starts, and at each star.
-    pub units: Vec<TableRow>,
+    /// Champions at each star.
     pub stars: Vec<TableRow>,
     /// Items on anyone.
     pub items: Vec<TableRow>,
@@ -163,8 +169,7 @@ impl KeptCounts {
     }
 }
 
-/// Where each thing's count is: champions at two stars or better, each star, items, then trait
-/// steps.
+/// Where each thing's count is: champions at each star, items, then trait steps.
 struct Places {
     units: usize,
     steps: usize,
@@ -172,15 +177,15 @@ struct Places {
 
 impl Places {
     fn star(&self, unit: UnitNo, star: u8) -> usize {
-        self.units + starred(unit, star)
+        starred(unit, star)
     }
 
     fn item(&self, item: ItemNo) -> usize {
-        self.units * (1 + STARS) + usize::from(item.0)
+        self.units * STARS + usize::from(item.0)
     }
 
     fn step(&self, at: usize) -> usize {
-        self.units * (1 + STARS) + ITEMS + at
+        self.units * STARS + ITEMS + at
     }
 
     fn all(&self) -> usize {
@@ -246,28 +251,12 @@ impl Boards {
         let places = self.places();
         let units = (0..places.units).map(|at| UnitNo(at as u8));
         for unit in units {
-            let better = Starred {
-                unit,
-                star: 2,
-                exact: false,
-            };
-            let id = self.unit_id(unit);
-            table.units.extend(self.row(
-                &asked,
-                usize::from(unit.0),
-                &Atom::Unit(better),
-                (id, None),
-            ));
             for star in 1..=STARS as u8 {
-                let exact = Starred {
-                    star,
-                    exact: true,
-                    ..better
-                };
-                let at = places.star(unit, star);
-                table
-                    .stars
-                    .extend(self.row(&asked, at, &Atom::Unit(exact), (id, Some(star))));
+                let exact = true;
+                let thing = Atom::Unit(Starred { unit, star, exact });
+                let named = (self.unit_id(unit), Some(star));
+                let row = self.row(&asked, places.star(unit, star), &thing, named);
+                table.stars.extend(row);
             }
         }
         for (at, step) in self.explorer.steps.iter().enumerate() {
@@ -308,31 +297,35 @@ impl Boards {
         if filters.len() > MAX_FILTERS || filters.iter().any(|f| f.any.len() > MAX_ANY) {
             return Err(TooManyFilters);
         }
-        let (without, with): (Vec<&Filter>, Vec<&Filter>) = filters
-            .iter()
-            .filter(|f| !f.any.is_empty())
-            .partition(|f| f.without);
-        let wanted = |filter: &&Filter| {
-            // The same item asked for twice is two of it, as in a search.
-            let same = match filter.any[..] {
-                [_] => with.iter().filter(|f| *f == filter).count(),
-                _ => 1,
-            };
-            let any = filter.any.iter();
-            any_of(any.map(|t| self.atom(t, same as u8, &[])).collect())
-        };
-        let mut atoms: Vec<Atom> = with.iter().map(wanted).collect();
+        let mut atoms = Vec::new();
         // Without one and without another is without either: one thing, however it's asked.
-        let none: Vec<Atom> = without
-            .iter()
-            .flat_map(|f| &f.any)
-            .map(|t| self.atom(t, 1, &[]))
-            .collect();
+        let mut none = Vec::new();
+        for filter in filters {
+            match &filter.any[..] {
+                [] => {}
+                [only] if only.without => none.push(self.atom(&only.term, 1, &[])),
+                [only] => {
+                    // The same item asked for twice is two of it, as in a search.
+                    let same = filters.iter().filter(|f| *f == filter).count();
+                    atoms.push(self.atom(&only.term, same as u8, &[]));
+                }
+                any => atoms.push(any_of(any.iter().map(|c| self.choice(c)).collect())),
+            }
+        }
         if !none.is_empty() {
             atoms.push(Atom::Not(Box::new(any_of(none))));
         }
         // The same games are the same answer, however many filters say so.
         Ok(without_needless(atoms, |atom, other| other.implies(atom)))
+    }
+
+    fn choice(&self, choice: &Choice) -> Atom {
+        let atom = self.atom(&choice.term, 1, &[]);
+        if choice.without {
+            Atom::Not(Box::new(atom))
+        } else {
+            atom
+        }
     }
 
     fn item_numbers(&self) -> impl Iterator<Item = ItemNo> + use<> {
@@ -397,10 +390,7 @@ impl Boards {
             let parts = index.parts(&set.from, b);
             let (things, stars) = index.things_and_stars_on(b);
             for star in stars.iter().map(|at| usize::from(*at)) {
-                if star % STARS > 0 {
-                    counts[star / STARS].add(place, parts);
-                }
-                counts[places.units + star].add(place, parts);
+                counts[star].add(place, parts);
             }
             // Items and steps are numbered here as they are there, after the champions.
             for thing in things.iter().map(|at| usize::from(*at)) {

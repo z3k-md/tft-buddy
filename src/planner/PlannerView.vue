@@ -277,7 +277,6 @@
         finder.text.value = '';
         exploring.value = false;
         explorer.text.value = '';
-        explorer.into.value = null;
         focusSearch();
       })
     );
@@ -342,7 +341,6 @@
         :actions="actions"
         :style-at="styleAt"
         @open-comp="openNamed"
-        @search="focusSearch()"
       >
         <template #sample><slot name="sample" /></template>
       </ExplorerView>

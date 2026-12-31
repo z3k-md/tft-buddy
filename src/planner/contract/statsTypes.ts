@@ -76,11 +76,10 @@ export interface Explored {
   items: Slam[];
   traits: WithTrait[];
 }
-/** Boards with any of these terms, or for `without`, with none of them
+/** Boards that any of these is true of, each with or without a term
  * (crates/link/src/boards/explorer/table.rs). */
 export interface Filter {
-  any: Term[];
-  without: boolean;
+  any: (Term & { without: boolean })[];
 }
 /** The boards every filter leaves, and everything on them. The rows are in no order. */
 export interface Table {
@@ -89,8 +88,7 @@ export interface Table {
   overall: number | null;
   /** Really placed, at every level, whichever were picked. */
   levels: LevelCell[];
-  /** Champions at two stars or better, and at each star. */
-  units: TableRow[];
+  /** Champions at each star. */
   stars: TableRow[];
   /** Items on anyone. */
   items: TableRow[];
