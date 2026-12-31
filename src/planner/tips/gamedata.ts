@@ -4,58 +4,9 @@
 // fills them in for the planner, where no game is running: every value as its tier sets it, and
 // what depends on the live game (stack counters) left out.
 
-import type { Catalog } from '../contract/types';
+import type { Catalog, GameData, ItemText, TraitEffect, TraitText, UnitText } from '../../contract';
 
 export type Curve = [number, number][];
-
-export interface GameData {
-  set: number;
-  release: string | null;
-  source: string;
-  fetched_ms: number;
-  roles: Record<string, string>;
-  traits: TraitText[];
-  units: UnitText[];
-  items?: ItemText[];
-}
-
-export interface TraitText {
-  id: string;
-  name: string;
-  desc: string;
-  effects: TraitEffect[];
-  /** Shown under the tiers. */
-  post_desc?: string;
-  curves: Record<string, Curve>;
-  /** `<TFTAttribute>` values resolved without a game, one per star level. */
-  attributes?: Record<string, number[]>;
-}
-
-export interface TraitEffect {
-  min_units: number;
-  max_units: number;
-  style: number;
-  desc: string;
-  variables?: Record<string, number>;
-}
-
-export interface UnitText {
-  id: string;
-  role: string | null;
-  unlock: { level: number | null; text: string } | null;
-}
-
-export interface ItemText {
-  id: string;
-  /** The line of stats it gives, a template. */
-  stats?: string;
-  /** What it does, one too. */
-  desc?: string;
-  curves?: Record<string, Curve>;
-  /** `<TFTAttribute>` values known without a game: one that grows with the game's stages has each
-   * stage's. */
-  attributes?: Record<string, number[]>;
-}
 
 /** A run of tooltip text: plain, styled like the game's tags, a stat icon, or a line break. */
 export type Span =

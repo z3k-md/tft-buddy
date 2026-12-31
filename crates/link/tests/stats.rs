@@ -14,7 +14,7 @@ fn a_real_pack_loses_nothing() {
 }
 
 /// What `builds` answers for a few holdings, kept in `stats_builds.json` so the browser mock
-/// (src/planner/mock/mock.ts) shows Rust's own rows and types.check.ts holds the UI to their shape.
+/// (src/planner/mock/mock.ts) shows Rust's own rows.
 /// `BLESS=1 cargo test -p buddy-link --test stats` rewrites it after a deliberate change.
 #[test]
 fn the_builds_fixture_is_what_builds_answers() {

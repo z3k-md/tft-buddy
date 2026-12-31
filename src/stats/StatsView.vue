@@ -12,14 +12,13 @@
   // whole machine, and memory.
   import { computed, onMounted, shallowRef } from 'vue';
   import { invoke } from '../perf';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { useSubscriptions } from '../lifecycle';
-  import { COMMANDS, EVENTS, type CollabStatus } from '../planner/contract/types';
+  import type { BoardRead, CollabStatus, Scene, StatePayload } from '../contract';
   import CollabLine from './CollabLine.vue';
   import { track, view, type Step } from './collab';
   import { seen, show } from './known';
-  import { STATE_EVENT, type BoardRead, type Scene, type StatePayload } from './types';
   import { unitLines } from './units';
 
   const payload = shallowRef<StatePayload | null>(null);
@@ -35,13 +34,9 @@
   }
 
   onMounted(() => {
-    keep(
-      listen<StatePayload>(STATE_EVENT, (e) => {
-        payload.value = e.payload;
-      })
-    );
-    keep(listen<CollabStatus>(EVENTS.collab, (e) => noteCollab(e.payload)));
-    void invoke<CollabStatus | null>(COMMANDS.collab).then(noteCollab);
+    keep(listen('gamestate://state', (p) => (payload.value = p)));
+    keep(listen('planner://collab', noteCollab));
+    void invoke('planner_collab').then(noteCollab);
   });
 
   const s = computed(() => payload.value?.state ?? null);

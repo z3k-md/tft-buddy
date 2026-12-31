@@ -586,7 +586,7 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     use super::*;
-    use buddy_link::{HeldBy, LateBoards, StatsCollab};
+    use buddy_link::{LateBoards, StatsCollab};
 
     const SET: u32 = 19;
 
@@ -747,74 +747,6 @@ mod tests {
 
     fn boards_named(stats: &Stats) -> Option<String> {
         stats.overview().pack?.explorer_boards
-    }
-
-    /// What the UI is sent, one of each status, as src/planner/stats.test.ts also reads it. The
-    /// comps and emblems are the pack's own, held to the UI's types by the link crate's stats.json.
-    #[test]
-    fn the_overview_reaches_the_ui_in_the_shape_it_reads() {
-        let empty = |status| StatsOverview {
-            status,
-            fetched_ms: None,
-            pack: None,
-        };
-        let ready = StatsOverview {
-            status: StatsStatus::Ready,
-            fetched_ms: Some(1_798_000_000_000),
-            pack: Some(OverviewPack {
-                set: SET,
-                patch: "19.2".into(),
-                platform: "na1".into(),
-                lobby_floor_score: 2000,
-                rank: Some(Rank::Master),
-                rank_by: RankedBy::Lobby,
-                average: Some(SampleAverage {
-                    avg_place: 4.37,
-                    top4_rate: 0.53,
-                    win_rate: 0.14,
-                }),
-                sampled_boards: 215_224,
-                comps: vec![],
-                items: vec!["DA_InfinityEdge".into()],
-                preferred: BTreeMap::from([(
-                    "DA_Jhin19".into(),
-                    ["DA_InfinityEdge", "DA_InfinityEdge", "DA_LastWhisper"]
-                        .map(String::from)
-                        .to_vec(),
-                )]),
-                held_by: Holders::from([(
-                    "DA_InfinityEdge".into(),
-                    vec![
-                        HeldBy {
-                            unit_id: "DA_Jhin19".into(),
-                            count: 5569,
-                            delta: -0.03,
-                        },
-                        HeldBy {
-                            unit_id: "DA_Draven19".into(),
-                            count: 1200,
-                            delta: 0.12,
-                        },
-                    ],
-                )]),
-                emblems: vec![],
-                explorer_boards: Some("comps-1.bin".into()),
-                explorer_status: StatsStatus::Ready,
-            }),
-        };
-        let sent = [
-            empty(StatsStatus::Off),
-            empty(StatsStatus::Loading),
-            ready,
-            empty(StatsStatus::Error {
-                message: "the server answered 500".into(),
-            }),
-            empty(StatsStatus::OtherSet { set: SET + 1 }),
-        ];
-        let fixture: serde_json::Value =
-            serde_json::from_str(include_str!("../../tests/fixtures/stats_overviews.json"))
-                .unwrap();
-        assert_eq!(serde_json::to_value(sent).unwrap(), fixture);
     }
 
     /// The status, and the patch of the pack shown.

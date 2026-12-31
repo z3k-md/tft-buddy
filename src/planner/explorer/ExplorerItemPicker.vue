@@ -6,7 +6,7 @@
   import SectionHead from '../../ui/SectionHead.vue';
   import { clientRect, cssZoom } from '../../ui/zoom';
   import type { CatalogIndex } from '../catalog';
-  import type { Table } from '../contract/statsTypes';
+  import type { Table } from '../../contract';
   import Face from '../parts/Face.vue';
   import { itemsFor } from './cards';
   import { ITEM_LABELS } from './explorer';

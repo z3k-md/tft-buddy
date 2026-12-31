@@ -2,11 +2,11 @@
   // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
   // right, or Explorer over both. Every change is an edit through `bridge`, and the screen renders
   // the state Rust sends back. The search box keeps the keyboard (keys.ts).
-  import type { Levels, Term } from './contract/statsTypes';
+  import type { Levels, Term } from '../contract';
   import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './board/BoardArea.vue';
   import { openBoards, tabBeside } from './board/boardTabs';
-  import type { PlannerBridge } from './contract/bridge';
+  import type { PlannerBridge } from './bridge';
   import { boardOf, fromPack, useCompList, type ListedComp } from './finder/compList';
   import DragGhost from './parts/DragGhost.vue';
   import { useExplorer } from './explorer/explorer';

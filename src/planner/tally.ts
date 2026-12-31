@@ -3,7 +3,7 @@
 // its champions' stars where Snapshot has read them, and one for any other. Lobby-dependent traits
 // (Collab) count only these fixed contributions and are marked.
 import type { CatalogIndex } from './catalog';
-import type { CatalogTrait, PlanUnit } from './contract/types';
+import type { CatalogTrait, PlanUnit } from '../contract';
 
 /** Counts its champions' stars, not the champions. */
 const STAR_COUNTED = 'DA_KDA19';

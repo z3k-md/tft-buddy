@@ -1,7 +1,7 @@
 // `bun test`. How the stats window lists the player's units.
 import { expect, test } from 'bun:test';
 import setpack from '../../data/setpack.json';
-import type { BoardUnit } from './types';
+import type { BoardUnit } from '../contract';
 import { championName, unitLines } from './units';
 
 test('every champion has a name to show', () => {

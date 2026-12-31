@@ -19,7 +19,7 @@
   import BoardUnit from './BoardUnit.vue';
   import type { BoardView } from './boardView';
   import type { CatalogIndex } from '../catalog';
-  import { BOARD_COLS, type Hex, type PlanEdit } from '../contract/types';
+  import { BOARD_COLS, type Hex, type PlanEdit } from '../../contract';
   import { rosterDrag } from '../parts/rosterDrag';
   import SummonToken from './SummonToken.vue';
   import type { TraitTally } from '../tally';

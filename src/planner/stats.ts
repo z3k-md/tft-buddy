@@ -13,23 +13,21 @@ import {
   type InjectionKey,
   type Ref,
 } from 'vue';
-import type { PlannerBridge } from './contract/bridge';
+import type { PlannerBridge } from './bridge';
 import { byCostThenName, nameKey, type CatalogIndex } from './catalog';
 import { latest } from '../ui/latest';
 import { nicknames } from './parts/search';
 import type {
   OverviewPack,
+  PlanSummary,
+  Rank,
+  RankedBy,
   SampleAverage,
   StatsComp,
   StatsLineup,
   StatsOverview,
-} from './contract/statsTypes';
-import type { PlanSummary } from './contract/types';
-import type { Rank, RankedBy } from '../api';
+} from '../contract';
 import { useSubscriptions } from '../lifecycle';
-
-/** Rows on fewer boards than this are shown dimmed after the rest (Rust's THIN_COPIES). */
-export const THIN = 100;
 
 /** The time, ticking once a minute, for "5 min ago" lines. Call in setup. */
 export function useNow() {

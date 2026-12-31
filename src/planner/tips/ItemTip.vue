@@ -9,10 +9,9 @@
   import { plural } from '../messages';
   import { fmtCount, fmtDelta, tone } from '../stats';
   import StatIcon from '../parts/StatIcon.vue';
-  import type { HeldBy } from '../contract/statsTypes';
+  import type { CatalogItem, HeldBy } from '../../contract';
   import TipText from './TipText.vue';
   import type { TipTarget } from '../../ui/tips';
-  import type { CatalogItem } from '../contract/types';
   import { useIcons } from '../../art';
 
   const props = defineProps<{

@@ -19,7 +19,7 @@
   import type { PlanView } from '../planView';
   import Pop from '../../ui/Pop.vue';
   import { AVERAGE, fmtCount, fmtShare, statsLine, useNow } from '../stats';
-  import type { StatsOverview } from '../contract/statsTypes';
+  import type { StatsOverview } from '../../contract';
   import { tips } from '../../ui/tips';
   import type { PlanActions } from '../usePlanActions';
 

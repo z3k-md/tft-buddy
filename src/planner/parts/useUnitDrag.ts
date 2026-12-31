@@ -1,7 +1,7 @@
 // A champion in a list, dragged onto the board (rosterDrag.ts) or clicked: a press that moves past
 // the threshold is a drag, and the click its release makes isn't one.
 import { rosterDrag } from './rosterDrag';
-import type { Hex } from '../contract/types';
+import type { Hex } from '../../contract';
 import { cssZoom } from '../../ui/zoom';
 
 export function useUnitDrag(

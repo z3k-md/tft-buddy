@@ -4,13 +4,12 @@
   // focus; Rust shows it over the game while TFT is in front and sends `planner://marks` on each
   // change and to refresh marks before they expire.
   import { onMounted, shallowRef } from 'vue';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
   import CollabCard from '../collab/CollabCard.vue';
-  import { CARD_EVENT, type CollabCard as Card } from '../collab/types';
+  import type { CollabCard as Card, SentMarks as Marks } from '../contract';
   import { useSubscriptions } from '../lifecycle';
-  import { timePaint, type Timing } from '../perf';
+  import { timePaint } from '../perf';
   import ShopMarks from './ShopMarks.vue';
-  import { EVENTS, type ShopMarks as Marks } from '../planner/contract/types';
 
   // Replaced whole with every event: nothing in them needs tracking.
   const marks = shallowRef<Marks | null>(null);
@@ -19,12 +18,12 @@
 
   onMounted(() => {
     void keep(
-      listen<Marks & { timing?: Timing }>(EVENTS.marks, ({ payload }) => {
-        marks.value = payload;
-        timePaint(payload.timing);
+      listen('planner://marks', (sent) => {
+        marks.value = sent;
+        timePaint(sent.timing);
       })
     );
-    void keep(listen<Card | null>(CARD_EVENT, (e) => (card.value = e.payload)));
+    void keep(listen('collab://card', (c) => (card.value = c)));
   });
 </script>
 

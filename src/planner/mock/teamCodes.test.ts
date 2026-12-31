@@ -6,8 +6,13 @@ import pack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import vectors from '../../../crates/planner/tests/fixtures/team_codes.json';
 import { createMockBridge } from './mock';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Catalog, EditError, Plan, TeamCodeExport } from '../contract/types';
-import { PLAN_SCHEMA } from '../contract/types';
+import {
+  PLAN_SCHEMA,
+  type Catalog,
+  type EditError,
+  type Plan,
+  type TeamCodeExport,
+} from '../../contract';
 
 /** The frozen Set 19 catalog, fresh for each use. */
 const set19 = () => catalogFromSetpack(pack as SetPackJson);

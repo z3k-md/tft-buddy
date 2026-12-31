@@ -3,25 +3,9 @@
 // took to show, how long after a frame of the game what answers it was painted, and round trips to
 // Rust. Rust asks for them as each window of the log ends (`perf://beat`); before the first ask and after the log
 // closes, nothing is watched.
-import { invoke as send, type InvokeArgs } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
 import type { App } from 'vue';
-
-type Kind = 'render' | 'slow_frame' | 'input' | 'call' | 'paint';
-
-/** On what Rust sends in answer to a frame of the game, while the log is open. */
-export interface Timing {
-  what: string;
-  /** When the game's frame was captured, Unix ms. */
-  captured_ms: number;
-}
-
-interface Span {
-  kind: Kind;
-  what: string;
-  /** How long each took and, once sent, how long ago it began, ms. */
-  calls: [number, number][];
-}
+import type { Commands, Timing, UiKind, UiSpan } from './contract';
+import { listen, send, type Answer, type Args } from './ipc';
 
 /** Chromium's long animation frames, which lib.dom doesn't have. */
 interface LongFrame extends PerformanceEntry {
@@ -33,9 +17,9 @@ const MOST = 2000;
 
 /** Collects timings between asks. */
 export class Timings {
-  private spans = new Map<string, Span>();
+  private spans = new Map<string, UiSpan>();
 
-  add(kind: Kind, what: string, took: number, began: number) {
+  add(kind: UiKind, what: string, took: number, began: number) {
     const key = `${kind} ${what}`;
     let span = this.spans.get(key);
     if (!span) this.spans.set(key, (span = { kind, what, calls: [] }));
@@ -62,7 +46,7 @@ export class Timings {
   }
 
   /** Everything since the last take, with how long before `now` each began. */
-  take(now: number): Span[] {
+  take(now: number): UiSpan[] {
     const all = [...this.spans.values()].map((s) => ({
       ...s,
       calls: s.calls.map(([took, began]): [number, number] => [round(took), round(now - began)]),
@@ -77,11 +61,14 @@ const round = (ms: number) => Math.round(ms * 100) / 100;
 let timings: Timings | null = null;
 
 /** Calls a command, timing the round trip while the log is open. */
-export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> {
-  if (!timings) return send<T>(command, args);
+export async function invoke<C extends keyof Commands>(
+  command: C,
+  ...args: Args<C>
+): Promise<Answer<C>> {
+  if (!timings) return send(command, ...args);
   const began = performance.now();
   try {
-    return await send<T>(command, args);
+    return await send(command, ...args);
   } finally {
     timings?.add('call', command, performance.now() - began, began);
   }
@@ -133,7 +120,7 @@ export function watchPerformance(app: App) {
     timings = null;
   };
 
-  listen<boolean>('perf://beat', ({ payload: on }) => {
+  listen('perf://beat', (on) => {
     if (!on) return stop();
     if (!timings) return start();
     const spans = timings.take(performance.now());

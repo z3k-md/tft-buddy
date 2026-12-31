@@ -2,7 +2,7 @@
   // Whose ranked games the stats count: the lowest rank, of the player or the whole lobby, and a
   // mix of regions.
   import { computed } from 'vue';
-  import type { Rank, RankedBy, Region, Sample } from '../api';
+  import type { Rank, RankedBy, Region, Sample } from '../contract';
   import { lobbyRank, RANKS } from '../planner/stats';
   import { REGIONS, toggleRegion } from './settingsText';
 

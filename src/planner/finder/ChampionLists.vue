@@ -8,7 +8,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import type { HeldItem, ItemHolder, WithUnit } from '../contract/statsTypes';
+  import type { HeldItem, ItemHolder, WithUnit } from '../../contract';
   import { nextSteps } from '../tally';
   import { unitTerm } from '../terms';
   import type { PlanActions } from '../usePlanActions';

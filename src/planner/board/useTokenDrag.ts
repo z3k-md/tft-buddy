@@ -2,7 +2,7 @@
 // the hexes puts it back, and a press that doesn't drag is a click.
 import { computed, ref, watch, type Ref } from 'vue';
 import { judgeSummon, judgeUnit, sameHex, unitKeys, type Geometry, type Move } from './board';
-import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../contract/types';
+import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../../contract';
 import { DRAG_THRESHOLD } from '../parts/rosterDrag';
 import { clientRect, cssZoom } from '../../ui/zoom';
 

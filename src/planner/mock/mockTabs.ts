@@ -1,5 +1,5 @@
 // The mock's tabs, kept as crates/planner/src/tabs.rs keeps them.
-import { FLAG_COLORS, type FlagColor, type Plan, type Tab } from '../contract/types';
+import { FLAG_COLORS, type FlagColor, type Plan, type Tab } from '../../contract';
 
 const MAX_LIT = 2;
 const lit = (tabs: readonly Tab[]) => tabs.filter((t) => t.lit);

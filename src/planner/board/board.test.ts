@@ -13,7 +13,7 @@ import {
   withJoining,
 } from './board';
 import { CatalogIndex } from '../catalog';
-import type { Catalog, Hex, PlanSummon, PlanUnit } from '../contract/types';
+import type { Catalog, Hex, PlanSummon, PlanUnit } from '../../contract';
 
 const index = new CatalogIndex(catalog as Catalog);
 const at = (unit_id: string, row: number, col: number): PlanUnit => ({

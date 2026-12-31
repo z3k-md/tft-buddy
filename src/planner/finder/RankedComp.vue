@@ -5,7 +5,7 @@
   import type { ListedComp } from './compList';
   import CompRow from './CompRow.vue';
   import { fmtAvg, fmtCount, grade, type CompSort } from '../stats';
-  import type { StatsOverview } from '../contract/statsTypes';
+  import type { StatsOverview } from '../../contract';
 
   const props = defineProps<{
     index: CatalogIndex;

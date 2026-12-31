@@ -3,8 +3,8 @@
   // star are each a click, and a cell is both. Without stars it's one row, the levels alone.
   import Average from './Average.vue';
   import { LEVELS } from '../levels';
-  import { fmtCount, THIN } from '../stats';
-  import type { LevelCell, LevelGrid } from '../contract/statsTypes';
+  import { fmtCount } from '../stats';
+  import { THIN_COPIES, type LevelCell, type LevelGrid } from '../../contract';
 
   /** A column's head. */
   export interface LevelHead {
@@ -26,7 +26,7 @@
   }>();
 
   const title = (cell: LevelCell) => `${fmtCount(cell.boards)} games`;
-  const thin = (cell: LevelCell) => cell.boards < THIN;
+  const thin = (cell: LevelCell) => cell.boards < THIN_COPIES;
   const stars = (n: number) => '★'.repeat(n);
 </script>
 

@@ -11,7 +11,7 @@ import { useFinder } from './finder';
 import { useItemList } from './itemList';
 import { plainOf } from './items';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
-import type { Builds, Explored, OverviewPack } from '../contract/statsTypes';
+import type { Builds, Explored, OverviewPack } from '../../contract';
 import { itemTerm, unitTerm } from '../terms';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));

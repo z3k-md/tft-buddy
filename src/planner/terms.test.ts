@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
-import type { Term } from './contract/statsTypes';
+import type { Term } from '../contract';
 import {
   itemTerm,
   joinTerms,

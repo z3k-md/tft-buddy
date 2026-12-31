@@ -3,7 +3,7 @@
   // the player holds. Otherwise every item there is, a click opening Explorer on who it does most
   // for. An emblem also goes on the board, with Ctrl and a click, and comes off with a right-click.
   import { computed, toRef } from 'vue';
-  import type { PlannerBridge } from '../contract/bridge';
+  import type { PlannerBridge } from '../bridge';
   import type { CatalogIndex } from '../catalog';
   import BuildRow from './BuildRow.vue';
   import type { Finder } from './finder';
@@ -13,7 +13,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import type { Levels, OverviewPack, Term } from '../contract/statsTypes';
+  import type { Levels, OverviewPack, Term } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

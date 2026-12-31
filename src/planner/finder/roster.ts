@@ -1,5 +1,5 @@
 // What the roster shows (RosterGrid.vue): the champions by cost, and which go by their full name.
-import type { CatalogUnit } from '../contract/types';
+import type { CatalogUnit } from '../../contract';
 
 /** A cost and its champions, by name. */
 export interface Tier {

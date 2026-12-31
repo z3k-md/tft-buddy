@@ -1,9 +1,10 @@
 <script setup lang="ts">
   // One of a champion's builds, and what it changes.
+  import { THIN_COPIES } from '../../contract';
   import type { CatalogIndex } from '../catalog';
   import type { ListedBuild } from './itemList';
   import ItemRow from '../parts/ItemRow.vue';
-  import { fmtCount, fmtDelta, THIN, tone } from '../stats';
+  import { fmtCount, fmtDelta, tone } from '../stats';
 
   defineProps<{
     index: CatalogIndex;
@@ -14,7 +15,7 @@
 </script>
 
 <template>
-  <div class="build" :class="{ thin: build.games < THIN }">
+  <div class="build" :class="{ thin: build.games < THIN_COPIES }">
     <ItemRow :index="index" :items="build.item_ids" :own="own" />
     <b :class="tone(build.delta ?? 0)">{{ build.delta === null ? '–' : fmtDelta(build.delta) }}</b>
     <span class="games">{{ fmtCount(build.games) }} games</span>

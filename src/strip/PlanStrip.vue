@@ -11,7 +11,7 @@
   import { useIcons } from '../art';
   import Art from '../ui/Art.vue';
   import { costVar } from '../planner/catalog';
-  import type { PlanStrip, StripRow, StripUnit } from '../planner/contract/types';
+  import type { PlanStrip, StripRow, StripUnit } from '../contract';
 
   const props = defineProps<{ strip: PlanStrip | null }>();
   const emit = defineEmits<{ press: [event: PointerEvent, unit: StripUnit] }>();

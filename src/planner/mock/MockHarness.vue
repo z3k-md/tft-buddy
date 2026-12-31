@@ -6,7 +6,15 @@
   import pack from '../../../data/setpack.json';
   import scenarios from '../../../crates/planner/tests/fixtures/shop_scenarios.json';
   import PlannerView from '../PlannerView.vue';
-  import type { Sample } from '../../api';
+  import type {
+    CollabBadge,
+    CollabCard,
+    FlagColor,
+    Late,
+    PlanStrip,
+    Sample,
+    SentMarks,
+  } from '../../contract';
   import { DESIGN_H } from '../../panel/design';
   import SampleMenu from '../../panel/SampleMenu.vue';
   import finishes from '../../../crates/link/tests/fixtures/stats_finishes.json';
@@ -14,23 +22,14 @@
   import strips from '../../../crates/planner/tests/fixtures/plan_strips.json';
   import CollabBadgeView from '../../collab/CollabBadge.vue';
   import CollabCardView from '../../collab/CollabCard.vue';
-  import type { CollabBadge, CollabCard } from '../../collab/types';
   import PlanStripView from '../../strip/PlanStrip.vue';
   import ShopMarksView from '../../overlay/ShopMarks.vue';
-  import type { PlannerBridge } from '../contract/bridge';
+  import type { PlannerBridge } from '../bridge';
   import { byCostThenName, CatalogIndex, costVar } from '../catalog';
   import { createMarksSwitch } from '../../marks';
   import { createMockBridge } from './mock';
   import { catalogFromSetpack, type SetPackJson } from './setpack';
   import { useStats } from '../stats';
-  import type {
-    Case,
-    FlagColor,
-    PlanStrip,
-    ShopFrame,
-    ShopMarks,
-    ShopScenario,
-  } from '../contract/types';
 
   type View = 'panel' | 'marks';
   const params = new URLSearchParams(location.search);
@@ -75,7 +74,7 @@
   });
 
   const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
-  const cases = scenarios as Case<ShopScenario>[];
+  const cases = scenarios;
   const scenario = ref(cases[1].name);
   const step = ref(0);
   const live = ref(true);
@@ -83,13 +82,13 @@
   const two = ref(params.has('two'));
   const TURNS: FlagColor[][] = [['green'], ['green', 'blue'], ['blue']];
   const current = computed(() => cases.find((c) => c.name === scenario.value)!);
-  const frame = computed<ShopFrame>(() => current.value.value.steps[step.value].frame);
+  const frame = computed(() => current.value.value.steps[step.value].frame);
   /** The fixture's expected marks, kept fresh while the feed is live (as the shop thread does). */
-  const marks = shallowRef<ShopMarks | null>(null);
+  const marks = shallowRef<SentMarks | null>(null);
   function feed() {
     const steps = current.value.value.steps;
-    let expect: ShopMarks | null = null;
-    for (let i = step.value; i >= 0 && !expect; i--) expect = steps[i].expect;
+    let expect: SentMarks | null = null;
+    for (let i = step.value; i >= 0 && !expect; i--) expect = steps[i].expect as SentMarks | null;
     const shown = expect?.marks.map((m, i) => (two.value ? { ...m, flags: TURNS[i % 3] } : m));
     marks.value = shown ? { marks: shown, expires_ms: Date.now() + 250 } : null;
   }
@@ -118,7 +117,7 @@
       .sort((a, b) => Number(b.grouped) - Number(a.grouped) || byCostThenName(a, b));
   const shares = (places: number[]) => {
     const all = places.reduce((sum, n) => sum + n, 0);
-    return places.map((n) => n / all);
+    return places.map((n) => n / all) as Late['collab'];
   };
   /** The Collab badge at its first spot (src-tauri/src/windows/collab_badge.rs), its card open under the pointer. */
   const collab: CollabBadge = {

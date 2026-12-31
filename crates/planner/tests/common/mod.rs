@@ -58,8 +58,7 @@ pub fn set19() -> Catalog {
     Catalog::from_setpack(&set19_pack())
 }
 
-// The shapes of the shared JSON fixtures in `tests/fixtures/`; `manifest.json` names each fixture
-// file and its shape.
+// The shapes of the shared JSON fixtures in `tests/fixtures/`.
 
 /// A named example.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

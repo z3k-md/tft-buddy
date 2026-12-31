@@ -10,15 +10,14 @@
   import BoardTools from './BoardTools.vue';
   import { useBoardView, type Under } from './boardView';
   import { useBreakdown } from './breakdown';
-  import type { PlannerBridge } from '../contract/bridge';
+  import type { PlannerBridge } from '../bridge';
   import type { CatalogIndex } from '../catalog';
   import FinishList from './FinishList.vue';
   import HexBoard from './HexBoard.vue';
   import type { PlanView } from '../planView';
   import { SMEECH, type Route } from './routes';
-  import type { OverviewPack, Term } from '../contract/statsTypes';
+  import type { BoardSeen, CollabStatus, OverviewPack, Term } from '../../contract';
   import TraitColumn from './TraitColumn.vue';
-  import type { BoardSeen, CollabStatus } from '../contract/types';
   import UnlockRoutes from './UnlockRoutes.vue';
   import { useFinishes, type FinishRow } from './useFinishes';
   import type { PlanActions } from '../usePlanActions';

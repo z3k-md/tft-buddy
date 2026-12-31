@@ -5,7 +5,7 @@
   import { computed } from 'vue';
   import { tips } from '../../ui/tips';
   import type { CatalogIndex } from '../catalog';
-  import type { Term } from '../contract/statsTypes';
+  import type { Term } from '../../contract';
   import Face from '../parts/Face.vue';
   import TermIcon from '../parts/TermIcon.vue';
   import { isAnyStar, isOnAnyone, room, withItem, type Card, type CardItem } from './cards';

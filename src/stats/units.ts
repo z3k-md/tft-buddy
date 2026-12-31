@@ -1,5 +1,5 @@
 // The stats window's list of the player's units: spot, champion and star.
-import type { BoardUnit } from './types';
+import type { BoardUnit } from '../contract';
 
 /** A unit's name out of its id, for a window that reads no catalog: "Miss Fortune" for
  * "DA_MissFortune19", "Akali KDA" for "DA_AkaliKDA19", and a summon's, "Infernal Idol" for

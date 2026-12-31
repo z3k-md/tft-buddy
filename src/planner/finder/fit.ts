@@ -4,11 +4,11 @@
 // (docs/compliance.md).
 import { computed, onActivated, onDeactivated, ref, type Ref } from 'vue';
 import { useAnswers } from '../answers';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import type { Finder } from './finder';
 import type { PlanView } from '../planView';
 import type { Shown } from './shown';
-import type { Change, Fit, Levels, OverviewPack } from '../contract/statsTypes';
+import type { Change, Fit, Levels, OverviewPack } from '../../contract';
 
 /** The most changes shown: one row of them. */
 const SHOWN = 3;

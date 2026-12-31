@@ -12,7 +12,7 @@
   import { plural } from '../messages';
   import type { PlanView } from '../planView';
   import { SMEECH, TRAITS_NEEDED } from './routes';
-  import type { Breakdown } from '../contract/statsTypes';
+  import type { Breakdown } from '../../contract';
   import { tips } from '../../ui/tips';
   import type { FinishList } from './useFinishes';
   import type { RouteList } from './useRoutes';

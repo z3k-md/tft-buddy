@@ -1,8 +1,17 @@
 // The bundled set pack (data/setpack.json) as a Catalog, the way crates/planner's
 // `Catalog::from_setpack` maps it. Rust builds the real catalog; this lets the mock bridge and
 // the tests use all 94 units without the app.
-import type { Catalog, CatalogItem, ItemKind, Role, TraitKind } from '../contract/types';
-import { ITEM_KINDS } from '../contract/types';
+import type { Catalog, CatalogItem, ItemKind, Role, TraitKind } from '../../contract';
+
+/** In the order Rust lists them (`ItemKind`). */
+const ITEM_KINDS: readonly ItemKind[] = [
+  'component',
+  'completed',
+  'radiant',
+  'artifact',
+  'emblem',
+  'special',
+];
 
 /** Trait ids whose members depend on the lobby (Collab): tallies count only fixed contributions. */
 const LOBBY_DEPENDENT: readonly string[] = ['DA_Collab19'];
@@ -111,9 +120,7 @@ export function catalogFromSetpack(pack: SetPackJson): Catalog {
   const carriers = new Map<string, number>();
   for (const u of pack.units) for (const t of u.traits) carriers.set(t, (carriers.get(t) ?? 0) + 1);
   const kindOf = (c: string): ItemKind =>
-    (ITEM_KINDS as readonly string[]).includes(c.toLowerCase())
-      ? (c.toLowerCase() as ItemKind)
-      : 'special';
+    ITEM_KINDS.find((k) => k === c.toLowerCase()) ?? 'special';
   const items: CatalogItem[] = pack.items.map((i) => ({
     id: i.id,
     name: i.name,

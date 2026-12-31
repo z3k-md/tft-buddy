@@ -14,7 +14,7 @@
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
   import { statsLine, useNow, type CompSort } from '../stats';
-  import type { StatsOverview, Term } from '../contract/statsTypes';
+  import type { StatsOverview, Term } from '../../contract';
 
   const props = defineProps<{
     index: CatalogIndex;

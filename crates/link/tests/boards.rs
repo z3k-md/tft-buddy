@@ -212,8 +212,8 @@ fn the_samples_file_is_fetched_only_for_part_of_the_sample() {
     assert!(store.load(&older, &Sample::default()).is_some());
 }
 
-/// What Explorer answers for a few selections, kept in `explorer.json` so types.check.ts holds the
-/// UI to its shape. `BLESS=1 cargo test -p buddy-link --test boards` rewrites it after a
+/// What Explorer answers for a few selections, kept in `explorer.json` for the UI's
+/// tests and its browser mock. `BLESS=1 cargo test -p buddy-link --test boards` rewrites it after a
 /// deliberate change.
 #[test]
 fn the_explorer_fixture_is_what_explorer_answers() {

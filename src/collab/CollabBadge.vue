@@ -4,7 +4,8 @@
   // its window.
   import TraitIcon from '../ui/TraitIcon.vue';
   import { fmtShare } from '../planner/stats';
-  import { top2, versus, type CollabBadge } from './types';
+  import { top2, versus } from './shares';
+  import type { CollabBadge } from '../contract';
 
   defineProps<{ badge: CollabBadge | null }>();
 </script>

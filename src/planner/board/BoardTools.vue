@@ -7,8 +7,7 @@
   import { plural } from '../messages';
   import type { PlanView } from '../planView';
   import { fmtCount } from '../stats';
-  import type { Breakdown } from '../contract/statsTypes';
-  import type { BoardSeen } from '../contract/types';
+  import type { BoardSeen, Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
   import { CTRL } from '../../platform';
 

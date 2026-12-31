@@ -9,13 +9,12 @@
   import { shopMarks, toggleMarks, watchStatus } from '../api';
   import { chordLabel } from '../chord';
   import { useSubscriptions } from '../lifecycle';
-  import { COMMANDS } from '../planner/contract/types';
   import { createPress } from '../press';
   import BuddyHex from './BuddyHex.vue';
 
   const pressed = ref(false);
   const press = createPress<void>(
-    () => void invoke(COMMANDS.toggle),
+    () => void invoke('planner_toggle'),
     () => void getCurrentWindow().startDragging(),
     () => (pressed.value = false)
   );

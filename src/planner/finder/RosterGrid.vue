@@ -5,7 +5,7 @@
   import type { PlanView } from '../planView';
   import { costTiers, sharedNames } from './roster';
   import { nextSteps } from '../tally';
-  import type { CatalogUnit, Hex } from '../contract/types';
+  import type { CatalogUnit, Hex } from '../../contract';
   import UnitTile from '../parts/UnitTile.vue';
 
   const props = defineProps<{

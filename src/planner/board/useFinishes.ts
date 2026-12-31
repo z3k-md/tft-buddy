@@ -2,14 +2,13 @@
 // the same few win most in every match, so Rust puts first the ones that keep this match's Collab
 // champions (crates/link/src/collab.rs).
 import { computed, onMounted, shallowRef, watch, type Ref } from 'vue';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import { byCostThenName, type CatalogIndex } from '../catalog';
 import { useSubscriptions } from '../../lifecycle';
 import { latest } from '../../ui/latest';
 import type { PlanView } from '../planView';
-import type { Finish } from '../contract/statsTypes';
+import type { CollabStatus, Finish } from '../../contract';
 import type { Stars } from '../tally';
-import type { CollabStatus } from '../contract/types';
 
 export interface FinishOptions {
   /** Whether the player has them open. */

@@ -4,7 +4,7 @@
 // of the things to click.
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import { useAnswers } from '../answers';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
 import {
   anyStar,
@@ -15,7 +15,6 @@ import {
   isAboutHolders,
   isAnyStar,
   joinCard,
-  MAX_FILTERS,
   MAX_HELD,
   moveCard,
   termsAlone,
@@ -28,17 +27,18 @@ import {
   type Card,
 } from './cards';
 import { toggleLevel } from '../levels';
-import type {
-  HolderRow,
-  Levels,
-  OverviewPack,
-  Table,
-  TableRow,
-  Term,
-} from '../contract/statsTypes';
+import {
+  MAX_FILTERS,
+  type HolderRow,
+  type ItemKind,
+  type Levels,
+  type OverviewPack,
+  type Table,
+  type TableRow,
+  type Term,
+} from '../../contract';
 import { less, termName } from '../terms';
 import type { TermHit, TermSearch } from '../finder/termSearch';
-import type { ItemKind } from '../contract/types';
 
 /** With more champions whose items can be listed than this, they're a list by name. */
 export const HOLDER_FACES = 5;

@@ -2,12 +2,19 @@
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
   import { computed, onMounted, ref, toRaw } from 'vue';
-  import { getSettings, HAS_BACKEND, quit, setSettings, type Settings, type Status } from '../api';
+  import { getSettings, HAS_BACKEND, quit, setSettings } from '../api';
+  import {
+    MAX_FPS,
+    MIN_FPS,
+    SERVER_OFF,
+    type Settings,
+    type StatsOverview,
+    type Status,
+  } from '../contract';
   import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../ui/Glyph.vue';
   import { useNow } from '../planner/stats';
-  import type { StatsOverview } from '../planner/contract/statsTypes';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
   import SettingChord from './SettingChord.vue';
@@ -75,17 +82,18 @@
   const server = computed<Server>(() => {
     const url = settings.value?.server.server_url;
     if (naming.value) return 'custom';
-    return !url ? 'own' : url === 'off' ? 'off' : 'custom';
+    return !url ? 'own' : url === SERVER_OFF ? 'off' : 'custom';
   });
   /** The custom address as saved; empty for the other two. */
   const customUrl = computed(() => {
     const url = settings.value?.server.server_url ?? '';
-    return url === 'off' ? '' : url;
+    return url === SERVER_OFF ? '' : url;
   });
   function pickServer(next: Server) {
     if (next === server.value) return;
     naming.value = next === 'custom';
-    if (next !== 'custom') void save((s) => (s.server.server_url = next === 'off' ? 'off' : ''));
+    if (next !== 'custom')
+      void save((s) => (s.server.server_url = next === 'off' ? SERVER_OFF : ''));
   }
   async function nameServer(url: string) {
     await save((s) => (s.server.server_url = url));
@@ -169,8 +177,8 @@
                 <input
                   class="box fps"
                   type="number"
-                  min="8"
-                  max="60"
+                  :min="MIN_FPS"
+                  :max="MAX_FPS"
                   :value="settings.shop_fps"
                   @change="save((s) => (s.shop_fps = Number(field($event).value)))"
                 />

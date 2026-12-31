@@ -3,19 +3,19 @@
   // press drags it. Rust places it and remembers where it was left (src-tauri/src/windows/collab_badge.rs).
   // It's never activated, so a press leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { useSubscriptions } from '../lifecycle';
   import { invoke } from '../perf';
   import CollabBadge from './CollabBadge.vue';
-  import { BADGE_EVENT, type CollabBadge as Badge } from './types';
+  import type { CollabBadge as Badge } from '../contract';
 
   const badge = shallowRef<Badge | null>(null);
   const keep = useSubscriptions();
   onMounted(async () => {
-    await keep(listen<Badge | null>(BADGE_EVENT, (e) => (badge.value = e.payload)));
+    await keep(listen('collab://badge', (b) => (badge.value = b)));
     // One sent before this page loaded was missed.
-    badge.value = await invoke<Badge | null>('collab_badge');
+    badge.value = await invoke('collab_badge');
   });
 
   const card = (on: boolean) => void invoke('collab_card', { on });

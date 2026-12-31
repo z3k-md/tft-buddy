@@ -9,7 +9,7 @@
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { TRAIT_KINDS, type CatalogIndex } from '../catalog';
   import { styleVar, type TraitTally } from '../tally';
-  import type { CatalogTrait } from '../contract/types';
+  import type { CatalogTrait } from '../../contract';
   import { tips } from '../../ui/tips';
 
   const props = defineProps<{

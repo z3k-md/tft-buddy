@@ -1,8 +1,6 @@
 // `bun test`. Settings' status lines, word for word.
 import { expect, test } from 'bun:test';
-import statuses from '../../src-tauri/tests/fixtures/statuses.json';
-import type { Sample, Status } from '../api';
-import type { OverviewPack, StatsStatus } from '../planner/contract/statsTypes';
+import type { OverviewPack, Sample, StatsStatus, Status } from '../contract';
 import { readText, sampleText, statsText, toggleRegion } from './settingsText';
 
 const NOW = 100 * 60_000;
@@ -57,11 +55,25 @@ test('regions mix freely, but one always stays', () => {
 
 test('the shop read says what it waits for, then how fast it goes', () => {
   const s: Status = {
-    ...(statuses[0] as Status),
-    game: {},
+    game: {
+      pid: 7,
+      client: { x: 0, y: 0, width: 3440, height: 1440 },
+      foreground: true,
+      minimized: false,
+    },
     capturing: true,
     read_fps: 11.96,
     read_ms: 7.6,
+    notice: null,
+    last_error: null,
+    hotkey: 'Ctrl+H',
+    board_hotkey: 'Ctrl+S',
+    shop_marks: true,
+    stats_window_available: false,
+    hotkey_problem: null,
+    board_hotkey_problem: null,
+    version: '1.2.3',
+    update: null,
   };
   expect(readText(null)).toEqual({ live: false, text: 'Starting…' });
   expect(readText({ ...s, game: null }).text).toBe('TFT isn’t open');

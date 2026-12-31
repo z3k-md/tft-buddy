@@ -1,11 +1,9 @@
 // Explorer's filters as cards in a chain: each is something the games have, or don't, joined to the
 // one before by "and" or "or". "or" binds first, so a run of it is one choice among the rest.
 import type { CatalogIndex } from '../catalog';
-import type { Filter, Part, Table, Term } from '../contract/statsTypes';
+import { MAX_FILTERS, type Filter, type Part, type Table, type Term } from '../../contract';
 import { termKey } from '../terms';
 
-// crates/link/src/boards/explorer/table.rs
-export const MAX_FILTERS = 16;
 /** What one champion can hold, and how many items a card can name with those it's without. */
 export const MAX_HELD = 3;
 const MAX_ITEMS = 12;

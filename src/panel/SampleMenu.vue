@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Whose ranked games are counted, beside what they say: the same choice as in Settings.
   import { computed } from 'vue';
-  import type { Sample } from '../api';
+  import type { Sample } from '../contract';
   import Pop from '../ui/Pop.vue';
   import SettingSample from './SettingSample.vue';
   import { sampleText } from './settingsText';

@@ -2,7 +2,7 @@
   // The picture of a term in the search box.
   import type { CatalogIndex } from '../catalog';
   import Face from './Face.vue';
-  import type { Term } from '../contract/statsTypes';
+  import type { Term } from '../../contract';
   import TraitHex from './TraitHex.vue';
 
   defineProps<{

@@ -3,11 +3,11 @@ import { describe, expect, test } from 'bun:test';
 import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { createMarksSwitch } from '../marks';
 import { mountSetup, pending, settled } from '../testing';
-import type { PlannerBridge } from './contract/bridge';
+import type { PlannerBridge } from './bridge';
 import { createMockBridge } from './mock/mock';
 import type { ToastKind } from './notices';
 import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
-import type { SnapshotOutcome } from './contract/types';
+import type { SnapshotOutcome } from '../contract';
 import { usePlanActions } from './usePlanActions';
 import { usePlanner } from './usePlanner';
 

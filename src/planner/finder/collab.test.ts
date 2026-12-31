@@ -7,7 +7,7 @@ import { CatalogIndex } from '../catalog';
 import { collabFaces, collabMembers, withCollab } from './collab';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import { tallyTraits } from '../tally';
-import type { CollabStatus } from '../contract/types';
+import type { CollabStatus } from '../../contract';
 
 const catalog = catalogFromSetpack(pack as SetPackJson);
 const status = (name: string) =>

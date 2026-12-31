@@ -11,7 +11,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
   import { fmtCount, fmtDelta, fmtShare, tone } from '../stats';
-  import type { Breakdown } from '../contract/statsTypes';
+  import type { Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

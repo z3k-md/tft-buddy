@@ -2,7 +2,7 @@
 import type { CatalogIndex } from './catalog';
 import type { GameText } from './tips/gamedata';
 import { activeTraits, tallyTraits, type Stars, type TraitTally } from './tally';
-import type { Plan, PlanState } from './contract/types';
+import type { Plan, PlanState } from '../contract';
 
 export interface PlanView extends Plan {
   /** Every trait it has, as the game lists them, and the same by trait id. */

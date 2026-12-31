@@ -12,46 +12,48 @@ import statsPack from '../../../crates/link/tests/fixtures/stats.json';
 import statsBuilds from '../../../crates/link/tests/fixtures/stats_builds.json';
 import statsFinishes from '../../../crates/link/tests/fixtures/stats_finishes.json';
 import { fits, hexKey, occupancy, onBoard } from '../board/board';
-import { MIN_TEAM } from '../board/breakdown';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import { CatalogIndex } from '../catalog';
 import { closeTab, lightOnly, lightTab, nextTo, setBrowsed, settleTabs } from './mockTabs';
 import { arrange, autoHex, placeUnplaced, syncSummons } from './mockBoard';
-import type { GameData } from '../tips/gamedata';
+import {
+  MIN_TEAM,
+  CODE_SLOTS,
+  MAX_COPIES,
+  MAX_NAME_CHARS,
+  MAX_TABS,
+  PLAN_SCHEMA,
+  type Breakdown,
+  type Builds,
+  type Catalog,
+  type CollabStatus,
+  type EditError,
+  type EditErrorCode,
+  type EditOutcome,
+  type EditReport,
+  type Explored,
+  type Filter,
+  type Finishes,
+  type GameData,
+  type HeldBy,
+  type Hex,
+  type ImportReport,
+  type ItemKind,
+  type LevelGrid,
+  type Levels,
+  type Plan,
+  type PlanEdit,
+  type PlanState,
+  type PlanSummon,
+  type PlanUnit,
+  type StatsOverview,
+  type Tab,
+  type Table,
+  type TeamCodeExport,
+  type Term,
+} from '../../contract';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import { covers } from '../levels';
-import type {
-  Breakdown,
-  Builds,
-  Explored,
-  Filter,
-  Finishes,
-  HeldBy,
-  LevelGrid,
-  Levels,
-  StatsOverview,
-  Table,
-  Term,
-} from '../contract/statsTypes';
-import type {
-  Catalog,
-  CollabStatus,
-  EditError,
-  EditErrorCode,
-  EditOutcome,
-  Hex,
-  ImportReport,
-  EditReport,
-  ItemKind,
-  Plan,
-  PlanEdit,
-  PlanState,
-  PlanSummon,
-  PlanUnit,
-  Tab,
-  TeamCodeExport,
-} from '../contract/types';
-import { CODE_SLOTS, MAX_COPIES, MAX_NAME_CHARS, MAX_TABS, PLAN_SCHEMA } from '../contract/types';
 
 class Refused extends Error {
   constructor(

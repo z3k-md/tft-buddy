@@ -9,7 +9,7 @@
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { collabFaces } from './collab';
   import type { CatalogIndex } from '../catalog';
-  import type { CollabStatus } from '../contract/types';
+  import type { CollabStatus } from '../../contract';
 
   const props = defineProps<{
     status: CollabStatus;

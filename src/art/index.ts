@@ -3,7 +3,8 @@
 // on disk, or from Data Dragon while they download; a few ship with the app (BUNDLED).
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { invoke } from '../perf';
-import { listen } from '@tauri-apps/api/event';
+import { listen } from '../ipc';
+import type { ArtIcon, ArtManifest, ArtUnit } from '../contract';
 import { shallowRef, type ShallowRef } from 'vue';
 import baron from './bundled/DA_BaronNashor19.png';
 import infernalIdol from './bundled/TFT19_Demonvision_InfernalIdol.webp';
@@ -24,29 +25,6 @@ export function bundledArt(id: string): string | null {
   return BUNDLED[id] ?? null;
 }
 
-export interface ArtUnit {
-  id: string;
-  /** The champion's name, for a window without the catalog. */
-  name: string;
-  cost: number;
-  icon: string | null;
-}
-
-/** A trait's, emblem's or completed item's icon, by its id. */
-interface ArtIcon {
-  id: string;
-  icon: string | null;
-}
-
-export interface ArtManifest {
-  units: ArtUnit[];
-  traits: ArtIcon[];
-  /** Left out by the browser mock: emblems show their Data Dragon URLs there. */
-  emblems?: ArtIcon[];
-  /** Components and completed items; the browser mock leaves these out too. */
-  items?: ArtIcon[];
-}
-
 /** An icon from the manifest as an image source: cached files through the asset protocol. */
 function iconSrc(icon: string | null | undefined): string | null {
   if (!icon) return null;
@@ -62,8 +40,8 @@ export class ArtIndex {
   constructor(manifest: ArtManifest) {
     this.units = new Map(manifest.units.map((u) => [u.id, u]));
     this.traits = new Map(manifest.traits.map((t) => [t.id, t]));
-    this.emblems = new Map((manifest.emblems ?? []).map((i) => [i.id, i]));
-    this.items = new Map((manifest.items ?? []).map((i) => [i.id, i]));
+    this.emblems = new Map(manifest.emblems.map((i) => [i.id, i]));
+    this.items = new Map(manifest.items.map((i) => [i.id, i]));
   }
 
   unit(id: string): ArtUnit | undefined {
@@ -92,12 +70,13 @@ const mock = import.meta.env.DEV && !('__TAURI_INTERNALS__' in window);
 
 async function mockManifest(): Promise<ArtManifest> {
   const { units, traits } = (await import('../../data/setpack.json')).default;
-  return { units, traits };
+  // Emblems and items show their Data Dragon URLs there.
+  return { units, traits, emblems: [], items: [] };
 }
 
 async function load() {
   try {
-    const manifest = await (mock ? mockManifest() : invoke<ArtManifest>('art_manifest'));
+    const manifest = await (mock ? mockManifest() : invoke('art_manifest'));
     art.value = new ArtIndex(manifest);
   } catch {
     // Without art every screen shows names, as before.

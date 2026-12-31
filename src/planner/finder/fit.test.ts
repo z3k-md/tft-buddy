@@ -7,7 +7,7 @@ import { CatalogIndex } from '../catalog';
 import { useFit } from './fit';
 import type { PlanView } from '../planView';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
-import type { Fit, Levels, OverviewPack, Term } from '../contract/statsTypes';
+import type { Fit, Levels, OverviewPack, Term } from '../../contract';
 import type { TermHit } from './termSearch';
 import { itemTerm, unitTerm } from '../terms';
 

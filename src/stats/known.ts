@@ -1,8 +1,8 @@
-// How the stats window shows what the reader knows of a field (./types.ts): the value it trusts,
+// How the stats window shows what the reader knows of a field (`Known`): the value it trusts,
 // dimmed while it's held rather than seen, and in red what a read that wasn't trusted saw
 // instead. So a dim value alone is covered or off screen, and one with red beside it is there but
 // not read. (The window is click-through, so nothing can wait in a tooltip.)
-import type { Known } from './types';
+import type { Known } from '../contract';
 
 /** A seen value older than this is held too: its lane is stuck. Lanes read again every 3 s
  * however still the picture. */

@@ -3,7 +3,7 @@
   // matches over them, and how the games with all of it went.
   import { computed, ref, watch } from 'vue';
   import Average from '../parts/Average.vue';
-  import type { PlannerBridge } from '../contract/bridge';
+  import type { PlannerBridge } from '../bridge';
   import type { CatalogIndex } from '../catalog';
   import ChampionsTab from './ChampionsTab.vue';
   import type { CompList, ListedComp } from './compList';
@@ -21,8 +21,7 @@
   import { tips } from '../../ui/tips';
   import TopTab from './TopTab.vue';
   import TraitsTab from './TraitsTab.vue';
-  import type { Levels, Term } from '../contract/statsTypes';
-  import type { CollabStatus } from '../contract/types';
+  import type { CollabStatus, Levels, Term } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

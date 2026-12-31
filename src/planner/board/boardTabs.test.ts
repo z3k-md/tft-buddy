@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import states from '../../../crates/planner/tests/fixtures/plan_states.json';
 import { openBoards, tabBeside } from './boardTabs';
-import type { PlanState, PlanSummary, Tab, TeamCodeExport } from '../contract/types';
+import type { PlanState, PlanSummary, Tab, TeamCodeExport } from '../../contract';
 
 const board = (id: string, saved: boolean, unit_ids: string[]): PlanSummary => ({
   ...(states[0].value.saved[0] as PlanSummary),

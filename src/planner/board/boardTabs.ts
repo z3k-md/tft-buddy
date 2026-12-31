@@ -1,5 +1,5 @@
 // The boards open in tabs over the board, as BoardTabs.vue shows them.
-import type { PlanState, Tab, TeamCodeExport } from '../contract/types';
+import type { PlanState, Tab, TeamCodeExport } from '../../contract';
 
 export interface OpenBoard extends Tab {
   /** The shop marks it now: its flag is up, and the highlights are on. */

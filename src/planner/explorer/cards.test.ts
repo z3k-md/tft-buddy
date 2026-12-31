@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from '../catalog';
-import type { Table, Term } from '../contract/statsTypes';
+import { MAX_FILTERS, type Table, type Term } from '../../contract';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import {
   anyStar,
@@ -11,7 +11,6 @@ import {
   givenTo,
   itemsFor,
   joinCard,
-  MAX_FILTERS,
   moveCard,
   room,
   toFilters,

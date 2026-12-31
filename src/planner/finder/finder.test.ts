@@ -10,7 +10,7 @@ import { CatalogIndex } from '../catalog';
 import { useFinder, type FinderTab } from './finder';
 import { levelsText } from '../levels';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
-import type { Explored, OverviewPack, Term } from '../contract/statsTypes';
+import type { Explored, OverviewPack, Term } from '../../contract';
 import { termName, unitTerm } from '../terms';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));

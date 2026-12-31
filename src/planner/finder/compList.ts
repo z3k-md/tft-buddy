@@ -1,15 +1,21 @@
 // The Comps tab's list: the player's saved boards, then the ranked comps. With nothing searched
 // those are the stats pack's; otherwise the ones the ranked boards with everything searched play.
 import { computed, ref, watch, type Ref } from 'vue';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import { nameKey, type CatalogIndex } from '../catalog';
 import { filterComps, useEmblemSplit, type CompBoard, type EmblemFilter } from './comp';
 import type { Finder } from './finder';
 import { savedBoards } from '../plans';
-import { byCarries, findComps, pickLineup, sortComps, THIN, type CompSort } from '../stats';
-import type { CompRow, OverviewPack, StatsComp, Term } from '../contract/statsTypes';
+import { byCarries, findComps, pickLineup, sortComps, type CompSort } from '../stats';
+import {
+  THIN_COPIES,
+  type CompRow,
+  type OverviewPack,
+  type PlanSummary,
+  type StatsComp,
+  type Term,
+} from '../../contract';
 import { termName } from '../terms';
-import type { PlanSummary } from '../contract/types';
 
 /** A ranked comp as the list shows it. */
 export interface ListedComp extends Record<Exclude<CompSort, 'top4_rate' | 'win_rate'>, number> {
@@ -40,7 +46,7 @@ export function fromPack(index: CatalogIndex, comp: StatsComp): ListedComp | nul
   const { key, name, avg_place, top4_rate, win_rate, count, carries } = comp;
   const unit_ids = byCarries(index, lineup.unit_ids, carries);
   const items = new Map<string, readonly string[]>();
-  const thin = count < THIN;
+  const thin = count < THIN_COPIES;
   return { id: key, key, name, thin, avg_place, top4_rate, win_rate, count, unit_ids, items };
 }
 

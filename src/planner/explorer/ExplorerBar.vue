@@ -5,7 +5,7 @@
   import type { Explorer } from './explorer';
   import SearchBox from '../parts/SearchBox.vue';
   import TermIcon from '../parts/TermIcon.vue';
-  import type { Term } from '../contract/statsTypes';
+  import type { Term } from '../../contract';
   import { termKey, termName } from '../terms';
 
   const props = defineProps<{

@@ -13,7 +13,7 @@
   import { fmtCount, fmtShare } from '../stats';
   import TraitHex from '../parts/TraitHex.vue';
   import TraitList from './TraitList.vue';
-  import type { CollabStatus } from '../contract/types';
+  import type { CollabStatus } from '../../contract';
 
   const props = defineProps<{
     index: CatalogIndex;

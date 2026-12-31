@@ -5,7 +5,7 @@
   import { onBeforeUnmount, onMounted } from 'vue';
   import type { OpenBoard } from './boardTabs';
   import Glyph from '../../ui/Glyph.vue';
-  import { MAX_TABS } from '../contract/types';
+  import { MAX_TABS } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

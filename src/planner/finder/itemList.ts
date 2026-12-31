@@ -3,14 +3,20 @@
 // rest; anything else comes with the search's answer.
 import { computed, type Ref } from 'vue';
 import { useAnswers } from '../answers';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
 import { ITEM_KINDS, type Finder, type ItemKinds } from './finder';
 import { byComponents, byPlain, holdItem, plainOf } from './items';
 import type { Shown } from './shown';
-import { THIN } from '../stats';
-import type { Builds, ItemsOn, Levels, OverviewPack, Term } from '../contract/statsTypes';
-import type { ItemKind } from '../contract/types';
+import {
+  THIN_COPIES,
+  type Builds,
+  type ItemKind,
+  type ItemsOn,
+  type Levels,
+  type OverviewPack,
+  type Term,
+} from '../../contract';
 import { itemTerm, less, unitsOf, usualStar } from '../terms';
 
 export interface ListedBuild {
@@ -176,7 +182,7 @@ export function useItemList(opts: {
   /** Every craftable item, best first; one nobody holds goes last, by its components. */
   const craftable = computed(() => {
     const rows = sorted(inOrder.value.map((i) => ({ ...listed(i.id), holder: null })));
-    return opts.sure ? rows.filter((i) => i.delta !== null && i.games >= THIN) : rows;
+    return opts.sure ? rows.filter((i) => i.delta !== null && i.games >= THIN_COPIES) : rows;
   });
 
   const lists = { craftable, artifacts, radiants };

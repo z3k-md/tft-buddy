@@ -8,7 +8,7 @@
   import type { Finder } from './finder';
   import { plural } from '../messages';
   import SearchBox from '../parts/SearchBox.vue';
-  import type { Term } from '../contract/statsTypes';
+  import type { Term } from '../../contract';
   import TermIcon from '../parts/TermIcon.vue';
   import { termKey, termName, unitsOf } from '../terms';
 

@@ -1,8 +1,7 @@
 // The 4×7 board's rules and geometry, as pure functions. Every unit stands on one hex, Baron Nashor
 // too (he takes two team slots, not two hexes). Rust owns the real rules (crates/planner); the board
 // uses these to draw and to aim drops.
-import type { Hex, PlanSummon, PlanUnit } from '../contract/types';
-import { BOARD_COLS, BOARD_ROWS } from '../contract/types';
+import { BOARD_COLS, BOARD_ROWS, type Hex, type PlanSummon, type PlanUnit } from '../../contract';
 
 export const hexKey = (h: Hex) => h.row * BOARD_COLS + h.col;
 

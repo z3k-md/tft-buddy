@@ -9,9 +9,8 @@ import { CatalogIndex } from '../catalog';
 import { boardOf, packCompsWith, topComps, useCompList, type ListedComp } from './compList';
 import { useFinder } from './finder';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
-import type { Explored, OverviewPack } from '../contract/statsTypes';
+import type { Explored, OverviewPack, PlanSummary } from '../../contract';
 import { itemTerm, unitTerm } from '../terms';
-import type { PlanSummary } from '../contract/types';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
 const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;

@@ -1,10 +1,11 @@
 <script setup lang="ts">
   // Items as tiles, each with what it changes and, for no champion in particular, who holds it most.
   // With Ctrl held, a click is for the board, which only takes emblems.
+  import { THIN_COPIES } from '../../contract';
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
   import type { ListedItem } from './itemList';
-  import { fmtDelta, THIN, tone } from '../stats';
+  import { fmtDelta, tone } from '../stats';
 
   defineProps<{
     index: CatalogIndex;
@@ -28,7 +29,7 @@
       v-for="r in rows"
       :key="r.id"
       class="item"
-      :class="{ rare: compares && r.delta === null, thin: r.games < THIN }"
+      :class="{ rare: compares && r.delta === null, thin: r.games < THIN_COPIES }"
       :aria-pressed="r.held > 0"
       :aria-label="index.nameOf(r.id)"
       @pointerenter="emit('hover', r.id)"

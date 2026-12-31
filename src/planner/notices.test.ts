@@ -7,7 +7,7 @@ import { mountSetup } from '../testing';
 import { createMockBridge } from './mock/mock';
 import { useStorageNotice } from './notices';
 import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
-import type { PlanState } from './contract/types';
+import type { PlanState } from '../contract';
 
 const base = await createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) }).state();
 const FAILED = 'Could not save the plans: disk full';

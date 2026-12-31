@@ -10,12 +10,12 @@
   import SampleMenu from './SampleMenu.vue';
   import SettingsView from './SettingsView.vue';
   import WelcomeCard from './WelcomeCard.vue';
-  import { tauriBridge } from '../planner/contract/bridge';
+  import { tauriBridge } from '../planner/bridge';
   import { useStats } from '../planner/stats';
   import { invoke } from '../perf';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { COMMANDS } from '../planner/contract/types';
+  import type { Sample, Status } from '../contract';
   import {
     getSettings,
     HAS_BACKEND,
@@ -23,8 +23,6 @@
     shopMarks,
     toggleMarks,
     watchStatus,
-    type Sample,
-    type Status,
   } from '../api';
   import { chordRecording } from '../chord';
   import { useSubscriptions } from '../lifecycle';
@@ -72,7 +70,7 @@
     if (HAS_BACKEND) void getCurrentWindow().startDragging();
   }
   function resetSpot() {
-    if (HAS_BACKEND) void invoke(COMMANDS.resetSpot);
+    if (HAS_BACKEND) void invoke('planner_reset_spot');
   }
 
   const viewport = ref({ w: window.innerWidth, h: window.innerHeight });

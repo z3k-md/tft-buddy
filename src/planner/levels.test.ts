@@ -1,7 +1,7 @@
 // `bun test`. Picking final levels.
 import { expect, test } from 'bun:test';
 import { averageAt, columnOf, covers, levelsText, toggleLevel } from './levels';
-import type { Levels } from './contract/statsTypes';
+import type { Levels } from '../contract';
 
 /** The columns picked after clicking these. */
 function clicked(...columns: number[]) {

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createAim, SETTLE_MS, type TickBox } from './ticks';
+import { createAim, SETTLE_MS } from './ticks';
+import type { TickBox } from '../contract';
 
 const box = (index: number, unit_id: string): TickBox => ({
   index,

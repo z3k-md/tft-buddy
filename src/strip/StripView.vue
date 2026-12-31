@@ -4,28 +4,21 @@
   // corner is a grip that resizes it. Rust sizes it to the plans and remembers where it was left and
   // how large (src-tauri/src/windows/strip.rs). It's never activated, so a press leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { useSubscriptions } from '../lifecycle';
   import { invoke } from '../perf';
-  import {
-    COMMANDS,
-    EVENTS,
-    type DoneArgs,
-    type PlanStrip as Strip,
-    type StripUnit,
-  } from '../planner/contract/types';
+  import type { PlanStrip as Strip, StripUnit } from '../contract';
   import { createPress } from '../press';
   import PlanStrip from './PlanStrip.vue';
   import { wanted } from './grip';
 
   const strip = shallowRef<Strip | null>(null);
   const keep = useSubscriptions();
-  onMounted(() => void keep(listen<Strip>(EVENTS.strip, (e) => (strip.value = e.payload))));
+  onMounted(() => void keep(listen('planner://strip', (s) => (strip.value = s))));
 
   function tick(unit: StripUnit) {
-    const args: DoneArgs = { unit_id: unit.unit_id, done: !unit.done };
-    void invoke(COMMANDS.done, { args });
+    void invoke('planner_done', { args: { unit_id: unit.unit_id, done: !unit.done } });
   }
 
   const press = createPress(

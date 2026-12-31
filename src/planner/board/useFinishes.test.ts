@@ -9,7 +9,7 @@ import { withCollab } from '../finder/collab';
 import { createMockBridge } from '../mock/mock';
 import { viewPlan } from '../planView';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
-import type { CollabStatus } from '../contract/types';
+import type { CollabStatus } from '../../contract';
 import { useFinishes } from './useFinishes';
 
 const catalog = catalogFromSetpack(setpack as SetPackJson);

@@ -3,13 +3,12 @@
 import { computed, shallowRef, watch, type Ref } from 'vue';
 import { withJoining } from './board';
 import { heldBy } from './breakdown';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
 import type { PlanView } from '../planView';
 import { SMEECH, type Route } from './routes';
 import { tallyTraits, type Stars, type TraitTally } from '../tally';
-import type { Breakdown } from '../contract/statsTypes';
-import type { PlanSummon, PlanUnit } from '../contract/types';
+import type { Breakdown, PlanSummon, PlanUnit } from '../../contract';
 import type { FinishList, FinishRow } from './useFinishes';
 import type { RouteList } from './useRoutes';
 

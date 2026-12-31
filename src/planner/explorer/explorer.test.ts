@@ -6,11 +6,18 @@ import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import stats from '../../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import { anyStar, MAX_FILTERS, twoStars, wants, type Card } from './cards';
+import { anyStar, twoStars, wants, type Card } from './cards';
 import { fewestFor, rowsOf, sortRows, useExplorer, type TableView } from './explorer';
 import { saying } from './testing';
 import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
-import type { Filter, OverviewPack, Table, TableRow, Term } from '../contract/statsTypes';
+import {
+  MAX_FILTERS,
+  type Filter,
+  type OverviewPack,
+  type Table,
+  type TableRow,
+  type Term,
+} from '../../contract';
 import { TermSearch } from '../finder/termSearch';
 
 const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));

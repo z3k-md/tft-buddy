@@ -5,9 +5,8 @@
 // Precomputed per catalog; runs per keystroke.
 import { nameKey, type CatalogIndex } from '../catalog';
 import { initials, nicknames, words } from '../parts/search';
-import type { StatsComp, Term } from '../contract/statsTypes';
+import type { ItemKind, StatsComp, Term } from '../../contract';
 import { itemTerm, mergeTerms, stepTo, termName, unitTerm } from '../terms';
-import type { ItemKind } from '../contract/types';
 
 /** Item names players shorten to something other than their initials, or whose initials
  * another shares. */

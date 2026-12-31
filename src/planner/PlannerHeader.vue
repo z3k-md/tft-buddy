@@ -5,7 +5,7 @@
   import { toRef } from 'vue';
   import Glyph from '../ui/Glyph.vue';
   import { useStorageNotice } from './notices';
-  import type { PlanState } from './contract/types';
+  import type { PlanState } from '../contract';
 
   const props = defineProps<{
     state: PlanState | null;

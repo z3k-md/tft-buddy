@@ -4,7 +4,7 @@
   // what is searched, who holds what in the comp named, a trait's champions, what components make,
   // who holds an item, and a champion's items and emblems.
   import { computed, toRef } from 'vue';
-  import type { PlannerBridge } from '../contract/bridge';
+  import type { PlannerBridge } from '../bridge';
   import BuildRow from './BuildRow.vue';
   import type { CatalogIndex } from '../catalog';
   import ChampionLists from './ChampionLists.vue';
@@ -25,8 +25,14 @@
   import RosterGrid from './RosterGrid.vue';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtCount, fmtDelta, THIN, tone } from '../stats';
-  import type { Levels, OverviewPack, StatsOverview, Term } from '../contract/statsTypes';
+  import { fmtCount, fmtDelta, tone } from '../stats';
+  import {
+    THIN_COPIES,
+    type Levels,
+    type OverviewPack,
+    type StatsOverview,
+    type Term,
+  } from '../../contract';
   import { itemTerm, unitsOf, unitTerm } from '../terms';
   import { tips } from '../../ui/tips';
   import type { PlanActions } from '../usePlanActions';
@@ -130,7 +136,7 @@
         <button
           v-for="c in changes"
           :key="c.out ?? ''"
-          :class="{ thin: c.games < THIN }"
+          :class="{ thin: c.games < THIN_COPIES }"
           :title="`${changeLabel(c)} · ${fmtCount(c.games)} games`"
           :aria-label="changeLabel(c)"
           @click="make(c)"
@@ -239,7 +245,7 @@
         <button
           v-for="e in emblems"
           :key="e.id"
-          :class="{ thin: e.games < THIN }"
+          :class="{ thin: e.games < THIN_COPIES }"
           :aria-label="`Add one ${index.nameOf(e.id)}`"
           @pointerenter="
             emit('light', e.trait);

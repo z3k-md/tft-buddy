@@ -1,21 +1,14 @@
 // The planner's one search, and what its tabs answer for: the four there always are, and Top, the
-// best of each, while something is searched. The bar holds terms (statsTypes.ts) and what is typed
+// best of each, while something is searched. The bar holds terms (`Term`) and what is typed
 // after them. While something is typed the tabs already answer for the match
 // that's lit. Rust works it out from the past ranked boards (crates/link/src/boards/explorer).
 // Only what the player types or clicks: no shop, capture or match state (docs/compliance.md).
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { useAnswers } from '../answers';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import { nameKey, type CatalogIndex } from '../catalog';
 import { averageAt, LEVELS, toggleLevel } from '../levels';
-import type {
-  Explored,
-  LevelCell,
-  Levels,
-  OverviewPack,
-  StatsComp,
-  Term,
-} from '../contract/statsTypes';
+import type { Explored, LevelCell, Levels, OverviewPack, StatsComp, Term } from '../../contract';
 import { joinTerms, letGo, stepTo, toggleTerm, unitsOf, unitTerm } from '../terms';
 import { TermSearch, type Reading, type TermHit } from './termSearch';
 

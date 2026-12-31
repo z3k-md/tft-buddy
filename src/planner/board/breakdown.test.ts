@@ -5,7 +5,7 @@ import breakdowns from '../../../crates/link/tests/fixtures/breakdowns.json';
 import { mountSetup, pending, settled } from '../../testing';
 import { heldBy, useBreakdown } from './breakdown';
 import type { PlanView } from '../planView';
-import type { Breakdown, OverviewPack } from '../contract/statsTypes';
+import type { Breakdown, OverviewPack } from '../../contract';
 
 const board = (ids: string, bonus_traits: string[] = []) => {
   const units = [...ids].map((unit_id, col) => ({ unit_id, hex: { row: 0, col } }));

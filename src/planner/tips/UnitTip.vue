@@ -6,7 +6,7 @@
   import type { CatalogIndex } from '../catalog';
   import type { GameText } from './gamedata';
   import type { TipTarget } from '../../ui/tips';
-  import type { CatalogUnit } from '../contract/types';
+  import type { CatalogUnit } from '../../contract';
   import { useIcons } from '../../art';
 
   const props = defineProps<{

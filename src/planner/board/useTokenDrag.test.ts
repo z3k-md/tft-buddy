@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { ref, shallowRef } from 'vue';
 import { mountSetup, settled } from '../../testing';
 import { geometry, hexOrigin } from './board';
-import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../contract/types';
+import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../../contract';
 import { useTokenDrag, type Token } from './useTokenDrag';
 
 const g = geometry(60, 4);

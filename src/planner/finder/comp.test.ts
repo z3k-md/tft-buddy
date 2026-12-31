@@ -5,7 +5,7 @@ import split from '../../../crates/link/tests/fixtures/emblem_split.json';
 import pack from '../../../crates/link/tests/fixtures/stats.json';
 import { pending, settled } from '../../testing';
 import { filterComps, useEmblemSplit } from './comp';
-import type { EmblemSplit, StatsComp } from '../contract/statsTypes';
+import type { EmblemSplit, StatsComp } from '../../contract';
 
 const comps = pack.comps as StatsComp[];
 

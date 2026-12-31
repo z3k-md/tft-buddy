@@ -1,9 +1,8 @@
 // What the search is about: the terms in its bar. Pure rules, shared by the bar, its matches and
 // the tabs. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
 import type { CatalogIndex } from './catalog';
-import type { Term } from './contract/statsTypes';
+import type { CatalogUnit, Term } from '../contract';
 import { styleFor } from './tally';
-import type { CatalogUnit } from './contract/types';
 
 // crates/link/src/boards/explorer
 export const MAX_TERMS = 6;

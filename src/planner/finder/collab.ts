@@ -2,7 +2,7 @@
 // says how Rust settles it). Once the group is known, its champions carry Collab like any trait:
 // tallies count them, search finds them, their cards show the icon, and the trait stops being
 // marked lobby-dependent. Until then Collab counts only its fixed contributions (Sona, emblems).
-import type { Catalog, CollabStatus } from '../contract/types';
+import type { Catalog, CollabStatus } from '../../contract';
 
 /** The game's Collab champions (the group's and the always-Collab ones), or null while no group
  * is known. */

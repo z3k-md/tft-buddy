@@ -13,7 +13,7 @@
   import NameField from '../parts/NameField.vue';
   import { renamed } from '../plans';
   import { tips } from '../../ui/tips';
-  import { MAX_TABS } from '../contract/types';
+  import { MAX_TABS } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
   import { clientRect, cssZoom } from '../../ui/zoom';
   import { CTRL } from '../../platform';

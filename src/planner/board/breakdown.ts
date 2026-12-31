@@ -3,13 +3,9 @@
 // (docs/compliance.md).
 import { computed, type Ref } from 'vue';
 import { useAnswers } from '../answers';
-import type { PlannerBridge } from '../contract/bridge';
+import type { PlannerBridge } from '../bridge';
 import type { PlanView } from '../planView';
-import type { Breakdown, OverviewPack } from '../contract/statsTypes';
-import type { PlanUnit } from '../contract/types';
-
-/** Fewest different champions Rust has an answer for. */
-export const MIN_TEAM = 6;
+import { MIN_TEAM, type Breakdown, type OverviewPack, type PlanUnit } from '../../contract';
 
 /** What each of `units` holds, in their order. A champion's copies can hold different items. */
 export function heldBy(units: readonly PlanUnit[], breakdown: Breakdown | null): string[][] {

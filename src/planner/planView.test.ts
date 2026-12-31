@@ -5,7 +5,7 @@ import { CatalogIndex } from './catalog';
 import { createMockBridge } from './mock/mock';
 import { viewPlan } from './planView';
 import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
-import type { Plan } from './contract/types';
+import type { Plan } from '../contract';
 
 const catalog = catalogFromSetpack(pack as SetPackJson);
 const index = new CatalogIndex(catalog);

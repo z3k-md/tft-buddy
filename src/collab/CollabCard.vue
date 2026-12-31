@@ -8,7 +8,8 @@
   import Art from '../ui/Art.vue';
   import { costVar } from '../planner/catalog';
   import { fmtShare } from '../planner/stats';
-  import { top2, versus, type CollabCard } from './types';
+  import { top2, versus } from './shares';
+  import type { CollabCard } from '../contract';
 
   const props = defineProps<{ card: CollabCard | null }>();
   const icons = useIcons();

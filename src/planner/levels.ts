@@ -1,14 +1,13 @@
 // Final levels in the search: the ones told apart, and the run of them the player picks.
-import type { LevelCell, Levels } from './contract/statsTypes';
+import { LEVEL_BANDS, type LevelCell, type Levels } from '../contract';
 
-/** As the ranked boards' answers have them, in order (crates/link/src/boards/explorer/levels.rs). */
-export const LEVELS: readonly (Levels & { label: string })[] = [
-  { label: '≤7', from: 0, to: 7 },
-  { label: '8', from: 8, to: 8 },
-  { label: '9', from: 9, to: 9 },
-  { label: '10+', from: 10, to: 255 },
-];
-const LAST = LEVELS.length - 1;
+const LAST = LEVEL_BANDS.length - 1;
+/** As the ranked boards' answers have them, in order: ≤7, 8, 9 and 10+. */
+export const LEVELS = LEVEL_BANDS.map(({ from, to }, at) => ({
+  from,
+  to,
+  label: at === 0 ? `≤${to}` : at === LAST ? `${from}+` : `${from}`,
+}));
 
 /** The column a level is in. */
 export const columnOf = (level: number) => LEVELS.findIndex((l) => level <= l.to);

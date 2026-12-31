@@ -1,10 +1,11 @@
 <script setup lang="ts">
   // What Explorer counts: its filters, the final levels, and the planner's champions to filter by.
+  import { MAX_FILTERS } from '../../contract';
   import { computed, shallowRef, watch } from 'vue';
   import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
   import type { Explorer } from './explorer';
-  import { MAX_FILTERS, unitsAlone } from './cards';
+  import { unitsAlone } from './cards';
   import ExplorerChain from './ExplorerChain.vue';
   import ExplorerItemPicker from './ExplorerItemPicker.vue';
   import Face from '../parts/Face.vue';

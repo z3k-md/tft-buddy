@@ -1,7 +1,7 @@
 // The ranked comps' boards: which of them count, and one to open as a plan.
 import { shallowRef, watch } from 'vue';
-import type { PlannerBridge } from '../contract/bridge';
-import type { EmblemSplit, StatsComp } from '../contract/statsTypes';
+import type { PlannerBridge } from '../bridge';
+import type { EmblemSplit, StatsComp } from '../../contract';
 
 /** Which of a comp's boards count: all, those with an emblem, or those without. */
 export type EmblemFilter = 'any' | 'without' | 'with';

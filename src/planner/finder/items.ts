@@ -1,5 +1,5 @@
 // The Items tab's small rules: the order its items sit in, and what a click on one holds.
-import type { CatalogItem } from '../contract/types';
+import type { CatalogItem } from '../../contract';
 
 /** The components in the order the game lists them: attack, magic, defence, then the rest. */
 const COMPONENTS = [

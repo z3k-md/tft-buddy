@@ -3,8 +3,15 @@
 import { fits, hexKey, neighbours, occupancy, onBoard } from '../board/board';
 import type { CatalogIndex } from '../catalog';
 import { tallyTraits } from '../tally';
-import type { CatalogUnit, Hex, PlanSummon, PlanUnit } from '../contract/types';
-import { BACK_FILL, BOARD_COLS, FRONT_FILL } from '../contract/types';
+import {
+  BACK_FILL,
+  BOARD_COLS,
+  FRONT_FILL,
+  type CatalogUnit,
+  type Hex,
+  type PlanSummon,
+  type PlanUnit,
+} from '../../contract';
 
 /** Front-liners, as crates/planner `CatalogUnit::front_liner`: tanks; fighters and assassins
  * unless their range is known to be 4 or more; specialists and unknown roles at range 1. */

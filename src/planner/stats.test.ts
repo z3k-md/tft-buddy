@@ -1,32 +1,8 @@
-// `bun test`. The stats types in statsTypes.ts against what Rust sends (the comps and emblems of a real
-// pack, crates/link/tests/fixtures/stats.json, and the builds Rust ranks from it, stats_builds.json,
-// kept current by crates/link/tests/stats.rs; the overview, src-tauri/src/data/stats.rs; and the
-// answers from the ranked boards, kept current by crates/link/tests/boards.rs), and the rules stats.ts shares between
-// the screens.
+// `bun test`. The rules stats.ts shares between the screens, on the comps and emblems of a real pack.
 import { expect, test } from 'bun:test';
 import pack from '../../crates/link/tests/fixtures/stats.json';
-import fits from '../../crates/link/tests/fixtures/board_fits.json';
-import breakdowns from '../../crates/link/tests/fixtures/breakdowns.json';
-import split from '../../crates/link/tests/fixtures/emblem_split.json';
-import answers from '../../crates/link/tests/fixtures/explorer.json';
-import tables from '../../crates/link/tests/fixtures/tables.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
-import finishes from '../../crates/link/tests/fixtures/stats_finishes.json';
-import overviews from '../../src-tauri/tests/fixtures/stats_overviews.json';
-import { array } from '../check';
 import { mountSetup, pending, settled } from '../testing';
-import {
-  breakdown,
-  builds,
-  emblemSplit,
-  explored,
-  finish,
-  fit,
-  statsComp,
-  statsEmblem,
-  statsOverview,
-  table,
-} from './contract/types.check';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
@@ -43,35 +19,11 @@ import {
   statsLine,
   useStats,
 } from './stats';
-import type { PlannerBridge } from './contract/bridge';
-import type { StatsComp, StatsOverview } from './contract/statsTypes';
-import type { PlanSummary } from './contract/types';
+import type { PlannerBridge } from './bridge';
+import type { OverviewPack, PlanSummary, StatsComp, StatsOverview } from '../contract';
 
-test("a real pack's comps and emblems match statsTypes.ts", () => {
-  array(statsComp)(pack.comps, 'stats.json comps');
-  array(statsEmblem)(pack.emblems, 'stats.json emblems');
-  expect(pack.comps.length).toBeGreaterThan(0);
-});
-
-test('the finishes Rust ranks match statsTypes.ts', () => {
-  for (const group of finishes) array(finish)(group.finishes, 'stats_finishes.json');
-});
-
-test('the overviews Rust sends match statsTypes.ts', () => {
-  array(statsOverview)(overviews, 'stats_overviews.json');
-});
-
-test("the ranked boards' answers match statsTypes.ts", () => {
-  array(explored)(answers, 'explorer.json');
-  array(table)(tables, 'tables.json');
-  array(fit)(fits, 'board_fits.json');
-  array(breakdown)(breakdowns, 'breakdowns.json');
-  array(emblemSplit)(split, 'emblem_split.json');
-});
-
-test("Rust's ranked builds match statsTypes.ts", () => {
-  const all = array(builds)(kept, 'stats_builds.json');
-  for (const b of all) {
+test("Rust's ranked builds are whole, and the thin ones last", () => {
+  for (const b of kept) {
     const whole = (ids: string[]) => ids.length === 3 || ids.join() === 'DA_ThiefsGloves';
     expect(b.builds.every((r) => whole(r.item_ids))).toBe(true);
     // Ranked rows come first.
@@ -83,6 +35,19 @@ test("Rust's ranked builds match statsTypes.ts", () => {
 });
 
 const comps = pack.comps as StatsComp[];
+const shown: OverviewPack = {
+  ...pack,
+  comps,
+  emblems: [],
+  items: [],
+  preferred: {},
+  held_by: {},
+  explorer_boards: null,
+  explorer_status: { kind: 'loading' },
+  rank: null,
+  rank_by: 'player',
+  average: null,
+};
 const kayle = comps.find((c) => c.name === 'Swiftstriker Kayle')!;
 
 test('a delta reads with a real minus sign and never as -0', () => {
@@ -103,23 +68,7 @@ test('the lobby and the age read as a player says them', () => {
   expect(ago(0, 12 * 60_000)).toBe('12 min ago');
   expect(ago(0, 3 * 3600_000)).toBe('3 h ago');
   expect(ago(0, 72 * 3600_000)).toBe('3 d ago');
-  const line = statsLine(
-    {
-      ...pack,
-      comps,
-      emblems: [],
-      items: [],
-      preferred: {},
-      held_by: {},
-      explorer_boards: null,
-      explorer_status: { kind: 'loading' },
-      rank: null,
-      rank_by: 'player',
-      average: null,
-    },
-    null,
-    0
-  );
+  const line = statsLine(shown, null, 0);
   expect(line).toBe('Patch 19.2 · NA · Emerald+ · 215,224 boards');
 });
 
@@ -227,7 +176,7 @@ test('the overview is asked for again on each event, and an older answer never r
   await settled();
   changed();
   expect(asked).toHaveLength(2);
-  const ready = (overviews as StatsOverview[]).find((o) => o.pack)!;
+  const ready = { status: { kind: 'ready' }, fetched_ms: 1, pack: shown } as const;
   asked[1].resolve(ready);
   await settled();
   asked[0].resolve({ status: { kind: 'loading' }, fetched_ms: null, pack: null });

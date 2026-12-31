@@ -15,10 +15,9 @@
   import { costVar } from '../catalog';
   import type { GameText } from './gamedata';
   import ItemTip from './ItemTip.vue';
-  import type { HeldBy } from '../contract/statsTypes';
+  import type { CatalogUnit, HeldBy } from '../../contract';
   import type { TraitTally } from '../tally';
   import TipText from './TipText.vue';
-  import type { CatalogUnit } from '../contract/types';
   import { placeLabel, placeTip, tips, type TipTarget } from '../../ui/tips';
   import UnitTip from './UnitTip.vue';
   import { useIcons } from '../../art';

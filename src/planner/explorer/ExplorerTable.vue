@@ -8,7 +8,7 @@
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
   import { byCarries, fmtCount, fmtDelta, fmtShare, pickLineup, tone } from '../stats';
-  import type { OverviewPack } from '../contract/statsTypes';
+  import type { OverviewPack } from '../../contract';
   import { tips } from '../../ui/tips';
   import TraitHex from '../parts/TraitHex.vue';
   import type { PlanActions } from '../usePlanActions';

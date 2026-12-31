@@ -6,7 +6,7 @@
 // into the press would set the board aiming again.
 import { computed, shallowRef } from 'vue';
 import { sameHex, type RosterAim } from '../board/board';
-import type { Hex } from '../contract/types';
+import type { Hex } from '../../contract';
 
 /** How far, in client pixels, the pointer moves before a press becomes a drag. */
 export const DRAG_THRESHOLD = 4;

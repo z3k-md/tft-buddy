@@ -5,10 +5,10 @@
   // activated, so a click leaves TFT the keyboard.
   import { onMounted, shallowRef } from 'vue';
   import { invoke } from '../perf';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
   import { useSubscriptions } from '../lifecycle';
-  import { COMMANDS, type DoneArgs } from '../planner/contract/types';
-  import { BOXES_EVENT, createAim, type TickBox } from './ticks';
+  import type { TickBox } from '../contract';
+  import { createAim } from './ticks';
 
   const boxes = shallowRef<TickBox[]>([]);
   const aim = createAim();
@@ -17,9 +17,9 @@
   onMounted(
     () =>
       void keep(
-        listen<TickBox[]>(BOXES_EVENT, (e) => {
-          aim.show(e.payload, performance.now());
-          boxes.value = e.payload;
+        listen('ticks://boxes', (sent) => {
+          aim.show(sent, performance.now());
+          boxes.value = sent;
         })
       )
   );
@@ -28,8 +28,7 @@
   // by the time the button comes up.
   function press(e: PointerEvent, box: TickBox) {
     if (e.button !== 0 || !aim.meant(box.index, performance.now())) return;
-    const args: DoneArgs = { unit_id: box.unit_id, done: true };
-    void invoke(COMMANDS.done, { args });
+    void invoke('planner_done', { args: { unit_id: box.unit_id, done: true } });
   }
 
   const pct = (n: number) => `${n * 100}%`;

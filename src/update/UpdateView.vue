@@ -2,21 +2,14 @@
   // The card in the screen's corner that counts down to an update. Rust shows it and says how long
   // is left (src-tauri/src/windows/update_toast.rs); it closes with the app.
   import { computed, onMounted, shallowRef } from 'vue';
-  import { listen } from '@tauri-apps/api/event';
+  import { listen } from '../ipc';
+  import type { Countdown } from '../contract';
   import BuddyHex from '../button/BuddyHex.vue';
   import { useSubscriptions } from '../lifecycle';
 
-  interface Countdown {
-    version: string;
-    left_ms: number;
-    from_ms: number;
-  }
-
   const countdown = shallowRef<Countdown | null>(null);
   const keep = useSubscriptions();
-  onMounted(
-    () => void keep(listen<Countdown>('update://countdown', (e) => (countdown.value = e.payload)))
-  );
+  onMounted(() => void keep(listen('update://countdown', (c) => (countdown.value = c))));
 
   const seconds = computed(() => Math.ceil((countdown.value?.left_ms ?? 0) / 1000));
   const left = computed(() => {

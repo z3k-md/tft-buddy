@@ -1,25 +1,7 @@
 // The tick boxes on marked shop cards (src-tauri/src/windows/ticks.rs): what Rust sends, and which clicks
 // on them count.
 
-import type { FlagColor } from '../planner/contract/types';
-
-/** The boxes to draw now, each replacing the last whole. */
-export const BOXES_EVENT = 'ticks://boxes';
-
-/** One box, placed in fractions of the ticks window. */
-export interface TickBox {
-  /** The card's slot, 0-4 from the left. */
-  index: number;
-  unit_id: string;
-  /** Only one of the card's variants is planned. */
-  ambiguous: boolean;
-  /** The colour of the frame it sits on while two plans are lit; null for gold. */
-  flag: FlagColor | null;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+import type { TickBox } from '../contract';
 
 /** A click this soon after a slot's box changed champion was aimed at the last one: a reroll
  * landed under the cursor. */

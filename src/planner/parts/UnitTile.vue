@@ -8,7 +8,7 @@
   import Lock from '../../ui/Lock.vue';
   import { rosterDrag } from './rosterDrag';
   import { tips } from '../../ui/tips';
-  import { MAX_COPIES, type CatalogUnit, type Hex } from '../contract/types';
+  import { MAX_COPIES, type CatalogUnit, type Hex } from '../../contract';
   import { useUnitDrag } from './useUnitDrag';
   import { useIcons } from '../../art';
 

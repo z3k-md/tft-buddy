@@ -1,13 +1,10 @@
-// `bun test`. A smoke test of the dev-only mock bridge: every kind of edit applies, and what comes
-// back has the shapes types.ts declares. The rules themselves are Rust's, pinned in
+// `bun test`. A smoke test of the dev-only mock bridge: every kind of edit applies. The rules themselves are Rust's, pinned in
 // crates/planner/tests/store/; the team-code vectors run through the mock in teamCodes.test.ts.
 import { expect, test } from 'bun:test';
 import pack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { createMockBridge } from './mock';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import { SHAPES } from '../contract/types.check';
-import type { Hex, PlanEdit, PlanState } from '../contract/types';
-import { BOARD_COLS, BOARD_ROWS } from '../contract/types';
+import { BOARD_COLS, BOARD_ROWS, type Hex, type PlanEdit, type PlanState } from '../../contract';
 
 /** A hex no unit or summon stands on (every unit here is one hex wide). */
 function free(s: PlanState): Hex {
@@ -87,7 +84,6 @@ test('every kind of edit applies through the mock and returns the declared shape
   for (const step of STEPS) {
     const edit = step(state);
     const out = await b.edit(state.revision, edit);
-    SHAPES['Case<EditOutcome>[]']([{ name: edit.kind, note: '', value: out }], edit.kind);
     expect({ kind: edit.kind, revision: out.state.revision }).toEqual({
       kind: edit.kind,
       revision: state.revision + 1,

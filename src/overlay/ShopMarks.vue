@@ -10,10 +10,10 @@
   //
   // Mount it in a container covering the game window's client area: rects are fractions of it.
   import { computed, onBeforeUnmount, ref, watch } from 'vue';
-  import type { ShopMark, ShopMarks } from '../planner/contract/types';
+  import type { SentMarks, ShopMark } from '../contract';
 
   const props = defineProps<{
-    marks: ShopMarks | null;
+    marks: SentMarks | null;
   }>();
 
   const expired = ref(false);

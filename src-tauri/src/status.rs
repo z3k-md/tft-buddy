@@ -346,64 +346,6 @@ mod tests {
         );
     }
 
-    /// What the UI is sent, as src/api.test.ts also reads it: every field set, then none.
-    #[test]
-    fn the_status_reaches_the_ui_in_the_shape_it_reads() {
-        let full = Status {
-            game: Some(GameStatus {
-                pid: 7,
-                client: ClientRect {
-                    x: -8,
-                    y: 0,
-                    width: 3440,
-                    height: 1440,
-                },
-                foreground: true,
-                minimized: false,
-            }),
-            capturing: true,
-            read_fps: 59.5,
-            read_ms: Some(4.5),
-            notice: Some("no English OCR".into()),
-            last_error: Some(StatusError {
-                message: "capture ended".into(),
-                t_ms: 1_798_000_000_000,
-            }),
-            hotkey: "Ctrl+H".into(),
-            board_hotkey: "Ctrl+S".into(),
-            shop_marks: true,
-            stats_window_available: true,
-            hotkey_problem: Some("Another app holds Ctrl+H".into()),
-            board_hotkey_problem: Some("Another app holds Ctrl+S".into()),
-            version: "1.2.3",
-            update: Some("1.3.0".into()),
-        };
-        let bare = Status {
-            game: None,
-            capturing: false,
-            read_fps: 0.0,
-            read_ms: None,
-            notice: None,
-            last_error: None,
-            hotkey: String::new(),
-            board_hotkey: String::new(),
-            shop_marks: false,
-            stats_window_available: false,
-            hotkey_problem: None,
-            board_hotkey_problem: None,
-            version: "1.2.3",
-            update: None,
-        };
-        let sent = serde_json::to_string(&[full, bare]).unwrap();
-        assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&sent).unwrap(),
-            serde_json::from_str::<serde_json::Value>(include_str!(
-                "../tests/fixtures/statuses.json"
-            ))
-            .unwrap()
-        );
-    }
-
     #[test]
     fn notices_and_errors_show_in_the_status() {
         let shared = Shared::new(Settings::default(), PathBuf::from("settings.json"));

@@ -12,9 +12,9 @@ import {
   render,
   STATS,
   withLiveBreakpoints,
-  type GameData,
   type Span,
 } from './gamedata';
+import type { GameData } from '../../contract';
 
 const text = new GameText(set19 as unknown as GameData);
 const plain = (spans: Span[]) =>

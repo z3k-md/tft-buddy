@@ -2,7 +2,7 @@
   // The field a plan is named in, its text selected as it appears. Enter, Esc or a click away ends
   // it, once.
   import { onBeforeUnmount, onMounted, ref } from 'vue';
-  import { MAX_NAME_CHARS } from '../contract/types';
+  import { MAX_NAME_CHARS } from '../../contract';
 
   const props = defineProps<{ name: string }>();
   const emit = defineEmits<{

@@ -3,7 +3,7 @@
 The planner core: plans and their store (edits, undo, auto-placement and
 `plans.json`), which planned champions the shop marks, the shop marks themselves, what a match
 has shown of its Collab group and which champions are ticked off in it (`this_match`), and team
-codes. It also holds the types the Vue UI mirrors. The champions,
+codes. It also holds the types the Vue UI is sent. The champions,
 traits and items are `buddy-set`'s `Catalog`. Portable: no Tauri, no Windows, no network;
 `cargo test -p buddy-planner` runs anywhere.
 
@@ -61,30 +61,27 @@ if let Some(fresh) = matcher.accept(&wanted, &frame, now_ms) {
 renders the `PlanState` it gets back (and every `planner://state`). An edit against an old
 revision is refused (`stale_revision`), so an index never hits the wrong unit. Search and trait
 tallies run in TS over the `Catalog`; they never change a plan. Every edit saves itself: there is
-no unsaved working copy. The commands and events are listed in `api.rs`.
+no unsaved working copy.
 
-## JSON
+## The UI's side
+
+`src/contract.ts` is written from the Rust: the types that derive `TS`, every `#[tauri::command]`, the
+events (`src-tauri/src/events.rs`) and a few constants. To change the contract, change the Rust and
+run `BLESS=1 cargo test -p tft-buddy contract`; without `BLESS` that test fails while the file is out
+of date, and the typecheck finds what the change breaks in the UI. A type only a command names is
+listed in `src-tauri/src/contract.rs`. Bump `PLAN_SCHEMA` if stored plans can't be read the old way.
 
 snake_case fields; enums with data are internally tagged with `kind`; plain enums are snake_case
-strings; `Option` is always present and `null` when empty.
+strings; `None` is `null`.
 
 ## Fixtures
 
-`tests/fixtures/`, listed with their shapes in `manifest.json`. Both sides parse every one:
-
-- Rust, `tests/fixtures.rs`: each file parses and writes back to the same JSON, and every edit,
-  error code and refusal appears in one; the expected `ShopMarks` are checked against the real
-  `ShopMatcher` in `tests/store/marks.rs`.
-- TS, `src/planner/contract/types.test.ts` (`bun test`) runs a validator per type over every file. The
-  validators live in `src/planner/contract/types.check.ts`, where the compiler checks each against
-  `types.ts` both ways (`bun run typecheck`).
-
-`setpack.set19.json` and `gamedata.set19.json` are frozen copies of the bundled `data/` files.
-The logic tests, Rust and TS, run on them, so refreshing `data/` for a patch changes no test; the
-bundled files themselves get one structural test each (`crates/set/tests/catalog.rs`,
-`crates/link/tests/setpack.rs`). `catalog.json` is a
-slice of the frozen set pack, and `tests/store/catalog.rs` checks it against that pack. `team_codes.json`
-holds the team-code vectors from docs/team-codes.md, read by `tests/store/team_codes.rs`.
-
-To change the contract: change the Rust type, `types.ts`, its validator in `types.check.ts` and
-the fixtures together, and bump `PLAN_SCHEMA` if stored plans can't be read the old way.
+The logic tests, Rust and TS, run on `tests/fixtures/`. `setpack.set19.json` and
+`gamedata.set19.json` are frozen copies of the bundled `data/` files, so refreshing `data/` for a
+patch changes no test; the bundled files themselves get one structural test each
+(`crates/set/tests/catalog.rs`, `crates/link/tests/setpack.rs`). `catalog.json` is a slice of the
+frozen set pack, and `tests/store/catalog.rs` checks it against that pack. `team_codes.json` holds the
+team-code vectors from docs/team-codes.md, read by `tests/store/team_codes.rs`. The rest are what
+Rust sends the UI in cases its tests and its browser mock use, held to the types by
+`tests/fixtures.rs`; the marks in `shop_scenarios.json` are checked against the real `ShopMatcher` in
+`tests/store/marks.rs`.
