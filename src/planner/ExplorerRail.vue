@@ -1,10 +1,10 @@
 <script setup lang="ts">
   // What Explorer counts: its filters, the final levels, and the planner's champions to filter by.
-  import { computed } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
   import type { Explorer } from './explorer';
-  import { unitsAlone } from './explorer';
+  import { MAX_FILTERS, unitsAlone } from './explorer';
   import ExplorerFilter from './ExplorerFilter.vue';
   import Face from './Face.vue';
   import { covers, LEVELS } from './levels';
@@ -26,14 +26,25 @@
   const wanted = computed(() => new Set(unitsAlone(filters.value)));
   /** Whether there's room for all of them. */
   const room = computed(() => !!withUnits(team.value));
+
+  /** What was just added is in sight, however many there are. */
+  const list = ref<HTMLElement | null>(null);
+  watch(
+    filters,
+    (now, last) => {
+      const at = now.findLastIndex((f, i) => f.any.length > (last[i]?.any.length ?? 0));
+      if (now.length >= last.length) list.value?.children[at]?.scrollIntoView({ block: 'nearest' });
+    },
+    { flush: 'post' }
+  );
 </script>
 
 <template>
   <aside class="rail">
-    <SectionHead title="Filters">
+    <SectionHead :title="filters.length ? `Filters · ${filters.length}/${MAX_FILTERS}` : 'Filters'">
       <button v-if="filters.length || levels" class="link" @click="clear">Clear</button>
     </SectionHead>
-    <div class="filters">
+    <div ref="list" class="filters">
       <ExplorerFilter
         v-for="(filter, at) in filters"
         :key="at"
@@ -44,7 +55,9 @@
         :style-at="styleAt"
         @or="emit('search')"
       />
-      <p v-if="!filters.length" class="muted">All games</p>
+      <p v-if="!filters.length" class="muted">
+        {{ levels ? 'Final level only' : 'All games' }}
+      </p>
     </div>
     <SectionHead title="Final level" />
     <div class="levels">
@@ -62,12 +75,13 @@
     <template v-if="team.length">
       <SectionHead title="Your board">
         <button
-          v-if="room && team.some((id) => !wanted.has(id))"
+          v-if="team.some((id) => !wanted.has(id))"
           class="link"
-          title="Filter by all of them"
+          :disabled="!room"
+          :title="room ? 'Filter by every champion on your board' : 'Not enough filters left'"
           @click="addUnits(team)"
         >
-          Add all
+          Filter by all
         </button>
       </SectionHead>
       <div class="team">
@@ -75,6 +89,7 @@
           v-for="id in team"
           :key="id"
           :aria-pressed="wanted.has(id)"
+          :disabled="!wanted.has(id) && !withUnits([id])"
           :aria-label="`Filter by ${index.nameOf(id)}`"
           @click="toggleUnit(id)"
         >
@@ -105,8 +120,12 @@
     gap: 6px;
     min-height: 40px;
     padding-top: 8px;
+    /* The scrollbar is beside them, not over them. */
+    margin-right: -8px;
+    padding-right: 8px;
     overflow-y: auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dark) transparent;
   }
   .filters > * {
     flex: none;
@@ -155,6 +174,7 @@
   }
   .levels button[aria-pressed='true'] {
     background: color-mix(in srgb, var(--accent) 22%, #0a0f16);
+    box-shadow: inset 0 0 0 1px var(--accent);
     color: var(--gold-bright);
   }
   .team {

@@ -5,8 +5,10 @@
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
   import {
+    ADJUSTED,
     EXPLORER_TABS,
     FEWEST,
+    HOLDER_FACES,
     type Explorer,
     type ExplorerTab,
     type ListedKind,
@@ -49,8 +51,6 @@
     artifact: 'Artifacts',
     radiant: 'Radiants',
   };
-  /** As many as there's room for beside the tabs; more are a list. */
-  const FACES = 5;
   const pack = computed(() => props.overview?.pack ?? null);
   const total = computed(() => table.value?.total ?? null);
   // An average is good or bad beside these boards', which aren't all the pack's.
@@ -96,15 +96,11 @@
       @search="emit('search')"
     />
     <section class="main">
-      <div class="sum">
+      <div class="sum" :aria-busy="busy">
         <template v-if="total">
           <div class="big">
-            <small>Average</small>
+            <small>Actual avg</small>
             <Average :of="total.average" />
-          </div>
-          <div>
-            <small>Adjusted</small>
-            <Average :of="total.adjusted" />
           </div>
           <div>
             <small>Top 4</small><b>{{ total.boards ? fmtShare(total.top4) : '–' }}</b>
@@ -114,6 +110,16 @@
           </div>
           <div>
             <small>Games</small><b>{{ fmtCount(total.boards) }}</b>
+          </div>
+          <div
+            class="adjusted"
+            @pointerenter="
+              tips.enter({ kind: 'label', text: ADJUSTED }, $event.currentTarget as Element)
+            "
+            @pointerleave="tips.leave()"
+          >
+            <small>Adjusted avg</small>
+            <div><Average :of="total.adjusted" /> <small>vs similar boards</small></div>
           </div>
         </template>
         <div class="sample"><slot name="sample" /></div>
@@ -140,7 +146,7 @@
             By star
           </button>
           <template v-if="tab === 'items'">
-            <Pop v-if="held.length > FACES" title="Whose items">
+            <Pop v-if="held.length > HOLDER_FACES" title="Whose items">
               <template #label>On {{ on ? index.nameOf(on) : 'anyone' }}</template>
               <template #default="{ close }">
                 <div class="many">
@@ -184,7 +190,7 @@
               </template>
             </Pop>
           </template>
-          <Pop title="The fewest games to be listed">
+          <Pop title="Fewest games a row can have">
             <template #label>{{ fmtCount(least) }}+ games</template>
             <template #default="{ close }">
               <button
@@ -217,8 +223,9 @@
         <p v-else-if="error" role="alert">
           <b>{{ error }}</b> <button @click="retry">Retry</button>
         </p>
+        <p v-else-if="busy && !table" class="late">Loading games…</p>
         <p v-else-if="table && !rows.length">
-          {{ table.total.boards ? `Nothing with ${fmtCount(least)}+ games` : 'No games' }}
+          {{ table.total.boards ? `Nothing with ${fmtCount(least)}+ games` : 'No matching games' }}
           <button v-if="hidden" class="pill" @click="fewest = FEWEST[0]">
             Show {{ fmtCount(hidden) }} with {{ FEWEST[0] }}+
           </button>
@@ -236,7 +243,8 @@
         />
       </div>
       <footer>
-        <span>{{ source }}</span>
+        <span v-if="busy && table" class="late">Updating…</span>
+        <span v-else>{{ source }}</span>
         <span v-if="hidden">{{ fmtCount(hidden) }} more under {{ fmtCount(least) }} games</span>
       </footer>
     </section>
@@ -262,7 +270,7 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: 26px;
+    gap: 22px;
     height: 66px;
   }
   .sum small {
@@ -277,6 +285,15 @@
   }
   .sum .big b {
     font-size: 26px;
+  }
+  .adjusted {
+    padding-left: 22px;
+    border-left: 1px solid var(--gold-line);
+  }
+  .adjusted div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
   }
   .sample {
     margin-left: auto;
@@ -362,9 +379,18 @@
     overflow-y: auto;
   }
   /* Only an answer that takes a while dims the last one. */
-  .rows[aria-busy='true'] {
+  .rows[aria-busy='true'],
+  .sum[aria-busy='true'] > :not(.sample) {
     opacity: 0.5;
     transition: opacity 0s 0.25s;
+  }
+  .late {
+    animation: appear 0s 0.25s backwards;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
   }
   .rows p {
     color: var(--muted);
@@ -378,7 +404,7 @@
     justify-content: space-between;
     height: 28px;
     border-top: 1px solid var(--line);
-    color: var(--faint);
+    color: var(--muted);
     font-size: var(--fs-caption);
     line-height: 27px;
   }

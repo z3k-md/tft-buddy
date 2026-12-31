@@ -89,7 +89,7 @@ export interface Table {
   overall: number | null;
   /** Really placed, at every level, whichever were picked. */
   levels: LevelCell[];
-  /** Champions at any star, and at each. */
+  /** Champions at two stars or better, and at each star. */
   units: TableRow[];
   stars: TableRow[];
   /** Items on anyone. */
@@ -98,7 +98,7 @@ export interface Table {
   held: { unit_id: string; rows: TableRow[] }[];
   /** Traits at a breakpoint, and no further. */
   traits: TableRow[];
-  /** By the comp's key. */
+  /** By the comp's key; an empty one for the boards of no comp. */
   comps: TableRow[];
 }
 export interface Finishes {

@@ -717,7 +717,9 @@ fn a_table_says_how_everything_really_placed() {
     let tank = find(&all.units, "tank", None).unwrap().finishes;
     assert_eq!((tank.boards, tank.average), (40, Some(4.0)));
     assert_eq!((tank.top4, tank.win), (0.75, 0.25));
-    let baron = find(&all.units, "baron", None).unwrap().finishes;
+    // By champion they're at two stars or better.
+    assert_eq!(find(&all.units, "baron", None), None);
+    let baron = find(&all.stars, "baron", Some(1)).unwrap().finishes;
     assert_eq!((baron.boards, baron.average), (20, Some(1.0)));
     assert_eq!(find(&all.units, "bass", None), None);
     let stars = [1, 2, 3].map(|s| find(&all.stars, "carry", Some(s)).unwrap().finishes.average);
@@ -744,6 +746,18 @@ fn a_table_says_how_everything_really_placed() {
     assert_eq!(late.levels, all.levels);
 }
 
+#[test]
+fn boards_of_no_comp_are_counted_together() {
+    let mut b = Sample::default();
+    rock(&mut b, 30, TOP, &[("carry", FULL)]);
+    b.add(20, "", 8, BOTTOM, &[("tank", &[])]);
+    let shown = table(&b.boards(), &[]);
+    let boards = |key| find(&shown.comps, key, None).unwrap().finishes.boards;
+    assert_eq!((boards("Rock carry"), boards("")), (30, 20));
+    let each: u32 = shown.comps.iter().map(|c| c.finishes.boards).sum();
+    assert_eq!(each, shown.total.boards);
+}
+
 /// The same boards are the same estimate whichever way they're asked for.
 #[test]
 fn a_table_and_a_search_agree() {
@@ -758,10 +772,10 @@ fn a_table_and_a_search_agree() {
     assert_eq!(all.total.adjusted, explore(&b, &asked).average);
     let also = |more: Term| explore(&b, &[asked[0].clone(), more]).average;
     let adjusted = |rows: &[TableRow], id: &str, at| find(rows, id, at).unwrap().finishes.adjusted;
-    assert_eq!(adjusted(&all.units, "bass", None), also(unit("bass", 1)));
+    assert_eq!(adjusted(&all.units, "bass", None), also(unit("bass", 2)));
     assert_eq!(
-        adjusted(&all.units, "legend", None),
-        also(unit("legend", 1))
+        adjusted(&all.stars, "legend", Some(1)),
+        also(exactly("legend", 1))
     );
     assert_eq!(adjusted(&all.items, "slayer", None), also(item("slayer")));
     let on = &all.held[0].rows;
@@ -823,7 +837,7 @@ fn a_row_says_what_a_filter_for_it_would() {
             filters.iter().any(|f| !f.without && one(f))
         };
         for row in shown.units.iter().filter(|r| !is_wanted(&r.id)) {
-            check(row, unit(&row.id, 1));
+            check(row, unit(&row.id, 2));
         }
         for row in &shown.stars {
             check(row, exactly(&row.id, row.at.unwrap()));

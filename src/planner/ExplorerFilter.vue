@@ -34,6 +34,11 @@
     if (star === 1 && !exact) return 'Any star';
     return exact && star < 3 ? `Only ${star}★` : `${star}★ or better`;
   }
+  /** What boards a trait's count is about: at that breakpoint, and no further. */
+  function countTitle({ id, count }: Extract<Term, { kind: 'trait' }>) {
+    const next = props.index.trait(id)?.breakpoints.find((n) => n > count);
+    return `${next ? `At ${count}, not yet ${next}` : `At ${count}`} · Click for the next breakpoint`;
+  }
   const nameOf = (term: Term) =>
     term.kind === 'trait'
       ? (props.index.trait(term.id)?.name ?? term.id)
@@ -83,10 +88,10 @@
         <button
           v-else-if="term.kind === 'trait'"
           class="turn count"
-          title="Next breakpoint"
+          :title="countTitle(term)"
           @click="turn(at, nth)"
         >
-          {{ term.count }}
+          exactly <b>{{ term.count }}</b>
         </button>
         <button
           class="dismiss"
@@ -116,7 +121,7 @@
 <style scoped>
   .filter {
     --edge: var(--gold-line);
-    padding: 5px 6px 3px 7px;
+    padding: 3px 3px 1px 6px;
     border: 1px solid var(--edge);
     border-left: 3px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -132,8 +137,8 @@
   .term {
     display: flex;
     align-items: center;
-    gap: 7px;
-    height: 32px;
+    gap: 6px;
+    min-height: 32px;
   }
   .face {
     width: 26px;
@@ -150,8 +155,8 @@
     overflow: hidden;
     font-size: var(--fs-small);
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 16px;
+    overflow-wrap: anywhere;
   }
   .between {
     display: block;
@@ -169,10 +174,11 @@
     flex: none;
   }
   .stars button {
-    width: 14px;
+    width: 19px;
+    height: 30px;
     color: #5b5648;
-    font-size: 14px;
-    line-height: 24px;
+    font-size: 18px;
+    line-height: 28px;
   }
   .stars .on {
     color: var(--gold-bright);
@@ -183,6 +189,7 @@
     color: #fff;
   }
   .turn {
+    height: 26px;
     display: flex;
     flex: none;
     align-items: center;
@@ -194,21 +201,28 @@
     width: 20px;
     height: 20px;
   }
-  .count {
-    min-width: 22px;
-    justify-content: center;
+  .count b {
+    min-width: 14px;
     color: var(--gold-bright);
     font-size: var(--fs-small);
-    font-weight: 700;
+  }
+  button.dismiss {
+    width: 24px;
+    height: 28px;
+    color: var(--muted);
   }
   .foot {
     display: flex;
-    gap: 12px;
-    height: 20px;
+    gap: 4px;
+    height: 24px;
     font-size: var(--fs-caption);
   }
   .foot button {
-    color: var(--faint);
+    padding: 0 5px;
+    color: var(--muted);
+  }
+  .foot button:first-child {
+    padding-left: 0;
   }
   .foot button[aria-pressed='true'] {
     color: var(--accent);
@@ -218,6 +232,7 @@
     color: var(--loss);
   }
   .or {
+    min-width: 40px;
     margin-left: auto;
   }
   .foot .or[aria-pressed='true'] {

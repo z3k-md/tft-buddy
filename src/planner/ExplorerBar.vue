@@ -6,7 +6,8 @@
   import { MAX_FILTERS, type Explorer } from './explorer';
   import SearchBox from './SearchBox.vue';
   import TermIcon from './TermIcon.vue';
-  import { termKey, termText } from './terms';
+  import type { Term } from './statsTypes';
+  import { termKey, termName } from './terms';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -23,6 +24,12 @@
   const placeholder = computed(() =>
     into.value === null ? 'Add a filter: champion, item, trait' : 'or…'
   );
+  /** With a champion's star, unless it's the one a filter starts at. */
+  function nameOf(term: Term) {
+    const name = termName(props.index, term);
+    if (term.kind !== 'unit' || term.star === 2) return name;
+    return `${name} ${term.star}★+`;
+  }
   const box = ref<InstanceType<typeof SearchBox> | null>(null);
   defineExpose({ input: computed(() => box.value?.input ?? null) });
 </script>
@@ -46,9 +53,7 @@
         @click="take(hit)"
       >
         <TermIcon :index="index" :term="hit.term" :style-at="styleAt" />
-        <span class="name">{{
-          hit.term.kind === 'unit' ? termText(index, hit.term) : hit.name
-        }}</span>
+        <span class="name">{{ nameOf(hit.term) }}</span>
         <span class="kind">{{ hit.kind }}</span>
         <kbd v-if="i === lit">↵</kbd>
       </button>

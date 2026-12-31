@@ -16,6 +16,12 @@ import type { ItemKind } from './types';
 export const MAX_FILTERS = 16;
 export const MAX_ANY = 16;
 
+/** With more champions whose items can be listed than this, they're a list by name. */
+export const HOLDER_FACES = 5;
+/** What Adjusted is, on hover. */
+export const ADJUSTED =
+  'Against boards of the same comp, final level and number of items · Few games count for less';
+
 export const EXPLORER_TABS = ['champions', 'items', 'traits', 'comps'] as const;
 export type ExplorerTab = (typeof EXPLORER_TABS)[number];
 /** What the items listed can be; the rest are under all of them. */
@@ -51,7 +57,13 @@ const UP: readonly Column[] = ['name', 'average', 'adjusted', 'delta'];
 
 /** The champion a filter is about, when it's one alone. */
 const alone = (f: Filter) => (f.any.length === 1 && !f.without ? f.any[0] : null);
-export const anyStar = (id: string): Term => ({ kind: 'unit', id, star: 1, exact: false });
+/** A champion as a filter starts: at two stars or better, whatever it costs. */
+export const twoStars = (id: string): Term => ({ kind: 'unit', id, star: 2, exact: false });
+/** A champion's star as a filter with or without it starts: without it is without it at any. */
+function suited(term: Term, without: boolean): Term {
+  const [from, to] = without ? [2, 1] : [1, 2];
+  return term.kind === 'unit' && !term.exact && term.star === from ? { ...term, star: to } : term;
+}
 const filterKey = (f: Filter) => `${f.without} ${f.any.map(termKey).join(',')}`;
 /** The champions every game has because a filter says so. */
 export const unitsAlone = (filters: readonly Filter[]): string[] =>
@@ -75,14 +87,14 @@ export function withFilter(
   term: Term,
   without = false
 ): Filter[] | null {
-  const added: Filter = { any: [term], without };
+  const added: Filter = { any: [without ? suited(term, true) : term], without };
   const same = filters.findIndex((f) => filterKey(f) === filterKey(added));
   // Twice an item is two of it.
   if (same >= 0 && (without || term.kind !== 'item')) return [...filters];
   const at = filters.findIndex((f) => {
     if (f.any.length !== 1) return false;
     const [there] = f.any;
-    if (f.without !== without) return termKey(there) === termKey(term);
+    if (f.without !== without) return termKey(suited(there, true)) === termKey(suited(term, true));
     return !without && there.kind === term.kind && there.id === term.id && term.kind !== 'item';
   });
   if (at >= 0) return filters.map((f, i) => (i === at ? added : f));
@@ -91,6 +103,7 @@ export function withFilter(
 
 /** One filter with another term it takes. */
 export function orTerm(filters: readonly Filter[], at: number, term: Term): Filter[] {
+  if (filters[at]?.without) term = suited(term, true);
   return filters.map((f, i) => {
     const there = f.any.some((t) => termKey(t) === termKey(term));
     return i !== at || there || f.any.length >= MAX_ANY ? f : { ...f, any: [...f.any, term] };
@@ -170,7 +183,7 @@ export function rowsOf(
     case 'champions':
       return (split ? table.stars : table.units).flatMap((r) => {
         if (!index.unit(r.id) || (!split && has('unit', r.id))) return [];
-        const star = r.at ?? 1;
+        const star = r.at ?? 2;
         const exact = r.at !== null && star < 3;
         return [row(r, index.nameOf(r.id), { kind: 'unit', id: r.id, star, exact })];
       });
@@ -191,8 +204,8 @@ export function rowsOf(
       });
     case 'comps':
       return table.comps.flatMap((r) => {
-        const comp = pack?.comps.find((c) => c.key === r.id);
-        return comp ? [row(r, comp.name, null)] : [];
+        const name = r.id ? pack?.comps.find((c) => c.key === r.id)?.name : 'Other';
+        return name ? [row(r, name, null)] : [];
       });
   }
 }
@@ -229,7 +242,16 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   const tab = ref<ExplorerTab>('champions');
   const split = ref(false);
   const kind = ref<ListedKind>('all');
-  const sort = ref<Sort>({ by: 'delta', up: true });
+  /** What a row adds says little of a whole comp, so those have a sort of their own. */
+  const sorts = ref<Record<'comps' | 'rest', Sort>>({
+    comps: { by: 'average', up: true },
+    rest: { by: 'delta', up: true },
+  });
+  const sorted = computed(() => (tab.value === 'comps' ? 'comps' : 'rest'));
+  const sort = computed({
+    get: () => sorts.value[sorted.value],
+    set: (to: Sort) => (sorts.value[sorted.value] = to),
+  });
   /** The fewest games picked; null for as many as suit. */
   const fewest = ref<number | null>(null);
   /** The filter the next term goes into, as another it takes. */
@@ -244,9 +266,9 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
       lit.value = 0;
     },
   });
-  /** A champion is at any star here unless one is typed. */
-  const loose = (term: Term) =>
-    term.kind === 'unit' && !search.value?.hasStar(term) ? anyStar(term.id) : term;
+  /** A 5-cost too is at two stars here unless another is typed. */
+  const starred = (term: Term) =>
+    term.kind === 'unit' && !search.value?.hasStar(term) ? twoStars(term.id) : term;
   /** The ranked boards don't say whose Collab it was. */
   const known = (term: Term) =>
     term.kind !== 'trait' || !index.value?.trait(term.id)?.lobby_dependent;
@@ -257,8 +279,8 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     const all = read && read.done.every(known) ? read.hits : [];
     const hits = all.filter((h) => !h.comp && known(h.term));
     return {
-      done: (read?.done ?? []).map(loose),
-      hits: hits.map((h): TermHit => ({ ...h, term: loose(h.term) })),
+      done: (read?.done ?? []).map(starred),
+      hits: hits.map((h): TermHit => ({ ...h, term: starred(h.term) })),
     };
   });
   /** The filters with all of `terms`, each one's items on it; null when there's no room for them. */
@@ -315,7 +337,12 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     );
   /** Wanted, or left out. */
   const flip = (at: number) =>
-    change(filters.value.map((f, i) => (i === at ? { ...f, without: !f.without } : f)));
+    change(
+      filters.value.map((f, i) => {
+        const without = !f.without;
+        return i === at ? { any: f.any.map((t) => suited(t, without)), without } : f;
+      })
+    );
   const drop = (at: number, nth: number) => change(dropTerm(filters.value, at, nth));
 
   /** Who an item can be on: the champions wanted, and whoever it's on. */
@@ -338,7 +365,7 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
 
   /** All of them, or null when there's no room. */
   const withUnits = (ids: readonly string[]) =>
-    withAll(ids.filter((id) => !unitsAlone(filters.value).includes(id)).map(anyStar));
+    withAll(ids.filter((id) => !unitsAlone(filters.value).includes(id)).map(twoStars));
   function addUnits(ids: readonly string[]) {
     const next = withUnits(ids);
     if (next) change(next);
@@ -359,7 +386,8 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     if (!index.value || (!terms.length && !at) || key === brought) return;
     brought = key;
     levels.value = at;
-    change(filtersFor(index.value, terms.filter(known)));
+    const all = terms.filter(known).map((t) => suited(t, false));
+    change(filtersFor(index.value, all));
   }
 
   const boards = () => pack.value?.explorer_boards ?? null;

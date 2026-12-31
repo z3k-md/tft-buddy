@@ -42,11 +42,11 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - What's typed becomes a filter. A game counts when every filter holds. `Enter`, `Tab` or a click adds the lit match, and `Backspace` in an empty box takes the last one off. There can be 16.
 - **Without** turns a filter round: only the games that don't have it.
 - **or…** adds another choice to a filter: Smeech or Rakan.
-- A champion is at any star. Click a star for that one or better, and the `+` for that one alone. An item is on the last champion there, whose face it shows; click the face for someone else, or anyone.
+- A champion is at 2★ or better unless a star is typed, and **Without** one is at any star. Click a star for that one or better, the lit one again for any, and the `+` for that one alone. An item is on the last champion there, whose face it shows; click the face for someone else, or anyone. A trait is at exactly its breakpoint: 3 isn't 5.
 - **Final level** counts only the games that ended there, as in the search.
-- **Your board** has the planner's champions. Click one to filter by it, or **Add all**. Nothing of the board counts until then.
-- **Champions**, **Items**, **Traits** and **Comps** list everything there is, 7-costs too. **By star** splits the champions. Items are the ones on a champion filtered by, or on anyone.
-- Click a heading to sort by it, and again to turn it round.
+- **Your board** has the planner's champions. Click one to filter by it, or **Filter by all**. Nothing of the board counts until then.
+- **Champions**, **Items**, **Traits** and **Comps** list everything there is, 7-costs too. Champions are at 2★ or better, and **By star** splits them. **Other**, under Comps, is the boards of no known comp. Items are the ones on a champion filtered by, or on anyone.
+- Click a heading to sort by it, and again to turn it round. Comps start by average and the rest by Delta, and each keeps its own.
 - **Avg**, **Top 4** and **Win** are how those games really placed. **Adjusted** is the average a search shows: against boards of the same comp at the same final level with as many items, moved towards what's usual when there are few games. So a champion only winning boards can afford gets no credit for that. **Delta** is Adjusted against that of all the games the filters leave: what adding the row does, and what **With** then shows.
 - Rows on few games are left out, and the foot of the table says how many more a lower choice would list. The fewest to be listed can be picked.
 - On a row, **With** and **Without** make it a filter, `＋` puts it on the board and `✓` takes it off. **Open** opens a comp in a tab, as a click on it does under Comps.

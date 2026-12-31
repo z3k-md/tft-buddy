@@ -13,7 +13,7 @@ use thiserror::Error;
 
 use super::super::Boards;
 use super::super::items::distinct;
-use super::super::numbers::{BoardNo, ItemNo, UnitNo};
+use super::super::numbers::{ItemNo, UnitNo};
 use super::index::{STARS, starred};
 use super::levels::{LevelCell, Levels};
 use super::sets::{Atom, Set, Starred, Sum};
@@ -48,7 +48,7 @@ pub struct Table {
     pub overall: Option<f64>,
     /// Really placed, at each of [`Levels::EACH`], whichever were asked about.
     pub levels: Vec<LevelCell>,
-    /// Champions at any star, and at each.
+    /// Champions at two stars or better, as a filter starts, and at each star.
     pub units: Vec<TableRow>,
     pub stars: Vec<TableRow>,
     /// Items on anyone.
@@ -57,7 +57,7 @@ pub struct Table {
     pub held: Vec<HeldRows>,
     /// Traits at a breakpoint, and no further.
     pub traits: Vec<TableRow>,
-    /// By the comp's key.
+    /// By the comp's key; an empty one for the boards of no comp.
     pub comps: Vec<TableRow>,
 }
 
@@ -163,7 +163,8 @@ impl KeptCounts {
     }
 }
 
-/// Where each thing's count is: champions, their stars, items, then trait steps.
+/// Where each thing's count is: champions at two stars or better, each star, items, then trait
+/// steps.
 struct Places {
     units: usize,
     steps: usize,
@@ -245,20 +246,23 @@ impl Boards {
         let places = self.places();
         let units = (0..places.units).map(|at| UnitNo(at as u8));
         for unit in units {
-            let any = Starred {
+            let better = Starred {
                 unit,
-                star: 1,
+                star: 2,
                 exact: false,
             };
             let id = self.unit_id(unit);
-            table
-                .units
-                .extend(self.row(&asked, usize::from(unit.0), &Atom::Unit(any), (id, None)));
+            table.units.extend(self.row(
+                &asked,
+                usize::from(unit.0),
+                &Atom::Unit(better),
+                (id, None),
+            ));
             for star in 1..=STARS as u8 {
                 let exact = Starred {
                     star,
                     exact: true,
-                    ..any
+                    ..better
                 };
                 let at = places.star(unit, star);
                 table
@@ -393,7 +397,9 @@ impl Boards {
             let parts = index.parts(&set.from, b);
             let (things, stars) = index.things_and_stars_on(b);
             for star in stars.iter().map(|at| usize::from(*at)) {
-                counts[star / STARS].add(place, parts);
+                if star % STARS > 0 {
+                    counts[star / STARS].add(place, parts);
+                }
                 counts[places.units + star].add(place, parts);
             }
             // Items and steps are numbered here as they are there, after the champions.
@@ -473,18 +479,19 @@ impl Boards {
     }
 
     fn comps_placed(&self, set: &Set) -> Vec<TableRow> {
-        let mut counts = vec![Count::default(); self.comps.len()];
-        let mut count = |b: BoardNo| {
-            if let Some(comp) = self.comp_of(b) {
-                let parts = self.explorer.parts(&set.from, b);
-                counts[usize::from(comp.0)].add(self.finish(b).place, parts);
-            }
-        };
-        set.boards.iter().for_each(|&b| count(b));
-        let rows = self.comps.iter().zip(&counts);
+        // The last is of those with none.
+        let mut counts = vec![Count::default(); self.comps.len() + 1];
+        for &b in &set.boards {
+            let comp = self.comp_of(b);
+            let at = comp.map_or(self.comps.len(), |c| usize::from(c.0));
+            let parts = self.explorer.parts(&set.from, b);
+            counts[at].add(self.finish(b).place, parts);
+        }
+        let keys = self.comps.iter().map(|c| c.name.key.as_str()).chain([""]);
+        let rows = keys.zip(&counts);
         rows.filter(|(_, on)| on.sum.n >= MIN_BOARDS)
-            .map(|(comp, on)| TableRow {
-                id: comp.name.key.clone(),
+            .map(|(key, on)| TableRow {
+                id: key.to_owned(),
                 at: None,
                 holder: None,
                 finishes: on.finishes(self.some_of(set, on.sum)),

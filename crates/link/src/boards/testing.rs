@@ -78,14 +78,16 @@ pub fn rules() -> CatalogRules {
 pub struct Sample(Columns);
 
 impl Sample {
-    /// Adds `n` boards of a comp, placed `places` in turn.
+    /// Adds `n` boards of a comp, placed `places` in turn. An empty one is no comp.
     pub fn add(&mut self, n: usize, comp: &str, level: u8, places: &[u8], units: Fielded) {
         let all = &mut self.0;
         let at = all.comps.iter().position(|c| c.key == comp);
-        let comp = at.unwrap_or_else(|| {
-            let (key, name) = (comp.to_owned(), comp.to_owned());
-            all.comps.push(CompName { key, name });
-            all.comps.len() - 1
+        let comp = (!comp.is_empty()).then(|| {
+            at.unwrap_or_else(|| {
+                let (key, name) = (comp.to_owned(), comp.to_owned());
+                all.comps.push(CompName { key, name });
+                all.comps.len() - 1
+            })
         });
         for &place in places.iter().cycle().take(n) {
             for &(unit, items) in units {
@@ -101,7 +103,7 @@ impl Sample {
             }
             all.unit_end.push(all.unit.len() as u32);
             all.item_end.push(all.item.len() as u32);
-            all.comp.push(Some(CompNo(comp as u8)));
+            all.comp.push(comp.map(|c| CompNo(c as u8)));
             all.level.push(level);
             all.place.push(place);
         }

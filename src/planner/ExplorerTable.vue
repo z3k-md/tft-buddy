@@ -4,11 +4,12 @@
   import { computed } from 'vue';
   import Average from './Average.vue';
   import type { CatalogIndex } from './catalog';
-  import type { Column, Explorer, ExplorerRow } from './explorer';
+  import { ADJUSTED, HOLDER_FACES, type Column, type Explorer, type ExplorerRow } from './explorer';
   import Face from './Face.vue';
   import type { PlanView } from './planView';
   import { byCarries, fmtCount, fmtDelta, fmtShare, pickLineup, tone } from './stats';
   import type { OverviewPack } from './statsTypes';
+  import { tips } from './tips';
   import TraitHex from './TraitHex.vue';
   import type { PlanActions } from './usePlanActions';
 
@@ -26,7 +27,7 @@
     /** A comp, by its key. */
     openComp: [key: string];
   }>();
-  const { rows, tab, sort, on, sortBy, add, fits } = props.explorer;
+  const { rows, tab, split, sort, on, held, sortBy, add, fits } = props.explorer;
 
   /** A row's height, in the page's pixels. */
   const ROW = 37;
@@ -42,24 +43,36 @@
   const after = computed(() => rows.value.length - first.value - shown.value.length);
 
   const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
+  const heading = computed(() => {
+    if (tab.value === 'champions' && !split.value) return 'Champion · 2★+';
+    // A longer list of them says whose items these are itself.
+    const whose = tab.value === 'items' && held.value.length <= HOLDER_FACES ? on.value : null;
+    return whose ? `Item on ${props.index.nameOf(whose)}` : NAMES[tab.value];
+  });
   const COLUMNS: { by: Column; label: string; title: string }[] = [
     { by: 'boards', label: 'Games', title: 'Ranked games with it' },
     { by: 'play', label: 'Play rate', title: 'Share of these games' },
-    { by: 'average', label: 'Avg', title: 'Average placement' },
+    { by: 'average', label: 'Avg', title: 'How they really placed · Lower is better' },
     { by: 'top4', label: 'Top 4', title: 'Share of games placing 1st to 4th' },
     { by: 'win', label: 'Win', title: 'Share of games placing 1st' },
+    { by: 'adjusted', label: 'Adjusted', title: ADJUSTED },
     {
-      by: 'adjusted',
-      label: 'Adjusted',
-      title: 'Average against boards of the same comp, level and number of items',
+      by: 'delta',
+      label: 'Delta',
+      title: 'Adjusted, against that of all these games · Lower is better',
     },
-    { by: 'delta', label: 'Delta', title: 'What it adds: Adjusted against all of these games' },
   ];
   /** What stands between the name and the numbers. */
   const between = computed(() => {
     if (tab.value === 'comps') return 'Board';
-    return tab.value === 'items' && !on.value ? 'On' : null;
+    return tab.value === 'items' && !on.value ? 'Usual holder' : null;
   });
+  /** Whether any row can go on the board. */
+  const placeable = computed(
+    () =>
+      tab.value === 'champions' ||
+      (tab.value === 'items' && rows.value.some((r) => props.index.item(r.id)?.grants_trait))
+  );
   const arrow = (by: Column) => (sort.value.by === by ? (sort.value.up ? '↑' : '↓') : '');
 
   const FACES = 6;
@@ -90,7 +103,7 @@
           class="name"
           :aria-sort="sort.by === 'name' ? (sort.up ? 'ascending' : 'descending') : undefined"
         >
-          <button @click="sortBy('name')">{{ NAMES[tab] }} {{ arrow('name') }}</button>
+          <button @click="sortBy('name')">{{ heading }} {{ arrow('name') }}</button>
         </th>
         <th v-if="between" class="between">{{ between }}</th>
         <th
@@ -98,9 +111,22 @@
           :key="c.by"
           :aria-sort="sort.by === c.by ? (sort.up ? 'ascending' : 'descending') : undefined"
         >
-          <button :title="c.title" @click="sortBy(c.by)">{{ arrow(c.by) }} {{ c.label }}</button>
+          <button
+            :aria-description="c.title"
+            @pointerenter="
+              tips.enter({ kind: 'label', text: c.title }, $event.currentTarget as Element)
+            "
+            @pointerleave="tips.leave()"
+            @click="sortBy(c.by)"
+          >
+            {{ arrow(c.by) }} {{ c.label }}
+          </button>
         </th>
-        <th class="does" />
+        <th class="does">
+          <div v-if="tab !== 'comps'">
+            <span class="filter">Filter</span><span v-if="placeable" class="put">Board</span>
+          </div>
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -117,7 +143,11 @@
               icon
             />
             <Face v-else-if="row.term" :id="row.id" :index="index" />
-            <span class="text" :title="row.name">{{ row.name }}</span>
+            <span
+              class="text"
+              :title="tab === 'comps' && !row.id ? 'Boards of no known comp' : row.name"
+              >{{ row.name }}</span
+            >
             <span v-if="row.term?.kind === 'unit' && row.at" class="star">{{
               '★'.repeat(row.at)
             }}</span>
@@ -164,11 +194,13 @@
               >
                 {{ put.there ? '✓' : '＋' }}
               </button>
-              <span v-else class="put" />
+              <span v-else-if="placeable" class="put" />
             </template>
           </div>
           <div v-else>
-            <button title="Open it as a board" @click="emit('openComp', row.id)">Open</button>
+            <button v-if="row.id" title="Open it as a board" @click="emit('openComp', row.id)">
+              Open
+            </button>
           </div>
         </td>
       </tr>
@@ -204,7 +236,7 @@
   }
   th button {
     height: 100%;
-    padding: 0 9px;
+    padding: 0 8px;
     border: 0;
     background: none;
   }
@@ -216,11 +248,11 @@
   }
   td {
     height: v-bind('`${ROW}px`');
-    padding: 0 9px;
+    padding: 0 8px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.045);
     text-align: right;
   }
-  tbody tr:hover {
+  tbody tr:is(:hover, :focus-within) {
     background: var(--hover);
   }
   th.name,
@@ -229,7 +261,7 @@
     text-align: left;
   }
   th.between {
-    padding: 0 9px;
+    padding: 0 8px;
   }
   td.name {
     width: 100%;
@@ -244,6 +276,9 @@
     align-items: center;
     gap: 8px;
   }
+  .items .between > div {
+    justify-content: center;
+  }
   .between > div {
     gap: 3px;
   }
@@ -254,7 +289,8 @@
     text-overflow: ellipsis;
   }
   /* Comps with the same trait and carry differ only at the end. */
-  .comps .text {
+  .comps .text,
+  .items .text {
     line-height: 16px;
     white-space: normal;
   }
@@ -278,31 +314,37 @@
     padding-right: 4px;
   }
   .does > div {
+    display: flex;
     justify-content: flex-end;
     gap: 2px;
   }
+  .does span {
+    text-align: center;
+  }
+  .filter {
+    flex: 1;
+  }
   .does button {
-    height: 24px;
+    height: 30px;
     padding: 0 6px;
     border: 0;
     background: none;
-    color: var(--faint);
+    color: var(--muted);
     font-size: var(--fs-caption);
   }
-  tr:hover .does button {
-    color: var(--muted);
-  }
-  tr:hover .does button:hover:enabled {
+  .does button:is(:hover, :focus-visible):enabled {
     background: rgba(255, 255, 255, 0.08);
     color: var(--gold-bright);
   }
-  tr:hover .does .no:hover:enabled {
+  .does .no:is(:hover, :focus-visible):enabled {
     color: var(--loss);
   }
   .does .put {
-    width: 26px;
+    width: 40px;
     padding: 0;
-    font-size: 15px;
+  }
+  .does button.put {
+    font-size: 17px;
   }
   .does .put.there {
     color: var(--picked);
