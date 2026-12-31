@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
-  import { computed, onMounted, ref, toRaw } from 'vue';
+  import { computed, onMounted, ref } from 'vue';
   import { getSettings, HAS_BACKEND, quit, setSettings } from '../api';
   import {
     MAX_FPS,
@@ -21,6 +21,7 @@
   import SettingSample from './SettingSample.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import SettingUpdate from './SettingUpdate.vue';
+  import { holdSettings } from './settings';
   import { readText, statsText } from './settingsText';
 
   const props = defineProps<{
@@ -34,7 +35,7 @@
   const release = newest(changelog);
   const notesOpen = ref(false);
 
-  const settings = ref<Settings | null>(null);
+  const { settings, load, change } = holdSettings(getSettings, setSettings);
   const error = ref('');
   /** The input an event came from. */
   const field = (e: Event) => e.target as HTMLInputElement;
@@ -46,29 +47,17 @@
   onMounted(async () => {
     if (!HAS_BACKEND) return;
     try {
-      settings.value = await getSettings();
+      await load();
     } catch (e) {
       error.value = errorText(e, JSON.stringify);
     }
   });
 
-  /** Saves a change. Returns why it was refused, or ''. */
-  async function change(edit: (s: Settings) => void): Promise<string> {
-    if (!settings.value) return '';
-    const next = structuredClone(toRaw(settings.value));
-    edit(next);
-    try {
-      settings.value = await setSettings(next);
-      return '';
-    } catch (e) {
-      // Put the refused control back as it was.
-      settings.value = { ...settings.value };
-      return errorText(e, JSON.stringify);
-    }
+  async function save(patch: Partial<Settings>) {
+    error.value = await change(patch);
   }
-  async function save(edit: (s: Settings) => void) {
-    error.value = await change(edit);
-  }
+  const saveServer = (patch: Partial<Settings['server']>) =>
+    save({ server: { ...settings.value!.server, ...patch } });
 
   // The catalog server: TFT Buddy's own (saved as an empty address), another, or none ("off").
   type Server = 'own' | 'custom' | 'off';
@@ -92,11 +81,10 @@
   function pickServer(next: Server) {
     if (next === server.value) return;
     naming.value = next === 'custom';
-    if (next !== 'custom')
-      void save((s) => (s.server.server_url = next === 'off' ? SERVER_OFF : ''));
+    if (next !== 'custom') void saveServer({ server_url: next === 'off' ? SERVER_OFF : '' });
   }
   async function nameServer(url: string) {
-    await save((s) => (s.server.server_url = url));
+    await saveServer({ server_url: url });
     naming.value = false;
   }
 </script>
@@ -120,21 +108,21 @@
             label="Planner shortcut"
             :chord="settings.hotkey"
             :problem="status?.hotkey_problem ?? null"
-            :save="(chord) => change((s) => (s.hotkey = chord))"
+            :save="(chord) => change({ hotkey: chord })"
           />
           <SettingChord
             class="item"
             label="Snapshot shortcut"
             :chord="settings.board_hotkey"
             :problem="status?.board_hotkey_problem ?? null"
-            :save="(chord) => change((s) => (s.board_hotkey = chord))"
+            :save="(chord) => change({ board_hotkey: chord })"
           />
           <div class="item">
             <SettingSwitch
               class="row"
               :label="MAC ? 'Open at login' : 'Start with Windows'"
               :on="settings.start_with_windows ?? true"
-              @set="(on) => save((s) => (s.start_with_windows = on))"
+              @set="(on) => save({ start_with_windows: on })"
             />
           </div>
           <div class="item">
@@ -142,7 +130,7 @@
               class="row"
               label="Show planning strip"
               :on="settings.plan_strip"
-              @set="(on) => save((s) => (s.plan_strip = on))"
+              @set="(on) => save({ plan_strip: on })"
             />
           </div>
           <div class="item">
@@ -150,7 +138,7 @@
               class="row"
               label="Show Collab badge"
               :on="settings.collab_badge"
-              @set="(on) => save((s) => (s.collab_badge = on))"
+              @set="(on) => save({ collab_badge: on })"
             />
           </div>
           <SettingUpdate class="item" :ready="status?.update ?? null" />
@@ -162,7 +150,7 @@
           <h3>Stats</h3>
           <SettingSample
             :sample="settings.server.sample"
-            @set="(sample) => save((s) => (s.server.sample = sample))"
+            @set="(sample) => saveServer({ sample })"
           />
           <p v-if="serverText" class="meta">{{ serverText }}</p>
         </section>
@@ -180,7 +168,7 @@
                   :min="MIN_FPS"
                   :max="MAX_FPS"
                   :value="settings.shop_fps"
-                  @change="save((s) => (s.shop_fps = Number(field($event).value)))"
+                  @change="save({ shop_fps: Number(field($event).value) })"
                 />
               </span>
             </label>
@@ -223,7 +211,7 @@
               class="row"
               label="Show debug panel"
               :on="settings.show_stats_window"
-              @set="(on) => save((s) => (s.show_stats_window = on))"
+              @set="(on) => save({ show_stats_window: on })"
             />
           </div>
           <div class="item">
@@ -231,7 +219,7 @@
               class="row"
               label="Read timer, gold, XP, streak and augments"
               :on="settings.read_extras"
-              @set="(on) => save((s) => (s.read_extras = on))"
+              @set="(on) => save({ read_extras: on })"
             />
           </div>
           <div class="item">
@@ -239,7 +227,7 @@
               class="row"
               label="Enable performance logging"
               :on="settings.log_performance"
-              @set="(on) => save((s) => (s.log_performance = on))"
+              @set="(on) => save({ log_performance: on })"
             />
           </div>
         </section>

@@ -1,0 +1,43 @@
+// `bun test`. The settings the panel holds, over a stand-in for Rust's.
+import { expect, test } from 'bun:test';
+import fixture from '../../src-tauri/tests/fixtures/settings.json';
+import type { Settings } from '../contract';
+import { holdSettings } from './settings';
+
+/** What IPC makes of a value. */
+const sent = (settings: Settings): Settings => JSON.parse(JSON.stringify(settings));
+
+async function opened() {
+  const rust = { saved: sent(fixture as Settings), refuses: '' };
+  const held = holdSettings(
+    async () => sent(rust.saved),
+    async (settings) => {
+      if (rust.refuses) throw rust.refuses;
+      return (rust.saved = sent(settings));
+    }
+  );
+  await held.load();
+  return { rust, ...held };
+}
+
+test('a refused change says why and redraws its control, and the next one is saved', async () => {
+  const { rust, settings, change } = await opened();
+  const before = settings.value;
+  rust.refuses = 'that is the other shortcut';
+  expect(await change({ hotkey: 'Ctrl+S' })).toBe('that is the other shortcut');
+  expect(settings.value).toEqual(before);
+  expect(settings.value).not.toBe(before);
+
+  rust.refuses = '';
+  const server = { ...settings.value!.server, server_url: 'off' };
+  expect(await change({ server })).toBe('');
+  expect(rust.saved.server.server_url).toBe('off');
+  expect(settings.value).toEqual(rust.saved);
+});
+
+test('a change keeps what Rust has changed since', async () => {
+  const { rust, change } = await opened();
+  rust.saved.start_with_windows = true;
+  await change({ shop_fps: 30 });
+  expect(rust.saved).toMatchObject({ start_with_windows: true, shop_fps: 30 });
+});
