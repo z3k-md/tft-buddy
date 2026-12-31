@@ -20,13 +20,14 @@
     plan: PlanView;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
-  const { cards, levels, table, pickLevel, clear } = props.explorer;
-  const { toggleUnit, addUnits, withUnits, hold } = props.explorer;
+  const { table } = props.explorer;
+  const { cards, levels, pickLevel, clear, hold } = props.explorer.filters;
+  const { toggleUnit, addUnits, canAddUnits } = props.explorer.filters;
 
   const team = computed(() => [...props.plan.copies.keys()].filter((id) => props.index.unit(id)));
   const wanted = computed(() => new Set(unitsAlone(cards.value)));
-  /** Whether there's room for all of them. */
-  const room = computed(() => !!withUnits(team.value));
+  /** There are filters enough left for all of them. */
+  const room = computed(() => canAddUnits(team.value));
 
   /** The card an item is being picked for, and what was clicked to. */
   const picking = shallowRef<{ at: number; opener: HTMLElement } | null>(null);
@@ -44,7 +45,7 @@
       <ExplorerChain
         v-if="cards.length"
         :index="index"
-        :explorer="explorer"
+        :filters="explorer.filters"
         :style-at="styleAt"
         @pick="pick"
       />
@@ -82,7 +83,7 @@
           v-for="id in team"
           :key="id"
           :aria-pressed="wanted.has(id)"
-          :disabled="!wanted.has(id) && !withUnits([id])"
+          :disabled="!wanted.has(id) && !canAddUnits([id])"
           :aria-label="`Filter by ${index.nameOf(id)}`"
           @click="toggleUnit(id)"
         >

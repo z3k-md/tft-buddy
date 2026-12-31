@@ -6,17 +6,17 @@
   import { clientRect, cssZoom } from '../../ui/zoom';
   import type { CatalogIndex } from '../catalog';
   import { brackets } from './cards';
-  import type { Explorer } from './explorer';
   import ExplorerFilter from './ExplorerFilter.vue';
   import ExplorerWire from './ExplorerWire.vue';
+  import type { Filters } from './filters';
 
   const props = defineProps<{
     index: CatalogIndex;
-    explorer: Explorer;
+    filters: Filters;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{ pick: [at: number, opener: HTMLElement] }>();
-  const { cards, join, flip, carry } = props.explorer;
+  const { cards, join, flip, carry } = props.filters;
   const groups = computed(() => brackets(cards.value));
 
   const list = ref<HTMLElement | null>(null);
@@ -108,7 +108,7 @@
           />
           <ExplorerFilter
             :index="index"
-            :explorer="explorer"
+            :filters="filters"
             :card="cards[at]"
             :at="at"
             :style-at="styleAt"

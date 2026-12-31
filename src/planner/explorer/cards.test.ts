@@ -1,9 +1,6 @@
 // `bun test`. Explorer's filters as cards, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
-import { CatalogIndex } from '../catalog';
 import { MAX_FILTERS, type Table, type Term } from '../../contract';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
 import {
   anyStar,
   brackets,
@@ -20,14 +17,8 @@ import {
   withTerm,
   type Card,
 } from './cards';
-import { saying } from './testing';
+import { EDGE, index, itemId, KAYLE, RAGEBLADE as BLADE, said, SMEECH, YORICK } from './testing';
 
-const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
-const said = saying(index);
-const unitId = (name: string) => index.units.find((u) => u.name === name)!.id;
-const itemId = (name: string) => index.catalog.items.find((i) => i.name === name)!.id;
-const [KAYLE, SMEECH, YORICK] = ['Kayle', 'Smeech', 'Yorick'].map(unitId);
-const [BLADE, EDGE] = ["Guinsoo's Rageblade", 'Infinity Edge'].map(itemId);
 const [K, S, Y] = [KAYLE, SMEECH, YORICK].map((id) => wants(twoStars(id)));
 const kayle3: Term = { kind: 'unit', id: KAYLE, star: 3, exact: true };
 const item = (id: string, on: string | null = null): Term => ({ kind: 'item', id, on });

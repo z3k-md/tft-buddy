@@ -9,11 +9,11 @@
   import Face from '../parts/Face.vue';
   import TermIcon from '../parts/TermIcon.vue';
   import { isAnyStar, isOnAnyone, room, withItem, type Card, type CardItem } from './cards';
-  import type { Explorer } from './explorer';
+  import type { Filters } from './filters';
 
   const props = defineProps<{
     index: CatalogIndex;
-    explorer: Explorer;
+    filters: Filters;
     card: Card;
     /** Its place among them. */
     at: number;
@@ -23,7 +23,7 @@
     /** An item is to be picked for it, beside what was clicked. */
     pick: [opener: HTMLElement];
   }>();
-  const { cards, put, flip, drop, turn, hold, clearItem } = props.explorer;
+  const { cards, put, flip, drop, turn, hold, clearItem } = props.filters;
 
   const term = computed(() => props.card.term);
   const name = computed(() =>

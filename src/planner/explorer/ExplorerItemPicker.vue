@@ -9,7 +9,7 @@
   import type { Table } from '../../contract';
   import Face from '../parts/Face.vue';
   import { itemsFor } from './cards';
-  import { ITEM_LABELS } from './explorer';
+  import { ITEM_LABELS } from './rows';
 
   const props = defineProps<{
     index: CatalogIndex;

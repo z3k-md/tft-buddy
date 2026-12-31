@@ -4,9 +4,10 @@
   import { computed } from 'vue';
   import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
-  import { ADJUSTED, HOLDER_FACES, type Column, type Explorer, type ExplorerRow } from './explorer';
+  import type { Explorer } from './explorer';
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
+  import { ADJUSTED, HOLDER_FACES, type Column, type ExplorerRow } from './rows';
   import { byCarries, fmtCount, fmtDelta, fmtShare, pickLineup, tone } from '../stats';
   import type { OverviewPack } from '../../contract';
   import { tips } from '../../ui/tips';
@@ -27,8 +28,8 @@
     /** A comp, by its key. */
     openComp: [key: string];
   }>();
-  const { rows, tab, split, holding, sort, on, held } = props.explorer;
-  const { sortBy, add, giveTo, canHold, fits } = props.explorer;
+  const { rows, tab, split, holding, sort, sortBy, on, held } = props.explorer;
+  const { add, canAdd, giveTo, canGive } = props.explorer.filters;
 
   /** A row's height, in the page's pixels. */
   const ROW = 37;
@@ -183,7 +184,7 @@
           <div v-if="row.term">
             <button
               v-if="holding"
-              :disabled="!canHold(row.id)"
+              :disabled="!canGive(row.id)"
               title="Only games with it on them"
               @click="giveTo(row.id)"
             >
@@ -191,7 +192,7 @@
             </button>
             <button
               v-else
-              :disabled="!fits(row.term)"
+              :disabled="!canAdd(row.term)"
               title="Only games with it"
               @click="add(row.term)"
             >
@@ -200,7 +201,7 @@
             <button
               v-if="row.out"
               class="no"
-              :disabled="!fits(row.out, true)"
+              :disabled="!canAdd(row.out, true)"
               title="Only games without it"
               @click="add(row.out, true)"
             >

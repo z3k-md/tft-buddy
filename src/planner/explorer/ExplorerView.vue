@@ -4,17 +4,17 @@
   import { computed, provide, ref, watch } from 'vue';
   import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
+  import type { Explorer } from './explorer';
+  import ExplorerRail from './ExplorerRail.vue';
+  import ExplorerTable from './ExplorerTable.vue';
   import {
     ADJUSTED,
     EXPLORER_TABS,
     FEWEST,
     HOLDER_FACES,
     ITEM_LABELS,
-    type Explorer,
     type ExplorerTab,
-  } from './explorer';
-  import ExplorerRail from './ExplorerRail.vue';
-  import ExplorerTable from './ExplorerTable.vue';
+  } from './rows';
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
   import Pop from '../../ui/Pop.vue';
@@ -37,7 +37,8 @@
   }>();
   const { table, tab, split, holding, kind, on, held, fewest, least, hidden, sort, rows } =
     props.explorer;
-  const { cards, levels, ranked, busy, error, retry } = props.explorer;
+  const { ranked, busy, error, retry } = props.explorer;
+  const { cards, levels } = props.explorer.filters;
 
   const LABELS: Record<ExplorerTab, string> = {
     champions: 'Champions',

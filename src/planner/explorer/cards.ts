@@ -46,16 +46,20 @@ function partsOf({ term, items, without }: Card): Part[] {
   return said ? held : [{ ...term, without }, ...held];
 }
 
+/** The cards in the brackets an "or" puts them in, by their places. */
+export function brackets(cards: readonly Card[]): number[][] {
+  const all: number[][] = [];
+  cards.forEach((c, at) => {
+    const last = all.at(-1);
+    if (c.or && last) last.push(at);
+    else all.push([at]);
+  });
+  return all;
+}
+
 /** The cards as Rust counts them: every run of "or" is one filter. */
 export function toFilters(cards: readonly Card[]): Filter[] {
-  const filters: Filter[] = [];
-  for (const card of cards) {
-    const choice = { all: partsOf(card) };
-    const last = filters.at(-1);
-    if (card.or && last) last.any.push(choice);
-    else filters.push({ any: [choice] });
-  }
-  return filters;
+  return brackets(cards).map((ats) => ({ any: ats.map((at) => ({ all: partsOf(cards[at]) })) }));
 }
 
 /** Whether an "or" joins it to one beside it. */
@@ -152,13 +156,17 @@ export function withTerm(cards: readonly Card[], term: Term, without = false): C
   return withNew(cards, at, { ...wants(term), without });
 }
 
+/** `cards` with all of `terms`; null when there's no room for them. */
+export const withTerms = (cards: readonly Card[], terms: readonly Term[]): Card[] | null =>
+  terms.reduce<Card[] | null>((all, term) => all && withTerm(all, term), [...cards]);
+
 /** The items on anyone, on this champion; null when they can't hold them all. */
 export function givenTo(cards: readonly Card[], unitId: string): Card[] | null {
   const given = cards.filter((_, at) => isOnAnyone(cards, at));
   const rest = cards.filter((c) => !given.includes(c));
-  return given.reduce<Card[] | null>(
-    (all, { term }) => all && onUnit(all, unitId, term.id, false),
-    rest
+  return withTerms(
+    rest,
+    given.map(({ term }) => ({ kind: 'item', id: term.id, on: unitId }))
   );
 }
 
@@ -181,15 +189,16 @@ export function moveCard(cards: readonly Card[], from: number, to: number): Card
   return rest.toSpliced(to, 0, { ...cards[from], or: !!rest[to]?.or });
 }
 
-/** The cards in the brackets an "or" puts them in, by their places. */
-export function brackets(cards: readonly Card[]): number[][] {
-  const all: number[][] = [];
-  cards.forEach((c, at) => (c.or && at ? all.at(-1)!.push(at) : all.push([at])));
-  return all;
-}
+/** The ranked boards don't say whose Collab it was. */
+export const isCounted = (index: CatalogIndex, term: Term) =>
+  term.kind !== 'trait' || !index.trait(term.id)?.lobby_dependent;
 
 /** A search as cards. Its components are of one item, so they come as what they make. */
-export function cardsFor(index: CatalogIndex, terms: readonly Term[]): Card[] {
+export function cardsFor(index: CatalogIndex, searched: readonly Term[]): Card[] {
+  const terms = searched
+    .filter((t) => isCounted(index, t))
+    // A search for any star doesn't say which.
+    .map((t) => (isAnyStar(t) ? twoStars(t.id) : t.kind === 'unit' ? { ...t, exact: true } : t));
   const parts = terms.flatMap((t) => (t.kind === 'component' ? [t.id] : []));
   const spare = (id: string, but: string) => {
     const at = parts.indexOf(but);
