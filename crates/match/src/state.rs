@@ -110,6 +110,7 @@ pub enum Place {
 /// Exactly where one of the player's units stands. Written as the game's guides do: "A1" to "D7"
 /// for a hex, the row nearest the middle of the board first and each from the left; "bench1" to
 /// "bench9" for a bench slot, from the left.
+///
 /// One the player drags is on the spot it was picked up from until it's let go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Spot {

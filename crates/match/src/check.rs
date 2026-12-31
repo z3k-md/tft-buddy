@@ -1,8 +1,11 @@
 //! What every source's states must keep to ([`Checker`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Arguments;
 
-use crate::state::{CollabSign, Latest, MatchState, SHOP_SLOTS, ShopSlot, Spot};
+use crate::state::{
+    CollabSign, Latest, MatchState, SHOP_SLOTS, ShopSlot, Spot, TraitCount, Unit, Xp,
+};
 
 /// Holds a source to the interface: give it each state in turn, and it says what's wrong with it.
 /// For tests and replays; a source passes when nothing ever is.
@@ -13,7 +16,7 @@ pub struct Checker {
     /// The set's units, summons, dummies and traits.
     ids: BTreeSet<String>,
     /// The last state's id, and when it knew each of its fields as of.
-    last: Option<(u64, Vec<(String, u64)>)>,
+    last: Option<(u64, BTreeMap<String, u64>)>,
 }
 
 impl Checker {
@@ -35,56 +38,52 @@ impl Checker {
 
     /// Each value is one the game could show.
     fn values(&self, state: &MatchState, wrong: &mut Vec<String>) {
-        let mut must = |ok: bool, what: &dyn Fn() -> String| {
+        let mut must = |ok: bool, otherwise: Arguments| {
             if !ok {
-                wrong.push(what());
+                wrong.push(otherwise.to_string());
             }
         };
         if let Some(stage) = value(&state.stage) {
-            must(stage.stage >= 1 && stage.round >= 1, &|| {
-                format!("round {stage}")
-            });
+            let known = stage.stage >= 1 && stage.round >= 1;
+            must(known, format_args!("round {stage}"));
         }
         if let Some(level) = value(&state.level) {
-            must((1..=10).contains(level), &|| format!("level {level}"));
+            must((1..=10).contains(level), format_args!("level {level}"));
         }
-        if let Some(xp) = value(&state.xp) {
-            must(xp.current < xp.needed, &|| {
-                format!("XP {}/{}", xp.current, xp.needed)
-            });
+        if let Some(Xp { current, needed }) = value(&state.xp) {
+            must(current < needed, format_args!("XP {current}/{needed}"));
         }
         if let Some(shop) = value(&state.shop) {
-            must(shop.len() == SHOP_SLOTS, &|| {
-                format!("{} shop slots", shop.len())
-            });
+            let slots = shop.len();
+            must(slots == SHOP_SLOTS, format_args!("{slots} shop slots"));
             for slot in shop {
                 let ShopSlot::Card { unit_ids } = slot else {
                     continue;
                 };
                 for id in unit_ids {
-                    must(self.ids.contains(id), &|| format!("no unit {id}: shop"));
+                    must(self.ids.contains(id), format_args!("no unit {id}: shop"));
                 }
             }
         }
-        for unit in value(&state.units).into_iter().flatten() {
-            let spot = unit.spot;
-            must(
-                match spot {
-                    Spot::Hex { row, column } => row < 4 && column < 7,
-                    Spot::Bench(slot) => slot < 9,
-                },
-                &|| format!("no spot {spot}"),
-            );
-            must(unit.star.is_none_or(|s| (1..=3).contains(&s)), &|| {
-                format!("{:?} stars on {spot}", unit.star)
-            });
-            if let Some(id) = &unit.unit_id {
-                must(self.ids.contains(id), &|| format!("no unit {id}: {spot}"));
+        for Unit {
+            unit_id,
+            star,
+            spot,
+        } in value(&state.units).into_iter().flatten()
+        {
+            let exists = match *spot {
+                Spot::Hex { row, column } => row < 4 && column < 7,
+                Spot::Bench(slot) => slot < 9,
+            };
+            must(exists, format_args!("no spot {spot}"));
+            let shown = star.is_none_or(|s| (1..=3).contains(&s));
+            must(shown, format_args!("{star:?} stars on {spot}"));
+            if let Some(id) = unit_id {
+                must(self.ids.contains(id), format_args!("no unit {id}: {spot}"));
             }
         }
-        for row in value(&state.traits).into_iter().flatten() {
-            let id = &row.trait_id;
-            must(self.ids.contains(id), &|| format!("no trait {id}"));
+        for TraitCount { trait_id: id, .. } in value(&state.traits).into_iter().flatten() {
+            must(self.ids.contains(id), format_args!("no trait {id}"));
         }
         for sign in &state.collab {
             let ids = match &sign.value {
@@ -92,22 +91,21 @@ impl Checker {
                 CollabSign::Unit { unit_id, .. } => std::slice::from_ref(unit_id),
             };
             for id in ids {
-                must(self.ids.contains(id), &|| format!("no unit {id}: Collab"));
+                must(self.ids.contains(id), format_args!("no unit {id}: Collab"));
             }
         }
         let players = || state.players.iter().map(|p| &p.value);
         let places: Vec<u8> = players().map(|p| p.place).collect();
-        must(
-            places.iter().all(|p| (1..=8).contains(p)) && places.is_sorted_by(|a, b| a < b),
-            &|| format!("places {places:?}"),
-        );
-        must(players().filter(|p| p.you).count() <= 1, &|| {
-            "the player in two places".into()
-        });
+        let in_order =
+            places.iter().all(|p| (1..=8).contains(p)) && places.is_sorted_by(|a, b| a < b);
+        must(in_order, format_args!("places {places:?}"));
+        let once = players().filter(|p| p.you).count() <= 1;
+        must(once, format_args!("the player in two places"));
         let others: Vec<u32> = players().filter_map(|p| p.id).collect();
+        let once = others.iter().collect::<BTreeSet<_>>().len() == others.len();
         must(
-            others.iter().collect::<BTreeSet<_>>().len() == others.len(),
-            &|| format!("one of the others in two places: {others:?}"),
+            once,
+            format_args!("one of the others in two places: {others:?}"),
         );
     }
 
@@ -116,13 +114,14 @@ impl Checker {
         let now = times(state);
         if let Some((id, before)) = &self.last {
             for (field, t) in &now {
-                let Some((_, was)) = before.iter().find(|(name, _)| name == field) else {
-                    continue;
-                };
-                if t < was {
-                    wrong.push(format!("{field} went back from {was} to {t}"));
-                } else if t == was && *id != state.id {
-                    wrong.push(format!("{field} kept from the match before"));
+                match before.get(field) {
+                    Some(was) if t < was => {
+                        wrong.push(format!("{field} went back from {was} to {t}"));
+                    }
+                    Some(was) if t == was && *id != state.id => {
+                        wrong.push(format!("{field} kept from the match before"));
+                    }
+                    _ => {}
                 }
             }
         }
@@ -135,7 +134,7 @@ fn value<T>(field: &Option<Latest<T>>) -> Option<&T> {
 }
 
 /// When each field that has a value was known as of.
-fn times(state: &MatchState) -> Vec<(String, u64)> {
+fn times(state: &MatchState) -> BTreeMap<String, u64> {
     fn at<T>(field: &Option<Latest<T>>) -> Option<u64> {
         field.as_ref().map(|f| f.as_of_ms)
     }
@@ -151,7 +150,11 @@ fn times(state: &MatchState) -> Vec<(String, u64)> {
         ("traits", at(&state.traits)),
         ("augments", at(&state.augments)),
     ];
+    let fields = fields
+        .into_iter()
+        .filter_map(|(name, t)| Some((name.to_owned(), t?)));
     let players = state.players.iter();
+    let players = players.map(|p| (format!("place {}", p.value.place), p.as_of_ms));
     let collab = state.collab.iter().map(|sign| {
         let of = match &sign.value {
             CollabSign::Everyone(_) => "everyone",
@@ -159,18 +162,13 @@ fn times(state: &MatchState) -> Vec<(String, u64)> {
         };
         (format!("Collab of {of}"), sign.as_of_ms)
     });
-    fields
-        .into_iter()
-        .filter_map(|(name, t)| Some((name.to_owned(), t?)))
-        .chain(players.map(|p| (format!("place {}", p.value.place), p.as_of_ms)))
-        .chain(collab)
-        .collect()
+    fields.chain(players).chain(collab).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{Player, Stage, Unit, Xp};
+    use crate::state::{Player, Stage};
 
     fn as_of<T>(as_of_ms: u64, value: T) -> Option<Latest<T>> {
         Some(Latest { value, as_of_ms })

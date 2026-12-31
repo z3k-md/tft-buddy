@@ -88,13 +88,20 @@ pub enum StarUp {
 /// Follows the shop and the board of one match.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StarWatch {
-    /// Per slot, the champions last read there and when.
-    cards: [Option<(Vec<String>, u64)>; SHOP_SLOTS],
+    /// The card last read in each slot, until it's bought or the shop turns over.
+    cards: [Option<Card>; SHOP_SLOTS],
     /// Buys the board hasn't answered for yet.
     buys: Vec<Buy>,
     /// The last settled board with no buy waiting on it, and when it was last seen.
     before: Option<(Stars, u64)>,
     run: Option<Run>,
+}
+
+/// A card by the champions it could be, and when it was last read.
+#[derive(Debug, Clone, PartialEq)]
+struct Card {
+    unit_ids: Vec<String>,
+    seen_ms: u64,
 }
 
 /// Board reads in a row with the same counts.
@@ -132,10 +139,13 @@ impl StarWatch {
         for ((card, slot), changed) in self.cards.iter_mut().zip(slots).zip(changed) {
             match slot {
                 ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => {
-                    *card = Some((unit_ids.clone(), t_ms));
+                    *card = Some(Card {
+                        unit_ids: unit_ids.clone(),
+                        seen_ms: t_ms,
+                    });
                 }
                 ShopSlot::Empty if !changed => {
-                    if let Some((unit_ids, seen_ms)) = card.take()
+                    if let Some(Card { unit_ids, seen_ms }) = card.take()
                         && t_ms.saturating_sub(seen_ms) <= card_for
                     {
                         bought.push(Buy {
@@ -155,18 +165,16 @@ impl StarWatch {
     /// Whether the cards in sight are the ones last read there: at least two of them, and none
     /// another.
     fn same_shop(&self, slots: &[ShopSlot; SHOP_SLOTS]) -> bool {
-        let named = self
+        let mut named = self
             .cards
             .iter()
             .zip(slots)
             .filter_map(|(card, slot)| match slot {
-                ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => {
-                    Some(card.as_ref().is_some_and(|(ids, _)| ids == unit_ids))
-                }
+                ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => Some((card, unit_ids)),
                 _ => None,
             });
-        let same: Vec<bool> = named.collect();
-        same.len() >= 2 && same.iter().all(|&same| same)
+        named.clone().count() >= 2
+            && named.all(|(card, ids)| card.as_ref().is_some_and(|c| c.unit_ids == *ids))
     }
 
     /// Takes a planning board read at `t_ms` with every star on it read. Returns what the buys
