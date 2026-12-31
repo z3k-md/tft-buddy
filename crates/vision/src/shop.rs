@@ -345,11 +345,6 @@ impl ShopReader {
         self.cached = Cached::default();
     }
 
-    /// Reads a whole frame.
-    pub fn read(&mut self, img: &RgbaImage) -> Result<ShopRead, VisionError> {
-        self.read_band(img, 0, img.height())
-    }
-
     /// Reads a band of a frame: `band` holds rows `top..` of a frame `full_height` tall, and
     /// must cover [`rows`] for the reads to mean anything. A band that can't be part of such a
     /// frame (empty, or running past its bottom) reads as no shop.

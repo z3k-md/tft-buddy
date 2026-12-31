@@ -14,13 +14,12 @@ thiserror.workspace = true
 
 [dev-dependencies]
 buddy-cases = { path = "../cases" }
-# Only the examples and tests decode image files.
-image = { workspace = true, features = ["png", "jpeg"] }
+# Only the tests decode image files.
+image = { workspace = true, features = ["png"] }
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
-  "Foundation_Collections",
   "Globalization",
   "Graphics_Imaging",
   "Media_Ocr",
