@@ -3,26 +3,18 @@
   // ticks the champion off, and the shop stops marking it for the rest of the match. Rust places
   // the window and cuts it down to the boxes (src-tauri/src/windows/ticks.rs); its window is never
   // activated, so a click leaves TFT the keyboard.
-  import { onMounted, shallowRef } from 'vue';
+  import { shallowRef } from 'vue';
   import { invoke } from '../perf';
-  import { listen } from '../ipc';
-  import { useSubscriptions } from '../lifecycle';
+  import { useEvent } from '../lifecycle';
   import type { TickBox } from '../contract';
   import { createAim } from './ticks';
 
   const boxes = shallowRef<TickBox[]>([]);
   const aim = createAim();
-  const keep = useSubscriptions();
-
-  onMounted(
-    () =>
-      void keep(
-        listen('ticks://boxes', (sent) => {
-          aim.show(sent, performance.now());
-          boxes.value = sent;
-        })
-      )
-  );
+  void useEvent('ticks://boxes', (sent) => {
+    aim.show(sent, performance.now());
+    boxes.value = sent;
+  });
 
   // On the press, not the release: during a roll-down a click is quick, and the box may be gone
   // by the time the button comes up.

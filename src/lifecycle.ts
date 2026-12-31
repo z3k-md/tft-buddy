@@ -1,6 +1,8 @@
 // Event subscriptions tied to a component's life: each stops when the component unmounts,
 // including one still being set up then.
 import { onBeforeUnmount } from 'vue';
+import type { Events } from './contract';
+import { listen } from './ipc';
 
 /** Holds a subscription until unmount; resolves once it is held (or dropped). */
 export type Keep = (subscription: Promise<() => void>) => Promise<void>;
@@ -26,4 +28,9 @@ export function useSubscriptions(): Keep {
       // Without its events the screen works as before they came.
     }
   };
+}
+
+/** Call in setup. Hears an event from Rust until the component unmounts; resolves once it does. */
+export function useEvent<E extends keyof Events>(event: E, hear: (payload: Events[E]) => void) {
+  return useSubscriptions()(listen(event, hear));
 }

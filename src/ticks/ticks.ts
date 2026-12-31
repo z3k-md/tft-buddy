@@ -1,5 +1,4 @@
-// The tick boxes on marked shop cards (src-tauri/src/windows/ticks.rs): what Rust sends, and which clicks
-// on them count.
+// Which clicks on the tick boxes count.
 
 import type { TickBox } from '../contract';
 

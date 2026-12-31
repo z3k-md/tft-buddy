@@ -1,7 +1,7 @@
 <script setup lang="ts">
-  // Shop marks (docs/planner.md): a gold frame around each shop card whose champion is in the
-  // active plan. With two plans lit, the frame has the colour of the plan that wants the card, or
-  // half of each's. It sits in the gap round the card, so two cards side by side each show their
+  // Shop marks (docs/planner.md): a gold frame around each shop card whose champion is in the lit
+  // plan. With two plans lit, the frame has the colour of the plan that wants the card, or half of
+  // each's. It sits in the gap round the card, so two cards side by side each show their
   // own, and nothing on the card is covered but by its 2★ box (ticks/TicksView.vue).
   // Rust holds marks through shaky reads (planner::shop, MarkHold), so a mark only appears and
   // disappears when the card does.

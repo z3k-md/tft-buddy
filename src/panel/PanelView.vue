@@ -14,12 +14,11 @@
   import { tauriBridge } from '../planner/bridge';
   import { useStats } from '../planner/stats';
   import { invoke } from '../perf';
-  import { listen } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { Sample, Status } from '../contract';
   import { getSettings, setSettings, shopMarks, watchStatus } from '../api';
   import { chordRecording } from '../chord';
-  import { useSubscriptions } from '../lifecycle';
+  import { useEvent, useSubscriptions } from '../lifecycle';
   import { followClosed } from './closed';
   import { fitPage } from './fit';
   import { holdSettings } from './settings';
@@ -69,6 +68,9 @@
   function setClosed(closed: boolean) {
     document.documentElement.toggleAttribute('data-closed', closed);
   }
+  // The tray's Settings item opens the panel, then this (after `opened`).
+  void useEvent('panel://settings', () => (settingsOpen.value = true));
+
   const keep = useSubscriptions();
   onMounted(() => {
     void followClosed(bridge, keep, () => getCurrentWindow().isVisible(), setClosed);
@@ -78,8 +80,6 @@
     void keep(bridge.onOpened(() => (settingsOpen.value = false)));
     void keep(bridge.onSnapshot(() => (settingsOpen.value = false)));
     void keep(watchStatus((s) => (status.value = s)));
-    // The tray's Settings item opens the panel, then this (after `opened`).
-    void keep(listen('panel://settings', () => (settingsOpen.value = true)));
   });
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKey, true);

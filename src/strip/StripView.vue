@@ -2,11 +2,11 @@
   // The plan strip's window. A click on a champion ticks it off, so the shop stops marking it, or
   // takes its tick back. A press that moves drags the strip, wherever it began, and the bottom-right
   // corner is a grip that resizes it. Rust sizes it to the plans and remembers where it was left and
-  // how large (src-tauri/src/windows/strip.rs). It's never activated, so a press leaves TFT the keyboard.
-  import { onMounted, shallowRef } from 'vue';
-  import { listen } from '../ipc';
+  // how large (src-tauri/src/windows/strip.rs). It's never activated, so a press leaves TFT the
+  // keyboard.
+  import { shallowRef } from 'vue';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { useSubscriptions } from '../lifecycle';
+  import { useEvent } from '../lifecycle';
   import { invoke } from '../perf';
   import type { PlanStrip as Strip, StripUnit } from '../contract';
   import { createPress } from '../press';
@@ -14,8 +14,7 @@
   import { wanted } from './grip';
 
   const strip = shallowRef<Strip | null>(null);
-  const keep = useSubscriptions();
-  onMounted(() => void keep(listen('planner://strip', (s) => (strip.value = s))));
+  void useEvent('planner://strip', (s) => (strip.value = s));
 
   function tick(unit: StripUnit) {
     void invoke('planner_done', { args: { unit_id: unit.unit_id, done: !unit.done } });

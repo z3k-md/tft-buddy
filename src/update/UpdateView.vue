@@ -1,21 +1,15 @@
 <script setup lang="ts">
   // The card in the screen's corner that counts down to an update. Rust shows it and says how long
   // is left (src-tauri/src/windows/update_toast.rs); it closes with the app.
-  import { computed, onMounted, shallowRef } from 'vue';
-  import { listen } from '../ipc';
+  import { computed, shallowRef } from 'vue';
   import type { Countdown } from '../contract';
   import BuddyHex from '../ui/BuddyHex.vue';
-  import { useSubscriptions } from '../lifecycle';
+  import { useEvent } from '../lifecycle';
 
   const countdown = shallowRef<Countdown | null>(null);
-  const keep = useSubscriptions();
-  onMounted(() => void keep(listen('update://countdown', (c) => (countdown.value = c))));
+  void useEvent('update://countdown', (c) => (countdown.value = c));
 
   const seconds = computed(() => Math.ceil((countdown.value?.left_ms ?? 0) / 1000));
-  const left = computed(() => {
-    const { left_ms, from_ms } = countdown.value ?? { left_ms: 1, from_ms: 1 };
-    return `${(left_ms / from_ms) * 100}%`;
-  });
 </script>
 
 <template>
@@ -25,7 +19,9 @@
       <strong>TFT Buddy {{ countdown.version }}</strong>
       <span>{{ seconds ? `Updating in ${seconds}…` : 'Updating…' }}</span>
     </div>
-    <div class="bar"><span :style="{ width: left }" /></div>
+    <div class="bar">
+      <span :style="{ width: `${(countdown.left_ms / countdown.from_ms) * 100}%` }" />
+    </div>
   </div>
 </template>
 

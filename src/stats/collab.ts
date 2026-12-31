@@ -1,7 +1,6 @@
 // The stats window's Collab line: a bar that starts empty with every group possible and fills as
 // the shop rules groups out, full only once the game's group is known; then its champions and
-// the round it became known. Shop reads that disagree with the group are named, in red. (The
-// window is click-through, so nothing can wait in a tooltip; the dev log has each change.)
+// the round it became known. Shop reads that disagree with the group are named, in red.
 import type { CollabStatus, Stage } from '../contract';
 import { championName } from './units';
 
