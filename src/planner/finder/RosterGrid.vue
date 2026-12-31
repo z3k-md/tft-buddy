@@ -1,24 +1,28 @@
 <script setup lang="ts">
-  // Champions as tiles: every one by cost, or just the ones given.
+  // Champions as tiles: every one by cost, or just the ones given. A click puts one on the board, a
+  // right-click takes it off, and Ctrl and a click searches for it.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
+  import type { Finder } from './finder';
   import type { PlanView } from '../planView';
   import { costTiers, sharedNames } from './roster';
+  import type { Shown } from './shown';
   import { nextSteps } from '../tally';
-  import type { CatalogUnit, Hex } from '../../contract';
+  import { unitTerm } from '../terms';
+  import type { CatalogUnit } from '../../contract';
   import UnitTile from '../parts/UnitTile.vue';
+  import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{
     index: CatalogIndex;
     plan: PlanView;
+    finder: Shown<Finder>;
+    actions: PlanActions;
     /** Just these, in this order; every one by cost without them. */
     units?: readonly CatalogUnit[];
   }>();
-  const emit = defineEmits<{
-    add: [id: string, hex: Hex | null];
-    remove: [id: string];
-    ask: [id: string];
-  }>();
+  const { toggle } = props.finder;
+  const { addUnit, removeCopy } = props.actions;
 
   const tiers = computed(() =>
     props.units ? [{ cost: null, units: props.units }] : costTiers(props.index.units)
@@ -49,9 +53,9 @@
           :name="twins.has(u.base_name) ? u.name : u.base_name"
           :copies="plan.copies.get(u.id) ?? 0"
           :steps="steps"
-          @add="(hex) => emit('add', u.id, hex)"
-          @remove="emit('remove', u.id)"
-          @ask="emit('ask', u.id)"
+          @add="(hex) => addUnit(u.id, hex)"
+          @remove="removeCopy(u.id)"
+          @ask="toggle(unitTerm(index, u.id))"
         />
       </div>
     </section>

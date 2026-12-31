@@ -24,12 +24,15 @@ export interface ListedBuild {
   delta: number | null;
   games: number;
 }
-export interface ListedItem {
-  id: string;
+/** What's known of an item. */
+interface Known {
   delta: number | null;
   games: number;
   /** Of what components make, when no champion was searched: who holds it most. */
   holder: string | null;
+}
+export interface ListedItem extends Known {
+  id: string;
   /** Copies searched for. */
   held: number;
 }
@@ -104,32 +107,32 @@ export function useItemList(opts: {
   });
 
   /** What's known of each item, emblems too. */
-  const known = computed(() => {
-    const out = new Map<string, { delta: number | null; games: number; holder: string | null }>();
+  const known = computed((): ReadonlyMap<string, Known> => {
     if (holding.value) {
-      for (const r of ranked.value?.items ?? [])
-        out.set(r.item_ids[0], { delta: r.delta, games: r.count, holder: null });
-      return out;
+      const rows = ranked.value?.items ?? [];
+      return new Map(
+        rows.map((r) => [r.item_ids[0], { delta: r.delta, games: r.count, holder: null }])
+      );
     }
     const { items = [], builds = [], slams = [], average = null } = answer.value?.explored ?? {};
-    const only = builds.length === 1 ? builds[0] : null;
-    for (const i of only?.items ?? [])
-      out.set(i.item_id, {
-        delta: less(i.average, only!.average),
-        games: i.boards,
-        holder: null,
-      });
-    if (!only)
-      for (const { item_id, holder, boards, ...i } of [...items, ...slams])
-        out.set(item_id, { delta: less(i.average, average), games: boards, holder });
-    return out;
+    const [one, ...more] = builds;
+    const alone = one && !more.length;
+    const rows = alone ? one.items.map((i) => ({ ...i, holder: null })) : [...items, ...slams];
+    const than = alone ? one.average : average;
+    return new Map(
+      rows.map((i) => [
+        i.item_id,
+        { delta: less(i.average, than), games: i.boards, holder: i.holder },
+      ])
+    );
   });
-  /** The champion searched alone, once the answer is about it. */
-  const only = computed(() => {
+  /** The artifacts and radiants of a champion searched alone, once the answer is about it. */
+  const special = computed(() => {
     const its = answer.value?.explored.special;
     const [unit, ...more] = unitsOf(question.value);
     return its && !more.length && unit?.id === its.unit_id ? its : null;
   });
+  const held = (id: string) => question.value.filter((t) => t.id === id).length;
   const onIt = ({ items, average }: ItemsOn) =>
     sorted(
       items.map((i): ListedItem => ({
@@ -141,19 +144,17 @@ export function useItemList(opts: {
       }))
     );
   /** What the artifacts do for a champion searched alone. */
-  const artifacts = computed(() => (only.value ? onIt(only.value.artifacts) : []));
+  const artifacts = computed(() => (special.value ? onIt(special.value.artifacts) : []));
   /** And the radiants: with items it holds, what those can be made into. */
   const radiants = computed(() => {
-    if (!only.value) return [];
-    const { items, average } = only.value.radiants;
+    if (!special.value) return [];
+    const { items, average } = special.value.radiants;
     const plain = question.value.flatMap((t) =>
       t.kind === 'item' && crafted.value.has(t.id) ? [t.id] : []
     );
     const rows = items.filter((i) => !plain.length || plain.includes(plainOf(i.item_id)));
     return onIt({ average, items: rows });
   });
-  const held = (id: string) => question.value.filter((t) => t.id === id).length;
-
   const listed = (id: string): ListedItem => ({
     id,
     delta: null,
@@ -226,25 +227,5 @@ export function useItemList(opts: {
   }
   const letGo = (id: string) => dropLast(itemTerm(opts.index(), id));
 
-  return { builds, items, others, kinds, kind, slams, known, held, pick, letGo };
-}
-
-export interface ListedEmblem {
-  id: string;
-  trait: string;
-  delta: number;
-  games: number;
-}
-/** The emblems a champion is known to hold, by how much better it places with each. */
-export function emblemsOn(
-  index: CatalogIndex,
-  pack: OverviewPack | null,
-  unitId: string
-): ListedEmblem[] {
-  const found = (pack?.emblems ?? []).flatMap(({ item_id: id, holders }) => {
-    const on = holders.find((h) => h.unit_id === unitId);
-    const trait = index.item(id)?.grants_trait;
-    return on && trait ? [{ id, trait, delta: on.delta, games: on.count }] : [];
-  });
-  return found.sort((a, b) => a.delta - b.delta);
+  return { builds, items, others, kinds, kind, slams, known, listed, pick, letGo };
 }

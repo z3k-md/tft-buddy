@@ -56,7 +56,6 @@
       .filter((l) => l.rows.length);
   });
   const steps = computed(() => nextSteps(props.plan.tallies));
-  const ask = (id: string) => toggle(unitTerm(props.index, id));
 </script>
 
 <template>
@@ -76,7 +75,7 @@
       :own="l.own"
       @add="addUnit(r.unit_id)"
       @remove="removeCopy(r.unit_id)"
-      @ask="ask(r.unit_id)"
+      @ask="toggle(unitTerm(index, r.unit_id))"
     />
   </template>
 </template>

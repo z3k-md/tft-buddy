@@ -76,7 +76,7 @@ describe('useItemList', () => {
     for (const id of [a, a, b]) list.pick(id);
     await settled();
     expect(held()).toEqual([a, a, b]);
-    expect(list.held(a)).toBe(2);
+    expect(list.listed(a).held).toBe(2);
     expect(asked.at(-1)).toEqual([a, a, b]);
     // A fourth takes the last one's place.
     list.pick(c);

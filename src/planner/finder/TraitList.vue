@@ -3,8 +3,7 @@
   // them apart), each by name: its hexagon in the tier's colour, the plan's count, the
   // breakpoints with the reached one lit, and "+1 → n" when one more unit reaches the next. The
   // plan's traits are lit; the rest wait in grey. Hovering lights the trait's units on the board;
-  // a click pins it, which also filters the champions to its units. A trait counting an emblem
-  // the player holds says so; emblems are held and dropped in the Emblems tab.
+  // a click searches for it. A trait counting an emblem the player holds says so.
   import { computed } from 'vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { TRAIT_KINDS, type CatalogIndex } from '../catalog';

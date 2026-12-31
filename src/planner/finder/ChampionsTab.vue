@@ -7,9 +7,8 @@
   import type { Finder } from './finder';
   import type { PlanView } from '../planView';
   import RosterGrid from './RosterGrid.vue';
-  import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import { unitTerm } from '../terms';
+  import TraitMembers from './TraitMembers.vue';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{
@@ -18,43 +17,18 @@
     finder: Shown<Finder>;
     actions: PlanActions;
   }>();
-  const { question, ranked, toggle } = props.finder;
-  const { addUnit, removeCopy } = props.actions;
+  const { question, ranked } = props.finder;
 
-  const traits = computed(() =>
-    question.value.flatMap((t) => (t.kind === 'trait' ? (props.index.trait(t.id) ?? []) : []))
+  /** Nothing narrows them down: without the ranked games only a trait does. */
+  const everyone = computed(() =>
+    ranked.value ? !question.value.length : !question.value.some((t) => t.kind === 'trait')
   );
-  const ask = (id: string) => toggle(unitTerm(props.index, id));
 </script>
 
 <template>
   <div>
-    <template v-for="t in traits" :key="t.id">
-      <SectionHead :title="t.name" />
-      <RosterGrid
-        class="members"
-        :index="index"
-        :plan="plan"
-        :units="index.membersOf(t.id)"
-        @add="addUnit"
-        @remove="removeCopy"
-        @ask="ask"
-      />
-    </template>
-    <RosterGrid
-      v-if="!question.length || (!ranked && !traits.length)"
-      :index="index"
-      :plan="plan"
-      @add="addUnit"
-      @remove="removeCopy"
-      @ask="ask"
-    />
-    <ChampionLists v-else :index="index" :plan="plan" :finder="finder" :actions="actions" />
+    <TraitMembers v-bind="props" />
+    <RosterGrid v-if="everyone" v-bind="props" />
+    <ChampionLists v-else v-bind="props" />
   </div>
 </template>
-
-<style scoped>
-  .members {
-    padding-top: 6px;
-  }
-</style>

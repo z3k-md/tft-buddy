@@ -29,7 +29,7 @@
     seek: [terms: Term[], levels: Levels | null];
   }>();
   const { question, ranked, showItems } = props.finder;
-  const { builds, items, others, kinds, kind, slams, known, pick, letGo } = useItemList({
+  const { builds, items, others, kinds, kind, slams, listed, pick, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
@@ -46,15 +46,10 @@
   const emblems = computed(() =>
     props.index.emblems
       .filter((e) => e.item.icon)
-      .map(({ item, trait }): ListedItem => ({
-        id: item.id,
-        delta: known.value.get(item.id)?.delta ?? null,
-        games: known.value.get(item.id)?.games ?? 0,
-        holder: null,
-        held:
-          props.plan.byTrait.get(trait.id)?.bonus ||
-          searched.value.filter((id) => id === item.id).length,
-      }))
+      .map(({ item, trait }): ListedItem => {
+        const row = listed(item.id);
+        return { ...row, holder: null, held: props.plan.byTrait.get(trait.id)?.bonus || row.held };
+      })
   );
   const grids = computed(() =>
     [
