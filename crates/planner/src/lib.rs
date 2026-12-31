@@ -53,7 +53,9 @@ pub use snapshot::{
     BoardNow, BoardSeen, Copied, FieldedUnit, HeldChampion, LastBoard, Listed, SnapshotOutcome,
     ToCopy, emblems,
 };
-pub use store::{PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH};
+pub use store::{
+    NewTeam, PLANS_FILE, PLANS_FORMAT, PendingWrite, PlanStore, PlansFile, UNDO_DEPTH,
+};
 pub use strip::{HeldUnit, Holding, PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};

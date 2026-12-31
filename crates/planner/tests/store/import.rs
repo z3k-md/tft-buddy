@@ -239,14 +239,16 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
 fn whole_teams_are_placed_by_who_holds_items() {
     let dir = TempDir::new("place-by-items");
     let mut s = open(&dir);
-    s.place_by_items(Box::new(|_, bonus| {
-        // The team's +1 traits come along.
-        let builds: &[&str] = match bonus {
+    // Finds the holders of the edit's team as the app does, by its +1 traits too.
+    let place = |s: &mut PlanStore, edit: PlanEdit| {
+        let team = s.team_of(&edit).expect("a whole team");
+        let holders: &[&str] = match &team.bonus_traits[..] {
             [] => &["DA_Swain19", "DA_Pyke19"],
             _ => &["DA_Galio19", "DA_Locke19"],
         };
-        builds.iter().map(|id| id.to_string()).collect()
-    }));
+        let holders: Vec<String> = holders.iter().map(|id| id.to_string()).collect();
+        apply_for(s, edit, &holders).unwrap().state
+    };
     let team = ["Pyke", "Locke", "Alistar", "Swain", "Galio"].map(|n| format!("DA_{n}19"));
     let comp = |bonus_traits: &[&str]| PlanEdit::AddComp {
         name: None,
@@ -254,29 +256,33 @@ fn whole_teams_are_placed_by_who_holds_items() {
         bonus_traits: bonus_traits.iter().map(|t| t.to_string()).collect(),
         browsed: false,
     };
-    let st = ok(&mut s, comp(&[]));
+    let st = place(&mut s, comp(&[]));
     let by_swain = [hex(1, 5), hex(0, 4), hex(0, 5), hex(0, 1), hex(0, 2)];
     assert_eq!(hexes(&s), by_swain);
     // The Idol has the middle of the front row.
     assert_eq!(st.active.summons[0].hex, hex(0, 3));
-    assert_eq!(s.arrange(&team, &[]), by_swain);
 
-    ok(&mut s, comp(&["DA_Arcanist19"]));
+    let TeamCodeExport::Ok { code, .. } = active_code(&st).clone() else {
+        panic!("a code");
+    };
+    place(&mut s, PlanEdit::Import { code, name: None });
+    let stands = |s: &PlanStore, id: &str| s.active().units.iter().find(|u| u.unit_id == id)?.hex;
+    for (id, hex) in team.iter().zip(by_swain) {
+        assert_eq!(stands(&s, id), hex, "{id} from a code");
+    }
+
+    place(&mut s, comp(&["DA_Arcanist19"]));
     let by_galio = [hex(0, 4), hex(1, 5), hex(0, 5), hex(0, 2), hex(0, 1)];
     assert_eq!(hexes(&s), by_galio);
 
     // A board filled goes by the +1 traits it has.
-    ok(
-        &mut s,
-        PlanEdit::Fill {
-            unit_ids: vec![team[0].clone()],
-        },
-    );
-    ok(
-        &mut s,
-        PlanEdit::Fill {
-            unit_ids: team.to_vec(),
-        },
-    );
+    let fill = |unit_ids: &[String]| PlanEdit::Fill {
+        unit_ids: unit_ids.to_vec(),
+    };
+    place(&mut s, fill(&team[..1]));
+    place(&mut s, fill(&team));
     assert_eq!(hexes(&s), by_galio);
+
+    assert_eq!(s.team_of(&add("DA_Pyke19")), None, "one unit is no team");
+    assert_eq!(s.team_of(&fill(&["DA_NotAUnit".into()])), None);
 }

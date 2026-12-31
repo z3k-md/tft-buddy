@@ -44,7 +44,7 @@ use crate::board::{
 };
 use crate::edit::{AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit};
 use crate::plan::{
-    Hex, MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
+    MAX_COPIES, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 use crate::snapshot::{Copied, FieldedUnit};
 use crate::tabs::{FlagColor, MAX_TABS, Tab, Tabs};
@@ -81,15 +81,18 @@ pub struct PlansFile {
     pub plans: Vec<Plan>,
 }
 
-/// Which of a team's units, given with its +1 traits, usually have a full build.
-pub type FindHolders = dyn Fn(&[String], &[String]) -> Vec<String> + Send;
+/// A whole team that an edit places at once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewTeam {
+    pub unit_ids: Vec<String>,
+    /// As [`Plan::bonus_traits`].
+    pub bonus_traits: Vec<String>,
+}
 
 /// The plans and everything that changes them. The Tauri shell holds one behind a mutex, calls
 /// [`PlanStore::edit`] for `planner_edit`, and sends [`PlanStore::state`] to the UI.
 pub struct PlanStore {
     catalog: Arc<Catalog>,
-    /// [`PlanStore::place_by_items`].
-    find_holders: Option<Box<FindHolders>>,
     path: PathBuf,
     plans: Vec<Plan>,
     /// Index of the active plan in `plans`.
@@ -206,14 +209,14 @@ fn dropped_note(dropped: &Repair, set: u32) -> Option<String> {
 
 /// A comp's champions the catalog knows, no more of one than a plan holds, and the rest. Refused when
 /// none is known.
-fn pick_units(catalog: &Catalog, unit_ids: Vec<String>) -> Result<AddCompReport, EditError> {
+fn pick_units(catalog: &Catalog, unit_ids: &[String]) -> Result<AddCompReport, EditError> {
     let (mut added, mut skipped) = (Vec::new(), Vec::new());
     for id in unit_ids {
-        let there = added.iter().filter(|a| **a == id).count();
-        if catalog.unit(&id).is_some() && there < MAX_COPIES {
-            added.push(id);
+        let there = added.iter().filter(|a| *a == id).count();
+        if catalog.unit(id).is_some() && there < MAX_COPIES {
+            added.push(id.clone());
         } else {
-            skipped.push(id);
+            skipped.push(id.clone());
         }
     }
     if added.is_empty() {
@@ -282,7 +285,6 @@ impl PlanStore {
 
         let mut store = PlanStore {
             catalog,
-            find_holders: None,
             path: plans_path,
             plans: Vec::new(),
             active: 0,
@@ -342,32 +344,47 @@ impl PlanStore {
         store
     }
 
-    /// Has whole teams placed by who holds items, as `find` says; until then, by cost.
-    pub fn place_by_items(&mut self, find: Box<FindHolders>) {
-        self.find_holders = Some(find);
-    }
-
-    /// Where a whole team stands as a new board ([`arrange`]).
-    pub fn arrange(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<Option<Hex>> {
-        let find = self.find_holders.as_ref();
-        let team = Team {
+    /// The whole team `edit` places, if it does. Finding its [`Team::holders`] for
+    /// [`PlanStore::edit`] takes a while, so the caller does that off its lock.
+    pub fn team_of(&self, edit: &PlanEdit) -> Option<NewTeam> {
+        let picked = |unit_ids| Some(pick_units(&self.catalog, unit_ids).ok()?.added);
+        let (unit_ids, bonus_traits) = match edit {
+            PlanEdit::Fill { unit_ids } => (picked(unit_ids)?, self.active().bonus_traits.clone()),
+            PlanEdit::Import { code, .. } => {
+                let report = team_code::import(&self.catalog, code).ok()?;
+                (report.added, Vec::new())
+            }
+            PlanEdit::AddComp {
+                unit_ids,
+                bonus_traits,
+                ..
+            } => {
+                let mut bonus_traits = bonus_traits.clone();
+                tidy_bonus(&self.catalog, &mut bonus_traits);
+                (picked(unit_ids)?, bonus_traits)
+            }
+            _ => return None,
+        };
+        Some(NewTeam {
             unit_ids,
             bonus_traits,
-            holders: &find.map_or_else(Vec::new, |find| find(unit_ids, bonus_traits)),
-        };
-        arrange(&self.catalog, &team)
+        })
     }
 
-    /// A whole team, each standing where [`PlanStore::arrange`] puts them.
-    fn placed_units(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<PlanUnit> {
-        let hexes = self.arrange(unit_ids, bonus_traits);
+    /// A whole team, each standing where [`arrange`] puts them.
+    fn placed_units(&self, team: &Team<'_>) -> Vec<PlanUnit> {
+        let hexes = arrange(&self.catalog, team);
         let unit = |(id, hex): (&String, _)| PlanUnit::new(id, hex);
-        unit_ids.iter().zip(hexes).map(unit).collect()
+        team.unit_ids.iter().zip(hexes).map(unit).collect()
     }
 
     /// Puts a whole team on a new plan's board, with the summons it calls for.
-    fn field(&self, plan: &mut Plan, unit_ids: &[String]) {
-        plan.units = self.placed_units(unit_ids, &plan.bonus_traits);
+    fn field(&self, plan: &mut Plan, unit_ids: &[String], holders: &[String]) {
+        plan.units = self.placed_units(&Team {
+            unit_ids,
+            bonus_traits: &plan.bonus_traits,
+            holders,
+        });
         sync_summons(
             &self.catalog,
             &plan.units,
@@ -418,11 +435,13 @@ impl PlanStore {
 
     /// Applies an edit made against `expected_revision` and returns the new state, `dirty` until
     /// its [`PlanStore::pending_write`] is reported written; or refuses it, changing nothing. See
-    /// [`PlanEdit`] for each edit's rules and [`EditErrorCode`] for the refusals.
+    /// [`PlanEdit`] for each edit's rules and [`EditErrorCode`] for the refusals. `holders` are the
+    /// [`Team::holders`] of its [`PlanStore::team_of`]; no other edit needs any.
     pub fn edit(
         &mut self,
         expected_revision: u64,
         edit: PlanEdit,
+        holders: &[String],
         now_ms: u64,
     ) -> Result<EditOutcome, EditError> {
         if expected_revision != self.revision {
@@ -434,7 +453,7 @@ impl PlanStore {
                 ),
             ));
         }
-        let report = self.apply(edit, now_ms)?;
+        let report = self.apply(edit, holders, now_ms)?;
         self.changed();
         Ok(EditOutcome {
             state: self.state(),
@@ -556,7 +575,12 @@ impl PlanStore {
         Ok(copied)
     }
 
-    fn apply(&mut self, edit: PlanEdit, now_ms: u64) -> Result<Option<EditReport>, EditError> {
+    fn apply(
+        &mut self,
+        edit: PlanEdit,
+        holders: &[String],
+        now_ms: u64,
+    ) -> Result<Option<EditReport>, EditError> {
         match edit {
             PlanEdit::Add { unit_id, hex } => {
                 self.board(now_ms, |c, Board { units, summons, .. }| {
@@ -653,8 +677,11 @@ impl PlanStore {
                 })
             }
             PlanEdit::Fill { unit_ids } => {
-                let team = pick_units(&self.catalog, unit_ids)?.added;
-                let placed = self.placed_units(&team, &self.active().bonus_traits);
+                let placed = self.placed_units(&Team {
+                    unit_ids: &pick_units(&self.catalog, &unit_ids)?.added,
+                    bonus_traits: &self.active().bonus_traits,
+                    holders,
+                });
                 self.board(now_ms, |_, Board { units, .. }| {
                     *units = placed;
                     Ok(())
@@ -758,7 +785,7 @@ impl PlanStore {
                 let report = team_code::import(&self.catalog, &code)?;
                 let name = name_or(name, "Imported")?;
                 let mut plan = self.empty_plan(name, now_ms);
-                self.field(&mut plan, &report.added);
+                self.field(&mut plan, &report.added, holders);
                 self.open_new(plan)?;
                 Ok(Some(EditReport::Import(report)))
             }
@@ -772,8 +799,8 @@ impl PlanStore {
                 let mut plan = self.empty_plan(name, now_ms);
                 plan.bonus_traits = bonus_traits;
                 tidy_bonus(&self.catalog, &mut plan.bonus_traits);
-                let report = pick_units(&self.catalog, unit_ids)?;
-                self.field(&mut plan, &report.added);
+                let report = pick_units(&self.catalog, &unit_ids)?;
+                self.field(&mut plan, &report.added, holders);
                 if browsed {
                     self.browse(plan)?;
                 } else {

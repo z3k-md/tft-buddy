@@ -26,7 +26,7 @@ use buddy_planner::api::events;
 use buddy_planner::{
     BoardSeen, CollabPickArgs, CollabStatus, DoneArgs, EditError, EditErrorCode, EditOutcome, Hex,
     LastGame, Match, PLANS_FILE, PendingWrite, PlanState, PlanStore, PlannerEditArgs, Said,
-    SnapshotOutcome, Wanted,
+    SnapshotOutcome, Team, Wanted,
 };
 use buddy_set::{Catalog, CollabGroups};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -46,6 +46,8 @@ const MATCH_FILE: &str = "match-in-play";
 pub struct Planner {
     app: AppHandle,
     catalog: Arc<Catalog>,
+    /// Whole teams are placed by who holds items on its ranked boards.
+    stats: Arc<Stats>,
     /// The set's Collab groups, when the bundled list fits the catalog.
     collab_groups: Option<CollabGroups>,
     store: Mutex<PlanStore>,
@@ -87,6 +89,7 @@ impl Planner {
     pub fn start(
         app: AppHandle,
         catalog: Arc<Catalog>,
+        stats: Arc<Stats>,
         plans_path: PathBuf,
         star_log: Option<PathBuf>,
     ) -> Arc<Self> {
@@ -119,6 +122,7 @@ impl Planner {
         let planner = Arc::new(Self {
             app,
             catalog,
+            stats,
             collab_groups,
             store: Mutex::new(store),
             this_match: Mutex::new(this_match),
@@ -130,12 +134,6 @@ impl Planner {
         });
         planner.start_watchdog();
         planner
-    }
-
-    /// Has whole teams placed by who holds items on the ranked boards.
-    pub fn place_by_items(&self, stats: Arc<Stats>) {
-        let find = move |ids: &[String], bonus: &[String]| stats.holders(ids, bonus);
-        lock(&self.store).place_by_items(Box::new(find));
     }
 
     pub fn catalog(&self) -> &Arc<Catalog> {
@@ -158,13 +156,28 @@ impl Planner {
     /// Applies an edit, writes plans.json, then sends the state to every window.
     pub fn edit(&self, args: PlannerEditArgs) -> Result<EditOutcome, EditError> {
         let _span = buddy_perf::span("planner.edit");
+        let team = lock(&self.store).team_of(&args.edit);
+        // Goes through every ranked board, so not under the lock that the shop's marks wait on.
+        let holders = team.map_or_else(Vec::new, |team| {
+            self.stats.holders(&team.unit_ids, &team.bonus_traits)
+        });
         let (mut outcome, pending) = {
             let mut store = lock(&self.store);
-            let outcome = store.edit(args.expected_revision, args.edit, now_ms())?;
+            let outcome = store.edit(args.expected_revision, args.edit, &holders, now_ms())?;
             (outcome, store.pending_write())
         };
         outcome.state = self.publish(outcome.state, pending);
         Ok(outcome)
+    }
+
+    /// Where a team would stand as a new board.
+    fn arrange(&self, unit_ids: &[String]) -> Vec<Option<Hex>> {
+        let team = Team {
+            unit_ids,
+            bonus_traits: &[],
+            holders: &self.stats.holders(unit_ids, &[]),
+        };
+        buddy_planner::arrange(&self.catalog, &team)
     }
 
     /// Lights the plan that's up when none is, so turning the highlights on shows some.
@@ -507,16 +520,14 @@ pub fn planner_catalog(planner: State<'_, Arc<Planner>>) -> Catalog {
     (**planner.catalog()).clone()
 }
 
-/// Where each of these teams would stand as a new board, by its place in the list
-/// ([`PlanStore::arrange`]).
+/// Where each of these teams would stand as a new board, by its place in the list.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn planner_arrange(
     planner: State<'_, Arc<Planner>>,
     teams: Vec<Vec<String>>,
 ) -> Result<Vec<Vec<Option<Hex>>>, String> {
     let _span = buddy_perf::span("planner.arrange");
-    let store = lock(&planner.store);
-    Ok(teams.iter().map(|team| store.arrange(team, &[])).collect())
+    Ok(teams.iter().map(|team| planner.arrange(team)).collect())
 }
 
 #[tauri::command(rename_all = "snake_case")]

@@ -20,7 +20,7 @@ fn rename(s: &mut PlanStore, name: &str) {
         plan_id: s.active().id.clone(),
         name: name.into(),
     };
-    s.edit(s.revision(), edit, T0).unwrap();
+    s.edit(s.revision(), edit, &[], T0).unwrap();
 }
 
 fn on_disk(path: &std::path::Path) -> PlansFile {

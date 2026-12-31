@@ -263,7 +263,7 @@ fn a_stale_revision_is_refused() {
     let dir = TempDir::new("stale");
     let mut s = open(&dir);
     ok(&mut s, add("DA_Jinx19"));
-    let e = s.edit(0, add("DA_Lux19"), T0).unwrap_err();
+    let e = s.edit(0, add("DA_Lux19"), &[], T0).unwrap_err();
     assert_eq!(e.code, EditErrorCode::StaleRevision);
     assert_eq!(s.revision(), 1);
     assert_eq!(s.active().units.len(), 1);
@@ -457,10 +457,10 @@ fn ids_are_unique_and_never_reused() {
     }
     // Same clock, still new ids.
     let rev = s.revision();
-    s.edit(rev, PlanEdit::New { name: None }, T0).unwrap();
+    s.edit(rev, PlanEdit::New { name: None }, &[], T0).unwrap();
     ok(&mut s, add("DA_Jinx19"));
     let rev = s.revision();
-    s.edit(rev, PlanEdit::New { name: None }, T0).unwrap();
+    s.edit(rev, PlanEdit::New { name: None }, &[], T0).unwrap();
     assert_eq!(s.plans().len(), 2);
     let ids: Vec<&str> = s.plans().iter().map(|p| p.id.as_str()).collect();
     let mut dedup = ids.clone();

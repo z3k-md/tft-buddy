@@ -19,7 +19,9 @@ let catalog = Arc::new(Catalog::from_setpack(&setpack));
 let mut store = PlanStore::open(catalog.clone(), plans_path, now_ms);
 
 // An edit from the UI.
-let outcome = store.edit(args.expected_revision, args.edit, now_ms)?;
+let team = store.team_of(&args.edit);
+let holders = …; // who of it has a full build, found off the store's lock
+let outcome = store.edit(args.expected_revision, args.edit, &holders, now_ms)?;
 if let Some(pending) = store.pending_write() {
     let result = pending.write(); // off the store's lock
     store.written(pending.revision(), result);

@@ -34,9 +34,18 @@ fn open(dir: &TempDir) -> PlanStore {
 
 /// Applies an edit against the current revision and writes it, as the app does.
 fn apply(s: &mut PlanStore, edit: PlanEdit) -> Result<EditOutcome, EditError> {
+    apply_for(s, edit, &[])
+}
+
+/// The same, with who of its team holds items.
+fn apply_for(
+    s: &mut PlanStore,
+    edit: PlanEdit,
+    holders: &[String],
+) -> Result<EditOutcome, EditError> {
     let rev = s.revision();
     let now = T0 + 1000 * (rev + 1);
-    let mut outcome = s.edit(rev, edit, now)?;
+    let mut outcome = s.edit(rev, edit, holders, now)?;
     persist(s);
     outcome.state = s.state();
     Ok(outcome)

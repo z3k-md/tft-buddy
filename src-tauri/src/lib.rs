@@ -186,8 +186,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     let plans = planner::plans_path(app)?;
     let star_log = gamestate::DEV.then(|| bench::collected().join(star_log::FILE));
-    let planner = Planner::start(app.clone(), catalog, plans, star_log);
-    planner.place_by_items(stats);
+    let planner = Planner::start(app.clone(), catalog, stats, plans, star_log);
     app.manage(planner.clone());
 
     windows::create(app);
