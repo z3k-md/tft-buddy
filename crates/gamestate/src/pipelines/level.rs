@@ -5,7 +5,6 @@
 //! brightened: the whole cut, then only the label's rows, cleared of brighter text hanging into
 //! them from a tooltip, which would otherwise keep a faded label dim.
 
-use std::borrow::Cow;
 use std::iter;
 use std::sync::Arc;
 
@@ -20,32 +19,58 @@ use crate::pixel::{Levels, Stretch, luma_int};
 use crate::state::Reading;
 use crate::text;
 
-/// How much the cut is scaled up before it's read.
-const SCALE: f32 = 3.0;
-
-/// Scales to read again at when the first read gives no level. The OS engine now and then
+/// The scales the cut is read at, in turn, until one gives a level: the OS engine now and then
 /// reads nothing from a crisp "Lvl. 5" at one scale and reads it whole at another.
-const RETRY_SCALES: [f32; 2] = [2.0, 4.0];
+const SCALES: [f32; 3] = [3.0, 2.0, 4.0];
 
 /// One in this many pixels at each end of the brightness range may clip in [`stretch`].
 const CLIP: usize = 100;
+
+/// How far around ink running off the cut's edge is painted out with it: its soft edge.
+const EDGE_HALO: u32 = 2;
+
+/// The rows the label sits in, as fractions of the cut's height, with a little room around it.
+const LABEL_ROWS: (f32, f32) = (0.2, 0.85);
 
 pub struct LevelPipeline {
     pub ocr: Arc<dyn TextReader>,
 }
 
-/// The level in a read: the last word, read whole, so "S" counts as the 5 it is.
-fn level(raw: &str) -> Option<u32> {
-    raw.split_whitespace()
-        .last()
-        .and_then(text::number)
-        .filter(|n| (1..=10).contains(n))
+impl Pipeline for LevelPipeline {
+    fn region(&self) -> Region {
+        Region::Level
+    }
+
+    fn read(&mut self, cut: &Cut) -> Reading {
+        let image = &cut.image;
+        let read = |image: &RgbaImage, scale: f32| {
+            let raw = text::read_text(self.ocr.as_ref(), image, scale);
+            let value = level(&raw);
+            (raw, value)
+        };
+        let reads = SCALES
+            .iter()
+            .map(|&scale| read(image, scale))
+            .chain(iter::once_with(|| read(&stretch(image), SCALES[0])))
+            // Brighter text over a dim label sets the stretch's top: the label's rows alone,
+            // cleared of what runs into them, leave the label the brightest.
+            .chain(iter::once_with(|| {
+                let label = clear_edges(&label_rows(image));
+                read(&stretch(&label), SCALES[0])
+            }));
+        Reading::Level {
+            level: text::first_value(reads, text::first),
+        }
+    }
 }
 
-/// A read that shows the "Lvl." label before the number, so a read can't take a stray digit
-/// from a frame with no level on it.
-fn labelled(raw: &str) -> bool {
-    raw.split_whitespace().count() >= 2 && raw.trim_start().to_lowercase().starts_with("lv")
+/// The level in a read: the last word after the "Lvl." label, read whole, so "S" counts as the 5
+/// it is.
+fn level(raw: &str) -> Option<u32> {
+    let mut words = raw.split_whitespace();
+    let label = words.next()?.to_lowercase();
+    let level = text::number(words.last()?)?;
+    (label.starts_with("lv") && (1..=10).contains(&level)).then_some(level)
 }
 
 /// The cut with the bright ink that runs off its edges painted out: text drawn over the label
@@ -58,34 +83,21 @@ fn clear_edges(image: &RgbaImage) -> RgbaImage {
     let Some(levels) = Levels::new(lumas.iter().copied()) else {
         return image.clone();
     };
-    let (lo, hi) = (levels.median(), levels.max());
-    let cut = (lo + hi) / 2;
-    let (w, h) = (w as usize, h as usize);
-    let mut gone = vec![false; w * h];
-    for c in components(w as u32, h as u32, Connect::Four, |i| lumas[i] > cut) {
-        if c.edge {
-            c.pixels.into_iter().for_each(|i| gone[i] = true);
-        }
-    }
+    let background = levels.median();
+    let level = (background + levels.max()) / 2;
     let mut out = image.clone();
-    let dark = Rgba([lo as u8, lo as u8, lo as u8, 255]);
-    for y in 0..h {
-        for x in 0..w {
-            let (x0, y0) = (x.saturating_sub(EDGE_HALO), y.saturating_sub(EDGE_HALO));
-            let (x1, y1) = ((x + EDGE_HALO).min(w - 1), (y + EDGE_HALO).min(h - 1));
-            if (y0..=y1).any(|yy| (x0..=x1).any(|xx| gone[yy * w + xx])) {
-                out.put_pixel(x as u32, y as u32, dark);
+    let dark = Rgba([background as u8, background as u8, background as u8, 255]);
+    let blobs = components(w, h, Connect::Four, |i| lumas[i] > level);
+    for &i in blobs.iter().filter(|b| b.edge).flat_map(|b| &b.pixels) {
+        let (x, y) = (i as u32 % w, i as u32 / w);
+        for y in y.saturating_sub(EDGE_HALO)..=(y + EDGE_HALO).min(h - 1) {
+            for x in x.saturating_sub(EDGE_HALO)..=(x + EDGE_HALO).min(w - 1) {
+                out.put_pixel(x, y, dark);
             }
         }
     }
     out
 }
-
-/// How far around ink running off the cut's edge is painted out with it: its soft edge.
-const EDGE_HALO: usize = 2;
-
-/// The rows the label sits in, as fractions of the cut's height, with a little room around it.
-const LABEL_ROWS: (f32, f32) = (0.2, 0.85);
 
 /// The cut's rows that hold the label.
 fn label_rows(image: &RgbaImage) -> RgbaImage {
@@ -121,53 +133,23 @@ fn stretch(image: &RgbaImage) -> RgbaImage {
     out
 }
 
-impl Pipeline for LevelPipeline {
-    fn region(&self) -> Region {
-        Region::Level
-    }
-
-    fn read(&mut self, cut: &Cut) -> Reading {
-        let image = || Cow::Borrowed(&cut.image);
-        let tries = iter::once((image(), SCALE))
-            .chain(RETRY_SCALES.iter().map(|&scale| (image(), scale)))
-            .chain(iter::once_with(|| (Cow::Owned(stretch(&cut.image)), SCALE)))
-            // Brighter text over a dim label sets the stretch's top: the label's rows alone,
-            // cleared of what runs into them, leave the label the brightest.
-            .chain(iter::once_with(|| {
-                let cleared = stretch(&clear_edges(&label_rows(&cut.image)));
-                (Cow::Owned(cleared), SCALE)
-            }));
-        let reads = tries.map(|(image, scale)| {
-            let raw = text::read_text(self.ocr.as_ref(), &image, scale);
-            let value = level(&raw).filter(|_| labelled(&raw));
-            (raw, value)
-        });
-        Reading::Level {
-            level: text::first_value(reads, text::first),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_level_is_the_last_word() {
-        assert_eq!(level("Lvi. 5"), Some(5));
-        assert_eq!(level("Lvi. S"), Some(5));
-        assert_eq!(level("Lvl. 10"), Some(10));
-        assert_eq!(level("012"), None);
-        assert_eq!(level(""), None);
-    }
-
-    #[test]
-    fn a_retry_needs_the_label() {
-        assert!(labelled("Lvi. 5"));
-        assert!(labelled("lvl. 4"));
-        assert!(!labelled("5"));
-        assert!(!labelled("012"));
-        assert!(!labelled("xyte"));
+    fn the_level_is_the_last_word_after_its_label() {
+        for (raw, read) in [
+            ("Lvl. 10", Some(10)),
+            ("lvi. S", Some(5)),
+            ("Lvl. 12", None),
+            ("Lvl.", None),
+            ("5", None),
+            ("xyte 5", None),
+            ("", None),
+        ] {
+            assert_eq!(level(raw), read, "{raw}");
+        }
     }
 
     #[test]
