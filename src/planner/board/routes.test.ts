@@ -77,15 +77,13 @@ describe('findRoutes', () => {
     const pool = index.units
       .filter((u) => u.cost <= 5 && !unlockable.has(u.id) && !own.includes(u.id))
       .map((u) => u.id);
-    // Two buys fill nine places with one of the eight sitting out.
-    let best = 0;
-    for (let out = 0; out < own.length; out++) {
-      const rest = own.filter((_, i) => i !== out);
-      for (let a = 0; a < pool.length; a++)
-        for (let b = a + 1; b < pool.length; b++)
-          best = Math.max(best, active([...rest, pool[a], pool[b]]));
-    }
-    expect(best).toBeLessThan(TRAITS_NEEDED);
+    // Two buys fill nine places with one of the eight sitting out. The second completes no more
+    // traits than it has, and that's too few whoever the first is.
+    const most = Math.max(...pool.map((u) => index.unit(u)!.traits.length));
+    const afterOne = own.flatMap((out) =>
+      pool.map((first) => active([...own.filter((u) => u !== out), first]))
+    );
+    expect(Math.max(...afterOne) + most).toBeLessThan(TRAITS_NEEDED);
   });
 
   test('a champion kept on never sits out', () => {
