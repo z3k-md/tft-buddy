@@ -88,7 +88,8 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
     if (!catalog) return;
     const t = text.value;
     const live = withCollab(withLiveBreakpoints(catalog, t), collab.value);
-    index.value = new CatalogIndex(live, t?.unlockable);
+    const styleAt = (id: string, count: number) => t?.styleAt(id, count) ?? null;
+    index.value = new CatalogIndex(live, t?.unlockable, styleAt);
   }
 
   async function load() {

@@ -25,7 +25,6 @@
     plan: PlanView;
     overview: StatsOverview | null;
     actions: PlanActions;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     openComp: [key: string];
@@ -76,7 +75,7 @@
 
 <template>
   <div class="explorer">
-    <ExplorerRail :index="index" :explorer="explorer" :plan="plan" :style-at="styleAt" />
+    <ExplorerRail :index="index" :explorer="explorer" :plan="plan" />
     <section class="main">
       <ExplorerSummary :total="table?.total ?? null" :busy="busy">
         <slot name="sample" />
@@ -110,7 +109,6 @@
           :pack="pack"
           :plan="plan"
           :actions="actions"
-          :style-at="styleAt"
           @open-comp="(key) => emit('openComp', key)"
         />
       </div>

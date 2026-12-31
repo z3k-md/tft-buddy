@@ -44,7 +44,6 @@
     light: string | null;
     actions: PlanActions;
     bridge: PlannerBridge;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     snapshot: [];
@@ -101,7 +100,6 @@
     routes,
     finishes,
     bridge: props.bridge,
-    styleAt: props.styleAt,
   });
   /** What the ranked boards say of the plan, while it's the plan that's on the board. */
   const placed = computed(() => (view.value.kind === 'plan' ? breakdown.value : null));
@@ -175,7 +173,6 @@
           v-else-if="under === 'routes'"
           :index="index"
           :routes="routes"
-          :style-at="styleAt"
           @show="(route) => point(route && { kind: 'route', route })"
           @hold="hold"
         />

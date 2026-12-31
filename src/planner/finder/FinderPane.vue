@@ -35,7 +35,6 @@
     stats: Stats;
     actions: PlanActions;
     bridge: PlannerBridge;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     /** A match clicked: as Enter on it. */
@@ -126,7 +125,6 @@
         :lit="i === lit"
         :adds="finder.addable(hit)"
         :copies="hit.comp ? 0 : (plan.copies.get(hit.term.id) ?? 0)"
-        :style-at="styleAt"
         @enter="enter(i)"
         @filter="finder.take(hit)"
         @drop="(hex) => actions.addUnit(hit.term.id, hex)"
@@ -213,7 +211,6 @@
           :plan="plan"
           :finder="forTraits"
           :collab="collab"
-          :style-at="styleAt"
           @light="(id) => emit('light', id)"
           @pick-collab="actions.pickCollab"
         />

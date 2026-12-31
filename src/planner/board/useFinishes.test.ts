@@ -19,7 +19,7 @@ const known: CollabStatus = { ...fresh, groups: [GROUP], left: [0], group: 0 };
 function setup(status: CollabStatus | null, board: string[] = []) {
   const index = new CatalogIndex(withCollab(catalog, status));
   const units = board.map((unit_id) => ({ unit_id, hex: null }));
-  const plan = viewPlan(index, { ...state, active: { ...state.active, units } }, null);
+  const plan = viewPlan(index, { ...state, active: { ...state.active, units } });
   const mock = set19Bridge();
   const asked: string[][] = [];
   let changed = () => {};

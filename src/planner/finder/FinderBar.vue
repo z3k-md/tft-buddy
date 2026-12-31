@@ -15,7 +15,6 @@
   const props = defineProps<{
     index: CatalogIndex;
     finder: Finder;
-    styleAt: (traitId: string, count: number) => number | null;
     /** The name suggested for a copy while its name is asked for. */
     naming: string | null;
   }>();
@@ -76,7 +75,7 @@
   >
     <span v-if="chips.length" class="chips">
       <span v-for="(c, i) in chips" :key="i" class="chip" :title="termName(index, c.term)">
-        <TermIcon :index="index" :term="c.term" :style-at="styleAt" />
+        <TermIcon :index="index" :term="c.term" />
         <button
           v-if="c.term.kind === 'trait'"
           class="step"

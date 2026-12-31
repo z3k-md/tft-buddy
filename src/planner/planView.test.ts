@@ -12,7 +12,7 @@ const baron = index.units.find((u) => u.slots === 2)!;
 const jinx = index.unit('DA_Jinx19')!;
 
 function view(active: Partial<Plan>) {
-  return viewPlan(index, { ...base, active: { ...base.active, ...active } }, null);
+  return viewPlan(index, { ...base, active: { ...base.active, ...active } });
 }
 const units = (...ids: string[]) => ids.map((unit_id) => ({ unit_id, hex: null }));
 

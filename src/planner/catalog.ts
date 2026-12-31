@@ -39,6 +39,20 @@ export const ITEM_HEADINGS = {
   radiant: 'Radiants',
 } as const satisfies Partial<Record<ItemKind, string>>;
 
+/** Riot's style for a trait at a count, where the game's text has it. */
+type GameStyle = (traitId: string, count: number) => number | null;
+
+/** The style of a tier as the game's own data falls: one breakpoint is unique, the top is gold
+ * (prismatic for five or more tiers, whose second-to-top is gold), the first bronze, the rest
+ * silver. */
+function styleOfTier(tier: number, tiers: number): number {
+  if (tier === 0) return 0;
+  if (tiers === 1) return 3;
+  if (tier === tiers) return tiers >= 5 ? 5 : 4;
+  if (tiers >= 5 && tier === tiers - 1) return 4;
+  return tier === 1 ? 1 : 2;
+}
+
 export class CatalogIndex {
   readonly catalog: Catalog;
   readonly units: readonly CatalogUnit[];
@@ -60,7 +74,8 @@ export class CatalogIndex {
   constructor(
     catalog: Catalog,
     /** The champions the game keeps locked until a condition is met, by id: each wears a padlock. */
-    readonly unlockable: ReadonlySet<string> = new Set()
+    readonly unlockable: ReadonlySet<string> = new Set(),
+    private gameStyle: GameStyle = () => null
   ) {
     this.catalog = catalog;
     this.units = catalog.units;
@@ -132,6 +147,14 @@ export class CatalogIndex {
 
   summon(id: string): CatalogSummon | undefined {
     return this.summonById.get(id);
+  }
+
+  /** Riot's style for a trait at a count: 0 inactive, 1 bronze, 2 silver, 3 unique, 4 gold,
+   * 5 prismatic. */
+  styleOf(traitId: string, count: number): number {
+    const steps = this.trait(traitId)?.breakpoints ?? [];
+    const reached = steps.filter((at) => at <= count).length;
+    return this.gameStyle(traitId, count) ?? styleOfTier(reached, steps.length);
   }
 
   /** The units that list a trait. */

@@ -17,7 +17,7 @@ const STAR = catalog.units.find((u) => u.traits.includes(KDA))!.id;
 
 const planOf = (id: string, board: string[]) => {
   const units = board.map((unit_id) => ({ unit_id, hex: null }));
-  return viewPlan(index, { ...state, active: { ...state.active, id, units } }, null);
+  return viewPlan(index, { ...state, active: { ...state.active, id, units } });
 };
 const finishOf = (...unit_ids: string[]): FinishRow => ({
   unit_ids,
@@ -48,7 +48,6 @@ function setup(start: Under = 'finishes') {
         mine: computed(() => (held.value.size ? held.value : plan.value.copies)),
       },
       bridge: set19Bridge(),
-      styleAt: () => null,
     })
   );
   const point = async (row: Row | null) => {

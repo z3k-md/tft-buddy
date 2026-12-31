@@ -72,9 +72,8 @@ export function useBoardView(options: {
   routes: Pick<RouteList, 'found'>;
   finishes: Pick<FinishList, 'rows' | 'mine'>;
   bridge: Pick<PlannerBridge, 'arrange'>;
-  styleAt: (traitId: string, count: number) => number | null;
 }) {
-  const { index, plan, breakdown, held, under, routes, finishes, bridge, styleAt } = options;
+  const { index, plan, breakdown, held, under, routes, finishes, bridge } = options;
 
   const rows = computed((): Row[] => {
     if (under.value === 'routes')
@@ -130,7 +129,7 @@ export function useBoardView(options: {
   }
 
   const tally = (units: readonly PlanUnit[], bonus_traits: readonly string[]) =>
-    tallyTraits(index.value, units, bonus_traits, styleAt, held.value);
+    tallyTraits(index.value, units, bonus_traits, held.value);
 
   const view = computed((): BoardView => {
     const board = placed.value;

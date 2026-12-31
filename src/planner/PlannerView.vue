@@ -54,7 +54,7 @@
   const { index, state, loadError, text, collab, done, board, held } = planner;
   const actions = usePlanActions(planner, toast, props.highlights);
   const plan = computed(() =>
-    index.value && state.value ? viewPlan(index.value, state.value, text.value, held.value) : null
+    index.value && state.value ? viewPlan(index.value, state.value, held.value) : null
   );
   const boards = computed(() =>
     state.value ? openBoards(state.value, props.highlights.on.value) : []
@@ -64,9 +64,6 @@
     AVERAGE,
     computed(() => pack.value?.average ?? null)
   );
-
-  /** The game's colour for a trait at a count. */
-  const styleAt = (id: string, count: number) => text.value?.styleAt(id, count) ?? null;
 
   const icons = useIcons();
   watch(index, (idx) => {
@@ -308,7 +305,6 @@
         :index="index"
         :explorer="explorer"
         :naming="naming"
-        :style-at="styleAt"
         @code="importCode"
         @named="finishNaming"
       />
@@ -318,7 +314,6 @@
         :index="index"
         :finder="finder"
         :naming="naming"
-        :style-at="styleAt"
         @code="actions.importCode"
         @named="finishNaming"
       />
@@ -347,7 +342,6 @@
         :plan="plan"
         :overview="stats.overview.value"
         :actions="actions"
-        :style-at="styleAt"
         @open-comp="openNamed"
       >
         <template #sample><slot name="sample" /></template>
@@ -362,7 +356,6 @@
         :stats="stats"
         :actions="actions"
         :bridge="bridge"
-        :style-at="styleAt"
         @enter="enterHit(true)"
         @open-plan="actions.loadPlan"
         @open-comp="openComp"
@@ -384,7 +377,6 @@
         :light="light"
         :actions="actions"
         :bridge="bridge"
-        :style-at="styleAt"
         @snapshot="takeSnapshot"
         @light="(id) => (light = id)"
         @ask="askUnit"

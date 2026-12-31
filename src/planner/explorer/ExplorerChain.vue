@@ -13,7 +13,6 @@
   const props = defineProps<{
     index: CatalogIndex;
     filters: Filters;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{ pick: [at: number, opener: HTMLElement] }>();
   const { cards, join, flip, carry } = props.filters;
@@ -111,7 +110,6 @@
             :filters="filters"
             :card="cards[at]"
             :at="at"
-            :style-at="styleAt"
             :class="{
               carried: drag?.moved && drag.from === at,
               before: before === at,

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import catalog from '../../crates/planner/tests/fixtures/catalog.json';
 import plans from '../../crates/planner/tests/fixtures/plans.json';
 import { CatalogIndex } from './catalog';
-import { activeTraits, nextSteps, styleFor, tallyTraits } from './tally';
+import { activeTraits, nextSteps, tallyTraits } from './tally';
 import type { Catalog, Plan, PlanUnit } from '../contract';
 
 const index = new CatalogIndex(catalog as Catalog);
@@ -106,16 +106,4 @@ test('nextSteps names the breakpoint one more champion reaches', () => {
   const steps = (...ids: string[]) => nextSteps(tallyTraits(index, ids.map(u)));
   expect(steps('DA_Jinx19', 'DA_Lux19').get('DA_IonicSpark19')).toBe(3);
   expect(steps('DA_Jinx19', 'DA_Lux19', 'DA_Elise19').has('DA_IonicSpark19')).toBe(false);
-});
-
-describe('styleFor', () => {
-  test('matches the game', () => {
-    expect(styleFor([2, 4, 6], 0)).toBe(0);
-    expect(styleFor([2, 4, 6], 1)).toBe(1);
-    expect(styleFor([2, 4, 6], 2)).toBe(2);
-    expect(styleFor([2, 4, 6], 3)).toBe(4);
-    expect(styleFor([1], 1)).toBe(3);
-    expect(styleFor([3, 5, 7, 10, 13], 4)).toBe(4);
-    expect(styleFor([3, 5, 7, 10, 13], 5)).toBe(5);
-  });
 });

@@ -11,7 +11,6 @@
   const props = defineProps<{
     index: CatalogIndex;
     explorer: Explorer;
-    styleAt: (traitId: string, count: number) => number | null;
     naming: string | null;
   }>();
   const emit = defineEmits<{
@@ -48,7 +47,7 @@
         @pointermove="lit = i"
         @click="take(hit)"
       >
-        <TermIcon :index="index" :term="hit.term" :style-at="styleAt" />
+        <TermIcon :index="index" :term="hit.term" />
         <span class="name">{{ nameOf(hit.term) }}</span>
         <span class="kind">{{ hit.kind }}</span>
         <kbd v-if="i === lit">↵</kbd>

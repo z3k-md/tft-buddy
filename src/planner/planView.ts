@@ -1,6 +1,5 @@
 // What the screen shows of the active plan: the plan itself and everything counted from it.
 import type { CatalogIndex } from './catalog';
-import type { GameText } from './tips/gamedata';
 import { activeTraits, tallyTraits, type Stars, type TraitTally } from './tally';
 import type { Plan, PlanState } from '../contract';
 
@@ -17,20 +16,9 @@ export interface PlanView extends Plan {
   canUndo: boolean;
 }
 
-export function viewPlan(
-  index: CatalogIndex,
-  state: PlanState,
-  text: GameText | null,
-  stars?: Stars
-): PlanView {
+export function viewPlan(index: CatalogIndex, state: PlanState, stars?: Stars): PlanView {
   const { active } = state;
-  const tallies = tallyTraits(
-    index,
-    active.units,
-    active.bonus_traits,
-    (id, count) => text?.styleAt(id, count) ?? null,
-    stars
-  );
+  const tallies = tallyTraits(index, active.units, active.bonus_traits, stars);
   const copies = new Map<string, number>();
   for (const { unit_id } of active.units) copies.set(unit_id, (copies.get(unit_id) ?? 0) + 1);
   return {

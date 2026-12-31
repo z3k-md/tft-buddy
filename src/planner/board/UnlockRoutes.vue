@@ -13,7 +13,6 @@
   const props = defineProps<{
     index: CatalogIndex;
     routes: RouteList;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     /** The route the pointer is on. */
@@ -111,7 +110,6 @@
             :key="id"
             :index="index"
             :count="first(id)"
-            :style-at="styleAt"
             icon
           />
           <TraitHex
@@ -121,7 +119,6 @@
             class="lost"
             :index="index"
             :count="first(id)"
-            :style-at="styleAt"
             icon
           />
         </span>

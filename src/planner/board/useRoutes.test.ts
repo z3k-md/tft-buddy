@@ -14,7 +14,7 @@ const state = await set19Bridge().state();
 
 function setup() {
   const asked: { ask: RouteAsk; answer: (r: Route[] | null) => void }[] = [];
-  const plan = shallowRef(viewPlan(index, state, null));
+  const plan = shallowRef(viewPlan(index, state));
   const held = shallowRef<ReadonlyMap<string, number>>(new Map());
   const open = ref(false);
   const { result: routes } = mountSetup(() =>
@@ -85,7 +85,7 @@ test('the team is never smaller than level 9 has, nor larger than a game gives',
 test('a snapshot of a bigger team makes room for it, and the end of the match takes it back', async () => {
   const { routes, plan, held } = setup();
   const units = catalog.units.slice(0, 11).map(({ id }) => ({ unit_id: id, hex: null }));
-  plan.value = viewPlan(index, { ...state, active: { ...state.active, units } }, null);
+  plan.value = viewPlan(index, { ...state, active: { ...state.active, units } });
   await settled();
   expect(routes.slots.value).toBe(9);
   held.value = new Map(units.map((u) => [u.unit_id, 1]));
@@ -105,9 +105,9 @@ test('whom to keep goes with the board', async () => {
   expect([...routes.pinned.value]).toEqual([second]);
   const { active } = state;
   const without = { ...active, units: active.units.filter((u) => u.unit_id !== second) };
-  plan.value = viewPlan(index, { ...state, active: without }, null);
+  plan.value = viewPlan(index, { ...state, active: without });
   expect(routes.pinned.value.size).toBe(0);
-  plan.value = viewPlan(index, { ...state, active: { ...active, id: 'another' } }, null);
+  plan.value = viewPlan(index, { ...state, active: { ...active, id: 'another' } });
   await settled();
   expect(routes.pinned.value.size).toBe(0);
 });
@@ -116,7 +116,7 @@ test('the search is asked everything it depends on, and again only when that cha
   const { routes, plan, held, asked, open } = setup();
   const bonus_traits = [index.emblems[0].trait.id];
   const active = { ...state.active, bonus_traits };
-  plan.value = viewPlan(index, { ...state, active }, null);
+  plan.value = viewPlan(index, { ...state, active });
   held.value = new Map([['DA_Neeko19', 2]]);
   open.value = true;
   routes.resize(true);
@@ -129,7 +129,7 @@ test('the search is asked everything it depends on, and again only when that cha
     pinned: new Set(),
     slots: 10,
   });
-  plan.value = viewPlan(index, { ...state, active: { ...active, name: 'Another' } }, null);
+  plan.value = viewPlan(index, { ...state, active: { ...active, name: 'Another' } });
   await settled();
   expect(asked).toHaveLength(1);
 });
@@ -165,7 +165,7 @@ test('Smeech on the board adds nothing to his own unlock', () => {
   const { routes, plan } = setup();
   const units = ['DA_Lucian19', 'DA_Smeech19'].map((unit_id) => ({ unit_id, hex: null }));
   const active = { ...state.active, units, bonus_traits: [] };
-  plan.value = viewPlan(index, { ...state, active }, null);
+  plan.value = viewPlan(index, { ...state, active });
   expect(plan.value.activeTraits).toBe(1);
   expect(routes.active.value).toBe(0);
 });

@@ -62,7 +62,7 @@ export function useRoutes(
     const { units, copies, bonus_traits, activeTraits: all } = plan.value;
     if (!copies.has(SMEECH)) return all;
     const others = units.filter((u) => u.unit_id !== SMEECH);
-    return activeTraits(tallyTraits(index.value, others, bonus_traits, undefined, held.value));
+    return activeTraits(tallyTraits(index.value, others, bonus_traits, held.value));
   });
 
   /** The board needs no change. */

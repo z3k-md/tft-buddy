@@ -33,7 +33,6 @@ const active = (team: readonly string[], stars?: Stars) =>
       index,
       team.map((unit_id) => ({ unit_id, hex: null })),
       [],
-      undefined,
       stars
     )
   );

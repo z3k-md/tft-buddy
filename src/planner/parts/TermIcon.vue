@@ -8,18 +8,10 @@
   defineProps<{
     index: CatalogIndex;
     term: Term;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
 </script>
 
 <template>
-  <TraitHex
-    v-if="term.kind === 'trait'"
-    :id="term.id"
-    :index="index"
-    :count="term.count"
-    :style-at="styleAt"
-    icon
-  />
+  <TraitHex v-if="term.kind === 'trait'" :id="term.id" :index="index" :count="term.count" icon />
   <Face v-else :id="term.id" :index="index" />
 </template>

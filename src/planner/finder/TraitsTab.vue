@@ -20,7 +20,6 @@
     plan: PlanView;
     finder: Shown<Finder>;
     collab: CollabStatus | null;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     light: [traitId: string | null];
@@ -60,7 +59,7 @@
           :title="`${fmtCount(s.boards)} games`"
           @click="search(d.trait_id, s.count)"
         >
-          <TraitHex :id="d.trait_id" :index="index" :count="s.count" :style-at="styleAt" />
+          <TraitHex :id="d.trait_id" :index="index" :count="s.count" />
           <Average :of="s.average" />
         </button>
       </div>
@@ -73,7 +72,7 @@
       :title="`${fmtCount(t.boards)} games`"
       @click="search(t.trait_id, t.count)"
     >
-      <TraitHex :id="t.trait_id" :index="index" :count="t.count" :style-at="styleAt" />
+      <TraitHex :id="t.trait_id" :index="index" :count="t.count" />
       <span class="name">{{ index.trait(t.trait_id)?.name }}</span>
       <Delta :of="t.average" :than="explored.average" />
       <span class="share">{{ fmtShare(t.boards / Math.max(1, explored.boards)) }}</span>

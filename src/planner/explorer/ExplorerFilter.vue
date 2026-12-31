@@ -17,7 +17,6 @@
     card: Card;
     /** Its place among them. */
     at: number;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     /** An item is to be picked for it, beside what was clicked. */
@@ -51,7 +50,7 @@
 <template>
   <div class="filter" :class="{ without: card.without }">
     <div class="term">
-      <TermIcon v-if="plain" :index="index" :term="term" :style-at="styleAt" />
+      <TermIcon v-if="plain" :index="index" :term="term" />
       <button
         v-else
         class="flip"
@@ -60,7 +59,7 @@
         v-on="tips.label(saying(name, card.without))"
         @click="flip(at)"
       >
-        <TermIcon :index="index" :term="term" :style-at="styleAt" />
+        <TermIcon :index="index" :term="term" />
       </button>
       <div class="what">
         <span class="name">{{ name }}</span>

@@ -24,7 +24,6 @@
     pack: OverviewPack | null;
     plan: PlanView;
     actions: PlanActions;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     /** A comp, by its key. */
@@ -150,7 +149,6 @@
               :id="row.id"
               :index="index"
               :count="row.term.count"
-              :style-at="styleAt"
               icon
             />
             <Face v-else-if="row.term" :id="row.id" :index="index" />

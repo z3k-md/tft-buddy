@@ -4,21 +4,16 @@
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import { styleVar } from '../../ui/colours';
-  import { styleOf } from '../terms';
   import TraitIcon from '../../ui/TraitIcon.vue';
 
   const props = defineProps<{
     index: CatalogIndex;
     id: string;
     count: number;
-    /** The game's colour for a trait at a count, where its text has one. */
-    styleAt: (traitId: string, count: number) => number | null;
     icon?: boolean;
   }>();
   const trait = computed(() => props.index.trait(props.id));
-  const colour = computed(() =>
-    styleVar(styleOf(props.index, props.id, props.count, props.styleAt))
-  );
+  const colour = computed(() => styleVar(props.index.styleOf(props.id, props.count)));
 </script>
 
 <template>

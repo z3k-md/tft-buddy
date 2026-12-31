@@ -18,7 +18,6 @@
     index: CatalogIndex;
     explorer: Explorer;
     plan: PlanView;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const { table } = props.explorer;
   const { cards, levels, pickLevel, clear, hold } = props.explorer.filters;
@@ -42,13 +41,7 @@
       <button v-if="cards.length || levels" class="link" @click="clear">Clear</button>
     </SectionHead>
     <div class="filters">
-      <ExplorerChain
-        v-if="cards.length"
-        :index="index"
-        :filters="explorer.filters"
-        :style-at="styleAt"
-        @pick="pick"
-      />
+      <ExplorerChain v-if="cards.length" :index="index" :filters="explorer.filters" @pick="pick" />
       <p v-else class="muted">
         {{ levels ? 'Final level only' : 'All games' }}
       </p>

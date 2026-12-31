@@ -18,7 +18,6 @@
     adds: boolean;
     /** Copies there already. */
     copies: number;
-    styleAt: (traitId: string, count: number) => number | null;
   }>();
   const emit = defineEmits<{
     enter: [];
@@ -53,7 +52,7 @@
 
 <template>
   <div class="hit" :aria-current="lit" v-on="drag.presses" @click="click">
-    <TermIcon :index="index" :term="hit.term" :style-at="styleAt" />
+    <TermIcon :index="index" :term="hit.term" />
     <span class="name"
       >{{ name.before }}<b>{{ name.match }}</b
       >{{ name.after }}</span

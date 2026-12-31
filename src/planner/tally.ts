@@ -22,7 +22,7 @@ export interface TraitTally {
   count: number;
   /** Breakpoints reached: 0 inactive. */
   tier: number;
-  /** Riot's style for the tier: 0 inactive, 1 bronze, 2 silver, 3 unique, 4 gold, 5 prismatic. */
+  /** `CatalogIndex.styleOf`. */
   style: number;
   /** The next breakpoint above the count, if any. */
   next: number | null;
@@ -34,21 +34,6 @@ export interface TraitTally {
   contributors: number[];
   /** Points contributed by emblems. */
   bonus: number;
-}
-
-/**
- * Riot's trait style for a tier (0 inactive, 1 bronze, 2 silver, 3 unique, 4 gold,
- * 5 prismatic), worked out from the breakpoints the way the game's own data falls: one
- * breakpoint is unique, the top is gold (prismatic for five or more tiers, whose second-to-top
- * is gold), the first bronze, the rest silver.
- */
-export function styleFor(breakpoints: readonly number[], tier: number): number {
-  const n = breakpoints.length;
-  if (tier === 0) return 0;
-  if (n === 1) return 3;
-  if (tier === n) return n >= 5 ? 5 : 4;
-  if (n >= 5 && tier === n - 1) return 4;
-  return tier === 1 ? 1 : 2;
 }
 
 /**
@@ -65,15 +50,11 @@ function group(t: TraitTally): number {
   return t.toNext === 1 ? 1 : 2;
 }
 
-/**
- * The plan's trait tallies, sorted as the game lists them. `styleOf` gives the game's own style
- * for a count when it is known (the game text's tier styles); the breakpoints decide otherwise.
- */
+/** The plan's trait tallies, sorted as the game lists them. */
 export function tallyTraits(
   index: CatalogIndex,
   units: readonly PlanUnit[],
   bonus: readonly string[] = [],
-  styleOf?: (traitId: string, count: number) => number | null,
   stars = NO_STARS
 ): TraitTally[] {
   const emblems = new Map<string, number>();
@@ -101,7 +82,7 @@ export function tallyTraits(
       trait,
       count,
       tier,
-      style: (tier > 0 ? styleOf?.(id, count) : null) ?? styleFor(trait.breakpoints, tier),
+      style: index.styleOf(id, count),
       next,
       toNext: next === null ? null : next - count,
       lobby: trait.lobby_dependent,

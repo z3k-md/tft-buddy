@@ -2,7 +2,6 @@
 // the tabs. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
 import type { CatalogIndex } from './catalog';
 import type { CatalogUnit, Term } from '../contract';
-import { styleFor } from './tally';
 
 // crates/link/src/boards/explorer
 export const MAX_TERMS = 6;
@@ -97,15 +96,4 @@ export function toggleTerm(index: CatalogIndex, terms: readonly Term[], term: Te
     return terms.filter((t) => termKey(t) !== key);
   const kept = term.kind === 'item' ? terms.filter((t) => t.kind !== 'component') : terms;
   return joinTerms(index, kept, [term]);
-}
-
-/** The game's colour for a trait at a breakpoint, 1 to 5. */
-export function styleOf(
-  index: CatalogIndex,
-  traitId: string,
-  count: number,
-  styleAt: (traitId: string, count: number) => number | null
-): number {
-  const steps = index.trait(traitId)?.breakpoints ?? [];
-  return styleAt(traitId, count) ?? styleFor(steps, steps.filter((at) => at <= count).length);
 }
