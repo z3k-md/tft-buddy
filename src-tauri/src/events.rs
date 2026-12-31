@@ -76,8 +76,6 @@ events! {
     PLANNER_STRIP: PlanStrip = "planner://strip";
     /// To the panel each time it opens, so it focuses and selects its search box.
     PLANNER_OPENED: () = "planner://opened";
-    /// To the panel each time it closes: its page goes on behind the hidden window.
-    PLANNER_CLOSED: () = "planner://closed";
     /// To the panel when the board chord opens it, so it takes a snapshot.
     PLANNER_SNAPSHOT: () = "planner://snapshot";
     /// To the panel, after `planner://opened`: show Settings.

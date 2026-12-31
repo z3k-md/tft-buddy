@@ -40,7 +40,6 @@ export function plannerBridge(ask = invoke, hear = listen) {
 
     close: () => ask('planner_close'),
     onOpened: (cb: () => void) => hear('planner://opened', cb),
-    onClosed: (cb: () => void) => hear('planner://closed', cb),
     /** Called when the board chord opens the panel. */
     onSnapshot: (cb: () => void) => hear('planner://snapshot', cb),
 

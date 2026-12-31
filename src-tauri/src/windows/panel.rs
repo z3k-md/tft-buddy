@@ -168,7 +168,6 @@ pub fn close(app: &AppHandle) -> bool {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.hide();
     }
-    events::PLANNER_CLOSED.send_to(app, LABEL, &());
     true
 }
 

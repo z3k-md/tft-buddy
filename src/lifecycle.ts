@@ -5,7 +5,7 @@ import type { Events } from './contract';
 import { listen } from './ipc';
 
 /** Holds a subscription until unmount; resolves once it is held (or dropped). */
-export type Keep = (subscription: Promise<() => void>) => Promise<void>;
+type Keep = (subscription: Promise<() => void>) => Promise<void>;
 
 /**
  * Call in setup. `keep` holds a subscription (a listener's stop function, when it is set up)

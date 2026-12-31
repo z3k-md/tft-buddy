@@ -19,7 +19,6 @@
   import { getSettings, setSettings, shopMarks, watchStatus } from '../api';
   import { chordRecording } from '../chord';
   import { useEvent, useSubscriptions } from '../lifecycle';
-  import { followClosed } from './closed';
   import { fitPage } from './fit';
   import { holdSettings } from './settings';
 
@@ -64,16 +63,11 @@
       settingsOpen.value = false;
     }
   }
-  /** Stops what never ends by itself while the panel is closed (styles.css). */
-  function setClosed(closed: boolean) {
-    document.documentElement.toggleAttribute('data-closed', closed);
-  }
   // The tray's Settings item opens the panel, then this (after `opened`).
   void useEvent('panel://settings', () => (settingsOpen.value = true));
 
   const keep = useSubscriptions();
   onMounted(() => {
-    void followClosed(bridge, keep, () => getCurrentWindow().isVisible(), setClosed);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
     // Each opening starts at the planner, even if Settings were open when it last closed.
