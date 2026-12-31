@@ -5,7 +5,7 @@
 //! theirs until the copy is done. So the copy raises a fence, the thread sleeps until it does, and
 //! `Map` finds it finished.
 
-use std::ffi::c_void;
+use std::ops::ControlFlow;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -17,7 +17,7 @@ use windows::Graphics::Capture::{
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Graphics::SizeInt32;
-use windows::Win32::Foundation::{HANDLE, HMODULE, HWND};
+use windows::Win32::Foundation::{HANDLE, HMODULE};
 use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
 };
@@ -38,6 +38,9 @@ use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUnini
 use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 use windows::core::{Interface, Owned, Result, factory};
 
+use super::window::{Area, handle};
+use crate::buffers::Pixels;
+
 const FORMAT: DirectXPixelFormat = DirectXPixelFormat::R8G8B8A8UIntNormalized;
 /// The longest to sleep for a copy before asking for it outright, which waits however long it
 /// takes: a fence that never comes mustn't hold the capture.
@@ -45,13 +48,6 @@ const COPY_TIMEOUT_MS: u32 = 1_000;
 /// How long without a frame before looking whether the window is still there. The capture item's
 /// own `Closed` event only comes to a thread that pumps messages.
 const QUIET: Duration = Duration::from_millis(500);
-
-/// What becomes of a capture after a frame.
-pub enum Next {
-    /// It goes on, with frames no closer than this from now on.
-    Go(Duration),
-    Stop,
-}
 
 /// A frame still on the GPU.
 pub struct GpuFrame<'a> {
@@ -62,21 +58,10 @@ pub struct GpuFrame<'a> {
 }
 
 impl GpuFrame<'_> {
-    /// Copies a box (left, top, right, bottom) of the frame off the GPU and hands `read` its
-    /// rows, with how many bytes apart they start.
-    pub fn read<T>(
-        &mut self,
-        area: (u32, u32, u32, u32),
-        read: impl FnOnce(Mapped<'_>) -> T,
-    ) -> Result<T> {
+    /// Copies an area of the frame off the GPU and hands `read` its rows.
+    pub fn read<T>(&mut self, area: Area, read: impl FnOnce(Pixels<'_>) -> T) -> Result<T> {
         self.copier.read(&self.texture, area, read)
     }
-}
-
-/// Rows of a frame, readable while the copy is mapped.
-pub struct Mapped<'a> {
-    pub raw: &'a [u8],
-    pub pitch: usize,
 }
 
 /// A capture of a window under way. It ends when the window closes, when a frame says so or
@@ -87,13 +72,14 @@ pub struct Session {
 }
 
 impl Session {
-    /// Captures `hwnd` on a thread called `name`, handing it frames no closer than
-    /// `min_interval`, until one says otherwise ([`Next::Go`]). Returns once the capture is running, or couldn't start.
-    pub fn start<E: std::fmt::Display>(
+    /// Captures `hwnd` on a thread called `name`, handing `on_frame` frames no closer than
+    /// `min_interval`. Each says how far apart they come from then on, or breaks to end it.
+    /// Returns once the capture is running, or couldn't start.
+    pub fn start(
         name: String,
         hwnd: isize,
         min_interval: Duration,
-        mut on_frame: impl FnMut(GpuFrame<'_>) -> std::result::Result<Next, E> + Send + 'static,
+        mut on_frame: impl FnMut(GpuFrame<'_>) -> Result<ControlFlow<(), Duration>> + Send + 'static,
     ) -> std::result::Result<Self, String> {
         let (stop, stopped) = bounded(1);
         let (started, is_started) = bounded(1);
@@ -186,8 +172,7 @@ impl Capture {
             unsafe { CreateDirect3D11DeviceFromDXGIDevice(&d3d.cast::<IDXGIDevice>()?) }?.cast()?;
         let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
         // SAFETY: a window that has closed by now is an error, not a fault.
-        let item: GraphicsCaptureItem =
-            unsafe { interop.CreateForWindow(HWND(hwnd as *mut c_void)) }?;
+        let item: GraphicsCaptureItem = unsafe { interop.CreateForWindow(handle(hwnd)) }?;
         let size = item.Size()?;
 
         // Free-threaded: it says so on a thread of its own, and the frames are taken here.
@@ -219,18 +204,18 @@ impl Capture {
     }
 
     /// Hands out frames until it's stopped, the window closes, or a frame ends it.
-    fn run<E: std::fmt::Display>(
+    fn run(
         &mut self,
         stopped: &Receiver<()>,
-        on_frame: &mut impl FnMut(GpuFrame<'_>) -> std::result::Result<Next, E>,
-    ) -> std::result::Result<(), String> {
+        on_frame: &mut impl FnMut(GpuFrame<'_>) -> Result<ControlFlow<(), Duration>>,
+    ) -> Result<()> {
         loop {
             select! {
                 recv(stopped) -> _ => return Ok(()),
                 recv(self.arrived) -> _ => {}
                 default(QUIET) => {
                     // SAFETY: any value may be asked about.
-                    if unsafe { IsWindow(Some(HWND(self.hwnd as *mut c_void))) }.as_bool() {
+                    if unsafe { IsWindow(Some(handle(self.hwnd))) }.as_bool() {
                         continue;
                     }
                     log::info!("game window closed; capture ended");
@@ -241,7 +226,7 @@ impl Capture {
             let Ok(frame) = self.pool.TryGetNextFrame() else {
                 continue;
             };
-            let Some(texture) = self.texture(&frame).map_err(|e| e.to_string())? else {
+            let Some(texture) = self.texture(&frame)? else {
                 continue;
             };
             let gpu = GpuFrame {
@@ -250,9 +235,9 @@ impl Capture {
                 height: self.size.Height.max(0) as u32,
                 copier: &mut self.copier,
             };
-            match on_frame(gpu).map_err(|e| e.to_string())? {
-                Next::Go(apart) => self.space(apart).map_err(|e| e.to_string())?,
-                Next::Stop => return Ok(()),
+            match on_frame(gpu)? {
+                ControlFlow::Continue(apart) => self.space(apart)?,
+                ControlFlow::Break(()) => return Ok(()),
             }
         }
     }
@@ -336,17 +321,22 @@ impl Copier {
     fn read<T>(
         &mut self,
         from: &ID3D11Texture2D,
-        (left, top, right, bottom): (u32, u32, u32, u32),
-        read: impl FnOnce(Mapped<'_>) -> T,
+        area: Area,
+        read: impl FnOnce(Pixels<'_>) -> T,
     ) -> Result<T> {
-        let (width, height) = (right - left, bottom - top);
+        let Area {
+            left,
+            top,
+            width,
+            height,
+        } = area;
         let staging = self.staging(width, height)?;
         let area = D3D11_BOX {
             left,
             top,
             front: 0,
-            right,
-            bottom,
+            right: left + width,
+            bottom: top + height,
             back: 1,
         };
         // SAFETY: both textures are this device's, and the box is within the frame and as large
@@ -366,11 +356,16 @@ impl Copier {
         }
         let pitch = mapped.RowPitch as usize;
         // SAFETY: a mapped texture is `height` rows of `pitch` bytes, there until it's unmapped.
-        let raw = unsafe {
+        let bytes = unsafe {
             std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * height as usize)
         };
-        let out = read(Mapped { raw, pitch });
-        // SAFETY: mapped above, and `raw` isn't used after this.
+        let out = read(Pixels {
+            bytes,
+            pitch,
+            width,
+            height,
+        });
+        // SAFETY: mapped above, and `bytes` isn't used after this.
         unsafe { self.context.Unmap(&staging, 0) };
         Ok(out)
     }

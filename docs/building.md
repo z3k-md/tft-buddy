@@ -30,7 +30,7 @@ The Mac build compiles, but nobody has run it on a Mac yet. It needs Apple silic
 
 An unsigned build loses that permission each time it's rebuilt: remove it in System Settings and allow it again.
 
-The app finds the game by its app name (`MAC_GAME_NAMES` in `crates/capture/src/lib.rs`). `cargo run -p buddy-capture --example apps` lists the names on screen, and `TFT_BUDDY_GAME=<name>` makes a dev build take another app for the game.
+The app finds the game by its app name (`GAME_NAMES` in `crates/capture/src/macos/window.rs`). `cargo run -p buddy-capture --example apps` lists the names on screen, and `TFT_BUDDY_GAME=<name>` makes a dev build take another app for the game.
 
 From Windows, `rustup target add aarch64-apple-darwin` makes `bun run check` lint the Mac code too.
 
