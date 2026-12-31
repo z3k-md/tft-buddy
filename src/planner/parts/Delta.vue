@@ -9,9 +9,7 @@
 </script>
 
 <template>
-  <b class="delta" :class="by === null ? 'muted' : tone(by)">{{
-    by === null ? '–' : fmtDelta(by)
-  }}</b>
+  <b class="delta" :class="by === null ? 'muted' : tone(by)">{{ fmtDelta(by) }}</b>
 </template>
 
 <style scoped>

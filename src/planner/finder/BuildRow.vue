@@ -17,7 +17,7 @@
 <template>
   <div class="build" :class="{ thin: build.games < THIN_COPIES }">
     <ItemRow :index="index" :items="build.item_ids" :own="own" />
-    <b :class="tone(build.delta ?? 0)">{{ build.delta === null ? '–' : fmtDelta(build.delta) }}</b>
+    <b :class="tone(build.delta)">{{ fmtDelta(build.delta) }}</b>
     <span class="games">{{ fmtCount(build.games) }} games</span>
   </div>
 </template>

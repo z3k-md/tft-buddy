@@ -49,15 +49,17 @@ export function useNow() {
   return now;
 }
 
-/** "−0.42", "+0.17": two places, a real minus sign. */
-export function fmtDelta(d: number): string {
+/** "−0.42", "+0.17": two places, a real minus sign; a dash for one that isn't known. */
+export function fmtDelta(d: number | null): string {
+  if (d === null) return '–';
   const r = Math.round(d * 100) / 100;
   if (r === 0) return '±0.00';
   return `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(2)}`;
 }
 
 /** A delta's colour class; one that reads ±0.00 is neither. */
-export const tone = (d: number) => (Math.abs(d) < 0.005 ? '' : d < 0 ? 'good' : 'bad');
+export const tone = (d: number | null) =>
+  d === null || Math.abs(d) < 0.005 ? '' : d < 0 ? 'good' : 'bad';
 
 export const fmtAvg = (avg: number) => avg.toFixed(2);
 

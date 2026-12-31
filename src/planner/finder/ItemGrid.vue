@@ -39,9 +39,7 @@
       <Face :id="r.id" :index="index" :games="r.games" />
       <Face v-if="r.holder" :id="r.holder" :index="index" class="holder" />
       <span v-if="r.held > 1" class="copies">×{{ r.held }}</span>
-      <b v-if="compares" :class="tone(r.delta ?? 0)">{{
-        r.delta === null ? '–' : fmtDelta(r.delta)
-      }}</b>
+      <b v-if="compares" :class="tone(r.delta)">{{ fmtDelta(r.delta) }}</b>
     </button>
   </div>
 </template>
