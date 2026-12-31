@@ -20,7 +20,7 @@ describe('trait kinds', () => {
     const catalog = set19;
     const bare = new CatalogIndex({
       ...catalog,
-      traits: catalog.traits.map((t) => (t.unique ? t : { ...t, kind: null })),
+      traits: catalog.traits.map((t) => (t.kind === 'unique' ? t : { ...t, kind: null })),
     });
     expect(bare.hasKinds).toBe(false);
     expect(bare.shared(null).length).toBe(index.shared(null).length);

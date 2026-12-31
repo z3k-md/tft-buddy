@@ -105,12 +105,9 @@ export class CatalogIndex {
     this.hasKinds = catalog.traits.length > 0 && catalog.traits.every((t) => t.kind !== null);
   }
 
-  /** The shared traits of a kind, or all of them for null, by name. A unit's own trait (one
-   * tier of one unit) is never shared. */
+  /** The shared traits of a kind, or for null all but the units' own, by name. */
   shared(kind: Exclude<TraitKind, 'unique'> | null): CatalogTrait[] {
-    const own = (t: CatalogTrait) =>
-      t.kind === 'unique' || (t.breakpoints.length === 1 && t.breakpoints[0] === 1);
-    return this.traits.filter((t) => (kind ? t.kind === kind : !own(t)));
+    return this.traits.filter((t) => (kind ? t.kind === kind : t.kind !== 'unique'));
   }
 
   unit(id: string): CatalogUnit | undefined {
