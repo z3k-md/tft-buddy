@@ -18,6 +18,8 @@
   --display: 'Cinzel', 'Palatino Linotype', Georgia, serif;
   --gutter: clamp(16px, 4vw, 48px);
   --gap: clamp(16px, 1.6vw, 32px);
+  /* Between two sections. */
+  --apart: clamp(56px, 6vw, 112px);
   /* The one column everything lines up on. It widens until the hero picture (16:9) and the title
      over it just fill the window's height, so a wide screen gets a bigger page, not more margin. */
   --page: max(1200px, min(1920px, (100svh - 250px) * 16 / 9));
@@ -87,7 +89,7 @@ h2 {
 }
 
 main > .wrap {
-  padding-top: clamp(56px, 6vw, 112px);
+  padding-top: var(--apart);
 }
 
 /* Buttons: the app's cut corners. An outline can't follow a clip, so .line is a gold shape with a
@@ -316,9 +318,10 @@ footer a:hover {
 }
 
 .tag {
+  --inset: clamp(8px, 1.4vw, 24px);
   position: absolute;
-  top: clamp(8px, 1.4vw, 24px);
-  left: clamp(8px, 1.4vw, 24px);
+  top: var(--inset);
+  left: var(--inset);
   padding: 0.4em 0.9em;
   border: 1px solid #5b6270;
   background: rgb(12 17 24 / 0.9);
@@ -328,7 +331,7 @@ footer a:hover {
 }
 
 .tag.buddy {
-  right: clamp(8px, 1.4vw, 24px);
+  right: var(--inset);
   left: auto;
   border-color: var(--gold);
   color: var(--bright);
@@ -383,23 +386,18 @@ footer a:hover {
 
 /* Two sections of their own, so stacked they stand as far apart as the others. */
 .apart {
-  row-gap: clamp(56px, 6vw, 112px);
+  row-gap: var(--apart);
 }
 
 @media (min-width: 800px) {
   .pair {
-    grid-template-columns: minmax(0, var(--a, 1fr)) minmax(0, var(--b, 1fr));
+    grid-template-columns: minmax(0, var(--a)) minmax(0, var(--b));
   }
 }
 
 .panel {
-  margin: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--dark);
   background: var(--raised);
-}
-
-.panel.buddy {
-  border-color: var(--dark);
 }
 
 /* Close */
@@ -465,7 +463,7 @@ footer a:hover {
 }
 
 footer {
-  margin-top: clamp(56px, 6vw, 112px);
+  margin-top: var(--apart);
   border-top: 1px solid var(--line);
   color: #979283;
   font-size: 0.8125rem;

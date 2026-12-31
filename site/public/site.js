@@ -1,5 +1,4 @@
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // The header takes over the download once the hero's button is behind it.
 const header = document.querySelector('.top');
