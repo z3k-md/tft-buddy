@@ -1,5 +1,5 @@
 // How the Collab badge and its card read their numbers.
-import { shadeOf } from '../planner/stats';
+import { shadeOf } from '../ui/colours';
 
 /** The share that came first or second. */
 export const top2 = (places: readonly number[]) => places[0] + places[1];

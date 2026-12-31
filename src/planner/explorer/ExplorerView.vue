@@ -11,7 +11,10 @@
   import { EXPLORER_TABS, FEWEST, type ExplorerTab } from './rows';
   import Tabs from '../parts/Tabs.vue';
   import type { PlanView } from '../planView';
-  import { AVERAGE, fmtCount, statsLine, useNow } from '../stats';
+  import { AVERAGE } from '../grade';
+  import { fmtCount } from '../../ui/numbers';
+  import { statsLine } from '../sample';
+  import { useNow } from '../../ui/ago';
   import type { StatsOverview } from '../../contract';
   import { tips } from '../tips/tips';
   import type { PlanActions } from '../usePlanActions';

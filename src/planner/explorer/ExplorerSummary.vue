@@ -3,7 +3,7 @@
   import type { Finishes } from '../../contract';
   import { tips } from '../tips/tips';
   import Average from '../parts/Average.vue';
-  import { fmtCount, fmtShare } from '../stats';
+  import { fmtCount, fmtShare } from '../../ui/numbers';
   import { ADJUSTED } from './rows';
 
   defineProps<{ total: Finishes | null; busy: boolean }>();

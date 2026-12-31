@@ -5,7 +5,8 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import { bundledArt, useIcons } from '../../art';
-  import { styleVar, type TraitTally } from '../tally';
+  import type { TraitTally } from '../tally';
+  import { styleVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
 
   const props = defineProps<{

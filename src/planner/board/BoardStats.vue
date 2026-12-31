@@ -7,10 +7,10 @@
   import Face from '../parts/Face.vue';
   import LevelGrid from '../parts/LevelGrid.vue';
   import { columnOf } from '../levels';
-  import { plural } from '../messages';
+  import { fmtCount, fmtDelta, fmtShare, plural } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
-  import { fmtCount, fmtDelta, fmtShare, tone } from '../stats';
+  import { tone } from '../../ui/colours';
   import type { Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 

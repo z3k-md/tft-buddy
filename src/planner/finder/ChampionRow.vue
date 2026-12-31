@@ -7,7 +7,7 @@
   import Delta from '../parts/Delta.vue';
   import Face from '../parts/Face.vue';
   import ItemRow from '../parts/ItemRow.vue';
-  import { fmtShare } from '../stats';
+  import { fmtShare } from '../../ui/numbers';
   import TraitIcon from '../../ui/TraitIcon.vue';
 
   const props = defineProps<{

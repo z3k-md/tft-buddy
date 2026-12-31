@@ -17,7 +17,8 @@ import {
   type OverviewPack,
   type Term,
 } from '../../contract';
-import { itemTerm, less, unitsOf, usualStar } from '../terms';
+import { itemTerm, unitsOf, usualStar } from '../terms';
+import { less } from '../../ui/numbers';
 
 export interface ListedBuild {
   item_ids: string[];

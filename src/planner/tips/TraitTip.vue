@@ -5,7 +5,8 @@
   // with its name and every trait it has.
   import { computed, nextTick, ref, shallowRef } from 'vue';
   import Art from '../../ui/Art.vue';
-  import { costVar, type CatalogIndex } from '../catalog';
+  import type { CatalogIndex } from '../catalog';
+  import { costVar } from '../../ui/colours';
   import type { GameText } from './gamedata';
   import TipText from './TipText.vue';
   import TraitIcon from '../../ui/TraitIcon.vue';

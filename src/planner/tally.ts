@@ -51,11 +51,6 @@ export function styleFor(breakpoints: readonly number[], tier: number): number {
   return tier === 1 ? 1 : 2;
 }
 
-/** A trait style's colour, as a value for `--c`; none for an inactive trait. */
-export function styleVar(style: number): string | undefined {
-  return style ? `var(--trait-${style})` : undefined;
-}
-
 /**
  * How many traits a plan has active, as the game counts them for Jazz and Smeech's unlock:
  * a champion's own (unique) trait doesn't count.

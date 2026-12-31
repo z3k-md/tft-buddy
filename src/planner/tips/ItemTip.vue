@@ -4,10 +4,10 @@
   // changes their placement.
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
-  import { costVar, type CatalogIndex } from '../catalog';
+  import type { CatalogIndex } from '../catalog';
+  import { costVar, tone } from '../../ui/colours';
   import type { GameText } from './gamedata';
-  import { plural } from '../messages';
-  import { fmtCount, fmtDelta, tone } from '../stats';
+  import { fmtCount, fmtDelta, plural } from '../../ui/numbers';
   import StatIcon from './StatIcon.vue';
   import type { CatalogItem, HeldBy } from '../../contract';
   import TipText from './TipText.vue';

@@ -3,7 +3,7 @@
   import type { CatalogIndex } from '../catalog';
   import CompRow from './CompRow.vue';
   import Glyph from '../../ui/Glyph.vue';
-  import { plural } from '../messages';
+  import { plural } from '../../ui/numbers';
   import { planFaces } from '../plans';
   import type { PlanSummary } from '../../contract';
 

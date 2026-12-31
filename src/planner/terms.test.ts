@@ -6,7 +6,6 @@ import type { Term } from '../contract';
 import {
   itemTerm,
   joinTerms,
-  less,
   letGo,
   MAX_TERMS,
   mergeTerms,
@@ -83,9 +82,4 @@ test('a count is the breakpoint it reaches, or the first', () => {
   expect([1, 3, 4, 6, 40].map((n) => stepTo(index, traitId('Pentakill'), n))).toEqual([
     3, 3, 3, 5, 7,
   ]);
-});
-
-test('a delta is what the two averages shown differ by', () => {
-  expect(less(4.19, 4.25)).toBe(-0.06);
-  expect(less(null, 4.25)).toBeNull();
 });

@@ -3,7 +3,7 @@
   // group came first or second. Mount it in a container the size its window has
   // (src-tauri/src/windows/collab_badge.rs).
   import TraitIcon from '../ui/TraitIcon.vue';
-  import { fmtShare } from '../planner/stats';
+  import { fmtShare } from '../ui/numbers';
   import { top2, versus } from './shares';
   import type { CollabBadge } from '../contract';
 

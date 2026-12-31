@@ -10,7 +10,7 @@
   import { computed } from 'vue';
   import { useIcons } from '../art';
   import Art from '../ui/Art.vue';
-  import { costVar } from '../planner/catalog';
+  import { costVar } from '../ui/colours';
   import type { PlanStrip, StripRow, StripUnit } from '../contract';
 
   const props = defineProps<{ strip: PlanStrip | null }>();

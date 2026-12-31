@@ -1,7 +1,8 @@
 // What Explorer lists: everything on the boards its filters leave, a row each, in one of four tabs.
 import type { HolderRow, OverviewPack, Table, TableRow, Term } from '../../contract';
 import { ITEM_HEADINGS, type CatalogIndex } from '../catalog';
-import { less, termName } from '../terms';
+import { termName } from '../terms';
+import { less } from '../../ui/numbers';
 import { anyStar, isAboutHolders, termsAlone, twoStars, unitsAlone, type Card } from './cards';
 
 export const EXPLORER_TABS = ['champions', 'items', 'traits', 'comps'] as const;

@@ -7,7 +7,8 @@
   import { computed } from 'vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { TRAIT_KINDS, type CatalogIndex } from '../catalog';
-  import { styleVar, type TraitTally } from '../tally';
+  import type { TraitTally } from '../tally';
+  import { styleVar } from '../../ui/colours';
   import type { CatalogTrait } from '../../contract';
   import { tips } from '../tips/tips';
 

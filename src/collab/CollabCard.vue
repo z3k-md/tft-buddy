@@ -6,8 +6,8 @@
   import { computed } from 'vue';
   import { useIcons } from '../art';
   import Art from '../ui/Art.vue';
-  import { costVar } from '../planner/catalog';
-  import { fmtShare } from '../planner/stats';
+  import { costVar } from '../ui/colours';
+  import { fmtShare } from '../ui/numbers';
   import { top2, versus } from './shares';
   import type { CollabCard } from '../contract';
 

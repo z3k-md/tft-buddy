@@ -1,7 +1,8 @@
 <script setup lang="ts">
   // An average placement, from red to green; a dash on too few boards.
   import { inject, ref } from 'vue';
-  import { AVERAGE, fmtAvg, grade } from '../stats';
+  import { AVERAGE, grade } from '../grade';
+  import { fmtAvg } from '../../ui/numbers';
 
   defineProps<{ of: number | null }>();
   const average = inject(AVERAGE, ref(null));

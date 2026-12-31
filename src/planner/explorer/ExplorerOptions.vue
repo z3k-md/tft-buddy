@@ -4,7 +4,7 @@
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
-  import { fmtCount } from '../stats';
+  import { fmtCount } from '../../ui/numbers';
   import type { Explorer } from './explorer';
   import ExplorerMenu from './ExplorerMenu.vue';
   import { FEWEST, HOLDER_FACES, ITEM_LABELS, type ListedKind } from './rows';

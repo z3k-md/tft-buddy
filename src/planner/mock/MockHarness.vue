@@ -32,7 +32,8 @@
   import PlanStripView from '../../strip/PlanStrip.vue';
   import ShopMarksView from '../../overlay/ShopMarks.vue';
   import type { PlannerBridge } from '../bridge';
-  import { byCostThenName, costVar } from '../catalog';
+  import { byCostThenName } from '../catalog';
+  import { costVar } from '../../ui/colours';
   import { createMarksSwitch } from '../../marks';
   import { useStats } from '../stats';
 

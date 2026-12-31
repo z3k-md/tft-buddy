@@ -5,7 +5,8 @@
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
   import type { ListedItem } from './itemList';
-  import { fmtDelta, tone } from '../stats';
+  import { fmtDelta } from '../../ui/numbers';
+  import { tone } from '../../ui/colours';
 
   defineProps<{
     index: CatalogIndex;

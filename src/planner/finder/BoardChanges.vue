@@ -10,7 +10,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtCount } from '../stats';
+  import { fmtCount } from '../../ui/numbers';
   import type { OverviewPack } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 

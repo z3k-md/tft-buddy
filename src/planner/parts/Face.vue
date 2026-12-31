@@ -3,7 +3,8 @@
   // Either opens its tooltip.
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
-  import { costVar, type CatalogIndex } from '../catalog';
+  import type { CatalogIndex } from '../catalog';
+  import { costVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
   import { useIcons } from '../../art';
 

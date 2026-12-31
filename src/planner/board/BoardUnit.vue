@@ -4,7 +4,8 @@
   // tooltip and in the column beside the board. No star level: a plan picks champions.
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
-  import { costVar, type CatalogIndex } from '../catalog';
+  import type { CatalogIndex } from '../catalog';
+  import { costVar } from '../../ui/colours';
   import Face from '../parts/Face.vue';
   import Lock from '../../ui/Lock.vue';
   import { tips } from '../tips/tips';

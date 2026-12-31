@@ -6,7 +6,7 @@
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
   import PreviewList from './PreviewList.vue';
-  import { fmtShare } from '../stats';
+  import { fmtShare } from '../../ui/numbers';
   import type { FinishList, FinishRow } from './useFinishes';
 
   const props = defineProps<{ index: CatalogIndex; finishes: FinishList }>();

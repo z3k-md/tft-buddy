@@ -10,7 +10,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtCount, fmtShare } from '../stats';
+  import { fmtCount, fmtShare } from '../../ui/numbers';
   import TraitHex from '../parts/TraitHex.vue';
   import TraitList from './TraitList.vue';
   import type { CollabStatus } from '../../contract';

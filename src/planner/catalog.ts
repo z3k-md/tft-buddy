@@ -147,8 +147,3 @@ export function byCostThenName(
 ): number {
   return a.cost - b.cost || a.name.localeCompare(b.name);
 }
-
-/** The CSS colour variable for a unit cost. */
-export function costVar(cost: number): string {
-  return `var(--cost-${[1, 2, 3, 4, 5, 7].includes(cost) ? cost : 1})`;
-}

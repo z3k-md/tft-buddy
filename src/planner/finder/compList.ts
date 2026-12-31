@@ -6,7 +6,7 @@ import { nameKey, type CatalogIndex } from '../catalog';
 import { filterComps, useEmblemSplit, type EmblemFilter } from './emblemSplit';
 import type { Finder } from './finder';
 import { savedBoards } from '../plans';
-import { byCarries, findComps, pickLineup, sortComps, type CompSort } from '../stats';
+import { byCarries, findComps, pickLineup, sortComps, type CompSort } from '../comps';
 import {
   THIN_COPIES,
   type CompRow,

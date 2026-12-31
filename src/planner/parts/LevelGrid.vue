@@ -3,7 +3,7 @@
   // star are each a click, and a cell is both. Without stars it's one row, the levels alone.
   import Average from './Average.vue';
   import { LEVELS } from '../levels';
-  import { fmtCount } from '../stats';
+  import { fmtCount } from '../../ui/numbers';
   import { THIN_COPIES, type LevelCell, type LevelGrid } from '../../contract';
 
   /** A column's head. */

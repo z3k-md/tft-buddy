@@ -1,6 +1,7 @@
 <script setup lang="ts">
   // Something to click under Top, and what it changes.
-  import { fmtDelta, tone } from '../stats';
+  import { fmtDelta } from '../../ui/numbers';
+  import { tone } from '../../ui/colours';
   import { THIN_COPIES } from '../../contract';
 
   defineProps<{ delta: number; games: number }>();

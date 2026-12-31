@@ -1,6 +1,7 @@
 // What Settings says about the shop read and the stats server.
 import type { Region, Sample, StatsOverview, Status } from '../contract';
-import { ago, RANKS, statsLine } from '../planner/stats';
+import { ago } from '../ui/ago';
+import { RANKS, statsLine } from '../planner/sample';
 
 /** How the stats pack stands; null with nothing to say. */
 export function statsText(stats: StatsOverview | null, now: number): string | null {

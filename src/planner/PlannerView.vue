@@ -19,7 +19,8 @@
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
-  import { AVERAGE, type Stats } from './stats';
+  import type { Stats } from './stats';
+  import { AVERAGE } from './grade';
   import { unitTerm } from './terms';
   import TipLayer from './tips/TipLayer.vue';
   import { tips } from './tips/tips';

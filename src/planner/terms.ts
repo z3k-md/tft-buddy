@@ -99,12 +99,6 @@ export function toggleTerm(index: CatalogIndex, terms: readonly Term[], term: Te
   return joinTerms(index, kept, [term]);
 }
 
-/** A delta is one average less another, both as shown. */
-export function less(average: number | null, than: number | null): number | null {
-  if (average === null || than === null) return null;
-  return Math.round((average - than) * 100) / 100;
-}
-
 /** The game's colour for a trait at a breakpoint, 1 to 5. */
 export function styleOf(
   index: CatalogIndex,

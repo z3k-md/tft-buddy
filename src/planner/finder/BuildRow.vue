@@ -4,7 +4,8 @@
   import type { CatalogIndex } from '../catalog';
   import type { ListedBuild } from './itemList';
   import ItemRow from '../parts/ItemRow.vue';
-  import { fmtCount, fmtDelta, tone } from '../stats';
+  import { fmtCount, fmtDelta } from '../../ui/numbers';
+  import { tone } from '../../ui/colours';
 
   defineProps<{
     index: CatalogIndex;

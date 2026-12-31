@@ -12,7 +12,7 @@
   import { covers, LEVELS } from '../levels';
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
-  import { fmtCount } from '../stats';
+  import { fmtCount } from '../../ui/numbers';
 
   const props = defineProps<{
     index: CatalogIndex;

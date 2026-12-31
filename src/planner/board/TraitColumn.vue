@@ -6,7 +6,8 @@
   // on the board and opens its tooltip; a click searches for it.
   import { ref, watch } from 'vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
-  import { styleVar, type TraitTally } from '../tally';
+  import type { TraitTally } from '../tally';
+  import { styleVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
   import { useMoreBelow } from '../../ui/useMoreBelow';
 

@@ -9,7 +9,7 @@
   import type { Under } from './boardView';
   import EmblemCounter from './EmblemCounter.vue';
   import Face from '../parts/Face.vue';
-  import { plural } from '../messages';
+  import { plural } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import { SMEECH, TRAITS_NEEDED } from './routes';
   import type { Breakdown } from '../../contract';

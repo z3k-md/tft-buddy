@@ -3,7 +3,7 @@
   // mix of regions.
   import { computed } from 'vue';
   import type { Rank, RankedBy, Region, Sample } from '../contract';
-  import { lobbyRank, RANKS } from '../planner/stats';
+  import { lobbyRank, RANKS } from '../planner/sample';
   import SettingChoice from './SettingChoice.vue';
   import { REGIONS, toggleRegion } from './settingsText';
 

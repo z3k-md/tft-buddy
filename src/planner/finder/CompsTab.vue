@@ -10,7 +10,9 @@
   import SavedComp from './SavedComp.vue';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
-  import { statsLine, useNow, type CompSort } from '../stats';
+  import { statsLine } from '../sample';
+  import { useNow } from '../../ui/ago';
+  import type { CompSort } from '../comps';
   import type { StatsOverview, Term } from '../../contract';
 
   const props = defineProps<{

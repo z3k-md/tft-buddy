@@ -3,7 +3,7 @@
   // or, for `icon`, the trait's own.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import { styleVar } from '../tally';
+  import { styleVar } from '../../ui/colours';
   import { styleOf } from '../terms';
   import TraitIcon from '../../ui/TraitIcon.vue';
 

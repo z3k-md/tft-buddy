@@ -7,7 +7,7 @@
   import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../ui/Glyph.vue';
-  import { useNow } from '../planner/stats';
+  import { useNow } from '../ui/ago';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
   import SettingChoice from './SettingChoice.vue';

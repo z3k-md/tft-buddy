@@ -14,11 +14,11 @@
   import LevelGrid from '../parts/LevelGrid.vue';
   import Tabs from '../parts/Tabs.vue';
   import { covers, LEVELS, levelsText } from '../levels';
-  import { plural } from '../messages';
+  import { fmtCount, plural } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import { whileShown } from './shown';
   import type { FinderTab } from './tabs';
-  import { fmtCount, type Stats } from '../stats';
+  import type { Stats } from '../stats';
   import { termKey, termText, unitsOf } from '../terms';
   import { tips } from '../tips/tips';
   import TopTab from './TopTab.vue';

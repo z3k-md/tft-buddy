@@ -6,7 +6,7 @@
   import Delta from '../parts/Delta.vue';
   import Face from '../parts/Face.vue';
   import type { Finder } from './finder';
-  import { plural } from '../messages';
+  import { plural } from '../../ui/numbers';
   import SearchBox from '../parts/SearchBox.vue';
   import type { Term } from '../../contract';
   import TermIcon from '../parts/TermIcon.vue';

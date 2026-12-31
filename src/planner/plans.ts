@@ -1,6 +1,6 @@
 // The player's own boards in a list: one row a board, and what a row shows.
 import type { CatalogIndex } from './catalog';
-import { byCarries, compMatches } from './stats';
+import { byCarries, compMatches } from './comps';
 import type { PlanSummary, Term } from '../contract';
 
 /** The same for any two boards with the same champions and emblems, however ordered; a champion's

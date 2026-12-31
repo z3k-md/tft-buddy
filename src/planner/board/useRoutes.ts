@@ -2,7 +2,7 @@
 // follow the board, the bench, the team's size and the champions the player keeps on.
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue';
 import type { CatalogIndex } from '../catalog';
-import { plural } from '../messages';
+import { plural } from '../../ui/numbers';
 import type { PlanView } from '../planView';
 import { workerFinder, type RouteFinder } from './routeFinder';
 import { SMEECH, TEAM_SLOTS, type Route, type RouteAsk } from './routes';

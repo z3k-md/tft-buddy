@@ -4,9 +4,8 @@
   import { computed } from 'vue';
   import Average from '../parts/Average.vue';
   import Glyph from '../../ui/Glyph.vue';
-  import { plural } from '../messages';
+  import { fmtCount, plural } from '../../ui/numbers';
   import type { PlanView } from '../planView';
-  import { fmtCount } from '../stats';
   import type { BoardSeen, Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
   import { CTRL } from '../../platform';
