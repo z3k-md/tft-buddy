@@ -172,21 +172,20 @@ mod tests {
     #[test]
     fn a_threads_cycles_count_its_work_and_not_its_sleep() {
         let per_ms = cycles_per_ms().expect("a rate");
-        let ms_of = |work: &dyn Fn()| {
-            let before = thread_cycles();
-            work();
-            (thread_cycles() - before) as f64 / per_ms
-        };
-        let slept = ms_of(&|| std::thread::sleep(Duration::from_millis(60)));
+        let ms_since = |before| (thread_cycles() - before) as f64 / per_ms;
+
+        let before = thread_cycles();
+        std::thread::sleep(Duration::from_millis(60));
+        let slept = ms_since(before);
         assert!(slept < 20.0, "{slept}");
-        let worked = ms_of(&|| {
-            let started = Instant::now();
-            while started.elapsed() < Duration::from_millis(60) {
-                std::hint::spin_loop();
-            }
-        });
-        // A busy machine may take the core away for some of it.
-        assert!(worked > 5.0 && worked < 90.0, "{worked}");
+
+        // However long a busy machine takes over it, work never costs more than the clock shows.
+        let (started, before) = (Instant::now(), thread_cycles());
+        while ms_since(before) < 40.0 {
+            assert!(started.elapsed() < Duration::from_secs(10), "not counted");
+            std::hint::spin_loop();
+        }
+        assert!(started.elapsed() > Duration::from_millis(20));
     }
 
     #[test]
