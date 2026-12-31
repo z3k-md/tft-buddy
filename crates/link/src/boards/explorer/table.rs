@@ -177,6 +177,32 @@ struct Asked<'a> {
     each: Vec<Counts>,
 }
 
+/// `atoms` in order, each once, less any that is `needless` beside another.
+fn without_needless(mut atoms: Vec<Atom>, needless: impl Fn(&Atom, &Atom) -> bool) -> Vec<Atom> {
+    atoms.sort_unstable();
+    atoms.dedup();
+    let mut at = 0;
+    while at < atoms.len() {
+        let mut others = atoms.iter().enumerate().filter(|(other, _)| *other != at);
+        if others.any(|(_, other)| needless(&atoms[at], other)) {
+            atoms.remove(at);
+        } else {
+            at += 1;
+        }
+    }
+    atoms
+}
+
+/// Any of `atoms`: one of them alone when it takes in the rest.
+fn any_of(atoms: Vec<Atom>) -> Atom {
+    let mut any = without_needless(atoms, Atom::implies);
+    if any.len() == 1 {
+        any.remove(0)
+    } else {
+        Atom::Any(any)
+    }
+}
+
 impl Boards {
     /// The boards that every one of `filters` leaves and that ended at `levels`.
     pub fn table(&self, filters: &[Filter], levels: Levels) -> Result<Table, TooManyFilters> {
@@ -257,53 +283,31 @@ impl Boards {
         if filters.len() > MAX_FILTERS || filters.iter().any(|f| f.any.len() > MAX_ANY) {
             return Err(TooManyFilters);
         }
-        let atom = |filter: &Filter| {
-            // The same item asked for twice is two of it, as in a search.
-            let twice = filter.any.len() == 1 && !filter.without;
-            let same = if twice {
-                filters.iter().filter(|f| *f == filter).count()
-            } else {
-                1
-            };
-            let mut any: Vec<Atom> = filter
-                .any
-                .iter()
-                .map(|term| self.atom(term, same as u8, &[]))
-                .collect();
-            any.sort_unstable();
-            any.dedup();
-            let any = if any.len() == 1 {
-                any.remove(0)
-            } else {
-                Atom::Any(any)
-            };
-            if filter.without {
-                Atom::Not(Box::new(any))
-            } else {
-                any
-            }
-        };
-        let mut atoms: Vec<Atom> = filters
+        let (without, with): (Vec<&Filter>, Vec<&Filter>) = filters
             .iter()
             .filter(|f| !f.any.is_empty())
-            .map(atom)
+            .partition(|f| f.without);
+        let wanted = |filter: &&Filter| {
+            // The same item asked for twice is two of it, as in a search.
+            let same = match filter.any[..] {
+                [_] => with.iter().filter(|f| *f == filter).count(),
+                _ => 1,
+            };
+            let any = filter.any.iter();
+            any_of(any.map(|t| self.atom(t, same as u8, &[])).collect())
+        };
+        let mut atoms: Vec<Atom> = with.iter().map(wanted).collect();
+        // Without one and without another is without either: one thing, however it's asked.
+        let none: Vec<Atom> = without
+            .iter()
+            .flat_map(|f| &f.any)
+            .map(|t| self.atom(t, 1, &[]))
             .collect();
-        atoms.sort_unstable();
-        atoms.dedup();
-        // The same games are the same answer, however many filters say so.
-        let mut at = 0;
-        while at < atoms.len() {
-            let others = atoms.iter().enumerate().filter(|(other, _)| *other != at);
-            if others
-                .into_iter()
-                .any(|(_, other)| other.implies(&atoms[at]))
-            {
-                atoms.remove(at);
-            } else {
-                at += 1;
-            }
+        if !none.is_empty() {
+            atoms.push(Atom::Not(Box::new(any_of(none))));
         }
-        Ok(atoms)
+        // The same games are the same answer, however many filters say so.
+        Ok(without_needless(atoms, |atom, other| other.implies(atom)))
     }
 
     fn item_numbers(&self) -> impl Iterator<Item = ItemNo> + use<> {

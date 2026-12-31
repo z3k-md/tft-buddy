@@ -180,6 +180,11 @@ pub(super) fn pulled(value: f64, prior: f64, n: f64, by: f64) -> f64 {
     prior + (value - prior) * n / (n + by)
 }
 
+/// An estimate added up from many parts can end up better than first.
+fn placement(estimate: f64) -> f64 {
+    estimate.clamp(1.0, 8.0)
+}
+
 /// The boards in all of some sets, lowest first.
 fn common(mut sets: Vec<&Set>) -> Vec<BoardNo> {
     sets.sort_by_key(|s| s.len());
@@ -328,7 +333,7 @@ impl Boards {
             has_item: set.has_item,
         }
         .estimate(set.sum);
-        set.average = (n > 0.0).then_some(set.sum.comp / n + set.rest);
+        set.average = (n > 0.0).then(|| placement(set.sum.comp / n + set.rest));
         set
     }
 
@@ -475,7 +480,7 @@ impl Boards {
             champions: set.champions + usize::from(!item),
             has_item: set.has_item || item,
         };
-        on.comp / f64::from(on.n) + parts.estimate(on)
+        placement(on.comp / f64::from(on.n) + parts.estimate(on))
     }
 
     /// The average of some of a set's boards, measured against the whole set as it was counted, so
@@ -484,7 +489,7 @@ impl Boards {
         let n = f64::from(on.n);
         (on.n > 0).then(|| {
             let against = on.own / n - set.sum.own / set.len() as f64;
-            on.comp / n + set.rest + against * n / (n + PART)
+            placement(on.comp / n + set.rest + against * n / (n + PART))
         })
     }
 }

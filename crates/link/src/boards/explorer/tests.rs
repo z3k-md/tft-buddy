@@ -635,6 +635,59 @@ fn filters_go_together_and_each_takes_any_of_its_terms_or_none() {
 }
 
 #[test]
+fn the_same_boards_are_the_same_answer_however_they_are_asked_for() {
+    let mut b = Sample::default();
+    rock(&mut b, 40, &[1], &[("carry*3", FULL), ("tank", &["edge"])]);
+    rock(
+        &mut b,
+        80,
+        BOTTOM,
+        &[("carry", OTHER), ("bass*3", &["edge"])],
+    );
+    rock(&mut b, 90, BOTTOM, &[("carry*1", OTHER), ("drum", &[])]);
+    rock(&mut b, 50, BOTTOM, &[("tank", FULL), ("drum", &["blade"])]);
+    let b = b.boards();
+    let out = [unit("bass", 1), unit("drum", 1), item("whisper")];
+    let together = [only(&[unit("carry", 1)]), without(&out)];
+    let expected = table(&b, &together);
+    assert_eq!(expected.total.boards, 40);
+    // Added up from many parts it could be better than first.
+    assert!(expected.total.adjusted >= Some(1.0));
+    let [bass, drum, whisper] = out.map(|t| without(&[t]));
+    let more = without(&[unit("bass", 2), unit("drum", 1)]);
+    for apart in [
+        vec![bass.clone(), drum.clone(), whisper.clone()],
+        vec![whisper.clone(), more, bass.clone()],
+        vec![drum, without(&[unit("bass", 1), item("whisper")])],
+    ] {
+        let filters = [vec![only(&[unit("carry", 1)])], apart].concat();
+        assert_eq!(table(&b, &filters), expected);
+    }
+    // A term that another in the same filter takes in changes nothing.
+    let either = table(&b, &[only(&[unit("carry", 1), unit("carry", 2)])]);
+    assert_eq!(either, table(&b, &[only(&[unit("carry", 1)])]));
+}
+
+#[test]
+fn an_item_is_on_who_holds_it_on_the_most_boards() {
+    let mut b = Sample::default();
+    // Too many boards to guess from a few of them, and held twice is still one board.
+    for _ in 0..700 {
+        rock(&mut b, 10, ALL, &[("tank", &["edge"]), ("carry", &[])]);
+        rock(&mut b, 1, ALL, &[("tank", &[]), ("carry", &["edge"])]);
+    }
+    rock(
+        &mut b,
+        6400,
+        ALL,
+        &[("tank", &[]), ("carry", &["edge", "edge"])],
+    );
+    let all = table(&b.boards(), &[]);
+    let edge = find(&all.items, "edge", None).unwrap();
+    assert_eq!(edge.holder.as_deref(), Some("carry"));
+}
+
+#[test]
 fn a_table_says_how_everything_really_placed() {
     let mut b = Sample::default();
     rock(

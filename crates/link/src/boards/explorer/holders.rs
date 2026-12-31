@@ -2,16 +2,17 @@
 
 use std::collections::HashMap;
 
-use super::super::items::{SLOTS, distinct};
+use super::super::items::SLOTS;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::super::units::Units;
 use super::super::{Boards, UnitCopy};
 use super::sets::{Set, Sum};
 use super::{HeldItem, Holder, rounded};
 
-/// Boards read to see what somebody usually holds, and who usually holds something.
+/// Boards read to see what somebody usually holds.
 pub(super) const BUILDS_FROM: usize = 8000;
-const HOLDERS_FROM: usize = 6000;
+/// Item numbers are a byte.
+const ITEMS: usize = 256;
 /// Fewest boards somebody holds something on, and carries on, to be listed.
 const MIN_BOARDS: f64 = 8.0;
 const MIN_HOLDING: f64 = 0.03;
@@ -222,20 +223,26 @@ impl Boards {
         each.collect()
     }
 
-    /// The champion who holds each of the items most.
+    /// The champion who holds each of the items on the most boards.
     pub(super) fn usual_holders(&self, set: &Set, items: &[ItemNo]) -> Vec<Option<UnitNo>> {
-        let mut counts = vec![vec![0u32; self.columns.units.len()]; items.len()];
-        for b in thin(&set.boards, HOLDERS_FROM) {
+        let units = self.columns.units.len();
+        let mut counts = vec![0u32; ITEMS * units];
+        // Two copies with the same item are one board with it.
+        let mut last = vec![u32::MAX; ITEMS * units];
+        for &b in &set.boards {
             for copy in self.copies_of(b) {
-                for item in distinct(copy.items) {
-                    if let Some(at) = items.iter().position(|i| *i == item) {
-                        counts[at][usize::from(copy.unit.0)] += 1;
+                for &item in copy.items {
+                    let at = usize::from(item.0) * units + usize::from(copy.unit.0);
+                    if last[at] != b.0 {
+                        last[at] = b.0;
+                        counts[at] += 1;
                     }
                 }
             }
         }
-        let most = counts.iter().map(|counts| {
-            let most = (0..counts.len()).rev().max_by_key(|&u| counts[u])?;
+        let most = items.iter().map(|item| {
+            let counts = &counts[usize::from(item.0) * units..][..units];
+            let most = (0..units).rev().max_by_key(|&u| counts[u])?;
             (counts[most] > 0).then_some(UnitNo(most as u8))
         });
         most.collect()
