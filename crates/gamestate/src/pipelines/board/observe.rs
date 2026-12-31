@@ -289,13 +289,9 @@ fn held_over(cut: &Cut, units: &[BoardUnit]) -> Option<usize> {
 fn dummy_at(cut: &Cut, bar: Px) -> Option<f32> {
     let sight = Sight::shared();
     let like = |times: f32| {
-        let look = sight.look_wider(cut, bar, times);
-        let near: Vec<f32> = look.near.iter().map(|n| f32::from(*n) / 127.0).collect();
-        let nearest = sight
-            .champions(&near)
-            .max_by(|a, b| a.1.total_cmp(&b.1))
-            .filter(|(id, near)| is_dummy(id) && *near >= LIKE_A_DUMMY);
-        Some((nearest?.1, times))
+        let look = sight.look(cut, bar, times);
+        let (id, near) = sight.nearest_champion(&look)?;
+        (is_dummy(id) && near >= LIKE_A_DUMMY).then_some((near, times))
     };
     let looks = TALL_TIMES.into_iter().filter_map(like);
     looks

@@ -157,7 +157,7 @@ impl Bench {
             // Edges grow denser per pixel as the frame shrinks.
             edge_strength(&cut.image, x0, y0, x1, y1) * s >= BUSY
                 && panel::share((&cut.image).into(), x0, y0, x1, y1) < COVERED
-                && sight.shows_a_champion(&sight.look(cut, bar_over(x, cut)))
+                && sight.shows_a_champion(&sight.look(cut, bar_over(x, cut), 1.0))
         })
     }
 }

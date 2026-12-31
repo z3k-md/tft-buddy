@@ -492,9 +492,7 @@ impl Held {
     /// Whether a look at one that hasn't moved is one at something over it: nearest to someone else
     /// than its name, and unlike it or against a name well earned.
     fn is_odd(&self, look: &Look, alike: bool) -> bool {
-        let like = Sight::shared()
-            .champions(&near(look))
-            .max_by(|a, b| a.1.total_cmp(&b.1));
+        let like = Sight::shared().nearest_champion(look);
         let another = |name| like.is_some_and(|(id, _)| id != name);
         self.name().is_some_and(another) && (!alike || self.seen.looks >= WELL_EARNED)
     }
@@ -544,11 +542,6 @@ pub(super) fn hides(over: Px, under: Px) -> bool {
         && reference(over.y.abs_diff(under.y)) <= HIDES_PX.1
 }
 
-/// How near a look is to each direction sight knows.
-fn near(look: &Look) -> Vec<f32> {
-    look.near.iter().map(|&n| f32::from(n) / 127.0).collect()
-}
-
 fn bar_stayed(was: Px, is: Px) -> bool {
     let moved = was.x.abs_diff(is.x).max(was.y.abs_diff(is.y));
     moved as f32 <= BAR_STAYS * is.w as f32
@@ -561,9 +554,9 @@ fn could_be(unit: &BoardUnit, name: &str) -> bool {
     if let Some(named) = look.champion() {
         return named == name;
     }
-    let mut like: Vec<(&str, f32)> = Sight::shared().champions(&near(look)).collect();
-    like.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let best = like.first().map_or(0.0, |l| l.1);
-    like.iter()
-        .any(|&(id, n)| id == name && n >= best - ABOUT_AS_NEAR)
+    let sight = Sight::shared();
+    let best = sight.nearest_champion(look).map_or(0.0, |(_, near)| near);
+    sight
+        .champions(&look.cosines())
+        .any(|(id, near)| id == name && near >= best - ABOUT_AS_NEAR)
 }

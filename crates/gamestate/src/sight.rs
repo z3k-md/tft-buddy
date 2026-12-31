@@ -10,35 +10,37 @@
 //! direction, so that its pictures don't pass for a lookalike's, but gives no name. A wrong name is
 //! much worse than none.
 //!
-//! The network is `sight.bin`, about 1 MB. It runs on the CPU in plain Rust, about 0.6 ms a unit.
+//! The network is `sight.bin`, about 1 MB. It runs on the CPU in plain Rust, about 0.6 ms a unit
+//! ([`net`]).
 
 use std::sync::OnceLock;
 
-use image::{RgbImage, RgbaImage};
-use serde::Deserialize;
+use image::RgbImage;
 
 use crate::cut::Cut;
 use crate::layout::Px;
 
+mod glances;
+mod layers;
 mod net;
+mod picture;
 
-use net::{Dense, Depthwise, fused, windows};
+pub use glances::Glances;
+use net::{Net, run};
+pub use picture::portrait;
+use picture::{inside, picture};
 
 /// The picture's sides, in network pixels: each covers 2×2 pixels of a 1440-tall window.
 const SIDE: usize = 80;
 const CELL: f32 = 2.0;
 /// From the bar's top down to the picture's.
 const BELOW_BAR: f32 = 8.0;
-/// Cells a [`portrait`] has beyond the picture on each side: training moves the picture about.
+/// Cells a [`portrait`] has beyond the picture on each side, and above it: the bar itself shows.
 const EDGE: usize = 12;
-/// The same above it: the bar itself shows.
 const ABOVE: usize = 17;
 
 /// The sides of a [`portrait`].
 pub const PORTRAIT: u32 = (SIDE + 2 * EDGE) as u32;
-
-/// How far apart black and white are to the network.
-const CONTRAST: f32 = 4.0;
 
 /// How sure sight must be for a name, from one look and from [`ENOUGH`] or more: how near the
 /// champion's direction the picture points, as a cosine, and how much nearer than to the next one's,
@@ -53,22 +55,15 @@ const CLEAR: f32 = 0.1;
 /// on the bench in a fight to 0.44 and more.
 const SHOWS: f32 = 0.42;
 
-/// Before the unit id, in the network's file, of a champion too thinly known to name; alone, a
-/// direction for no champion there is.
-const THIN: &str = "?";
-
 /// What a unit looks like: a unit-length direction, in 127ths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sign(Vec<i8>);
 
 impl Sign {
     fn of(v: &[f32]) -> Sign {
-        let length = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
-        Sign(
-            v.iter()
-                .map(|x| (x / length * 127.0).round() as i8)
-                .collect(),
-        )
+        let length = length(v);
+        let numbers = v.iter().map(|x| (x / length * 127.0).round() as i8);
+        Sign(numbers.collect())
     }
 
     /// A sign along one axis of its own, for tests.
@@ -83,11 +78,6 @@ impl Sign {
         let mut sign = Sign::along(axis);
         sign.0[toward] = 64;
         sign
-    }
-
-    /// The direction's numbers, in 127ths.
-    pub fn numbers(&self) -> &[i8] {
-        &self.0
     }
 
     /// The cosine between two signs: 1 for the same picture.
@@ -121,7 +111,7 @@ pub struct Look {
     pub near: Vec<i8>,
     /// What it says by itself.
     pub says: Says,
-    /// Whether the unit is larger than any should be ([`Sight::look_wider`]).
+    /// Whether the unit is larger than any should be ([`Sight::look`]).
     pub giant: bool,
 }
 
@@ -132,49 +122,47 @@ impl Look {
             _ => None,
         }
     }
-}
 
-/// How the network's file begins, before its weights.
-#[derive(Deserialize)]
-struct Header {
-    /// Channels after each stage.
-    widths: [usize; 4],
-    /// The blocks after the first convolution. Without them, two for each later stage.
-    blocks: Option<Vec<Shape>>,
-    /// Numbers in a sign.
-    sign: usize,
-    /// The unit id each direction names, in order; "" for nothing there, one that begins with
-    /// [`THIN`] for a direction that gives no name.
-    names: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct Shape {
-    to: usize,
-    stride: usize,
-    /// How many pixels wide and high its depthwise window is: odd.
-    window: usize,
-    /// Whether what goes in is added to what comes out, before the last ReLU.
-    skip: bool,
-}
-
-/// A depthwise and a pointwise convolution, a ReLU after both.
-struct Block {
-    to: usize,
-    stride: usize,
-    skip: bool,
-    depth: Depthwise,
-    point: Dense,
+    /// How near it is to each direction, as cosines.
+    pub(crate) fn cosines(&self) -> Vec<f32> {
+        self.near.iter().map(|n| f32::from(*n) / 127.0).collect()
+    }
 }
 
 /// The network and the champions it knows.
 pub struct Sight {
-    first: Dense,
-    blocks: Vec<Block>,
-    last: Dense,
-    /// `[names][sign]`, each unit-length.
+    net: Net,
+    /// `[toward][sign]`, each unit-length.
     directions: Vec<f32>,
-    names: Vec<String>,
+    toward: Vec<Toward>,
+}
+
+/// What one of the network's directions is of.
+enum Toward {
+    /// This champion, by unit id.
+    Champion(String),
+    /// This one, too thinly known to name.
+    Thin(String),
+    /// A unit that's no champion there is.
+    Other,
+    Nothing,
+}
+
+impl Toward {
+    /// The champion it's of, whether or not that one can be named.
+    fn champion(&self) -> Option<&str> {
+        match self {
+            Toward::Champion(id) | Toward::Thin(id) => Some(id),
+            Toward::Other | Toward::Nothing => None,
+        }
+    }
+
+    fn name(&self) -> Option<&str> {
+        match self {
+            Toward::Champion(id) => Some(id),
+            _ => None,
+        }
+    }
 }
 
 /// The network the app ships.
@@ -182,8 +170,8 @@ const SHIPPED: &[u8] = include_bytes!("sight.bin");
 
 static SHARED: OnceLock<Sight> = OnceLock::new();
 
-/// Looks at every unit from here on with the network in `file`, for the benchmark: one that never
-/// saw the match it's scored on. Call it before anything is looked at. Says whether it was in time.
+/// Looks at every unit from here on with the network in `file`, for the benchmark. Call it before
+/// anything is looked at. Says whether it was in time.
 pub fn use_network(file: &[u8]) -> Result<bool, String> {
     Ok(SHARED.set(Sight::parse(file)?).is_ok())
 }
@@ -208,123 +196,61 @@ impl Sight {
     /// How near a look toward one champion, or no one, is to each direction, for tests.
     #[cfg(test)]
     pub(crate) fn toward(&self, champion: Option<(&str, f32)>) -> Vec<i8> {
-        let near = |n: &String| match champion {
-            Some((id, how)) if id == n => (how * 127.0) as i8,
+        let near = |toward: &Toward| match champion {
+            Some((id, how)) if toward.name() == Some(id) => (how * 127.0) as i8,
             _ => 0,
         };
-        self.names.iter().map(near).collect()
+        self.toward.iter().map(near).collect()
     }
 
     /// The champions it can name, by unit id.
     pub fn knows(&self) -> impl Iterator<Item = &str> {
-        self.names
-            .iter()
-            .map(String::as_str)
-            .filter(|n| gives_name(n))
+        self.toward.iter().filter_map(Toward::name)
     }
 
-    /// How near each champion it was taught is, by unit id, the thinly known ones too: `near` is a
-    /// look's or the mean of a few. In no order.
+    /// How near each champion that has a direction is, by unit id, the thinly known ones too: `near`
+    /// is a look's or the mean of a few. In no order.
     pub fn champions(&self, near: &[f32]) -> impl Iterator<Item = (&str, f32)> {
-        let all = self.names.iter().zip(near);
-        all.filter_map(|(name, near)| Some((champion(name)?, *near)))
+        let all = self.toward.iter().zip(near);
+        all.filter_map(|(toward, near)| Some((toward.champion()?, *near)))
     }
 
-    /// A header's length (u32), the header as JSON, then every weight as a half float; all
-    /// little-endian.
-    fn parse(file: &[u8]) -> Result<Sight, String> {
-        let (length, rest) = file.split_first_chunk::<4>().ok_or("no header")?;
-        let length = u32::from_le_bytes(*length) as usize;
-        let (header, weights) = rest.split_at_checked(length).ok_or("a short header")?;
-        let h: Header = serde_json::from_slice(header).map_err(|e| e.to_string())?;
-        let mut weights = weights
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| half(u16::from_le_bytes(*b)));
-        let mut take = |n: usize| -> Result<Vec<f32>, String> {
-            let v: Vec<f32> = weights.by_ref().take(n).collect();
-            (v.len() == n).then_some(v).ok_or("too few weights".into())
-        };
-        let [a, b, c, d] = h.widths;
-        let first = Dense::new(&take(27 * a)?, &take(a)?);
-        let plain = |to, stride| Shape {
-            to,
-            stride,
-            window: 3,
-            skip: false,
-        };
-        let shapes = h.blocks.unwrap_or_else(|| {
-            let stages = [b, c, d].map(|to| [plain(to, 2), plain(to, 1)]);
-            stages.into_iter().flatten().collect()
-        });
-        let mut blocks: Vec<Block> = Vec::new();
-        for shape in shapes {
-            let Shape {
-                to,
-                stride,
-                window,
-                skip,
-            } = shape;
-            let from = blocks.last().map_or(a, |b| b.to);
-            if window % 2 == 0 || window < 3 || stride == 0 || (skip && (from != to || stride != 1))
-            {
-                return Err("a block that can't be".into());
-            }
-            blocks.push(Block {
-                to,
-                stride,
-                skip,
-                depth: Depthwise::new(window, stride, take(window * window * from)?, take(from)?),
-                point: Dense::new(&take(from * to)?, &take(to)?),
-            });
-        }
-        if blocks.last().map(|b| b.to) != Some(d) {
-            return Err("blocks that don't end at the last width".into());
-        }
-        let sight = Sight {
-            first,
-            blocks,
-            last: Dense::new(&take(4 * d * h.sign)?, &take(h.sign)?),
-            directions: take(h.names.len() * h.sign)?,
-            names: h.names,
-        };
-        match weights.next() {
-            Some(_) => Err("too many weights".into()),
-            None => Ok(sight),
-        }
+    /// The champion a look is nearest to, however far, and how near that is.
+    pub fn nearest_champion(&self, look: &Look) -> Option<(&str, f32)> {
+        self.champions(&look.cosines())
+            .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// Looks at the unit whose health bar is at `bar`, in frame pixels.
-    pub fn look(&self, cut: &Cut, bar: Px) -> Look {
-        self.look_wider(cut, bar, 1.0)
-    }
-
-    /// The same through a picture this many times wider and taller, in which a unit that much larger than
-    /// it should be looks its usual size.
-    pub fn look_wider(&self, cut: &Cut, bar: Px, times: f32) -> Look {
+    /// Looks at the unit whose health bar is at `bar`, in frame pixels, through a picture `times` as
+    /// wide and tall as usual: a unit that much larger than it should be looks its usual size in it.
+    pub fn look(&self, cut: &Cut, bar: Px, times: f32) -> Look {
         Look {
             giant: times > 1.0,
-            ..self.judge(&run(self, &picture(cut, bar, times)))
+            ..self.judge(&picture(cut, bar, times))
         }
     }
 
     /// The same from the unit's saved [`portrait`].
     pub fn look_at(&self, portrait: &RgbImage) -> Look {
-        self.judge(&run(self, &inside(portrait)))
+        self.judge(&inside(portrait))
     }
 
-    fn judge(&self, v: &[f32]) -> Look {
-        let length = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
+    fn judge(&self, picture: &[f32]) -> Look {
+        self.look_along(&run(&self.net, picture))
+    }
+
+    /// What the direction a picture points says.
+    fn look_along(&self, v: &[f32]) -> Look {
+        let length = length(v);
         let near: Vec<f32> = self
             .directions
             .chunks_exact(v.len())
             .map(|d| v.iter().zip(d).map(|(a, b)| a * b).sum::<f32>() / length)
             .collect();
-        let nearest = nearest(&near).map(|(i, _, _)| &*self.names[i]);
+        let nearest = nearest(&near).map(|(i, _, _)| &self.toward[i]);
         let says = match self.settle(&near, 1.0) {
-            _ if nearest == Some("") => Says::Nothing,
             Some(name) => Says::Champion(name.to_owned()),
+            None if matches!(nearest, Some(Toward::Nothing)) => Says::Nothing,
             None => Says::Stranger,
         };
         Look {
@@ -339,18 +265,16 @@ impl Sight {
     /// were: the more, the less sure each must be. `None` for one it can't name.
     pub fn settle(&self, near: &[f32], looks: f32) -> Option<&str> {
         let (i, near, clear) = nearest(near)?;
-        let name = &*self.names[i];
+        let name = self.toward[i].name()?;
         let spent = ((looks - 1.0) / (ENOUGH - 1.0)).clamp(0.0, 1.0);
         let sure = SURE_AT_ONCE + (SURE - SURE_AT_ONCE) * spent;
-        let named = gives_name(name) && clear >= CLEAR && near + clear >= sure;
-        named.then_some(name)
+        (clear >= CLEAR && near + clear >= sure).then_some(name)
     }
 
     /// Whether a look shows a champion, whoever it is: far less than naming one takes.
     pub fn shows_a_champion(&self, look: &Look) -> bool {
-        let near: Vec<f32> = look.near.iter().map(|n| f32::from(*n) / 127.0).collect();
-        nearest(&near).is_some_and(|(i, near, clear)| {
-            champion(&self.names[i]).is_some() && near >= SHOWS && clear >= CLEAR
+        nearest(&look.cosines()).is_some_and(|(i, near, clear)| {
+            self.toward[i].champion().is_some() && near >= SHOWS && clear >= CLEAR
         })
     }
 
@@ -358,144 +282,6 @@ impl Sight {
     pub fn unsettled(&self, near: &[f32], looks: f32) -> bool {
         looks < ENOUGH && self.settle(near, looks).is_none() && self.settle(near, ENOUGH).is_some()
     }
-
-    /// The network over a picture: the direction it points.
-    #[inline(always)]
-    fn run<const FUSED: bool>(&self, picture: &[f32]) -> Vec<f32> {
-        let mut x = self.first.run::<FUSED>(&windows(picture, SIDE), None, true);
-        let mut side = SIDE.div_ceil(2);
-        for b in &self.blocks {
-            let y = b.depth.run::<FUSED>(&x, side);
-            side = side.div_ceil(b.stride);
-            x = b.point.run::<FUSED>(&y, b.skip.then_some(&x[..]), true);
-        }
-        // The mean over the whole picture, and over its upper, middle and lower three fifths...
-        let d = self.blocks.last().map_or(0, |b| b.to);
-        let rows = [0..side, 0..2, 1..4, 3..side];
-        let mut pooled = Vec::with_capacity(4 * d);
-        for r in rows {
-            let part = &x[r.start * side * d..r.end * side * d];
-            let mut mean = vec![0.0; d];
-            for cell in part.chunks_exact(d) {
-                add(&mut mean, cell);
-            }
-            let cells = (r.len() * side) as f32;
-            pooled.extend(mean.iter().map(|m| m / cells));
-        }
-        self.last.run::<FUSED>(&pooled, None, false)
-    }
-}
-
-/// The last look at each unit that named it by itself. One that still looks the same where it stood
-/// needs no other for a while: the network is most of what a board costs to read.
-#[derive(Default)]
-pub struct Glances(Vec<Glance>);
-
-struct Glance {
-    bar: Px,
-    coarse: Vec<f32>,
-    look: Look,
-    t_ms: u64,
-    /// Whether the board being read has its unit.
-    there: bool,
-}
-
-/// How long a look does for a unit that hasn't changed, ms.
-const LASTS_MS: u64 = 3_000;
-/// How far a picture may be from the one looked at, each a mean over [`COARSE`] cells a side, of
-/// 255. A second apart, six in ten pictures of a unit left standing are nearer, and of 126 put where
-/// another had stood none came nearer than 5.
-const SAME: f32 = 4.0;
-const COARSE: usize = 10;
-
-impl Glances {
-    /// Looks at the unit whose bar is at `bar` in a cut captured at `t_ms`, through a picture
-    /// `times` its usual size ([`Sight::look_wider`]).
-    pub fn look(&mut self, cut: &Cut, bar: Px, times: f32) -> Look {
-        let look = self.look_in(&picture(cut, bar, times), bar, cut.meta.t_ms);
-        Look {
-            giant: times > 1.0,
-            ..look
-        }
-    }
-
-    /// The same from the unit's saved [`portrait`].
-    pub fn look_at(&mut self, portrait: &RgbImage, bar: Px, t_ms: u64) -> Look {
-        self.look_in(&inside(portrait), bar, t_ms)
-    }
-
-    /// Forgets the units the board just read hadn't got. Call it after each.
-    pub fn end_board(&mut self) {
-        self.0.retain_mut(|g| std::mem::take(&mut g.there));
-    }
-
-    fn look_in(&mut self, picture: &[f32], bar: Px, t_ms: u64) -> Look {
-        let coarse = coarse(picture);
-        let last = self.0.iter_mut().find(|g| g.bar == bar);
-        if let Some(g) = last
-            && t_ms.saturating_sub(g.t_ms) < LASTS_MS
-            && apart(&g.coarse, &coarse) < SAME
-        {
-            g.there = true;
-            buddy_perf::count("sight.same", "");
-            return g.look.clone();
-        }
-        let look = {
-            let _span = buddy_perf::span("sight.look");
-            let sight = Sight::shared();
-            sight.judge(&run(sight, picture))
-        };
-        self.0.retain(|g| g.bar != bar);
-        if look.champion().is_some() {
-            self.0.push(Glance {
-                bar,
-                coarse,
-                look: look.clone(),
-                t_ms,
-                there: true,
-            });
-        }
-        look
-    }
-}
-
-/// The means of a picture's colours over [`COARSE`] cells a side.
-fn coarse(picture: &[f32]) -> Vec<f32> {
-    let across = SIDE / COARSE;
-    let mut sums = vec![0.0; across * across * 3];
-    for (i, colour) in picture.as_chunks::<3>().0.iter().enumerate() {
-        let at = i / SIDE / COARSE * across + i % SIDE / COARSE;
-        add(&mut sums[at * 3..at * 3 + 3], colour);
-    }
-    let cells = (COARSE * COARSE) as f32;
-    sums.iter().map(|sum| sum / cells).collect()
-}
-
-/// How far apart two coarse pictures are on average, of 255.
-fn apart(a: &[f32], b: &[f32]) -> f32 {
-    let sum: f32 = a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum();
-    sum / a.len() as f32 / CONTRAST * 255.0
-}
-
-#[inline(always)]
-fn run_as<const FUSED: bool>(sight: &Sight, picture: &[f32]) -> Vec<f32> {
-    sight.run::<FUSED>(picture)
-}
-
-fused! {
-    /// [`Sight::run`], as fast as the CPU allows.
-    fn run(sight: &Sight, picture: &[f32]) -> Vec<f32> = run_as
-}
-
-/// The champion a direction is of, whether or not it gives its name.
-fn champion(name: &str) -> Option<&str> {
-    let id = name.strip_prefix(THIN).unwrap_or(name);
-    (!id.is_empty()).then_some(id)
-}
-
-/// Whether a direction gives a name.
-fn gives_name(name: &str) -> bool {
-    !name.is_empty() && !name.starts_with(THIN)
 }
 
 /// The nearest direction, how near it is, and how much nearer than the next.
@@ -506,108 +292,14 @@ fn nearest(near: &[f32]) -> Option<(usize, f32, f32)> {
     Some((i, best, best - next))
 }
 
-fn add(sum: &mut [f32], x: &[f32]) {
-    for (s, x) in sum.iter_mut().zip(x) {
-        *s += x;
-    }
-}
-
-/// The picture the network takes of the unit under a bar: [`SIDE`] cells a side, red, green and
-/// blue, each the mean of the frame's pixels under it, from -2 to 2. Black where the cut ends. Its cells
-/// are `times` their usual size.
-fn picture(cut: &Cut, bar: Px, times: f32) -> Vec<f32> {
-    let cells = cells(cut, bar, times, 0, 0);
-    cells.into_iter().map(scaled).collect()
-}
-
-/// A cell's colour as the network takes it, from one between 0 and 1.
-fn scaled(v: f32) -> f32 {
-    (v - 0.5) * CONTRAST
-}
-
-/// The picture the network takes, out of a saved [`portrait`].
-fn inside(portrait: &RgbImage) -> Vec<f32> {
-    let side = SIDE as u32;
-    let inside = image::imageops::crop_imm(portrait, EDGE as u32, ABOVE as u32, side, side);
-    let bytes = inside.to_image().into_raw();
-    bytes
-        .iter()
-        .map(|v| scaled(f32::from(*v) / 255.0))
-        .collect()
-}
-
-/// The same picture with [`EDGE`] more cells on every side, to train on: more above, fewer below.
-pub fn portrait(cut: &Cut, bar: Px) -> RgbImage {
-    let cells = cells(cut, bar, 1.0, EDGE, ABOVE);
-    let bytes = cells.iter().map(|v| (v * 255.0).round() as u8).collect();
-    RgbImage::from_raw(PORTRAIT, PORTRAIT, bytes).expect("three bytes a cell")
-}
-
-/// [`SIDE`] cells and `edge` more on either side, `above` of those over it, from 0 to 1.
-fn cells(cut: &Cut, bar: Px, times: f32, edge: usize, above: usize) -> Vec<f32> {
-    let s = cut.screen().scale * times;
-    let img: &RgbaImage = &cut.image;
-    let side = SIDE + 2 * edge;
-    let margin = edge as f32 * CELL * s;
-    let x0 = bar.x as f32 + (bar.w / 2) as f32
-        - cut.meta.x as f32
-        - SIDE as f32 * CELL / 2.0 * s
-        - margin;
-    let y0 = bar.y as f32 - cut.meta.y as f32 + BELOW_BAR * s - above as f32 * CELL * s;
-    // Each cell's pixels along one side: from, to.
-    let spans = |start: f32| -> Vec<(i32, i32)> {
-        let at = |i: usize| (start + i as f32 * CELL * s).round() as i32;
-        (0..side)
-            .map(|i| (at(i), at(i + 1).max(at(i) + 1)))
-            .collect()
-    };
-    let (columns, rows) = (spans(x0), spans(y0));
-    let (w, h) = (img.width() as i32, img.height() as i32);
-    let raw = img.as_raw();
-    let mut out = Vec::with_capacity(side * side * 3);
-    for &(top, bottom) in &rows {
-        for &(left, right) in &columns {
-            let mut sum = [0u32; 3];
-            for y in top.max(0)..bottom.min(h) {
-                for x in left.max(0)..right.min(w) {
-                    let at = ((y * w + x) * 4) as usize;
-                    for (sum, &v) in sum.iter_mut().zip(&raw[at..at + 3]) {
-                        *sum += u32::from(v);
-                    }
-                }
-            }
-            let of = ((bottom - top) * (right - left)) as f32 * 255.0;
-            out.extend(sum.map(|v| v as f32 / of));
-        }
-    }
-    out
-}
-
-/// A half-precision float. The weights hold no infinities.
-fn half(bits: u16) -> f32 {
-    let sign = if bits & 0x8000 == 0 { 1.0 } else { -1.0 };
-    let (exponent, fraction) = (
-        i32::from(bits >> 10 & 0x1f),
-        f32::from(bits & 0x3ff) / 1024.0,
-    );
-    let size = match exponent {
-        0 => fraction * 2f32.powi(-14),
-        e => (1.0 + fraction) * 2f32.powi(e - 15),
-    };
-    sign * size
+/// How long a vector is, or as good as nothing, to divide by.
+fn length(v: &[f32]) -> f32 {
+    v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn half_floats_read_right() {
-        let read = [0x0000, 0x3c00, 0xc000, 0x3555, 0x0001].map(half);
-        assert_eq!(read[..3], [0.0, 1.0, -2.0]);
-        assert!((read[3] - 1.0 / 3.0).abs() < 1e-3);
-        assert_eq!(read[4], 2f32.powi(-24));
-    }
 
     #[test]
     fn the_shipped_network_names_champions_of_the_catalog() {
@@ -622,23 +314,10 @@ mod tests {
         }
     }
 
-    /// What the network says of a [`portrait`].
-    fn says(portrait: &RgbImage) -> Says {
-        let inner = |from: usize| from as u32..(from + SIDE) as u32;
-        let cells = inner(ABOVE).flat_map(|y| inner(EDGE).map(move |x| (x, y)));
-        let picture: Vec<f32> = cells
-            .flat_map(|(x, y)| portrait.get_pixel(x, y).0)
-            .map(|v| (f32::from(v) / 255.0 - 0.5) * 4.0)
-            .collect();
-        let sight = Sight::shared();
-        sight.judge(&run(sight, &picture)).says
-    }
-
-    /// `sight` (`buddy_cases`) holds pictures from matches the network wasn't trained on, each checked by
-    /// eye: `<unit id>.png` for one it names right, and `unnamed-<why>.png` for one that must get no
-    /// name. A newly trained network must still get them right.
+    /// `sight` (`buddy_cases`) holds pictures checked by eye: `<unit id>.png` for one that must get
+    /// its name, and `unnamed-<why>.png` for one that must get none.
     #[test]
-    fn it_knows_units_from_matches_it_never_saw() {
+    fn it_names_the_units_in_checked_pictures() {
         let Some(folder) = buddy_cases::dir("sight") else {
             return;
         };
@@ -646,7 +325,8 @@ mod tests {
         for file in std::fs::read_dir(folder).unwrap() {
             let path = file.unwrap().path();
             let who = path.file_stem().unwrap().to_str().unwrap().to_owned();
-            let says = says(&image::open(&path).unwrap().to_rgb8());
+            let picture = image::open(&path).unwrap().to_rgb8();
+            let says = Sight::shared().look_at(&picture).says;
             if who.starts_with("unnamed") {
                 assert!(!matches!(says, Says::Champion(_)), "{who}: {says:?}");
             } else {
@@ -657,32 +337,22 @@ mod tests {
         assert!(seen > 10);
     }
 
-    #[test]
-    fn a_file_cut_short_or_too_long_is_refused() {
-        let whole = SHIPPED;
-        assert!(Sight::parse(&whole[..whole.len() - 2]).is_err());
-        assert!(Sight::parse(&[whole, &[0, 0]].concat()).is_err());
-        assert!(Sight::parse(&whole[..3]).is_err());
-    }
-
     /// Two champions, a champion too thinly known to name, and nothing, each along an axis of its own.
     fn axes() -> Sight {
         let mut directions = vec![0.0; 16];
         for i in 0..4 {
             directions[i * 5] = 1.0;
         }
-        let names = ["DA_Jinx19", "DA_Lux19", "?DA_Smeech19", ""];
+        let toward = ["DA_Jinx19", "DA_Lux19", "?DA_Smeech19", ""];
         Sight {
-            first: Dense::new(&[], &[0.0]),
-            blocks: Vec::new(),
-            last: Dense::new(&[], &[0.0]),
+            net: Net::empty(),
             directions,
-            names: names.map(String::from).to_vec(),
+            toward: toward.map(|name| Toward::read(name.into())).into(),
         }
     }
 
     fn judge(v: &[f32]) -> Says {
-        axes().judge(v).says
+        axes().look_along(v).says
     }
 
     #[test]
@@ -707,39 +377,6 @@ mod tests {
             assert_eq!(sight.settle(&near, 60.0), None);
             assert!(!sight.unsettled(&near, 1.0));
         }
-    }
-
-    #[test]
-    fn a_unit_left_standing_keeps_its_last_look_for_a_while() {
-        let grey = |v: f32| vec![scaled(v); SIDE * SIDE * 3];
-        let (bar, elsewhere) = (
-            Px::default(),
-            Px {
-                x: 9,
-                ..Px::default()
-            },
-        );
-        let named = Look {
-            sign: Sign::along(0),
-            near: Vec::new(),
-            says: Says::Champion("DA_Jinx19".into()),
-            giant: false,
-        };
-        // Whether a look at `t_ms` is still the one from 1,000 ms.
-        let kept = |v: f32, bar: Px, t_ms: u64| {
-            let mut glances = Glances(vec![Glance {
-                bar: Px::default(),
-                coarse: coarse(&grey(0.5)),
-                look: named.clone(),
-                t_ms: 1_000,
-                there: false,
-            }]);
-            glances.look_in(&grey(v), bar, t_ms) == named
-        };
-        assert!(kept(0.51, bar, 1_300));
-        assert!(!kept(0.55, bar, 1_300), "it changed");
-        assert!(!kept(0.5, elsewhere, 1_300), "it moved");
-        assert!(!kept(0.5, bar, 1_000 + LASTS_MS), "it was long ago");
     }
 
     #[test]
