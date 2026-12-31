@@ -134,10 +134,6 @@ export interface CatalogTrait {
 /** What a trait is: an origin (a band or genre), a class (a fighting role), or a unit's own. */
 export type TraitKind = 'origin' | 'class' | 'unique';
 
-/** How the roster is grouped in the champion browser. Origin and Class need every shared trait
- * to have a kind; without, the browser offers Trait (every shared trait) instead. */
-export type RosterGroup = 'cost' | 'origin' | 'class' | 'trait' | 'name';
-
 export const ITEM_KINDS = [
   'component',
   'completed',
