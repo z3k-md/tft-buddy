@@ -48,7 +48,6 @@
 
 pub mod augments;
 pub mod bench;
-pub mod burst;
 pub mod collector;
 mod correlation;
 pub mod cut;

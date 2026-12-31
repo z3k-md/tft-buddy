@@ -14,7 +14,7 @@ use image::{RgbImage, RgbaImage};
 use serde::{Deserialize, Serialize};
 
 use crate::bench;
-use crate::burst;
+use crate::collector::burst;
 use crate::cut::{Cut, Region, Seen};
 use crate::gate::Scene;
 use crate::ingress::Ingress;
@@ -250,7 +250,7 @@ impl Replay {
         Ok(cuts)
     }
 
-    /// [`Self::files`] of a collected match, with those of its bursts ([`crate::burst`]) among them.
+    /// [`Self::files`] of a collected match, with those of its bursts ([`crate::collector::burst`]) among them.
     pub fn files_with_bursts(game: &Path) -> Result<Vec<(u64, PathBuf)>, String> {
         let mut files = Self::files(game)?;
         let of_board = |(_, p): &&(u64, PathBuf)| p.parent().is_some_and(|d| d.ends_with("board"));

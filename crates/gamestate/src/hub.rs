@@ -1299,7 +1299,7 @@ mod tests {
         // It's picked up.
         submit_and_wait(&hub, 60, 2_000);
         wait_for("the burst", || {
-            collector.bursts_taken() == [(2_000, crate::burst::Why::Held)]
+            collector.bursts_taken() == [(2_000, crate::collector::burst::Why::Held)]
         });
         drop(hub);
         let _ = std::fs::remove_dir_all(root);

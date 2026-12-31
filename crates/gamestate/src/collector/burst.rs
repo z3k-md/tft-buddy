@@ -305,12 +305,12 @@ fn write(root: &Path, jobs: &Receiver<Job>) {
 }
 
 /// Deletes the bursts of all but the newest [`MATCHES_KEPT`] matches that have any. A match that is
-/// to be kept ([`crate::collector::is_spared`]) keeps its own, and isn't counted.
+/// to be kept ([`super::folders::is_spared`]) keeps its own, and isn't counted.
 fn prune(root: &Path) {
     let games = fs::read_dir(root).into_iter().flatten().flatten();
     let mut games: Vec<(u64, PathBuf)> = games
         .map(|e| e.path())
-        .filter(|game| !crate::collector::is_spared(game))
+        .filter(|game| !super::folders::is_spared(game))
         .filter_map(|game| Some((bursts_of(&game).map(|(t, ..)| t).max()?, game)))
         .collect();
     games.sort();
