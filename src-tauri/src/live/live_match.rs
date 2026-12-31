@@ -1,25 +1,50 @@
-//! The live match, from whichever source knows it to the features that use it.
+//! The live match, from the source that knows it to the features that use it.
 //!
-//! This is the only place that says which source that is. The features (the plan strip, Snapshot and
-//! the star log, through the planner) take a `buddy_match` state and know nothing of where it came from. The
-//! shop marks don't come this way: the shop service reads the shop on every frame, for marks
-//! that are never late, and hands the planner its own `ShopFrame` (`crate::live::service`).
+//! This is the only place that says which source that is: today the screen reader
+//! ([`ScreenSource`]). The features (the plan strip, Snapshot and the star log, through the planner)
+//! take a `buddy_match` state and know nothing of where it came from. The shop marks don't come this
+//! way: the shop worker reads the shop on every frame, for marks that are never late
+//! (`crate::live::shop_worker`).
+//!
+//! A match is on while a round or the player list was seen in a cut the lanes took in the last
+//! [`FRESH_MS`], and for [`MATCH_HOLD`] after. TFT keeps its window between matches, so the lobby
+//! has none; a capture that stops sending frames ends it after [`STALL`], and a window that closes
+//! or is minimized at once.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use buddy_match::MatchSource;
+use buddy_match::{MatchSource, Sight};
 use tauri::{AppHandle, Manager};
 
-use crate::live::gamestate::{ScreenReader, ScreenSource};
+use crate::live::gamestate::{DEV, ScreenReader};
 use crate::planner::Planner;
-use crate::status::Shared;
+use crate::status::{Shared, now_ms};
 use crate::threads;
+use crate::windows::stats_window::StatsWindow;
+
+/// How often what's known goes out while none of it is new: how long ago it was seen is.
+const UPDATE_EVERY: Duration = Duration::from_millis(200);
+/// How often that is said while there's no game to read.
+const POLL: Duration = Duration::from_secs(1);
+/// How long a match stays on after the last frame that showed it, so a missed read doesn't
+/// flicker what's shown for it.
+const MATCH_HOLD: Duration = Duration::from_secs(5);
+/// How recently a round or a player must have been seen to show a match: the state holds what it
+/// last knew, through covered cuts and a stuck lane alike, and that's no evidence.
+const FRESH_MS: u64 = 2_000;
+/// How long without a frame before the capture counts as stalled and the match as gone.
+const STALL: Duration = Duration::from_secs(3);
 
 /// Follows the live match, as `reader` sees it, for the life of the app.
 pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
     let planner = app.state::<Arc<Planner>>().inner().clone();
     let shared = app.state::<Arc<Shared>>().inner().clone();
-    let source = ScreenSource::new(app.clone(), shared.clone(), reader);
+    let source = ScreenSource {
+        reader,
+        stats: DEV.then(|| StatsWindow::new(app.clone())),
+        shared: shared.clone(),
+    };
     threads::spawn("buddy-gamestate", "the game-state reader", move || {
         feed(source, &planner, &shared);
     });
@@ -33,4 +58,138 @@ fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
         let show_strip = settings.shop_marks && settings.plan_strip;
         planner.sight(sight, show_strip);
     });
+}
+
+/// The match a [`ScreenReader`] sees.
+struct ScreenSource {
+    reader: Arc<ScreenReader>,
+    stats: Option<StatsWindow>,
+    shared: Arc<Shared>,
+}
+
+impl MatchSource for ScreenSource {
+    fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
+        let mut run = 0;
+        let mut presence = Presence::default();
+        let mut told = crate::dev::perf::News::default();
+        let mut news = 0;
+        let mut stats_due = Instant::now();
+        loop {
+            let watched = self.reader.watched();
+            if watched.run != run {
+                run = watched.run;
+                presence = Presence::default();
+            }
+            let Some(game) = watched.game else {
+                if let Some(stats) = &self.stats {
+                    stats.hide();
+                }
+                update(Sight::Nothing);
+                std::thread::sleep(POLL);
+                continue;
+            };
+            presence.last_frame = watched.last_frame;
+            {
+                let _span = buddy_perf::span("reader.publish");
+                let state = self.reader.hub.state();
+                crate::dev::perf::saw(&state);
+                let (now, now_ms) = (Instant::now(), now_ms());
+                let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
+                let loading = presence.live(now) && state.loading_shown(now_ms, FRESH_MS);
+                // A still lobby sends no frames: what was last seen stands.
+                if presence.live(now) {
+                    self.shared.saw_game(game.pid, in_match || loading);
+                }
+                if in_match {
+                    self.reader.hub.log_ages();
+                    update(Sight::Match(&state.match_state()));
+                    told.told(&state);
+                } else if loading {
+                    update(Sight::Loading);
+                } else {
+                    update(Sight::Nothing);
+                }
+                if let Some(stats) = &mut self.stats
+                    && now >= stats_due
+                {
+                    stats_due = now + UPDATE_EVERY;
+                    stats.update(&state, in_match.then_some(&game));
+                }
+            }
+            news = self.reader.hub.wait(news, UPDATE_EVERY);
+        }
+    }
+}
+
+/// Whether a match is on, from the frames that come and what they show.
+#[derive(Default)]
+struct Presence {
+    last_frame: Option<Instant>,
+    /// When a frame last showed a match.
+    seen_match: Option<Instant>,
+}
+
+impl Presence {
+    /// Whether frames are coming.
+    fn live(&self, now: Instant) -> bool {
+        self.last_frame
+            .is_some_and(|t| now.duration_since(t) < STALL)
+    }
+
+    /// Whether a match is on; `shown` says whether the reader sees one now. Without frames what it
+    /// sees is old, and counts for nothing.
+    fn in_match(&mut self, shown: bool, now: Instant) -> bool {
+        if !self.live(now) {
+            return false;
+        }
+        if shown {
+            self.seen_match = Some(now);
+        }
+        self.seen_match
+            .is_some_and(|t| now.duration_since(t) < MATCH_HOLD)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame every 100 ms up to `last_frame`, and whether a match is on at `at`, when it was
+    /// last shown at `shown`.
+    fn on(shown: Option<u64>, last_frame: u64, at: u64) -> bool {
+        let start = Instant::now();
+        let mut presence = Presence::default();
+        let mut on = false;
+        for ms in (0..=at).step_by(100) {
+            let now = start + Duration::from_millis(ms);
+            if ms <= last_frame {
+                presence.last_frame = Some(now);
+            }
+            on = presence.in_match(shown.is_some_and(|until| ms <= until), now);
+        }
+        on
+    }
+
+    #[test]
+    fn the_lobby_has_no_match() {
+        assert!(!on(None, 10_000, 10_000));
+        assert!(
+            !Presence::default().in_match(true, Instant::now()),
+            "no frame yet"
+        );
+    }
+
+    #[test]
+    fn a_missed_read_doesnt_end_the_match_until_the_hold_is_over() {
+        assert!(on(Some(1_000), 10_000, 1_000));
+        assert!(on(Some(1_000), 10_000, 5_900));
+        assert!(!on(Some(1_000), 10_000, 6_000));
+    }
+
+    /// However recently a match was shown, and whatever the reader still holds.
+    #[test]
+    fn a_stalled_capture_ends_the_match_at_once() {
+        assert!(on(Some(9_000), 1_000, 3_900));
+        assert!(!on(Some(9_000), 1_000, 4_000));
+    }
 }
