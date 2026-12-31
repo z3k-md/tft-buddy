@@ -2,7 +2,7 @@
   // The search box over Explorer: what's typed becomes a filter.
   import { computed, ref } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import { MAX_FILTERS, type Explorer } from './explorer';
+  import type { Explorer } from './explorer';
   import SearchBox from '../parts/SearchBox.vue';
   import TermIcon from '../parts/TermIcon.vue';
   import type { Term } from '../contract/statsTypes';
@@ -20,10 +20,10 @@
   }>();
   const { text, hits, full, lit, take } = props.explorer;
 
-  /** With a champion's star, unless it's the one a filter starts at. */
+  /** With a champion's star, unless it's the one a filter starts at, or any. */
   function nameOf(term: Term) {
     const name = termName(props.index, term);
-    if (term.kind !== 'unit' || term.star === 2) return name;
+    if (term.kind !== 'unit' || term.star === 2 || !term.exact) return name;
     return `${name} ${term.star}★`;
   }
   const box = ref<InstanceType<typeof SearchBox> | null>(null);
@@ -54,7 +54,7 @@
         <kbd v-if="i === lit">↵</kbd>
       </button>
       <p v-if="!hits.length" class="muted">
-        {{ full ? `${MAX_FILTERS} filters at most` : 'Nothing matches' }}
+        {{ full ?? 'Nothing matches' }}
       </p>
     </div>
   </div>

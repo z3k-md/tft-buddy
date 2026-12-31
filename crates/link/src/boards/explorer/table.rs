@@ -21,9 +21,11 @@ use super::score::{Score, Sum};
 use super::sets::{More, Set};
 use super::{MIN_BOARDS, Term, rounded};
 
-/// The most filters at once, and the most terms in one: all that a search's components can make.
+/// The most filters at once, the most choices in one: all that a search's components can make, and
+/// the most terms in a choice.
 const MAX_FILTERS: usize = 16;
 const MAX_ANY: usize = 16;
+const MAX_ALL: usize = 16;
 
 /// Boards that any of these is true of.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,9 +33,15 @@ pub struct Filter {
     pub any: Vec<Choice>,
 }
 
-/// Boards with a term, or without it.
+/// Boards that all of these are true of: a champion, say, and what they hold or don't.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Choice {
+    pub all: Vec<Part>,
+}
+
+/// Boards with a term, or without it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Part {
     #[serde(flatten)]
     pub term: Term,
     #[serde(default)]
@@ -41,7 +49,9 @@ pub struct Choice {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("Explorer takes at most {MAX_FILTERS} filters, of {MAX_ANY} each.")]
+#[error(
+    "Explorer takes at most {MAX_FILTERS} filters, of {MAX_ANY} choices and {MAX_ALL} terms each."
+)]
 pub struct TooManyFilters;
 
 /// The boards every filter leaves, and what is on them. The rows are in no order, and one on fewer
@@ -213,23 +223,26 @@ impl Boards {
     }
 
     fn filter_atoms(&self, filters: &[Filter]) -> Result<Vec<Atom>, TooManyFilters> {
-        if filters.len() > MAX_FILTERS || filters.iter().any(|f| f.any.len() > MAX_ANY) {
+        let is_long =
+            |f: &Filter| f.any.len() > MAX_ANY || f.any.iter().any(|c| c.all.len() > MAX_ALL);
+        if filters.len() > MAX_FILTERS || filters.iter().any(is_long) {
             return Err(TooManyFilters);
         }
         let mut atoms = Vec::new();
         // Without one and without another is without either: one thing, however it's asked.
         let mut none = Vec::new();
+        // What every board has to have, whichever filter says so.
+        let mut sole = Vec::new();
         for filter in filters {
             match &filter.any[..] {
                 [] => {}
-                [only] if only.without => none.push(self.atom(&only.term, 1, &[])),
-                [only] => {
-                    // The same item asked for twice is two of it, as in a search.
-                    let same = filters.iter().filter(|f| *f == filter).count();
-                    atoms.push(self.atom(&only.term, same as u8, &[]));
-                }
+                [only] => sole.extend(&only.all),
                 any => atoms.push(any_of(any.iter().map(|c| self.choice(c)).collect())),
             }
+        }
+        for part in &sole {
+            let list = if part.without { &mut none } else { &mut atoms };
+            list.push(self.part(part, &sole));
         }
         if !none.is_empty() {
             atoms.push(Atom::Not(Box::new(any_of(none))));
@@ -238,12 +251,29 @@ impl Boards {
         Ok(without_needless(atoms, |atom, other| other.implies(atom)))
     }
 
+    /// A part's term, `among` those asked for with it: the same item twice is two of it, as in a
+    /// search.
+    fn part(&self, part: &Part, among: &[&Part]) -> Atom {
+        let same = among.iter().filter(|p| **p == part).count();
+        let same = if part.without { 1 } else { same as u8 };
+        self.atom(&part.term, same, &[])
+    }
+
     fn choice(&self, choice: &Choice) -> Atom {
-        let atom = self.atom(&choice.term, 1, &[]);
-        if choice.without {
-            Atom::Not(Box::new(atom))
+        let among: Vec<&Part> = choice.all.iter().collect();
+        let atoms = among.iter().map(|part| {
+            let atom = self.part(part, &among);
+            if part.without {
+                Atom::Not(Box::new(atom))
+            } else {
+                atom
+            }
+        });
+        let mut all = without_needless(atoms.collect(), |atom, other| other.implies(atom));
+        if all.len() == 1 {
+            all.remove(0)
         } else {
-            atom
+            Atom::All(all)
         }
     }
 
@@ -257,7 +287,7 @@ impl Boards {
             match atom {
                 Atom::Unit(u) => vec![u.unit],
                 Atom::Held(unit, ..) => vec![*unit],
-                Atom::Any(any) => any.iter().flat_map(units).collect(),
+                Atom::Any(some) | Atom::All(some) => some.iter().flat_map(units).collect(),
                 _ => vec![],
             }
         }

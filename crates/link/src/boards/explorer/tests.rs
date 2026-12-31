@@ -587,13 +587,19 @@ fn only(any: &[Term]) -> Filter {
 }
 
 fn with(term: Term) -> Choice {
-    let without = false;
-    Choice { term, without }
+    all(vec![(term, false)])
 }
 
 fn not(term: Term) -> Choice {
-    let without = true;
-    Choice { term, without }
+    all(vec![(term, true)])
+}
+
+/// All of these, each a term and whether it's left out.
+fn all(parts: Vec<(Term, bool)>) -> Choice {
+    let part = |(term, without)| Part { term, without };
+    Choice {
+        all: parts.into_iter().map(part).collect(),
+    }
 }
 
 fn without(term: Term) -> Filter {
@@ -632,7 +638,25 @@ fn filters_go_together_and_each_takes_any_of_its_choices() {
     let [carry, tank] = [unit("carry", 1), unit("tank", 1)];
     assert_eq!(of(vec![with(item("blade")), not(carry.clone())]), 100);
     assert_eq!(of(vec![not(carry.clone()), not(tank)]), 140);
-    assert_eq!(of(vec![with(carry.clone()), not(carry)]), 150);
+    assert_eq!(of(vec![with(carry.clone()), not(carry.clone())]), 150);
+    // A choice can be a champion with one item and not another.
+    let [edge, blade] = ["edge", "blade"].map(|id| held(id, "carry"));
+    let bare = || all(vec![(carry.clone(), false), (blade.clone(), true)]);
+    assert_eq!(of(vec![bare()]), 50);
+    assert_eq!(of(vec![bare(), with(unit("bass", 1))]), 70);
+    let edged = all(vec![
+        (carry.clone(), false),
+        (edge, false),
+        (blade.clone(), true),
+    ]);
+    assert_eq!(of(vec![edged.clone(), with(unit("legend", 1))]), 50);
+    // It is within the same without the item, so that's all of the two.
+    assert_eq!(of(vec![edged, bare()]), 50);
+    let twice = || (held("edge", "tank"), false);
+    assert_eq!(
+        of(vec![all(vec![twice(), twice()]), not(unit("tank", 1))]),
+        140
+    );
     // Twice is two of it, and what no board has leaves none, or all of them.
     assert_eq!(count(&[only(&[item("edge")]), only(&[item("edge")])]), 80);
     // But not of what is left out, or of one that takes something else too.
@@ -808,7 +832,7 @@ fn a_table_and_a_search_agree() {
     );
 }
 
-/// What a row says is what its **With** answers: planner/explorer/explorer.ts `withFilter`.
+/// What a row says is what its **With** answers: planner/explorer/cards.ts `withTerm`.
 #[test]
 fn a_row_says_what_a_filter_for_it_would() {
     let mut b = Sample::default();
@@ -832,6 +856,15 @@ fn a_row_says_what_a_filter_for_it_would() {
         vec![Filter {
             any: vec![with(unit("carry", 2)), not(item("edge"))],
         }],
+        vec![Filter {
+            any: vec![
+                all(vec![
+                    (unit("carry", 2), false),
+                    (held("edge", "carry"), true),
+                ]),
+                with(unit("tank", 3)),
+            ],
+        }],
     ];
     let mut rows = 0;
     for filters in asked {
@@ -840,7 +873,8 @@ fn a_row_says_what_a_filter_for_it_would() {
             let mut with = filters.clone();
             let same = |f: &Filter| match (&f.any[..], &term) {
                 ([one], Term::Unit { id: other, .. }) => {
-                    !one.without && matches!(&one.term, Term::Unit { id, .. } if id == other)
+                    let is = |p: &Part| matches!(&p.term, Term::Unit { id, .. } if id == other);
+                    one.all.iter().any(|p| !p.without && is(p))
                 }
                 _ => false,
             };

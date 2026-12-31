@@ -32,7 +32,7 @@ use super::Boards;
 use super::numbers::ItemNo;
 pub(super) use index::Index;
 pub use levels::{LevelCell, LevelGrid, Levels, StarRow};
-pub use table::{Choice, Filter, Finishes, HeldRows, Table, TableRow, TooManyFilters};
+pub use table::{Choice, Filter, Finishes, HeldRows, Part, Table, TableRow, TooManyFilters};
 
 /// The most terms at once.
 const MAX_TERMS: usize = 6;

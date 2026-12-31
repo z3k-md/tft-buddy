@@ -40,9 +40,11 @@ One box searches for everything, and the tabs under it show what's known of it: 
 **Explorer**, beside the search box, puts a table of everything on the ranked boards in place of the board, to narrow down and sort. What's searched for comes along as its filters, components as what they make, and **Board** or `Esc` goes back.
 
 - What's typed becomes a filter. A game counts when every filter holds. `Enter`, `Tab` or a click adds the lit match, and `Backspace` in an empty box takes the last one off. There can be 16.
-- The filters are a chain, each joined to the next by **and**. A click on it makes it **or**, and puts the two in one frame: Kayle, and Smeech or Rakan. Drag a card to another place to join it to something else.
-- **Without** turns a filter round: only the games that don't have it.
-- A champion is at 2★ and no other star, unless one is typed or clicked. **Without** one is at any star; click a star to leave out only that one, and again for any. An item is on the last champion there, whose face it shows; click the face for someone else, or anyone. A trait is at exactly its breakpoint: 3 isn't 5.
+- The filters are a chain, each joined to the next by **AND**. A click on it makes it **OR**, and puts the two in one bracket: Kayle, and Smeech or Rakan. Drag a card to another place to join it to something else.
+- **NOT** on a card, or a click on its picture, turns it round: only the games without it. The chain then has a **NOT** before the card, and a click on that turns it back.
+- A champion is at 2★ and no other star, unless one is typed or clicked. **NOT** a champion is at any star.
+- `+` on a champion's card adds an item they hold, up to three. A click on the item makes it one they don't hold, and `×` clears it, so that it can go either way. Typed after a champion, an item goes on their card.
+- An item typed alone is on anyone. A trait is at exactly its breakpoint: 3 isn't 5.
 - **Final level** counts only the games that ended there, as in the search.
 - **Your board** has the planner's champions. Click one to filter by it, or **Filter by all**. Nothing of the board counts until then.
 - **Champions**, **Items**, **Traits** and **Comps** list everything there is, 7-costs too. Champions are at 2★, and **By star** lists them at each. **Other**, under Comps, is the boards of no known comp. Items are the ones on a champion filtered by, or on anyone.

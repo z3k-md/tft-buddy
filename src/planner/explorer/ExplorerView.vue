@@ -9,9 +9,9 @@
     EXPLORER_TABS,
     FEWEST,
     HOLDER_FACES,
+    ITEM_LABELS,
     type Explorer,
     type ExplorerTab,
-    type ListedKind,
   } from './explorer';
   import ExplorerRail from './ExplorerRail.vue';
   import ExplorerTable from './ExplorerTable.vue';
@@ -42,13 +42,6 @@
     items: 'Items',
     traits: 'Traits',
     comps: 'Comps',
-  };
-  const KINDS: Record<ListedKind, string> = {
-    all: 'All',
-    completed: 'Craftable',
-    emblem: 'Emblems',
-    artifact: 'Artifacts',
-    radiant: 'Radiants',
   };
   const pack = computed(() => props.overview?.pack ?? null);
   const total = computed(() => table.value?.total ?? null);
@@ -169,10 +162,10 @@
               <button class="pill" :aria-pressed="on === null" @click="on = null">Anyone</button>
             </span>
             <Pop title="Which items">
-              <template #label>{{ kind === 'all' ? 'All items' : KINDS[kind] }}</template>
+              <template #label>{{ kind === 'all' ? 'All items' : ITEM_LABELS[kind] }}</template>
               <template #default="{ close }">
                 <button
-                  v-for="(label, k) in KINDS"
+                  v-for="(label, k) in ITEM_LABELS"
                   :key="k"
                   class="choice"
                   :aria-pressed="kind === k"

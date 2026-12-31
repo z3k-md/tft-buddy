@@ -17,6 +17,8 @@ pub(super) enum Atom {
     Made(Vec<ItemNo>),
     /// Any of these.
     Any(Vec<Self>),
+    /// Every one of these, as a choice among others.
+    All(Vec<Self>),
     /// Without it.
     Not(Box<Self>),
     /// Nothing the ranked boards have.
@@ -62,6 +64,11 @@ impl Atom {
     pub fn implies(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Any(any), _) => any.iter().all(|a| a.implies(other)),
+            (_, Self::All(all)) => all.iter().all(|b| self.implies(b)),
+            (Self::All(all), Self::Any(any)) => {
+                all.iter().any(|a| a.implies(other)) || any.iter().any(|b| self.implies(b))
+            }
+            (Self::All(all), _) => all.iter().any(|a| a.implies(other)),
             (_, Self::Any(any)) => any.iter().any(|b| self.implies(b)),
             (Self::Not(a), Self::Not(b)) => b.implies(a),
             (Self::Unit(a), Self::Unit(b)) => {
@@ -150,6 +157,7 @@ impl Boards {
             }
             Atom::Made(ref items) => self.items_of(b).iter().any(|i| items.contains(i)),
             Atom::Any(ref any) => any.iter().any(|atom| self.has(b, atom)),
+            Atom::All(ref all) => all.iter().all(|atom| self.has(b, atom)),
             Atom::Not(ref atom) => !self.has(b, atom),
             Atom::Step(_) | Atom::Unknown => false,
         }
@@ -160,7 +168,7 @@ impl Boards {
         match atom {
             Atom::Item(item, _) | Atom::Held(_, item, _) => self.about(*item).completed,
             Atom::Made(_) => true,
-            Atom::Any(any) => any.iter().all(|a| self.is_item(a)),
+            Atom::Any(some) | Atom::All(some) => some.iter().all(|a| self.is_item(a)),
             Atom::Not(atom) => self.is_item(atom),
             _ => false,
         }

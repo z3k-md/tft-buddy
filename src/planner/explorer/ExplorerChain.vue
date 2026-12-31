@@ -1,19 +1,23 @@
 <script setup lang="ts">
   // Explorer's filters as a chain: a line from each to the next with an "and" on it, which a click
-  // turns into an "or". Those an "or" joins are in one frame. A card can be dragged to another place,
-  // so that any two can be joined.
+  // turns into an "or". Those an "or" joins are in one bracket. A card can be dragged to another
+  // place, so that any two can be joined.
   import { computed, ref, shallowRef, watch } from 'vue';
   import { clientRect, cssZoom } from '../../ui/zoom';
   import type { CatalogIndex } from '../catalog';
+  import { brackets } from './cards';
   import type { Explorer } from './explorer';
   import ExplorerFilter from './ExplorerFilter.vue';
+  import ExplorerWire from './ExplorerWire.vue';
 
   const props = defineProps<{
     index: CatalogIndex;
     explorer: Explorer;
     styleAt: (traitId: string, count: number) => number | null;
   }>();
-  const { cards, join, carry } = props.explorer;
+  const emit = defineEmits<{ pick: [at: number, opener: HTMLElement] }>();
+  const { cards, join, flip, carry } = props.explorer;
+  const groups = computed(() => brackets(cards.value));
 
   const list = ref<HTMLElement | null>(null);
   const elements = () => [...(list.value?.querySelectorAll<HTMLElement>('.filter') ?? [])];
@@ -39,6 +43,8 @@
     moved: boolean;
   }
   const drag = shallowRef<Drag | null>(null);
+  /** The press that's ending was a drag, not a click on what it started on. */
+  let dragged = false;
   /** The card it would come before; their number for after them all. */
   const before = computed(() => {
     const d = drag.value;
@@ -47,17 +53,22 @@
   });
 
   function press(e: PointerEvent, from: number) {
-    if (e.button !== 0 || (e.target as Element).closest('button')) return;
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    const zoom = cssZoom(el);
+    if (e.button !== 0) return;
+    const zoom = cssZoom(e.currentTarget as HTMLElement);
     drag.value = { from, to: from, startY: e.clientY, by: 0, zoom, moved: false };
   }
   function move(e: PointerEvent) {
     const d = drag.value;
     if (!d) return;
+    // Let go of outside the card, before it was a drag.
+    if (!e.buttons) return void (drag.value = null);
     const off = e.clientY - d.startY;
-    if (!d.moved && Math.abs(off) < THRESHOLD) return;
+    if (!d.moved) {
+      if (Math.abs(off) < THRESHOLD) return;
+      // Not sooner, or the card would be clicked and not the button on it.
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      dragged = true;
+    }
     const others = elements().filter((_, at) => at !== d.from);
     const to = others.filter((el) => {
       const r = clientRect(el);
@@ -68,96 +79,84 @@
   function release() {
     const d = drag.value;
     drag.value = null;
+    setTimeout(() => (dragged = false));
     if (d?.moved && d.to !== d.from) carry(d.from, d.to);
+  }
+  function cancel() {
+    drag.value = null;
+    dragged = false;
   }
 </script>
 
 <template>
-  <div ref="list" class="chain">
-    <template v-for="(card, at) in cards" :key="at">
-      <div v-if="at" class="link" :class="{ or: card.or }">
-        <button
-          :aria-label="`${card.or ? 'Or' : 'And'}, before filter ${at + 1}`"
-          :title="card.or ? 'Either one · Click for both' : 'Both · Click for either one'"
-          @click="join(at)"
-        >
-          {{ card.or ? 'or' : 'and' }}
-        </button>
-      </div>
-      <ExplorerFilter
-        :index="index"
-        :explorer="explorer"
-        :card="card"
-        :at="at"
-        :style-at="styleAt"
-        :class="{
-          up: card.or,
-          down: cards[at + 1]?.or,
-          carried: drag?.moved && drag.from === at,
-          before: before === at,
-          after: before === cards.length && at === cards.length - 1,
-        }"
-        :style="
-          drag?.moved && drag.from === at ? { transform: `translateY(${drag.by}px)` } : undefined
-        "
-        @pointerdown="press($event, at)"
-        @pointermove="move"
-        @pointerup="release"
-        @pointercancel="drag = null"
+  <div ref="list" class="chain" @click.capture="dragged && $event.stopPropagation()">
+    <template v-for="group in groups" :key="group[0]">
+      <ExplorerWire
+        :gate="group[0] ? 'and' : null"
+        :not="group.length === 1 && cards[group[0]].without"
+        @join="join(group[0])"
+        @flip="flip(group[0])"
       />
+      <div :class="{ bracket: group.length > 1 }">
+        <template v-for="(at, nth) in group" :key="at">
+          <ExplorerWire
+            v-if="group.length > 1"
+            :gate="nth ? 'or' : null"
+            :not="cards[at].without"
+            @join="join(at)"
+            @flip="flip(at)"
+          />
+          <ExplorerFilter
+            :index="index"
+            :explorer="explorer"
+            :card="cards[at]"
+            :at="at"
+            :style-at="styleAt"
+            :class="{
+              carried: drag?.moved && drag.from === at,
+              before: before === at,
+              after: before === cards.length && at === cards.length - 1,
+            }"
+            :style="
+              drag?.moved && drag.from === at
+                ? { transform: `translateY(${drag.by}px)` }
+                : undefined
+            "
+            @pick="(opener) => emit('pick', at, opener)"
+            @pointerdown="press($event, at)"
+            @pointermove="move"
+            @pointerup="release"
+            @pointercancel="cancel"
+          />
+        </template>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-  .link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 26px;
-    /* The line from one card to the next. */
-    background: linear-gradient(var(--gold-dark), var(--gold-dark)) center / 1px 100% no-repeat;
+  .chain {
+    --either: #4fb6e8;
   }
-  .link button {
-    min-width: 42px;
-    height: 18px;
-    padding: 0 8px;
-    border: 1px solid var(--gold-dark);
-    border-radius: 9px;
-    background: #121923;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-    font-weight: 600;
-    line-height: 1;
+  /* Those an "or" joins are one step of the chain. */
+  .bracket {
+    position: relative;
+    padding: 8px 0 8px 13px;
   }
-  .link button:hover {
-    border-color: var(--accent);
-    color: #fff;
-  }
-  /* Either of them is one step of the chain: one frame around both. */
-  .link.or {
-    border: solid var(--gold-line);
-    border-width: 0 1px 0 3px;
-    border-left-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-  }
-  .link.or button {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: #0a0f16;
-  }
-  .chain .up {
-    border-top-width: 0;
-  }
-  .chain .down {
-    border-bottom-width: 0;
+  .bracket::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 7px;
+    border: 2px solid var(--either);
+    border-right: 0;
+    border-radius: 4px 0 0 4px;
   }
   .filter {
     position: relative;
   }
   .chain .carried {
     z-index: 2;
-    border-width: 1px 1px 1px 3px;
     background-color: #1a222e;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
     cursor: grabbing;
@@ -169,15 +168,15 @@
     content: '';
     position: absolute;
     z-index: 3;
-    left: -3px;
+    left: -1px;
     right: -1px;
     height: 3px;
     background: var(--gold-bright);
   }
   .before::before {
-    top: -14px;
+    top: -5px;
   }
   .after::after {
-    bottom: -6px;
+    bottom: -5px;
   }
 </style>

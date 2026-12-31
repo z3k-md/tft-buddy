@@ -176,10 +176,11 @@
               With
             </button>
             <button
+              v-if="row.out"
               class="no"
-              :disabled="!row.out || !fits(row.out, true)"
+              :disabled="!fits(row.out, true)"
               title="Only games without it"
-              @click="row.out && add(row.out, true)"
+              @click="add(row.out, true)"
             >
               Without
             </button>

@@ -241,7 +241,8 @@ fn the_table_fixture_is_what_the_boards_answer() {
     let filter = |terms: &[&str], without| Filter {
         any: typed(terms)
             .into_iter()
-            .map(|term| Choice { term, without })
+            .map(|term| Part { term, without })
+            .map(|part| Choice { all: vec![part] })
             .collect(),
     };
     let cases = [

@@ -76,10 +76,12 @@ export interface Explored {
   items: Slam[];
   traits: WithTrait[];
 }
-/** Boards that any of these is true of, each with or without a term
+/** Boards with a term, or without it. */
+export type Part = Term & { without: boolean };
+/** Boards that any of these is true of, each all of its parts
  * (crates/link/src/boards/explorer/table.rs). */
 export interface Filter {
-  any: (Term & { without: boolean })[];
+  any: { all: Part[] }[];
 }
 /** The boards every filter leaves, and everything on them. The rows are in no order. */
 export interface Table {

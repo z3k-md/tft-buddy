@@ -22,7 +22,7 @@ pub use breakdown::Breakdown;
 use buddy_set::Catalog;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
-pub use explorer::{Choice, Filter, Finishes, HeldRows, Table, TableRow, TooManyFilters};
+pub use explorer::{Choice, Filter, Finishes, HeldRows, Part, Table, TableRow, TooManyFilters};
 pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};
 use file::{Columns, CompName};
 pub use fit::{Change, Fit, Replaced};

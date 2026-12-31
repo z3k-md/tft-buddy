@@ -1,11 +1,12 @@
 <script setup lang="ts">
   // What Explorer counts: its filters, the final levels, and the planner's champions to filter by.
-  import { computed } from 'vue';
+  import { computed, shallowRef, watch } from 'vue';
   import Average from '../parts/Average.vue';
   import type { CatalogIndex } from '../catalog';
   import type { Explorer } from './explorer';
-  import { MAX_FILTERS, unitsAlone } from './explorer';
+  import { MAX_FILTERS, unitsAlone } from './cards';
   import ExplorerChain from './ExplorerChain.vue';
+  import ExplorerItemPicker from './ExplorerItemPicker.vue';
   import Face from '../parts/Face.vue';
   import { covers, LEVELS } from '../levels';
   import type { PlanView } from '../planView';
@@ -19,12 +20,18 @@
     styleAt: (traitId: string, count: number) => number | null;
   }>();
   const { cards, levels, table, pickLevel, clear } = props.explorer;
-  const { toggleUnit, addUnits, withUnits } = props.explorer;
+  const { toggleUnit, addUnits, withUnits, hold } = props.explorer;
 
   const team = computed(() => [...props.plan.copies.keys()].filter((id) => props.index.unit(id)));
   const wanted = computed(() => new Set(unitsAlone(cards.value)));
   /** Whether there's room for all of them. */
   const room = computed(() => !!withUnits(team.value));
+
+  /** The card an item is being picked for, and what was clicked to. */
+  const picking = shallowRef<{ at: number; opener: HTMLElement } | null>(null);
+  const pick = (at: number, opener: HTMLElement) =>
+    (picking.value = picking.value?.opener === opener ? null : { at, opener });
+  watch(cards, () => (picking.value = null));
 </script>
 
 <template>
@@ -33,7 +40,13 @@
       <button v-if="cards.length || levels" class="link" @click="clear">Clear</button>
     </SectionHead>
     <div class="filters">
-      <ExplorerChain v-if="cards.length" :index="index" :explorer="explorer" :style-at="styleAt" />
+      <ExplorerChain
+        v-if="cards.length"
+        :index="index"
+        :explorer="explorer"
+        :style-at="styleAt"
+        @pick="pick"
+      />
       <p v-else class="muted">
         {{ levels ? 'Final level only' : 'All games' }}
       </p>
@@ -76,11 +89,22 @@
         </button>
       </div>
     </template>
+    <ExplorerItemPicker
+      v-if="picking"
+      :key="`${picking.at} ${picking.opener.offsetLeft}`"
+      :index="index"
+      :unit-id="cards[picking.at].term.id"
+      :table="table"
+      :opener="picking.opener"
+      @pick="(id) => picking && hold(picking.at, id)"
+      @close="picking = null"
+    />
   </aside>
 </template>
 
 <style scoped>
   .rail {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;

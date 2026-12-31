@@ -1,7 +1,8 @@
 <script setup lang="ts">
   // A small control that opens what it's for under it: its label, then a panel that a click anywhere
   // else, or Esc, closes.
-  import { onBeforeUnmount, ref, watch } from 'vue';
+  import { ref } from 'vue';
+  import { useAway } from './away';
 
   defineProps<{ title?: string }>();
   const open = ref(false);
@@ -14,22 +15,11 @@
     open.value = false;
   }
 
-  function away(e: PointerEvent) {
-    if (!root.value?.contains(e.target as Node)) open.value = false;
-  }
-  function escape(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    close();
-  }
-  function listen(on: boolean) {
-    const change = on ? 'addEventListener' : 'removeEventListener';
-    window[change]('pointerdown', away as EventListener, true);
-    window[change]('keydown', escape as EventListener, true);
-  }
-  watch(open, listen);
-  onBeforeUnmount(() => listen(false));
+  useAway(
+    () => [root.value],
+    () => open.value,
+    (by) => (by === 'escape' ? close() : (open.value = false))
+  );
 </script>
 
 <template>
