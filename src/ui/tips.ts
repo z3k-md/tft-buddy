@@ -65,6 +65,12 @@ export const tips = {
     clearTimers();
     if (open.value) hideTimer = setTimeout(() => (open.value = null), HIDE_MS);
   },
+  /** For `v-on`: what a control does, in a line under it. */
+  label: (text: string) => ({
+    pointerenter: (e: PointerEvent) =>
+      tips.enter({ kind: 'label', text }, e.currentTarget as Element),
+    pointerleave: () => tips.leave(),
+  }),
   /** The pointer is over the tooltip itself. */
   hold() {
     clearTimeout(hideTimer);

@@ -44,11 +44,6 @@
     return `${next ? `At ${count}, not yet ${next}` : `At ${count}`} · Click for the next breakpoint`;
   }
   const canFlip = ({ id, without }: CardItem) => !!withItem(props.card.items, id, !without);
-  const hint = (text: string) => ({
-    pointerenter: (e: PointerEvent) =>
-      tips.enter({ kind: 'label', text }, e.currentTarget as Element),
-    pointerleave: () => tips.leave(),
-  });
   const saying = (name: string, without: boolean) =>
     without ? `Without ${name} · Click for with` : `With ${name} · Click for not`;
 </script>
@@ -62,7 +57,7 @@
         class="flip"
         :class="{ struck: card.without }"
         :aria-label="saying(name, card.without)"
-        v-on="hint(saying(name, card.without))"
+        v-on="tips.label(saying(name, card.without))"
         @click="flip(at)"
       >
         <TermIcon :index="index" :term="term" :style-at="styleAt" />
@@ -115,7 +110,7 @@
           :class="{ struck: item.without }"
           :disabled="!canFlip(item)"
           :aria-label="saying(index.nameOf(item.id), item.without)"
-          v-on="hint(saying(index.nameOf(item.id), item.without))"
+          v-on="tips.label(saying(index.nameOf(item.id), item.without))"
           @click="hold(at, item.id, !item.without)"
         >
           <Face :id="item.id" :index="index" />
@@ -123,7 +118,7 @@
         <button
           class="clear"
           :aria-label="`Clear ${index.nameOf(item.id)}`"
-          v-on="hint('Clear · With or without it')"
+          v-on="tips.label('Clear · With or without it')"
           @click="clearItem(at, nth)"
         >
           ×

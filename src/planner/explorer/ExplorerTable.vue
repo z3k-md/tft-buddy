@@ -126,14 +126,7 @@
           :key="c.by"
           :aria-sort="sort.by === c.by ? (sort.up ? 'ascending' : 'descending') : undefined"
         >
-          <button
-            :aria-description="c.title"
-            @pointerenter="
-              tips.enter({ kind: 'label', text: c.title }, $event.currentTarget as Element)
-            "
-            @pointerleave="tips.leave()"
-            @click="sortBy(c.by)"
-          >
+          <button :aria-description="c.title" v-on="tips.label(c.title)" @click="sortBy(c.by)">
             {{ arrow(c.by) }} {{ c.label }}
           </button>
         </th>

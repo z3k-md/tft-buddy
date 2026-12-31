@@ -99,13 +99,7 @@
           <div>
             <small>Games</small><b>{{ fmtCount(total.boards) }}</b>
           </div>
-          <div
-            class="adjusted"
-            @pointerenter="
-              tips.enter({ kind: 'label', text: ADJUSTED }, $event.currentTarget as Element)
-            "
-            @pointerleave="tips.leave()"
-          >
+          <div class="adjusted" v-on="tips.label(ADJUSTED)">
             <small>Adjusted avg</small>
             <div><Average :of="total.adjusted" /> <small>vs similar boards</small></div>
           </div>
