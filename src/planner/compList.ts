@@ -2,7 +2,7 @@
 // those are the stats pack's; otherwise the ones the ranked boards with everything searched play.
 import { computed, ref, watch, type Ref } from 'vue';
 import type { PlannerBridge } from './bridge';
-import type { CatalogIndex } from './catalog';
+import { nameKey, type CatalogIndex } from './catalog';
 import { filterComps, useEmblemSplit, type EmblemFilter } from './comp';
 import type { Finder } from './finder';
 import { savedBoards } from './plans';
@@ -72,6 +72,20 @@ export function packCompsWith(pack: OverviewPack, terms: readonly Term[]): Stats
   );
 }
 
+/** The most comps under Top, and the least share of a search's games one needs to go before others. */
+const TOP = 3;
+const TOP_SHARE = 0.03;
+
+/** The few comps a search is mostly about, the best first: the one with `key`, those on enough of
+ * its games, then the rest. */
+export function topComps(comps: readonly ListedComp[], key?: string): ListedComp[] {
+  const least = TOP_SHARE * comps.reduce((sum, c) => sum + c.count, 0);
+  const rank = (c: ListedComp) => (c.key === key ? 0 : c.count >= least ? 1 : 2);
+  return sortComps(comps, 'avg_place')
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, TOP);
+}
+
 export interface CompListOptions {
   index: Readonly<Ref<CatalogIndex | null>>;
   bridge: Pick<PlannerBridge, 'emblemSplit'>;
@@ -128,10 +142,28 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
     sections.value.map((s) => ({ ...s, comps: sortComps(s.comps, by.value) }))
   );
 
-  const rows = computed<CompListRow[]>(() => [
-    ...saved.value.map((board) => ({ board })),
-    ...shown.value.flatMap((s) => s.comps).map((comp) => ({ comp })),
-  ]);
+  /** What Top has of the list: of the first section with any. A comp named is ahead of the player's
+   * boards, but for one of that name. */
+  const top = computed(() => {
+    const all = sections.value;
+    const key = hit.value?.comp;
+    const typed = nameKey(text.value);
+    const boards = saved.value.filter((p) => !key || nameKey(p.name).startsWith(typed));
+    const { title, comps } = all.find((s) => s.comps.length) ?? { title: '', comps: [] };
+    return {
+      saved: boards.slice(0, 2),
+      title: title === 'Ranked' ? 'Comps' : title,
+      comps: topComps(comps, key),
+      total: saved.value.length + all.reduce((sum, s) => sum + s.comps.length, 0),
+    };
+  });
+
+  const rows = computed<CompListRow[]>(() => {
+    const brief = finder.tab.value === 'top';
+    const boards = brief ? top.value.saved : saved.value;
+    const comps = brief ? top.value.comps : shown.value.flatMap((s) => s.comps);
+    return [...boards.map((board) => ({ board })), ...comps.map((comp) => ({ comp }))];
+  });
   /** The row the keyboard is on; -1 for none. */
   const at = ref(-1);
   const marked = computed<CompListRow | null>(() => rows.value[at.value] ?? null);
@@ -144,6 +176,13 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
   return {
     saved,
     sections: shown,
+    top,
+    /** The comp a match names, as the search has it when it does. */
+    named(key: string): ListedComp | null {
+      const found = sections.value.flatMap((s) => s.comps).find((c) => c.key === key);
+      const known = pack.value?.comps.find((c) => c.key === key);
+      return found ?? (index.value && known ? fromPack(index.value, known) : null);
+    },
     sort: by,
     sorts,
     sortBy: (to: CompSort) => (sort.value = to),

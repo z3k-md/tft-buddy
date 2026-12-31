@@ -1,6 +1,7 @@
 <script setup lang="ts">
   // One thing the text can mean. A click does as Enter does on it: a champion or an emblem goes on
-  // the board, anything else is searched for. "filter", like Tab, always searches for it.
+  // the board, a comp is tried there, anything else is searched for. "filter", like Tab, always
+  // searches for it.
   import { computed } from 'vue';
   import type { CatalogIndex } from './catalog';
   import TermIcon from './TermIcon.vue';
@@ -42,6 +43,7 @@
     () => props.adds && props.hit.term.kind === 'unit' && props.copies < MAX_COPIES,
     (hex) => emit('drop', hex)
   );
+  const does = computed(() => (props.hit.comp ? 'try' : props.adds ? 'add' : 'filter'));
   function click(e: MouseEvent) {
     if (!drag.clicked()) return;
     if (e.ctrlKey || e.metaKey) emit('filter');
@@ -58,7 +60,8 @@
     >
     <span v-if="copies" class="on" title="On your board">✓</span>
     <span class="kind">{{ hit.kind }}</span>
-    <span v-if="lit" class="does"><kbd>↵</kbd>{{ adds ? 'add' : 'filter' }}</span>
+    <span v-if="lit" class="does"><kbd>↵</kbd>{{ does }}</span>
+    <span v-if="lit && hit.comp" class="does"><kbd>⇧↵</kbd>open</span>
     <button
       v-if="adds"
       class="does"

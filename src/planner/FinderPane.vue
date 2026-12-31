@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // The left side of the planner: four tabs about whatever is searched (finder.ts), what the text
+  // The left side of the planner: its tabs, about whatever is searched (finder.ts), what the text
   // matches over them, and how the games with all of it went.
   import { computed, ref, watch } from 'vue';
   import Average from './Average.vue';
@@ -8,7 +8,7 @@
   import ChampionsTab from './ChampionsTab.vue';
   import type { CompList, ListedComp } from './compList';
   import CompsTab from './CompsTab.vue';
-  import { FINDER_TABS, type Finder, type FinderTab } from './finder';
+  import type { Finder, FinderTab } from './finder';
   import FinderHit from './FinderHit.vue';
   import ItemsTab from './ItemsTab.vue';
   import LevelGrid from './LevelGrid.vue';
@@ -19,6 +19,7 @@
   import { fmtCount, type Stats } from './stats';
   import { termKey, termText, unitsOf } from './terms';
   import { tips } from './tips';
+  import TopTab from './TopTab.vue';
   import TraitsTab from './TraitsTab.vue';
   import type { CollabStatus } from './types';
   import type { PlanActions } from './usePlanActions';
@@ -41,10 +42,13 @@
     enter: [];
     openPlan: [id: string];
     preview: [comp: ListedComp];
+    /** A comp opened as a board, without trying it. */
+    openComp: [comp: ListedComp];
     /** The trait whose champions light up on the board. */
     light: [traitId: string | null];
   }>();
-  const { tab, text, hits, lit, question, levels, grid, answer, error, busy, retry } = props.finder;
+  const { tab, tabs, text, hits, lit, question, levels, grid, answer, error, busy, retry } =
+    props.finder;
   const { par, pickLevel, pickStar, pickCell } = props.finder;
   const { found } = props.comps;
   const { overview, pack } = props.stats;
@@ -52,12 +56,15 @@
   /** The search and the list as each tab gets them. */
   const inTab = <T extends object>(name: FinderTab, of: T) =>
     whileShown(() => tab.value === name, of);
+  const forTop = inTab('top', props.finder);
+  const topComps = inTab('top', props.comps);
   const forComps = inTab('comps', props.comps);
   const forChampions = inTab('champions', props.finder);
   const forItems = inTab('items', props.finder);
   const forTraits = inTab('traits', props.finder);
 
   const LABELS: Record<FinderTab, string> = {
+    top: 'Top',
     champions: 'Champions',
     comps: 'Comps',
     items: 'Items',
@@ -71,10 +78,12 @@
     };
   });
 
-  /** The lists that change with the levels: with nothing searched, two say what's on the board. */
-  const byLevel = computed(
-    () => question.value.length > 0 || tab.value === 'comps' || tab.value === 'items'
-  );
+  /** The lists that change with the levels: with nothing searched, two say what's on the board. Top
+   * has them only once some are picked. */
+  const byLevel = computed(() => {
+    if (tab.value === 'top') return !!levels.value;
+    return question.value.length > 0 || tab.value === 'comps' || tab.value === 'items';
+  });
   const heads = computed(() =>
     LEVELS.map((_, at) => ({ on: !!levels.value && covers(levels.value, at) }))
   );
@@ -107,26 +116,20 @@
 <template>
   <aside class="finder">
     <nav class="tabs" role="tablist">
-      <button
-        v-for="t in FINDER_TABS"
-        :key="t"
-        role="tab"
-        :aria-selected="tab === t"
-        @click="tab = t"
-      >
+      <button v-for="t in tabs" :key="t" role="tab" :aria-selected="tab === t" @click="tab = t">
         {{ LABELS[t] }}
       </button>
     </nav>
     <div v-if="hits.length" class="hits">
       <FinderHit
         v-for="(hit, i) in hits"
-        :key="termKey(hit.term)"
+        :key="hit.comp ?? termKey(hit.term)"
         :index="index"
         :hit="hit"
         :typed="text"
         :lit="i === lit"
         :adds="finder.addable(hit)"
-        :copies="plan.copies.get(hit.term.id) ?? 0"
+        :copies="hit.comp ? 0 : (plan.copies.get(hit.term.id) ?? 0)"
         :style-at="styleAt"
         @enter="enter(i)"
         @filter="finder.take(hit)"
@@ -161,8 +164,25 @@
     </div>
     <div ref="body" class="body" :aria-busy="busy && !!answer">
       <KeepAlive>
+        <TopTab
+          v-if="tab === 'top'"
+          :index="index"
+          :plan="plan"
+          :finder="forTop"
+          :comps="topComps"
+          :previewed="previewed"
+          :overview="overview"
+          :pack="pack"
+          :actions="actions"
+          :bridge="bridge"
+          @go="(to) => (tab = to)"
+          @open="(id) => emit('openPlan', id)"
+          @preview="(comp) => emit('preview', comp)"
+          @open-comp="(comp) => emit('openComp', comp)"
+          @light="(id) => emit('light', id)"
+        />
         <CompsTab
-          v-if="tab === 'comps'"
+          v-else-if="tab === 'comps'"
           :index="index"
           :comps="forComps"
           :question="question"
@@ -173,6 +193,7 @@
           :overview="overview"
           @open="(id) => emit('openPlan', id)"
           @preview="(comp) => emit('preview', comp)"
+          @open-comp="(comp) => emit('openComp', comp)"
           @remove="(id) => actions.edit({ kind: 'delete', plan_id: id })"
         />
         <ChampionsTab
@@ -224,7 +245,7 @@
     flex: none;
     display: grid;
     /* By their words, so each keeps the same air round it. */
-    grid-template-columns: repeat(4, auto);
+    grid-auto-flow: column;
     margin-bottom: 6px;
     border-bottom: 1px solid var(--line);
   }

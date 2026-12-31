@@ -17,7 +17,10 @@ The hex can be dragged anywhere and remembers its spot. Clicking it doesn't take
 
 ## Search
 
-One box searches for everything, and four tabs under it show what's known of it: **Champions**, which is up first, **Comps**, **Items** and **Traits**. The tabs answer while you type.
+One box searches for everything, and the tabs under it show what's known of it: **Champions**, **Comps**, **Items** and **Traits**. The tabs answer while you type.
+
+- While something is searched, a **Top** tab comes first with the best of the others: up to three comps, then a champion's builds, items and emblems, who holds an item, a trait's champions, or what components make. Clear the search and it goes, back to the tab you were on.
+- The start of a comp's name (`jazz jinx`) finds the comp. `Enter` tries it on the board, `Shift+Enter` opens it.
 
 - Names, parts of names, nicknames (`tf`, `ie`) and initials, with a typo or two forgiven. `@` finds emblems alone.
 - One line can hold several things (`kayle ie`), a star (`kayle 3`) and a trait at a count (`6 slayer`).
@@ -26,7 +29,7 @@ One box searches for everything, and four tabs under it show what's known of it:
 - With terms, every tab is about the ranked games that had all of them. Click a champion's stars or a trait's count to change it. A bare number changes the last trait's.
 - The `+` after a champion's stars is "or better"; click it for that star alone.
 - An item searched for after a champion is on that champion, whose face its chip shows. Click the face for the item on anyone.
-- **Final level** says how those games placed by the level they ended at, and by the last champion's stars. Click a level, a star or a cell and everything under it counts only those games. Levels side by side add up: `≤7` and `8` are the games that never reached 9. They stay picked while the search changes.
+- **Final level** says how those games placed by the level they ended at, and by the last champion's stars. Click a level, a star or a cell and everything under it counts only those games. Under **Top** it shows once a level is picked. Levels side by side add up: `≤7` and `8` are the games that never reached 9. They stay picked while the search changes.
 - Click a champion on the board to search for its items, or a trait beside the board for its champions.
 - `←` and `→` change tabs while the box is empty.
 - `Backspace` in an empty box takes off the last term, then the last champion. `Esc` closes a comp being tried, then clears the text, then the terms and levels, then closes the planner.
@@ -34,7 +37,7 @@ One box searches for everything, and four tabs under it show what's known of it:
 ## Comps
 
 - Your saved boards come first, then the ranked comps. A search narrows both.
-- `↓` goes on from the matches into the comps, and a click picks one. A saved board opens. A ranked comp is tried on the board, and your plan is left as it is.
+- `↓` goes on from the matches into the comps, and a click picks one. A saved board opens. A ranked comp is tried on the board, and your plan is left as it is. **Open**, which shows under the pointer, skips the trying.
 - With no search, a final level ranks the comps by the games that ended there, coloured against all games that did.
 - While it's tried, a grid says how the comp placed by final level and by its main carry's stars.
 - Pick its level, an emblem, a swap or who joins, and the board and its average follow. The average is of games with exactly that board.

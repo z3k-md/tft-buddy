@@ -6,7 +6,7 @@ import stats from '../../crates/link/tests/fixtures/stats.json';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, settled } from '../testing';
 import { CatalogIndex } from './catalog';
-import { packCompsWith, useCompList } from './compList';
+import { packCompsWith, topComps, useCompList, type ListedComp } from './compList';
 import { useFinder } from './finder';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { Explored, OverviewPack } from './statsTypes';
@@ -98,6 +98,46 @@ describe('useCompList', () => {
     );
     expect(names().length).toBeGreaterThan(0);
     expect(names().length).toBeLessThan(pack.comps.length);
+  });
+
+  test('Top has the best of the comps most of the games are, the one named first', () => {
+    const comp = (key: string, avg_place: number, count: number) =>
+      ({ key, avg_place, count, thin: false }) as ListedComp;
+    const comps = [
+      comp('lucky', 3, 10),
+      comp('b', 4.2, 500),
+      comp('a', 4.1, 400),
+      comp('c', 4.3, 90),
+    ];
+    const keys = (key?: string) => topComps(comps, key).map((c) => c.key);
+    expect(keys()).toEqual(['a', 'b', 'c']);
+    expect(keys('lucky')).toEqual(['lucky', 'a', 'b']);
+    // Better a rare one than none.
+    expect(topComps(comps.slice(0, 2)).map((c) => c.key)).toEqual(['b', 'lucky']);
+  });
+
+  test('a comp named comes before the boards that only have its carry', async () => {
+    const { finder, comps } = setup();
+    const named = pack.comps.find((c) => c.lineups.length && c.name.includes(' Kayle'))!;
+    finder.text.value = 'kayle';
+    expect(comps.top.value.saved.map((p) => p.name)).toEqual(['Late']);
+    finder.text.value = named.name;
+    await settled();
+    expect(finder.hit.value?.comp).toBe(named.key);
+    expect(comps.top.value.saved).toEqual([]);
+    expect(comps.named(named.key)?.name).toBe(named.name);
+  });
+
+  test('under Top ↓ goes through only the comps it shows', async () => {
+    const { finder, comps } = setup();
+    finder.text.value = 'kayle';
+    await settled();
+    expect(finder.tab.value).toBe('top');
+    const shown = comps.top.value.saved.length + comps.top.value.comps.length;
+    for (let i = 0; i < 20; i++) comps.move(1);
+    expect(comps.marked.value).toEqual({ comp: comps.top.value.comps.at(-1)! });
+    expect(shown).toBeLessThanOrEqual(5);
+    expect(comps.top.value.total).toBeGreaterThanOrEqual(shown);
   });
 
   test('↓ goes through the saved boards into the ranked, and a new list starts over', async () => {

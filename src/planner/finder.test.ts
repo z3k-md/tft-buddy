@@ -7,7 +7,7 @@ import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import stats from '../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../testing';
 import { CatalogIndex } from './catalog';
-import { useFinder } from './finder';
+import { useFinder, type FinderTab } from './finder';
 import { levelsText } from './levels';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
 import type { Explored, OverviewPack, Term } from './statsTypes';
@@ -52,6 +52,47 @@ describe('useFinder', () => {
     expect(finder.text.value).toBe('');
     // It's the same question.
     expect(asked).toHaveLength(2);
+  });
+
+  test('Top is there while something is typed, and the tab before it comes back', () => {
+    const { finder } = setup();
+    const go = (to: FinderTab) => (finder.tab.value = to);
+    go('comps');
+    expect(finder.tabs.value).not.toContain('top');
+    finder.text.value = 'kayle';
+    expect([finder.tab.value, finder.tabs.value[0]]).toEqual(['top', 'top']);
+    go('items');
+    finder.text.value = 'kayl';
+    finder.take(finder.hit.value);
+    expect(finder.tab.value).toBe('items');
+    finder.back();
+    expect(finder.tab.value).toBe('comps');
+    // The next search starts at the top again.
+    finder.text.value = 'jinx';
+    expect(finder.tab.value).toBe('top');
+  });
+
+  test('something clicked in a tab is about that tab', () => {
+    const { finder } = setup();
+    // From Champions to Items.
+    finder.step(1);
+    finder.step(1);
+    finder.toggle({ kind: 'item', id: 'DA_InfinityEdge', on: null });
+    expect(finder.tab.value).toBe('items');
+    finder.step(-1);
+    finder.step(-1);
+    finder.step(-1);
+    expect(finder.tab.value).toBe('top');
+  });
+
+  test('a comp named asks about its carry, and goes on no board itself', async () => {
+    const { finder, asked } = setup();
+    const comp = pack.comps.find((c) => c.lineups.length && c.name.includes(' '))!;
+    finder.text.value = comp.name;
+    await settled();
+    expect(finder.hit.value?.comp).toBe(comp.key);
+    expect(finder.addable(finder.hit.value!)).toBe(false);
+    expect(asked.at(-1)).toBe(index.nameOf(comp.carries[0]));
   });
 
   test('↑/↓ stop at the ends, and typing starts from the first again', () => {
@@ -184,6 +225,7 @@ describe('useFinder', () => {
     const { finder, asked } = setup(null);
     finder.text.value = 'infinity edge';
     expect(finder.hits.value).toEqual([]);
+    expect(finder.tab.value).toBe('champions');
     finder.text.value = 'kayle';
     await settled();
     expect(finder.hit.value?.name).toBe('Kayle');

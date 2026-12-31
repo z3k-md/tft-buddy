@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // The team planner (docs/planner.md): one search over four tabs on the left, the boards on the
+  // The team planner (docs/planner.md): one search over its tabs on the left, the boards on the
   // right, where a ranked comp can be tried before it's opened. Every change is an edit through
   // `bridge`, and the screen renders the state Rust sends back. The search box keeps the keyboard
   // (keys.ts).
@@ -111,6 +111,11 @@
     if (await actions.addComp({ name }, await preview.board())) leave();
     focusSearch();
   }
+  /** Opens a comp as it's listed, without trying it. */
+  async function openComp(comp: ListedComp) {
+    preview.show(comp);
+    await keepComp();
+  }
   async function openPlan(id: string) {
     await actions.loadPlan(id);
     leave();
@@ -128,11 +133,18 @@
     else if (member) askUnit(member.id);
   }
 
-  /** The lit match on the board; one that doesn't go there is searched for. */
+  /** The comp the lit match names. */
+  const namedComp = () => {
+    const key = finder.hit.value?.comp;
+    return key ? comps.named(key) : null;
+  };
+  /** The lit match on the board, or tried there; one that doesn't go there is searched for. */
   function enterHit(keeps: boolean) {
     const { hit, undecided } = finder;
     const idx = index.value;
     if (!hit.value || !idx) return;
+    const comp = namedComp();
+    if (comp) return tryComp(comp);
     if (!finder.addable(hit.value)) return finder.take(hit.value);
     if (undecided.value) return toast(`Two ${undecided.value}s: ↓ to pick one`, 'info');
     const { id } = hit.value.term;
@@ -143,8 +155,10 @@
   }
   function enter(keeps: boolean) {
     const row = comps.marked.value;
+    const named = keeps && namedComp();
     if (row && 'board' in row) void openPlan(row.board.id);
     else if (preview.comp.value) void keepComp();
+    else if (named) void openComp(named);
     else if (finder.hit.value) enterHit(keeps);
     else if (finder.text.value.trim()) down();
   }
@@ -153,14 +167,15 @@
     const row = comps.move(step);
     preview.show(row && 'comp' in row ? row.comp : null);
   }
-  const listed = () => finder.tab.value === 'comps';
+  const listed = () => finder.tab.value === 'comps' || finder.tab.value === 'top';
+  // Another match is lit: a comp tried from the last one goes, or Enter would open it.
   function down() {
-    if (!comps.marked.value && finder.move(1)) return;
+    if (!comps.marked.value && finder.move(1)) return void leave();
     if (listed()) moveComps(1);
   }
   function up() {
     if (listed() && comps.marked.value) moveComps(-1);
-    else finder.move(-1);
+    else if (finder.move(-1)) leave();
   }
 
   /** The name suggested for a copy, while the search box asks for one. */
@@ -299,6 +314,7 @@
         @enter="enterHit(true)"
         @open-plan="openPlan"
         @preview="tryComp"
+        @open-comp="openComp"
         @light="(id) => (light = id)"
       />
       <BoardArea

@@ -4,16 +4,16 @@
   import { computed, toRef } from 'vue';
   import type { PlannerBridge } from './bridge';
   import type { CatalogIndex } from './catalog';
+  import BuildRow from './BuildRow.vue';
   import EmblemGrid from './EmblemGrid.vue';
   import Face from './Face.vue';
   import type { Finder } from './finder';
   import { useItemList } from './itemList';
-  import ItemRow from './ItemRow.vue';
+  import ItemGrid from './ItemGrid.vue';
   import { inComponentOrder } from './items';
   import type { PlanView } from './planView';
   import SectionHead from './SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtCount, fmtDelta, THIN, tone } from './stats';
   import type { OverviewPack } from './statsTypes';
   import { itemTerm } from './terms';
   import type { PlanActions } from './usePlanActions';
@@ -55,7 +55,7 @@
   <div>
     <template v-if="ranked">
       <SectionHead title="Components" />
-      <div class="grid components">
+      <div class="components">
         <button
           v-for="c in components"
           :key="c.id"
@@ -72,39 +72,17 @@
     </template>
     <template v-for="b in builds" :key="b.unit_id">
       <SectionHead :title="builds.length > 1 ? `${index.nameOf(b.unit_id)} builds` : 'Builds'" />
-      <div
+      <BuildRow
         v-for="(r, i) in b.rows.slice(0, BUILDS)"
         :key="i"
-        class="build"
-        :class="{ thin: r.games < THIN }"
-      >
-        <ItemRow :index="index" :items="r.item_ids" :own="searched" />
-        <b :class="tone(r.delta ?? 0)">{{ r.delta === null ? '–' : fmtDelta(r.delta) }}</b>
-        <span class="games">{{ fmtCount(r.games) }} games</span>
-      </div>
+        :index="index"
+        :build="r"
+        :own="searched"
+      />
     </template>
     <template v-for="g in grids" :key="g.title">
       <SectionHead :title="g.title" />
-      <div class="grid">
-        <button
-          v-for="r in g.rows"
-          :key="r.id"
-          class="item"
-          :class="{ rare: compares && r.delta === null, thin: r.games < THIN }"
-          :aria-pressed="r.held > 0"
-          :aria-label="index.nameOf(r.id)"
-          :title="r.games ? `${index.nameOf(r.id)} · ${fmtCount(r.games)} games` : undefined"
-          @click="pick(r.id)"
-          @contextmenu.prevent="letGo(r.id)"
-        >
-          <Face :id="r.id" :index="index" />
-          <Face v-if="r.holder" :id="r.holder" :index="index" class="holder" />
-          <span v-if="r.held > 1" class="copies">×{{ r.held }}</span>
-          <b v-if="compares" :class="tone(r.delta ?? 0)">{{
-            r.delta === null ? '–' : fmtDelta(r.delta)
-          }}</b>
-        </button>
-      </div>
+      <ItemGrid :index="index" :rows="g.rows" :compares="compares" @pick="pick" @let-go="letGo" />
     </template>
     <SectionHead title="Emblems" />
     <EmblemGrid
@@ -120,54 +98,29 @@
 </template>
 
 <style scoped>
-  .grid {
+  .components {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 6px;
     padding: 8px 2px 2px;
   }
-  .components {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-  }
   .item {
     position: relative;
-    display: grid;
-    justify-items: center;
-    gap: 2px;
     padding: 0;
     background: none;
     border: 0;
   }
-  .item > .face:first-child {
+  .item > .face {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
   }
-  .item:hover > .face:first-child {
+  .item:hover > .face {
     border-color: var(--gold-bright);
   }
-  .item[aria-pressed='true'] > .face:first-child {
+  .item[aria-pressed='true'] > .face {
     border-color: var(--picked);
     box-shadow: 0 0 0 1px var(--picked);
-  }
-  .item b {
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .rare {
-    opacity: 0.35;
-  }
-  .thin:not(.rare) b,
-  .build.thin {
-    opacity: 0.6;
-  }
-  .holder {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    width: 19px;
-    height: 19px;
-    border-width: 1px;
   }
   .copies {
     position: absolute;
@@ -179,21 +132,5 @@
     font-size: 11px;
     font-weight: 800;
     line-height: 1.1;
-  }
-  .build {
-    display: flex;
-    align-items: center;
-    height: 38px;
-    padding: 0 4px;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
-  }
-  .build b {
-    margin-left: auto;
-  }
-  .games {
-    width: 92px;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-    text-align: right;
   }
 </style>

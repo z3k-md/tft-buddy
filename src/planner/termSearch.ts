@@ -1,10 +1,11 @@
 // The planner's search: everything the player can type into it, by name, by what players call it
 // ("ie", "bt", "tf"), its initials or a word of it, with a typo or two forgiven when nothing fits as
 // typed. One line can hold several things ("yone ie gunb"), a star ("yone 3") and a trait at a
-// breakpoint ("6 slayer"). "@" finds emblems alone. Precomputed per catalog; runs per keystroke.
+// breakpoint ("6 slayer"), or start a ranked comp's name ("jazz jinx"). "@" finds emblems alone.
+// Precomputed per catalog; runs per keystroke.
 import { nameKey, type CatalogIndex } from './catalog';
 import { initials, nicknames, words } from './search';
-import type { Term } from './statsTypes';
+import type { StatsComp, Term } from './statsTypes';
 import { itemTerm, mergeTerms, stepTo, termName, unitTerm } from './terms';
 import type { ItemKind } from './types';
 
@@ -42,14 +43,17 @@ const ITEM_KINDS: Record<ItemKind, string> = {
 };
 /** Which of two equal matches comes first. */
 const ORDER = ['Champion', 'Item', 'Component', 'Trait', 'Emblem', 'Radiant', 'Artifact'];
-/** The most hits offered. */
+/** The most hits offered, and how many of them comps. */
 const HITS = 5;
+const COMPS = 3;
 
 export interface TermHit {
   term: Term;
   /** "Kayle", "5 Pentakill". */
   name: string;
   kind: string;
+  /** The key of the ranked comp it is; its term is who carries it. */
+  comp?: string;
 }
 
 /** What a line means: the terms finished on the way, and what the rest of it could be. */
@@ -76,12 +80,20 @@ const COUNT = /^\d{1,2}$/;
 
 export class TermSearch {
   private entries: Entry[];
+  private comps: { hit: TermHit; key: string }[];
 
-  /** `played`: how often each champion is, by id. */
+  /** `played`: how often each champion is, by id. `comps`: the ranked ones, best first. */
   constructor(
     private index: CatalogIndex,
-    played: ReadonlyMap<string, number> = new Map()
+    played: ReadonlyMap<string, number> = new Map(),
+    comps: readonly StatsComp[] = []
   ) {
+    this.comps = comps.flatMap(({ key, name, carries, core, lineups }) => {
+      const carry = [...carries, ...core].find((id) => index.unit(id));
+      if (!carry || !lineups.length) return [];
+      const hit = { term: unitTerm(index, carry), name, kind: 'Comp', comp: key };
+      return [{ hit, key: nameKey(name) }];
+    });
     const entry = (term: Term, name: string, kind: string): Entry => {
       // "Radiant IE": a radiant goes by what its item is called.
       const plain = words(name.replace(/^Radiant /, ''));
@@ -137,7 +149,19 @@ export class TermSearch {
       open = false;
       return counts.map((n) => this.trait(id, n));
     });
-    return { done, hits: all.slice(0, HITS) };
+    // "beach pop" is the trait; "beach pop a" is nothing else's name.
+    const named = exact.hits.length && !exact.done.length ? [] : this.named(text);
+    return { done, hits: [...named, ...all].slice(0, HITS) };
+  }
+
+  /** The comps whose name starts like this. */
+  private named(text: string): TermHit[] {
+    const key = nameKey(text);
+    if (key.length < 3) return [];
+    return this.comps
+      .filter((c) => c.key.startsWith(key))
+      .slice(0, COMPS)
+      .map((c) => c.hit);
   }
 
   /** The emblems a name finds; all of them for none, as far as they fit. */

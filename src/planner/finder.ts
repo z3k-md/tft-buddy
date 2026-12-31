@@ -1,5 +1,6 @@
-// The planner's one search, and what its four tabs answer for. The bar holds terms (statsTypes.ts)
-// and what is typed after them. While something is typed the tabs already answer for the match
+// The planner's one search, and what its tabs answer for: the four there always are, and Top, the
+// best of each, while something is searched. The bar holds terms (statsTypes.ts) and what is typed
+// after them. While something is typed the tabs already answer for the match
 // that's lit. Rust works it out from the past ranked boards (crates/link/src/boards/explorer).
 // Only what the player types or clicks: no shop, capture or match state (docs/compliance.md).
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
@@ -11,8 +12,9 @@ import type { Explored, LevelCell, Levels, OverviewPack, StatsComp, Term } from 
 import { joinTerms, letGo, stepTo, toggleTerm, unitsOf, unitTerm } from './terms';
 import { TermSearch, type Reading, type TermHit } from './termSearch';
 
-export const FINDER_TABS = ['champions', 'comps', 'items', 'traits'] as const;
-export type FinderTab = (typeof FINDER_TABS)[number];
+const BROWSE_TABS = ['champions', 'comps', 'items', 'traits'] as const;
+type BrowseTab = (typeof BROWSE_TABS)[number];
+export type FinderTab = 'top' | BrowseTab;
 
 export interface FinderOptions {
   index: Readonly<Ref<CatalogIndex | null>>;
@@ -47,9 +49,10 @@ export type Finder = ReturnType<typeof useFinder>;
 
 export function useFinder({ index, bridge, pack }: FinderOptions) {
   const search = computed(
-    () => index.value && new TermSearch(index.value, playedUnits(pack.value?.comps ?? []))
+    () =>
+      index.value &&
+      new TermSearch(index.value, playedUnits(pack.value?.comps ?? []), pack.value?.comps)
   );
-  const tab = ref<FinderTab>(FINDER_TABS[0]);
   const terms = shallowRef<Term[]>([]);
   /** The final levels picked: they stay while the terms change. */
   const levels = shallowRef<Levels | null>(null);
@@ -66,6 +69,32 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
       moved.value = false;
     },
   });
+  /** Something is searched, and there are stats to say more of it than its name. */
+  const searching = computed(
+    () => !!pack.value && (terms.value.length > 0 || !!typed.value.trim())
+  );
+  /** The tab that's up while something is searched, and the one to go back to after. */
+  const found = ref<FinderTab>('top');
+  const browsed = ref<BrowseTab>('champions');
+  const tab = computed<FinderTab>({
+    get: () => (searching.value ? found.value : browsed.value),
+    set: (to) => {
+      if (searching.value) found.value = to;
+      else if (to !== 'top') browsed.value = to;
+    },
+  });
+  const tabs = computed<readonly FinderTab[]>(() =>
+    searching.value ? ['top', ...BROWSE_TABS] : BROWSE_TABS
+  );
+  // Typing starts at the top; something clicked in a tab is about that tab.
+  watch(
+    searching,
+    (on) => {
+      if (on) found.value = typed.value.trim() ? 'top' : browsed.value;
+    },
+    { flush: 'sync' }
+  );
+
   const reading = computed<Reading>(() => {
     const idx = index.value;
     const read = typed.value.trim() && search.value?.read(typed.value, terms.value);
@@ -81,7 +110,9 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
 
   const join = (to: readonly Term[], more: readonly Term[]) =>
     index.value ? joinTerms(index.value, to, more) : [...to];
-  const withHit = (h: TermHit) => join(terms.value, [...reading.value.done, h.term]);
+  /** A comp's name is all of what's typed. */
+  const withHit = (h: TermHit) =>
+    join(terms.value, h.comp ? [h.term] : [...reading.value.done, h.term]);
   /** What the tabs answer for. */
   const question = computed(() => (hit.value ? withHit(hit.value) : terms.value));
 
@@ -214,8 +245,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     moved.value = true;
   }
   function step(by: 1 | -1) {
-    const n = FINDER_TABS.length;
-    tab.value = FINDER_TABS[(FINDER_TABS.indexOf(tab.value) + by + n) % n];
+    const all = tabs.value;
+    tab.value = all[(all.indexOf(tab.value) + by + all.length) % all.length];
   }
   /** Esc: the text goes, then the terms and levels; false when there's none. */
   function back(): boolean {
@@ -232,13 +263,14 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     return !moved.value && a && a === b && nameKey(a) === nameKey(typed.value) ? a : null;
   });
   /** Whether a match goes on the board: a champion or an emblem, typed alone. */
-  function addable({ term }: TermHit): boolean {
-    if (reading.value.done.length) return false;
+  function addable({ term, comp }: TermHit): boolean {
+    if (comp || reading.value.done.length) return false;
     return term.kind === 'unit' || index.value?.item(term.id)?.kind === 'emblem';
   }
 
   return {
     tab,
+    tabs,
     step,
     terms,
     text,

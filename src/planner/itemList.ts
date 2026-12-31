@@ -146,3 +146,23 @@ export function useItemList(opts: {
 
   return { builds, items, slams, known, held, pick, letGo };
 }
+
+export interface ListedEmblem {
+  id: string;
+  trait: string;
+  delta: number;
+  games: number;
+}
+/** The emblems a champion is known to hold, by how much better it places with each. */
+export function emblemsOn(
+  index: CatalogIndex,
+  pack: OverviewPack | null,
+  unitId: string
+): ListedEmblem[] {
+  const found = (pack?.emblems ?? []).flatMap(({ item_id: id, holders }) => {
+    const on = holders.find((h) => h.unit_id === unitId);
+    const trait = index.item(id)?.grants_trait;
+    return on && trait ? [{ id, trait, delta: on.delta, games: on.count }] : [];
+  });
+  return found.sort((a, b) => a.delta - b.delta);
+}

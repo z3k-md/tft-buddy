@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
 import { catalogFromSetpack, type SetPackJson } from './setpack';
-import type { Term } from './statsTypes';
+import type { StatsComp, Term } from './statsTypes';
 import { mergeTerms, termName } from './terms';
 import { TermSearch } from './termSearch';
 
@@ -91,6 +91,44 @@ describe('TermSearch', () => {
   test('a champion already there is found, and not added twice', () => {
     expect(hits('kayle', terms('kayle'))[0]).toBe('Kayle');
     expect(line('kayle', 'kayle')).toBe('Kayle');
+  });
+
+  describe('comps', () => {
+    const comp = (name: string, carry: string): StatsComp => ({
+      key: name,
+      name,
+      core: [],
+      carries: [index.units.find((u) => u.name === carry)!.id],
+      trait_ids: [],
+      count: 100,
+      avg_place: 4,
+      top4_rate: 0.5,
+      win_rate: 0.1,
+      play_rate: 0.1,
+      lineups: [{ level: 9, unit_ids: [], count: 100 }],
+    });
+    const named = new TermSearch(index, new Map(), [
+      comp('Jazz Jinx', 'Jinx'),
+      comp('Pentakill Mordekaiser · Kayle', 'Mordekaiser'),
+      comp('Pentakill Yorick', 'Yorick'),
+    ]);
+    const first = (text: string) => named.read(text, []).hits[0];
+
+    test('the start of a name finds it, before what its words mean', () => {
+      expect(first('jazz ji')).toMatchObject({
+        name: 'Jazz Jinx',
+        kind: 'Comp',
+        comp: 'Jazz Jinx',
+      });
+      expect(first('jazz jinx').term.id).toBe('DA_Jinx19');
+      expect(named.read('jazz jinx', []).hits[1].name).toBe('Jinx');
+      expect(first('pentakill mordekaiser k').comp).toBe('Pentakill Mordekaiser · Kayle');
+    });
+
+    test('a champion, an item or a trait of that name is what it means', () => {
+      for (const text of ['jazz', 'jinx', 'pentakill', 'kayle ie'])
+        expect(named.read(text, []).hits.some((h) => h.comp)).toBe(false);
+    });
   });
 
   test('of two that fit as well, the more played champion is first', () => {

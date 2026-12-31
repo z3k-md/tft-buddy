@@ -10,9 +10,10 @@
   import { firstRows, useGradual } from './gradual';
   import { plural } from './messages';
   import { planFaces } from './plans';
+  import RankedComp from './RankedComp.vue';
   import SectionHead from './SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtAvg, fmtCount, grade, statsLine, useNow, type CompSort } from './stats';
+  import { statsLine, useNow, type CompSort } from './stats';
   import type { StatsOverview, Term } from './statsTypes';
 
   const props = defineProps<{
@@ -29,6 +30,7 @@
   const emit = defineEmits<{
     open: [planId: string];
     preview: [comp: ListedComp];
+    openComp: [comp: ListedComp];
     remove: [planId: string];
   }>();
   const { saved, sections, sort, sorts, sortBy, emblems, filterEmblems, marked } = props.comps;
@@ -44,17 +46,6 @@
     with: ['With emblem', 'without'],
     without: ['No emblem', 'any'],
   };
-  const percent = (rate: number) => `${Math.round(rate * 100)}%`;
-  /** The number a row leads with: the one they're sorted by, or the average. */
-  function lead(c: ListedComp): { text: string; class: string } {
-    const by = sort.value === 'count' ? 'avg_place' : sort.value;
-    const value = c[by] ?? c.avg_place;
-    const than = props.par === null ? props.overview?.pack?.average : { avg_place: props.par };
-    return {
-      text: by === 'avg_place' ? fmtAvg(value) : percent(value),
-      class: grade(by, value, than),
-    };
-  }
 
   const searched = computed(
     () => new Set(props.question.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
@@ -165,31 +156,26 @@
           </button>
         </span>
       </SectionHead>
-      <CompRow
+      <RankedComp
         v-for="c in s.comps"
         :key="c.id"
         :index="index"
-        :name="c.name"
-        :unit-ids="c.unit_ids"
+        :comp="c"
+        :sort="sort"
+        :par="par"
         :searched="searched"
         :in-plan="inPlan"
-        :note="fmtCount(c.count, true)"
-        :title="`${fmtCount(c.count)} games`"
-        :class="{ thin: c.thin }"
+        :overview="overview"
         :aria-current="markedId === c.id || previewed === c.id"
-        @open="emit('preview', c)"
-      >
-        <b :class="lead(c).class">{{ lead(c).text }}</b>
-      </CompRow>
+        @preview="emit('preview', c)"
+        @open="emit('openComp', c)"
+      />
     </template>
     <p v-if="source && !question.length && limit === Infinity" class="source">{{ source }}</p>
   </div>
 </template>
 
 <style scoped>
-  .thin {
-    opacity: 0.5;
-  }
   .star {
     width: 17px;
     height: 17px;
