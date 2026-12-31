@@ -13,7 +13,7 @@ bun install
 bun run dev      # the app, with hot reload
 bun run check    # every check: format, types, lint, tests
 bun run build    # the installer, in target/release/bundle/nsis
-bun run vite     # the planner alone in a browser, on mock data: http://localhost:1430
+bun run vite     # the planner alone in a browser, on fixtures: http://localhost:1430
 ```
 
 Run `check` from Git Bash. In PowerShell, `bash` is WSL's, which can't check the Windows code.

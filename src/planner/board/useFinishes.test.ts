@@ -1,19 +1,17 @@
 // `bun test`. What the list of boards with Sona says of a match, and when it asks for them.
 import { expect, test } from 'bun:test';
 import { ref, shallowRef } from 'vue';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import statuses from '../../../crates/planner/tests/fixtures/collab_statuses.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { withCollab } from '../finder/collab';
-import { createMockBridge } from '../mock/mock';
 import { viewPlan } from '../planView';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19, set19Bridge } from '../mock/set19';
 import type { CollabStatus } from '../../contract';
 import { useFinishes } from './useFinishes';
 
-const catalog = catalogFromSetpack(setpack as SetPackJson);
-const state = await createMockBridge({ catalog }).state();
+const catalog = set19;
+const state = await set19Bridge().state();
 const fresh = statuses.find((s) => s.name === 'fresh')!.value as CollabStatus;
 const GROUP = ['DA_Gnar19', 'DA_Taric19', 'DA_Illaoi19', 'DA_Malzahar19', 'DA_19_Ahri'];
 const known: CollabStatus = { ...fresh, groups: [GROUP], left: [0], group: 0 };
@@ -22,7 +20,7 @@ function setup(status: CollabStatus | null, board: string[] = []) {
   const index = new CatalogIndex(withCollab(catalog, status));
   const units = board.map((unit_id) => ({ unit_id, hex: null }));
   const plan = viewPlan(index, { ...state, active: { ...state.active, units } }, null);
-  const mock = createMockBridge({ catalog });
+  const mock = set19Bridge();
   const asked: string[][] = [];
   let changed = () => {};
   const collab = shallowRef(status);

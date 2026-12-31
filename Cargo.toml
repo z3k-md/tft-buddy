@@ -5,6 +5,7 @@ members = [
   "crates/cases",
   "crates/vision",
   "crates/gamestate",
+  "crates/harness",
   "crates/link",
   "crates/match",
   "crates/perf",
@@ -64,3 +65,10 @@ opt-level = 3
 # Explorer goes through every ranked board on each change of selection.
 [profile.dev.package.buddy-link]
 opt-level = 3
+
+# The planner for the browser harness and the UI's tests (scripts/wasm.ts): small, so it loads at
+# once. Under its own name it never waits for another build.
+[profile.harness]
+inherits = "dev"
+opt-level = 1
+debug = false

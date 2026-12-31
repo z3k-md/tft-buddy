@@ -1,13 +1,12 @@
 // What Explorer's tests share: the frozen Set 19 set pack, an answer to list, and filters in words.
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import stats from '../../../crates/link/tests/fixtures/stats.json';
 import type { OverviewPack, Table, TableRow } from '../../contract';
 import { CatalogIndex } from '../catalog';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 import { termName } from '../terms';
 import { isAnyStar, type Card } from './cards';
 
-export const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+export const index = new CatalogIndex(set19);
 export const unitId = (name: string) => index.units.find((u) => u.name === name)!.id;
 export const itemId = (name: string) => index.catalog.items.find((i) => i.name === name)!.id;
 export const [KAYLE, SMEECH, YORICK] = ['Kayle', 'Smeech', 'Yorick'].map(unitId);

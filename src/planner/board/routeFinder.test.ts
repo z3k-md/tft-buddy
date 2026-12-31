@@ -1,13 +1,12 @@
 // `bun test`. Which questions the worker is sent, and what becomes of the others.
 import { expect, test } from 'bun:test';
-import pack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from '../catalog';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 import { workerFinder } from './routeFinder';
 import type { Route, RouteAsk } from './routes';
 import type { RouteJob } from './routesWorker';
 
-const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
+const index = new CatalogIndex(set19);
 
 test('only the newest question waits, and a worker that fails is started again', async () => {
   const sent: RouteJob[] = [];

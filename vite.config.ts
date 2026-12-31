@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { buildPlanner } from './scripts/wasm.ts';
 
 // TFT Buddy's own port, so it can run next to other Tauri apps' dev servers on 1420.
 const PORT = 1430;
@@ -50,9 +51,22 @@ function consoleToFile(): Plugin {
   };
 }
 
+/** Brings the browser harness's planner up to date as a page loads it. */
+function plannerWasm(): Plugin {
+  return {
+    name: 'buddy-planner-wasm',
+    configureServer(server) {
+      server.middlewares.use((request, _, next) => {
+        if (request.url?.endsWith('.wasm')) buildPlanner().then(() => next(), next);
+        else next();
+      });
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue(), consoleToFile()],
+  plugins: [vue(), consoleToFile(), plannerWasm()],
 
   // `bun run vite` runs Vite under Node when Node is on PATH and under Bun when it isn't. The
   // two resolve Vite's own files to different paths, so each keeps its own dep cache.

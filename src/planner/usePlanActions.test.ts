@@ -1,22 +1,19 @@
 // `bun test`. What the planner's actions do to the plans, and what each tells the player.
 import { describe, expect, test } from 'bun:test';
-import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { createMarksSwitch } from '../marks';
 import { mountSetup, pending, settled } from '../testing';
 import type { PlannerBridge } from './bridge';
-import { createMockBridge } from './mock/mock';
 import type { ToastKind } from './notices';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19Bridge } from './mock/set19';
 import type { SnapshotOutcome } from '../contract';
 import { usePlanActions } from './usePlanActions';
 import { usePlanner } from './usePlanner';
 
-const catalog = catalogFromSetpack(pack as SetPackJson);
 const JINX = 'DA_Jinx19';
 const LUX = 'DA_Lux19';
 
 async function setup(change: Partial<PlannerBridge> = {}) {
-  const bridge = { ...createMockBridge({ catalog }), ...change };
+  const bridge = { ...set19Bridge(), ...change };
   const said: [string, ToastKind][] = [];
   const highlights = createMarksSwitch(async (on) => on);
   const { planner, actions } = mountSetup(() => {

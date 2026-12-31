@@ -1,0 +1,19 @@
+[package]
+name = "buddy-harness"
+description = "The planner in a plain browser: the real one, compiled to WebAssembly. Never part of the app."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+# Its tests are the UI's (`bun test`).
+test = false
+
+[dependencies]
+buddy-link = { path = "../link" }
+buddy-planner = { path = "../planner" }
+buddy-set = { path = "../set" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true

@@ -1,9 +1,16 @@
+<script lang="ts">
+  import { CatalogIndex } from '../catalog';
+  import { createMockBridge } from './mock';
+
+  const mock = createMockBridge();
+  const index = new CatalogIndex(await mock.catalog());
+</script>
+
 <script setup lang="ts">
   // The planner in a plain browser (`bun run vite`, then http://localhost:1430/): PlannerView over
   // the mock bridge, as the panel drawn over a stand-in game, and the shop marks, plan strip and
   // Collab badge over a stand-in shop row, fed from the shared fixtures. Dev builds only.
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-  import pack from '../../../data/setpack.json';
   import scenarios from '../../../crates/planner/tests/fixtures/shop_scenarios.json';
   import PlannerView from '../PlannerView.vue';
   import type {
@@ -25,10 +32,8 @@
   import PlanStripView from '../../strip/PlanStrip.vue';
   import ShopMarksView from '../../overlay/ShopMarks.vue';
   import type { PlannerBridge } from '../bridge';
-  import { byCostThenName, CatalogIndex, costVar } from '../catalog';
+  import { byCostThenName, costVar } from '../catalog';
   import { createMarksSwitch } from '../../marks';
-  import { createMockBridge } from './mock';
-  import { catalogFromSetpack, type SetPackJson } from './setpack';
   import { useStats } from '../stats';
 
   type View = 'panel' | 'marks';
@@ -37,7 +42,6 @@
   const panelOpen = ref(true);
 
   // The mock, with close() hiding the panel and Ctrl+H showing it, as the shell does.
-  const mock = createMockBridge();
   const opened = new Set<() => void>();
   const bridge: PlannerBridge = {
     ...mock,
@@ -73,7 +77,6 @@
     return { w: tiles * 89 + (rows[0].flag ? 56 : 0) + 17, h: rows.length * 110 - 4 };
   });
 
-  const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
   const cases = scenarios;
   const scenario = ref(cases[1].name);
   const step = ref(0);

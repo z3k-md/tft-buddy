@@ -1,17 +1,16 @@
 // `bun test`. When the planner's board is asked about, and which of the changes show.
 import { expect, test } from 'bun:test';
 import { shallowRef } from 'vue';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFit } from './fit';
 import type { PlanView } from '../planView';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 import type { Fit, Levels, OverviewPack, Term } from '../../contract';
 import type { TermHit } from './termSearch';
 import { itemTerm, unitTerm } from '../terms';
 
-const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const index = new CatalogIndex(set19);
 const [yorick, ...team] = index.units.slice(0, 5).map((u) => u.id);
 const replaces = team.map((unit_id, i) => ({ unit_id, delta: i / 10, games: 50 }));
 const joins = { delta: 0.2, games: 80 };

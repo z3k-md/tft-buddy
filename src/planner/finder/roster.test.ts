@@ -1,11 +1,10 @@
 // `bun test`. The roster over the frozen Set 19 pack.
 import { expect, test } from 'bun:test';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from '../catalog';
 import { costTiers, sharedNames } from './roster';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 
-const { units } = new CatalogIndex(catalogFromSetpack(setpack as unknown as SetPackJson));
+const { units } = new CatalogIndex(set19);
 const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b));
 
 test('by cost: cheapest first, each by name, every unit once', () => {

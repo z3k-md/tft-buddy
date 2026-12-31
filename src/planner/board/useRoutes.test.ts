@@ -1,18 +1,16 @@
 // `bun test`. When the routes are looked for, and which answer stands.
 import { expect, test } from 'bun:test';
 import { ref, shallowRef } from 'vue';
-import pack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, pending, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import { createMockBridge } from '../mock/mock';
 import { viewPlan } from '../planView';
 import type { Route, RouteAsk } from './routes';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19, set19Bridge } from '../mock/set19';
 import { useRoutes } from './useRoutes';
 
-const catalog = catalogFromSetpack(pack as SetPackJson);
+const catalog = set19;
 const index = new CatalogIndex(catalog);
-const state = await createMockBridge({ catalog }).state();
+const state = await set19Bridge().state();
 
 function setup() {
   const asked: { ask: RouteAsk; answer: (r: Route[] | null) => void }[] = [];

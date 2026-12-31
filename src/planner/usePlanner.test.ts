@@ -5,10 +5,8 @@ import { mountSetup, pending, settled } from '../testing';
 import type { PlannerBridge } from './bridge';
 import statuses from '../../crates/planner/tests/fixtures/collab_statuses.json';
 import gamedata from '../../crates/planner/tests/fixtures/gamedata.set19.json';
-import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import type { BoardSeen, CollabStatus, EditError, GameData, PlanState } from '../contract';
-import { createMockBridge } from './mock/mock';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19Bridge } from './mock/set19';
 import { usePlanner } from './usePlanner';
 
 const status = (name: string) =>
@@ -21,7 +19,7 @@ async function setup(
     state?: (mock: PlannerBridge) => Promise<PlanState>;
   } & Partial<Pick<PlannerBridge, 'snapshot' | 'collab' | 'pickCollab' | 'onBoard'>> = {}
 ) {
-  const mock = createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) });
+  const mock = set19Bridge();
   let push: ((s: PlanState) => void) | null = null;
   const bridge: PlannerBridge = {
     ...mock,
@@ -189,7 +187,7 @@ describe('snapshot', () => {
 describe('answers that come out of order', () => {
   /** usePlanner over a bridge whose answers wait to be settled, and its events. */
   function setup() {
-    const mock = createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) });
+    const mock = set19Bridge();
     const asked = {
       state: pending<PlanState>(),
       gamedata: [] as ReturnType<typeof pending<GameData | null>>[],

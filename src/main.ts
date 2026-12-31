@@ -32,6 +32,6 @@ if (load) {
   if (import.meta.env.DEV && view === 'panel')
     void import('./panel/shots').then((m) => m.tellChanges());
 } else if (import.meta.env.DEV) {
-  // A plain browser (`bun run vite`): the planner with a mock backend.
+  // A plain browser (`bun run vite`): the planner without the app.
   void import('./planner/mock/MockHarness.vue').then((m) => createApp(m.default).mount('#app'));
 }

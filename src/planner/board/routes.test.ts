@@ -1,16 +1,15 @@
 // `bun test`. The routes to Smeech, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
 import gamedata from '../../../crates/planner/tests/fixtures/gamedata.set19.json';
-import pack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from '../catalog';
 import { GameText } from '../tips/gamedata';
 import type { GameData } from '../../contract';
 import { findRoutes, SMEECH, TRAITS_NEEDED, type RouteAsk } from './routes';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 import { activeTraits, tallyTraits, type Stars } from '../tally';
 
 const { unlockable } = new GameText(gamedata as unknown as GameData);
-const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson), unlockable);
+const index = new CatalogIndex(set19, unlockable);
 
 const id = (name: string) => index.units.find((u) => u.name === name)!.id;
 const ids = (names: string) => names.split(', ').map(id);

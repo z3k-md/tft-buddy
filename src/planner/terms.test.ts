@@ -1,8 +1,7 @@
 // `bun test`. What the terms searched for do to one another.
 import { expect, test } from 'bun:test';
-import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19 } from './mock/set19';
 import type { Term } from '../contract';
 import {
   itemTerm,
@@ -18,7 +17,7 @@ import {
   unitTerm,
 } from './terms';
 
-const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const index = new CatalogIndex(set19);
 const item = (name: string) =>
   itemTerm(index, index.catalog.items.find((i) => i.name === name)!.id);
 const unit = (name: string) => unitTerm(index, index.units.find((u) => u.name === name)!.id);

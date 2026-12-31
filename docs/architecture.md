@@ -29,13 +29,14 @@ set: the champions, traits and items they all name
 | `crates/gamestate` | The [screen reader](reader.md), the only source of match state so far |
 | `crates/perf` | The performance log |
 | `crates/cases` | Finds the unpublished screenshots some tests need |
+| `crates/harness` | The planner and the stats as WebAssembly, for the UI in a plain browser and its tests. Never in the app |
 
 ## UI
 
 | | |
 | --- | --- |
 | `src/panel` | The panel window and Settings |
-| `src/planner` | The planner: `board`, the `finder`'s tabs, the `explorer`, `tips`, the `parts` they share, the `bridge` to Rust, and the browser's `mock` of it |
+| `src/planner` | The planner: `board`, the `finder`'s tabs, the `explorer`, `tips`, the `parts` they share, the `bridge` to Rust, and the `mock` app it runs on in a browser and in tests |
 | `src/contract.ts` | What crosses between Rust and the UI, written from the Rust by a test in `src-tauri/src/contract.rs` |
 | `src/ui` | What any window can use |
 | `src/overlay` | The frames over the shop, and the Collab badge's card |

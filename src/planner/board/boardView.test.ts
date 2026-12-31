@@ -1,19 +1,17 @@
 // `bun test`. What the board shows for the row the pointer is on, and until when.
 import { expect, test } from 'bun:test';
 import { computed, ref, shallowRef } from 'vue';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import { createMockBridge } from '../mock/mock';
 import { viewPlan } from '../planView';
 import type { Route } from './routes';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19, set19Bridge } from '../mock/set19';
 import type { FinishRow } from './useFinishes';
 import { useBoardView, type BoardView, type Row, type Under } from './boardView';
 
-const catalog = catalogFromSetpack(setpack as SetPackJson);
+const catalog = set19;
 const index = new CatalogIndex(catalog);
-const state = await createMockBridge({ catalog }).state();
+const state = await set19Bridge().state();
 const KDA = 'DA_KDA19';
 const STAR = catalog.units.find((u) => u.traits.includes(KDA))!.id;
 
@@ -49,7 +47,7 @@ function setup(start: Under = 'finishes') {
         rows: computed(() => rows.value),
         mine: computed(() => (held.value.size ? held.value : plan.value.copies)),
       },
-      bridge: createMockBridge({ catalog }),
+      bridge: set19Bridge(),
       styleAt: () => null,
     })
   );

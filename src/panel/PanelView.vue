@@ -11,7 +11,7 @@
   import SampleMenu from './SampleMenu.vue';
   import SettingsView from './SettingsView.vue';
   import WelcomeCard from './WelcomeCard.vue';
-  import { tauriBridge } from '../planner/bridge';
+  import { plannerBridge } from '../planner/bridge';
   import { useStats } from '../planner/stats';
   import { invoke } from '../perf';
   import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -23,7 +23,7 @@
   import { fitPage } from './fit';
   import { holdSettings } from './settings';
 
-  const bridge = tauriBridge();
+  const bridge = plannerBridge();
   /** The stats pack, for the planner and Settings. */
   const stats = useStats(bridge);
   const settingsOpen = ref(false);

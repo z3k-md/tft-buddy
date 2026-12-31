@@ -2,14 +2,12 @@
 // back once the problem has cleared and returns.
 import { describe, expect, test } from 'bun:test';
 import { nextTick, shallowRef } from 'vue';
-import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup } from '../testing';
-import { createMockBridge } from './mock/mock';
 import { useStorageNotice } from './notices';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19Bridge } from './mock/set19';
 import type { PlanState } from '../contract';
 
-const base = await createMockBridge({ catalog: catalogFromSetpack(pack as SetPackJson) }).state();
+const base = await set19Bridge().state();
 const FAILED = 'Could not save the plans: disk full';
 
 function setup() {

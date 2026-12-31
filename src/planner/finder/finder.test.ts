@@ -3,18 +3,17 @@
 import { describe, expect, test } from 'bun:test';
 import { shallowRef } from 'vue';
 import answers from '../../../crates/link/tests/fixtures/explorer.json';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import stats from '../../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFinder } from './finder';
 import type { FinderTab } from './tabs';
 import { levelsText } from '../levels';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 import type { Explored, OverviewPack, Term } from '../../contract';
 import { itemTerm, termName, unitTerm } from '../terms';
 
-const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const index = new CatalogIndex(set19);
 const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;
 const traitId = (name: string) => index.traits.find((t) => t.name === name)!.id;
 const pack = { ...stats, items: [], explorer_boards: 'boards' } as unknown as OverviewPack;

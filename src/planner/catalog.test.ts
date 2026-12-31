@@ -1,10 +1,9 @@
 // `bun test`. The catalog index's trait kinds and emblems, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
-import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19 } from './mock/set19';
 
-const index = new CatalogIndex(catalogFromSetpack(pack as SetPackJson));
+const index = new CatalogIndex(set19);
 const names = (ts: { name: string }[]) => ts.map((t) => t.name);
 
 describe('trait kinds', () => {
@@ -18,7 +17,7 @@ describe('trait kinds', () => {
   });
 
   test('a catalog without kinds offers the single trait view', () => {
-    const catalog = catalogFromSetpack(pack as SetPackJson);
+    const catalog = set19;
     const bare = new CatalogIndex({
       ...catalog,
       traits: catalog.traits.map((t) => (t.unique ? t : { ...t, kind: null })),

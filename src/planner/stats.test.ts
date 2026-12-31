@@ -3,9 +3,8 @@ import { expect, test } from 'bun:test';
 import pack from '../../crates/link/tests/fixtures/stats.json';
 import kept from '../../crates/link/tests/fixtures/stats_builds.json';
 import { mountSetup, pending, settled } from '../testing';
-import setpack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19 } from './mock/set19';
 import {
   ago,
   byCarries,
@@ -80,7 +79,7 @@ test('a comp opens on its most played late board', () => {
 });
 
 test('a board lists its carries, then the dearest, however the pack orders them', () => {
-  const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+  const index = new CatalogIndex(set19);
   // Jinx and Kayle cost 4, Swain 3 and Olaf 1; one the set doesn't have goes last.
   const board = ['DA_Kayle19', 'DA_Jinx19', 'DA_Olaf19', 'gone', 'DA_Swain19'];
   const listed = ['DA_Swain19', 'DA_Kayle19', 'DA_Jinx19', 'DA_Olaf19', 'gone'];
@@ -116,7 +115,7 @@ test("a comp's numbers are graded around an average player's", () => {
 });
 
 test('the search finds a comp by its name, a champion or a trait', () => {
-  const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+  const index = new CatalogIndex(set19);
   expect(compMatches(kayle, 'swiftstriker', index)).toBe(true);
   expect(compMatches(kayle, 'kayle yorick', index)).toBe(true);
   expect(compMatches(kayle, 'pentakill', index)).toBe(true);
@@ -124,7 +123,7 @@ test('the search finds a comp by its name, a champion or a trait', () => {
 });
 
 test('the same search matches saved names, champions and their traits, including partial plans', () => {
-  const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+  const index = new CatalogIndex(set19);
   const plan: PlanSummary = {
     id: 'a',
     name: 'My reroll',
@@ -139,7 +138,7 @@ test('the same search matches saved names, champions and their traits, including
 });
 
 test('comps are found by nicknames and without punctuation, as champions are', () => {
-  const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+  const index = new CatalogIndex(set19);
   const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;
   const plan = (name: string, ...units: string[]): PlanSummary => ({
     id: name,

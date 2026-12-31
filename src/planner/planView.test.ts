@@ -1,15 +1,13 @@
 // `bun test`. What the screen counts from the active plan, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
-import pack from '../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from './catalog';
-import { createMockBridge } from './mock/mock';
 import { viewPlan } from './planView';
-import { catalogFromSetpack, type SetPackJson } from './mock/setpack';
+import { set19, set19Bridge } from './mock/set19';
 import type { Plan } from '../contract';
 
-const catalog = catalogFromSetpack(pack as SetPackJson);
+const catalog = set19;
 const index = new CatalogIndex(catalog);
-const base = await createMockBridge({ catalog }).state();
+const base = await set19Bridge().state();
 const baron = index.units.find((u) => u.slots === 2)!;
 const jinx = index.unit('DA_Jinx19')!;
 

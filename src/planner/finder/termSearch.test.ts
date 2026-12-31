@@ -1,13 +1,12 @@
 // `bun test`. What the search makes of what is typed, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
-import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { CatalogIndex } from '../catalog';
-import { catalogFromSetpack, type SetPackJson } from '../mock/setpack';
+import { set19 } from '../mock/set19';
 import type { StatsComp, Term } from '../../contract';
 import { mergeTerms, termName, termText } from '../terms';
 import { TermSearch } from './termSearch';
 
-const index = new CatalogIndex(catalogFromSetpack(setpack as SetPackJson));
+const index = new CatalogIndex(set19);
 const search = new TermSearch(index);
 
 const hits = (text: string, on: Term[] = []) => search.read(text, on).hits.map((h) => h.name);

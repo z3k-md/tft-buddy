@@ -364,6 +364,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "buddy-harness"
+version = "0.3.1"
+dependencies = [
+ "buddy-link",
+ "buddy-planner",
+ "buddy-set",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "buddy-link"
 version = "0.3.1"
 dependencies = [
