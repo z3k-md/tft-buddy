@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::numbers::UnitNo;
 use super::tally::Tally;
@@ -20,14 +21,14 @@ pub(super) const MIN_BOARDS: u32 = 25;
 const MIN_TEAM: usize = 3;
 
 /// Against the board as it is. `None` and left out are those on too few boards.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct Fit {
     pub joins: Option<Change>,
     /// By who leaves, best first.
     pub replaces: Vec<Replaced>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Replaced {
     pub unit_id: String,
     #[serde(flatten)]
@@ -35,7 +36,7 @@ pub struct Replaced {
 }
 
 /// How much better boards with the change placed: below 0 is better.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
 pub struct Change {
     pub delta: f64,
     /// The boards with it.

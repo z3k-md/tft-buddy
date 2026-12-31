@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use ts_rs::TS;
 
 use super::super::Boards;
 use super::super::items::distinct;
@@ -24,24 +25,24 @@ use super::{MIN_BOARDS, Term, rounded};
 
 /// The most filters at once, the most choices in one: all that a search's components can make, and
 /// the most terms in a choice.
-const MAX_FILTERS: usize = 16;
+pub const MAX_FILTERS: usize = 16;
 const MAX_ANY: usize = 16;
 const MAX_ALL: usize = 16;
 
 /// Boards that any of these is true of.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Filter {
     pub any: Vec<Choice>,
 }
 
 /// Boards that all of these are true of: a champion, say, and what they hold or don't.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Choice {
     pub all: Vec<Part>,
 }
 
 /// Boards with a term, or without it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Part {
     #[serde(flatten)]
     pub term: Term,
@@ -57,7 +58,7 @@ pub struct TooManyFilters;
 
 /// The boards every filter leaves, and what is on them. The rows are in no order, and one on fewer
 /// than [`MIN_BOARDS`] is left out.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct Table {
     pub total: Finishes,
     /// How every board there is placed, whatever is asked: what an average is good or bad beside.
@@ -78,13 +79,13 @@ pub struct Table {
     pub comps: Vec<TableRow>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct HeldRows {
     pub unit_id: String,
     pub rows: Vec<TableRow>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct TableRow {
     pub id: String,
     /// A champion's star, or a trait's breakpoint.
@@ -96,7 +97,7 @@ pub struct TableRow {
 }
 
 /// How some boards placed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, TS)]
 pub struct Finishes {
     pub boards: u32,
     /// These are `None` on too few boards.

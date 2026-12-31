@@ -4,6 +4,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// The last a source knew of something, and when that was. The value stands while its source
 /// can't see it (the screen reader's board through a fight), and [`Latest::since`] tells one that is
@@ -55,7 +56,7 @@ pub struct MatchState {
 }
 
 /// The stage and round, "2-1".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 pub struct Stage {
     pub stage: u8,
     pub round: u8,
@@ -68,7 +69,7 @@ impl fmt::Display for Stage {
 }
 
 /// XP toward the next level, "2/6".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Xp {
     pub current: u32,
     pub needed: u32,
@@ -97,7 +98,7 @@ pub struct Unit {
 }
 
 /// Where one of the player's units stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Place {
     /// Fielded, on one of the board's hexes.

@@ -21,9 +21,11 @@ use buddy_link::{Finish, Late};
 use buddy_planner::CollabStatus;
 use buddy_set::Catalog;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
+use ts_rs::TS;
 
 use crate::data::stats::Stats;
+use crate::events;
 use crate::locks::lock;
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
@@ -33,10 +35,6 @@ use crate::windows::spot::{centre_of, centred_at, unit};
 use crate::windows::{game_rect, overlay};
 
 pub const LABEL: &str = "collab";
-/// The [`Badge`], or null, to its window.
-pub const BADGE_EVENT: &str = "collab://badge";
-/// The [`Card`] to draw, or null, to the overlay.
-pub const CARD_EVENT: &str = "collab://card";
 
 /// The window's size in pixels of a 1440-tall game, with a number on it and without
 /// (src/collab/CollabBadge.vue).
@@ -56,8 +54,8 @@ const DOCK_HOLD_MS: u64 = 700;
 const FINISHES: usize = 3;
 
 /// What the badge and its card show.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Badge {
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct CollabBadge {
     trait_id: String,
     /// Everyone with Collab this match, the cheapest first.
     units: Vec<BadgeUnit>,
@@ -67,8 +65,8 @@ pub struct Badge {
     finishes: Vec<BadgeFinish>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct BadgeUnit {
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct BadgeUnit {
     unit_id: String,
     name: String,
     cost: u8,
@@ -76,8 +74,8 @@ struct BadgeUnit {
     grouped: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct BadgeFinish {
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct BadgeFinish {
     /// The group's champions, then the rest, each the cheapest first.
     units: Vec<BadgeUnit>,
     /// The share of its boards that came first or second.
@@ -85,9 +83,9 @@ struct BadgeFinish {
 }
 
 /// The card, and the badge it belongs to as shares of the game's client area.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct Card<'a> {
-    badge: &'a Badge,
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct CollabCard<'a> {
+    badge: &'a CollabBadge,
     x: f64,
     y: f64,
     w: f64,
@@ -99,14 +97,14 @@ struct Group {
     /// As the stats pack lists it: sorted, without Sona.
     unit_ids: Vec<String>,
     /// The badge without its stats.
-    badge: Badge,
+    badge: CollabBadge,
     /// Every champion, to name the ones on the boards to end on.
     catalog: Arc<Catalog>,
 }
 
 struct Known {
     group: Option<Group>,
-    badge: Option<Badge>,
+    badge: Option<CollabBadge>,
     /// The game's client area and the badge's place while the pointer is over it: its card is up.
     pointed: Option<(ClientRect, Rect)>,
 }
@@ -166,7 +164,7 @@ fn sync(app: &AppHandle, known: &mut Known) {
         None => group.badge.clone(),
     });
     if known.badge != badge {
-        let _ = app.emit_to(LABEL, BADGE_EVENT, &badge);
+        events::COLLAB_BADGE.send_to(app, LABEL, &badge);
         known.badge = badge;
         if known.pointed.is_some() {
             send_card(app, known);
@@ -181,7 +179,7 @@ fn of_group(status: &CollabStatus, catalog: &Arc<Catalog>) -> Option<Group> {
     let everyone = unit_ids.iter().chain(&status.always);
     let mut units = named(everyone, &unit_ids, catalog);
     units.sort_by(|a, b| (a.cost, &a.name).cmp(&(b.cost, &b.name)));
-    let badge = Badge {
+    let badge = CollabBadge {
         trait_id: status.trait_id.clone(),
         units,
         late: None,
@@ -212,7 +210,7 @@ fn named<'a>(
 
 impl Group {
     /// Its badge with these stats.
-    fn with(&self, late: Option<Late>, finishes: &[Finish]) -> Badge {
+    fn with(&self, late: Option<Late>, finishes: &[Finish]) -> CollabBadge {
         let finish = |f: &Finish| {
             let mut units = named(&f.unit_ids, &self.unit_ids, &self.catalog);
             units.sort_by(|a, b| (!a.grouped, a.cost, &a.name).cmp(&(!b.grouped, b.cost, &b.name)));
@@ -221,7 +219,7 @@ impl Group {
                 top2: f.top2,
             }
         };
-        Badge {
+        CollabBadge {
             late,
             finishes: finishes.iter().take(FINISHES).map(finish).collect(),
             ..self.badge.clone()
@@ -262,12 +260,12 @@ fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
 }
 
 fn send_card(app: &AppHandle, known: &Known) {
-    let _ = app.emit_to(overlay::LABEL, CARD_EVENT, known.card());
+    events::COLLAB_CARD.send_to(app, overlay::LABEL, &known.card());
 }
 
 impl Known {
     /// The card to draw, while the pointer is over the badge.
-    fn card(&self) -> Option<Card<'_>> {
+    fn card(&self) -> Option<CollabCard<'_>> {
         let (client, at) = self.pointed?;
         Some(card(self.badge.as_ref()?, client, at))
     }
@@ -275,7 +273,7 @@ impl Known {
 
 /// The badge as it is now, for a window that just loaded.
 #[tauri::command(rename_all = "snake_case")]
-pub fn collab_badge() -> Option<Badge> {
+pub fn collab_badge() -> Option<CollabBadge> {
     lock(&KNOWN).badge.clone()
 }
 
@@ -288,9 +286,9 @@ pub fn collab_card(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, on: bo
     send_card(&app, &known);
 }
 
-fn card(badge: &Badge, client: ClientRect, (x, y, w, h): Rect) -> Card<'_> {
+fn card(badge: &CollabBadge, client: ClientRect, (x, y, w, h): Rect) -> CollabCard<'_> {
     let (cw, ch) = (f64::from(client.width), f64::from(client.height));
-    Card {
+    CollabCard {
         badge,
         x: f64::from(x - client.x) / cw,
         y: f64::from(y - client.y) / ch,

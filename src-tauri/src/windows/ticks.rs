@@ -18,8 +18,10 @@ use std::sync::Mutex;
 
 use buddy_planner::{FlagColor, ShopMark, ShopMarks};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
+use ts_rs::TS;
 
+use crate::events;
 use crate::locks::lock;
 use crate::status::ClientRect;
 use crate::windows::native_window::Rect;
@@ -27,8 +29,6 @@ use crate::windows::popup::{Change, Popup};
 use crate::windows::spot::unit;
 
 pub const LABEL: &str = "ticks";
-/// The boxes to draw, to the ticks window.
-pub const EVENT: &str = "ticks://boxes";
 
 /// A box's size and how far it reaches past the card's top and right edges, in pixels of a
 /// 1440-tall game: as far as the mark's frame does (src/overlay/ShopMarks.vue), and over no trait or
@@ -38,8 +38,8 @@ const BOX_H: f64 = 42.0;
 const OUT: f64 = 5.0;
 
 /// One box, as fractions of the ticks window.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct TickBox {
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct TickBox {
     /// The card's slot, 0-4 from the left.
     index: u8,
     /// The champion a click ticks off.
@@ -115,7 +115,7 @@ fn sync(app: &AppHandle, ticks: &mut Ticks) {
     ticks.boxes = boxes;
     // Sent again with each raise too, so a page that loaded late catches up.
     if redraw || matches!(placed, Some(Change::Move | Change::Raise)) {
-        let _ = app.emit_to(LABEL, EVENT, &ticks.boxes);
+        events::TICKS.send_to(app, LABEL, &ticks.boxes);
     }
 }
 

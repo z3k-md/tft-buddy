@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 pub const METATFT: &str = "https://data.metatft.com";
 
@@ -17,7 +18,7 @@ pub fn metatft_path(set: u32) -> String {
 pub type Curve = Vec<(f64, f64)>;
 
 /// The game's tooltip text for one set, trimmed to what the planner shows.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct GameData {
     pub set: u32,
     /// The game build it describes ("rls-19.2.0.6144448..."), when the source says.
@@ -34,7 +35,7 @@ pub struct GameData {
     pub items: Vec<ItemText>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct TraitText {
     pub id: String,
     pub name: String,
@@ -52,7 +53,7 @@ pub struct TraitText {
     pub attributes: BTreeMap<String, Vec<f64>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct TraitEffect {
     pub min_units: u32,
     pub max_units: u32,
@@ -65,7 +66,7 @@ pub struct TraitEffect {
     pub variables: BTreeMap<String, f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct UnitText {
     pub id: String,
     pub role: Option<String>,
@@ -73,7 +74,7 @@ pub struct UnitText {
     pub unlock: Option<Unlock>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Unlock {
     /// The player level it needs, when it needs one.
     pub level: Option<u32>,
@@ -82,7 +83,7 @@ pub struct Unlock {
     pub text: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ItemText {
     pub id: String,
     /// The line of stats it gives, a template like a trait's `desc`: values with stat icons.

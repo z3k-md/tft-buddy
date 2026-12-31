@@ -46,6 +46,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::plan::Plan;
 use crate::tabs::FlagColor;
@@ -68,7 +69,7 @@ const HIDDEN_MS: u64 = 50;
 /// A rectangle as fractions of the game window's client area: `x` and `y` are the top-left
 /// corner, `0 <= x`, `0 <= y`, `x + w <= 1`, `y + h <= 1`, `w > 0`, `h > 0`. It doesn't depend
 /// on DPI or window size; the overlay, which covers the client area, scales it to pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct NormRect {
     pub x: f32,
     pub y: f32,
@@ -144,7 +145,7 @@ pub struct ShopFrame {
 }
 
 /// A frame drawn around a shop card.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ShopMark {
     /// The slot, 0-4 from the left.
     pub index: u8,
@@ -162,7 +163,7 @@ pub struct ShopMark {
 
 /// `planner_done`'s arguments: the player ticks a champion off (they have the stars they want, so
 /// its marks stop for the rest of the match), or takes the tick back.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DoneArgs {
     /// A [`buddy_set::CatalogUnit`] id.
     pub unit_id: String,
@@ -171,7 +172,7 @@ pub struct DoneArgs {
 
 /// The marks to draw now, emitted as `planner://marks`. Each one replaces the previous one
 /// whole; see the module docs for the rules.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct ShopMarks {
     /// Don't draw these marks after this time, Unix ms: the frame's `t_ms + MARK_TTL_MS`.
     pub expires_ms: u64,

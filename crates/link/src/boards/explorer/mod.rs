@@ -28,13 +28,16 @@ mod with;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use ts_rs::TS;
 
 use super::Boards;
 use super::numbers::ItemNo;
 pub use gains::HolderRow;
 pub(super) use index::Index;
 pub use levels::{LevelCell, LevelGrid, Levels, StarRow};
-pub use table::{Choice, Filter, Finishes, HeldRows, Part, Table, TableRow, TooManyFilters};
+pub use table::{
+    Choice, Filter, Finishes, HeldRows, MAX_FILTERS, Part, Table, TableRow, TooManyFilters,
+};
 
 /// The most terms at once.
 const MAX_TERMS: usize = 6;
@@ -43,7 +46,7 @@ const MIN_BOARDS: u32 = 8;
 const MIN_WITH: usize = 30;
 
 /// One thing the player typed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Term {
     /// At this star or better, or at just this one.
@@ -66,7 +69,7 @@ pub enum Term {
 }
 
 /// Averages are placements, so lower is better. Lists are best first unless they say otherwise.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct Explored {
     /// The ranked boards with every term.
     pub boards: u32,
@@ -83,7 +86,7 @@ pub struct Explored {
     /// Who holds the items typed, when no champion was. Artifacts and radiants first.
     pub held: Vec<HeldItem>,
     /// Who carries with the traits typed, most often first.
-    pub carries: Vec<Holder>,
+    pub carries: Vec<ItemHolder>,
     /// By champion typed.
     pub builds: Vec<UnitBuilds>,
     /// Of a champion typed with no other.
@@ -95,7 +98,7 @@ pub struct Explored {
 }
 
 /// A trait's breakpoints side by side.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Depths {
     pub trait_id: String,
     /// The one typed.
@@ -105,7 +108,7 @@ pub struct Depths {
     pub steps: Vec<Depth>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Depth {
     pub count: u32,
     pub average: Option<f64>,
@@ -113,7 +116,7 @@ pub struct Depth {
 }
 
 /// An item, and who holds it most.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Slam {
     pub item_id: String,
     pub average: Option<f64>,
@@ -121,7 +124,7 @@ pub struct Slam {
     pub holder: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct HeldItem {
     pub item_id: String,
     /// The boards these are of, and their average. For an artifact or a radiant, boards of every
@@ -129,11 +132,11 @@ pub struct HeldItem {
     pub boards: u32,
     pub average: Option<f64>,
     /// Most often first, or those an artifact or a radiant does most for, with their `usual`.
-    pub holders: Vec<Holder>,
+    pub holders: Vec<ItemHolder>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Holder {
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ItemHolder {
     pub unit_id: String,
     pub average: Option<f64>,
     /// What all its finished builds average, when that is what to compare with.
@@ -143,7 +146,7 @@ pub struct Holder {
     pub item_ids: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct UnitBuilds {
     pub unit_id: String,
     /// All its finished builds here: what the ones below compare with.
@@ -154,7 +157,7 @@ pub struct UnitBuilds {
 }
 
 /// The artifacts and radiants on a champion, on boards of every rank.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct UnitSpecial {
     pub unit_id: String,
     pub artifacts: ItemsOn,
@@ -163,7 +166,7 @@ pub struct UnitSpecial {
     pub radiants: ItemsOn,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct ItemsOn {
     /// All its finished builds there: what these compare with.
     pub average: Option<f64>,
@@ -171,21 +174,21 @@ pub struct ItemsOn {
 }
 
 /// Thief's Gloves are alone in one.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Build {
     pub item_ids: Vec<String>,
     pub average: f64,
     pub boards: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ItemOn {
     pub item_id: String,
     pub average: f64,
     pub boards: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CompGroup {
     /// The terms left out, by their place.
     pub without: Vec<usize>,
@@ -193,7 +196,7 @@ pub struct CompGroup {
     pub rows: Vec<CompRow>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CompRow {
     pub key: String,
     pub name: String,
@@ -209,26 +212,26 @@ pub struct CompRow {
     pub reroll: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct TraitStep {
     pub trait_id: String,
     pub count: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CompCarrier {
     pub unit_id: String,
     pub item_ids: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct WithUnit {
     pub unit_id: String,
     pub average: Option<f64>,
     pub boards: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct WithTrait {
     pub trait_id: String,
     pub count: u32,

@@ -7,6 +7,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::{Boards, UnitCopy};
@@ -20,7 +21,7 @@ use super::{MIN_BOARDS, Term};
 const THREADS: usize = 4;
 
 /// A champion's finished builds with the items, against those without them.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct HolderRow {
     pub unit_id: String,
     /// How many builds have them, and the share of all the champion's.

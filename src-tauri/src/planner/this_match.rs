@@ -11,13 +11,12 @@
 use std::path::Path;
 
 use buddy_match::{CollabSign, Latest, Sight};
-use buddy_planner::api::events;
 use buddy_planner::{
     CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
 };
-use tauri::Emitter;
 
 use super::Planner;
+use crate::events;
 use crate::locks::lock;
 use crate::status::now_ms;
 use crate::windows::{collab_badge, panel};
@@ -187,7 +186,7 @@ impl Planner {
     /// lock held, as [`Planner::sync_collab`] is.
     fn send_done(&self, this_match: &Match) -> Vec<String> {
         let done: Vec<String> = this_match.done().iter().cloned().collect();
-        let _ = self.app.emit(events::DONE, &done);
+        events::PLANNER_DONE.send(&self.app, &done);
         self.tick_strip(this_match.done());
         done
     }
@@ -305,7 +304,7 @@ impl Planner {
             status.ruled_out
         );
         this_match.collab_sent = Some(status.clone());
-        let _ = self.app.emit(events::COLLAB, &status);
+        events::PLANNER_COLLAB.send(&self.app, &status);
         collab_badge::group(&self.app, &status, &self.catalog);
         Some(status)
     }

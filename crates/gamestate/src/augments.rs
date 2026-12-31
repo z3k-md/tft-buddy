@@ -12,6 +12,7 @@ use buddy_vision::wide;
 use image::imageops::{self, FilterType};
 use image::{Rgba, RgbaImage};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::pixel::luma;
 use crate::state::Stage;
@@ -36,7 +37,7 @@ const MIN_INK: usize = 60;
 const SAME: f32 = 0.99;
 
 /// How rare an augment is: the colour its icon is drawn in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Tier {
     Silver,

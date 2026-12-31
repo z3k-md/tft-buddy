@@ -4,7 +4,7 @@
 //! At start it is the cached copy when there is one for the catalog's set, else the bundled
 //! `data/gamedata.json`, so tooltips work offline from the first frame. A background thread then
 //! downloads [`METATFT`]'s current export at start and every few hours, with `If-None-Match` so an
-//! unchanged file costs a 304. A new one is trimmed, cached and put in use, and [`GAMEDATA_EVENT`]
+//! unchanged file costs a 304. A new one is trimmed, cached and put in use, and [`events::GAMEDATA`]
 //! tells the windows to ask again. Nothing waits on it: a failed download keeps what is in use.
 
 use std::path::{Path, PathBuf};
@@ -15,14 +15,13 @@ use buddy_link::client::Fetched;
 use buddy_link::gamedata::{GameData, METATFT, metatft_path};
 use buddy_link::{Client, read_json, write_json};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
+use crate::events;
 use crate::locks::{read, write};
 use crate::status::now_ms;
 use crate::threads;
 
-/// Sent to every window when newer game text is in use.
-pub const GAMEDATA_EVENT: &str = "gamedata";
 pub const BUNDLED_FILE: &str = "gamedata.json";
 /// How often the export is checked while the app runs.
 const REFRESH_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -94,7 +93,7 @@ impl GameDataStore {
             loop {
                 match store.refresh(&client) {
                     Ok(true) => {
-                        let _ = app.emit(GAMEDATA_EVENT, ());
+                        events::GAMEDATA.send(&app, &());
                     }
                     Ok(false) => {}
                     Err(e) => log::warn!("game text: couldn't refresh: {e}"),

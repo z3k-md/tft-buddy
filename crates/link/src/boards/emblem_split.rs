@@ -1,6 +1,7 @@
 //! Every comp's numbers for the Meta list, with an emblem on the board and without.
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::numbers::BoardNo;
 use super::{Boards, Comp};
@@ -10,14 +11,14 @@ use crate::stats::StatsLineup;
 const MIN_BOARDS: u32 = 25;
 
 /// A comp's numbers over its boards with an emblem and over those without.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct EmblemSplit {
     pub key: String,
     pub with: Option<CompSlice>,
     pub without: Option<CompSlice>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CompSlice {
     pub count: u32,
     pub avg_place: f64,

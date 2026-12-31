@@ -35,6 +35,7 @@ use std::collections::BTreeMap;
 
 use buddy_set::{Catalog, CollabGroups};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::shop::{MIN_CONFIDENCE, SHOP_SLOTS, ShopFrame, SlotKind};
 
@@ -46,7 +47,7 @@ const COLLAB_WEIGHT: u32 = 3;
 const SETTLED_BY: u32 = COLLAB_WEIGHT + 1;
 
 /// Where the game's Collab group stands, for the planner UI.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CollabStatus {
     /// The lobby trait's id.
     pub trait_id: String,
@@ -74,7 +75,7 @@ pub struct CollabStatus {
 
 /// The arguments of `planner_collab_pick`: pick a group for this game, or (`None`) go back to
 /// what the game shows.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CollabPickArgs {
     pub group: Option<usize>,
 }

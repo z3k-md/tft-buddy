@@ -4,6 +4,7 @@
 //! level more. So boards only compare within a level, or a comp with others at the same ones.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::super::Boards;
 use super::super::numbers::UnitNo;
@@ -13,7 +14,7 @@ use super::index::STARS;
 use super::{MIN_BOARDS, rounded};
 
 /// Final levels, from the first to the last.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct Levels {
     pub from: u8,
     pub to: u8,
@@ -47,7 +48,7 @@ impl Levels {
 }
 
 /// How boards placed by final level, and by a champion's star.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct LevelGrid {
     /// Whose stars.
     pub unit_id: Option<String>,
@@ -57,14 +58,14 @@ pub struct LevelGrid {
     pub stars: Vec<StarRow>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct StarRow {
     /// Three is four too.
     pub star: u8,
     pub cells: Vec<LevelCell>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, TS)]
 pub struct LevelCell {
     /// `None` on too few boards.
     pub average: Option<f64>,

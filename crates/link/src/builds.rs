@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::boards::THIEFS_GLOVES;
 use crate::stats::{PLACEMENT_VARIANCE, StatsBuild, StatsPack};
@@ -14,12 +15,12 @@ use crate::stats::{PLACEMENT_VARIANCE, StatsBuild, StatsPack};
 /// Rows on fewer copies than this say next to nothing: they come last, most played first.
 const MIN_COPIES: u32 = 25;
 /// Rows on fewer copies than this rank after every one on more.
-const THIN_COPIES: u32 = 100;
+pub const THIN_COPIES: u32 = 100;
 const MAX_BUILDS: usize = 20;
 /// Thin builds are listed only to bring the list up to this many.
 const FEW_BUILDS: usize = 6;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Builds {
     pub unit_id: String,
     pub holding: Vec<String>,
@@ -33,13 +34,13 @@ pub struct Builds {
     pub items: Vec<BuildRow>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
 pub struct Outcome {
     pub count: u32,
     pub avg_place: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct BuildRow {
     /// One item, or a whole build: the held items first, as held, then the rest. Thief's Gloves are
     /// a whole build alone.

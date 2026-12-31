@@ -8,6 +8,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::builds::Builds;
 use crate::stats::StatsPack;
@@ -17,7 +18,7 @@ pub(crate) const MOST: usize = 5;
 /// Fewer copies than this are nobody's habit.
 const MIN_COPIES: u32 = 25;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct HeldBy {
     pub unit_id: String,
     /// How many copies of the champion held it.

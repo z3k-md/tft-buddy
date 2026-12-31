@@ -23,6 +23,7 @@
 use buddy_vision::Frame;
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::cut::Region;
 use crate::layout::{Anchor, BOARD, PLAYER_LIST, STAGE, Screen, Spot};
@@ -71,7 +72,7 @@ pub struct Cues {
 }
 
 /// What a frame shows.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Scene {
     /// No match.

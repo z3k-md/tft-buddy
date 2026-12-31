@@ -7,7 +7,7 @@
 //! removed. The frontend asks for [`ArtManifest`]: each unit's name, cost and icon and each
 //! trait's, emblem's and completed item's icon, by id; an icon is a file path when the file is here
 //! (shown through Tauri's asset protocol) and its URL until then. When a download round finishes,
-//! [`ART_EVENT`] tells the windows to ask again.
+//! [`crate::events::ART`] tells the windows to ask again.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,12 +17,10 @@ use std::time::Duration;
 use buddy_link::write_atomic;
 use buddy_set::{ItemKind, SetPack, SetPackItem};
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::latest::Latest;
 use crate::locks::lock;
-
-/// Sent to every window when downloaded icons are ready to show.
-pub const ART_EVENT: &str = "art";
 
 const DDRAGON_CDN: &str = "https://ddragon.leagueoflegends.com/cdn/";
 /// Data Dragon's icons are a few kilobytes; anything far bigger isn't an icon.
@@ -78,7 +76,7 @@ fn items(pack: &SetPack, category: ItemKind) -> impl Iterator<Item = &SetPackIte
     pack.items.iter().filter(move |i| i.category == category)
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ArtUnit {
     pub id: String,
     /// The champion's name, for a window without the catalog.
@@ -88,7 +86,7 @@ pub struct ArtUnit {
 }
 
 /// A trait's, emblem's or completed item's icon, by its id.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ArtIcon {
     pub id: String,
     pub icon: Option<String>,
@@ -96,7 +94,7 @@ pub struct ArtIcon {
 
 /// The icon to draw for each unit, trait, emblem and completed item of the set pack
 /// (`art_manifest`), by id.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ArtManifest {
     pub units: Vec<ArtUnit>,
     pub traits: Vec<ArtIcon>,

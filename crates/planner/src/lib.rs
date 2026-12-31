@@ -8,13 +8,12 @@
 //!   marks drawn over it, and [`ShopMatcher`];
 //! - [`this_match`]: what's known of the match being played, and when the next one starts;
 //! - [`strip`]: the plan strip, which of the lit plans' champions the player has;
-//! - [`team_code`]: the game's Team Planner codes, in and out;
-//! - [`api`]: the Tauri commands and events, and the events' names.
+//! - [`team_code`]: the game's Team Planner codes, in and out.
 //!
-//! Every contract type is mirrored by hand in `src/planner/contract/types.ts`, and the JSON
-//! fixtures in `tests/fixtures/` are parsed by both sides, so a change here that isn't made there
-//! fails a test. The JSON is snake_case; enums with data are internally tagged with `kind`; plain
-//! enums are snake_case strings. `Option` fields are always present and `null` when empty.
+//! The types that reach the UI derive `TS`, and src/contract.ts is written from them
+//! (src-tauri/src/contract.rs). The JSON is snake_case; enums with data are internally tagged with
+//! `kind`; plain enums are snake_case strings. `Option` fields are always present and `null` when
+//! empty.
 //!
 //! **Only Rust writes plan state.** The UI sends a [`PlanEdit`] with the revision it last saw
 //! and renders the [`PlanState`] it gets back (and every `planner://state` event). Search and
@@ -22,7 +21,6 @@
 //!
 //! Portable: no Tauri, no Windows. Builds and tests on Linux.
 
-pub mod api;
 mod arrange;
 mod board;
 pub mod collab;

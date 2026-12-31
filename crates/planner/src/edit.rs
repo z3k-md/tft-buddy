@@ -17,19 +17,20 @@
 //! empty when the app starts.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::plan::{Hex, PlanState};
 use crate::team_code::ImportReport;
 
 /// The arguments of `planner_edit`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlannerEditArgs {
     pub expected_revision: u64,
     pub edit: PlanEdit,
 }
 
 /// A change to the plans. `index` is a position in the active plan's `units`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PlanEdit {
     /// Adds a unit at the end of the active plan. With a hex, which must be on the board, the unit
@@ -113,7 +114,7 @@ pub enum PlanEdit {
 }
 
 /// What `planner_edit` returns when it applies an edit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EditOutcome {
     /// The state after the edit; the same as the `planner://state` event it also sends.
     pub state: PlanState,
@@ -122,7 +123,7 @@ pub struct EditOutcome {
 }
 
 /// News about an applied edit, for the UI that asked for it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EditReport {
     /// Always sent for an applied [`PlanEdit::Import`].
@@ -132,7 +133,7 @@ pub enum EditReport {
 }
 
 /// What [`PlanEdit::AddComp`] put in the new plan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct AddCompReport {
     /// The units the new plan got, in order: at least one.
     pub added: Vec<String>,
@@ -141,7 +142,7 @@ pub struct AddCompReport {
 }
 
 /// Why `planner_edit` refused an edit. Nothing changed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct EditError {
     pub code: EditErrorCode,
     /// One line for a log or a toast.
@@ -157,7 +158,7 @@ impl EditError {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum EditErrorCode {
     /// `expected_revision` isn't the current revision: re-render from the latest state and

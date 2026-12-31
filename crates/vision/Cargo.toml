@@ -11,6 +11,7 @@ buddy-perf = { path = "../perf" }
 image.workspace = true
 serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
+ts-rs.workspace = true
 
 [dev-dependencies]
 buddy-cases = { path = "../cases" }

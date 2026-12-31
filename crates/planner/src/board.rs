@@ -299,7 +299,7 @@ pub(crate) fn repair_plan(catalog: &Catalog, plan: &mut Plan) -> Repair {
 mod tests {
     use super::*;
 
-    /// The frozen Set 19 catalog, a copy of the bundled one (tests/fixtures/manifest.json).
+    /// The frozen Set 19 catalog, a copy of the bundled one (tests/fixtures).
     fn set19() -> Catalog {
         let pack = include_str!("../tests/fixtures/setpack.set19.json");
         Catalog::from_setpack(&serde_json::from_str(pack).unwrap())

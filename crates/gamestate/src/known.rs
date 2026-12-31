@@ -12,11 +12,12 @@
 //! right as soon as the field is read right twice.
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::state::Field;
 
 /// How a field looked in the newest cut its lane took.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Sight {
     /// On screen, showing the trusted value.
@@ -32,7 +33,7 @@ pub enum Sight {
 }
 
 /// A value read once that doesn't follow from the trusted one.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Doubt<T> {
     pub value: T,
     /// The capture time of the cut it was read from, Unix ms.
@@ -40,7 +41,7 @@ pub struct Doubt<T> {
 }
 
 /// One field as the game state knows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Known<T> {
     /// The last trusted value, held while the field is out of sight; `None` until there is one.
     pub value: Option<T>,

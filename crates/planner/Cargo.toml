@@ -10,3 +10,4 @@ publish.workspace = true
 buddy-set = { path = "../set" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+ts-rs.workspace = true

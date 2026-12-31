@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::plan::{Hex, PlanState};
 use buddy_set::{Catalog, STAR_COUNTED};
@@ -233,7 +234,7 @@ pub struct Copied {
 }
 
 /// The board Snapshot would copy: `planner_board`, and the `planner://board` event.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BoardSeen {
     /// Units on it, summons and ones that couldn't be told included; 0 when no board has been
     /// seen this match.
@@ -241,7 +242,7 @@ pub struct BoardSeen {
 }
 
 /// What `planner_snapshot` returns.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SnapshotOutcome {
     /// The state after it; the same as the `planner://state` event it also sends.
     pub state: PlanState,
@@ -262,7 +263,7 @@ pub struct SnapshotOutcome {
 }
 
 /// A champion the player has.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct HeldChampion {
     pub unit_id: String,
     /// The best copy's, 1 to 3.

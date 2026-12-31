@@ -252,7 +252,7 @@ fn an_artifact_is_best_on_who_it_does_most_for() {
     let [held] = &explored.held[..] else {
         panic!("{:?}", explored.held)
     };
-    let of = |h: &Holder| (h.unit_id.clone(), h.boards);
+    let of = |h: &ItemHolder| (h.unit_id.clone(), h.boards);
     let holders: Vec<_> = held.holders.iter().map(of).collect();
     assert_eq!(holders, [("tank".into(), 100), ("carry".into(), 200)]);
     assert_eq!(held.boards, 300);
@@ -275,7 +275,7 @@ fn an_artifact_is_best_on_who_it_does_most_for() {
 fn a_tooltip_has_an_artifacts_best_as_a_search_for_it_does() {
     let boards = || fishbones(100).boards();
     let found = &explore(&boards(), &[item("fishbones")]).held[0].holders;
-    let of = |h: &Holder| HeldBy {
+    let of = |h: &ItemHolder| HeldBy {
         unit_id: h.unit_id.clone(),
         count: h.boards,
         delta: h.average.unwrap() - h.usual.unwrap(),
@@ -380,7 +380,7 @@ fn who_holds_an_item_and_who_carries_a_trait() {
     );
     rock(&mut b, 30, ALL, &[("tank", FULL), rockers[0], rockers[1]]);
     let b = b.boards();
-    let holders = |of: &[Holder]| -> Vec<(String, u32)> {
+    let holders = |of: &[ItemHolder]| -> Vec<(String, u32)> {
         let each = of.iter().map(|h| (h.unit_id.clone(), h.boards));
         each.collect()
     };

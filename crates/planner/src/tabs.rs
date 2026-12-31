@@ -11,6 +11,7 @@
 //! next one opened so takes its tab, and its flag as it is, so going through comps leaves one tab.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::plan::Plan;
 
@@ -22,7 +23,7 @@ pub const MAX_TABS: usize = FlagColor::ALL.len();
 
 /// The colour of a board's flag, on its tab and on the shop's cards. A board keeps the one it opened
 /// with until its tab closes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum FlagColor {
     Green,
@@ -44,7 +45,7 @@ impl FlagColor {
 }
 
 /// An open board.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Tab {
     pub plan_id: String,
     pub color: FlagColor,

@@ -10,7 +10,7 @@ use super::super::{Boards, UnitCopy};
 use super::index::most;
 use super::score::Sum;
 use super::sets::Set;
-use super::{HeldItem, Holder, MIN_BOARDS, rounded};
+use super::{HeldItem, ItemHolder, MIN_BOARDS, rounded};
 
 /// Boards read to see what somebody usually holds.
 pub(super) const BUILDS_FROM: usize = 8000;
@@ -152,7 +152,7 @@ impl Boards {
         held.filter(|h| !h.holders.is_empty()).collect()
     }
 
-    pub(super) fn carriers(&self, set: &Set) -> Vec<Holder> {
+    pub(super) fn carriers(&self, set: &Set) -> Vec<ItemHolder> {
         let mut sums = vec![Sum::default(); self.columns.units.len()];
         for (b, score) in self.scored(set) {
             let on = self.carrying(b);
@@ -178,7 +178,7 @@ impl Boards {
         share: f64,
         with: &[ItemNo],
         top: usize,
-    ) -> Vec<Holder> {
+    ) -> Vec<ItemHolder> {
         let floor = f64::from(MIN_BOARDS).max(share * set.len() as f64);
         let units = (0u8..).map(UnitNo).zip(sums);
         let mut most: Vec<(UnitNo, &Sum)> =
@@ -187,13 +187,16 @@ impl Boards {
         most.truncate(top);
         let asks: Vec<_> = most.iter().map(|&(u, _)| (u, with)).collect();
         let builds = self.usual_builds(&thin(&set.boards, BUILDS_FROM), &asks);
-        let holders = most.iter().zip(builds).map(|(&(unit, on), build)| Holder {
-            unit_id: self.unit_id(unit).to_owned(),
-            average: Some(rounded(set.average_of(*on))),
-            usual: None,
-            boards: on.n,
-            item_ids: self.item_ids(&build.unwrap_or_default()),
-        });
+        let holders = most
+            .iter()
+            .zip(builds)
+            .map(|(&(unit, on), build)| ItemHolder {
+                unit_id: self.unit_id(unit).to_owned(),
+                average: Some(rounded(set.average_of(*on))),
+                usual: None,
+                boards: on.n,
+                item_ids: self.item_ids(&build.unwrap_or_default()),
+            });
         holders.collect()
     }
 

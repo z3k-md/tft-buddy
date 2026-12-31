@@ -44,7 +44,9 @@ impl Bbox {
 }
 
 /// A rectangle in whole frame pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize, ts_rs::TS,
+)]
 pub struct Px {
     pub x: u32,
     pub y: u32,

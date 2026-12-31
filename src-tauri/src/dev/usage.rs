@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::locks::lock;
 use crate::threads;
@@ -20,7 +21,7 @@ use crate::threads;
 #[cfg_attr(not(windows), allow(dead_code))]
 const WEBVIEW: &str = "msedgewebview2.exe";
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
 pub struct Usage {
     /// Percent of the whole machine's CPU since the sample before; null for the first in a while.
     pub cpu: Option<f32>,

@@ -13,6 +13,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use super::fit::{Change, MIN_BOARDS};
 use super::numbers::{BoardNo, ItemNo, UnitNo};
@@ -26,11 +27,11 @@ const MIN_USUAL: u32 = 10;
 /// Fewest boards with the board's emblems for only those to count.
 const MIN_EMBLEM_BOARDS: usize = 200;
 /// Fewest champions for a board to be told from others: hardly a game ends on fewer.
-const MIN_TEAM: usize = 6;
+pub const MIN_TEAM: usize = 6;
 /// The largest team a champion joins.
 const LARGEST_TEAM: usize = 10;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Breakdown {
     /// The ranked boards with exactly this one's champions, and its emblems. With too few of those,
     /// the ones of its size with a champion or two changed.
@@ -49,7 +50,7 @@ pub struct Breakdown {
     pub components: Vec<ComponentUse>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Holder {
     pub unit_id: String,
     /// Its best build, an emblem of the board last; empty for one that seldom holds items.
@@ -57,7 +58,7 @@ pub struct Holder {
 }
 
 /// How the board and those close to it placed at a final level.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct LevelBoard {
     #[serde(flatten)]
     pub cell: LevelCell,
@@ -65,7 +66,7 @@ pub struct LevelBoard {
     pub unit_ids: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct EmblemPick {
     pub item_id: String,
     #[serde(flatten)]
@@ -74,14 +75,14 @@ pub struct EmblemPick {
     pub holder: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct JoinPick {
     pub unit_id: String,
     #[serde(flatten)]
     pub change: Change,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct SwapPick {
     pub out: String,
     pub into: String,
@@ -89,7 +90,7 @@ pub struct SwapPick {
     pub change: Change,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ComponentUse {
     pub item_id: String,
     pub per_board: f64,

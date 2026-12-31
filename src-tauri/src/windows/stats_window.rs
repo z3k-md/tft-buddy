@@ -13,10 +13,12 @@ use std::time::{Duration, Instant};
 use buddy_capture::GameWindow;
 use buddy_gamestate::GameState;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
+use ts_rs::TS;
 
 use crate::commands::{CommandResult, save_settings};
 use crate::dev::usage::{Sampler, Usage};
+use crate::events;
 use crate::settings::{Settings, Spot};
 use crate::status::{ClientRect, Shared, now_ms};
 use crate::windows::native_window::{self, Rect};
@@ -24,8 +26,6 @@ use crate::windows::panel;
 use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "stats";
-/// The latest state, to the stats window.
-pub const EVENT: &str = "gamestate://state";
 /// The stats window's size and its gap from the game's corner, logical pixels.
 const SIZE: (f64, f64) = (560.0, 450.0);
 /// Its size collapsed: the header alone.
@@ -45,8 +45,8 @@ static HEADER_PX: AtomicU32 = AtomicU32::new(0);
 static ON_HEADER: AtomicBool = AtomicBool::new(false);
 
 /// What the stats window gets.
-#[derive(Clone, Serialize)]
-struct Payload<'a> {
+#[derive(Clone, Serialize, TS)]
+pub struct StatePayload<'a> {
     state: &'a GameState,
     /// What the app itself uses; null until it's sampled.
     usage: Option<Usage>,
@@ -95,10 +95,10 @@ impl StatsWindow {
         }
         follow(&self.app, shown.then(|| game.client.into()));
         let _span = buddy_perf::span("reader.emit");
-        let _ = self.app.emit_to(
+        events::GAME_STATE.send_to(
+            &self.app,
             LABEL,
-            EVENT,
-            Payload {
+            &StatePayload {
                 state,
                 usage: self.usage.latest(),
                 now_ms: now_ms(),

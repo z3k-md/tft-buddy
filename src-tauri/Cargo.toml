@@ -43,8 +43,13 @@ tauri-plugin-single-instance = "2.5"
 # New versions from GitHub, installed while TFT is closed (src/updates.rs), and starting with Windows.
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
 tauri-plugin-autostart = "2.7"
+ts-rs.workspace = true
 # Game art from Data Dragon (HTTPS), cached on disk (src/art.rs). TLS comes with buddy-link.
 ureq.workspace = true
+
+[dev-dependencies]
+# Reads the commands off their functions, to write them out for the UI (src/contract.rs).
+syn = { version = "2", features = ["full"] }
 
 [target.'cfg(windows)'.dependencies]
 # The overlay's own window styles: a frameless popup that never takes focus or clicks; the tick

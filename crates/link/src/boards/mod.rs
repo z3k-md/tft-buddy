@@ -18,12 +18,13 @@ mod units;
 use std::ops::Range;
 use std::sync::Arc;
 
-pub use breakdown::Breakdown;
+pub use breakdown::{Breakdown, MIN_TEAM};
 use buddy_set::Catalog;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{
-    Choice, Filter, Finishes, HeldRows, HolderRow, Part, Table, TableRow, TooManyFilters,
+    Choice, Filter, Finishes, HeldRows, HolderRow, MAX_FILTERS, Part, Table, TableRow,
+    TooManyFilters,
 };
 pub use explorer::{Explored, LevelCell, LevelGrid, Levels, StarRow, Term, TooMany};
 use file::{Columns, CompName};

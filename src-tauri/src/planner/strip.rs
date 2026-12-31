@@ -4,11 +4,10 @@
 use std::collections::BTreeSet;
 
 use buddy_match::MatchState;
-use buddy_planner::api::events;
 use buddy_planner::{FlagColor, HeldUnit, Holding, Plan, PlanStrip};
-use tauri::Emitter;
 
 use super::Planner;
+use crate::events;
 use crate::locks::lock;
 use crate::status::now_ms;
 use crate::windows;
@@ -78,9 +77,7 @@ impl Planner {
         if !strip.needs_send(&next, now) {
             return;
         }
-        let _ = self
-            .app
-            .emit_to(windows::strip::LABEL, events::STRIP, &next);
+        events::PLANNER_STRIP.send_to(&self.app, windows::strip::LABEL, &next);
         windows::strip::shows(&next);
         strip.sent = next;
         strip.sent_ms = now;

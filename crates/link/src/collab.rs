@@ -2,6 +2,7 @@
 //! and the boards players end on with the champion Collab unlocks at level 10 (Sona).
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::stats::StatsPack;
 
@@ -26,7 +27,7 @@ pub struct LateBoards {
 }
 
 /// The share of late boards that came in each place.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
 pub struct Late {
     pub collab: Places<f64>,
     pub others: Places<f64>,
@@ -45,7 +46,7 @@ pub struct StatsFinish {
 }
 
 /// A finish as it suits a match.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Finish {
     pub unit_ids: Vec<String>,
     /// How many of the match's Collab group are in it.

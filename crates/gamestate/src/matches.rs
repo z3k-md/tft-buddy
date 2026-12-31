@@ -10,6 +10,7 @@
 //! none below it start a new match; a read with the list off screen breaks the run.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::state::Player;
 
@@ -30,7 +31,7 @@ pub struct MatchWatch {
 }
 
 /// A new match began: what was captured after `since_ms` is the new match's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct NewMatch {
     /// The last time the old match was seen under way, Unix ms.
     pub since_ms: u64,
@@ -41,7 +42,7 @@ pub struct NewMatch {
 /// One stretch of readings that belong together: the hub starts a new one, and forgets every
 /// reading and every pipeline's memory, at each capture restart and each new match. A reading
 /// is only ever applied, and a cut only ever kept, in the epoch it was captured in.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 pub struct Epoch {
     /// Counts up from 0 with each new epoch: what tells a consumer the state started over.
     pub generation: u64,
@@ -49,7 +50,7 @@ pub struct Epoch {
 }
 
 /// Why an epoch began.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Cause {
     /// The hub started and has seen no game yet.

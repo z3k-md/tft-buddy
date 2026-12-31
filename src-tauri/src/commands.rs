@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
+use crate::events;
 use crate::live::service::Service;
 use crate::settings::Settings;
-use crate::status::{STATUS_EVENT, Shared, Status};
+use crate::status::{Shared, Status};
 
 pub(crate) type CommandResult<T> = Result<T, String>;
 
@@ -79,7 +80,7 @@ pub(crate) fn save_settings(
 
 /// Sends every window the status, at once after a setting changes.
 fn send_status(app: &AppHandle, shared: &Shared) {
-    let _ = app.emit(STATUS_EVENT, shared.status());
+    events::STATUS.send(app, &shared.status());
 }
 
 /// Exits the app (the tray's Exit and the Settings page).

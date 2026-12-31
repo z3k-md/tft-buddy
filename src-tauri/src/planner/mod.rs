@@ -1,5 +1,4 @@
-//! The planner in the app: the plans and what the live match means for them, for the windows
-//! (`buddy_planner::api` lists the commands and events).
+//! The planner in the app: the plans and what the live match means for them, for the windows.
 //!
 //! Rust is the only writer of plan state. Every applied edit is broadcast as `planner://state`
 //! to every window, so no two windows disagree.
@@ -14,20 +13,21 @@ mod this_match;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use buddy_planner::api::events;
 use buddy_planner::{
     EditError, EditOutcome, Hex, PLANS_FILE, PendingWrite, PlanState, PlanStore, PlannerEditArgs,
     Team, Wanted,
 };
 use buddy_set::{Catalog, CollabGroups};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 use crate::data::stats::Stats;
 use crate::dev::star_log::StarLog;
+use crate::events;
 use crate::locks::lock;
 use crate::status::now_ms;
 use board::Board;
 use marks::Marks;
+pub use marks::SentMarks;
 pub use shop_feed::ShopFeed;
 use strip::Strip;
 use this_match::{MATCH_FILE, ThisMatch};
@@ -158,7 +158,7 @@ impl Planner {
             Some(written) if written.revision == state.revision => written,
             _ => state,
         };
-        let _ = self.app.emit(events::STATE, &state);
+        events::PLANNER_STATE.send(&self.app, &state);
         Ok((made, state))
     }
 

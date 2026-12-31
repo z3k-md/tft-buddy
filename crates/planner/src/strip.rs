@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::plan::Plan;
 use crate::snapshot::HeldChampion;
@@ -131,7 +132,7 @@ impl Holding {
 }
 
 /// A champion on the strip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StripUnit {
     pub unit_id: String,
     pub name: String,
@@ -143,14 +144,14 @@ pub struct StripUnit {
 }
 
 /// The strip to draw now, emitted as `planner://strip`. Each one replaces the previous one whole.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanStrip {
     /// A row for each lit plan with a champion in it, in tab order. Empty hides the strip.
     pub rows: Vec<StripRow>,
 }
 
 /// A plan on the strip.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct StripRow {
     /// With two plans lit, this one's flag. `None` while one is, as on the shop's cards.
     pub flag: Option<FlagColor>,

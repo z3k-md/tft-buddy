@@ -5,15 +5,14 @@ use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, Wry};
+use tauri::{AppHandle, Manager, Wry};
 
+use crate::events;
 use crate::locks::lock;
 use crate::status::Status;
 use crate::windows::panel;
 
 const TRAY_ID: &str = "tft-buddy";
-/// Sent to the panel after it opens from the tray's Settings item, so it opens its Settings.
-pub const SETTINGS_EVENT: &str = "panel://settings";
 
 /// The menu item that changes, and the chord it last showed.
 struct Tray {
@@ -52,7 +51,7 @@ pub fn open_settings(app: &AppHandle) {
     panel::open(app);
     if panel::is_open() {
         // After the panel's `opened`, which starts it at the planner.
-        let _ = app.emit_to(panel::LABEL, SETTINGS_EVENT, ());
+        events::PANEL_SETTINGS.send_to(app, panel::LABEL, &());
     }
 }
 

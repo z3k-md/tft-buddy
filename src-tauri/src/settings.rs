@@ -8,6 +8,7 @@ use std::path::Path;
 use buddy_link::{DEFAULT_SERVER_URL, Sample};
 use serde::{Deserialize, Serialize};
 use tauri_plugin_global_shortcut::Shortcut;
+use ts_rs::TS;
 
 pub const SETTINGS_FILE: &str = "settings.json";
 
@@ -16,7 +17,7 @@ pub const DEFAULT_HOTKEY: &str = "Ctrl+H";
 /// The default chord that opens it on the player's own board.
 pub const DEFAULT_BOARD_HOTKEY: &str = "Ctrl+S";
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct Settings {
     /// Frame the shop cards of the followed plan.
@@ -68,7 +69,7 @@ pub struct Settings {
 
 /// A window's place as fractions of the game's client area, so it keeps it at any window size: its
 /// centre, unless the setting says otherwise.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct Spot {
     pub x: f32,
     pub y: f32,
@@ -88,7 +89,7 @@ impl Spot {
 }
 
 /// How the app reaches the catalog server. Older files may also hold a `token`, which is ignored.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct ServerSettings {
     /// Empty means [`DEFAULT_SERVER_URL`], which is never written to the file, so an update can

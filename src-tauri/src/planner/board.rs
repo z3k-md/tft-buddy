@@ -5,14 +5,13 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use buddy_match::{MatchState, Spot};
-use buddy_planner::api::events;
 use buddy_planner::{
     BoardNow, BoardSeen, EditError, EditErrorCode, FieldedUnit, Hex, LastBoard, SnapshotOutcome,
     ToCopy,
 };
-use tauri::Emitter;
 
 use super::Planner;
+use crate::events;
 use crate::locks::{lock, wait};
 use crate::status::now_ms;
 
@@ -85,14 +84,14 @@ impl Planner {
     /// The match is over, and so is the board Snapshot copies: none seen before `t_ms` is this one's.
     pub(super) fn forget_board(&self, t_ms: u64) {
         if lock(&self.board.last).forget(t_ms) {
-            let _ = self.app.emit(events::BOARD, BoardSeen::default());
+            events::PLANNER_BOARD.send(&self.app, &BoardSeen::default());
         }
     }
 
     /// Keeps the board Snapshot copies up to date, and tells the windows when its size changes.
     pub(super) fn sync_board(&self, state: &MatchState) {
         if let Some(seen) = self.board.see(board_now(state)) {
-            let _ = self.app.emit(events::BOARD, seen);
+            events::PLANNER_BOARD.send(&self.app, &seen);
         }
     }
 

@@ -1,11 +1,12 @@
 //! Whose ranked games the stats count: the player's choice, in Settings.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// The lowest rank counted. Emerald counts everyone in the games the server collects, all of them
 /// Emerald lobbies.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS,
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Rank {
@@ -31,7 +32,7 @@ impl Rank {
 }
 
 /// Whose rank it is.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum RankedBy {
     /// Each board's own player.
@@ -41,7 +42,7 @@ pub enum RankedBy {
     Lobby,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Region {
     Na,
@@ -63,7 +64,7 @@ impl Region {
 }
 
 /// Players or lobbies of a rank and above, in some regions.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct Sample {
     pub by: RankedBy,

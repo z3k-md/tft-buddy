@@ -5,7 +5,7 @@
 //! collect, the newest [`KEEP`] kept. This module opens and closes the log, says what was on screen,
 //! samples where the app's CPU and GPU time and memory go (its threads and the WebView2 processes that draw its
 //! windows) and how busy the whole machine is, and takes in what the windows time themselves
-//! (src/perf.ts), which they send at each [`EVENT`].
+//! (src/perf.ts), which they send at each [`events::PERF_BEAT`].
 //! `bun scripts/perf.ts` sums a log up.
 
 use std::collections::{BTreeMap, HashMap};
@@ -22,9 +22,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 #[cfg(windows)]
 use tauri::Manager;
-use tauri::{AppHandle, Emitter, WebviewWindow};
+use tauri::{AppHandle, WebviewWindow};
+use ts_rs::TS;
 
 use crate::dev::usage;
+use crate::events;
 use crate::settings::Settings;
 use crate::status::{GameStatus, Shared};
 use crate::threads;
@@ -32,9 +34,6 @@ use crate::threads;
 /// Only dev builds time themselves.
 pub const ENABLED: bool = crate::live::gamestate::DEV;
 pub const FOLDER: &str = "perf";
-/// To every window: `true` every window of the log, for what it timed since the last; `false`
-/// when the log closes.
-pub const EVENT: &str = "perf://beat";
 /// Logs kept: months of games, at about 15 MB an hour.
 const KEEP: usize = 300;
 /// How often the setting and the game are looked at.
@@ -98,7 +97,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
             if let Some(mut last) = running.take() {
                 last.sampler.sample(app);
                 buddy_perf::stop();
-                let _ = app.emit(EVENT, false);
+                events::PERF_BEAT.send(app, &false);
                 log::info!("performance log closed");
             }
             if let Some(game) = &game
@@ -108,7 +107,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
                 match open(dir, &conditions) {
                     Ok(path) => {
                         log::info!("logging performance to {}", path.display());
-                        let _ = app.emit(EVENT, true);
+                        events::PERF_BEAT.send(app, &true);
                         running = Some(Running {
                             pid: game.pid,
                             window: Instant::now(),
@@ -146,7 +145,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path) {
             r.window = Instant::now();
             r.sampler.sample(app);
             // What the windows send of the one that ended goes into the one that starts now.
-            let _ = app.emit(EVENT, true);
+            events::PERF_BEAT.send(app, &true);
         }
     }
 }
@@ -513,7 +512,7 @@ fn webview_kinds(_: &AppHandle) -> Option<HashMap<u32, String>> {
 // What the windows time (src/perf.ts)
 
 /// One kind of thing a window timed since its last report.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, TS)]
 pub struct UiSpan {
     kind: UiKind,
     /// Which: a component, a command, an input event, the script behind a slow frame.
@@ -522,7 +521,7 @@ pub struct UiSpan {
     calls: Vec<(f64, f64)>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum UiKind {
     Render,
@@ -545,7 +544,8 @@ impl UiKind {
     }
 }
 
-/// Takes a window's timings. Async, so it never runs on the main thread.
+/// Takes a window's timings.
+// Async, so it never runs on the main thread.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn perf_ui(window: WebviewWindow, spans: Vec<UiSpan>) {
     let now = Instant::now();

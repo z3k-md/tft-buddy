@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::cache::Payload;
 use crate::collab::{StatsCollab, StatsFinish};
@@ -12,7 +13,7 @@ use crate::sample::{Rank, RankedBy, Sample};
 /// The variance of placements in a lobby (1 to 8, one each).
 pub(crate) const PLACEMENT_VARIANCE: f64 = 5.25;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct StatsLineup {
     pub level: u8,
     /// Sorted unit ids; each unit once.
@@ -21,7 +22,7 @@ pub struct StatsLineup {
     pub count: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct StatsComp {
     /// Stable within one comp generation only.
     pub key: String,
@@ -39,7 +40,7 @@ pub struct StatsComp {
     pub lineups: Vec<StatsLineup>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct EmblemComp {
     pub key: String,
     /// The comp's boards holding the emblem.
@@ -48,7 +49,7 @@ pub struct EmblemComp {
     pub delta: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct EmblemHolder {
     pub unit_id: String,
     /// Boards where this unit held it.
@@ -57,7 +58,7 @@ pub struct EmblemHolder {
     pub delta: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct StatsEmblem {
     pub item_id: String,
     /// Boards holding at least one.
@@ -101,7 +102,7 @@ impl From<StatsBuild> for [u32; 5] {
 
 /// How all of a pack's boards placed: 4.5, a half and an eighth for whole lobbies, and better for
 /// the higher ranks alone.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct SampleAverage {
     pub avg_place: f64,
     pub top4_rate: f64,

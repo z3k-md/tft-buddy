@@ -15,10 +15,10 @@ pub mod stats;
 
 pub use boards::{
     BoardStore, Boards, Breakdown, Change, Choice, EmblemSplit, Explored, Filter, Finishes, Fit,
-    HeldRows, HolderRow, LevelCell, LevelGrid, Levels, Part, Replaced, StarRow, Table, TableRow,
-    Term, TooMany, TooManyFilters,
+    HeldRows, HolderRow, LevelCell, LevelGrid, Levels, MAX_FILTERS, MIN_TEAM, Part, Replaced,
+    StarRow, Table, TableRow, Term, TooMany, TooManyFilters,
 };
-pub use builds::Builds;
+pub use builds::{Builds, THIN_COPIES};
 pub use cache::{Cache, Cached};
 pub use client::{Client, DEFAULT_SERVER_URL, LinkError};
 pub use collab::{Finish, Late, LateBoards, StatsCollab, StatsFinish};

@@ -27,6 +27,9 @@ log = "0.4"
 serde = "1"
 serde_json = "1"
 thiserror = "2"
+# Writes the UI's types from the Rust ones (src-tauri/src/contract.rs).
+# It warns of serde attributes that change nothing in a type.
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
 ureq = { version = "3", default-features = false }
 # Must follow the version Tauri uses, or a second copy of the bindings builds.
 windows = "0.62.2"

@@ -7,6 +7,7 @@ use std::time::Instant;
 use buddy_match::Stars;
 pub use buddy_match::{Place, Spot, Stage, Xp};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::augments::{self, Pack, Tier};
 use crate::cut::Region;
@@ -52,7 +53,7 @@ pub struct RoundSeen {
 }
 
 /// One row of the player list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Player {
     /// The row, 0 at the top: the list is ordered by HP, so this is the player's place.
     pub slot: usize,
@@ -69,7 +70,7 @@ pub struct Player {
 }
 
 /// The loading screen before a match: a card for each player.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Loading {
     /// When this loading screen was first and last seen, Unix ms.
     pub since_ms: u64,
@@ -79,7 +80,7 @@ pub struct Loading {
 }
 
 /// One player on the loading screen.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct LoadingCard {
     /// `None` when it couldn't be read (another script).
     pub name: Option<String>,
@@ -96,7 +97,7 @@ impl Loading {
 }
 
 /// One shop slot: the champion's name as read, or `None` for an empty (bought) slot.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ShopSlot {
     pub name: Option<String>,
     /// A card is there though its name didn't read: not a bought slot. Not a value to label.
@@ -108,9 +109,10 @@ pub struct ShopSlot {
 }
 
 /// One of the player's units, found by its health bar.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BoardUnit {
     pub place: Place,
+    #[ts(type = "string")]
     pub spot: Spot,
     /// 1 to 3, or `None` when the bar's emblem couldn't be read.
     pub star: Option<u8>,
@@ -128,7 +130,7 @@ pub struct BoardUnit {
 }
 
 /// The player's units on a planning board.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BoardRead {
     /// The capture time of the frame it was read from, Unix ms.
     pub t_ms: u64,
@@ -159,7 +161,7 @@ impl BoardRead {
 }
 
 /// A row of the trait list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TraitRow {
     /// The trait's name, as the set pack spells it; `None` when the row couldn't be read.
     pub name: Option<String>,
@@ -182,7 +184,7 @@ impl TraitRow {
 }
 
 /// The trait list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct TraitsRead {
     /// Top to bottom.
     pub rows: Vec<TraitRow>,
@@ -198,7 +200,7 @@ impl TraitsRead {
 }
 
 /// One of the player's augments.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Augment {
     /// Riot's id. More than one when several augments share the icon and the round it came in
     /// doesn't say which it is; none for an icon that isn't known.
@@ -249,7 +251,7 @@ pub struct PanelUnit {
 }
 
 /// Who has Collab, as the game's own panels have shown it this match, each with when, Unix ms.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct CollabSeen {
     /// Everyone with it, off its tooltip.
     pub everyone: Option<(Vec<String>, u64)>,
@@ -441,7 +443,7 @@ fn board_values(b: &BoardRead) -> serde_json::Value {
 }
 
 /// How one region's pipeline is doing.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct Lane {
     /// The capture time of the frame its latest reading came from, Unix ms.
     pub t_ms: u64,
@@ -522,7 +524,7 @@ const OUT_OF_SIGHT_MS: u64 = 60_000;
 const LIST_MS: u64 = 1_500;
 
 /// The game state: what is known of every field, by the readings so far ([`Known`]).
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 pub struct GameState {
     /// What the newest frame showed.
     pub scene: Scene,

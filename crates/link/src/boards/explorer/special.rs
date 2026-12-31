@@ -13,7 +13,7 @@ use super::atom::{Atom, Starred};
 use super::holders::{BUILDS_FROM, thin};
 use super::levels::Levels;
 use super::sets::Set;
-use super::{HeldItem, Holder, ItemOn, ItemsOn, UnitSpecial};
+use super::{HeldItem, ItemHolder, ItemOn, ItemsOn, UnitSpecial};
 use crate::held_by::{HeldBy, Holders, MOST};
 
 /// Fewest builds with one to list it. On fewer, how they rank in one region's games says little
@@ -83,7 +83,7 @@ impl Boards {
         each.collect()
     }
 
-    fn best_with(&self, set: &Set, item: ItemNo, top: usize) -> Vec<Holder> {
+    fn best_with(&self, set: &Set, item: ItemNo, top: usize) -> Vec<ItemHolder> {
         let mut builds = vec![0u32; self.columns.units.len()];
         for &b in &set.boards {
             for UnitCopy { unit, star, items } in self.copies_of(b) {
@@ -96,7 +96,7 @@ impl Boards {
         let enough = enough.filter(|&(_, n)| f64::from(n) >= MIN_BUILDS);
         let others = set.atoms.iter().filter(|a| a.item() != Some(item));
         let others: Vec<Atom> = others.cloned().collect();
-        let mut best: Vec<(UnitNo, Holder)> = enough
+        let mut best: Vec<(UnitNo, ItemHolder)> = enough
             .filter_map(|(unit, _)| {
                 let asked = self.usual(unit);
                 let atoms = [&others[..], &[Atom::Unit(asked)]].concat();
@@ -107,7 +107,7 @@ impl Boards {
                     &special.radiants
                 };
                 let with = its.items.iter().find(|i| i.item_id == self.item_id(item))?;
-                let holder = Holder {
+                let holder = ItemHolder {
                     unit_id: self.unit_id(unit).to_owned(),
                     average: Some(with.average),
                     usual: its.average,
@@ -117,7 +117,7 @@ impl Boards {
                 Some((unit, holder))
             })
             .collect();
-        let gain = |h: &Holder| h.average.zip(h.usual).map_or(0.0, |(with, all)| with - all);
+        let gain = |h: &ItemHolder| h.average.zip(h.usual).map_or(0.0, |(with, all)| with - all);
         best.sort_by(|(_, a), (_, b)| gain(a).total_cmp(&gain(b)));
         best.truncate(top);
         let asks: Vec<_> = best
@@ -128,7 +128,7 @@ impl Boards {
         let holders = best
             .into_iter()
             .zip(builds)
-            .map(|((_, holder), build)| Holder {
+            .map(|((_, holder), build)| ItemHolder {
                 item_ids: self.item_ids(&build.unwrap_or_default()),
                 ..holder
             });

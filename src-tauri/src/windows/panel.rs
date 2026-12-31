@@ -7,10 +7,10 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use buddy_planner::api::events;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Manager, WindowEvent};
 
+use crate::events;
 use crate::locks::lock;
 use crate::settings::Spot;
 use crate::status::{ClientRect, Shared};
@@ -135,7 +135,7 @@ pub fn toggle(app: &AppHandle) {
 pub fn toggle_on_board(app: &AppHandle) {
     toggle(app);
     if is_open() {
-        let _ = app.emit_to(LABEL, events::SNAPSHOT, ());
+        events::PLANNER_SNAPSHOT.send_to(app, LABEL, &());
     }
 }
 
@@ -156,7 +156,7 @@ pub fn open(app: &AppHandle) {
     });
     native_window::move_to(app, &window, raw(), at);
     native_window::show_with_keyboard(app, &window, raw(), on == Surface::Desk);
-    let _ = app.emit_to(LABEL, events::OPENED, ());
+    events::PLANNER_OPENED.send_to(app, LABEL, &());
 }
 
 /// Closes the panel and leaves the keyboard where it is. Returns whether it was open.
@@ -167,7 +167,7 @@ pub fn close(app: &AppHandle) -> bool {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.hide();
     }
-    let _ = app.emit_to(LABEL, events::CLOSED, ());
+    events::PLANNER_CLOSED.send_to(app, LABEL, &());
     true
 }
 

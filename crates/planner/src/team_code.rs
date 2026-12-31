@@ -11,6 +11,7 @@
 //!   recomputed with every state so "Copy team code" never waits.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::edit::{EditError, EditErrorCode};
 use crate::plan::Plan;
@@ -20,7 +21,7 @@ use buddy_set::Catalog;
 pub const CODE_SLOTS: usize = 10;
 
 /// The active plan as a team code: its units in plan order, each once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TeamCodeExport {
     /// Always version `02`, lowercase hex, and the catalog's set name, never `None`.
@@ -33,7 +34,7 @@ pub enum TeamCodeExport {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportRefusal {
     /// The plan has no units.
@@ -45,7 +46,7 @@ pub enum ExportRefusal {
 }
 
 /// How an import went, when it made a plan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ImportReport {
     /// The units the new plan got, in slot order: at least one.
     pub added: Vec<String>,

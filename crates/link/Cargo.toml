@@ -13,6 +13,7 @@ log.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
+ts-rs.workspace = true
 # Blocking, no async runtime, so it runs on the app's own threads.
 # gzip: the stats pack comes down at a quarter of its size.
 ureq = { workspace = true, features = ["gzip"] }

@@ -33,6 +33,7 @@
 //! [`crate::PlanEdit::PlaceSummon`] moves it by hand; nothing removes it but the trait.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::tabs::Tab;
 use crate::team_code::TeamCodeExport;
@@ -60,7 +61,7 @@ pub const BACK_FILL: [u8; 7] = [0, 6, 1, 5, 2, 4, 3];
 ///
 /// Invariants: `row < BOARD_ROWS`, `col < BOARD_COLS`. Every unit stands on one hex, Baron
 /// Nashor too (he takes two team slots, [`buddy_set::CatalogUnit::slots`], not two hexes).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 pub struct Hex {
     pub row: u8,
     pub col: u8,
@@ -70,7 +71,7 @@ pub struct Hex {
 /// it picks champions, as the game's own planner does.
 ///
 /// Older plans.json files may carry a unit's `marks`, `stars` or shop `goal`; they're ignored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanUnit {
     /// A [`buddy_set::CatalogUnit`] id.
     pub unit_id: String,
@@ -89,7 +90,7 @@ impl PlanUnit {
 }
 
 /// A summon on the board (see the [module docs](self#summons)).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanSummon {
     /// A [`buddy_set::CatalogSummon`] id.
     pub summon_id: String,
@@ -99,7 +100,7 @@ pub struct PlanSummon {
 
 /// Who made a plan: always the player. It stays because older versions of the app refuse a
 /// `plans.json` without it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum PlanSource {
     /// Built by the player.
@@ -108,7 +109,7 @@ pub enum PlanSource {
 }
 
 /// A comp: units on hexes, and the traits the player's emblems add to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Plan {
     /// Opaque, made by Rust when the plan is created, never reused, and unique among plans.
     pub id: String,
@@ -143,7 +144,7 @@ fn kept() -> bool {
 }
 
 /// A plan in the plan list, without its board.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanSummary {
     pub id: String,
     pub name: String,
@@ -159,7 +160,7 @@ pub struct PlanSummary {
 
 /// Everything the planner UI shows, sent whole after every change (`planner_state`,
 /// `planner_edit`, and the `planner://state` event).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlanState {
     /// Goes up by one with each edit Rust applies, and only then: never for a refused edit,
     /// nor when only `dirty` or `error` change. It persists in `plans.json`, so it only

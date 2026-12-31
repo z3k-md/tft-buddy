@@ -1,0 +1,45 @@
+// Every command, once. lib.rs has the app answer them, and build.rs gives each an `allow-<command>`
+// permission, so that capabilities/ can grant each window only what it needs.
+macro_rules! with_commands {
+    ($($with:ident)::+) => {
+        $($with)::+![
+            commands::get_status,
+            commands::get_settings,
+            commands::set_settings,
+            commands::set_shop_marks,
+            commands::quit,
+            hotkey::planner_chord_recording,
+            setpack::art_manifest,
+            gamedata::planner_gamedata,
+            planner_commands::planner_state,
+            planner_commands::planner_edit,
+            planner_commands::planner_catalog,
+            planner_commands::planner_arrange,
+            planner_commands::planner_close,
+            planner_commands::planner_toggle,
+            planner_commands::planner_reset_spot,
+            planner_commands::planner_collab,
+            planner_commands::planner_collab_pick,
+            planner_commands::planner_done_list,
+            planner_commands::planner_done,
+            planner_commands::planner_board,
+            planner_commands::planner_snapshot,
+            stats::stats_overview,
+            stats::stats_builds,
+            stats::stats_finishes,
+            stats::stats_explore,
+            stats::stats_table,
+            stats::stats_fit,
+            stats::stats_breakdown,
+            stats::stats_emblem_split,
+            stats_window::stats_collapse,
+            strip::strip_resize,
+            collab_badge::collab_badge,
+            collab_badge::collab_card,
+            panel_shots::panel_changed,
+            perf::perf_ui,
+            updates::update_check,
+            updates::update_install,
+        ]
+    };
+}

@@ -14,6 +14,7 @@
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::hexes::{self, COLUMNS, ROWS};
 use crate::cut::Cut;
@@ -60,8 +61,9 @@ const EXPLAINS: f32 = 0.75;
 const STRAY: usize = 2;
 
 /// An instrument on the board.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Instrument {
+    #[ts(type = "string")]
     pub spot: Spot,
     /// How much of a band of teal cloth lies across it, in percent: a pan flute's, which the drums
     /// and the maracas don't have.

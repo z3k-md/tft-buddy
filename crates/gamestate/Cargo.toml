@@ -17,6 +17,7 @@ buddy-vision = { path = "../vision" }
 image = { workspace = true, features = ["png"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+ts-rs.workspace = true
 
 [dev-dependencies]
 buddy-cases = { path = "../cases" }

@@ -3,9 +3,14 @@
 //! in the tray, whose menu opens the planner on the desk. docs/compliance.md lists the rules it
 //! keeps.
 
+#[macro_use]
+mod command_list;
 mod commands;
+#[cfg(test)]
+mod contract;
 mod data;
 mod dev;
+mod events;
 mod latest;
 mod live;
 mod locks;
@@ -26,18 +31,18 @@ use std::time::Duration;
 
 use buddy_gamestate::bench;
 use buddy_set::{Catalog, SetPack};
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent};
 
-use crate::data::art::{ART_EVENT, ArtCache};
+use crate::data::art::ArtCache;
 use crate::data::setpack::SetPacks;
 use crate::data::{gamedata, setpack, stats};
 use crate::dev::{panel_shots, perf, star_log};
 use crate::live::gamestate::ScreenReader;
 use crate::live::service::Service;
 use crate::live::{gamestate, live_match};
-use crate::planner::{Planner, ShopFeed};
+use crate::planner::{Planner, ShopFeed, commands as planner_commands};
 use crate::settings::{SETTINGS_FILE, Settings};
-use crate::status::{STATUS_EVENT, Shared};
+use crate::status::Shared;
 use crate::windows::{collab_badge, follow, hotkey, panel, stats_window, strip};
 
 /// How often the status goes out to the windows.
@@ -65,45 +70,7 @@ pub fn run() {
             setup(app.handle())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::get_status,
-            commands::get_settings,
-            commands::set_settings,
-            commands::set_shop_marks,
-            commands::quit,
-            hotkey::planner_chord_recording,
-            setpack::art_manifest,
-            gamedata::planner_gamedata,
-            planner::commands::planner_state,
-            planner::commands::planner_edit,
-            planner::commands::planner_catalog,
-            planner::commands::planner_arrange,
-            planner::commands::planner_close,
-            planner::commands::planner_toggle,
-            planner::commands::planner_reset_spot,
-            planner::commands::planner_collab,
-            planner::commands::planner_collab_pick,
-            planner::commands::planner_done_list,
-            planner::commands::planner_done,
-            planner::commands::planner_board,
-            planner::commands::planner_snapshot,
-            stats::stats_overview,
-            stats::stats_builds,
-            stats::stats_finishes,
-            stats::stats_explore,
-            stats::stats_table,
-            stats::stats_fit,
-            stats::stats_breakdown,
-            stats::stats_emblem_split,
-            stats_window::stats_collapse,
-            strip::strip_resize,
-            collab_badge::collab_badge,
-            collab_badge::collab_card,
-            panel_shots::panel_changed,
-            perf::perf_ui,
-            updates::update_check,
-            updates::update_install,
-        ]);
+        .invoke_handler(with_commands!(tauri::generate_handler));
     let app = match builder.build(tauri::generate_context!()) {
         Ok(app) => app,
         Err(e) => {
@@ -150,7 +117,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // newer pack when it can be reached.
     let art_app = app.clone();
     let art = Arc::new(ArtCache::new(cache_dir.join("art"), move || {
-        let _ = art_app.emit(ART_EVENT, ());
+        events::ART.send(&art_app, &());
     }));
     let setpacks = SetPacks::load(&cache_dir, SetPack::bundled(), art);
     app.manage(setpacks.clone());
@@ -175,7 +142,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let stats_app = app.clone();
     let stats = stats::Stats::start(
         move || {
-            let _ = stats_app.emit(stats::STATS_EVENT, ());
+            events::STATS.send(&stats_app, &());
             collab_badge::stats_changed(&stats_app);
         },
         &cache_dir,
@@ -246,7 +213,7 @@ fn start_status_ticker(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
                 {
                     let _span = buddy_perf::span("status");
                     let status = shared.status();
-                    let _ = app.emit(STATUS_EVENT, &status);
+                    events::STATUS.send(&app, &status);
                     tray::update(&app, &status);
                 }
                 std::thread::sleep(STATUS_TICK);
@@ -259,172 +226,25 @@ fn start_status_ticker(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<(
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::*;
-    use crate::windows::{button, overlay, ticks, update_toast};
-
-    /// A window listening for a name nothing sends hears nothing and says nothing, so each event
-    /// sent from here must have the name its listener in the UI has. (The `planner://` events are
-    /// `buddy_planner::api`'s.)
+    /// Tauri refuses a command its window isn't granted, and the UI reads a refusal as "nothing
+    /// there".
     #[test]
-    fn the_ui_listens_for_the_events_sent() {
-        let bridge = include_str!("../../src/planner/contract/bridge.ts");
-        for (event, listener) in [
-            (ART_EVENT, include_str!("../../src/art/index.ts")),
-            (STATUS_EVENT, include_str!("../../src/api.ts")),
-            (gamedata::GAMEDATA_EVENT, bridge),
-            (
-                stats::STATS_EVENT,
-                include_str!("../../src/planner/contract/statsTypes.ts"),
-            ),
-            (
-                tray::SETTINGS_EVENT,
-                include_str!("../../src/panel/PanelView.vue"),
-            ),
-            (ticks::EVENT, include_str!("../../src/ticks/ticks.ts")),
-            (
-                collab_badge::BADGE_EVENT,
-                include_str!("../../src/collab/types.ts"),
-            ),
-            (
-                collab_badge::CARD_EVENT,
-                include_str!("../../src/collab/types.ts"),
-            ),
-            (
-                stats_window::EVENT,
-                include_str!("../../src/stats/types.ts"),
-            ),
-            (
-                update_toast::EVENT,
-                include_str!("../../src/update/UpdateView.vue"),
-            ),
-            (perf::EVENT, include_str!("../../src/perf.ts")),
-        ] {
-            assert!(
-                listener.contains(&format!("'{event}'")),
-                "nothing in the UI listens for {event}"
-            );
+    fn every_command_is_granted_to_some_window() {
+        let mut granted = BTreeSet::new();
+        for file in std::fs::read_dir("capabilities").unwrap() {
+            let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+            let capability: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let permissions = capability["permissions"].as_array().unwrap().iter();
+            granted.extend(permissions.filter_map(|p| {
+                let name = p.as_str()?.strip_prefix("allow-")?;
+                Some(name.replace('-', "_"))
+            }));
         }
-    }
-
-    /// The command names between `start` and the closing `]` of the first list after it.
-    fn names(source: &str, start: &str) -> Vec<String> {
-        let at = source.find(start).expect(start) + start.len();
-        let list = &source[at..at + source[at..].find(']').expect("list end")];
-        list.split(',')
-            .map(|s| s.trim().trim_matches('"'))
-            .map(|s| s.rsplit("::").next().unwrap_or(s).to_owned())
-            .filter(|s| !s.is_empty())
-            .collect()
-    }
-
-    /// Tauri refuses a command a window isn't granted, and the UI reads a refusal as "nothing
-    /// there", so a new command must be in build.rs's manifest and granted to each window that
-    /// calls it, named here. The lists are kept by hand, not read from the UI: a window that starts
-    /// calling a command it isn't listed for still passes, as does one that stopped calling one.
-    #[test]
-    fn each_window_is_granted_the_commands_it_calls_and_no_others() {
-        let windows: [(&str, &str, &[&str]); 8] = [
-            (
-                overlay::LABEL,
-                include_str!("../capabilities/overlay.json"),
-                &["art_manifest"],
-            ),
-            (
-                collab_badge::LABEL,
-                include_str!("../capabilities/collab.json"),
-                &["art_manifest", "collab_badge", "collab_card"],
-            ),
-            (
-                strip::LABEL,
-                include_str!("../capabilities/strip.json"),
-                &["art_manifest", "strip_resize", "planner_done"],
-            ),
-            (
-                ticks::LABEL,
-                include_str!("../capabilities/ticks.json"),
-                &["planner_done"],
-            ),
-            (
-                stats_window::LABEL,
-                include_str!("../capabilities/stats.json"),
-                &["planner_collab", "stats_collapse"],
-            ),
-            (
-                update_toast::LABEL,
-                include_str!("../capabilities/update.json"),
-                &[],
-            ),
-            (
-                button::LABEL,
-                include_str!("../capabilities/button.json"),
-                &["get_status", "planner_toggle", "set_shop_marks"],
-            ),
-            (
-                panel::LABEL,
-                include_str!("../capabilities/panel.json"),
-                &[
-                    "get_status",
-                    "get_settings",
-                    "set_settings",
-                    "set_shop_marks",
-                    "quit",
-                    "update_check",
-                    "update_install",
-                    "panel_changed",
-                    "planner_chord_recording",
-                    "art_manifest",
-                    "planner_gamedata",
-                    "planner_state",
-                    "planner_edit",
-                    "planner_catalog",
-                    "planner_arrange",
-                    "planner_close",
-                    "planner_reset_spot",
-                    "planner_collab",
-                    "planner_collab_pick",
-                    "planner_done_list",
-                    "planner_done",
-                    "planner_board",
-                    "planner_snapshot",
-                    "stats_overview",
-                    "stats_builds",
-                    "stats_finishes",
-                    "stats_explore",
-                    "stats_table",
-                    "stats_fit",
-                    "stats_breakdown",
-                    "stats_emblem_split",
-                ],
-            ),
-        ];
-        let mut called = BTreeSet::new();
-        for (label, capability, calls) in windows {
-            let capability: serde_json::Value = serde_json::from_str(capability).unwrap();
-            assert_eq!(capability["windows"], serde_json::json!([label]));
-            let granted: BTreeSet<String> = capability["permissions"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter_map(|p| p.as_str()?.strip_prefix("allow-"))
-                .map(|name| name.replace('-', "_"))
-                .collect();
-            // Every window sends what it timed.
-            let calls: BTreeSet<String> = calls
-                .iter()
-                .chain(&["perf_ui"])
-                .map(|&c| c.into())
-                .collect();
-            assert_eq!(granted, calls, "the {label} window's grants");
-            called.extend(calls);
+        macro_rules! names {
+            ($($module:ident::$command:ident,)+) => { [$(stringify!($command)),+] };
         }
-
-        let set = |names: Vec<String>| names.into_iter().collect::<BTreeSet<_>>();
-        let handlers = set(names(include_str!("lib.rs"), "generate_handler!["));
-        let manifest = set(names(include_str!("../build.rs"), ".commands(&["));
-        assert_eq!(
-            handlers, called,
-            "the commands, and those some window calls"
-        );
-        assert_eq!(handlers, manifest, "the commands, and build.rs's manifest");
+        for command in with_commands!(names) {
+            assert!(granted.contains(command), "no window may call {command}");
+        }
     }
 }

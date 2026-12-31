@@ -26,13 +26,12 @@ use buddy_link::{
 use buddy_set::Catalog;
 use serde::Serialize;
 use tauri::State;
+use ts_rs::TS;
 
 use crate::locks::lock;
 use crate::settings::ServerSettings;
 use crate::threads;
 
-/// Sent (with no payload) whenever [`StatsOverview`] changes; the windows ask again.
-pub const STATS_EVENT: &str = "stats";
 /// How often the server is asked for a newer pack while one is set.
 const REFRESH_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -40,7 +39,7 @@ const REFRESH_EVERY: Duration = Duration::from_secs(60 * 60);
 const FULL_BUILD: usize = 3;
 
 /// Where the stats stand.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum StatsStatus {
     /// The server is off in Settings.
@@ -57,7 +56,7 @@ pub enum StatsStatus {
 
 /// What the panel shows of the stats: everything but the ranked builds, which it asks for one unit at
 /// a time ([`stats_builds`]).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 pub struct StatsOverview {
     pub status: StatsStatus,
     /// When the pack shown was last confirmed current, Unix ms.
@@ -65,7 +64,7 @@ pub struct StatsOverview {
     pub pack: Option<OverviewPack>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 pub struct OverviewPack {
     pub set: u32,
     pub patch: String,
@@ -511,8 +510,9 @@ pub fn stats_finishes(stats: State<'_, Arc<Stats>>, unit_ids: Vec<String>) -> Ve
     stats.finishes(&unit_ids)
 }
 
-/// Everything about the past ranked boards with all the player typed, at the final levels picked. Runs on the boards in memory;
-/// nothing is sent.
+/// Everything about the past ranked boards with all the player typed, at the final levels picked
+/// (`None` for all). Refused with text while the boards aren't here, as are the four below. Runs on
+/// the boards in memory; nothing is sent.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn stats_explore(
     stats: State<'_, Arc<Stats>>,

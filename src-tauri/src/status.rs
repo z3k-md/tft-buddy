@@ -9,16 +9,14 @@ use std::time::{Duration, Instant};
 
 use buddy_capture::GameWindow;
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::locks::{lock, read, write};
 use crate::playing::Playing;
 use crate::settings::Settings;
 use crate::windows::hotkey::Opens;
 
-/// Sent to every window with the [`Status`]: once a second, and at once when a setting changes.
-pub const STATUS_EVENT: &str = "status";
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Status {
     /// The game window, when it's open.
     pub game: Option<GameStatus>,
@@ -49,7 +47,7 @@ pub struct Status {
     pub update: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct GameStatus {
     pub pid: u32,
     pub client: ClientRect,
@@ -58,7 +56,7 @@ pub struct GameStatus {
 }
 
 /// The game's client area in physical screen pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 pub struct ClientRect {
     pub x: i32,
     pub y: i32,
@@ -77,7 +75,7 @@ impl From<buddy_capture::Rect> for ClientRect {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct StatusError {
     pub message: String,
     pub t_ms: u64,

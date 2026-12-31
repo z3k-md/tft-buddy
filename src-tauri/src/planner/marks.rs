@@ -4,12 +4,12 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use buddy_planner::api::events;
 use buddy_planner::{MarkHold, SHOP_SLOTS, ShopFrame, ShopMarks, ShopMatcher, Wanted};
 use serde::Serialize;
-use tauri::Emitter;
+use ts_rs::TS;
 
 use super::Planner;
+use crate::events;
 use crate::live::shop_worker::FrameInfo;
 use crate::locks::lock;
 use crate::status::now_ms;
@@ -31,18 +31,19 @@ pub(super) struct Marks {
 }
 
 /// The marks as the overlay gets them.
-#[derive(Serialize)]
-struct Sent<'a> {
+#[derive(Serialize, TS)]
+pub struct SentMarks<'a> {
     #[serde(flatten)]
     marks: &'a ShopMarks,
     /// Only while the performance log is open, and only on marks that changed.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     timing: Option<Timing>,
 }
 
 /// What the overlay times the painting of marks from (src/perf.ts).
-#[derive(Serialize)]
-struct Timing {
+#[derive(Serialize, TS)]
+pub struct Timing {
     /// "shown" when they have a mark the last ones hadn't, or else "cleared".
     what: &'static str,
     /// When the frame they're for was captured, Unix ms.
@@ -132,11 +133,11 @@ impl Planner {
             return;
         }
         let _span = buddy_perf::span("marks.send");
-        let sent = Sent {
+        let sent = SentMarks {
             marks: &next,
             timing: captured_at.and_then(|at| timing(marks.sent.as_ref(), &next, at)),
         };
-        let _ = self.app.emit_to(overlay::LABEL, events::MARKS, &sent);
+        events::PLANNER_MARKS.send_to(&self.app, overlay::LABEL, &sent);
         if let (Some(at), Some(timing)) = (captured_at, &sent.timing) {
             let since = |at: SystemTime| at.elapsed().unwrap_or_default();
             buddy_perf::took("marks.capture_to_sent", timing.what, since(at));

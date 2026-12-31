@@ -5,16 +5,16 @@
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Monitor};
+use tauri::{AppHandle, Manager, Monitor};
+use ts_rs::TS;
 
+use crate::events;
 use crate::status::Shared;
 use crate::windows;
 use crate::windows::native_window::{self, Rect};
 use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "update";
-/// What the card says, to its window.
-pub const EVENT: &str = "update://countdown";
 
 /// Its size and its distance from the corner, in logical pixels.
 const SIZE: (f64, f64) = (300.0, 72.0);
@@ -25,8 +25,8 @@ const TICK: Duration = Duration::from_millis(100);
 /// A new window's page has loaded by then, and hears the countdown from its start.
 const PAGE_LOADS: Duration = Duration::from_millis(1500);
 
-#[derive(Clone, Serialize)]
-struct Countdown<'a> {
+#[derive(Clone, Serialize, TS)]
+pub struct Countdown<'a> {
     version: &'a str,
     left_ms: u64,
     from_ms: u64,
@@ -67,7 +67,7 @@ pub fn count_down(
             left_ms: left.as_millis() as u64,
             from_ms: COUNT_FROM.as_millis() as u64,
         };
-        let _ = app.emit_to(LABEL, EVENT, countdown);
+        events::UPDATE_COUNTDOWN.send_to(app, LABEL, &countdown);
         if left.is_zero() {
             return true;
         }

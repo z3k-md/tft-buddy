@@ -173,25 +173,3 @@ fn every_refusal_appears() {
         .collect();
     assert_eq!(reasons.len(), 3);
 }
-
-/// The UI listens on its own copy of the events' names: one renamed on one side only would leave
-/// it deaf, with no error.
-#[test]
-fn the_ui_listens_on_the_events_rust_sends() {
-    use buddy_planner::api::events;
-    let types = include_str!("../../../src/planner/contract/types.ts");
-    for (key, event) in [
-        ("state", events::STATE),
-        ("marks", events::MARKS),
-        ("collab", events::COLLAB),
-        ("done", events::DONE),
-        ("board", events::BOARD),
-        ("strip", events::STRIP),
-        ("opened", events::OPENED),
-        ("closed", events::CLOSED),
-        ("snapshot", events::SNAPSHOT),
-    ] {
-        let line = format!("{key}: '{event}'");
-        assert!(types.contains(&line), "types.ts has no {line}");
-    }
-}
