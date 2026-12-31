@@ -161,23 +161,6 @@ export function followDrag(
   return summon ? summons.findIndex((s) => s.summon_id === key) : unitKeys(units).indexOf(key);
 }
 
-/** A unit clicked on the board: its plan index, id and hex. */
-export interface Selected {
-  i: number;
-  id: string;
-  hex: Hex | null;
-}
-
-/** The selected copy after an edit: the one still where it stood, else the one at its index (it
- * moved), else any copy; null when the champion is gone. */
-export function followSelected(units: readonly PlanUnit[], s: Selected): Selected | null {
-  const { id, hex } = s;
-  const same = units.map((u) => u.unit_id === id);
-  let i = units.findIndex((u, j) => same[j] && !!hex && !!u.hex && sameHex(u.hex, hex));
-  if (i < 0) i = same[s.i] ? s.i : same.indexOf(true);
-  return i < 0 ? null : { i, id, hex: units[i].hex };
-}
-
 // ---------------------------------------------------------------------------------------------
 // Drops: what letting go here would do. The board draws the answer under the pointer; Rust
 // makes the real move.
