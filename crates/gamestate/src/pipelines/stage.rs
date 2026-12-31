@@ -22,28 +22,22 @@ use std::sync::Arc;
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
-use super::glyph::{self, Glyph, Whiteness};
-
+use super::glyph::{self, Glyph, Shades, Size};
 use crate::cut::{Cut, Region};
 use crate::layout::Px;
 use crate::pipeline::Pipeline;
+use crate::pixel::darkest;
 use crate::state::{Reading, Stage};
 use crate::text;
 
-/// The scales the label's ink is read at, first.
+/// The scales the label's ink is read at.
 const INK_SCALES: [f32; 2] = [2.0, 3.0];
 
 /// The black margin set around the label's ink, reference units.
 const INK_PAD: f32 = 4.0;
 
-/// The scales the cores are read at, in order, until one gives a stage.
-const CORE_SCALES: [f32; 2] = [2.0, 3.0];
-
-/// The scale the label is read at as it comes, the last try.
-const PLAIN_SCALE: f32 = 3.0;
-
 /// How many copies of a digit make the row it's read as on its own.
-const DIGIT_COPIES: u32 = 3;
+const DIGIT_COPIES: usize = 3;
 
 /// How far up the label's brightness range a pixel must sit to count as a glyph's core, out of
 /// 255. The glyphs are the brightest thing in the label; their glow and the bar sit below this.
@@ -54,18 +48,17 @@ const CORE: u8 = 192;
 /// label, which then sits lower in the range.
 const INK: [f32; 5] = [0.8, 0.7, 0.6, 0.45, 0.3];
 
-/// The least spread of whiteness in a cut for it to hold a label at all.
-const MIN_CONTRAST: u8 = 40;
-
-// The label's shape, in reference units. The expanded bar's digits are about 19 tall and its
-// dash 3; the collapsed bar's 16 and 2.
-/// A digit's height.
-const DIGIT_H: (f32, f32) = (10.0, 26.0);
-/// A digit's width: a "1" is about 7 wide.
-const DIGIT_W: (f32, f32) = (4.0, 18.0);
-/// A dash's height at most, and its width.
-const DASH_H: f32 = 5.0;
-const DASH_W: (f32, f32) = (3.0, 11.0);
+// The label's shape, in reference units.
+/// The expanded bar's digits are about 19 tall and the collapsed bar's 16; a "1" is about 7 wide.
+const DIGIT: Size = Size {
+    w: (4.0, 18.0),
+    h: (10.0, 26.0),
+};
+/// 3 tall on the expanded bar, 2 on the collapsed.
+const DASH: Size = Size {
+    w: (3.0, 11.0),
+    h: (0.0, 5.0),
+};
 /// The widest gap between the dash and a digit.
 const GAP: f32 = 8.0;
 /// The margin kept either side of the label when it's cut out to be read. The engine reads a
@@ -88,13 +81,18 @@ impl Pipeline for StagePipeline {
         let photo = cut.crop(label.at);
         let cores = cores(&photo);
         let bold = glyph::bold(&label.ink);
-        let tries = INK_SCALES
-            .iter()
-            .map(|&s| (&bold, s))
-            .chain(INK_SCALES.iter().map(|&s| (&label.ink, s)))
-            .chain(CORE_SCALES.iter().map(|&s| (&cores, s)))
-            .chain([(&photo, PLAIN_SCALE)]);
+        let [small, large] = INK_SCALES;
+        let tries = [
+            (&bold, small),
+            (&bold, large),
+            (&label.ink, small),
+            (&label.ink, large),
+            (&cores, small),
+            (&cores, large),
+            (&photo, large),
+        ];
         let reads = tries
+            .into_iter()
             .map(|(image, scale)| text::read_text(self.ocr.as_ref(), image, scale))
             .chain(std::iter::once_with(|| self.by_digit(&label)).flatten())
             .map(|raw| {
@@ -115,14 +113,12 @@ impl StagePipeline {
     }
 
     /// The digit drawn in `ink`, read as a row of copies which must all agree.
-    fn digit(&self, ink: &RgbaImage) -> Option<char> {
-        let row = text::tile(ink, DIGIT_COPIES, 0.5);
+    fn digit(&self, ink: &RgbaImage) -> Option<String> {
+        let row = text::tile(ink, DIGIT_COPIES as u32, 0.5);
         INK_SCALES.iter().find_map(|&scale| {
             let raw = text::read_text(self.ocr.as_ref(), &row, scale);
-            let mut seen = raw.chars().filter(|c| !c.is_whitespace());
-            let first = seen.next().filter(|c| ('1'..='9').contains(c))?;
-            let more = seen.clone().count() as u32 + 1;
-            (more == DIGIT_COPIES && seen.all(|c| c == first)).then_some(first)
+            let digit = text::same_copies(&raw, DIGIT_COPIES)?;
+            matches!(digit.as_bytes(), [b'1'..=b'9']).then_some(digit)
         })
     }
 }
@@ -142,32 +138,28 @@ struct Label {
 /// The "N-M" label in a cut, or `None` when no digit-dash-digit group shows at any [`INK`]
 /// level. `scale` is the frame's pixels per reference unit.
 fn find_label(image: &RgbaImage, scale: f32) -> Option<Label> {
-    // Whiteness: the label is cream, the round icons and the progress bar are coloured.
-    let white = Whiteness::of(image);
-    if white.hi.saturating_sub(white.lo) < MIN_CONTRAST {
-        return None;
-    }
+    // By whiteness: the label is cream, the round icons and the progress bar are coloured.
+    let white = Shades::of(image, darkest)?;
     let px = |u: f32| (u * scale).round() as u32;
-    INK.iter().find_map(|&ink| {
-        let cut = white.level(ink);
-        let blobs = white.blobs(cut);
-        let glyphs = glyph::merge(&blobs, px(DIGIT_H.1));
+    INK.iter().find_map(|&share| {
+        let level = white.level(share);
+        let blobs = white.blobs(level);
+        let glyphs = glyph::merge(&blobs, px(DIGIT.h.1));
         // Merged, a digit broken by its glow is whole again; unmerged, a dash with scene art
         // just below it in the same columns stays a dash.
         let (l, r) =
             digit_dash_digit(&glyphs, scale).or_else(|| digit_dash_digit(&blobs, scale))?;
-        let b = l.union(&r);
-        let pad = px(PAD);
-        let (x0, x1) = (b.x0.saturating_sub(pad), (b.x1 + pad).min(white.w));
+        let (label, pad) = (l.union(&r), px(PAD));
+        let x = label.x0.saturating_sub(pad);
         Some(Label {
             at: Px {
-                x: x0,
+                x,
                 y: 0,
-                w: x1 - x0,
-                h: white.h,
+                w: (label.x1 + pad).min(image.width()) - x,
+                h: image.height(),
             },
-            ink: white.ink(b, cut, px(INK_PAD)),
-            digits: [l, r].map(|d| white.ink(d, cut, px(INK_PAD))),
+            ink: white.ink(label, level, px(INK_PAD)),
+            digits: [l, r].map(|d| white.ink(d, level, px(INK_PAD))),
         })
     })
 }
@@ -177,23 +169,14 @@ fn find_label(image: &RgbaImage, scale: f32) -> Option<Label> {
 /// in their columns, above or below the label, is the scene behind a see-through bar.
 fn digit_dash_digit(glyphs: &[Glyph], scale: f32) -> Option<(Glyph, Glyph)> {
     let px = |u: f32| u * scale;
-    let digit = |g: &Glyph| {
-        let h = g.h() as f32;
-        let w = g.w() as f32;
-        h >= px(DIGIT_H.0) && h <= px(DIGIT_H.1) && w >= px(DIGIT_W.0) && w <= px(DIGIT_W.1)
-    };
-    let dash = |g: &Glyph| {
-        let w = g.w() as f32;
-        g.h() as f32 <= px(DASH_H) && w >= px(DASH_W.0) && w <= px(DASH_W.1)
-    };
-    glyphs.iter().filter(|d| dash(d)).find_map(|d| {
+    let near = |gap: u32| gap as f32 <= px(GAP);
+    glyphs.iter().filter(|d| DASH.fits(d, scale)).find_map(|d| {
         // The dash sits between a third and four fifths of the way down the digits.
         let mid = (d.y0 + d.y1) as f32 / 2.0;
         let beside = |g: &&Glyph| {
             let (top, h) = (g.y0 as f32, g.h() as f32);
-            digit(g) && mid >= top + h / 3.0 && mid <= top + h * 0.8
+            DIGIT.fits(g, scale) && mid >= top + h / 3.0 && mid <= top + h * 0.8
         };
-        let near = |gap: u32| gap as f32 <= px(GAP);
         let l = glyphs
             .iter()
             .filter(|g| g.x1 <= d.x0 && near(d.x0 - g.x1))

@@ -19,10 +19,10 @@ use std::sync::Arc;
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
-use super::glyph::{self, Glyph, Whiteness};
+use super::glyph::{self, Glyph, Shades, Size};
 use crate::cut::{Cut, Region};
 use crate::pipeline::Pipeline;
-use crate::pixel::luma;
+use crate::pixel::{darkest, luma, luma_fast};
 use crate::state::Reading;
 use crate::text;
 
@@ -36,28 +36,27 @@ const COPIES: [usize; 2] = [2, 3];
 /// The longest a phase runs, in seconds.
 const MAX_SECONDS: u32 = 120;
 
-/// How far up the cut's range of whiteness a pixel must sit to be ink while the number is looked
-/// for, tried in turn until one shows it. Scene art behind the collapsed bar can be whiter than
+/// How far up the cut's range of shades a pixel must sit to be ink while the number is looked
+/// for, tried in turn until one shows it. Scene art behind the collapsed bar can be lighter than
 /// the number, which then sits lower in the range.
 const INK: [f32; 5] = [0.7, 0.6, 0.5, 0.4, 0.3];
 
-/// The least spread of whiteness in a cut for it to hold a number at all.
-const MIN_CONTRAST: u8 = 40;
-
-// The number's shape, in reference units. Its digits are about 20 tall in every layout; the
-// chevron is about 14 wide and 8 tall.
-/// A digit's height.
-const DIGIT_H: (f32, f32) = (13.0, 27.0);
-/// A digit's width: a "1" is about 6 wide.
-const DIGIT_W: (f32, f32) = (3.0, 18.0);
+// The number's shape, in reference units.
+/// About 20 tall in every layout; a "1" is about 6 wide.
+const DIGIT: Size = Size {
+    w: (3.0, 18.0),
+    h: (13.0, 27.0),
+};
+/// About 14 wide and 8 tall.
+const CHEVRON: Size = Size {
+    w: (8.0, 22.0),
+    h: (3.0, 13.0),
+};
 /// A digit is taller than it's wide by at least this much; the clock icon is as wide as it's
 /// tall.
 const DIGIT_ASPECT: f32 = 1.15;
 /// The widest gap between two digits of the number.
 const DIGIT_GAP: f32 = 10.0;
-/// The chevron's width and height.
-const CHEVRON_W: (f32, f32) = (8.0, 22.0);
-const CHEVRON_H: (f32, f32) = (3.0, 13.0);
 /// The widest gap between a run of digits and a chevron for the chevron to end the run.
 const CHEVRON_GAP: f32 = 30.0;
 /// How far right of the number's middle the chevron starts. Every layout centres the number in
@@ -90,7 +89,9 @@ impl Pipeline for TimerPipeline {
         });
         let repeated = looks.iter().flat_map(|digits| {
             COPIES.iter().map(move |&n| {
-                let raw = text::read_text(ocr, &repeat(digits, n), SCALE);
+                // About a digit's gap apart.
+                let row = text::tile(digits, n as u32, 0.25);
+                let raw = text::read_text(ocr, &row, SCALE);
                 let v = parts(&raw, n);
                 (raw, v)
             })
@@ -103,22 +104,16 @@ impl Pipeline for TimerPipeline {
 
 /// A read that is one number and nothing else, in range.
 fn whole(raw: &str) -> Option<u32> {
-    let t: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
-    (!t.is_empty() && t.chars().all(|c| c.is_ascii_digit()))
-        .then(|| t.parse().ok())
-        .flatten()
-        .filter(|n| *n <= MAX_SECONDS)
+    let digits: String = raw.split_whitespace().collect();
+    let clean = digits.bytes().all(|b| b.is_ascii_digit());
+    let seconds = digits.parse().ok().filter(|_| clean);
+    seconds.filter(|n| *n <= MAX_SECONDS)
 }
 
 /// The number in a read of the digits set `n` times: the read cut in `n` equal parts, all the
 /// same number. A part may hold a letter the engine mistakes for a digit ("ooo" is three 0s).
 fn parts(raw: &str, n: usize) -> Option<u32> {
-    let copies = text::copies(raw, n)?;
-    let (first, rest) = copies.split_first()?;
-    if rest.iter().any(|c| c != first) {
-        return None;
-    }
-    text::number(first).filter(|v| *v <= MAX_SECONDS)
+    text::number(&text::same_copies(raw, n)?).filter(|v| *v <= MAX_SECONDS)
 }
 
 /// The number found in a cut.
@@ -130,90 +125,80 @@ struct Number {
 }
 
 /// The number in a cut, or `None` when no run of digits with a chevron after it shows at any
-/// [`INK`] level. It's looked for by whiteness first, then by brightness, which tells the
-/// number from a pale scene behind the collapsed bar and sees a chevron drawn orange.
-/// `scale` is the frame's pixels per reference unit.
+/// [`INK`] level. `scale` is the frame's pixels per reference unit.
 fn find_number(image: &RgbaImage, scale: f32) -> Option<Number> {
-    let px = |u: f32| (u * scale).round() as u32;
-    [Whiteness::of(image), Whiteness::luma(image)]
-        .iter()
-        .filter(|m| m.hi.saturating_sub(m.lo) >= MIN_CONTRAST)
-        .find_map(|m| {
-            INK.iter().find_map(|&ink| {
-                let cut = m.level(ink);
-                let glyphs = glyph::merge(&m.blobs(cut), px(DIGIT_H.1));
-                let at = number(&glyphs, scale)?;
-                Some(Number {
-                    at,
-                    ink: m.ink(at, cut, 0),
-                })
-            })
+    let tallest = (DIGIT.h.1 * scale).round() as u32;
+    let find = |shades: Shades| {
+        INK.iter().find_map(|&share| {
+            let level = shades.level(share);
+            let glyphs = glyph::merge(&shades.blobs(level), tallest);
+            let at = number(&glyphs, scale)?;
+            let ink = shades.ink(at, level, 0);
+            Some(Number { at, ink })
         })
+    };
+    // By whiteness, which leaves out coloured art. Then by brightness, which tells the number
+    // from a pale scene behind the collapsed bar, as white but duller, and sees a chevron drawn
+    // orange.
+    Shades::of(image, darkest)
+        .and_then(find)
+        .or_else(|| Shades::of(image, |p| luma_fast(p) as u8).and_then(find))
 }
 
 /// The box of the rightmost run of one to three digits among `glyphs` (left to right) that has
 /// the chevron close on its right.
 fn number(glyphs: &[Glyph], scale: f32) -> Option<Glyph> {
-    let px = |u: f32| u * scale;
-    let digit = |g: &Glyph| {
-        let (w, h) = (g.w() as f32, g.h() as f32);
-        h >= px(DIGIT_H.0)
-            && h <= px(DIGIT_H.1)
-            && w >= px(DIGIT_W.0)
-            && w <= px(DIGIT_W.1)
-            && h >= w * DIGIT_ASPECT
-    };
-    let chevron = |g: &Glyph| {
-        let (w, h) = (g.w() as f32, g.h() as f32);
-        w >= px(CHEVRON_W.0)
-            && w <= px(CHEVRON_W.1)
-            && h >= px(CHEVRON_H.0)
-            && h <= px(CHEVRON_H.1)
-            && w > h
-    };
-    // A digit that goes on a run: close after its last digit and about the same size.
-    let goes_on = |run: &Glyph, last: &Glyph, g: &Glyph| {
-        g.x0 >= last.x1
-            && (g.x0 - last.x1) as f32 <= px(DIGIT_GAP)
-            && g.h().abs_diff(last.h()) as f32 <= 0.12 * g.h().max(last.h()) as f32
-            && g.y0.abs_diff(run.y0) as f32 <= px(3.0)
-    };
-    let (mut best, mut next) = (None, 0);
-    for (i, first) in glyphs.iter().enumerate() {
+    let (mut best, mut rest) = (None, glyphs);
+    while let [_, after @ ..] = rest {
         // A run's own digits don't start runs of their own.
-        if i < next || !digit(first) {
-            continue;
-        }
-        let (mut run, mut last, mut n) = (*first, *first, 1);
-        for (j, g) in glyphs.iter().enumerate().skip(i + 1) {
-            // The chevron ends the run. It's the number when the chevron's middle is among the
-            // digits' rows and it starts where it does after a whole number.
-            if chevron(g) && g.x0 >= run.x1 && (g.x0 - run.x1) as f32 <= px(CHEVRON_GAP) {
-                let mid = (g.y0 + g.y1) / 2;
-                let from_middle = g.x0 as f32 - (run.x0 + run.x1) as f32 / 2.0;
-                let centred = from_middle >= px(CHEVRON_FROM_MIDDLE.0)
-                    && from_middle <= px(CHEVRON_FROM_MIDDLE.1);
-                if mid > run.y0 && mid < run.y1 && centred {
-                    best = Some(run);
-                    next = j;
-                }
-                break;
+        rest = match run(rest, scale) {
+            Some((digits, after_them)) => {
+                best = Some(digits);
+                after_them
             }
-            if n < 3 && digit(g) && goes_on(&run, &last, g) {
-                run = run.union(g);
-                last = *g;
-                n += 1;
-                continue;
-            }
-            // Specks of glow between the digits, or past the last one, are passed over.
-            let speck = (g.w() as f32) < px(DIGIT_W.0) && (g.h() as f32) < px(CHEVRON_H.0);
-            if speck && j + 1 < glyphs.len() {
-                continue;
-            }
-            break;
-        }
+            None => after,
+        };
     }
     best
+}
+
+/// The box of the digits these glyphs begin with, and the glyphs from the chevron on, when they
+/// are a whole number with the chevron after it.
+fn run(glyphs: &[Glyph], scale: f32) -> Option<(Glyph, &[Glyph])> {
+    let px = |u: f32| u * scale;
+    let is_digit = |g: &Glyph| DIGIT.fits(g, scale) && g.h() as f32 >= g.w() as f32 * DIGIT_ASPECT;
+    let (first, after) = glyphs.split_first().filter(|(g, _)| is_digit(g))?;
+    let (mut digits, mut last, mut n) = (*first, first, 1);
+    for (i, g) in after.iter().enumerate() {
+        let is_chevron = CHEVRON.fits(g, scale) && g.w() > g.h();
+        if is_chevron && g.x0 >= digits.x1 && (g.x0 - digits.x1) as f32 <= px(CHEVRON_GAP) {
+            // Its middle is among the digits' rows, and it starts where it does after a whole
+            // number.
+            let mid = (g.y0 + g.y1) / 2;
+            let from_middle = g.x0 as f32 - (digits.x0 + digits.x1) as f32 / 2.0;
+            let (least, most) = CHEVRON_FROM_MIDDLE;
+            let ends = mid > digits.y0
+                && mid < digits.y1
+                && from_middle >= px(least)
+                && from_middle <= px(most);
+            return ends.then_some((digits, &after[i..]));
+        }
+        // Another digit: close after the last and about the same size.
+        let goes_on = n < 3
+            && is_digit(g)
+            && g.x0 >= last.x1
+            && (g.x0 - last.x1) as f32 <= px(DIGIT_GAP)
+            && g.h().abs_diff(last.h()) as f32 <= 0.12 * g.h().max(last.h()) as f32
+            && g.y0.abs_diff(digits.y0) as f32 <= px(3.0);
+        // Specks of glow between the digits, or past the last one, are passed over.
+        let speck = (g.w() as f32) < px(DIGIT.w.0) && (g.h() as f32) < px(CHEVRON.h.0);
+        if goes_on {
+            (digits, last, n) = (digits.union(g), g, n + 1);
+        } else if !speck {
+            return None;
+        }
+    }
+    None
 }
 
 /// The pixels of box `b` of `image` split into the brighter and the darker by Otsu's method on
@@ -257,11 +242,6 @@ fn otsu(values: &[f32]) -> Option<f32> {
         }
     }
     at
-}
-
-/// The digits set `n` times side by side, about a digit's gap apart.
-fn repeat(digits: &RgbaImage, n: usize) -> RgbaImage {
-    text::tile(digits, n as u32, 0.25)
 }
 
 #[cfg(test)]
