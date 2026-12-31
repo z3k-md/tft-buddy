@@ -2,13 +2,14 @@
   // The right side of the planner: the boards' tabs, then the traits of the one that's up beside it
   // and what it adds up to. Under it is what the ranked boards say of it, or, when asked, the routes
   // to Smeech or the boards to end on with Sona.
-  import { computed, ref, toRef, watch } from 'vue';
+  import { computed, ref, toRef } from 'vue';
   import type { OpenBoard } from './boardTabs';
   import BoardFooter from './BoardFooter.vue';
   import BoardStats from './BoardStats.vue';
   import BoardTabs from './BoardTabs.vue';
   import BoardTools from './BoardTools.vue';
-  import { heldBy, useBreakdown } from './breakdown';
+  import { useBoardView, type Under } from './boardView';
+  import { useBreakdown } from './breakdown';
   import type { PlannerBridge } from '../contract/bridge';
   import type { CatalogIndex } from '../catalog';
   import FinishList from './FinishList.vue';
@@ -21,7 +22,6 @@
   import UnlockRoutes from './UnlockRoutes.vue';
   import { useFinishes, type FinishRow } from './useFinishes';
   import type { PlanActions } from '../usePlanActions';
-  import { usePreview } from './usePreview';
   import { useRoutes } from './useRoutes';
 
   const props = defineProps<{
@@ -59,53 +59,60 @@
   }>();
   const { edit, adjustEmblem, resume } = props.actions;
 
-  /** The board being named, on its tab. */
-  const naming = ref<string | null>(null);
-
   const searched = computed(() => props.terms.findLast((t) => t.kind === 'trait')?.id ?? null);
   const selected = computed(
     () => new Set(props.terms.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
   );
 
-  const routes = useRoutes({
-    index: toRef(props, 'index'),
-    plan: toRef(props, 'plan'),
-    held: toRef(props, 'held'),
-  });
+  const index = toRef(props, 'index');
+  const plan = toRef(props, 'plan');
+  const held = toRef(props, 'held');
+  /** What the player asked to have under the board. */
+  const asked = ref<Under>('stats');
+  const routes = useRoutes({ open: computed(() => asked.value === 'routes'), index, plan, held });
   const finishes = useFinishes({
-    index: toRef(props, 'index'),
-    plan: toRef(props, 'plan'),
+    open: computed(() => asked.value === 'finishes'),
+    index,
+    plan,
     collab: toRef(props, 'collab'),
-    held: toRef(props, 'held'),
+    held,
     bridge: props.bridge,
+  });
+  /** What's there. A list that has nothing to list for now is back once it has. */
+  const under = computed({
+    get() {
+      if (asked.value === 'routes' && !props.plan.teamSize) return 'stats';
+      if (asked.value === 'finishes' && !finishes.available.value) return 'stats';
+      return asked.value;
+    },
+    set: (list) => (asked.value = list),
   });
   const { breakdown, busy } = useBreakdown({
     visible: toRef(props, 'visible'),
-    plan: toRef(props, 'plan'),
+    plan,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
   });
-  const items = computed(() => heldBy(props.plan.units, breakdown.value));
-  // There's room for one list under the board.
-  watch(routes.open, (on) => on && (finishes.open.value = false));
-  watch(finishes.open, (on) => on && (routes.open.value = false));
-  /** The row the pointer is on, in either list, on the board in the plan's place. */
-  const { route, finish, shown } = usePreview({
-    index: toRef(props, 'index'),
-    plan: toRef(props, 'plan'),
-    held: toRef(props, 'held'),
+  const { view, point } = useBoardView({
+    index,
+    plan,
+    breakdown,
+    held,
+    under,
     routes,
     finishes,
     bridge: props.bridge,
     styleAt: props.styleAt,
   });
   /** What the ranked boards say of the plan, while it's the plan that's on the board. */
-  const placed = computed(() => (shown.value ? null : breakdown.value));
+  const placed = computed(() => (view.value.kind === 'plan' ? breakdown.value : null));
+  /** The traits of who stands on the board. A route starts with the plan's own units. */
+  const standing = computed(() =>
+    view.value.kind === 'finish' ? view.value.tallies : props.plan.tallies
+  );
   /** Where the lit trait's units are on the board; null lights every one. */
   const highlight = computed(() => {
-    // A route starts with the plan's own units; a board to end on has none of them.
-    const tallies = shown.value?.owned ? shown.value.tallies : props.plan.tallies;
-    const of = (id: string) => tallies.find((t) => t.trait.id === id)?.contributors;
+    const of = (id: string) => standing.value.find((t) => t.trait.id === id)?.contributors;
     if (props.light) return of(props.light) ?? [];
     return (searched.value && of(searched.value)) || null;
   });
@@ -122,15 +129,10 @@
 
 <template>
   <section class="board-area">
-    <BoardTabs
-      v-model:naming="naming"
-      :boards="boards"
-      :actions="actions"
-      @focus-search="emit('focusSearch')"
-    />
+    <BoardTabs :boards="boards" :actions="actions" @focus-search="emit('focusSearch')" />
     <div class="board-row">
       <TraitColumn
-        :tallies="shown?.tallies ?? plan.tallies"
+        :tallies="view.tallies"
         :pinned="searched"
         @hover="(id) => emit('light', id)"
         @pin="(id) => emit('askTrait', id, plan.byTrait.get(id)?.count ?? 0)"
@@ -145,17 +147,11 @@
         />
         <HexBoard
           :index="index"
-          :units="shown?.units ?? plan.units"
-          :summons="shown?.owned ? [] : plan.summons"
-          :tallies="plan.tallies"
+          :view="view"
+          :tallies="standing"
           :highlight="highlight"
           :selected="selected"
           :done="done"
-          :items="shown ? undefined : items"
-          :sits="shown?.sits"
-          :joins="shown?.joins"
-          :owned="shown?.owned"
-          :fixed="!!shown"
           @place="(i, hex) => edit({ kind: 'place', index: i, hex })"
           @swap="(a, b) => edit({ kind: 'swap', a, b })"
           @place-summon="(i, hex) => edit({ kind: 'place_summon', index: i, hex })"
@@ -164,6 +160,7 @@
           @resume="resume"
         />
         <BoardFooter
+          v-model:under="under"
           :index="index"
           :plan="plan"
           :routes="routes"
@@ -172,18 +169,18 @@
           @adjust="adjustEmblem"
         />
         <FinishList
-          v-if="finishes.open.value && finishes.available.value"
+          v-if="under === 'finishes'"
           :index="index"
           :finishes="finishes"
-          @show="(row) => (finish = row)"
+          @show="(finish) => point(finish && { kind: 'finish', finish })"
           @hold="holdFinish"
         />
         <UnlockRoutes
-          v-else-if="routes.open.value && plan.teamSize"
+          v-else-if="under === 'routes'"
           :index="index"
           :routes="routes"
           :style-at="styleAt"
-          @show="(row) => (route = row)"
+          @show="(route) => point(route && { kind: 'route', route })"
           @hold="hold"
         />
         <BoardStats

@@ -27,7 +27,7 @@
     focusSearch: [];
   }>();
   /** The board being named. */
-  const naming = defineModel<string | null>('naming', { required: true });
+  const naming = ref<string | null>(null);
   const { edit, flipFlag, loadPlan, newPlan } = props.actions;
 
   const full = computed(() => props.boards.length >= MAX_TABS);

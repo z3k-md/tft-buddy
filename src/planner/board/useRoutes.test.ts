@@ -1,6 +1,6 @@
 // `bun test`. When the routes are looked for, and which answer stands.
 import { expect, test } from 'bun:test';
-import { shallowRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import pack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import { mountSetup, pending, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
@@ -19,9 +19,10 @@ function setup() {
   const asked: { ask: RouteAsk; answer: (r: Route[] | null) => void }[] = [];
   const plan = shallowRef(viewPlan(index, state, null));
   const held = shallowRef<ReadonlyMap<string, number>>(new Map());
-  const { result: routes, unmount } = mountSetup(() =>
+  const open = ref(false);
+  const { result: routes } = mountSetup(() =>
     useRoutes(
-      { index: shallowRef(index), plan, held },
+      { open, index: shallowRef(index), plan, held },
       {
         find(_, ask) {
           const { promise, resolve } = pending<Route[] | null>();
@@ -32,15 +33,15 @@ function setup() {
       }
     )
   );
-  return { routes, plan, held, asked, unmount };
+  return { routes, open, plan, held, asked };
 }
 
 test('nothing is looked for until the player opens them', async () => {
-  const { routes, asked, held } = setup();
+  const { asked, held, open } = setup();
   held.value = new Map([['DA_Neeko19', 1]]);
   await settled();
   expect(asked).toEqual([]);
-  routes.open.value = true;
+  open.value = true;
   await settled();
   expect(asked).toHaveLength(1);
 });
@@ -60,8 +61,8 @@ test('the bench is everyone the player has who is not on the board', () => {
 });
 
 test('an answer for a board that changed since is dropped', async () => {
-  const { routes, asked, plan } = setup();
-  routes.open.value = true;
+  const { routes, asked, plan, open } = setup();
+  open.value = true;
   await settled();
   const [{ unit_id }] = plan.value.units;
   routes.pin(unit_id);
@@ -115,12 +116,12 @@ test('whom to keep goes with the board', async () => {
 });
 
 test('the search is asked everything it depends on, and again only when that changes', async () => {
-  const { routes, plan, held, asked } = setup();
+  const { routes, plan, held, asked, open } = setup();
   const bonus_traits = [index.emblems[0].trait.id];
   const active = { ...state.active, bonus_traits };
   plan.value = viewPlan(index, { ...state, active }, null);
   held.value = new Map([['DA_Neeko19', 2]]);
-  routes.open.value = true;
+  open.value = true;
   routes.resize(true);
   await settled();
   expect(asked).toHaveLength(1);
@@ -137,7 +138,7 @@ test('the search is asked everything it depends on, and again only when that cha
 });
 
 test('the verdict says how long the way is, or that it could not be found', async () => {
-  const { routes, asked } = setup();
+  const { routes, asked, open } = setup();
   const route = (...buys: string[]): Route => ({
     buys: buys.map((id) => ({ id, or: [] })),
     bench: [],
@@ -147,11 +148,11 @@ test('the verdict says how long the way is, or that it could not be found', asyn
     losses: [],
   });
   const says = async (found: Route[] | null) => {
-    routes.open.value = true;
+    open.value = true;
     await settled();
     asked.at(-1)!.answer(found);
     await settled();
-    routes.open.value = false;
+    open.value = false;
     await settled();
     return routes.verdict.value;
   };

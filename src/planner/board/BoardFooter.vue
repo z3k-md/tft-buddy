@@ -6,6 +6,7 @@
   // Collab is known, too. With nothing to show it isn't there.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
+  import type { Under } from './boardView';
   import EmblemCounter from './EmblemCounter.vue';
   import Face from '../parts/Face.vue';
   import { plural } from '../messages';
@@ -28,13 +29,15 @@
   const emit = defineEmits<{
     adjust: [traitId: string, add: boolean];
   }>();
+  const under = defineModel<Under>('under', { required: true });
+  const toggle = (list: Under) => (under.value = under.value === list ? 'stats' : list);
 
   /** More emblems than this show only their art: their names don't fit. */
   const NAMED = 3;
 
   const icons = useIcons();
-  const { open, active } = props.routes;
-  const { open: ending, available, sona, group, count, needed } = props.finishes;
+  const { active } = props.routes;
+  const { available, sona, group, count, needed } = props.finishes;
   const known = computed(() => group.value.length > 0);
   /** One for each emblem the plan counts, all its copies together. */
   const chips = computed(() =>
@@ -86,9 +89,9 @@
       <button
         v-if="sona && available"
         class="unlock"
-        :aria-pressed="ending"
+        :aria-pressed="under === 'finishes'"
         :title="`Boards with ${index.nameOf(sona)}`"
-        @click="ending = !ending"
+        @click="toggle('finishes')"
       >
         <Face :id="sona" :index="index" />
         <span
@@ -99,9 +102,9 @@
       <button
         v-if="plan.teamSize && index.unit(SMEECH)"
         class="unlock"
-        :aria-pressed="open"
+        :aria-pressed="under === 'routes'"
         title="Routes to Smeech"
-        @click="open = !open"
+        @click="toggle('routes')"
       >
         <Face :id="SMEECH" :index="index" />
         <span

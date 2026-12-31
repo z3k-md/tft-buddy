@@ -27,8 +27,9 @@
     type Geometry,
   } from './board';
   import { costVar, type CatalogIndex } from '../catalog';
+  import type { BoardView } from './boardView';
   import Face from '../parts/Face.vue';
-  import type { Hex, PlanSummon, PlanUnit } from '../contract/types';
+  import type { Hex } from '../contract/types';
   import Lock from '../../ui/Lock.vue';
   import { BOARD_COLS, BOARD_ROWS } from '../contract/types';
   import { bundledArt, useIcons } from '../../art';
@@ -39,27 +40,20 @@
 
   const props = defineProps<{
     index: CatalogIndex;
-    units: PlanUnit[];
-    summons: PlanSummon[];
-    /** Plan indices to light up (a trait's contributors); null lights everyone. */
+    view: BoardView;
+    /** The traits of `view`'s units: a summon wears its trait's tier. */
+    tallies: readonly TraitTally[];
+    /** Where in its units to light up (a trait's contributors); null lights everyone. */
     highlight: number[] | null;
-    /** The plan's trait tallies: a summon wears its trait's tier. */
-    tallies: TraitTally[];
     /** The champions ringed in gold. */
     selected: ReadonlySet<string>;
     /** The unit ids ticked off this match: the shop has stopped marking them. */
-    done?: ReadonlySet<string>;
-    /** What each of `units` holds. */
-    items?: readonly (readonly string[])[];
-    /** The champions the player's own board has: each wears a tick. */
-    owned?: ReadonlyMap<string, unknown>;
-    /** The champions who sit out, shown faint. */
-    sits?: ReadonlySet<number>;
-    /** Who isn't on the plan's board yet, and where each comes from. */
-    joins?: ReadonlyMap<string, 'buy' | 'bench'>;
-    /** Nothing moves, comes or goes. */
-    fixed?: boolean;
+    done: ReadonlySet<string>;
   }>();
+  const units = computed(() => props.view.units);
+  const summons = computed(() => (props.view.kind === 'finish' ? [] : props.view.summons));
+  /** Only the plan's own board changes: in another nothing moves, comes or goes. */
+  const fixed = computed(() => props.view.kind !== 'plan');
 
   /** The largest hex width, and the gap between hexes, px. */
   const MAX_HEX = 96;
@@ -110,10 +104,11 @@
 
   /** Stable keys across moves: the unit id and which copy it is. */
   const keyed = computed(() => {
-    const keys = unitKeys(props.units);
-    return props.units.map((u, i) => {
+    const { view } = props;
+    const keys = unitKeys(view.units);
+    return view.units.map((u, i) => {
       const unit = props.index.unit(u.unit_id);
-      const items = props.items?.[i] ?? [];
+      const items = view.kind === 'plan' ? view.items[i] : [];
       return {
         i,
         u,
@@ -121,8 +116,11 @@
         unit,
         cost: unit?.cost ?? 1,
         items,
+        sits: view.kind === 'route' && view.sits.has(i),
+        joins: view.kind === 'route' ? view.joins.get(u.unit_id) : undefined,
+        owned: view.kind === 'finish' && view.owned.has(u.unit_id),
         /** Its items have the foot, where its tick would be. */
-        ticksAbove: !!items.length && !!props.done?.has(u.unit_id),
+        ticksAbove: !!items.length && !!props.done.has(u.unit_id),
         name: unit?.name ?? u.unit_id,
         src: icons.unit(u.unit_id, unit?.icon ?? null),
         traits: (unit?.traits ?? []).map((id) => ({
@@ -134,7 +132,7 @@
   });
   const placed = computed(() => keyed.value.filter((k) => k.u.hex));
   const summonTokens = computed(() =>
-    props.summons.flatMap((s, i) => {
+    summons.value.flatMap((s, i) => {
       if (!s.hex) return [];
       const cs = props.index.summon(s.summon_id);
       const name = cs?.name ?? s.summon_id;
@@ -245,7 +243,7 @@
   const pending = ref<{ key: string; hex: Hex } | null>(null);
   let pendingTimer = 0;
   watch(
-    () => [props.units, props.summons],
+    () => [units.value, summons.value],
     () => {
       pending.value = null;
       clearTimeout(pendingTimer);
@@ -253,7 +251,7 @@
       // index, or drop the drag when it's gone, so the drop never lands on another unit.
       const d = drag.value;
       if (!d) return;
-      const i = followDrag(props.units, props.summons, d.summon, d.key);
+      const i = followDrag(units.value, summons.value, d.summon, d.key);
       if (i < 0) letGo();
       else d.i = i;
     }
@@ -271,7 +269,7 @@
     drag.value = {
       i,
       summon,
-      key: summon ? props.summons[i].summon_id : keyed.value[i].key,
+      key: summon ? summons.value[i].summon_id : keyed.value[i].key,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
@@ -287,7 +285,7 @@
 
   function onPointerMove(e: PointerEvent) {
     const d = drag.value;
-    if (!d || e.pointerId !== d.pointerId || props.fixed) return;
+    if (!d || e.pointerId !== d.pointerId || fixed.value) return;
     const dx = (e.clientX - d.startX) / d.zoom;
     const dy = (e.clientY - d.startY) / d.zoom;
     if (!d.moved && Math.hypot(dx, dy) * d.zoom < DRAG_THRESHOLD) return;
@@ -302,7 +300,7 @@
     // The unit's centre, where it now floats.
     const cx = d.originX + dx + geo.w / 2;
     const cy = d.originY + dy + geo.h / 2;
-    const j = judgeMove(props.units, props.summons, geo, d.i, d.summon, cx, cy);
+    const j = judgeMove(units.value, summons.value, geo, d.i, d.summon, cx, cy);
     // The same hex again keeps its object: a new one would re-render the board every move.
     if (d.target && j.target && sameHex(d.target, j.target)) j.target = d.target;
     Object.assign(d, j);
@@ -365,13 +363,13 @@
   watch(
     () => {
       const r = rosterDrag.state.value;
-      return r?.moved ? [r.x, r.y, props.units] : null;
+      return r?.moved ? [r.x, r.y, units.value] : null;
     },
     () => {
       const r = rosterDrag.state.value;
-      if (!r?.moved || !boardEl.value || props.fixed) return;
+      if (!r?.moved || !boardEl.value || fixed.value) return;
       const box = clientRect(boardEl.value);
-      rosterDrag.aim(aimRosterDrop(props.units, g.value, r, box, r.zoom));
+      rosterDrag.aim(aimRosterDrop(units.value, g.value, r, box, r.zoom));
     }
   );
 
@@ -388,13 +386,13 @@
     if (ra) return out.set(hexKey(ra.hex), ra.verdict === 'bump' ? 'swap' : ra.verdict);
     const d = drag.value;
     if (!d || !d.moved || !d.target) return out;
-    if (!d.summon && !props.units[d.i]) return out;
+    if (!d.summon && !units.value[d.i]) return out;
     return out.set(hexKey(d.target), d.verdict);
   });
 
   function onContext(e: MouseEvent, i: number) {
     e.preventDefault();
-    if (!props.fixed) emit('remove', i);
+    if (!fixed.value) emit('remove', i);
   }
 </script>
 
@@ -419,7 +417,7 @@
         class="unit"
         :class="{
           prismatic: k.cost === 7,
-          dim: (lit && !lit.has(k.i)) || sits?.has(k.i),
+          dim: (lit && !lit.has(k.i)) || k.sits,
           lit: lit && lit.has(k.i),
           empowered: !lifted(k.key) && empowered(k),
           lifted: lifted(k.key),
@@ -455,17 +453,15 @@
         <span v-if="index.unlockable.has(k.u.unit_id) && !k.ticksAbove" class="lock-badge"
           ><Lock
         /></span>
-        <span v-if="joins?.has(k.u.unit_id)" class="join-badge" :class="joins.get(k.u.unit_id)">{{
-          joins.get(k.u.unit_id)
-        }}</span>
-        <span v-if="owned?.has(k.u.unit_id)" class="owned-badge" title="On your board"
+        <span v-if="k.joins" class="join-badge" :class="k.joins">{{ k.joins }}</span>
+        <span v-if="k.owned" class="owned-badge" title="On your board"
           ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg
         ></span>
         <span v-if="k.items.length" class="holds">
           <Face v-for="(id, n) in k.items" :id="id" :key="n" :index="index" @pointerdown.stop />
         </span>
         <button
-          v-if="done?.has(k.u.unit_id)"
+          v-if="done.has(k.u.unit_id)"
           class="done-badge"
           :class="{ above: k.ticksAbove }"
           title="Not highlighted this match. Click to highlight it again."

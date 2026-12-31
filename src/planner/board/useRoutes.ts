@@ -83,6 +83,8 @@ export function workerFinder(start: () => Worker = startWorker): RouteFinder {
 }
 
 export interface RouteOptions {
+  /** Whether the player has them open. */
+  open: Readonly<Ref<boolean>>;
   index: Readonly<Ref<CatalogIndex>>;
   plan: Readonly<Ref<PlanView>>;
   /** Everyone the player has. */
@@ -92,10 +94,9 @@ export interface RouteOptions {
 export type RouteList = ReturnType<typeof useRoutes>;
 
 export function useRoutes(
-  { index, plan, held }: RouteOptions,
+  { open, index, plan, held }: RouteOptions,
   finder: RouteFinder = workerFinder()
 ) {
-  const open = ref(false);
   const slots = ref(TEAM_SLOTS);
   const kept = shallowRef<ReadonlySet<string>>(new Set());
   /** The champions the player keeps on the board. */
@@ -175,7 +176,6 @@ export function useRoutes(
   });
 
   return {
-    open,
     slots,
     pinned,
     bench,

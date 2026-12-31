@@ -1,7 +1,7 @@
 // The boards to end on with Sona, whom Collab unlocks at level 10, while the player has them open:
 // the same few win most in every match, so Rust puts first the ones that keep this match's Collab
 // champions (crates/link/src/collab.rs).
-import { computed, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, onMounted, shallowRef, watch, type Ref } from 'vue';
 import type { PlannerBridge } from '../contract/bridge';
 import { byCostThenName, type CatalogIndex } from '../catalog';
 import { useSubscriptions } from '../../lifecycle';
@@ -12,6 +12,8 @@ import type { Stars } from '../tally';
 import type { CollabStatus } from '../contract/types';
 
 export interface FinishOptions {
+  /** Whether the player has them open. */
+  open: Readonly<Ref<boolean>>;
   index: Readonly<Ref<CatalogIndex>>;
   plan: Readonly<Ref<PlanView>>;
   collab: Readonly<Ref<CollabStatus | null>>;
@@ -31,9 +33,8 @@ export interface FinishRow extends Finish {
 
 export type FinishList = ReturnType<typeof useFinishes>;
 
-export function useFinishes({ index, plan, collab, held, bridge }: FinishOptions) {
+export function useFinishes({ open, index, plan, collab, held, bridge }: FinishOptions) {
   const keep = useSubscriptions();
-  const open = ref(false);
   const found = shallowRef<readonly Finish[] | null>(null);
 
   /** Sona, in a set that has Collab. */
@@ -95,5 +96,5 @@ export function useFinishes({ index, plan, collab, held, bridge }: FinishOptions
   watch([open, () => group.value.join()], refresh);
   onMounted(() => void keep(bridge.onStats(refresh)));
 
-  return { open, available, sona, group, needed, count, mine, found, rows };
+  return { available, sona, group, needed, count, mine, found, rows };
 }

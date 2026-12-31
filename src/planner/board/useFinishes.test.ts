@@ -1,6 +1,6 @@
 // `bun test`. What the list of boards with Sona says of a match, and when it asks for them.
 import { expect, test } from 'bun:test';
-import { shallowRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import setpack from '../../../crates/planner/tests/fixtures/setpack.set19.json';
 import statuses from '../../../crates/planner/tests/fixtures/collab_statuses.json';
 import { mountSetup, settled } from '../../testing';
@@ -27,8 +27,10 @@ function setup(status: CollabStatus | null, board: string[] = []) {
   let changed = () => {};
   const collab = shallowRef(status);
   const held = shallowRef<ReadonlyMap<string, number>>(new Map());
+  const open = ref(false);
   const { result } = mountSetup(() =>
     useFinishes({
+      open,
       index: shallowRef(index),
       plan: shallowRef(plan),
       collab,
@@ -39,12 +41,12 @@ function setup(status: CollabStatus | null, board: string[] = []) {
       },
     })
   );
-  return { finishes: result, collab, held, asked, changed: () => changed() };
+  return { finishes: result, open, collab, held, asked, changed: () => changed() };
 }
 
 test('each board says who is left to play until Sona, of those not on it', async () => {
-  const { finishes } = setup(known);
-  finishes.open.value = true;
+  const { finishes, open } = setup(known);
+  open.value = true;
   await settled();
   for (const row of finishes.rows.value) {
     expect(row.team).toHaveLength(row.unit_ids.length - 1);
@@ -70,11 +72,11 @@ test('the player has whom the last snapshot saw, or without one whom the board t
 });
 
 test('they are asked for once open, and again for another group or newer stats', async () => {
-  const { finishes, collab, asked, changed } = setup(fresh);
+  const { finishes, open, collab, asked, changed } = setup(fresh);
   changed();
   await settled();
   expect(asked).toEqual([]);
-  finishes.open.value = true;
+  open.value = true;
   await settled();
   expect(asked).toEqual([[]]);
   expect(finishes.rows.value.every((row) => row.from.length === 0)).toBe(true);
@@ -91,11 +93,11 @@ test('they are asked for once open, and again for another group or newer stats',
 });
 
 test('closed, the list forgets the order it had', async () => {
-  const { finishes } = setup(known);
-  finishes.open.value = true;
+  const { finishes, open } = setup(known);
+  open.value = true;
   await settled();
   expect(finishes.rows.value).not.toEqual([]);
-  finishes.open.value = false;
+  open.value = false;
   await settled();
   expect(finishes.found.value).toBeNull();
 });
