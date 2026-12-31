@@ -10,17 +10,48 @@ use crate::layout::{self, Area, Px, SHOP_SLOTS, Screen};
 use crate::light::{level, level_at};
 use crate::wide;
 
+/// The Buy XP and Reroll buttons' left and right edges, relative to the first card's left edge.
+pub const HUD_BUTTON_EDGES: [f32; 2] = [-268.0, -18.0];
+/// The farthest the bottom HUD is looked for from where the layout puts it, in reference units.
+/// It has been seen at 0 and about -90. The cards repeat every pitch, so a search of half a pitch or
+/// more can line the layout up one card off, and flip between the two from frame to frame.
+const MAX_HUD_SHIFT: f32 = 130.0;
+const _: () = assert!(MAX_HUD_SHIFT < layout::SHOP_CARD_PITCH / 2.0);
+/// How far from the layout's place an edge may be found, in reference units.
+const EDGE_TOL: f32 = 2.0;
+/// The least mean luma step over the layout's edges at the shop's shift. The cards' and
+/// buttons' frames are sharp lines on the dark panel, even dimmed under another window; smooth
+/// scenery and the flat panel that stands in for the shop while a unit is dragged (Sell for…)
+/// have no such lines.
+const MIN_EDGE_STEP: f32 = 8.0;
+
+/// A find within this many pixels of the lock is the same place.
+pub const HUD_JITTER_PX: f32 = 4.0;
+/// How long the shop must be found elsewhere, and in how many finds, before the lock moves. Only
+/// a new game or HUD layout moves the shop, so nothing passing over it should.
+pub const HUD_MOVE: Duration = Duration::from_secs(1);
+const HUD_MOVE_FINDS: u32 = 3;
+
+/// The most of the Reroll button's label area that may be one flat shade (within
+/// [`BUTTON_FLAT_TOL`] of its median). The label, art and frame are drawn even when the button
+/// can't be afforded; the Sell for… bar there is flat panel.
+const BUTTON_MAX_FLAT: f32 = 0.85;
+const BUTTON_FLAT_TOL: u8 = 6;
+
+/// A gap between cards is the shop's panel when most of it ([`GAP_MIN_FLAT`]) is one flat
+/// dark shade: within [`GAP_FLAT_TOL`] of its median luminance, which is at most
+/// [`GAP_MAX_LUMA`]. The panel is luma ≈20 and only darkens when the screen dims; another
+/// window over part of the gap leaves the rest flat.
+const GAP_MAX_LUMA: u8 = 30;
+const GAP_FLAT_TOL: u8 = 2;
+const GAP_MIN_FLAT: f32 = 0.6;
+
 /// Where the bottom HUD sits in a whole frame: reference units right of the window's centre, or
 /// `None` when no shop is on screen. Cheap: one pass of edge sums along the shop row.
 pub fn hud_offset<'a>(frame: impl Into<Frame<'a>>) -> Option<f32> {
-    let frame = frame.into();
     let _span = buddy_perf::span("shop.hud_offset");
-    hud_offset_in(Band::new(frame, 0, frame.height())?)
-}
-
-/// How far the bottom HUD is drawn from where the layout puts it, in reference units, or `None`
-/// when no shop is on screen.
-fn hud_offset_in(img: Band<'_>) -> Option<f32> {
+    let frame = frame.into();
+    let img = Band::new(frame, 0, frame.height())?;
     let screen = img.screen();
     let px = EdgeColumns::of(&screen)?.measure(img).find(img)?;
     Some(px / screen.scale)
@@ -32,7 +63,7 @@ struct EdgeColumns {
     /// The rows they are measured over, every third.
     rows: Range<u32>,
     /// The columns the layout puts the cards' edges (and the Buy XP and Reroll buttons') at.
-    layout: Vec<f32>,
+    edges: Vec<f32>,
 }
 
 impl EdgeColumns {
@@ -50,14 +81,14 @@ impl EdgeColumns {
             let c = layout::shop_card(i);
             [c.x, c.x + c.w]
         });
-        let layout = cards
+        let edges = cards
             .chain(HUD_BUTTON_EDGES.iter().map(|e| card.x + e))
             .map(|e| screen.centre_x() + screen.units(e))
             .collect();
         Some(Self {
             screen: *screen,
             rows: y0..y1,
-            layout,
+            edges,
         })
     }
 
@@ -94,14 +125,14 @@ impl EdgeColumns {
         let tol = self.screen.units(EDGE_TOL).round().max(1.0) as i64;
         let on_frame = |x: i64| x.clamp(0, i64::from(self.screen.width)) as u32;
         let sum: f32 = self
-            .layout
+            .edges
             .iter()
             .map(|e| {
                 let x = (e + dx).round() as i64;
                 best(on_frame(x - tol)..on_frame(x + tol + 1))
             })
             .sum();
-        sum / self.layout.len() as f32
+        sum / self.edges.len() as f32
     }
 
     /// [`Edges::score`] of one shift, measuring only the columns it looks at.
@@ -166,15 +197,6 @@ impl Edges {
     }
 }
 
-/// The farthest the bottom HUD is looked for from where the layout puts it, in reference units.
-/// It has been seen at 0 and about -90. It must stay under half a card pitch: the cards repeat
-/// every pitch, so a wider search can line the layout up one card off (its card 0 on the real
-/// card 1, the Reroll button's edges on the real card 0) and flip between the two from frame
-/// to frame.
-const MAX_HUD_SHIFT: f32 = 130.0;
-/// How far from the layout's place an edge may be found, in reference units.
-const EDGE_TOL: f32 = 2.0;
-const _: () = assert!(MAX_HUD_SHIFT < layout::SHOP_CARD_PITCH / 2.0);
 /// Locks the HUD's shift to the pixel it is first found at. The shop doesn't move within a game,
 /// but the shift found in each frame does: the edge score is flat for a few pixels around the
 /// shop (each edge is matched within ±2px), so card art tips the best shift a pixel either way
@@ -188,13 +210,6 @@ pub struct HudLock {
     /// A run of finds away from `at` but near each other: where, since when, and how many.
     away: Option<(f32, Instant, u32)>,
 }
-
-/// A find within this many pixels of the lock is the same place.
-pub const HUD_JITTER_PX: f32 = 4.0;
-/// How long the shop must be found elsewhere, and in how many finds, before the lock moves. Only
-/// a new game or HUD layout moves the shop, so nothing passing over it should.
-pub const HUD_MOVE: Duration = Duration::from_secs(1);
-const HUD_MOVE_FINDS: u32 = 3;
 
 impl HudLock {
     /// Looks for the shop in a frame: whether it is on screen at [`HudLock::px`].
@@ -242,19 +257,6 @@ impl HudLock {
     }
 }
 
-/// The Buy XP and Reroll buttons' left and right edges, relative to the first card's left edge.
-pub const HUD_BUTTON_EDGES: [f32; 2] = [-268.0, -18.0];
-/// The least mean luma step over the layout's edges at the shop's shift. The cards' and
-/// buttons' frames are sharp lines on the dark panel, even dimmed under another window; smooth
-/// scenery and the flat panel that stands in for the shop while a unit is dragged (Sell for…)
-/// have no such lines.
-const MIN_EDGE_STEP: f32 = 8.0;
-/// The most of the Reroll button's label area that may be one flat shade (within
-/// [`BUTTON_FLAT_TOL`] of its median). The label, art and frame are drawn even when the button
-/// can't be afforded; the Sell for… bar there is flat panel.
-const BUTTON_MAX_FLAT: f32 = 0.85;
-const BUTTON_FLAT_TOL: u8 = 6;
-
 /// The shop is on screen, `dx` pixels from where the layout puts it: the Reroll button shows its
 /// text, and the gaps between the cards look like the shop's panel. One gap may be covered, by a
 /// unit dragged across the shop.
@@ -283,14 +285,6 @@ pub fn reroll_text() -> Area {
         76.0,
     )
 }
-
-/// A gap between cards is the shop's panel when most of it ([`GAP_MIN_FLAT`]) is one flat
-/// dark shade: within [`GAP_FLAT_TOL`] of its median luminance, which is at most
-/// [`GAP_MAX_LUMA`]. The panel is luma ≈20 and only darkens when the screen dims; another
-/// window over part of the gap leaves the rest flat.
-const GAP_MAX_LUMA: u8 = 30;
-const GAP_FLAT_TOL: u8 = 2;
-const GAP_MIN_FLAT: f32 = 0.6;
 
 /// The dark column between card `i` and card `i + 1`, in reference units: the middle of the gap,
 /// a few units wide, away from the cards' rounded corners.
