@@ -135,6 +135,18 @@ pub enum Spot {
 }
 
 impl Spot {
+    const ROWS: u8 = 4;
+    const COLUMNS: u8 = 7;
+    const BENCH: u8 = 9;
+
+    /// Whether the board or the bench has it.
+    pub fn exists(self) -> bool {
+        match self {
+            Spot::Hex { row, column } => row < Self::ROWS && column < Self::COLUMNS,
+            Spot::Bench(slot) => slot < Self::BENCH,
+        }
+    }
+
     pub fn place(self) -> Place {
         match self {
             Spot::Hex { .. } => Place::Board,
@@ -162,19 +174,18 @@ impl FromStr for Spot {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, String> {
-        let spot = if let Some(slot) = s.strip_prefix("bench") {
-            let slot = slot.parse::<u8>().ok();
-            slot.filter(|n| (1..=9).contains(n))
-                .map(|n| Spot::Bench(n - 1))
-        } else if let [row @ b'A'..=b'D', column @ b'1'..=b'7'] = *s.as_bytes() {
-            Some(Spot::Hex {
-                row: row - b'A',
-                column: column - b'1',
-            })
-        } else {
-            None
+        let bench = |slot: &str| Some(Spot::Bench(slot.parse::<u8>().ok()?.checked_sub(1)?));
+        let hex = || match *s.as_bytes() {
+            [row, column] => Some(Spot::Hex {
+                row: row.checked_sub(b'A')?,
+                column: column.checked_sub(b'1')?,
+            }),
+            _ => None,
         };
-        spot.ok_or_else(|| format!("no spot \"{s}\""))
+        s.strip_prefix("bench")
+            .map_or_else(hex, bench)
+            .filter(|spot| spot.exists())
+            .ok_or_else(|| format!("no spot \"{s}\""))
     }
 }
 

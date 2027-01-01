@@ -3,9 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Arguments;
 
-use crate::state::{
-    CollabSign, Latest, MatchState, SHOP_SLOTS, ShopSlot, Spot, TraitCount, Unit, Xp,
-};
+use crate::state::{CollabSign, Latest, MatchState, SHOP_SLOTS, ShopSlot, TraitCount, Unit, Xp};
 
 /// Holds a source to the interface: give it each state in turn, and it says what's wrong with it.
 /// For tests and replays; a source passes when nothing ever is.
@@ -77,11 +75,7 @@ impl Checker {
             spot,
         } in value(&state.units).into_iter().flatten()
         {
-            let exists = match *spot {
-                Spot::Hex { row, column } => row < 4 && column < 7,
-                Spot::Bench(slot) => slot < 9,
-            };
-            must(exists, format_args!("no spot {spot}"));
+            must(spot.exists(), format_args!("no spot {spot}"));
             let shown = star.is_none_or(|s| (1..=3).contains(&s));
             must(shown, format_args!("{star:?} stars on {spot}"));
             if let Some(id) = unit_id {
@@ -174,7 +168,7 @@ fn times(state: &MatchState) -> Vec<(String, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{Player, Stage};
+    use crate::state::{Player, Spot, Stage};
 
     fn as_of<T>(as_of_ms: u64, value: T) -> Option<Latest<T>> {
         Some(Latest { value, as_of_ms })
