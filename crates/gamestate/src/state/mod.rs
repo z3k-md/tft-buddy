@@ -539,6 +539,16 @@ mod tests {
     }
 
     #[test]
+    fn gold_goes_from_any_amount_to_any_other_at_once() {
+        let mut s = GameState::default();
+        for (t_ms, gold) in [(1, 15), (2, 3), (3, 60)] {
+            let read = Field::new("", Some(gold));
+            s.apply(Reading::Gold { gold: Some(read) }, t_ms);
+            assert_eq!(s.gold.now(), Some(&gold));
+        }
+    }
+
+    #[test]
     fn a_10_with_its_0_covered_is_no_level_1() {
         let mut s = GameState::default();
         s.apply(level(1), 1);
