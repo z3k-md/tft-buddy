@@ -16,7 +16,7 @@ use crate::set19::{CLASSES, LOBBY_DEPENDENT, ORIGINS, SUMMONS, Summon};
 /// Ids are unique within each list; every trait id a unit lists, and every `grants_trait`, is in
 /// `traits`; every item in `components` is in `items`; `planner_id`s are unique among the units
 /// that have one.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Catalog {
     /// The TFT set, e.g. 19.
     pub set: u32,
@@ -169,7 +169,7 @@ fn summons(traits: &[CatalogTrait]) -> Vec<CatalogSummon> {
     SUMMONS.iter().filter_map(summon).collect()
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CatalogUnit {
     /// Riot's id, e.g. "DA_Jinx19".
     pub id: String,
@@ -211,7 +211,7 @@ impl CatalogUnit {
 }
 
 /// What a unit does in a fight. A role this enum doesn't know reads as Unknown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Tank,
@@ -220,7 +220,6 @@ pub enum Role {
     Caster,
     Carry,
     Specialist,
-    #[serde(other)]
     Unknown,
 }
 
@@ -248,7 +247,7 @@ impl Role {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CatalogTrait {
     /// Riot's id, e.g. "DA_IonicSpark19".
     pub id: String,
@@ -265,7 +264,7 @@ pub struct CatalogTrait {
 
 /// What a trait is: an origin (a band or genre), a class (a fighting role), or a unit's own
 /// ("Freestyle"), which one unit brings alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum TraitKind {
     Origin,
@@ -288,7 +287,7 @@ impl TraitKind {
 
 /// A unit a trait puts on the board once enough of its units are planned. It's no champion: it
 /// stands on one hex, counts toward no trait, isn't in team codes and never marks the shop.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CatalogSummon {
     /// The game data's id, e.g. "TFT19_Demonvision_InfernalIdol".
     pub id: String,
@@ -299,7 +298,6 @@ pub struct CatalogSummon {
     pub count: u32,
     /// It empowers the allies on the hexes next to it (Beach Pop's instruments), so it lands next to
     /// its trait's units and the board shows its reach.
-    #[serde(default)]
     pub empowers_adjacent: bool,
     /// The trait's icon: the pack has no art for summons.
     pub icon: Option<String>,
@@ -318,7 +316,7 @@ pub enum ItemKind {
     Special,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct CatalogItem {
     /// Riot's id, e.g. "DA_InfinityEdge".
     pub id: String,
