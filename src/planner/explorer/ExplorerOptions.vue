@@ -7,10 +7,10 @@
   import { fmtCount } from '../../ui/numbers';
   import type { Explorer } from './explorer';
   import ExplorerMenu from './ExplorerMenu.vue';
-  import { FEWEST, HOLDER_FACES, ITEM_LABELS, type ListedKind } from './rows';
+  import { FEWEST, ITEM_LABELS, type ListedKind } from './rows';
 
   const props = defineProps<{ index: CatalogIndex; explorer: Explorer }>();
-  const { tab, split, holding, held, on, kind, fewest, least } = props.explorer;
+  const { tab, split, holding, held, byName, on, kind, fewest, least } = props.explorer;
 
   const holders = computed(() => [
     ...held.value.map((id) => ({ value: id, label: props.index.nameOf(id) })),
@@ -38,7 +38,7 @@
     </button>
     <template v-if="tab === 'items'">
       <ExplorerMenu
-        v-if="held.length > HOLDER_FACES"
+        v-if="byName"
         v-model="on"
         title="Whose items"
         :label="`On ${on ? index.nameOf(on) : 'anyone'}`"

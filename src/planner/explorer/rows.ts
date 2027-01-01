@@ -13,8 +13,6 @@ export const ITEM_LABELS: Record<ListedKind, string> = {
   all: 'All',
   ...ITEM_HEADINGS,
 };
-/** With more champions whose items can be listed than this, they're a list by name. */
-export const HOLDER_FACES = 5;
 /** What Adjusted is, on hover. */
 export const ADJUSTED =
   'Against boards of the same comp, final level and number of items · Few games count for less';

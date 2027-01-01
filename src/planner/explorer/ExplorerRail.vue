@@ -89,7 +89,6 @@
     </template>
     <ExplorerItemPicker
       v-if="picking"
-      :key="`${picking.at} ${picking.opener.offsetLeft}`"
       :index="index"
       :unit-id="cards[picking.at].term.id"
       :table="table"

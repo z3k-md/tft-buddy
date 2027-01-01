@@ -72,10 +72,12 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
 
   /** The champions whose items can be listed, those the filters want first. */
   const held = computed(() => {
-    const { table, cards = [] } = answer.value ?? {};
-    const there = table?.held.map((h) => h.unit_id) ?? [];
-    return [...new Set([...unitsWanted(cards).filter((id) => there.includes(id)), ...there])];
+    const there = answer.value?.table.held.map((h) => h.unit_id) ?? [];
+    const wanted = unitsWanted(answer.value?.cards ?? []);
+    return [...new Set([...wanted.filter((id) => there.includes(id)), ...there])];
   });
+  /** Too many to choose among by their faces: they're a list by name. */
+  const byName = computed(() => held.value.length > 5);
   /** Null for anyone's; undefined until one is picked. */
   const picked = ref<string | null>();
   /** Whose items are listed; null for anyone's. */
@@ -143,7 +145,6 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     enter,
     seekHolders,
     filters,
-    erase: filters.erase,
     ...useTyped(index, search, filters),
     ranked,
     table: computed(() => answer.value?.table ?? null),
@@ -159,6 +160,7 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     kind,
     holding,
     held,
+    byName,
     on,
     sort,
     sortBy: (by: Column) => (sorts.value[list.value] = sortedBy(sort.value, by)),

@@ -131,7 +131,7 @@ export const explorerScreen = (explorer: Explorer, close: () => void): Screen =>
     enter: () => explorer.take(),
     enterMore: () => explorer.take(),
     filter: () => explorer.take(),
-    erase: explorer.erase,
+    erase: explorer.filters.erase,
     back: () => {
       if (!explorer.back()) close();
     },

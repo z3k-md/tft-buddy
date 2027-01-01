@@ -7,14 +7,7 @@
   import type { Explorer } from './explorer';
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
-  import {
-    ADJUSTED,
-    HOLDER_FACES,
-    numberIn,
-    type Column,
-    type ExplorerRow,
-    type NumberColumn,
-  } from './rows';
+  import { ADJUSTED, numberIn, type Column, type ExplorerRow, type NumberColumn } from './rows';
   import { byCarries, pickLineup } from '../comps';
   import { fmtCount, fmtDelta, fmtShare } from '../../ui/numbers';
   import { tone } from '../../ui/colours';
@@ -37,7 +30,7 @@
     /** A comp, by its key. */
     openComp: [key: string];
   }>();
-  const { rows, tab, split, holding, sort, sortBy, on, held } = props.explorer;
+  const { rows, tab, split, holding, sort, sortBy, on, byName } = props.explorer;
   const { add, canAdd, giveTo, canGive } = props.explorer.filters;
 
   const { first, after } = props.view;
@@ -47,8 +40,8 @@
   const heading = computed(() => {
     if (holding.value) return 'Champion';
     if (tab.value === 'champions' && !split.value) return 'Champion · 2★';
-    // A longer list of them says whose items these are itself.
-    const whose = tab.value === 'items' && held.value.length <= HOLDER_FACES ? on.value : null;
+    // The list by name says whose items these are itself.
+    const whose = tab.value === 'items' && !byName.value ? on.value : null;
     return whose ? `Item on ${props.index.nameOf(whose)}` : NAMES[tab.value];
   });
   interface Heading {

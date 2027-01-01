@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Every item one of Explorer's champions could hold, beside the box that was clicked: the ones they
   // hold most first.
-  import { computed, onMounted, ref } from 'vue';
+  import { computed, onMounted, ref, watch } from 'vue';
   import { useAway } from '../../ui/away';
   import SectionHead from '../parts/SectionHead.vue';
   import { clientRect, cssZoom } from '../../ui/zoom';
@@ -29,12 +29,15 @@
   );
   const top = ref(0);
   /** Level with what was clicked, as far as there's room under it. */
-  onMounted(() => {
+  function place() {
     const el = root.value!;
     const within = el.offsetParent as HTMLElement;
     const from = (clientRect(props.opener).y - clientRect(within).y) / cssZoom(within);
     top.value = Math.max(0, Math.min(from - 12, within.clientHeight - el.offsetHeight - 8));
-  });
+  }
+  onMounted(place);
+  // From one box to another by keyboard, it stays open.
+  watch(() => props.opener, place, { flush: 'post' });
 </script>
 
 <template>

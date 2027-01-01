@@ -73,8 +73,8 @@ describe('useExplorer', () => {
     // An item alone is on anyone.
     type('guinsoo');
     expect(filters()[1]).toBe("Guinsoo's Rageblade");
-    explorer.erase();
-    explorer.erase();
+    explorer.filters.erase();
+    explorer.filters.erase();
     expect(filters()).toEqual(["Kayle 1 +Guinsoo's Rageblade"]);
   });
 
@@ -103,7 +103,7 @@ describe('useExplorer', () => {
     explorer.filters.hold(0, RAGEBLADE);
     explorer.filters.flip(0);
     // What it hides isn't there to take off: the whole card goes.
-    explorer.erase();
+    explorer.filters.erase();
     expect(filters()).toEqual([]);
   });
 
