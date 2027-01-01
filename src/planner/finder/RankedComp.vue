@@ -2,7 +2,7 @@
   // A ranked comp in a list, led by one of its numbers. A click opens it as a board.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import type { ListedComp } from './compList';
+  import type { ListedComp } from './listedComp';
   import CompRow from './CompRow.vue';
   import { fmtAvg, fmtCount } from '../../ui/numbers';
   import { grade } from '../grade';

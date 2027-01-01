@@ -3,8 +3,9 @@
   // opens with a click.
   import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import { firstRows, type CompList, type ListedComp } from './compList';
+  import { firstRows, headingOf, type CompList } from './compList';
   import type { EmblemFilter } from './emblemSplit';
+  import type { ListedComp } from './listedComp';
   import { useGradual } from '../../ui/gradual';
   import RankedComp from './RankedComp.vue';
   import SavedComp from './SavedComp.vue';
@@ -13,6 +14,7 @@
   import { statsLine } from '../sample';
   import { useNow } from '../../ui/ago';
   import type { CompSort } from '../comps';
+  import { unitsOf } from '../terms';
   import type { StatsOverview, Term } from '../../contract';
 
   const props = defineProps<{
@@ -44,9 +46,7 @@
     without: ['No emblem', 'any'],
   };
 
-  const searched = computed(
-    () => new Set(props.question.flatMap((t) => (t.kind === 'unit' ? [t.id] : [])))
-  );
+  const searched = computed(() => new Set(unitsOf(props.question).map((u) => u.id)));
   const root = ref<HTMLElement | null>(null);
   /** The rows built so far; the pane around the tab is what scrolls. */
   const { limit, finish } = useGradual(
@@ -120,8 +120,11 @@
         </template>
       </SavedComp>
     </template>
-    <template v-for="(s, i) in sectionsBuilt" :key="s.title">
-      <SectionHead v-if="s.comps.length || emblems !== null" :title="s.title">
+    <template v-for="(s, i) in sectionsBuilt" :key="headingOf(index, s.without, '')">
+      <SectionHead
+        v-if="s.comps.length || emblems !== null"
+        :title="headingOf(index, s.without, 'Ranked')"
+      >
         <span v-if="!i" class="sorts">
           <button
             v-if="emblems"

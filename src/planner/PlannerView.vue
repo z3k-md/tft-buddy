@@ -7,7 +7,7 @@
   import BoardArea from './board/BoardArea.vue';
   import { openBoards, tabBeside } from './board/boardTabs';
   import type { PlannerBridge } from './bridge';
-  import { boardOf, fromPack, useCompList, type ListedComp } from './finder/compList';
+  import { useCompList } from './finder/compList';
   import DragGhost from './parts/DragGhost.vue';
   import { useExplorer } from './explorer/explorer';
   import ExplorerBar from './explorer/ExplorerBar.vue';
@@ -15,6 +15,7 @@
   import { useFinder } from './finder/finder';
   import FinderBar from './finder/FinderBar.vue';
   import FinderPane from './finder/FinderPane.vue';
+  import { boardOf, fromPack, type ListedComp } from './finder/listedComp';
   import type { KeyAction } from './keys';
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';

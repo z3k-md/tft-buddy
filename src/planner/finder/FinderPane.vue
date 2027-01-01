@@ -6,11 +6,12 @@
   import type { PlannerBridge } from '../bridge';
   import type { CatalogIndex } from '../catalog';
   import ChampionsTab from './ChampionsTab.vue';
-  import type { CompList, ListedComp } from './compList';
+  import type { CompList } from './compList';
   import CompsTab from './CompsTab.vue';
   import type { Finder } from './finder';
   import FinderHit from './FinderHit.vue';
   import ItemsTab from './ItemsTab.vue';
+  import type { ListedComp } from './listedComp';
   import LevelGrid from '../parts/LevelGrid.vue';
   import Tabs from '../parts/Tabs.vue';
   import { covers, LEVELS, levelsText } from '../levels';

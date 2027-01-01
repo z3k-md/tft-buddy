@@ -10,12 +10,13 @@
   import type { CatalogIndex } from '../catalog';
   import ChampionEmblems from './ChampionEmblems.vue';
   import ChampionLists from './ChampionLists.vue';
-  import type { CompList, ListedComp } from './compList';
+  import { headingOf, type CompList } from './compList';
   import Face from '../parts/Face.vue';
   import type { Finder } from './finder';
   import ItemGrid from './ItemGrid.vue';
   import ItemKindSwitch from './ItemKindSwitch.vue';
   import { useItemList } from './itemList';
+  import type { ListedComp } from './listedComp';
   import ItemRow from '../parts/ItemRow.vue';
   import type { PlanView } from '../planView';
   import RankedComp from './RankedComp.vue';
@@ -24,7 +25,7 @@
   import type { Shown } from './shown';
   import type { FinderTab } from './tabs';
   import type { Levels, OverviewPack, StatsOverview, Term } from '../../contract';
-  import { unitsOf } from '../terms';
+  import { itemsOf, onlyUnit, unitsOf } from '../terms';
   import TraitMembers from './TraitMembers.vue';
   import type { PlanActions } from '../usePlanActions';
 
@@ -70,10 +71,10 @@
     const holders = [...comp.items].filter(([, held]) => held.length);
     return holders.length ? { name: comp.name, holders } : null;
   });
-  /** Each champion's builds, and for one alone the items that do most for it. Its artifacts and
+  /** Each champion's builds, and for an only one the items that do most for it. Its artifacts and
    * radiants are there in place of them both. */
-  const its = computed(() => {
-    const alone = units.value.length === 1;
+  const itemSections = computed(() => {
+    const only = onlyUnit(question.value);
     const crafted = kind.value === 'completed';
     const best = items.value.slice(0, ITEMS);
     // The switch leaves little room for a name, and there's one champion.
@@ -83,12 +84,12 @@
         id,
         title: plain ? 'Items' : `${props.index.nameOf(id)} items`,
         rows: builds.value.find((b) => crafted && b.unit_id === id)?.rows.slice(0, BUILDS) ?? [],
-        best: alone ? best : [],
-        kinds: alone ? kinds.value : [],
+        best: only ? best : [],
+        kinds: only ? kinds.value : [],
       }))
       .filter((u) => u.rows.length || u.best.length || u.kinds.length);
   });
-  const held = computed(() => question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
+  const held = computed(() => itemsOf(question.value));
 </script>
 
 <template>
@@ -102,7 +103,7 @@
       :bridge="bridge"
     />
     <template v-if="top.saved.length || top.comps.length">
-      <SectionHead :title="top.title || 'Saved'">
+      <SectionHead :title="top.comps.length ? headingOf(index, top.without, 'Comps') : 'Saved'">
         <button
           v-if="top.total > top.saved.length + top.comps.length"
           class="all"
@@ -157,7 +158,7 @@
       />
     </template>
     <ChampionLists :index="index" :plan="plan" :finder="finder" :actions="actions" brief />
-    <template v-for="u in its" :key="u.id">
+    <template v-for="u in itemSections" :key="u.id">
       <SectionHead :title="u.title">
         <ItemKindSwitch v-if="u.kinds.length" :kinds="u.kinds" :kind="kind" @pick="showItems" />
         <button class="all" @click="emit('go', 'items')">All ›</button>

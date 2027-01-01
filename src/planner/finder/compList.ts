@@ -1,45 +1,26 @@
 // The Comps tab's list: the player's saved boards, then the ranked comps. With nothing searched
 // those are the stats pack's; otherwise the ones the ranked boards with everything searched play.
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, ref, type Ref } from 'vue';
 import type { PlannerBridge } from '../bridge';
 import { nameKey, type CatalogIndex } from '../catalog';
+import { useCursor } from './cursor';
 import { filterComps, useEmblemSplit, type EmblemFilter } from './emblemSplit';
 import type { Finder } from './finder';
-import { savedBoards, type CompBoard } from '../plans';
-import { byCarries, compMatches, pickLineup, sortComps, type CompSort } from '../comps';
-import {
-  THIN_COPIES,
-  type CompRow,
-  type OverviewPack,
-  type PlanSummary,
-  type StatsComp,
-  type Term,
-} from '../../contract';
+import { fromAnswer, fromPack, type ListedComp } from './listedComp';
+import { savedBoards } from '../plans';
+import { compMatches, pickLineup, sortComps, type CompSort } from '../comps';
+import type { OverviewPack, PlanSummary, StatsComp, Term } from '../../contract';
 import { termName } from '../terms';
 
-/** A ranked comp as the list shows it. */
-export interface ListedComp {
-  /** Its own in the list: a comp can be there at two depths of its trait, and again without a term. */
-  id: string;
-  key: string;
-  name: string;
-  /** On too few of the sample's boards to say much: dimmed, after the rest. */
-  thin: boolean;
-  avg_place: number;
-  count: number;
-  /** Null for comps found by a search. */
-  top4_rate: number | null;
-  win_rate: number | null;
-  /** Everyone on its board, whoever holds items first. */
-  unit_ids: string[];
-  /** Who holds what, where that's known already. */
-  items: ReadonlyMap<string, readonly string[]>;
-}
-
+/** The comps of the games with everything searched, or of those without some of it. */
 export interface CompSection {
-  title: string;
+  without: readonly Term[];
   comps: ListedComp[];
 }
+
+/** A section's heading; `all` for the one with everything searched. */
+export const headingOf = (index: CatalogIndex, without: readonly Term[], all: string) =>
+  without.length ? `Without ${without.map((t) => termName(index, t)).join(' + ')}` : all;
 
 /** The first `limit` rows of several sections, without the sections there's no room for. */
 export function firstRows(sections: readonly CompSection[], limit: number): CompSection[] {
@@ -50,44 +31,6 @@ export function firstRows(sections: readonly CompSection[], limit: number): Comp
     left -= comps.length;
     return [{ ...section, comps }];
   });
-}
-
-/** A comp of the pack on its most played late board; null for one with no board. */
-export function fromPack(index: CatalogIndex, comp: StatsComp): ListedComp | null {
-  const lineup = pickLineup(comp);
-  if (!lineup) return null;
-  const { key, name, avg_place, top4_rate, win_rate, count, carries } = comp;
-  const unit_ids = byCarries(index, lineup.unit_ids, carries);
-  const items = new Map<string, readonly string[]>();
-  const thin = count < THIN_COPIES;
-  return { id: key, key, name, thin, avg_place, top4_rate, win_rate, count, unit_ids, items };
-}
-
-function fromAnswer(row: CompRow, without: readonly number[]): ListedComp {
-  return {
-    id: [row.key, row.depth?.count, without].join(' '),
-    key: row.key,
-    name: row.name,
-    thin: false,
-    avg_place: row.average,
-    count: row.boards,
-    top4_rate: null,
-    win_rate: null,
-    unit_ids: [...row.carriers.map((c) => c.unit_id), ...row.unit_ids],
-    items: new Map(row.carriers.map((c) => [c.unit_id, c.item_ids])),
-  };
-}
-
-/** A comp's board, with the emblems searched for that it holds. */
-export function boardOf(
-  index: CatalogIndex,
-  comp: ListedComp,
-  question: readonly Term[]
-): CompBoard {
-  const asked = new Set(question.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
-  const held = [...comp.items.values()].flat().filter((id) => asked.has(id));
-  const bonus_traits = held.flatMap((id) => index.item(id)?.grants_trait ?? []);
-  return { unit_ids: [...comp.unit_ids], bonus_traits };
 }
 
 /** The pack's comps that have every champion, trait and emblem searched, for before the ranked
@@ -126,13 +69,12 @@ export interface CompListOptions {
   finder: Finder;
 }
 
-/** What the keyboard is on. */
-export type CompListRow = { board: PlanSummary } | { comp: ListedComp };
+type CompListRow = { id: string; board: PlanSummary } | { id: string; comp: ListedComp };
 
 export type CompList = ReturnType<typeof useCompList>;
 
 export function useCompList({ index, bridge, pack, plans, finder }: CompListOptions) {
-  const { question, levels, text, hit, answer, ranked } = finder;
+  const { question, levels, text, hit, answer, ranked, tab } = finder;
   const sort = ref<CompSort>('avg_place');
   /** Which of a comp's boards count, with nothing searched. */
   const emblems = ref<EmblemFilter>('any');
@@ -151,7 +93,7 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
     index.value ? savedBoards(plans.value, index.value, question.value, text.value) : []
   );
 
-  const sections = computed<CompSection[]>(() => {
+  const unsorted = computed<CompSection[]>(() => {
     const idx = index.value;
     const from = pack.value;
     if (!idx || !from) return [];
@@ -162,64 +104,58 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
       const comps = searching.value
         ? packCompsWith(from, question.value)
         : filterComps(from.comps, split.value, emblems.value);
-      const listed = comps.filter(finds).flatMap((c) => fromPack(idx, c) ?? []);
-      return [{ title: 'Ranked', comps: listed }];
+      return [{ without: [], comps: comps.filter(finds).flatMap((c) => fromPack(idx, c) ?? []) }];
     }
     const { terms = [], explored } = answer.value ?? {};
-    const groups = (explored?.comps ?? []).map(({ without, rows }) => ({
-      title: without.length
-        ? `Without ${without.map((at) => termName(idx, terms[at])).join(' + ')}`
-        : 'Ranked',
+    const sections = (explored?.comps ?? []).map(({ without, rows }) => ({
+      without: without.map((at) => terms[at]),
       comps: rows.map((row) => fromAnswer(row, without)).filter(finds),
     }));
-    return groups.filter((g) => g.comps.length);
+    return sections.filter((s) => s.comps.length);
   });
-  const shown = computed(() =>
-    sections.value.map((s) => ({ ...s, comps: sortComps(s.comps, by.value) }))
+  const sections = computed(() =>
+    unsorted.value.map((s) => ({ ...s, comps: sortComps(s.comps, by.value) }))
   );
 
-  /** What Top has of the list: of the first section with any. A comp named is ahead of the player's
-   * boards, but for one of that name. */
+  /** What Top has of the list: of its first section. A comp named is ahead of the player's boards,
+   * but for one of that name. */
   const top = computed(() => {
-    const all = sections.value;
     const key = hit.value?.comp;
     const typed = nameKey(text.value);
     const boards = saved.value.filter((p) => !key || nameKey(p.name).startsWith(typed));
-    const { title, comps } = all.find((s) => s.comps.length) ?? { title: '', comps: [] };
+    const { without = [], comps = [] } = unsorted.value.at(0) ?? {};
     return {
       saved: boards.slice(0, 2),
-      title: title === 'Ranked' ? 'Comps' : title,
+      without,
       comps: topComps(comps, key),
-      total: saved.value.length + all.reduce((sum, s) => sum + s.comps.length, 0),
+      total: saved.value.length + unsorted.value.reduce((sum, s) => sum + s.comps.length, 0),
     };
   });
 
   const rows = computed<CompListRow[]>(() => {
-    const brief = finder.tab.value === 'top';
+    const brief = tab.value === 'top';
     const boards = brief ? top.value.saved : saved.value;
-    const comps = brief ? top.value.comps : shown.value.flatMap((s) => s.comps);
-    return [...boards.map((board) => ({ board })), ...comps.map((comp) => ({ comp }))];
+    const comps = brief ? top.value.comps : sections.value.flatMap((s) => s.comps);
+    return [
+      ...boards.map((board) => ({ id: board.id, board })),
+      ...comps.map((comp) => ({ id: comp.id, comp })),
+    ];
   });
-  /** The row the keyboard is on; -1 for none. */
-  const at = ref(-1);
-  /** The tab that's up shows the list. */
-  const listed = computed(() => finder.tab.value === 'comps' || finder.tab.value === 'top');
-  const marked = computed<CompListRow | null>(() => (listed.value && rows.value[at.value]) || null);
-  const idOf = (row: CompListRow) => ('board' in row ? row.board.id : row.comp.id);
-  watch(
-    () => rows.value.map(idOf).join(),
-    () => (at.value = -1)
+  const cursor = useCursor(
+    () => rows.value,
+    () => tab.value === 'comps' || tab.value === 'top'
   );
 
   return {
+    ...cursor,
     saved,
-    sections: shown,
+    sections,
     top,
     /** The comp a match names, as the search has it when it does. */
     named(key: string): ListedComp | null {
-      const found = sections.value.flatMap((s) => s.comps).find((c) => c.key === key);
+      const searched = unsorted.value.flatMap((s) => s.comps).find((c) => c.key === key);
       const known = pack.value?.comps.find((c) => c.key === key);
-      return found ?? (index.value && known ? fromPack(index.value, known) : null);
+      return searched ?? (index.value && known ? fromPack(index.value, known) : null);
     },
     sort: by,
     sorts,
@@ -227,16 +163,7 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
     /** Null when a comp's boards with an emblem can't be told from the others, or in a search. */
     emblems: computed(() => (split.value && !searching.value ? emblems.value : null)),
     filterEmblems: (to: EmblemFilter) => (emblems.value = to),
-    marked,
-    markedId: computed(() => marked.value && idOf(marked.value)),
     /** There is something in the list. */
     found: computed(() => rows.value.length > 0),
-    /** ↑/↓: on to the next row; up from the first leaves the list. */
-    move(step: 1 | -1) {
-      if (listed.value) at.value = Math.max(-1, Math.min(rows.value.length - 1, at.value + step));
-    },
-    mark(id: string | null) {
-      at.value = id === null ? -1 : rows.value.findIndex((r) => idOf(r) === id);
-    },
   };
 }

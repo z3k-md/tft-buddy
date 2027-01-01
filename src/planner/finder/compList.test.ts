@@ -5,14 +5,8 @@ import answers from '../../../crates/link/tests/fixtures/explorer.json';
 import stats from '../../../crates/link/tests/fixtures/stats.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import {
-  boardOf,
-  firstRows,
-  packCompsWith,
-  topComps,
-  useCompList,
-  type ListedComp,
-} from './compList';
+import { firstRows, headingOf, packCompsWith, topComps, useCompList } from './compList';
+import { boardOf, type ListedComp } from './listedComp';
 import { useFinder } from './finder';
 import { set19 } from '../mock/set19';
 import type { Explored, OverviewPack, PlanSummary } from '../../contract';
@@ -58,7 +52,7 @@ describe('useCompList', () => {
   test('with nothing searched, every saved board and every comp of the pack', () => {
     const { comps, names, saved } = setup();
     expect(saved()).toEqual(['Reroll', 'Late']);
-    expect(comps.sections.value.map((s) => s.title)).toEqual(['Ranked']);
+    expect(comps.sections.value.map((s) => s.without)).toEqual([[]]);
     expect(names()).toHaveLength(pack.comps.filter((c) => c.lineups.length).length);
     expect(comps.sorts.value).toContain('win_rate');
   });
@@ -157,7 +151,7 @@ describe('useCompList', () => {
     expect(finder.tab.value).toBe('top');
     const shown = comps.top.value.saved.length + comps.top.value.comps.length;
     for (let i = 0; i < 20; i++) comps.move(1);
-    expect(comps.marked.value).toEqual({ comp: comps.top.value.comps.at(-1)! });
+    expect(comps.marked.value).toMatchObject({ comp: comps.top.value.comps.at(-1)! });
     expect(shown).toBeLessThanOrEqual(5);
     expect(comps.top.value.total).toBeGreaterThanOrEqual(shown);
   });
@@ -170,11 +164,11 @@ describe('useCompList', () => {
     comps.move(1);
     comps.move(1);
     const first = comps.sections.value[0].comps[0];
-    expect(comps.marked.value).toEqual({ comp: first });
+    expect(comps.marked.value).toMatchObject({ comp: first });
     comps.mark(null);
     expect(comps.marked.value).toBeNull();
     comps.mark(first.id);
-    expect(comps.marked.value).toEqual({ comp: first });
+    expect(comps.marked.value).toMatchObject({ comp: first });
     finder.text.value = 'reroll';
     await nextTick();
     expect(comps.marked.value).toBeNull();
@@ -188,6 +182,7 @@ describe('useCompList', () => {
     finder.ask([kayle, unitTerm(index, idOf('Jinx'))], 'comps');
     await settled();
     const listed = comps.sections.value.flatMap((s) => s.comps);
+    expect(headingOf(index, comps.sections.value[1].without, 'All')).toBe('Without Kayle');
     const last = listed.findLast((c) => listed.find((o) => o.key === c.key) !== c)!;
     comps.mark(last.id);
     expect(comps.marked.value).toMatchObject({ comp: last });
@@ -222,13 +217,15 @@ test('a comp opens with the emblems searched for that it holds', () => {
 test('the first rows are taken over the sections in turn', () => {
   const comps = (...ids: string[]) => ids.map((id) => ({ id }) as ListedComp);
   const sections = [
-    { title: 'a', comps: comps('1', '2', '3') },
-    { title: 'b', comps: comps('4', '5', '6') },
-    { title: 'c', comps: comps('7') },
+    { without: [], comps: comps('1', '2', '3') },
+    { without: [kayle], comps: comps('4', '5', '6') },
+    { without: [kayle, kayle], comps: comps('7') },
   ];
   const built = (limit: number) =>
-    firstRows(sections, limit).map((s) => [s.title, ...s.comps.map((c) => c.id)].join(' '));
-  expect(built(5)).toEqual(['a 1 2 3', 'b 4 5']);
+    firstRows(sections, limit).map((s) =>
+      [s.without.length, ...s.comps.map((c) => c.id)].join(' ')
+    );
+  expect(built(5)).toEqual(['0 1 2 3', '1 4 5']);
   expect(built(0)).toEqual([]);
-  expect(built(Infinity)).toEqual(['a 1 2 3', 'b 4 5 6', 'c 7']);
+  expect(built(Infinity)).toEqual(['0 1 2 3', '1 4 5 6', '2 7']);
 });
