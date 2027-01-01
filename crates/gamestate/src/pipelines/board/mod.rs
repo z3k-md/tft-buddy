@@ -7,7 +7,7 @@
 //! board stands.
 //!
 //! A tooltip over a planning board hides the units under it. The board is still read, and marked
-//! ([`BoardRead::covered`]): the game state doesn't take units missing from one for gone.
+//! ([`crate::state::BoardRead::covered`]): the game state doesn't take units missing from one for gone.
 //!
 //! The player's own nameplate, which their little legend carries about, hides a unit's bar now and
 //! then ([`plate`]). The unit is read as still there, but isn't looked at: only its bar is known.
@@ -28,7 +28,7 @@ mod tests;
 use crate::cut::{Cut, Region};
 use crate::pipeline::Pipeline;
 use crate::sight::Glances;
-use crate::state::{BoardRead, BoardUnit, GameState, Place, Reading};
+use crate::state::{BoardUnit, GameState, Place, Reading};
 use bars::FillFinder;
 use bench::Bench;
 use observe::observe;
@@ -36,7 +36,7 @@ use phase::{Fight, Rounds};
 use plate::LastBoard;
 
 pub use bench::use_bench;
-pub use phase::{NotPlanning, Phase, ROUND_FRESH_MS, RoundKind};
+pub use phase::{NotPlanning, Phase, ROUND_FRESH_MS, RoundKind, Shown};
 
 #[derive(Default)]
 pub struct BoardPipeline {
@@ -49,21 +49,19 @@ pub struct BoardPipeline {
 }
 
 impl BoardPipeline {
-    /// The planning board in a cut, or `None`, and the phase it shows: as [`inspect`], but holding
-    /// back what a fight leaves behind too. Only a planning board changes what's remembered of the
-    /// units.
-    pub fn read_in(&mut self, cut: &Cut, round: RoundKind) -> (Option<BoardRead>, Phase) {
+    /// What a cut shows: as [`inspect`], but holding back what a fight leaves behind too. Only a
+    /// planning board changes what's remembered of the units.
+    pub fn read_in(&mut self, cut: &Cut, round: RoundKind) -> Shown {
         let t_ms = cut.meta.t_ms;
         let mut observed = observe(cut, &mut self.finder, &self.bench);
         if !observed.units().is_empty() {
             self.rounds.units_in_sight(t_ms);
         }
-        let phase = observed.phase(round);
-        if phase.is_fight() {
-            self.fight.seen(t_ms);
-        }
-        if phase != Phase::Planning {
-            return (None, phase);
+        if let Some(instead) = observed.instead(round) {
+            if instead.phase().is_fight() {
+                self.fight.seen(t_ms);
+            }
+            return instead;
         }
         if self.bench.seen(std::mem::take(&mut observed.benched), t_ms) {
             // The last board's slots were told by the bench's old place.
@@ -77,12 +75,11 @@ impl BoardPipeline {
             .filter(|u| u.spot.place() == Place::Board)
             .count();
         if self.fight.may_have_left(fielded, t_ms) {
-            return (None, Phase::Held);
+            return Shown::Held;
         }
         self.fight.board_read(fielded, observed.is_covered());
         self.last = LastBoard::new(cut, there);
-        let board = observed.read(cut, hidden, &mut self.glances);
-        (Some(board), phase)
+        Shown::Planning(observed.read(cut, hidden, &mut self.glances))
     }
 }
 
@@ -97,12 +94,7 @@ impl Pipeline for BoardPipeline {
 
     fn read(&mut self, cut: &Cut) -> Reading {
         let round = self.rounds.kind_at(cut.meta.t_ms);
-        let (board, phase) = self.read_in(cut, round);
-        Reading::Board {
-            board,
-            phase,
-            round,
-        }
+        self.read_in(cut, round).reading(round)
     }
 
     fn reset(&mut self) {
@@ -110,13 +102,13 @@ impl Pipeline for BoardPipeline {
     }
 }
 
-/// The planning board in a cut, or the phase it shows instead, in a round of this kind: one cut
-/// alone, nothing remembered from the cuts before it.
-pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
+/// What a cut shows in a round of this kind: one cut alone, nothing remembered from the cuts before
+/// it.
+pub fn inspect(cut: &Cut, round: RoundKind) -> Shown {
     let observed = observe(cut, &mut FillFinder::default(), &Bench::default());
-    match observed.phase(round) {
-        Phase::Planning => Ok(observed.read(cut, Vec::new(), &mut Glances::default())),
-        phase => Err(phase),
+    match observed.instead(round) {
+        Some(instead) => instead,
+        None => Shown::Planning(observed.read(cut, Vec::new(), &mut Glances::default())),
     }
 }
 

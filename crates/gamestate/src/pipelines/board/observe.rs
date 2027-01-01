@@ -10,7 +10,7 @@ use image::RgbaImage;
 
 use super::bars::{self, BarColor, BarFill, FillFinder};
 use super::bench::{self, Bench};
-use super::phase::{NotPlanning, Phase, RoundKind};
+use super::phase::{NotPlanning, RoundKind, Shown};
 use super::{grid, hexes, instruments};
 use crate::cut::Cut;
 use crate::layout::Px;
@@ -62,14 +62,14 @@ impl Observed {
         self.board.covered
     }
 
-    /// The phase the cut shows in a round of this kind. A PvE round's monsters wait on the far half
-    /// through planning, so red bars mean a fight only in a PvP one.
-    pub fn phase(&self, round: RoundKind) -> Phase {
+    /// What the cut shows instead of a planning board, in a round of this kind. A PvE round's monsters
+    /// wait on the far half through planning, so red bars mean a fight only in a PvP one.
+    pub fn instead(&self, round: RoundKind) -> Option<Shown> {
         match (self.not_planning, round) {
-            (Some(why), _) => Phase::Not(why),
-            (None, RoundKind::Pvp) if self.board.enemies => Phase::Not(NotPlanning::PvpFight),
-            (None, RoundKind::Unknown) if self.board.enemies => Phase::Unsure,
-            (None, _) => Phase::Planning,
+            (Some(why), _) => Some(Shown::Not(why)),
+            (None, RoundKind::Pvp) if self.board.enemies => Some(Shown::Not(NotPlanning::PvpFight)),
+            (None, RoundKind::Unknown) if self.board.enemies => Some(Shown::Unsure),
+            (None, _) => None,
         }
     }
 

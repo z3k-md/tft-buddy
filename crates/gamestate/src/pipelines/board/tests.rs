@@ -8,7 +8,7 @@ use super::paint::{self, board, unit, with_monster};
 use super::*;
 use crate::layout::Px;
 use crate::replay::{Moment, Replay};
-use crate::state::Stage;
+use crate::state::{BoardRead, Stage};
 use crate::testing::Says;
 
 const FULL: [((usize, usize), u8); 3] = [((0, 3), 2), ((1, 0), 1), ((3, 6), 3)];
@@ -19,13 +19,17 @@ fn at(mut cut: Cut, t_ms: u64) -> Cut {
 }
 
 fn phase_in(cut: &Cut, round: RoundKind) -> Phase {
-    inspect(cut, round).err().unwrap_or(Phase::Planning)
+    inspect(cut, round).phase()
+}
+
+fn planning_board(shown: Shown) -> BoardRead {
+    shown.board().expect("a planning board")
 }
 
 #[test]
 fn a_planning_board_reads_its_units_places_and_stars() {
     let cut = board(&FULL, &[(0, 1), (8, 2)]);
-    let b = inspect(&cut, RoundKind::Unknown).expect("a planning board");
+    let b = planning_board(inspect(&cut, RoundKind::Unknown));
     let got = b.units.iter().map(|u| (u.spot.to_string(), u.star));
     let units = [
         ("A4", 2),
@@ -62,18 +66,18 @@ fn one_unit_may_stand_taller_than_any_champion() {
             unit(&mut cut, (x, feet), 1);
         }
         // The monsters of a PvE round wait on the far half.
-        let b = inspect(&with_monster(cut), RoundKind::Pve)?;
+        let b = inspect(&with_monster(cut), RoundKind::Pve).board()?;
         assert_eq!(b.units.len(), feet.len() + 1);
         let tall = b.units.iter().map(|u| u.spot.to_string());
-        Ok::<_, Phase>(tall.filter(|s| s != "A6").collect::<Vec<_>>().join(" "))
+        Some(tall.filter(|s| s != "A6").collect::<Vec<_>>().join(" "))
     };
     let dummy = |feet: &[f32]| with_tall(feet, "DA_TrainingDummy");
-    assert_eq!(dummy(&[60.0]).as_deref(), Ok("B2"));
-    assert_eq!(dummy(&[160.0]).as_deref(), Ok("B2"));
-    assert_eq!(dummy(&[225.0]).as_deref(), Ok("B2"));
+    assert_eq!(dummy(&[60.0]).as_deref(), Some("B2"));
+    assert_eq!(dummy(&[160.0]).as_deref(), Some("B2"));
+    assert_eq!(dummy(&[225.0]).as_deref(), Some("B2"));
     // A champion there is a survivor, standing where the fight left it, and so is one of two.
-    assert!(with_tall(&[120.0], "DA_Taric19").is_err());
-    assert!(dummy(&[160.0, 150.0]).is_err());
+    assert_eq!(with_tall(&[120.0], "DA_Taric19"), None);
+    assert_eq!(dummy(&[160.0, 150.0]), None);
 }
 
 #[test]
@@ -88,7 +92,7 @@ fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
         unit(&mut cut, (held_at, feet), 1);
         assert_eq!(phase_in(&cut, RoundKind::Pve), Phase::Not(without_a_hand));
         paint::outlined_hexes(&mut cut);
-        let read = inspect(&cut, RoundKind::Pve).expect("a planning board");
+        let read = planning_board(inspect(&cut, RoundKind::Pve));
         assert!(read.dragging);
         assert_eq!(read.units.len(), 3);
         let in_hand = &read.units[read.in_hand.expect("the one off its hex")];
@@ -98,7 +102,7 @@ fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
         assert_eq!(phase_in(&cut, RoundKind::Pve), Phase::Not(without_a_hand));
     }
     let still = inspect(&board(&[((0, 5), 1)], &[]), RoundKind::Pve);
-    assert!(!still.expect("a planning board").dragging);
+    assert!(!planning_board(still).dragging);
 }
 
 /// Puts a unit in the player's hand, over the one on `hex`, with its outline beginning this far under
@@ -121,7 +125,7 @@ fn the_outline_tells_which_of_two_is_in_the_hand() {
     let upper = |begins: f32| {
         let mut cut = board(&[((2, 2), 1)], &[]);
         hold_over(&mut cut, (2, 2), begins);
-        let read = inspect(&cut, RoundKind::Unknown).expect("a planning board");
+        let read = planning_board(inspect(&cut, RoundKind::Unknown));
         let in_hand = read.in_hand.map(|u| read.units[u].bar.y);
         let highest = read.units.iter().map(|u| u.bar.y).min();
         assert_eq!(read.units.len(), 2);
@@ -177,7 +181,8 @@ fn models_on_the_bench_with_no_bar_over_them_mean_a_fight() {
     let mut cut = board(&FULL, &[]);
     // The middle of a benched model's top.
     let model = ((1720.0 + slot) as u32 - cut.meta.x, 985 - cut.meta.y);
-    assert!(inspect(&cut, RoundKind::Pvp).is_ok(), "an empty bench");
+    let is_planning = |cut: &Cut| phase_in(cut, RoundKind::Pvp) == Phase::Planning;
+    assert!(is_planning(&cut), "an empty bench");
     // A little legend sits there, or an item anvil.
     let mut other = cut.clone();
     for (dx, dy) in (0..70).flat_map(|dx| (0..80).map(move |dy| (dx, dy))) {
@@ -186,7 +191,7 @@ fn models_on_the_bench_with_no_bar_over_them_mean_a_fight() {
         let (x, y) = (model.0 - 35 + dx, model.1 + dy);
         other.image.put_pixel(x, y, pixel);
     }
-    assert!(inspect(&other, RoundKind::Pvp).is_ok(), "no champion");
+    assert!(is_planning(&other), "no champion");
     let bar = bench::bar_over(slot, &cut);
     paint::model(&mut cut, bar, &sight, "DA_Leona19", 1.0);
     let phase = phase_in(&cut, RoundKind::Pvp);
@@ -195,10 +200,10 @@ fn models_on_the_bench_with_no_bar_over_them_mean_a_fight() {
     let mut panel = cut.clone();
     let (x, y, shade) = (model.0 - 40, model.1, Rgba([8, 18, 22, 255]));
     paint::rect(&mut panel.image, x, y, x + 79, y + 59, shade);
-    assert!(inspect(&panel, RoundKind::Pvp).is_ok(), "under a panel");
+    assert!(is_planning(&panel), "under a panel");
     // The same model with a bar over it: the bench is shown, so planning.
     unit(&mut cut, (slot, bench::FEET_Y), 1);
-    assert!(inspect(&cut, RoundKind::Pvp).is_ok());
+    assert!(is_planning(&cut));
 }
 
 #[test]
@@ -257,7 +262,8 @@ fn a_unit_whose_bar_is_under_the_players_nameplate_is_still_there() {
     let others = [((0, 3), 2), ((3, 6), 1)];
     let all = [others[0], others[1], (hidden, 2)];
     let plated = |cut: Cut| plated(cut, hidden);
-    let units = |p: &mut BoardPipeline, cut: Cut| p.read_in(&cut, RoundKind::Pvp).0.unwrap().units;
+    let units =
+        |p: &mut BoardPipeline, cut: Cut| planning_board(p.read_in(&cut, RoundKind::Pvp)).units;
     let spots = |p: &mut BoardPipeline, cut: Cut| {
         let units = units(p, cut);
         units.iter().map(|u| u.spot).collect::<Vec<_>>()
@@ -289,11 +295,10 @@ fn the_one_in_the_hand_is_told_from_one_under_the_nameplate() {
     let (first, under, from) = ((0, 3), (2, 2), (3, 6));
     let mut p = BoardPipeline::default();
     let before = board(&[(first, 1), (under, 1), (from, 1)], &[]);
-    assert!(p.read_in(&before, RoundKind::Unknown).0.is_some());
+    planning_board(p.read_in(&before, RoundKind::Unknown));
     let mut cut = board(&[(under, 1)], &[]);
     hold_over(&mut cut, under, 20.0);
-    let read = p.read_in(&plated(cut, first), RoundKind::Unknown).0;
-    let read = read.expect("a planning board");
+    let read = planning_board(p.read_in(&plated(cut, first), RoundKind::Unknown));
     let spots = [first, under, under].map(hexes::spot);
     assert!(read.units.iter().map(|u| u.spot).eq(spots));
     assert_eq!(read.in_hand, Some(1));
@@ -302,9 +307,7 @@ fn the_one_in_the_hand_is_told_from_one_under_the_nameplate() {
 #[test]
 fn after_a_fight_the_board_waits_for_its_fallen_to_come_back() {
     let read = |p: &mut BoardPipeline, cut: &Cut, t: u64| {
-        let (board, phase) = p.read_in(&at(cut.clone(), t), RoundKind::Pvp);
-        assert_eq!(board.is_some(), phase == Phase::Planning);
-        phase
+        p.read_in(&at(cut.clone(), t), RoundKind::Pvp).phase()
     };
     let full = board(&FULL, &[(0, 1)]);
     let mut fight = board(&FULL[2..], &[]);
@@ -332,22 +335,25 @@ fn after_a_fight_the_board_waits_for_its_fallen_to_come_back() {
 fn a_board_not_read_changes_nothing_remembered() {
     let survivor = board(&FULL[..1], &[]);
     let unsure = |p: &mut BoardPipeline| {
-        assert!(p.read_in(&board(&FULL, &[]), RoundKind::Pvp).0.is_some());
+        planning_board(p.read_in(&board(&FULL, &[]), RoundKind::Pvp));
         // Red bars in an unknown round, which may be a fight's.
         let cut = with_monster(survivor.clone());
-        assert_eq!(p.read_in(&cut, RoundKind::Unknown), (None, Phase::Unsure));
+        assert_eq!(p.read_in(&cut, RoundKind::Unknown), Shown::Unsure);
     };
     // It holds nothing back.
     let mut p = BoardPipeline::default();
     unsure(&mut p);
-    assert_eq!(p.read_in(&survivor, RoundKind::Pvp).1, Phase::Planning);
+    assert_eq!(
+        p.read_in(&survivor, RoundKind::Pvp).phase(),
+        Phase::Planning
+    );
     // Its units aren't the ones to wait for after a fight.
     let mut p = BoardPipeline::default();
     unsure(&mut p);
     let mut fight = survivor.clone();
     paint::hurt_unit(&mut fight, (1, 0));
-    assert!(p.read_in(&fight, RoundKind::Pvp).1.is_fight());
-    assert_eq!(p.read_in(&survivor, RoundKind::Pvp).1, Phase::Held);
+    assert!(p.read_in(&fight, RoundKind::Pvp).phase().is_fight());
+    assert_eq!(p.read_in(&survivor, RoundKind::Pvp).phase(), Phase::Held);
 }
 
 /// Read, saved and read back: in the state's board and among the units followed.

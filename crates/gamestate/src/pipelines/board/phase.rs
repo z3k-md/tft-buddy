@@ -3,9 +3,46 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::state::{RoundSeen, Stage};
+use crate::state::{BoardRead, Reading, RoundSeen, Stage};
 
-/// What the board pipeline made of a cut.
+/// What a cut of the board shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shown {
+    Planning(BoardRead),
+    /// Each as the [`Phase`] of its name.
+    Held,
+    Unsure,
+    Not(NotPlanning),
+}
+
+impl Shown {
+    pub fn phase(&self) -> Phase {
+        match *self {
+            Shown::Planning(_) => Phase::Planning,
+            Shown::Held => Phase::Held,
+            Shown::Unsure => Phase::Unsure,
+            Shown::Not(why) => Phase::Not(why),
+        }
+    }
+
+    pub fn board(self) -> Option<BoardRead> {
+        match self {
+            Shown::Planning(board) => Some(board),
+            _ => None,
+        }
+    }
+
+    /// As it's saved, in the kind of round it was read in.
+    pub fn reading(self, round: RoundKind) -> Reading {
+        Reading::Board {
+            phase: self.phase(),
+            board: self.board(),
+            round,
+        }
+    }
+}
+
+/// What the board pipeline made of a cut, without the board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {

@@ -10,7 +10,7 @@ use crate::cut::{Cut, CutNotes, Region};
 use crate::dataset::{game_of, round_at, stage_in};
 use crate::panel;
 use crate::pipelines;
-use crate::pipelines::board::{BoardPipeline, Phase, RoundKind};
+use crate::pipelines::board::{BoardPipeline, RoundKind, Shown};
 use crate::state::{Reading, RoundSeen};
 
 /// Reads saved cuts the way they're scored: each alone, by a new pipeline, a board cut in the
@@ -60,15 +60,11 @@ impl CutReader {
                 .get(&game_of(png))
                 .map_or(RoundKind::Unknown, |s| round_at(s, cut.meta.t_ms))
         });
-        let (board, phase) = BoardPipeline::default().read_in(cut, round);
+        let shown = BoardPipeline::default().read_in(cut, round);
         CutRead {
-            fair: saved.is_some() || phase != Phase::Unsure,
+            fair: saved.is_some() || shown != Shown::Unsure,
             covered: panel::covers(&cut.image, cut.screen().scale),
-            reading: Reading::Board {
-                board,
-                phase,
-                round,
-            },
+            reading: shown.reading(round),
         }
     }
 }
