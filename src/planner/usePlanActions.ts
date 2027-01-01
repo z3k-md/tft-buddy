@@ -20,7 +20,7 @@ export type PlanActions = Omit<
   'browseComp' | 'importCode' | 'saveAs' | 'takeSnapshot'
 >;
 
-export function usePlanActions(planner: Planner, toast: Toast, highlights: MarksSwitch) {
+export function usePlanActions(planner: Planner, toast: Toast, marksSwitch: MarksSwitch) {
   const { index, state, send: edit } = planner;
 
   /** A champion, at a hex or where its role stands. */
@@ -119,15 +119,15 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     return true;
   }
 
-  /** Turns the highlights on, for this board alone. */
+  /** Turns the shop marks on, for this board alone. */
   async function lightOnly(plan_id: string) {
     if (await edit({ kind: 'light_only', plan_id }))
-      await highlights.set(true).catch((e) => toast(errorText(e), 'error'));
+      await marksSwitch.set(true).catch((e) => toast(errorText(e), 'error'));
   }
 
   /** A click on a board's flag. */
   async function flipFlag(plan_id: string) {
-    if (!highlights.on.value) return lightOnly(plan_id);
+    if (!marksSwitch.on.value) return lightOnly(plan_id);
     await edit((s) => {
       const tab = s.tabs.find((t) => t.plan_id === plan_id);
       return tab ? { kind: 'light', plan_id, on: !tab.lit } : null;
@@ -143,7 +143,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     const marks = state.value?.plans.some((p) => p.id === from && p.unit_ids.length);
     if (!from || !to || from === to) return;
     // The first one lit is the one that's up, so lighting the other can't put it out.
-    if (highlights.on.value) await edit({ kind: 'light', plan_id: to, on: true });
+    if (marksSwitch.on.value) await edit({ kind: 'light', plan_id: to, on: true });
     else await lightOnly(to);
     if (marks) await edit({ kind: 'light', plan_id: from, on: true });
   }

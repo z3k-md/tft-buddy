@@ -41,7 +41,7 @@ test('the open boards come in tab order, and an unsaved one with champions is lo
   ]);
 });
 
-test('no flag is up while the highlights are off', () => {
+test('no flag is up while the shop marks are off', () => {
   expect(openBoards(state, false).map((b) => b.lit)).toEqual([false, false, false]);
 });
 

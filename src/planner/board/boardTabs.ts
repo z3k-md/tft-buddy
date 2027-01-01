@@ -2,7 +2,7 @@
 import type { PlanState, Tab, TeamCodeExport } from '../../contract';
 
 export interface OpenBoard extends Tab {
-  /** The shop marks it now: its flag is up, and the highlights are on. */
+  /** The shop marks it now: its flag is up, and the shop marks are on. */
   lit: boolean;
   name: string;
   saved: boolean;
@@ -17,14 +17,14 @@ export interface OpenBoard extends Tab {
   code: TeamCodeExport;
 }
 
-export function openBoards(state: PlanState, highlights: boolean): OpenBoard[] {
+export function openBoards(state: PlanState, marksOn: boolean): OpenBoard[] {
   return state.tabs.flatMap((tab, i) => {
     const plan = state.plans.find((p) => p.id === tab.plan_id);
     if (!plan) return [];
     const { name, saved, empty } = plan;
     const active = tab.plan_id === state.active.id;
     const blank = empty && !saved;
-    const lit = tab.lit && highlights;
+    const lit = tab.lit && marksOn;
     const loses = saved === empty && !tab.browsed;
     return [{ ...tab, lit, name, saved, active, empty, blank, loses, code: state.team_codes[i] }];
   });

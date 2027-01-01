@@ -104,7 +104,7 @@
   /** What the ranked boards say of the plan, while it's the plan that's on the board. */
   const placed = computed(() => (view.value.kind === 'plan' ? breakdown.value : null));
   /** Where the lit trait's units are on the board; null lights every one. */
-  const highlight = computed(() => {
+  const litUnits = computed(() => {
     const of = (id: string) => view.value.tallies.find((t) => t.trait.id === id)?.contributors;
     if (props.light) return of(props.light) ?? [];
     return (searched.value && of(searched.value)) || null;
@@ -142,7 +142,7 @@
         <HexBoard
           :index="index"
           :view="view"
-          :highlight="highlight"
+          :lit-units="litUnits"
           :selected="selected"
           :done="done"
           @edit="edit"

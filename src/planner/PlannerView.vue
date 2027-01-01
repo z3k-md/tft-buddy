@@ -39,8 +39,8 @@
     stats: Stats;
     /** Something is open over the planner (Settings): it has the keyboard. */
     paused?: boolean;
-    /** The highlights switch: off trumps every board's flag. */
-    highlights: MarksSwitch;
+    /** The shop marks switch: off trumps every board's flag. */
+    marks: MarksSwitch;
     /** Why the shop marks can't work. */
     marksNotice?: string | null;
   }>();
@@ -54,13 +54,11 @@
   const { note, toast } = useToast();
   const planner = usePlanner(props.bridge, (e) => toast(e.message, 'error'));
   const { index, state, loadError, text, collab, done, board, held } = planner;
-  const actions = usePlanActions(planner, toast, props.highlights);
+  const actions = usePlanActions(planner, toast, props.marks);
   const plan = computed(() =>
     index.value && state.value ? viewPlan(index.value, state.value, held.value) : null
   );
-  const boards = computed(() =>
-    state.value ? openBoards(state.value, props.highlights.on.value) : []
-  );
+  const boards = computed(() => (state.value ? openBoards(state.value, props.marks.on.value) : []));
   const { pack } = props.stats;
   provide(
     AVERAGE,

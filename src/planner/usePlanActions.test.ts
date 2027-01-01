@@ -15,14 +15,14 @@ const LUX = 'DA_Lux19';
 async function setup(change: Partial<PlannerBridge> = {}) {
   const bridge = { ...set19Bridge(), ...change };
   const said: [string, ToastKind][] = [];
-  const highlights = createMarksSwitch(async (on) => on);
+  const marksSwitch = createMarksSwitch(async (on) => on);
   const { planner, actions } = mountSetup(() => {
     const planner = usePlanner(bridge, (e) => said.push([e.code, 'error']));
-    return { planner, actions: usePlanActions(planner, (...note) => said.push(note), highlights) };
+    return { planner, actions: usePlanActions(planner, (...note) => said.push(note), marksSwitch) };
   }).result;
   await settled();
   const ids = () => planner.state.value!.active.units.map((u) => u.unit_id);
-  return { planner, actions, said, ids, bridge, highlights };
+  return { planner, actions, said, ids, bridge, marksSwitch };
 }
 
 describe('usePlanActions', () => {
@@ -226,24 +226,24 @@ describe('usePlanActions', () => {
     expect(lit()).toEqual([up]);
   });
 
-  test('while the highlights are off, a flag turns them on for its board alone', async () => {
-    const { planner, actions, highlights } = await setup();
+  test('while the shop marks are off, a flag turns them on for its board alone', async () => {
+    const { planner, actions, marksSwitch } = await setup();
     const first = planner.state.value!.active.id;
     await actions.browseComp('Other', { unit_ids: [JINX, LUX], bonus_traits: [] });
-    await highlights.set(false);
+    await marksSwitch.set(false);
     await actions.flipFlag(first);
-    expect(highlights.on.value).toBe(true);
+    expect(marksSwitch.on.value).toBe(true);
     const { tabs } = planner.state.value!;
     expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([first]);
   });
 
-  test('while the highlights are off, Hold turns them on for the two boards', async () => {
-    const { planner, actions, highlights } = await setup();
+  test('while the shop marks are off, Hold turns them on for the two boards', async () => {
+    const { planner, actions, marksSwitch } = await setup();
     await actions.browseComp('Other', { unit_ids: [JINX], bonus_traits: [] });
     const from = planner.state.value!.active.id;
-    await highlights.set(false);
+    await marksSwitch.set(false);
     await actions.holdBoard('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] });
-    expect(highlights.on.value).toBe(true);
+    expect(marksSwitch.on.value).toBe(true);
     const { active, tabs } = planner.state.value!;
     expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([from, active.id]);
   });

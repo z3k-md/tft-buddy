@@ -30,7 +30,7 @@
     index: CatalogIndex;
     view: BoardView;
     /** Where in its units to light up (a trait's contributors); null lights everyone. */
-    highlight: number[] | null;
+    litUnits: number[] | null;
     /** The champions ringed in gold. */
     selected: ReadonlySet<string>;
     /** The champions ticked off this match. */
@@ -100,7 +100,7 @@
       return [{ key, hex, instrument, on: presses({ of: 'summon', i, key }) }];
     })
   );
-  const lit = computed(() => (props.highlight ? new Set(props.highlight) : null));
+  const lit = computed(() => (props.litUnits ? new Set(props.litUnits) : null));
 
   /** A token's box on the board; a drag moves it from there by its `translate`. */
   function boxOf(key: string, hex: Hex) {

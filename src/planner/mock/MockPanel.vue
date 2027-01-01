@@ -26,8 +26,8 @@
   };
   const stats = useStats(bridge);
   const sample = ref<Sample>({ by: 'player', rank: 'emerald', regions: ['na', 'euw', 'kr'] });
-  const highlights = createMarksSwitch(async (on) => on);
-  const highlighting = highlights.on;
+  const marks = createMarksSwitch(async (on) => on);
+  const marksOn = marks.on;
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyH') {
       e.preventDefault();
@@ -42,16 +42,14 @@
 <template>
   <div class="game">
     <div class="mock-controls">
-      <button :class="{ on: highlighting }" @click="highlights.set(!highlighting)">
-        Highlights
-      </button>
+      <button :class="{ on: marksOn }" @click="marks.set(!marksOn)">Highlights</button>
       <span class="muted">Esc closes · Ctrl+H reopens · paste a team code to import</span>
     </div>
     <div class="game-hud">
       <div v-for="n in 5" :key="n" class="fake-card" aria-hidden="true" />
     </div>
     <div v-show="open" :style="fitPage(1240, 800)">
-      <PlannerView :bridge="bridge" :stats="stats" :paused="!open" :highlights="highlights">
+      <PlannerView :bridge="bridge" :stats="stats" :paused="!open" :marks="marks">
         <template #sample
           ><SampleMenu :sample="sample" :save="async (edit) => ((sample = edit(sample)), '')"
         /></template>

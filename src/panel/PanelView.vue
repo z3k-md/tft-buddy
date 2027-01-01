@@ -7,7 +7,7 @@
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
   import Glyph from '../ui/Glyph.vue';
   import PlannerView from '../planner/PlannerView.vue';
-  import HighlightsSwitch from './HighlightsSwitch.vue';
+  import MarksSwitch from './MarksSwitch.vue';
   import SampleMenu from './SampleMenu.vue';
   import SettingsView from './SettingsView.vue';
   import WelcomeCard from './WelcomeCard.vue';
@@ -88,7 +88,7 @@
       :bridge="bridge"
       :stats="stats"
       :paused="settingsOpen || welcome"
-      :highlights="shopMarks"
+      :marks="shopMarks"
       :marks-notice="status?.notice"
       @drag="dragPanel"
       @reset-spot="resetSpot"
@@ -97,7 +97,7 @@
         <SampleMenu v-if="sample" :sample="sample" :save="changeSample" />
       </template>
       <template #actions>
-        <HighlightsSwitch />
+        <MarksSwitch />
         <button
           class="tool"
           :class="{ on: settingsOpen }"
