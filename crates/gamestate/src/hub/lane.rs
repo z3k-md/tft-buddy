@@ -227,7 +227,7 @@ impl Worker {
         if generation == self.generation {
             return;
         }
-        let restarted = shared.restarted_since(self.generation);
+        let restarted = lock(&shared.live).restarted_since(self.generation);
         self.generation = generation;
         if let Some(pipeline) = &mut self.pipeline {
             if restarted {

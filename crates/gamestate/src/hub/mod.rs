@@ -13,7 +13,7 @@
 mod lane;
 mod live;
 
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -82,8 +82,6 @@ pub struct Hub {
 struct Shared {
     /// Locked before the collector and the slots, never after.
     live: Mutex<Live>,
-    /// Told whenever [`Live::news`] goes up.
-    told: Condvar,
     collector: Option<Arc<Collector>>,
     /// Each region's, by `region as usize`.
     slots: [Slot; Region::ALL.len()],
@@ -111,7 +109,6 @@ impl Hub {
     ) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
             live: Mutex::default(),
-            told: Condvar::new(),
             collector,
             slots: Default::default(),
         });
@@ -158,7 +155,7 @@ impl Hub {
         {
             let live = &mut *lock(&self.shared.live);
             if live.state.scene != verdict.scene {
-                live.news += 1;
+                live.news.raise();
             }
             (live.state.scene, live.state.scene_ms) = (verdict.scene, t_ms);
             live.shop_open = verdict.opens(Region::Shop);
@@ -173,7 +170,6 @@ impl Hub {
                 }
             }
         }
-        self.shared.told.notify_all();
         for seen in seen {
             let known = board_print.take_if(|_| seen.region() == Region::Board);
             self.hand_out(&seen, known.unwrap_or_else(|| print_of(&seen)));
@@ -238,7 +234,6 @@ impl Hub {
         lane.took(t_ms, ms);
         let shop = cards.clone();
         let doubt = live.apply(Reading::Shop { shop }, t_ms, moved);
-        self.shared.told.notify_all();
         live.shop_read = cards.filter(|_| !doubt).map(|c| (c, Instant::now()));
     }
 
@@ -262,9 +257,9 @@ impl Hub {
     /// gave (0 at first), but no longer than `at_most`. Gives what to wait on next.
     pub fn wait(&self, news: u64, at_most: Duration) -> u64 {
         let live = lock(&self.shared.live);
-        let told = &self.shared.told;
-        let waited = told.wait_timeout_while(live, at_most, |live| live.news == news);
-        waited.unwrap_or_else(PoisonError::into_inner).0.news
+        let told = live.news.told.clone();
+        let waited = told.wait_timeout_while(live, at_most, |live| live.news.count == news);
+        waited.unwrap_or_else(PoisonError::into_inner).0.news.count
     }
 
     /// The current epoch: its generation changes whenever the state starts over.
@@ -363,7 +358,6 @@ impl Shared {
         let lane = live.state.lanes.entry(region.name()).or_default();
         lane.took(t_ms, ms);
         lane.error = None;
-        self.told.notify_all();
         doubt
     }
 
@@ -371,7 +365,7 @@ impl Shared {
     /// along, and drops the cuts waiting from before.
     fn new_match(&self, live: &mut Live, m: NewMatch) {
         live.state.new_match(m);
-        live.news += 1;
+        live.news.raise();
         live.shop_read = None;
         if let Some(collector) = &self.collector {
             collector.new_match(live.generation(), m);
@@ -406,9 +400,13 @@ impl Shared {
         }
     }
 
-    /// Notes a read of a cut captured at `t_ms`, in epoch `generation`, that panicked.
+    /// Notes a read of a cut captured at `t_ms`, in epoch `generation`, that panicked. The lanes' counts
+    /// carry over to a new match, and start over with a new run.
     fn failed(&self, generation: u64, region: Region, t_ms: u64, why: String) {
         let mut live = lock(&self.live);
+        if live.restarted_since(generation) {
+            return;
+        }
         if live.counts(generation, region, t_ms) {
             live.state.failed(region);
         }
@@ -416,11 +414,6 @@ impl Shared {
         lane.seen_ms = t_ms;
         lane.panics += 1;
         lane.error = Some(why);
-    }
-
-    /// Whether the epoch after `generation` began with a capture restart.
-    fn restarted_since(&self, generation: u64) -> bool {
-        lock(&self.live).restart_generation > generation
     }
 }
 
@@ -436,6 +429,7 @@ mod tests {
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
     use image::RgbaImage;
     use std::path::PathBuf;
+    use std::sync::Condvar;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// The regions cut from a frame that shows only what's always there.
@@ -477,15 +471,20 @@ mod tests {
         // The same again is no news.
         shop("Jinx", 2);
         assert_eq!(hub.wait(first, moment), first);
-        std::thread::scope(|s| {
-            let waiting = s.spawn(|| (hub.wait(first, long), Instant::now()));
-            std::thread::sleep(Duration::from_millis(50));
-            let told = Instant::now();
-            shop("Lux", 3);
-            let (news, heard) = waiting.join().expect("waited");
-            assert_ne!(news, first);
-            assert!(heard.duration_since(told) < long / 2);
-        });
+        let hears_of = |last, happens: &dyn Fn()| {
+            std::thread::scope(|s| {
+                let waiting = s.spawn(|| (hub.wait(last, long), Instant::now()));
+                std::thread::sleep(Duration::from_millis(50));
+                let told = Instant::now();
+                happens();
+                let (news, heard) = waiting.join().expect("waited");
+                assert_ne!(news, last);
+                assert!(heard.duration_since(told) < long / 2);
+                news
+            })
+        };
+        let second = hears_of(first, &|| shop("Lux", 3));
+        hears_of(second, &|| hub.restart(None));
     }
 
     #[test]
@@ -972,6 +971,30 @@ mod tests {
         hub.restart(None);
         submit_and_wait(&hub, 210, 7_000);
         assert_eq!((gold().reads, gold().error), (1, None));
+    }
+
+    #[test]
+    fn a_panic_is_noted_while_its_run_lasts() {
+        let (hub, _) = fake_hub(None);
+        let fail = |generation| {
+            let why = "a broken cut".to_owned();
+            hub.shared.failed(generation, Region::Gold, 1_000, why);
+        };
+        let panics = || hub.state().lanes.get("gold").map(|lane| lane.panics);
+        lock(&hub.shared.live).close(Region::Gold, 2_000);
+        fail(0);
+        assert_eq!(panics(), Some(1), "its region went out of sight meanwhile");
+        assert_eq!(hub.state().gold.sight, Sight::Hidden);
+        let m = NewMatch {
+            since_ms: 0,
+            at_ms: 3_000,
+        };
+        lock(&hub.shared.live).state.new_match(m);
+        fail(0);
+        assert_eq!(panics(), Some(2), "a new match began meanwhile");
+        hub.restart(None);
+        fail(1);
+        assert_eq!(panics(), None);
     }
 
     #[test]

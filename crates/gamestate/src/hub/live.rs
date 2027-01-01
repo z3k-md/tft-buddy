@@ -3,6 +3,7 @@
 //! A reading counts while the epoch its cut was captured in lasts, and until the gate closes its
 //! region: one that runs across a restart, a new match or a covered board is dropped whole.
 
+use std::sync::{Arc, Condvar};
 use std::time::{Duration, Instant};
 
 use crate::cut::Region;
@@ -13,12 +14,9 @@ use crate::state::{GameState, Reading, ShopSlot};
 #[derive(Default)]
 pub(super) struct Live {
     pub state: GameState,
-    /// Goes up whenever the state says something else of the match than it did
-    /// ([`super::Hub::wait`]).
-    pub news: u64,
-    /// The newest epoch that began with a capture restart: a lane catching up past it resets its
-    /// pipeline outright, not just for a new match.
-    pub restart_generation: u64,
+    pub news: News,
+    /// The newest epoch that began with a capture restart.
+    restart_generation: u64,
     pub watch: MatchWatch,
     /// The game process of the current run.
     pub pid: Option<u32>,
@@ -30,13 +28,34 @@ pub(super) struct Live {
     pub shop_read: Option<(Vec<ShopSlot>, Instant)>,
 }
 
+/// How often the state has come to say something else of the match than it did, and who waits for
+/// it to ([`super::Hub::wait`]).
+#[derive(Default)]
+pub(super) struct News {
+    pub count: u64,
+    pub told: Arc<Condvar>,
+}
+
+impl News {
+    pub fn raise(&mut self) {
+        self.count += 1;
+        self.told.notify_all();
+    }
+}
+
 impl Live {
     pub fn generation(&self) -> u64 {
         self.state.epoch.generation
     }
 
+    /// Whether the capture restarted after the epoch `generation` began.
+    pub fn restarted_since(&self, generation: u64) -> bool {
+        self.restart_generation > generation
+    }
+
     /// Starts the epoch `generation` of a new run of the capture.
     pub fn restart(&mut self, generation: u64, pid: Option<u32>, watch: MatchWatch) {
+        self.news.raise();
         *self = Self {
             state: GameState {
                 epoch: Epoch {
@@ -45,7 +64,7 @@ impl Live {
                 },
                 ..GameState::default()
             },
-            news: self.news + 1,
+            news: std::mem::take(&mut self.news),
             restart_generation: generation,
             watch,
             pid,
@@ -94,7 +113,7 @@ impl Live {
             || outcomes.iter().any(changed)
             || stood.is_some_and(|stood| stood != self.state.placed())
         {
-            self.news += 1;
+            self.news.raise();
         }
         if !buddy_perf::on() {
             return doubt;
