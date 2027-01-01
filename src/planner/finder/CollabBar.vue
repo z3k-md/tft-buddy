@@ -6,7 +6,7 @@
   import { computed, ref } from 'vue';
   import Face from '../parts/Face.vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
-  import { collabFaces } from './collab';
+  import { collabFaces } from '../collab';
   import CollabPicker from './CollabPicker.vue';
   import type { CatalogIndex } from '../catalog';
   import type { CollabStatus } from '../../contract';

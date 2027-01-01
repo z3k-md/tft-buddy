@@ -7,7 +7,7 @@ import { useFit } from './fit';
 import type { PlanView } from '../planView';
 import { set19 } from '../mock/set19';
 import type { Fit, Levels, OverviewPack, Term } from '../../contract';
-import type { TermHit } from './termSearch';
+import type { TermHit } from '../search/termSearch';
 import { itemTerm, unitTerm } from '../terms';
 
 const index = new CatalogIndex(set19);

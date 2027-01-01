@@ -5,7 +5,7 @@
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import TermIcon from '../parts/TermIcon.vue';
-  import type { TermHit } from './termSearch';
+  import type { TermHit } from '../search/termSearch';
   import { MAX_COPIES, type Hex } from '../../contract';
   import { useUnitDrag } from '../parts/useUnitDrag';
 

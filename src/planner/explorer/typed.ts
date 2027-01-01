@@ -2,7 +2,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { MAX_FILTERS, type Term } from '../../contract';
 import type { CatalogIndex } from '../catalog';
-import type { TermSearch } from '../finder/termSearch';
+import type { TermSearch } from '../search/termSearch';
 import { MAX_HELD } from '../items';
 import { cardOf, isCounted, termsAlone, twoStars, withTerms, type Card } from './cards';
 import type { Filters } from './filters';

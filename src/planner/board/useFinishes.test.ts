@@ -4,7 +4,7 @@ import { ref, shallowRef } from 'vue';
 import statuses from '../../../crates/planner/tests/fixtures/collab_statuses.json';
 import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
-import { withCollab } from '../finder/collab';
+import { withCollab } from '../collab';
 import { viewPlan } from '../planView';
 import { set19, set19Bridge } from '../mock/set19';
 import type { CollabStatus } from '../../contract';

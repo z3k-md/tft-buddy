@@ -2,7 +2,7 @@
 import { computed, ref, type Ref } from 'vue';
 import { nameKey, type CatalogIndex } from '../catalog';
 import type { OverviewPack, StatsComp, Term } from '../../contract';
-import { NOTHING, TermSearch, type TermHit } from './termSearch';
+import { NOTHING, TermSearch, type TermHit } from '../search/termSearch';
 
 /** How often each champion is on the pack's usual boards. */
 function playedUnits(comps: readonly StatsComp[]): Map<string, number> {

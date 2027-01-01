@@ -7,7 +7,7 @@ import { useSubscriptions } from '../lifecycle';
 import type { PlannerBridge } from './bridge';
 import { asEditError } from './bridge';
 import { CatalogIndex } from './catalog';
-import { withCollab } from './finder/collab';
+import { withCollab } from './collab';
 import { GameText, withLiveBreakpoints } from './tips/gamedata';
 import { latest } from '../ui/latest';
 import type {

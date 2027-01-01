@@ -1,12 +1,12 @@
 // `bun test`. The game's Collab group in the catalog, over the frozen Set 19 set pack and the
 // shared status fixtures.
 import { describe, expect, test } from 'bun:test';
-import statuses from '../../../crates/planner/tests/fixtures/collab_statuses.json';
-import { CatalogIndex } from '../catalog';
+import statuses from '../../crates/planner/tests/fixtures/collab_statuses.json';
+import { CatalogIndex } from './catalog';
 import { collabFaces, collabMembers, withCollab } from './collab';
-import { set19 } from '../mock/set19';
-import { tallyTraits } from '../tally';
-import type { CollabStatus } from '../../contract';
+import { set19 } from './mock/set19';
+import { tallyTraits } from './tally';
+import type { CollabStatus } from '../contract';
 
 const catalog = set19;
 const status = (name: string) =>

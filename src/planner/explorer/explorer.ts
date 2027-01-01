@@ -7,7 +7,7 @@ import type { Levels, OverviewPack, Table, Term } from '../../contract';
 import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
-import type { TermSearch } from '../finder/termSearch';
+import type { TermSearch } from '../search/termSearch';
 import { isAboutHolders, toFilters, unitsWanted, type Card } from './cards';
 import { useFilters } from './filters';
 import {

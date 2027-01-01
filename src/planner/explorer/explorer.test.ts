@@ -18,7 +18,7 @@ import {
   YORICK,
 } from './testing';
 import { MAX_FILTERS, type Filter, type OverviewPack, type Term } from '../../contract';
-import { TermSearch } from '../finder/termSearch';
+import { TermSearch } from '../search/termSearch';
 
 const kayle = twoStars(KAYLE);
 

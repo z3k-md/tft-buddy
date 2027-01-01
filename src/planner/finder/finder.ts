@@ -11,7 +11,7 @@ import type { Explored, ItemKind, LevelCell, Levels, OverviewPack, Term } from '
 import { joinTerms, letGo, stepTo, toggleTerm } from '../terms';
 import { useMatches } from './matches';
 import { useTabs, type FinderTab } from './tabs';
-import type { TermHit } from './termSearch';
+import type { TermHit } from '../search/termSearch';
 import { atStar, atUsualStar, isAtStar, nextTerm } from './turn';
 
 /** The kinds of a champion's items, listed one at a time. */
