@@ -17,21 +17,16 @@ const EVENTS = [
   'animationend',
 ];
 
-/** Calls `tell` once, `wait` ms after the first of the calls that come in the meantime. */
-export function gather(tell: () => void, wait: number): () => void {
+export function tellChanges() {
   let due = false;
-  return () => {
+  const changed = () => {
     if (due) return;
     due = true;
     setTimeout(() => {
       due = false;
-      tell();
-    }, wait);
+      void invoke('panel_changed').catch(() => undefined);
+    }, GATHER);
   };
-}
-
-export function tellChanges() {
-  const changed = gather(() => void invoke('panel_changed').catch(() => undefined), GATHER);
   new MutationObserver(changed).observe(document, {
     subtree: true,
     childList: true,
