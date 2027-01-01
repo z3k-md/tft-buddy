@@ -174,14 +174,17 @@ impl ScreenReader {
         });
         let mut watched = lock(&self.watched);
         let window = |g: &GameWindow| (g.id, g.pid);
+        let same = watched.game.as_ref().map(window) == game.as_ref().map(window);
+        if game.is_none() || !same {
+            self.shared.lost_sight_of_game();
+        }
         if let Some(game) = &game
-            && watched.game.as_ref().map(window) != Some(window(game))
+            && !same
         {
             self.hub.restart(Some(GameProcess {
                 pid: game.pid,
                 t_ms: buddy_system::now_ms(),
             }));
-            self.shared.lost_sight_of_game();
             *watched = Watched {
                 run: watched.run + 1,
                 ..Watched::default()
@@ -309,6 +312,23 @@ mod tests {
         assert!(!seen());
         reader.watch(window(2), false);
         assert_eq!(run(), (3, 3), "another game");
+    }
+
+    /// The next match may load while nobody sees it.
+    #[test]
+    fn a_lobby_left_minimized_may_have_become_a_game() {
+        let (reader, _) = reader("minimized");
+        let shared = &reader.shared;
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+        shared.set_window(window(1));
+        reader.watch(window(1), false);
+        shared.saw_game(1, false, long_ago);
+        reader.watch(window(1), false);
+        assert!(!shared.may_be_in_game(false), "a lobby in sight");
+        reader.watch(None, false);
+        assert!(shared.may_be_in_game(false));
+        shared.set_window(None);
+        assert!(!shared.may_be_in_game(false), "TFT closed");
     }
 
     #[test]

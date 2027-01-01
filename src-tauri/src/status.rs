@@ -179,11 +179,11 @@ impl Shared {
     }
 
     /// The screen reader looked at TFT's window: whether a game is on it, or loading.
-    pub fn saw_game(&self, pid: u32, game: bool) {
-        self.live().playing.saw(pid, game, Instant::now());
+    pub fn saw_game(&self, pid: u32, game: bool, now: Instant) {
+        self.live().playing.saw(pid, game, now);
     }
 
-    /// The screen reader starts over on TFT's window.
+    /// The screen reader lost TFT's window, or starts over on it.
     pub fn lost_sight_of_game(&self) {
         self.live().playing.lost_sight();
     }

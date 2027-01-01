@@ -3,7 +3,8 @@
 //! TFT keeps its window between games, so an open window says nothing. The planner knows of a game
 //! from its first shop until the shop has been gone a while (`buddy_planner::this_match`); the
 //! screen reader sees one from its loading screen on. In doubt there may be one: the reader has to
-//! have looked at the lobby for [`SETTLED`] first.
+//! have looked at the lobby for [`SETTLED`] first, and a window out of its sight, minimized, may have
+//! a game loading.
 
 use std::time::{Duration, Instant};
 
@@ -27,14 +28,14 @@ impl Playing {
         }
     }
 
-    /// The reader starts over on a window it hasn't been watching.
+    /// The reader has no window in sight, or starts over on another.
     pub fn lost_sight(&mut self) {
         self.lobby = None;
     }
 
     /// Whether the player may be in a game. `tft` is the TFT process open now, and `match_on`
-    /// whether the planner knows of a match under way. While TFT is minimized, what was last seen
-    /// stands.
+    /// whether the planner knows of a match under way. A still lobby sends no frames, so while its
+    /// window is in sight what was last seen stands.
     pub fn may_be_on(&self, tft: Option<u32>, match_on: bool, now: Instant) -> bool {
         let in_lobby = |pid| {
             self.lobby.is_some_and(|(of, since)| {
@@ -69,7 +70,7 @@ mod tests {
             assert_eq!(playing.may_be_on(TFT, false, now), now < start + SETTLED);
         }
         let later = start + SETTLED * 10;
-        assert!(!playing.may_be_on(TFT, false, later), "minimized since");
+        assert!(!playing.may_be_on(TFT, false, later), "a still lobby");
         assert!(playing.may_be_on(TFT, true, later), "the planner's match");
         assert!(playing.may_be_on(Some(8), false, later), "TFT restarted");
     }

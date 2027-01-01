@@ -105,7 +105,7 @@ impl ScreenSource {
         let on = self.presence.of(&watched, On::screen(&state), now);
         // A still lobby sends no frames: what was last seen stands.
         if live(&watched, now) {
-            self.shared.saw_game(game.pid, on != On::Nothing);
+            self.shared.saw_game(game.pid, on != On::Nothing, now);
         }
         let playing = (on == On::Match).then_some(game);
         self.dev
