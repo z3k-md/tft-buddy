@@ -176,19 +176,21 @@ impl Stats {
         &self,
         get: impl Fn(&Client, &ExplorerFiles, &Sample) -> Result<Option<Boards>, LinkError>,
     ) -> bool {
-        let (source, files) = {
+        let (source, pack, files) = {
             let inner = lock(&self.inner);
-            let files = inner.shown.as_ref().and_then(Shown::files_wanted);
-            let (Some(source), Some(files)) = (&inner.source, files) else {
+            let (Some(source), Some(shown)) = (&inner.source, &inner.shown) else {
                 return true;
             };
-            (source.clone(), files.clone())
+            let Some(files) = shown.files_wanted() else {
+                return true;
+            };
+            (source.clone(), shown.pack.clone(), files.clone())
         };
         let found = match get(&source.client, &files, &source.sample) {
             Ok(None) => return true,
             Ok(Some(boards)) => {
                 log::info!("ranked boards: {} loaded", boards.len());
-                Ok(Loaded::new(files, source.sample.clone(), boards))
+                Ok(Loaded::new(pack, files, source.sample.clone(), boards))
             }
             Err(e) => {
                 log::warn!("ranked boards: {e}");

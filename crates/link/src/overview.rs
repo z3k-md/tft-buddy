@@ -47,6 +47,7 @@ pub struct OverviewPack {
     /// How all of the pack's boards placed; `None` is an average player's.
     pub average: Option<SampleAverage>,
     pub sampled_boards: u32,
+    /// With `emblems`, of the pack `explorer_boards` came with, as its keys are good for no other's.
     pub comps: Vec<StatsComp>,
     /// The craftable completed items the builds count: the Items tab's.
     pub items: Vec<String>,

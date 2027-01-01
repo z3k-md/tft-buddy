@@ -328,6 +328,71 @@ fn ranked_boards_answer_once_theyre_here_and_until_newer_ones_are() {
     assert_eq!((asked_of(&stats), boards_named(&stats)), newer);
 }
 
+/// The keys of the comps shown, and of those each emblem is good in.
+fn comp_keys(stats: &Stats) -> Vec<String> {
+    let pack = stats.overview().pack.unwrap();
+    let emblems = pack.emblems.into_iter().flat_map(|e| e.comps);
+    let comps = pack.comps.into_iter().map(|c| c.key);
+    comps.chain(emblems.map(|c| c.key)).collect()
+}
+
+#[test]
+fn the_comps_shown_are_those_of_the_boards_that_answer() {
+    let packs = Cell::new(0);
+    let (go, wait) = mpsc::channel::<bool>();
+    let settings = serve(move |path| {
+        if path != "/api/pack" {
+            return wait.recv().unwrap_or(true).then(|| board_file(path, 3));
+        }
+        packs.set(packs.get() + 1);
+        let n = packs.get().to_string();
+        let mut pack = pack_with_boards(&n);
+        if n == "3" {
+            pack.explorer = None;
+        }
+        let mut pack = serde_json::to_value(&pack).unwrap();
+        pack["comps"] = serde_json::json!([{
+            "key": n, "name": "", "core": [], "carries": [], "trait_ids": [], "count": 1,
+            "avg_place": 4.0, "top4_rate": 0.5, "win_rate": 0.1, "play_rate": 0.1, "lineups": [],
+        }]);
+        pack["emblems"] = serde_json::json!([{
+            "item_id": "", "count": 1, "avg_place": 4.0, "delta": null, "holders": [],
+            "comps": [{ "key": n, "count": 1, "delta": 0.0 }],
+        }]);
+        Some(serde_json::to_vec(&pack).unwrap())
+    });
+    let dir = cache_dir("comps", None);
+    let (stats, changes) = start(&dir, &settings);
+    next(&changes);
+    assert_eq!(
+        comp_keys(&stats),
+        ["1", "1"],
+        "a pack shows before its boards"
+    );
+    (0..2).for_each(|_| go.send(true).unwrap());
+    next(&changes);
+    assert_eq!(asked_of(&stats), Ok(3));
+
+    // The next's boards are on their way, then fail: the comps stay with the boards they name.
+    stats.wake.send(()).unwrap();
+    next(&changes);
+    assert_eq!(shown(&stats).1.as_deref(), Some("2"));
+    assert_eq!(
+        (comp_keys(&stats), asked_of(&stats)),
+        (vec!["1".into(); 2], Ok(3))
+    );
+    go.send(false).unwrap();
+    next(&changes);
+    assert!(matches!(boards_status(&stats), StatsStatus::Error { .. }));
+    assert_eq!(comp_keys(&stats), ["1", "1"]);
+
+    // And one that names no boards has none.
+    stats.wake.send(()).unwrap();
+    next(&changes);
+    assert_eq!(comp_keys(&stats), ["3", "3"]);
+    assert!(asked_of(&stats).is_err());
+}
+
 #[test]
 fn a_pack_for_another_set_takes_the_ranked_boards_before_it_away() {
     let packs = Cell::new(0);

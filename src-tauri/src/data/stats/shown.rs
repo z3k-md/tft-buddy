@@ -29,6 +29,8 @@ impl Pack {
 /// Ranked boards in memory, and what they were read from.
 pub struct Loaded {
     pub boards: Boards,
+    /// The one that named them.
+    pack: Arc<Pack>,
     files: ExplorerFiles,
     sample: Sample,
     /// [`Boards::special_holders`] of them.
@@ -36,12 +38,13 @@ pub struct Loaded {
 }
 
 impl Loaded {
-    pub fn new(files: ExplorerFiles, sample: Sample, boards: Boards) -> Self {
+    pub fn new(pack: Arc<Pack>, files: ExplorerFiles, sample: Sample, boards: Boards) -> Self {
         // What Explorer opens on, kept from here: its first ask is the slow one.
         let _ = boards.table(&[], Levels::default());
         let _span = buddy_perf::span("stats.special_holders");
         Self {
             holders: boards.special_holders(),
+            pack,
             files,
             sample,
             boards,
@@ -77,10 +80,14 @@ impl Shown {
         }
     }
 
-    /// Shows a newer pack. The boards of the one before stay until its own are here.
+    /// Shows a newer pack. The boards of the one before stay until its own are here, if it names any.
     pub fn take(&mut self, pack: Pack) {
-        if pack.cached.pack.explorer != self.pack.cached.pack.explorer {
+        let files = &pack.cached.pack.explorer;
+        if *files != self.pack.cached.pack.explorer {
             self.boards_error = None;
+        }
+        if files.is_none() {
+            self.boards = None;
         }
         self.pack = Arc::new(pack);
     }
@@ -111,12 +118,20 @@ impl Shown {
         if let Some(loaded) = &self.boards {
             held_by.extend(loaded.holders.clone());
         }
-        OverviewPack::new(
+        let mut overview = OverviewPack::new(
             &self.pack.cached.pack,
             self.pack.preferred.clone(),
             held_by,
             self.boards.as_ref().map(|b| b.name()),
             self.boards_status(),
-        )
+        );
+        // A comp's key is good for one pack and its boards: while those of the pack before answer,
+        // so do its comps.
+        if let (Some(loaded), Some(_)) = (&self.boards, self.files_wanted()) {
+            let theirs = &loaded.pack.cached.pack;
+            overview.comps = theirs.comps.clone();
+            overview.emblems = theirs.emblems.clone();
+        }
+        overview
     }
 }

@@ -1068,6 +1068,7 @@ export type OverviewPack = {
   /** How all of the pack's boards placed; `None` is an average player's. */
   average: SampleAverage | null;
   sampled_boards: number;
+  /** With `emblems`, of the pack `explorer_boards` came with, as its keys are good for no other's. */
   comps: Array<StatsComp>;
   /** The craftable completed items the builds count: the Items tab's. */
   items: Array<string>;
