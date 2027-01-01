@@ -2,13 +2,13 @@
   // Explorer's filters as a chain: a line from each to the next with an "and" on it, which a click
   // turns into an "or". Those an "or" joins are in one bracket. A card can be dragged to another
   // place, so that any two can be joined.
-  import { computed, ref, shallowRef, watch } from 'vue';
-  import { clientRect, cssZoom } from '../../ui/zoom';
+  import { computed, ref, watch } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import { brackets } from './cards';
   import ExplorerFilter from './ExplorerFilter.vue';
   import ExplorerWire from './ExplorerWire.vue';
   import type { Filters } from './filters';
+  import { useCardDrag } from './useCardDrag';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -20,6 +20,7 @@
 
   const list = ref<HTMLElement | null>(null);
   const elements = () => [...(list.value?.querySelectorAll<HTMLElement>('.filter') ?? [])];
+  const { carried, before, clicked, presses } = useCardDrag(cards, elements, carry);
   // What was just added is in sight, however many there are.
   watch(
     cards,
@@ -28,67 +29,10 @@
     },
     { flush: 'post' }
   );
-
-  /** How far a press moves before it's a drag, in client pixels. */
-  const THRESHOLD = 4;
-  interface Drag {
-    from: number;
-    /** Its place among the others. */
-    to: number;
-    startY: number;
-    /** How far it is from where it was, in the page's own pixels. */
-    by: number;
-    zoom: number;
-    moved: boolean;
-  }
-  const drag = shallowRef<Drag | null>(null);
-  /** The press that's ending was a drag, not a click on what it started on. */
-  let dragged = false;
-  /** The card it would come before; their number for after them all. */
-  const before = computed(() => {
-    const d = drag.value;
-    if (!d?.moved || d.to === d.from) return null;
-    return d.to < d.from ? d.to : d.to + 1;
-  });
-
-  function press(e: PointerEvent, from: number) {
-    if (e.button !== 0) return;
-    const zoom = cssZoom(e.currentTarget as HTMLElement);
-    drag.value = { from, to: from, startY: e.clientY, by: 0, zoom, moved: false };
-  }
-  function move(e: PointerEvent) {
-    const d = drag.value;
-    if (!d) return;
-    // Let go of outside the card, before it was a drag.
-    if (!e.buttons) return void (drag.value = null);
-    const off = e.clientY - d.startY;
-    if (!d.moved) {
-      if (Math.abs(off) < THRESHOLD) return;
-      // Not sooner, or the card would be clicked and not the button on it.
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      dragged = true;
-    }
-    const others = elements().filter((_, at) => at !== d.from);
-    const to = others.filter((el) => {
-      const r = clientRect(el);
-      return r.y + r.height / 2 < e.clientY;
-    }).length;
-    drag.value = { ...d, to, by: off / d.zoom, moved: true };
-  }
-  function release() {
-    const d = drag.value;
-    drag.value = null;
-    setTimeout(() => (dragged = false));
-    if (d?.moved && d.to !== d.from) carry(d.from, d.to);
-  }
-  function cancel() {
-    drag.value = null;
-    dragged = false;
-  }
 </script>
 
 <template>
-  <div ref="list" class="chain" @click.capture="dragged && $event.stopPropagation()">
+  <div ref="list" class="chain" @click.capture="clicked() || $event.stopPropagation()">
     <template v-for="group in groups" :key="group[0]">
       <ExplorerWire
         :gate="group[0] ? 'and' : null"
@@ -111,20 +55,13 @@
             :card="cards[at]"
             :at="at"
             :class="{
-              carried: drag?.moved && drag.from === at,
+              carried: carried?.from === at,
               before: before === at,
               after: before === cards.length && at === cards.length - 1,
             }"
-            :style="
-              drag?.moved && drag.from === at
-                ? { transform: `translateY(${drag.by}px)` }
-                : undefined
-            "
+            :style="carried?.from === at ? { transform: `translateY(${carried.by}px)` } : undefined"
+            v-on="presses(at)"
             @pick="(opener) => emit('pick', at, opener)"
-            @pointerdown="press($event, at)"
-            @pointermove="move"
-            @pointerup="release"
-            @pointercancel="cancel"
           />
         </template>
       </div>
