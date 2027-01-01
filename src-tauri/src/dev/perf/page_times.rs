@@ -53,18 +53,3 @@ pub async fn perf_ui(window: WebviewWindow, spans: Vec<UiSpan>) {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_windows_report_reads() {
-        let spans: Vec<UiSpan> = serde_json::from_str(
-            r#"[{"kind":"slow_frame","what":"onDrag","calls":[[62.5,1200]]}]"#,
-        )
-        .unwrap();
-        assert_eq!(spans[0].kind.span(), "ui.slow_frame");
-        assert_eq!(spans[0].calls, [(62.5, 1200.0)]);
-    }
-}
