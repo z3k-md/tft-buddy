@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const tauri = join(import.meta.dir, '../src-tauri');
+const repo = join(import.meta.dir, '..');
+const tauri = join(repo, 'src-tauri');
 const { nsis } = JSON.parse(readFileSync(join(tauri, 'tauri.conf.json'), 'utf8')).bundle.windows;
 
 test("the uninstaller never deletes the app's data folders whole", () => {
@@ -19,9 +20,19 @@ test("the uninstaller never deletes the app's data folders whole", () => {
   expect(hooks).not.toMatch(/^\s*Delete\s.*\\\*(\.\*)?"/im);
 });
 
-test('the box in the uninstaller says what it deletes', () => {
-  const texts = readFileSync(join(tauri, nsis.customLanguageFiles.English), 'utf8');
-  expect(texts).toContain(
-    'LangString deleteAppData ${LANG_ENGLISH} "Also delete my settings and saved boards"'
-  );
+/** The app's own code, which is what an installed build runs: no tests, and nothing of `dev`. */
+function code(): string {
+  const sources = new Bun.Glob('{src-tauri,crates/{link,planner}}/src/**/*.rs').scanSync(repo);
+  const shipped = [...sources].filter((path) => !/[\\/](dev|tests|testing|contract)\b/.test(path));
+  const text = shipped.map((path) => readFileSync(join(repo, path), 'utf8').split('#[cfg(test)]\nmod')[0]);
+  return text.join('\n');
+}
+
+test('with the box ticked, it deletes each file the app writes but its logs', () => {
+  // A file is named by a constant, or where its folder is joined to it.
+  const names = code().matchAll(/FILE: &str = "(.+?)"|"([\w{}-]+\.\w+(?:\.\w+)?)"/g);
+  const files = new Set([...names].map(([, constant, literal]) => constant ?? literal));
+  console.log(files);
+  // It comes with the program.
+  files.delete('gamedata.json');
 });

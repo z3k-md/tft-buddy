@@ -12,36 +12,38 @@ use tauri::AppHandle;
 #[cfg(windows)]
 use tauri::Manager;
 
-use crate::dev::usage;
+use crate::dev::usage::{self, Process, Readings};
 
 /// Logs what was spent since the sample before.
 pub struct Sampler {
     main_thread: u32,
     /// What each WebView2 process does.
-    kinds: HashMap<u32, String>,
+    kinds: HashMap<Process, &'static str>,
     gpus: Option<Gpus>,
     last: Counters,
 }
 
 impl Sampler {
-    pub fn new(app: &AppHandle, main_thread: u32) -> Self {
+    pub fn new(main_thread: u32) -> Self {
         let gpus = Gpus::find();
+        let readings = usage::readings().unwrap_or_default();
         Self {
             main_thread,
-            kinds: webview_kinds(app).unwrap_or_default(),
-            last: Counters::read(usage::memory().unwrap_or_default(), gpus.as_ref()),
+            kinds: HashMap::new(),
+            last: Counters::read(&readings, gpus.as_ref()),
             gpus,
         }
     }
 
     pub fn sample(&mut self, app: &AppHandle) {
         let _span = buddy_perf::span("perf.sample");
-        let (Some(memory), Some(cycles_per_ms)) = (usage::memory(), buddy_perf::cycles_per_ms())
+        let (Some(readings), Some(cycles_per_ms)) =
+            (usage::readings(), buddy_perf::cycles_per_ms())
         else {
             return;
         };
-        self.name_new(app, &memory);
-        let now = Counters::read(memory, self.gpus.as_ref());
+        self.name_new(app, &readings);
+        let now = Counters::read(&readings, self.gpus.as_ref());
         let names = Names {
             app: std::process::id(),
             main_thread: self.main_thread,
@@ -50,20 +52,20 @@ impl Sampler {
         let sample = now.since(&self.last, cycles_per_ms, &names);
         self.last = now;
         if let Ok(line) = serde_json::to_value(sample) {
-            let _ = buddy_perf::write("cpu", &line);
+            super::warn_unwritten(buddy_perf::write("cpu", &line));
         }
     }
 
     /// Learns what the processes that came since do.
-    fn name_new(&mut self, app: &AppHandle, memory: &HashMap<u32, u64>) {
-        let own = std::process::id();
-        if (memory.keys()).all(|pid| *pid == own || self.kinds.contains_key(pid)) {
+    fn name_new(&mut self, app: &AppHandle, readings: &Readings) {
+        if readings.keys().all(|p| self.kinds.contains_key(p)) {
             return;
         }
-        self.kinds.extend(webview_kinds(app).unwrap_or_default());
+        let kinds = webview_kinds(app).unwrap_or_default();
         // Asked for once: one the browser doesn't list stays unknown.
-        for pid in memory.keys() {
-            self.kinds.entry(*pid).or_insert_with(|| "other".into());
+        for &process in readings.keys() {
+            let kind = kinds.get(&process.id).copied().unwrap_or(OTHER);
+            self.kinds.entry(process).or_insert(kind);
         }
     }
 }
@@ -71,20 +73,21 @@ impl Sampler {
 /// What the app's processes and the machine have spent up to now, and the memory they hold.
 struct Counters {
     at: Instant,
-    /// Cycles by process.
-    processes: HashMap<u32, u64>,
+    processes: HashMap<Process, Spent>,
     /// Of the app's own process.
     threads: HashMap<u32, ThreadCpu>,
-    /// Bytes by process.
-    memory: HashMap<u32, u64>,
     /// All the cores' busy time, and all their time.
     machine: Option<(u64, u64)>,
-    gpu: Option<GpuCounters>,
+    /// The whole machine's, with a GPU to ask.
+    gpu: Option<Busy>,
 }
 
-struct GpuCounters {
-    machine: Busy,
-    processes: HashMap<u32, Busy>,
+/// One process's.
+struct Spent {
+    cycles: u64,
+    gpu: Busy,
+    /// Bytes, now.
+    memory: u64,
 }
 
 /// How the log names processes and threads.
@@ -92,7 +95,7 @@ struct Names<'a> {
     /// The app's own process.
     app: u32,
     main_thread: u32,
-    kinds: &'a HashMap<u32, String>,
+    kinds: &'a HashMap<Process, &'static str>,
 }
 
 /// Percent, or MB, by name.
@@ -121,24 +124,21 @@ struct GpuSample {
 }
 
 impl Counters {
-    /// Reads them for the processes in `memory`, the app's.
-    fn read(memory: HashMap<u32, u64>, gpus: Option<&Gpus>) -> Self {
-        fn each<T>(memory: &HashMap<u32, u64>, of: impl Fn(u32) -> Option<T>) -> HashMap<u32, T> {
-            let read = memory.keys().filter_map(|&pid| Some((pid, of(pid)?)));
-            read.collect()
-        }
+    fn read(readings: &Readings, gpus: Option<&Gpus>) -> Self {
+        let processes = readings.iter().filter_map(|(&process, reading)| {
+            let spent = Spent {
+                cycles: buddy_perf::process_cycles(process.id)?,
+                gpu: gpus.and_then(|g| g.process(process.id)).unwrap_or_default(),
+                memory: reading.memory,
+            };
+            Some((process, spent))
+        });
+        let threads = buddy_perf::threads().into_iter().map(|t| (t.id, t));
         Self {
-            processes: each(&memory, buddy_perf::process_cycles),
-            threads: buddy_perf::threads()
-                .into_iter()
-                .map(|t| (t.id, t))
-                .collect(),
+            processes: processes.collect(),
+            threads: threads.collect(),
             machine: buddy_perf::machine_times(),
-            gpu: gpus.map(|gpus| GpuCounters {
-                machine: gpus.all(),
-                processes: each(&memory, |pid| gpus.process(pid)),
-            }),
-            memory,
+            gpu: gpus.map(Gpus::all),
             at: Instant::now(),
         }
     }
@@ -150,15 +150,21 @@ impl Counters {
 
         let mut processes = Shares::new();
         let mut memory_mb = Shares::new();
-        for (pid, &cycles) in &self.processes {
-            let name = names.process(*pid);
-            let spent = spent(before.processes.get(pid), cycles);
-            *memory_mb.entry(name.clone()).or_default() += self.memory[pid] as f64 / 1_048_576.0;
+        let (mut app_gpu, mut webview_gpu) = <(Shares, Shares)>::default();
+        for (process, now) in &self.processes {
+            let (name, gpu) = match process.id == names.app {
+                true => (APP.to_owned(), &mut app_gpu),
+                false => (names.webview(process), &mut webview_gpu),
+            };
+            let before = before.processes.get(process);
+            add_gpu(gpu, before.map(|b| &b.gpu), &now.gpu, s);
+            *memory_mb.entry(name.clone()).or_default() += now.memory as f64 / 1_048_576.0;
+            let spent = spent(before.map(|b| b.cycles), now.cycles);
             *processes.entry(name).or_default() += core_pct(spent);
         }
         let mut threads = Shares::new();
         for (id, thread) in &self.threads {
-            let spent = spent(before.threads.get(id).map(|t| &t.cycles), thread.cycles);
+            let spent = spent(before.threads.get(id).map(|t| t.cycles), thread.cycles);
             *threads.entry(names.thread(thread)).or_default() += core_pct(spent);
         }
         // What the process spent on threads that came or went between two samples.
@@ -170,6 +176,15 @@ impl Counters {
             let all = now.1.saturating_sub(before.1).max(1);
             now.0.saturating_sub(before.0) as f64 / all as f64 * 100.0
         });
+        let gpu = self.gpu.as_ref().map(|now| {
+            let mut machine = Shares::new();
+            add_gpu(&mut machine, before.gpu.as_ref(), now, s);
+            GpuSample {
+                machine: rounded(machine),
+                app: rounded(app_gpu),
+                webview: rounded(webview_gpu),
+            }
+        });
         Sample {
             s: round(s),
             core_pct: round(processes.values().sum()),
@@ -177,49 +192,25 @@ impl Counters {
             threads: rounded(threads),
             memory_mb: rounded(memory_mb),
             machine_pct: machine_pct.map(round),
-            gpu: self
-                .gpu
-                .as_ref()
-                .map(|gpu| gpu.since(before.gpu.as_ref(), s, names)),
+            gpu,
         }
     }
 }
 
-impl GpuCounters {
-    /// What was spent in the `s` seconds since `before`.
-    fn since(&self, before: Option<&GpuCounters>, s: f64, names: &Names) -> GpuSample {
-        let add = |to: &mut Shares, before: Option<&Busy>, now: &Busy| {
-            for (engine, &busy) in now {
-                let spent = spent(before.and_then(|b| b.get(engine)), busy);
-                *to.entry(engine.clone()).or_default() += spent as f64 / (s * 1e7) * 100.0;
-            }
-        };
-        let (mut machine, mut app, mut webview) = <(Shares, Shares, Shares)>::default();
-        add(&mut machine, before.map(|b| &b.machine), &self.machine);
-        for (pid, busy) in &self.processes {
-            let to = if *pid == names.app {
-                &mut app
-            } else {
-                &mut webview
-            };
-            add(to, before.and_then(|b| b.processes.get(pid)), busy);
-        }
-        GpuSample {
-            machine: rounded(machine),
-            app: rounded(app),
-            webview: rounded(webview),
-        }
+/// Adds what each engine was busy with in the `s` seconds since `before`.
+fn add_gpu(to: &mut Shares, before: Option<&Busy>, now: &Busy, s: f64) {
+    for (engine, &busy) in now {
+        let spent = spent(before.and_then(|b| b.get(engine)).copied(), busy);
+        *to.entry(engine.clone()).or_default() += spent as f64 / (s * 1e7) * 100.0;
     }
 }
 
 const APP: &str = "app";
+const OTHER: &str = "other";
 
 impl Names<'_> {
-    fn process(&self, pid: u32) -> String {
-        if pid == self.app {
-            return APP.into();
-        }
-        let kind = self.kinds.get(&pid).map_or("other", String::as_str);
+    fn webview(&self, process: &Process) -> String {
+        let kind = self.kinds.get(process).copied().unwrap_or(OTHER);
         format!("webview {kind}")
     }
 
@@ -234,9 +225,9 @@ impl Names<'_> {
 }
 
 /// How far a counter has gone up: all of it, for one that's new.
-fn spent(before: Option<&u64>, now: u64) -> u64 {
-    // Lower than before: another process or thread with an old id.
-    let before = before.copied().filter(|&before| before <= now);
+fn spent(before: Option<u64>, now: u64) -> u64 {
+    // Lower than before: another thread with an old id.
+    let before = before.filter(|&before| before <= now);
     now - before.unwrap_or(0)
 }
 
@@ -258,9 +249,9 @@ pub fn current_thread() -> u32 {
     0
 }
 
-/// What each of the app's WebView2 processes does, as the browser itself says.
+/// What each of the app's WebView2 processes does, by id, as the browser itself says.
 #[cfg(windows)]
-fn webview_kinds(app: &AppHandle) -> Option<HashMap<u32, String>> {
+fn webview_kinds(app: &AppHandle) -> Option<HashMap<u32, &'static str>> {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_PROCESS_KIND, COREWEBVIEW2_PROCESS_KIND_BROWSER,
         COREWEBVIEW2_PROCESS_KIND_GPU, COREWEBVIEW2_PROCESS_KIND_RENDERER,
@@ -273,7 +264,7 @@ fn webview_kinds(app: &AppHandle) -> Option<HashMap<u32, String>> {
     // Every window shares one browser, so any of them can say.
     window
         .with_webview(move |webview| {
-            let list = || -> windows::core::Result<HashMap<u32, String>> {
+            let list = || -> windows::core::Result<HashMap<u32, &'static str>> {
                 let env: ICoreWebView2Environment8 = webview.environment().cast()?;
                 let mut kinds = HashMap::new();
                 // SAFETY: on the main thread, where WebView2 is used; every out pointer is to a
@@ -288,11 +279,11 @@ fn webview_kinds(app: &AppHandle) -> Option<HashMap<u32, String>> {
                         info.ProcessId(&mut pid)?;
                         info.Kind(&mut kind)?;
                         let name = match kind {
-                            COREWEBVIEW2_PROCESS_KIND_BROWSER => "browser".to_owned(),
-                            COREWEBVIEW2_PROCESS_KIND_GPU => "gpu".to_owned(),
-                            COREWEBVIEW2_PROCESS_KIND_RENDERER => format!("renderer {pid}"),
-                            COREWEBVIEW2_PROCESS_KIND_UTILITY => "utility".to_owned(),
-                            _ => "other".to_owned(),
+                            COREWEBVIEW2_PROCESS_KIND_BROWSER => "browser",
+                            COREWEBVIEW2_PROCESS_KIND_GPU => "gpu",
+                            COREWEBVIEW2_PROCESS_KIND_RENDERER => "renderer",
+                            COREWEBVIEW2_PROCESS_KIND_UTILITY => "utility",
+                            _ => OTHER,
                         };
                         kinds.insert(pid as u32, name);
                     }
@@ -306,7 +297,7 @@ fn webview_kinds(app: &AppHandle) -> Option<HashMap<u32, String>> {
 }
 
 #[cfg(not(windows))]
-fn webview_kinds(_: &AppHandle) -> Option<HashMap<u32, String>> {
+fn webview_kinds(_: &AppHandle) -> Option<HashMap<u32, &'static str>> {
     None
 }
 
@@ -321,11 +312,19 @@ mod tests {
 
     const APP_PID: u32 = 1;
     const MAIN: u32 = 10;
-    const MB: u64 = 1_048_576;
 
     fn thread(id: u32, name: &str, cycles: u64) -> (u32, ThreadCpu) {
         let name = name.to_owned();
         (id, ThreadCpu { id, name, cycles })
+    }
+
+    fn process(id: u32, created: u64, cycles: u64, mb: u64, gpu: Busy) -> (Process, Spent) {
+        let spent = Spent {
+            cycles,
+            gpu,
+            memory: mb * 1_048_576,
+        };
+        (Process { id, created }, spent)
     }
 
     fn busy(engines: &[(&str, u64)]) -> Busy {
@@ -340,46 +339,43 @@ mod tests {
         let at = Instant::now();
         let before = Counters {
             at,
-            processes: HashMap::from([(APP_PID, 500_000), (3, 900_000)]),
+            processes: HashMap::from([
+                process(APP_PID, 1, 500_000, 5, busy(&[("3d", 500_000)])),
+                process(3, 1, 10_000, 1, busy(&[("3d", 100_000)])),
+            ]),
             threads: HashMap::from([thread(MAIN, "", 100_000), thread(12, "old", 700_000)]),
-            memory: HashMap::from([(APP_PID, 5 * MB), (3, MB)]),
             machine: Some((1_000, 10_000)),
-            gpu: Some(GpuCounters {
-                machine: busy(&[("3d", 1_000_000)]),
-                processes: HashMap::from([(APP_PID, busy(&[("3d", 500_000)]))]),
-            }),
+            gpu: Some(busy(&[("3d", 1_000_000)])),
         };
         let now = Counters {
             at: at + Duration::from_secs(2),
-            processes: HashMap::from([(APP_PID, 900_000), (2, 40_000), (3, 60_000)]),
+            processes: HashMap::from([
+                process(APP_PID, 1, 900_000, 6, busy(&[("3d", 700_000)])),
+                process(2, 5, 40_000, 2, busy(&[("3d", 400_000)])),
+                process(3, 5, 60_000, 3, busy(&[("3d", 200_000), ("copy", 0)])),
+            ]),
             threads: HashMap::from([
                 thread(MAIN, "", 200_000),
                 thread(11, "", 20_000),
                 thread(12, "new", 40_000),
                 thread(13, "idle", 0),
             ]),
-            memory: HashMap::from([(APP_PID, 6 * MB), (2, 2 * MB), (3, 3 * MB)]),
             machine: Some((3_000, 14_000)),
-            gpu: Some(GpuCounters {
-                machine: busy(&[("3d", 3_000_000), ("copy", 200_000)]),
-                processes: HashMap::from([
-                    (APP_PID, busy(&[("3d", 700_000)])),
-                    (2, busy(&[("3d", 400_000)])),
-                    (3, busy(&[("3d", 200_000), ("copy", 0)])),
-                ]),
-            }),
+            gpu: Some(busy(&[("3d", 3_000_000), ("copy", 200_000)])),
         };
+        let drawing = Process { id: 2, created: 5 };
         let names = Names {
             app: APP_PID,
             main_thread: MAIN,
-            kinds: &HashMap::from([(2, "gpu".into())]),
+            kinds: &HashMap::from([(drawing, "gpu")]),
         };
         assert_eq!(
             serde_json::to_value(now.since(&before, 1_000.0, &names)).unwrap(),
             json!({
                 "s": 2.0,
                 "core_pct": 25.0,
-                // 3 is another process with an old id, so all it spent is new.
+                // 3 is another process with an old id, so all it spent is new, though
+                // it's more than the old one had.
                 "processes": { "app": 20.0, "webview gpu": 2.0, "webview other": 3.0 },
                 // "ended": what none of the app's threads there now spent.
                 "threads": { "main": 5.0, "unnamed": 1.0, "new": 2.0, "ended": 12.0 },

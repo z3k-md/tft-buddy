@@ -36,34 +36,42 @@ struct Entry {
     webview: bool,
 }
 
-/// One process's counters. Times are in 100 ns units.
-#[derive(Clone, Copy)]
-struct Reading {
-    /// When it started: tells it from an earlier process with the same id.
-    created: u64,
-    cpu: u64,
-    memory: u64,
+/// One of the app's processes, told from an earlier one with the same id by when it started. Times
+/// are in 100 ns units.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Process {
+    pub id: u32,
+    pub created: u64,
 }
+
+#[derive(Clone, Copy)]
+pub struct Reading {
+    cpu: u64,
+    /// Bytes.
+    pub memory: u64,
+}
+
+pub type Readings = HashMap<Process, Reading>;
 
 /// Samples further apart than this don't make a CPU figure: nobody was looking in between.
 const TOO_FAR_APART: Duration = Duration::from_secs(5);
 
-/// Samples the app's usage when asked, on a thread of its own: each takes some 15 ms.
-pub struct Sampler {
+/// Reads the app's usage when asked, on a thread of its own: each time takes some 15 ms.
+pub struct Meter {
     ask: SyncSender<()>,
     latest: Arc<Mutex<Option<Usage>>>,
 }
 
-impl Sampler {
+impl Meter {
     pub fn start() -> Self {
         let (ask, asked) = sync_channel(1);
         let latest = Arc::new(Mutex::new(None));
         let to = latest.clone();
         threads::spawn("buddy-usage", "the usage meter", move || {
-            let mut meter = Meter::default();
+            let mut last = None;
             for () in asked {
                 let _span = buddy_perf::span("usage.sample");
-                let usage = meter.sample();
+                let usage = sample(&mut last);
                 *lock(&to) = usage;
             }
         });
@@ -80,78 +88,57 @@ impl Sampler {
     }
 }
 
-/// CPU is counted from one sample to the next.
-#[derive(Default)]
-struct Meter {
-    last: Option<(Instant, HashMap<u32, Reading>)>,
+/// The usage now, its CPU counted from the `last` sample, which this one takes the place of. `None`
+/// when the system won't say.
+fn sample(last: &mut Option<(Instant, Readings)>) -> Option<Usage> {
+    let now = readings()?;
+    let at = Instant::now();
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let cpu = last
+        .as_ref()
+        .filter(|(then, _)| at - *then <= TOO_FAR_APART)
+        .map(|(then, before)| cpu_percent(before, &now, at - *then, cores));
+    let memory = now.values().map(|r| r.memory).sum();
+    *last = Some((at, now));
+    Some(Usage { cpu, memory })
 }
 
-impl Meter {
-    /// The usage now, or `None` when the system won't say.
-    fn sample(&mut self) -> Option<Usage> {
-        let own = std::process::id();
-        let now = family(own, &sys::processes()?, sys::read);
-        if !now.contains_key(&own) {
-            return None;
-        }
-        let at = Instant::now();
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        let cpu = self
-            .last
-            .as_ref()
-            .filter(|(then, _)| at - *then <= TOO_FAR_APART)
-            .map(|(then, before)| cpu_percent(before, &now, at - *then, cores));
-        let memory = now.values().map(|r| r.memory).sum();
-        self.last = Some((at, now));
-        Some(Usage { cpu, memory })
-    }
-}
-
-/// The memory each of the app's processes holds, bytes, by process id.
-pub fn memory() -> Option<HashMap<u32, u64>> {
-    let all = family(std::process::id(), &sys::processes()?, sys::read);
-    Some(all.into_iter().map(|(pid, r)| (pid, r.memory)).collect())
+/// The app's processes, read now.
+pub fn readings() -> Option<Readings> {
+    family(std::process::id(), &sys::processes()?, sys::read)
 }
 
 /// The app's process and the WebView2 processes under it, read. One that ended since the list was
 /// taken, or that is older than its parent (whose id was used before), is left out.
-fn family(own: u32, all: &[Entry], read: impl Fn(u32) -> Option<Reading>) -> HashMap<u32, Reading> {
-    let mut found = HashMap::new();
-    let Some(root) = read(own) else {
-        return found;
-    };
-    found.insert(own, root);
-    let mut parents = vec![(own, root.created)];
-    while let Some((parent, created)) = parents.pop() {
-        for e in all.iter().filter(|e| e.webview && e.parent == parent) {
-            if found.contains_key(&e.pid) {
-                continue;
-            }
-            if let Some(r) = read(e.pid).filter(|r| r.created >= created) {
-                found.insert(e.pid, r);
-                parents.push((e.pid, r.created));
+fn family(
+    own: u32,
+    all: &[Entry],
+    read: impl Fn(u32) -> Option<(Process, Reading)>,
+) -> Option<Readings> {
+    let (root, reading) = read(own)?;
+    let mut found = HashMap::from([(root, reading)]);
+    let mut parents = vec![root];
+    while let Some(parent) = parents.pop() {
+        for e in all.iter().filter(|e| e.webview && e.parent == parent.id) {
+            if let Some((child, reading)) = read(e.pid)
+                && child.created >= parent.created
+                && found.insert(child, reading).is_none()
+            {
+                parents.push(child);
             }
         }
     }
-    found
+    Some(found)
 }
 
 /// The CPU time spent between two samples, as a percent of all cores. A process new since the
 /// first counts from its start; one gone by the second doesn't count.
-fn cpu_percent(
-    before: &HashMap<u32, Reading>,
-    now: &HashMap<u32, Reading>,
-    elapsed: Duration,
-    cores: usize,
-) -> f32 {
+fn cpu_percent(before: &Readings, now: &Readings, elapsed: Duration, cores: usize) -> f32 {
     let spent: u64 = now
         .iter()
-        .map(|(pid, r)| {
-            let since = before
-                .get(pid)
-                .filter(|b| b.created == r.created)
-                .map_or(0, |b| b.cpu);
-            r.cpu.saturating_sub(since)
+        .map(|(process, r)| {
+            r.cpu
+                .saturating_sub(before.get(process).map_or(0, |b| b.cpu))
         })
         .sum();
     let available = elapsed.as_secs_f64() * 1e7 * cores as f64;
@@ -176,7 +163,7 @@ mod sys {
     };
     use windows::core::Owned;
 
-    use super::{Entry, Reading, WEBVIEW};
+    use super::{Entry, Process, Reading, WEBVIEW};
 
     /// Every process on the machine, from a snapshot that opens none of them.
     pub fn processes() -> Option<Vec<Entry>> {
@@ -205,7 +192,7 @@ mod sys {
     }
 
     /// A process's counters. Only for the app's own processes.
-    pub fn read(pid: u32) -> Option<Reading> {
+    pub fn read(pid: u32) -> Option<(Process, Reading)> {
         let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
         // SAFETY: the process handle is ours, closed by `Owned`, and every out pointer is to a
         // local of the size passed.
@@ -217,24 +204,29 @@ mod sys {
             let mut memory = PROCESS_MEMORY_COUNTERS_EX2::default();
             let size = size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
             GetProcessMemoryInfo(*process, (&raw mut memory).cast(), size).ok()?;
-            Some(Reading {
-                created: ticks(created),
-                cpu: ticks(kernel) + ticks(user),
-                memory: memory.PrivateWorkingSetSize as u64,
-            })
+            Some((
+                Process {
+                    id: pid,
+                    created: ticks(created),
+                },
+                Reading {
+                    cpu: ticks(kernel) + ticks(user),
+                    memory: memory.PrivateWorkingSetSize as u64,
+                },
+            ))
         }
     }
 }
 
 #[cfg(not(windows))]
 mod sys {
-    use super::{Entry, Reading};
+    use super::{Entry, Process, Reading};
 
     pub fn processes() -> Option<Vec<Entry>> {
         None
     }
 
-    pub fn read(_pid: u32) -> Option<Reading> {
+    pub fn read(_pid: u32) -> Option<(Process, Reading)> {
         None
     }
 }
@@ -251,12 +243,8 @@ mod tests {
         }
     }
 
-    fn reading(created: u64, cpu: u64) -> Reading {
-        Reading {
-            created,
-            cpu,
-            memory: 1,
-        }
+    fn reading(id: u32, created: u64, cpu: u64) -> (Process, Reading) {
+        (Process { id, created }, Reading { cpu, memory: 1 })
     }
 
     #[test]
@@ -272,10 +260,11 @@ mod tests {
         ];
         let read = |pid| match pid {
             4 | 5 => panic!("opened a process that isn't the app's"),
-            6 => Some(reading(5, 0)),
-            _ => Some(reading(10 + u64::from(pid), 0)),
+            6 => Some(reading(pid, 5, 0)),
+            _ => Some(reading(pid, 10 + u64::from(pid), 0)),
         };
-        let mut found: Vec<u32> = family(1, &all, read).into_keys().collect();
+        let found = family(1, &all, read).unwrap();
+        let mut found: Vec<u32> = found.into_keys().map(|p| p.id).collect();
         found.sort_unstable();
         assert_eq!(found, [1, 2, 3]);
     }
@@ -283,11 +272,11 @@ mod tests {
     #[test]
     fn cpu_is_a_share_of_every_core() {
         let second = 10_000_000;
-        let before = HashMap::from([(1, reading(1, 5 * second)), (2, reading(1, second))]);
+        let before = HashMap::from([reading(1, 1, 5 * second), reading(2, 1, second)]);
         // 1 spent half a second; 2 is another process with an old id, a second and a half in.
         let now = HashMap::from([
-            (1, reading(1, 5 * second + second / 2)),
-            (2, reading(9, second * 3 / 2)),
+            reading(1, 1, 5 * second + second / 2),
+            reading(2, 9, second * 3 / 2),
         ]);
         let percent = cpu_percent(&before, &now, Duration::from_secs(2), 4);
         assert!((percent - 25.0).abs() < 0.01, "{percent}");
@@ -296,8 +285,8 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn samples_this_process() {
-        let mut meter = Meter::default();
-        let first = meter.sample().expect("a first sample");
+        let mut last = None;
+        let first = sample(&mut last).expect("a first sample");
         assert_eq!(first.cpu, None);
         assert!(first.memory > 100_000, "{first:?}");
         // Work for a while, so there is CPU time to count.
@@ -305,7 +294,9 @@ mod tests {
         while start.elapsed() < Duration::from_millis(200) {
             std::hint::black_box(start);
         }
-        let cpu = meter.sample().and_then(|u| u.cpu).expect("a second sample");
+        let cpu = sample(&mut last)
+            .and_then(|u| u.cpu)
+            .expect("a second sample");
         assert!(cpu > 0.0 && cpu <= 100.0, "{cpu}");
     }
 }

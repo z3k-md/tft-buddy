@@ -10,10 +10,10 @@ mod news;
 pub mod page_times;
 mod samples;
 
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
-use std::thread::Thread;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use buddy_capture::GameWindow;
@@ -24,6 +24,7 @@ use tauri::AppHandle;
 
 use crate::events;
 use crate::live::gamestate;
+use crate::locks::lock;
 use crate::settings::Settings;
 use crate::status::Shared;
 use crate::threads;
@@ -42,11 +43,15 @@ const TICK: Duration = Duration::from_secs(1);
 const WINDOW: Duration = Duration::from_secs(10);
 const LEAST_WINDOW_S: f64 = 3.0;
 
-/// The epoch of the last state seen, to tell when it changes.
-static EPOCH: AtomicU64 = AtomicU64::new(u64::MAX);
-/// The logger's thread, and whether a window has ended that it hasn't sampled.
-static LOGGER: OnceLock<Thread> = OnceLock::new();
-static ENDED: AtomicBool = AtomicBool::new(false);
+/// For [`saw`], while a log is open.
+static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
+
+struct Watch {
+    /// The epoch of the last state seen, to tell when it changes.
+    epoch: Option<u64>,
+    /// Tells the logger's thread that a window has ended, which it's to sample.
+    ended: Sender<()>,
+}
 
 /// Starts the logger's thread. Called on the main thread, to know it by.
 pub fn start(app: AppHandle, shared: Arc<Shared>, dir: PathBuf) {
@@ -59,26 +64,32 @@ pub fn start(app: AppHandle, shared: Arc<Shared>, dir: PathBuf) {
 fn run(app: &AppHandle, shared: &Shared, dir: &Path, main_thread: u32) {
     // Dev starts what it builds, so the source as it is now is what the app was built from.
     let commit = commit();
-    LOGGER.get_or_init(std::thread::current);
+    let (ended, ends) = channel();
     let mut log: Option<Log> = None;
     let mut refused = None;
     loop {
         // A window's end cuts it short.
-        std::thread::park_timeout(TICK);
-        let ended = ENDED.swap(false, Ordering::Relaxed);
+        let has_ended = ends.recv_timeout(TICK).is_ok();
         let settings = shared.settings.get();
         let game = shared.window().filter(|_| settings.log_performance);
         let pid = game.as_ref().map(|g| g.pid);
         if let Some(last) = log.take_if(|log| Some(log.pid) != pid) {
+            *lock(&WATCH) = None;
             last.close(app);
         }
         let Some(game) = game else { continue };
         let conditions = conditions(&settings, &game);
         if let Some(log) = &mut log {
-            log.tick(app, conditions, ended);
+            log.tick(app, conditions, has_ended);
         } else if refused != pid {
             match Log::open(app, dir, game.pid, conditions, &commit, main_thread) {
-                Ok(opened) => log = Some(opened),
+                Ok(opened) => {
+                    log = Some(opened);
+                    *lock(&WATCH) = Some(Watch {
+                        epoch: None,
+                        ended: ended.clone(),
+                    });
+                }
                 Err(e) => {
                     // Said once a game: it would repeat every second.
                     refused = pid;
@@ -107,14 +118,13 @@ impl Log {
         conditions: Value,
         commit: &Option<String>,
         main_thread: u32,
-    ) -> std::io::Result<Self> {
+    ) -> io::Result<Self> {
         let mut now = flexi_logger::DeferredNow::new();
         let mut about = json!({
             "started": now.format("%Y-%m-%d %H:%M:%S").to_string(),
             "version": env!("CARGO_PKG_VERSION"),
             "commit": commit,
             "network": buddy_gamestate::sight::Sight::shipped(),
-            "profile": "dev",
             "cores": std::thread::available_parallelism().map_or(1, usize::from),
             "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
             "reader_fps": gamestate::FPS,
@@ -123,7 +133,6 @@ impl Log {
         if let (Some(about), Some(conditions)) = (about.as_object_mut(), conditions.as_object()) {
             about.extend(conditions.clone());
         }
-        EPOCH.store(u64::MAX, Ordering::Relaxed);
         let name = now.format("%Y-%m-%dT%H-%M-%S").to_string();
         let path = buddy_perf::start(dir, &name, KEEP, &about)?;
         log::info!("logging performance to {}", path.display());
@@ -131,25 +140,24 @@ impl Log {
         Ok(Self {
             pid,
             window: Instant::now(),
-            sampler: Sampler::new(app, main_thread),
+            sampler: Sampler::new(main_thread),
             conditions,
         })
     }
 
     /// Ends the window under way when it's time, or if a change on screen `ended` it already.
     fn tick(&mut self, app: &AppHandle, conditions: Value, ended: bool) {
-        if conditions != self.conditions {
-            // What ran under the old ones goes before the line that says so.
-            let _ = buddy_perf::flush();
-            let _ = buddy_perf::write("changed", &conditions);
+        let changed = conditions != self.conditions;
+        if !changed && !ended && self.window.elapsed() < WINDOW {
+            return;
+        }
+        if !ended {
+            warn_unwritten(buddy_perf::flush());
+        }
+        // After what ran under the old ones.
+        if changed {
+            warn_unwritten(buddy_perf::write("changed", &conditions));
             self.conditions = conditions;
-        } else if !ended {
-            if self.window.elapsed() < WINDOW {
-                return;
-            }
-            if let Err(e) = buddy_perf::flush() {
-                log::warn!("couldn't write the performance log: {e}");
-            }
         }
         self.window = Instant::now();
         self.sampler.sample(app);
@@ -162,6 +170,12 @@ impl Log {
         buddy_perf::stop();
         events::PERF_BEAT.send(app, &false);
         log::info!("performance log closed");
+    }
+}
+
+fn warn_unwritten(written: io::Result<()>) {
+    if let Err(e) = written {
+        log::warn!("couldn't write the performance log: {e}");
     }
 }
 
@@ -194,34 +208,34 @@ fn commit() -> Option<String> {
 
 /// Notes what the game shows, so costs can be put down to it, and the starts of matches.
 pub fn saw(state: &GameState) {
-    if !buddy_perf::on() {
+    let mut watch = lock(&WATCH);
+    let Some(watch) = &mut *watch else {
         return;
-    }
+    };
     let scene = serde_json::to_value(state.scene).ok();
     let now = buddy_perf::Context {
         round: state.stage.value.map(|s| s.to_string()),
         scene: scene.and_then(|s| s.as_str().map(str::to_owned)),
         panel: crate::windows::panel::is_open(),
     };
-    if buddy_perf::context(now, LEAST_WINDOW_S).unwrap_or_default() {
-        ENDED.store(true, Ordering::Relaxed);
-        if let Some(logger) = LOGGER.get() {
-            logger.unpark();
-        }
+    let ended = buddy_perf::context(now, LEAST_WINDOW_S);
+    if matches!(ended, Ok(true)) {
+        let _ = watch.ended.send(());
     }
+    warn_unwritten(ended.map(drop));
     let epoch = state.epoch.generation;
-    if EPOCH.swap(epoch, Ordering::Relaxed) != epoch {
+    if watch.epoch.replace(epoch) != Some(epoch) {
         // A new match is only told from the old a while into it.
         let late_s = match state.epoch.cause {
             Cause::NewMatch(m) => m.at_ms.saturating_sub(m.since_ms) as f64 / 1000.0,
             Cause::Start | Cause::Restart => 0.0,
         };
-        let _ = buddy_perf::write(
+        warn_unwritten(buddy_perf::write(
             "epoch",
             &json!({
                 "new_match": matches!(state.epoch.cause, Cause::NewMatch(_)),
                 "late_s": late_s,
             }),
-        );
+        ));
     }
 }

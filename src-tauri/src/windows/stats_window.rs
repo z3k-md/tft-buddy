@@ -18,7 +18,7 @@ use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
 
 use crate::commands::{CommandResult, save_settings};
-use crate::dev::usage::{Sampler, Usage};
+use crate::dev::usage::{Meter, Usage};
 use crate::events;
 use crate::settings::{Settings, Spot};
 use crate::status::Shared;
@@ -68,7 +68,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 /// What the reader shows its states with.
 pub struct StatsWindow {
     app: AppHandle,
-    usage: Sampler,
+    usage: Meter,
     asked: Instant,
 }
 
@@ -76,7 +76,7 @@ impl StatsWindow {
     pub fn new(app: AppHandle) -> Self {
         Self {
             app,
-            usage: Sampler::start(),
+            usage: Meter::start(),
             asked: Instant::now(),
         }
     }
