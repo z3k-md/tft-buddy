@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::cpu::cycles_per_ms;
 use crate::stats::{Stats, round};
-use crate::{ON, STATS, lock, on, span};
+use crate::{ON, STATS, lock, span};
 
 static LOG: Mutex<Option<Log>> = Mutex::new(None);
 
@@ -38,8 +38,8 @@ pub struct Context {
 }
 
 #[derive(Serialize)]
+#[serde(tag = "k", rename = "window")]
 struct Window<'a> {
-    k: &'static str,
     t: f64,
     s: f64,
     #[serde(flatten)]
@@ -51,15 +51,17 @@ impl Log {
         round(self.began.elapsed().as_secs_f64())
     }
 
-    /// Writes what was gathered since the last window.
-    fn flush(&mut self, stats: Stats) -> io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
+        let _span = span("perf.flush");
+        let stats = lock(&STATS).replace(Stats::default());
         let t = self.now();
-        let out = stats.summary(t, self.began, cycles_per_ms());
+        let out = stats
+            .unwrap_or_default()
+            .summary(t, self.began, cycles_per_ms());
         let mut text = Vec::new();
         line(
             &mut text,
             &Window {
-                k: "window",
                 t,
                 s: round(t - self.window),
                 context: &self.context,
@@ -155,32 +157,19 @@ fn prune(dir: &Path, keep: usize) {
 
 /// Writes out the window under way and starts the next.
 pub fn flush() -> io::Result<()> {
-    if !on() {
-        return Ok(());
-    }
-    let _span = span("perf.flush");
-    let mut log = lock(&LOG);
-    let Some(log) = log.as_mut() else {
-        return Ok(());
-    };
-    let stats = lock(&STATS).replace(Stats::default());
-    log.flush(stats.unwrap_or_default())
+    lock(&LOG).as_mut().map_or(Ok(()), Log::flush)
 }
 
 /// What's on screen now. A change ends the window under way, unless it's shorter than
 /// `least`: then the window goes on under the new one. Whether one ended.
 pub fn context(now: Context, least: Duration) -> io::Result<bool> {
-    if !on() {
+    let mut log = lock(&LOG);
+    let Some(log) = log.as_mut().filter(|log| log.context != now) else {
         return Ok(false);
-    }
-    let long = match lock(&LOG).as_ref() {
-        Some(log) if log.context != now => log.now() - log.window >= least.as_secs_f64(),
-        _ => return Ok(false),
     };
-    let ended = if long { flush() } else { Ok(()) };
-    if let Some(log) = lock(&LOG).as_mut() {
-        log.context = now;
-    }
+    let long = log.now() - log.window >= least.as_secs_f64();
+    let ended = if long { log.flush() } else { Ok(()) };
+    log.context = now;
     ended.map(|()| long)
 }
 

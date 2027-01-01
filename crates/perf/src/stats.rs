@@ -1,6 +1,7 @@
 //! The calls of one window, summed up.
 
 use std::collections::HashMap;
+use std::ops::AddAssign;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -20,23 +21,48 @@ pub struct Key {
     pub parent: Option<(&'static str, Tag)>,
 }
 
+/// What something took, on the clock and of its thread's CPU.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Cost {
+    pub wall: Duration,
+    /// `None` when only the clock was read.
+    pub cycles: Option<u64>,
+}
+
+impl Cost {
+    /// What `part` of it leaves.
+    pub fn less(self, part: Cost) -> Cost {
+        let parts = part.cycles.unwrap_or(0);
+        Cost {
+            wall: self.wall.saturating_sub(part.wall),
+            cycles: self.cycles.map(|all| all.saturating_sub(parts)),
+        }
+    }
+}
+
+impl AddAssign for Cost {
+    fn add_assign(&mut self, more: Cost) {
+        self.wall += more.wall;
+        if let Some(cycles) = more.cycles {
+            *self.cycles.get_or_insert(0) += cycles;
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Call {
     pub started: Instant,
-    pub wall: Duration,
+    pub all: Cost,
     /// Less what its children took.
-    pub self_wall: Duration,
-    /// Its thread's CPU cycles, all and less its children's; `None` when only the clock was read.
-    pub cycles: Option<(u64, u64)>,
+    pub own: Cost,
     pub size: Option<(u32, u32)>,
 }
 
 /// One key's calls.
 struct Calls {
-    wall: Duration,
+    all: Cost,
+    own: Cost,
     spread: Spread,
-    self_wall: Duration,
-    cycles: Option<(u64, u64)>,
     worst: Call,
     /// The thread the worst ran on.
     thread: String,
@@ -49,8 +75,8 @@ pub struct Stats {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(tag = "k", rename = "sum")]
 pub struct Sum {
-    k: &'static str,
     t: f64,
     span: &'static str,
     #[serde(skip_serializing_if = "str::is_empty")]
@@ -70,8 +96,8 @@ pub struct Sum {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(tag = "k", rename = "slow")]
 pub struct Slow {
-    k: &'static str,
     /// When it began.
     t: f64,
     span: &'static str,
@@ -89,8 +115,8 @@ pub struct Slow {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(tag = "k", rename = "count")]
 pub struct Count {
-    k: &'static str,
     t: f64,
     name: &'static str,
     #[serde(skip_serializing_if = "str::is_empty")]
@@ -116,22 +142,16 @@ impl Stats {
                 .to_owned()
         };
         let calls = self.calls.entry(key).or_insert_with(|| Calls {
-            wall: Duration::ZERO,
+            all: Cost::default(),
+            own: Cost::default(),
             spread: Spread::default(),
-            self_wall: Duration::ZERO,
-            cycles: None,
             worst: call,
             thread: thread(),
         });
-        calls.wall += call.wall;
-        calls.spread.add(call.wall);
-        calls.self_wall += call.self_wall;
-        if let Some((all, own)) = call.cycles {
-            let sum = calls.cycles.get_or_insert((0, 0));
-            sum.0 += all;
-            sum.1 += own;
-        }
-        if call.wall > calls.worst.wall {
+        calls.all += call.all;
+        calls.own += call.own;
+        calls.spread.add(call.all.wall);
+        if call.all.wall > calls.worst.all.wall {
             calls.worst = call;
             calls.thread = thread();
         }
@@ -143,7 +163,7 @@ impl Stats {
 
     /// The lines of a window that ended at `t`, in a log that began at `began`.
     pub fn summary(self, t: f64, began: Instant, cycles_per_ms: Option<f64>) -> Summary {
-        let cpu = |cycles: u64| cycles_per_ms.map(|per| round(cycles as f64 / per));
+        let cpu = |cost: Cost| Some(round(cost.cycles? as f64 / cycles_per_ms?));
         let mut out = Summary::default();
         for (key, c) in self.calls {
             let n = c.spread.n();
@@ -152,32 +172,30 @@ impl Stats {
                 tag => format!("{name}:{tag}"),
             });
             let w = c.worst;
-            if w.wall >= SLOW && (n == 1 || w.wall >= c.spread.median() * STANDS_OUT) {
+            if w.all.wall >= SLOW && (n == 1 || w.all.wall >= c.spread.median() * STANDS_OUT) {
                 out.slow.push(Slow {
-                    k: "slow",
                     t: round(w.started.saturating_duration_since(began).as_secs_f64()),
                     span: key.name,
                     tag: key.tag.clone(),
                     parent: parent.clone(),
-                    wall_ms: ms(w.wall),
-                    self_ms: ms(w.self_wall),
-                    cpu_ms: w.cycles.and_then(|(all, _)| cpu(all)),
+                    wall_ms: ms(w.all.wall),
+                    self_ms: ms(w.own.wall),
+                    cpu_ms: cpu(w.all),
                     px: w.size,
                     thread: c.thread,
                 });
             }
             out.sums.push(Sum {
-                k: "sum",
                 t,
                 span: key.name,
                 tag: key.tag,
                 parent,
                 n,
-                wall_ms: ms(c.wall),
-                self_ms: ms(c.self_wall),
-                cpu_ms: c.cycles.and_then(|(all, _)| cpu(all)),
-                self_cpu_ms: c.cycles.and_then(|(_, own)| cpu(own)),
-                max_ms: ms(w.wall),
+                wall_ms: ms(c.all.wall),
+                self_ms: ms(c.own.wall),
+                cpu_ms: cpu(c.all),
+                self_cpu_ms: cpu(c.own),
+                max_ms: ms(w.all.wall),
                 h: c.spread.pairs(),
             });
         }
@@ -191,13 +209,7 @@ impl Stats {
         out.counts = self
             .counts
             .into_iter()
-            .map(|((name, tag), n)| Count {
-                k: "count",
-                t,
-                name,
-                tag,
-                n,
-            })
+            .map(|((name, tag), n)| Count { t, name, tag, n })
             .collect();
         out.counts.sort_by_key(|c| (c.name, c.tag));
         out
@@ -218,11 +230,14 @@ mod tests {
     use super::*;
 
     fn call(began: Instant, wall_ms: u64, self_ms: u64) -> Call {
+        let cost = |ms| Cost {
+            wall: Duration::from_millis(ms),
+            cycles: Some(ms * 10),
+        };
         Call {
             started: began + Duration::from_secs(1),
-            wall: Duration::from_millis(wall_ms),
-            self_wall: Duration::from_millis(self_ms),
-            cycles: Some((wall_ms * 10, self_ms * 10)),
+            all: cost(wall_ms),
+            own: cost(self_ms),
             size: Some((4, 3)),
         }
     }
@@ -269,10 +284,15 @@ mod tests {
     fn a_line_leaves_out_what_isnt_there() {
         let began = Instant::now();
         let mut stats = Stats::default();
-        let wait = Call {
+        let clock = Cost {
+            wall: Duration::from_millis(1),
             cycles: None,
+        };
+        let wait = Call {
+            started: began,
+            all: clock,
+            own: clock,
             size: None,
-            ..call(began, 1, 1)
         };
         stats.add(
             Key {

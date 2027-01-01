@@ -38,7 +38,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub use cpu::{ThreadCpu, cycles_per_ms, machine_times, process_cycles, threads};
 pub use gpu::{Busy, Gpus};
 pub use log::{Context, context, flush, start, stop, write};
-use stats::{Call, Key, Stats};
+use stats::{Call, Cost, Key, Stats};
 
 static ON: AtomicBool = AtomicBool::new(false);
 static STATS: Mutex<Option<Stats>> = Mutex::new(None);
@@ -60,9 +60,8 @@ pub type Tag = Cow<'static, str>;
 struct Frame {
     name: &'static str,
     tag: Tag,
-    /// What its finished children took.
-    wall: Duration,
-    cycles: u64,
+    /// What its finished ones took.
+    children: Cost,
 }
 
 thread_local! {
@@ -105,8 +104,7 @@ impl Open {
             open.push(Frame {
                 name,
                 tag: tag.into(),
-                wall: Duration::ZERO,
-                cycles: 0,
+                children: Cost::default(),
             });
             open.len() - 1
         });
@@ -134,15 +132,16 @@ impl Drop for Span {
         let Some(open) = self.open.take() else {
             return;
         };
-        let cycles = cpu::thread_cycles().saturating_sub(open.cycles);
-        let wall = open.started.elapsed();
+        let all = Cost {
+            cycles: Some(cpu::thread_cycles().saturating_sub(open.cycles)),
+            wall: open.started.elapsed(),
+        };
         let closed = OPEN.with_borrow_mut(|stack| {
             // A panic may have left spans above this one.
             stack.truncate(open.depth + 1);
             let frame = stack.pop()?;
             let parent = stack.last_mut().map(|p| {
-                p.wall += wall;
-                p.cycles += cycles;
+                p.children += all;
                 (p.name, p.tag.clone())
             });
             Some((frame, parent))
@@ -158,9 +157,8 @@ impl Drop for Span {
             },
             Call {
                 started: open.started,
-                wall,
-                self_wall: wall.saturating_sub(frame.wall),
-                cycles: Some((cycles, cycles.saturating_sub(frame.cycles))),
+                all,
+                own: all.less(frame.children),
                 size: open.size,
             },
         );
@@ -179,6 +177,7 @@ pub fn took_from(name: &'static str, tag: impl Into<Tag>, started: Instant, wall
     if !on() {
         return;
     }
+    let clock = Cost { wall, cycles: None };
     add(
         Key {
             name,
@@ -187,9 +186,8 @@ pub fn took_from(name: &'static str, tag: impl Into<Tag>, started: Instant, wall
         },
         Call {
             started,
-            wall,
-            self_wall: wall,
-            cycles: None,
+            all: clock,
+            own: clock,
             size: None,
         },
     );
