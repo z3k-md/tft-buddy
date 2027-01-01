@@ -196,8 +196,6 @@ mod tests {
                 rect: [0.1 * i as f32, 0.85, 0.07, 0.14],
                 ..card("Jinx")
             }),
-            ocr_ran: true,
-            traits_ran: false,
             ms: 1.0,
         };
         let hidden = frame(&names, &read(false), (3, 4), 5);

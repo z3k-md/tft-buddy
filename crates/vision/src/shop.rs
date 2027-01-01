@@ -52,7 +52,8 @@ pub struct CardRead {
     pub occupied: bool,
     /// Two independent reads of the name agree: the row's, and the card's alone.
     pub confirmed: bool,
-    /// The letters of the card's name moved since the previous frame.
+    /// Another card than in the previous frame, by the letters of its name; one that fades in slowly
+    /// counts once its name is read afresh.
     pub changed: bool,
     /// The text of the card's trait lines, top to bottom, each trimmed: `None` until a still
     /// frame has read them for the card now shown, as it looks now.
@@ -68,10 +69,6 @@ pub struct ShopRead {
     pub visible: bool,
     /// Left to right.
     pub cards: [CardRead; SHOP_SLOTS],
-    /// The names row was read on this frame, rather than reused.
-    pub ocr_ran: bool,
-    /// The trait lines were read on this frame.
-    pub traits_ran: bool,
     /// How long the read took, ms.
     pub ms: f32,
 }
@@ -103,12 +100,6 @@ struct Shop<'a> {
     /// With the HUD where the shop was found.
     screen: Screen,
     looks: [Look; SHOP_SLOTS],
-}
-
-/// Which of the rows were read on a frame.
-struct Ran {
-    names: bool,
-    traits: bool,
 }
 
 impl Known {
@@ -232,37 +223,35 @@ impl ShopReader {
             std::array::from_fn(|i| Look::of(img, &screen, i, self.traits_on))
         };
         let shop = Shop { img, screen, looks };
-        let ran = self.read_due(&shop, now, on_change)?;
+        let changed = self.read_due(&shop, now, on_change)?;
         let cards = &mut self.known.cards;
         Ok(ShopRead {
             visible,
-            cards: std::array::from_fn(|i| cards[i].end_frame(&looks[i], rects[i])),
-            ocr_ran: ran.names,
-            traits_ran: ran.traits,
+            cards: std::array::from_fn(|i| cards[i].end_frame(&looks[i], changed[i], rects[i])),
             ms: 0.0,
         })
     }
 
     /// Reads what the cards' looks call for: at once what the marks wait on, and the rest on still
-    /// frames, one thing on each.
+    /// frames, one thing on each. Which of the cards are new.
     fn read_due(
         &mut self,
         shop: &Shop<'_>,
         now: Instant,
         on_change: impl FnOnce([bool; SHOP_SLOTS]),
-    ) -> Result<Ran, VisionError> {
+    ) -> Result<[bool; SHOP_SLOTS], VisionError> {
         let last_ocr = self.known.last_ocr;
         let quiet = last_ocr.map_or(Duration::ZERO, |at| now.saturating_duration_since(at));
         let (still, retry) = (quiet >= STILL, quiet >= RETRY);
 
-        let outdated = std::array::from_fn(|i| self.known.cards[i].outdated(&shop.looks[i]));
-        let any_outdated = outdated.contains(&true);
-        if any_outdated {
+        let changed = std::array::from_fn(|i| self.known.cards[i].outdated(&shop.looks[i]));
+        let any_changed = changed.contains(&true);
+        if any_changed {
             self.known.rereads = 0;
-            on_change(outdated);
+            on_change(changed);
         }
         let relit = still && self.known.rereads < MAX_CHECKS && self.known.any(shop, Card::relit);
-        let names = any_outdated || relit;
+        let names = any_changed || relit;
         if names {
             self.known.rereads += u8::from(relit);
             self.read_names(shop)?;
@@ -288,7 +277,7 @@ impl ShopReader {
         if names || traits || !alone.is_empty() {
             self.known.last_ocr = Some(now);
         }
-        Ok(Ran { names, traits })
+        Ok(changed)
     }
 
     fn read_names(&mut self, shop: &Shop<'_>) -> Result<(), VisionError> {

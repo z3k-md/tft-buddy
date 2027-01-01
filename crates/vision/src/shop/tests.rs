@@ -252,24 +252,23 @@ fn a_name_loses_the_strays_ocr_sees_around_it() {
 fn a_still_shop_is_read_once_and_settles() {
     let mut rig = Rig::new(NAMES);
     let first = rig.read(&frame(true, [50; 5]));
-    assert!(first.visible && first.ocr_ran);
+    assert!(first.visible);
     assert!(
         first.cards.iter().all(|c| c.changed),
         "nothing to compare yet"
     );
     assert_eq!(first.cards[0].name, "Jinx");
     assert!(first.cards.iter().all(|c| c.occupied && !c.confirmed));
-    assert!(!first.traits_ran && first.cards.iter().all(|c| c.traits.is_none()));
+    assert!(first.cards.iter().all(|c| c.traits.is_none()));
     assert_eq!(rig.asked(), [Asked::Names]);
     // The first still frame checks every name alone; they agree.
     let second = rig.read(&frame(true, [50; 5]));
-    assert!(!second.ocr_ran && second.cards.iter().all(|c| !c.changed));
+    assert!(second.cards.iter().all(|c| !c.changed));
     assert_eq!(rig.asked(), [Asked::Check(5)]);
     assert!(second.cards.iter().all(|c| c.confirmed));
     assert_eq!(second.cards[4].name, "Nunu");
     // The next reads the trait lines.
     let third = rig.read(&frame(true, [50; 5]));
-    assert!(third.traits_ran, "a still shop reads its trait lines");
     assert_eq!(rig.asked(), [Asked::Traits]);
     assert_eq!(
         third.cards[0].traits.as_deref(),
@@ -278,11 +277,10 @@ fn a_still_shop_is_read_once_and_settles() {
     // Then nothing, until the trait lines' second read a moment later.
     for _ in 0..10 {
         let quiet = rig.read(&frame(true, [50; 5]));
-        assert!(!quiet.ocr_ran && !quiet.traits_ran);
         assert_eq!(quiet.cards[0].traits, third.cards[0].traits);
     }
     assert_eq!(rig.asked(), []);
-    assert!(rig.read(&frame(true, [50; 5])).traits_ran);
+    rig.read(&frame(true, [50; 5]));
     assert_eq!(rig.asked(), [Asked::Traits]);
     for _ in 0..30 {
         rig.read(&frame(true, [50; 5]));
@@ -352,7 +350,7 @@ fn a_card_lit_by_the_cursor_or_a_glow_is_the_same_card() {
     rig.asked();
     for k in 0..20u8 {
         let got = read(&mut rig, &lit(60 + 10 * (k % 4), f32::from(k) * 5.0));
-        assert!(!got.ocr_ran && !got.cards[2].changed && got.cards[2].confirmed);
+        assert!(!got.cards[2].changed && got.cards[2].confirmed);
         assert_eq!(got.cards[2].name, first.cards[2].name);
     }
     assert!(!rig.asked().contains(&Asked::Names));
@@ -377,10 +375,6 @@ fn a_moved_cards_traits_wait_for_the_next_still_frame() {
     }
     rig.asked();
     let rerolled = rig.read(&frame(true, [50, 50, 200, 50, 50]));
-    assert!(
-        rerolled.ocr_ran && !rerolled.traits_ran,
-        "names first, alone"
-    );
     assert_eq!(
         rerolled.cards.each_ref().map(|c| c.changed),
         [false, false, true, false, false]
@@ -392,7 +386,6 @@ fn a_moved_cards_traits_wait_for_the_next_still_frame() {
     let checked = rig.read(&frame(true, [50, 50, 200, 50, 50]));
     assert!(checked.cards[2].confirmed);
     let settled = rig.read(&frame(true, [50, 50, 200, 50, 50]));
-    assert!(settled.traits_ran);
     assert!(settled.cards[2].traits.is_some());
     assert_eq!(rig.asked(), [Asked::Names, Asked::Check(1), Asked::Traits]);
 }
@@ -492,6 +485,27 @@ fn a_bought_card_asks_for_no_trait_lines() {
     assert_eq!(rig.asked(), [Asked::Names]);
 }
 
+/// Each frame of a slow fade moves too few of the letters to tell, but they add up since the name
+/// was read.
+#[test]
+fn a_card_that_fades_in_slowly_changes_when_its_name_is_read_afresh() {
+    let mut rig = Rig::new(NAMES);
+    rig.read(&frame(true, [50; 5]));
+    let (mut changes, mut last_change) = (0, 0);
+    for k in 1..=40u8 {
+        rig.asked();
+        // The letters a pixel further on.
+        let read = rig.read(&frame(true, [50, 50, 50 + 2 * k, 50, 50]));
+        let afresh = rig.asked().contains(&Asked::Names);
+        let changed = read.cards.map(|c| c.changed);
+        assert_eq!(changed, [false, false, afresh, false, false], "frame {k}");
+        if afresh {
+            (changes, last_change) = (changes + 1, k);
+        }
+    }
+    assert!(changes > 0 && changes < last_change, "not every frame");
+}
+
 #[test]
 fn a_name_the_reads_disagree_on_is_read_again_a_few_times() {
     let mut rig = Rig::new(NAMES);
@@ -541,11 +555,11 @@ fn trait_lines_belong_to_how_the_card_looked() {
     assert!(!gone.cards[1].changed, "the name strip didn't move");
     assert!(gone.cards[1].traits.is_none());
     assert!(gone.cards[0].traits.is_some());
-    let mut reread = false;
+    rig.asked();
     for _ in 0..11 {
-        reread |= rig.read(&shop).traits_ran;
+        rig.read(&shop);
     }
-    assert!(reread);
+    assert!(rig.asked().contains(&Asked::Traits));
     assert!(rig.read(&shop).cards[1].traits.is_some());
 }
 
@@ -556,8 +570,9 @@ fn a_hidden_shop_forgets_what_it_read() {
         rig.read(&frame(true, [50; 5]));
     }
     assert!(!rig.read(&frame(false, [50; 5])).visible);
+    rig.asked();
     let back = rig.read(&frame(true, [50; 5]));
-    assert!(back.ocr_ran, "read fresh");
+    assert_eq!(rig.asked(), [Asked::Names], "read fresh");
     assert!(
         back.cards
             .iter()
@@ -588,7 +603,7 @@ fn trait_lines_can_be_turned_off_and_on_again() {
         let last = &reads[39].cards;
         assert!(last.iter().all(|c| c.confirmed), "the names go on");
         (
-            reads.iter().any(|r| r.traits_ran),
+            rig.asked().contains(&Asked::Traits),
             last.iter().all(|c| c.traits.is_some()),
         )
     };

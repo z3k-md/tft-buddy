@@ -47,15 +47,12 @@ impl<T> Latest<T> {
 }
 
 impl Card {
-    /// Another card since the previous frame.
-    fn changed(&self, look: &Look) -> bool {
-        self.last.is_none_or(|last| look.redrawn(&last))
-    }
-
     /// Its name must be read afresh. A slow fade can move less from one frame to the next than
     /// tells cards apart, but adds up since the name was read.
     pub fn outdated(&self, look: &Look) -> bool {
-        self.changed(look) || self.named_from.is_none_or(|from| look.redrawn(&from))
+        [self.last, self.named_from]
+            .iter()
+            .any(|before| before.is_none_or(|before| look.redrawn(&before)))
     }
 
     /// Its name is worth another read in the row though no letter moved: it looks different since,
@@ -112,8 +109,9 @@ impl Card {
         self.traits = None;
     }
 
-    /// Ends a frame, whose look the next one's is held against: the card as it stands.
-    pub fn end_frame(&mut self, look: &Look, rect: [f32; 4]) -> CardRead {
+    /// Ends a frame, whose look the next one's is held against: the card as it stands, and whether
+    /// it `changed` in it.
+    pub fn end_frame(&mut self, look: &Look, changed: bool, rect: [f32; 4]) -> CardRead {
         let alone = self.alone(look);
         let read = CardRead {
             name: match alone {
@@ -122,7 +120,7 @@ impl Card {
             },
             occupied: look.occupied,
             confirmed: alone.is_some_and(|read| self.agrees(read)),
-            changed: self.changed(look),
+            changed,
             traits: self
                 .traits(look)
                 .filter(|read| !look.traits_changed(&read.from))
