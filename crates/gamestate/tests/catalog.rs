@@ -32,7 +32,7 @@ fn a_champion_only_the_loaded_catalog_has_is_named() {
         more: Some(0),
     };
     let line = solve(&list, &[Member::default()]).unwrap();
-    let guess = line.guesses[0].as_ref().unwrap();
+    let guess = line.answers[0].guess.as_ref().unwrap();
     assert_eq!(guess.unit_id, "DA_Newcomer19");
     assert!(
         !use_catalog(Arc::new(Catalog::bundled())),

@@ -109,9 +109,9 @@ impl Units {
             SURE
         };
         let mut waits = false;
-        for ((held, guess), left) in there.iter_mut().zip(lineup.guesses).zip(lineup.left) {
-            let guess = guess.filter(|g| g.sure >= sure);
-            if !held.fit(guess.map(|g| g.unit_id), left, kept, t_ms) {
+        for (held, answer) in there.iter_mut().zip(lineup.answers) {
+            let guess = answer.guess.filter(|g| g.sure >= sure);
+            if !held.fit(guess.map(|g| g.unit_id), answer.left, kept, t_ms) {
                 continue;
             }
             waits |= held.fit_is_new();

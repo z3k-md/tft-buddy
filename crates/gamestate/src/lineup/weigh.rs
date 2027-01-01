@@ -2,7 +2,7 @@
 
 use super::facts::{Champion, Facts};
 use super::search::{EMBLEM, Set};
-use super::{Guess, Member};
+use super::{Answer, Guess, Member};
 
 /// The odds of a unit that's a second copy or no champion, against none: a natural logarithm.
 const SPARE: f64 = -4.0;
@@ -51,6 +51,96 @@ impl Look {
     }
 }
 
+/// The ways to give a set's champions to the units without a name: each champion a unit, and a unit
+/// left over is a second copy of one, or none. Units are bits of a mask, and the champions take
+/// theirs in order, so a mask of so many units is where the first so many champions stand.
+struct Ways<'a> {
+    looks: &'a [Look],
+    /// Those whose stars count first: once they have their units, the stars must be the list's.
+    order: Vec<Champion>,
+    starred: usize,
+    stars_left: Option<i16>,
+    /// The odds of each unit when it's left over.
+    spare: Vec<f64>,
+}
+
+impl Ways<'_> {
+    /// The masks of `n` units.
+    fn masks(&self, n: usize) -> impl Iterator<Item = usize> + use<> {
+        (0..1 << self.looks.len()).filter(move |mask: &usize| mask.count_ones() as usize == n)
+    }
+
+    fn free(&self, mask: usize) -> impl Iterator<Item = usize> + use<> {
+        (0..self.looks.len()).filter(move |u| mask >> u & 1 == 0)
+    }
+
+    /// The odds of the stars the list counts when the first `n` champions stand there: those it has
+    /// besides may be an emblem's. They say nothing until just those whose stars count do.
+    fn stars_fit(&self, n: usize, mask: usize) -> f64 {
+        if n != self.starred {
+            return 1.0;
+        }
+        let on = (0..self.looks.len()).filter(|u| mask >> u & 1 == 1);
+        let stars = on.map(|u| self.looks[u].star).sum::<Option<u8>>();
+        let Some((left, stars)) = self.stars_left.zip(stars) else {
+            return 1.0;
+        };
+        match left - i16::from(stars) {
+            0 => 1.0,
+            1..=3 => EMBLEM.exp(),
+            _ => 0.0,
+        }
+    }
+
+    /// For each mask, the weight of the first champions standing there.
+    fn first(&self) -> Vec<f64> {
+        let mut first = vec![0.0; 1 << self.looks.len()];
+        first[0] = 1.0;
+        for n in 0..=self.order.len() {
+            for mask in self.masks(n) {
+                first[mask] *= self.stars_fit(n, mask);
+                let Some(&next) = self.order.get(n) else {
+                    continue;
+                };
+                for u in self.free(mask) {
+                    first[mask | 1 << u] += first[mask] * self.looks[u].likely[next];
+                }
+            }
+        }
+        first
+    }
+
+    /// The weight of them all. Hands `found` that of the ways in which a unit is a champion, for
+    /// each of both.
+    fn weigh(&self, mut found: impl FnMut(usize, Champion, f64)) -> f64 {
+        let first = self.first();
+        // For each mask, the weight of the other champions and the units left over, when the first
+        // stand there.
+        let mut rest = vec![0.0; first.len()];
+        let mut total = 0.0;
+        for mask in self.masks(self.order.len()) {
+            rest[mask] = self.free(mask).map(|u| self.spare[u]).product();
+            total += rest[mask] * first[mask];
+        }
+        if total == 0.0 {
+            return total;
+        }
+        for (n, &next) in self.order.iter().enumerate().rev() {
+            for mask in self.masks(n + 1) {
+                rest[mask] *= self.stars_fit(n + 1, mask);
+            }
+            for mask in self.masks(n) {
+                for u in self.free(mask) {
+                    let weight = self.looks[u].likely[next] * rest[mask | 1 << u];
+                    rest[mask] += weight;
+                    found(u, next, weight * first[mask]);
+                }
+            }
+        }
+        total
+    }
+}
+
 /// The weight of each champion for each unit without a name, over the sets found.
 pub struct Tally {
     facts: &'static Facts,
@@ -82,94 +172,37 @@ impl Tally {
         }
     }
 
-    /// Adds every way to give the set's champions to the units: each champion a unit, and a unit
-    /// left over is a second copy of one, or none. False once that has been too much work.
+    /// Adds every way to give the set's champions to the units. False once that has been too much
+    /// work.
     pub fn add(&mut self, set: &Set) -> bool {
-        let looks = &self.looks;
-        // Those whose stars count first: once they have their units, the stars must be the list's.
         let counts_stars = |c: &Champion| self.facts.counts_stars(*c);
         let (mut order, others): (Vec<_>, Vec<_>) = set.new.iter().copied().partition(counts_stars);
         let starred = order.len();
         order.extend(others);
-        let spare: Vec<f64> = looks
-            .iter()
-            .map(|look| {
-                let copy = set.new.iter().chain(&self.named).map(|&c| look.likely[c]);
-                SPARE.exp() * copy.fold(look.summon, f64::max)
-            })
-            .collect();
-
-        // Units are bits of a mask. The champions take theirs in order, so a mask of so many units
-        // is where the first so many champions stand.
-        let masks = 1usize << looks.len();
-        let with = |champions: usize| {
-            (0..masks).filter(move |mask| mask.count_ones() as usize == champions)
+        self.work += (self.looks.len() << self.looks.len()) * (order.len() + 1);
+        let spare = self.looks.iter().map(|look| {
+            let copy = set.new.iter().chain(&self.named).map(|&c| look.likely[c]);
+            SPARE.exp() * copy.fold(look.summon, f64::max)
+        });
+        let ways = Ways {
+            looks: &self.looks,
+            order,
+            starred,
+            stars_left: self.stars_left,
+            spare: spare.collect(),
         };
-        let free = |mask: usize| (0..looks.len()).filter(move |u| mask >> u & 1 == 0);
-        self.work += masks * looks.len() * (order.len() + 1);
-
-        // The weight of the first champions standing there.
-        let mut first = vec![0.0; masks];
-        first[0] = 1.0;
-        for n in 0..=order.len() {
-            for mask in with(n) {
-                if n == starred {
-                    first[mask] *= self.stars_fit(mask);
-                }
-                let Some(&next) = order.get(n) else { continue };
-                for u in free(mask) {
-                    first[mask | 1 << u] += first[mask] * looks[u].likely[next];
-                }
-            }
-        }
-        // And of the rest, given that they do.
-        let mut rest = vec![0.0; masks];
-        let mut total = 0.0;
-        for mask in with(order.len()) {
-            rest[mask] = free(mask).map(|u| spare[u]).product();
-            total += rest[mask] * first[mask];
-        }
-        if total > 0.0 {
-            let price = set.price.exp();
-            self.total += price * total;
-            for (n, &next) in order.iter().enumerate().rev() {
-                if n + 1 == starred {
-                    for mask in with(starred) {
-                        rest[mask] *= self.stars_fit(mask);
-                    }
-                }
-                for mask in with(n) {
-                    for u in free(mask) {
-                        let weight = looks[u].likely[next] * rest[mask | 1 << u];
-                        rest[mask] += weight;
-                        self.weights[u][next] += price * weight * first[mask];
-                    }
-                }
-            }
-        }
+        let price = set.price.exp();
+        self.total += price * ways.weigh(|u, c, weight| self.weights[u][c] += price * weight);
         self.work <= MOST_WORK
     }
 
-    /// The odds that the units of a mask have the stars the list counts: those it has besides may be
-    /// an emblem's.
-    fn stars_fit(&self, mask: usize) -> f64 {
-        let on = (0..self.looks.len()).filter(|u| mask >> u & 1 == 1);
-        let stars = on.map(|u| self.looks[u].star).sum::<Option<u8>>();
-        let Some((left, stars)) = self.stars_left.zip(stars) else {
-            return 1.0;
-        };
-        match left - i16::from(stars) {
-            0 => 1.0,
-            1..=3 => EMBLEM.exp(),
-            _ => 0.0,
-        }
-    }
-
-    /// Each unit's likeliest champion, and those the list alone leaves it.
-    pub fn answers(&self) -> Vec<(Option<Guess>, Vec<&'static str>)> {
+    /// What it comes to for each unit.
+    pub fn answers(&self) -> impl Iterator<Item = Answer> {
         let each = self.weights.iter().zip(&self.looks);
-        each.map(|(weights, look)| (self.likeliest(weights), self.left(weights, look)))
-            .collect()
+        each.map(|(weights, look)| Answer {
+            guess: self.likeliest(weights),
+            left: self.left(weights, look),
+        })
     }
 
     fn likeliest(&self, weights: &[f64]) -> Option<Guess> {

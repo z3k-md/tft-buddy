@@ -39,10 +39,10 @@ pub struct Member<'a> {
     pub star: Option<u8>,
     /// Its champion's unit id, once it has a name.
     pub name: Option<&'a str>,
-    /// How near its looks are to each champion sight was taught, by unit id, as a cosine. A champion
+    /// How near its looks are to each champion sight knows, by unit id, as a cosine. A champion
     /// that isn't there is one its looks say nothing about.
     pub near: &'a [(&'a str, f32)],
-    /// Who earlier lists left it could be ([`Lineup::left`]), if any did.
+    /// Who earlier lists left it could be ([`Answer::left`]), if any did.
     pub left: Option<&'a [&'static str]>,
 }
 
@@ -54,14 +54,20 @@ pub struct Guess {
     pub sure: f64,
 }
 
+/// What a trait list says of a unit: nothing of one that had a name.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Answer {
+    /// `None` when nobody fits.
+    pub guess: Option<Guess>,
+    /// The champions the list doesn't rule out, whatever they look like.
+    pub left: Vec<&'static str>,
+}
+
 /// What a trait list and the units under it come to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lineup {
-    /// For each unit, who it is; `None` for one that had a name, and one nothing fits.
-    pub guesses: Vec<Option<Guess>>,
-    /// For each unit without a name, the champions the list doesn't rule out, whatever they look
-    /// like.
-    pub left: Vec<Vec<&'static str>>,
+    /// One for each unit.
+    pub answers: Vec<Answer>,
     /// The fewest emblems the list can be explained with. With a few, there are more ways to be
     /// wrong.
     pub emblems: u8,
@@ -94,17 +100,13 @@ pub fn solve(list: &TraitsRead, units: &[Member]) -> Option<Lineup> {
     let stars_left = stars.map(|(shown, named)| i16::from(shown) - i16::from(named));
     let mut tally = Tally::new(facts, &unknown, named, stars_left);
     let emblems = weigh_all(&mut search, &mut tally)?;
-    let mut answers = tally.answers().into_iter();
-    let (guesses, left) = units
-        .iter()
-        .map(|unit| {
-            let answer = unit.name.is_none().then(|| answers.next());
-            answer.flatten().unwrap_or_default()
-        })
-        .unzip();
+    let mut answers = tally.answers();
+    let answers = units.iter().map(|unit| match unit.name {
+        Some(_) => Answer::default(),
+        None => answers.next().expect("one for each without a name"),
+    });
     Some(Lineup {
-        guesses,
-        left,
+        answers: answers.collect(),
         emblems,
     })
 }
@@ -163,7 +165,7 @@ mod tests {
     }
 
     fn guess(line: &Lineup, unit: usize) -> (&str, bool) {
-        let guess = line.guesses[unit].as_ref().expect("someone fits");
+        let guess = line.answers[unit].guess.as_ref().expect("someone fits");
         (guess.unit_id, guess.sure > 0.95)
     }
 
@@ -184,7 +186,7 @@ mod tests {
         ];
         let line = solve(&list(&rows, 0), &[named("DA_Braum19"), stranger(&[])]).unwrap();
         assert_eq!(guess(&line, 1), ("DA_Amumu19", true));
-        assert_eq!(line.guesses[0], None, "it has a name");
+        assert_eq!(line.answers[0], Answer::default(), "it has a name");
     }
 
     #[test]
