@@ -112,20 +112,14 @@ const VARIABLE = /@([A-Za-z0-9_.]+)(?:\*(\d+(?:\.\d+)?))?@/g;
 const LIVE_ONLY = /attributeId=|value=/i;
 
 /**
- * A template without what only a running game can fill: `<TFTAttribute>` values (a progress
- * count like "(3/7)", a "Current:" line), string-table keys like
- * `{Set19.Unit.MissFortune.Tooltip.Dim1}` that the export leaves unresolved, and text shown only
- * for a live value. A run of per-star values
+ * A template without what the export leaves open: string-table keys like
+ * `{Set19.Unit.MissFortune.Tooltip.Dim1}` and progress counts ("(3/7)"). A run of per-star values
  * (`<TFTAttribute/>/<TFTAttribute/>/<TFTCurveTable format="p"/>`) keeps the attributes the export
  * resolved, in the last value's format.
  */
-function withoutLiveValues(template: string, attributes: Record<string, number[]> = {}): string {
+function tidied(template: string, attributes: Record<string, number[]> = {}): string {
   return template
     .replace(/\{[A-Za-z0-9_.]+\}/g, '')
-    .replace(
-      /(<TFTConditionalStyle[^>]*>).*?<\/(TFTConditionalStyle)?>/gi,
-      (block, open: string) => (LIVE_ONLY.test(open) ? '' : block)
-    )
     .replace(/\s*\(<TFTAttribute[^>]*\/>\/[^)]*\)/g, '')
     .replace(
       /((?:<TFTAttribute[^>]*\/>\/)+)(<TFTCurveTable[^>]*\/>)/g,
@@ -137,11 +131,7 @@ function withoutLiveValues(template: string, attributes: Record<string, number[]
         });
         return values.every((v) => v !== null) ? `${values.join('/')}/${last}` : last;
       }
-    )
-    .split(LINE_BREAK)
-    .filter((line) => !/<TFTAttribute/i.test(line))
-    .map((line) => line.trimStart())
-    .join('\n');
+    );
 }
 
 /**
@@ -187,24 +177,33 @@ interface Values {
 }
 
 /**
- * Fills in one template. Tags the planner can't fill (live counters, inline trait images) are left
- * out; an unknown tag keeps its text.
+ * Fills in one template. What the planner can't fill goes: inline trait images, text shown only for
+ * a live value, and the whole line of a live counter ("Current: 3"). An unknown tag keeps its text.
  */
 export function render(template: string, values: Values = {}): Span[] {
   const out: Span[] = [];
   /** What each open tag does to the text in it. */
   const open: (SpanStyle | 'hidden' | null)[] = [];
   const around = () => open.findLast((s): s is SpanStyle => s !== null && s !== 'hidden') ?? null;
+  const hidden = () => open.includes('hidden');
+  /** Where the line being read starts, and whether it has a live counter. */
+  let start = 0;
+  let live = false;
 
+  function endLine() {
+    if (live) out.length = start;
+    live = false;
+  }
   function put(span: Span) {
-    if (open.includes('hidden')) return;
+    if (hidden()) return;
     const last = out.at(-1);
     if (span.kind === 'text' && last?.kind === 'text' && last.style === span.style)
       last.text += span.text;
     else out.push(span);
   }
   function putText(text: string, style = around()) {
-    if (text) put({ kind: 'text', text, style });
+    const shown = out.length === start ? text.trimStart() : text;
+    if (shown) put({ kind: 'text', text: shown, style });
   }
   function putStats(icon: string | undefined) {
     for (const stat of statsOf(icon)) put({ kind: 'stat', stat });
@@ -221,7 +220,11 @@ export function render(template: string, values: Values = {}): Span[] {
   /** What's between two tags. */
   function putPlain(text: string) {
     text.split(LINE_BREAK).forEach((line, i) => {
-      if (i) put({ kind: 'br' });
+      if (i && !hidden()) {
+        endLine();
+        put({ kind: 'br' });
+        start = out.length;
+      }
       putText(line.replace(VARIABLE, (_, name: string, times = '1') => variable(name, times)));
     });
   }
@@ -230,7 +233,7 @@ export function render(template: string, values: Values = {}): Span[] {
     return value === undefined ? '?' : formatValue(value * Number(times), 'plain');
   }
 
-  const text = withoutLiveValues(template, values.attributes);
+  const text = tidied(template, values.attributes);
   let at = 0;
   for (const m of text.matchAll(/<(\/?)([A-Za-z]*)([^>]*?)(\/?)>/g)) {
     putPlain(text.slice(at, m.index));
@@ -241,11 +244,13 @@ export function render(template: string, values: Values = {}): Span[] {
     else if (tag === 'br') put({ kind: 'br' });
     else if (tag === 'tftcurvetable') putCurve(attrs(rest));
     else if (tag === 'img') putStats(attrs(rest).id);
-    else if (tag === 'tftattribute' || selfCloses) continue;
+    else if (tag === 'tftattribute') live ||= !hidden();
+    else if (selfCloses) continue;
     else if (tag === 'tftconditionalstyle' && LIVE_ONLY.test(rest)) open.push('hidden');
     else open.push(STYLE_TAGS[tag] ?? null);
   }
   putPlain(text.slice(at));
+  endLine();
 
   // No break to lead or trail, and never two in a row.
   const tidy = out.filter((s, i) => s.kind !== 'br' || (i > 0 && out[i - 1].kind !== 'br'));

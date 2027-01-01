@@ -49,3 +49,9 @@ test("live counters and Community Dragon's @variables@", () => {
     'Gain @Health@ (@Pct*100@%)<TFTConditionalStyle value="0" activeStyle="hide"> now</>.\r\n<Rules>Current:</> <TFTAttribute style="rules" attributeID="x"/>';
   expect(plain(render(t, { variables: { Health: 100, Pct: 0.25 } }))).toBe('Gain 100 (25%).');
 });
+
+test('text for a live value goes whole, whatever tags are in it', () => {
+  const t =
+    'Drops Gold!<TFTConditionalStyle attributeId="x" value="0"> (<rules>Total:</> <TFTAttribute attributeID="x"/>)</> Each round.';
+  expect(plain(render(t))).toBe('Drops Gold! Each round.');
+});
