@@ -4,7 +4,7 @@
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
-  import { bundledArt, useIcons } from '../../art';
+  import { useIcons } from '../../art';
   import type { TraitTally } from '../tally';
   import { styleVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
@@ -21,8 +21,8 @@
   const summon = computed(() => props.index.summon(props.id));
   const name = computed(() => summon.value?.name ?? props.id);
   const src = computed(() => {
-    const own = bundledArt(props.id);
-    return own ?? (summon.value ? icons.trait(summon.value.trait_id, summon.value.icon) : null);
+    const trait = summon.value && icons.trait(summon.value.trait_id, summon.value.icon);
+    return icons.unit(props.id, trait ?? null);
   });
   const frame = computed(() => {
     const tally = props.tallies.find((t) => t.trait.id === summon.value?.trait_id);

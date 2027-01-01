@@ -2,9 +2,10 @@
 // pack in use, by id (`art_manifest`, src-tauri/src/data/art.rs). Icons come from files the app keeps
 // on disk, or from Data Dragon while they download; a few ship with the app (BUNDLED).
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { shallowRef } from 'vue';
+import type { ArtIcon, ArtManifest } from '../contract';
 import { invoke, listen } from '../ipc';
-import type { ArtIcon, ArtManifest, ArtUnit } from '../contract';
-import { shallowRef, type ShallowRef } from 'vue';
+import { latest } from '../ui/latest';
 import baron from './bundled/DA_BaronNashor19.png';
 import infernalIdol from './bundled/TFT19_Demonvision_InfernalIdol.webp';
 
@@ -19,49 +20,15 @@ const BUNDLED: Record<string, string> = {
   TFT19_Demonvision_InfernalIdol: infernalIdol,
 };
 
-/** The art the app ships for a unit or summon id (BUNDLED), if any. */
-export function bundledArt(id: string): string | null {
-  return BUNDLED[id] ?? null;
-}
+/** An image source by id, for each kind of thing. */
+type Art = Record<keyof ArtManifest, Map<string, string | null>>;
 
-/** An icon from the manifest as an image source: cached files through the asset protocol. */
-function iconSrc(icon: string | null | undefined): string | null {
-  if (!icon) return null;
-  return /^https?:\/\//.test(icon) ? icon : convertFileSrc(icon);
-}
+/** Null until it first loads, or when it can't: every screen then shows names. */
+const art = shallowRef<Art | null>(null);
 
-export class ArtIndex {
-  private units: Map<string, ArtUnit>;
-  private traits: Map<string, ArtIcon>;
-  private emblems: Map<string, ArtIcon>;
-  private items: Map<string, ArtIcon>;
-
-  constructor(manifest: ArtManifest) {
-    this.units = new Map(manifest.units.map((u) => [u.id, u]));
-    this.traits = new Map(manifest.traits.map((t) => [t.id, t]));
-    this.emblems = new Map(manifest.emblems.map((i) => [i.id, i]));
-    this.items = new Map(manifest.items.map((i) => [i.id, i]));
-  }
-
-  unit(id: string): ArtUnit | undefined {
-    return this.units.get(id);
-  }
-
-  trait(id: string): ArtIcon | undefined {
-    return this.traits.get(id);
-  }
-
-  emblem(id: string): ArtIcon | undefined {
-    return this.emblems.get(id);
-  }
-
-  item(id: string): ArtIcon | undefined {
-    return this.items.get(id);
-  }
-}
-
-const art = shallowRef<ArtIndex | null>(null);
-let started = false;
+/** Cached files come through the asset protocol. */
+const source = (icon: string) => (/^https?:\/\//.test(icon) ? icon : convertFileSrc(icon));
+const byId = (icons: ArtIcon[]) => new Map(icons.map((i) => [i.id, i.icon && source(i.icon)]));
 
 // In a plain browser (`bun run vite`) there is no Tauri backend: dev builds use the bundled set
 // pack's Data Dragon URLs. Production builds drop it.
@@ -73,28 +40,25 @@ async function mockManifest(): Promise<ArtManifest> {
   return { units, traits, emblems: [], items: [] };
 }
 
-async function load() {
-  try {
-    const manifest = await (mock ? mockManifest() : invoke('art_manifest'));
-    art.value = new ArtIndex(manifest);
-  } catch {
-    // Without art every screen shows names, as before.
+const manifest = latest<ArtManifest>(
+  () => (mock ? mockManifest() : invoke('art_manifest')),
+  ({ units, traits, emblems, items }) => {
+    art.value = {
+      units: byId(units),
+      traits: byId(traits),
+      emblems: byId(emblems),
+      items: byId(items),
+    };
   }
-}
+);
 
-/**
- * The art in use, loaded on first use and again whenever the app puts a set pack to use or
- * finishes downloading its icons. `null` until it first loads.
- */
-function useArt(): Readonly<ShallowRef<ArtIndex | null>> {
-  if (!started) {
-    started = true;
-    void load();
-    if (!mock) {
-      listen('art', () => void load()).catch(() => undefined);
-    }
-  }
-  return art;
+let started = false;
+/** Loads the art, and again whenever the app puts a set pack to use or has downloaded its icons. */
+function start() {
+  if (started) return;
+  started = true;
+  void manifest.load();
+  if (!mock) listen('art', manifest.load).catch(() => undefined);
 }
 
 /**
@@ -102,15 +66,16 @@ function useArt(): Readonly<ShallowRef<ArtIndex | null>> {
  * the file, else the catalog's Data Dragon URL.
  */
 export function useIcons() {
-  const current = useArt();
-  const src = (entry: { icon: string | null } | undefined, fallback: string | null) =>
-    iconSrc(entry?.icon) ?? fallback;
+  start();
+  const of = (kind: keyof ArtManifest) => (id: string, fallback: string | null) =>
+    art.value?.[kind].get(id) ?? fallback;
+  const unit = of('units');
   return {
-    unit: (id: string, fallback: string | null) =>
-      bundledArt(id) ?? src(current.value?.unit(id), fallback),
-    trait: (id: string, fallback: string | null) => src(current.value?.trait(id), fallback),
-    emblem: (id: string, fallback: string | null) => src(current.value?.emblem(id), fallback),
-    item: (id: string, fallback: string | null) => src(current.value?.item(id), fallback),
+    /** A summon's too. */
+    unit: (id: string, fallback: string | null) => BUNDLED[id] ?? unit(id, fallback),
+    trait: of('traits'),
+    emblem: of('emblems'),
+    item: of('items'),
   };
 }
 
