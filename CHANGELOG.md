@@ -9,7 +9,9 @@ release page both show the top section.
 - Items lists artifacts, radiants, and emblems too, and says who each does most for
 - Ranked comps open in a tab of their own with one click, and any board shows how it places
 - Point at an item for the game's tooltip, and who holds it most
-- A comp opened between matches is kept for the next one
+- A comp opened between matches, or with TFT closed, is kept for the next one
+- Reconnect after a crash, and your board and checked-off champions are still there
+- When a new set arrives, the last set's boards are cleared
 - The shop's highlights work on Windows 10 and on Windows 11 before 24H2
 - A damaged plans or settings file is set aside, never written over
 

@@ -62,12 +62,25 @@ struct Told {
     /// When the shop was last shown, Unix ms.
     shop_ms: u64,
     /// The planner's files, for as long as it lives.
-    _dir: TempDir,
+    dir: TempDir,
 }
 
 impl Told {
     fn new(name: &str) -> Told {
-        let dir = TempDir::new(name);
+        Told::start(TempDir::new(name))
+    }
+
+    /// The app is closed, and started again.
+    fn restarted(self) -> Told {
+        self.planner.flush();
+        let Told { shop_ms, dir, .. } = self;
+        Told {
+            shop_ms,
+            ..Told::start(dir)
+        }
+    }
+
+    fn start(dir: TempDir) -> Told {
         let catalog = Arc::new(Catalog::bundled());
         let off = ServerSettings {
             server_url: "off".into(),
@@ -94,7 +107,7 @@ impl Told {
             planner,
             news,
             shop_ms: 0,
-            _dir: dir,
+            dir,
         }
     }
 
@@ -176,14 +189,14 @@ impl Told {
 const RESET: [&str; 4] = ["collab", "done 0", "board 0", "\"New board\""];
 
 #[test]
-fn a_new_game_clears_the_last_ones_ticks_board_and_plan_once() {
-    let told = Told::playing("planner-game");
+fn a_reconnect_changes_nothing() {
+    let told = Told::playing("planner-reconnect");
     told.planner.note_game(Some(1));
-    assert!(told.heard().is_empty(), "the same one");
+    told.planner.note_game(None);
     told.planner.note_game(Some(2));
-    assert_eq!(told.heard(), RESET);
-    told.planner.note_game(Some(2));
+    told.planner.match_update(MatchUpdate::Loading, true);
     assert!(told.heard().is_empty());
+    assert_eq!(told.planner.done(), [JINX]);
 }
 
 #[test]
@@ -215,13 +228,17 @@ fn a_comp_built_in_the_queue_outlives_the_wait_that_ends_the_match() {
     assert_eq!(told.planner.state().plans.len(), 1);
 }
 
-/// Every plan not saved goes, so a comp built with TFT closed does.
+/// The last match's goes, though the app wasn't there to see it end.
 #[test]
-fn a_new_game_keeps_no_comp_built_before_it() {
-    let told = Told::playing("planner-queue-game");
+fn a_comp_built_in_the_queue_outlives_an_app_restart() {
+    let told = Told::playing("planner-queue-restart");
     told.built_in_the_queue();
-    told.planner.note_game(Some(2));
-    assert_eq!(told.heard(), RESET);
+    let told = told.restarted();
+    told.planner.note_game(Some(1));
+    told.planner.match_update(MatchUpdate::Loading, true);
+    let plans = told.planner.state().plans;
+    let names: Vec<_> = plans.iter().map(|plan| plan.name.as_str()).collect();
+    assert_eq!(names, ["Next"]);
 }
 
 #[test]

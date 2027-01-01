@@ -2,8 +2,8 @@
 //! its Collab group.
 //!
 //! When the match is over (`buddy_planner::this_match` says when), the ticks and the Collab group
-//! are forgotten, and so are the unsaved plans the player hasn't changed since. A new game process
-//! forgets all of these. The units the player held are forgotten when the next match begins. A read
+//! are forgotten, and so are the unsaved plans the player hasn't changed since. The units the player
+//! held are forgotten when the next match begins. A read
 //! of a capture that has ended never gets here (`crate::live::handoff`), so no old game's shop
 //! counts in a new one.
 //!
@@ -27,8 +27,8 @@ use super::news::News;
 use crate::locks::lock;
 use crate::windows::panel;
 
-/// Where the planner keeps the last game process seen and whether a match is under way in it
-/// ([`LastGame`]), for the app's next start.
+/// Where the planner keeps the last game process seen and the match under way in it ([`LastGame`]),
+/// for the app's next start.
 pub(super) struct MatchFile {
     path: PathBuf,
     /// What it holds, as far as is known.
@@ -40,6 +40,9 @@ pub(super) struct MatchFile {
 impl MatchFile {
     pub(super) const NAME: &str = "match-in-play";
     const RETRY: Duration = Duration::from_secs(30);
+    /// How far the shop's time there may fall behind, ms, if the app is killed: a plan last changed
+    /// then outlives the match it was for.
+    const BEHIND_MS: u64 = 30_000;
 
     pub(super) fn open(path: PathBuf) -> Self {
         let text = std::fs::read_to_string(&path).ok();
@@ -50,11 +53,27 @@ impl MatchFile {
         }
     }
 
-    /// Writes the last game seen, unless the file has it or just couldn't be written.
+    /// Writes the last game seen, unless the file is close enough or just couldn't be written.
     fn keep(&mut self, game: LastGame, now: Instant) {
-        if self.on_disk == Some(game) || self.retry_at.is_some_and(|at| now < at) {
+        if self.is_close(game) || self.retry_at.is_some_and(|at| now < at) {
             return;
         }
+        self.write(game, now);
+    }
+
+    /// It has `game`, but for a shop's time within [`MatchFile::BEHIND_MS`].
+    fn is_close(&self, game: LastGame) -> bool {
+        self.on_disk.is_some_and(|there| {
+            there.pid == game.pid
+                && match (there.shop_ms, game.shop_ms) {
+                    (Some(there), Some(now)) => now.abs_diff(there) < Self::BEHIND_MS,
+                    (there, now) => there == now,
+                }
+        })
+    }
+
+    /// Writes the last game seen.
+    pub(super) fn write(&mut self, game: LastGame, now: Instant) {
         let written = write_atomic(&self.path, game.to_string().as_bytes());
         self.on_disk = written.is_ok().then_some(game);
         self.retry_at = written.is_err().then(|| now + Self::RETRY);
@@ -147,20 +166,23 @@ impl Planner {
     /// What may wait on the disk after the match was noted, called with no lock held: its file is
     /// brought in step, and its plans go if it was over.
     pub(super) fn settle(&self, change: Option<Change>) {
-        {
-            let mut file = lock(&self.match_file);
-            let last = lock(&self.this_match).known.last_game();
-            if let Some(game) = last {
-                file.keep(game, Instant::now());
-            }
-        }
+        self.keep_game(MatchFile::keep);
         if let Some(played_until) = change.and_then(|change| change.played_until)
             && let Some(state) = self.change_if(|store| store.end_match(played_until, now_ms()))
         {
             log::debug!(
-                "planner: a match is over or a new game opened; \"{}\" is active",
+                "planner: a match is over; \"{}\" is active",
                 state.active.name
             );
+        }
+    }
+
+    /// Brings the match's file in step: with `write` the last game seen.
+    pub(super) fn keep_game(&self, write: impl FnOnce(&mut MatchFile, LastGame, Instant)) {
+        let mut file = lock(&self.match_file);
+        let last = lock(&self.this_match).known.last_game();
+        if let Some(game) = last {
+            write(&mut file, game, Instant::now());
         }
     }
 
@@ -309,7 +331,7 @@ mod tests {
         let mut file = MatchFile::open(folder.join(MatchFile::NAME));
         let game = LastGame {
             pid: 7,
-            in_play: true,
+            shop_ms: Some(1_000),
         };
         let kept = || MatchFile::open(folder.join(MatchFile::NAME)).on_disk;
         let start = Instant::now();
@@ -320,5 +342,23 @@ mod tests {
         assert_eq!(kept(), None, "too soon");
         file.keep(game, start + MatchFile::RETRY);
         assert_eq!(kept(), Some(game));
+    }
+
+    /// The shop is read many times a second.
+    #[test]
+    fn the_shops_time_is_written_now_and_then() {
+        let dir = TempDir::new("match-file-shop");
+        let mut file = MatchFile::open(dir.join(MatchFile::NAME));
+        let now = Instant::now();
+        let mut kept = |pid, shop_ms| {
+            file.keep(LastGame { pid, shop_ms }, now);
+            MatchFile::open(dir.join(MatchFile::NAME)).on_disk.unwrap()
+        };
+        assert_eq!(kept(7, Some(1_000)).shop_ms, Some(1_000));
+        assert_eq!(kept(7, Some(30_999)).shop_ms, Some(1_000));
+        assert_eq!(kept(7, Some(31_000)).shop_ms, Some(31_000));
+        // A reconnect, and the match's end.
+        assert_eq!(kept(8, Some(31_000)).pid, 8);
+        assert_eq!(kept(8, None).shop_ms, None);
     }
 }

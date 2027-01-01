@@ -58,6 +58,11 @@ impl ShopAway {
         away.unwrap_or(0)
     }
 
+    /// The game was gone for a moment: that time doesn't count.
+    pub fn pause(&mut self) {
+        self.last_read_ms = None;
+    }
+
     /// The match is over: the next shop is another's first, however long it takes to come.
     pub fn next_match(&mut self) {
         self.away_ms = None;

@@ -182,8 +182,10 @@ impl Planner {
         state
     }
 
-    /// Writes what isn't on disk yet (a write that failed, or one still running), at exit.
+    /// Writes what isn't on disk yet (a write that failed or is still running, the shop's latest
+    /// time), at exit.
     pub fn flush(&self) {
+        self.keep_game(MatchFile::write);
         let unsaved = lock(&self.store).unsaved();
         if self.write(unsaved).is_some_and(|state| state.dirty) {
             log::warn!("planner: the last change couldn't be written to plans.json");

@@ -107,9 +107,9 @@ From six champions on, the planner says how the board that's up did in ranked ga
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
 - A right-click on a tab, or the `▾` on the one that's up once it has a champion or an emblem, saves or renames its board, duplicates it, or copies its team code.
 - `Ctrl+Shift+S` saves a copy.
-- Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others go when the match is over, and whenever TFT is started again.
-- Each match starts on one empty board, the other tabs closed but for a saved plan that was cleared. A comp built or opened in the queue is kept for it, from the last match's last shop on, and a blank board left up beside it closes as the match loads, unless the planner is open.
-- Plans are in `%APPDATA%\md.zee.tftbuddy\plans.json`, with a backup of the last good copy.
+- Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others go when the match is over. A crash and a reconnect within 75 seconds is the same match.
+- Each match starts on one empty board, the other tabs closed but for a saved plan that was cleared. A comp built or opened in the queue is kept for it, from the last match's last shop on, with TFT or TFT Buddy closed in between too, and a blank board left up beside it closes as the match loads, unless the planner is open.
+- Plans are in `%APPDATA%\md.zee.tftbuddy\plans.json`, with a backup of the last good copy. When a new set is out they're deleted.
 - [Team codes](team-codes.md) can be pasted in and copied out.
 
 ## Smeech

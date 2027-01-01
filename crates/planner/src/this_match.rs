@@ -2,16 +2,16 @@
 //! all of it is forgotten.
 //!
 //! That is as soon as the match is known to be over, not on a capture restart mid-match. TFT plays
-//! match after match in one game process, so a new process is only one sign of it. Another is a
-//! loading screen, and the last is the shop: away longer than it ever is within a match
+//! match after match in one game process, so a new process is only one sign of it, unless it's back so
+//! soon that the game crashed and the player reconnected. Another is a loading screen, but for the one
+//! a reconnect shows, and the last is the shop: away longer than it ever is within a match
 //! ([`NEW_MATCH_AFTER_MS`]), the match is over, and the shop's return is the next one's start.
 //! Whatever the player said while the shop was away (a Collab pick in the loading screen) belongs to
 //! the match that follows.
 //!
 //! The last match's plans go with the rest. It's known to be over only a while after it was played, and
 //! by then the player may have built a comp for the next one, so a plan touched since its shop was last
-//! shown stays ([`Change::played_until`]). None does when a new game process opens, so a comp left
-//! active after the last game's matches isn't taken for one built in this one's queue. The app may
+//! shown stays ([`Change::played_until`]), also when it was built with the game closed. The app may
 //! restart at any point, so it keeps [`Match::last_game`] on disk and starts from it
 //! ([`Match::resume`]).
 
@@ -31,7 +31,7 @@ use crate::shop_away::ShopAway;
 
 /// How long the shop must have been away, in captured time, for its return to start a new match:
 /// longer than a carousel or a look at another board, shorter than the lobby, the queue and the
-/// load between two matches.
+/// load between two matches. And how long the game may be gone for its return to be a reconnect.
 const NEW_MATCH_AFTER_MS: u64 = 75_000;
 /// How long after the app's start the game may take to be found: past it, a match under way when
 /// the app last ran is over.
@@ -45,9 +45,10 @@ pub struct Match {
     groups: Option<CollabGroups>,
     /// The game process the match is in, or the last one seen.
     game: Option<u32>,
-    /// With the game's window gone, when its match is over unless it's back, Unix ms; `None` while
-    /// it's there.
-    back_by: Option<u64>,
+    /// Since when the game's window is gone, Unix ms; `None` while it's there.
+    gone_ms: Option<u64>,
+    /// Until then the app, just started, may not have found the game's window yet, Unix ms.
+    find_by: u64,
     phase: Phase,
     shop: ShopAway,
     /// The player's word given since the shop was last shown: on a new match it belongs to the
@@ -70,6 +71,8 @@ enum Phase {
     Playing {
         /// When its shop was last shown, Unix ms.
         shop_ms: u64,
+        /// The player reconnected, and its shop is still to come back: a loading screen is its own.
+        rejoining: bool,
     },
 }
 
@@ -84,20 +87,23 @@ pub struct Change {
     pub began: bool,
 }
 
-/// The last game process seen, kept on disk as text: its id, and [`OVER`] after it between matches.
+/// The last game process seen, kept on disk as text: its id, then the shop's time or [`OVER`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LastGame {
     pub pid: u32,
-    /// A match is under way in it.
-    pub in_play: bool,
+    /// When the shop of the match under way in it was last shown, Unix ms; `None` between matches.
+    pub shop_ms: Option<u64>,
 }
 
 /// What follows the id of a [`LastGame`] with no match under way.
-const OVER: &str = " over";
+const OVER: &str = "over";
 
 impl fmt::Display for LastGame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}{}", self.pid, if self.in_play { "" } else { OVER })
+        match self.shop_ms {
+            Some(shop_ms) => write!(f, "{} {shop_ms}", self.pid),
+            None => write!(f, "{} {OVER}", self.pid),
+        }
     }
 }
 
@@ -105,11 +111,11 @@ impl FromStr for LastGame {
     type Err = std::num::ParseIntError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let text = text.trim();
-        let over = text.strip_suffix(OVER);
+        // Up to 0.3.1 a match under way had no time: long ago, so that no plan is taken for its.
+        let (pid, shop) = text.trim().split_once(' ').unwrap_or((text.trim(), "0"));
         Ok(LastGame {
-            pid: over.unwrap_or(text).parse()?,
-            in_play: over.is_none(),
+            pid: pid.parse()?,
+            shop_ms: (shop != OVER).then(|| shop.parse()).transpose()?,
         })
     }
 }
@@ -136,23 +142,20 @@ impl Match {
     /// The game the app last saw when it last ran ([`Match::last_game`]), and the match under way in
     /// it, taken up again at `now_ms`.
     pub fn resume(catalog: Arc<Catalog>, last: Option<LastGame>, now_ms: u64) -> Match {
-        let in_play = last.is_some_and(|game| game.in_play);
+        let shop_ms = last.and_then(|game| game.shop_ms);
+        let shop_ms = shop_ms.map(|shop_ms| shop_ms.min(now_ms));
         Match {
             groups: CollabGroups::for_catalog(&catalog),
             catalog,
             game: last.map(|game| game.pid),
-            back_by: in_play.then_some(now_ms + STARTUP_MS),
-            phase: if in_play {
-                Phase::Playing { shop_ms: now_ms }
-            } else {
-                Phase::Between
-            },
+            gone_ms: shop_ms,
+            find_by: now_ms + STARTUP_MS,
+            phase: shop_ms.map_or(Phase::Between, |shop_ms| Phase::Playing {
+                shop_ms,
+                rejoining: false,
+            }),
             // Its shop was on screen, so a lobby from here on counts.
-            shop: if in_play {
-                ShopAway::just_shown()
-            } else {
-                ShopAway::default()
-            },
+            shop: shop_ms.map_or_else(ShopAway::default, |_| ShopAway::just_shown()),
             said_away: Vec::new(),
             collab: Collab::default(),
             done: BTreeSet::new(),
@@ -162,8 +165,11 @@ impl Match {
 
     /// The last game process seen; `None` before the first.
     pub fn last_game(&self) -> Option<LastGame> {
-        let in_play = self.in_play();
-        self.game.map(|pid| LastGame { pid, in_play })
+        let shop_ms = match self.phase {
+            Phase::Playing { shop_ms, .. } => Some(shop_ms),
+            Phase::Between | Phase::Loading => None,
+        };
+        self.game.map(|pid| LastGame { pid, shop_ms })
     }
 
     /// A match is under way: from its first shop until that has been gone a while.
@@ -174,32 +180,42 @@ impl Match {
     /// There is no game window at `now_ms`. Gone for [`NEW_MATCH_AFTER_MS`], its match is over; a
     /// shorter time may be a crash and a reconnect.
     pub fn no_game(&mut self, now_ms: u64) -> Option<Change> {
-        let back_by = *self.back_by.get_or_insert(now_ms + NEW_MATCH_AFTER_MS);
+        let gone_ms = *self.gone_ms.get_or_insert(now_ms);
+        let back_by = self.find_by.max(gone_ms + NEW_MATCH_AFTER_MS);
         (now_ms >= back_by).then(|| self.end(now_ms)).flatten()
     }
 
-    /// The game process in front at `now_ms`. A new one is a new match, and every plan
-    /// from before it is the last game's, even one made after its last match. (The first game ever seen
-    /// keeps those.)
+    /// The game process in front at `now_ms`. A new one is a new match, unless the last was there
+    /// within [`NEW_MATCH_AFTER_MS`]: it crashed, and the player is back in the match they were in.
     pub fn game(&mut self, pid: u32, now_ms: u64) -> Option<Change> {
-        self.back_by = None;
+        let gone_ms = self.gone_ms.take();
         let last = self.game.replace(pid);
         if last.is_none_or(|last| last == pid) {
             return None;
         }
+        let soon = gone_ms.is_none_or(|gone_ms| now_ms < gone_ms + NEW_MATCH_AFTER_MS);
+        match &mut self.phase {
+            Phase::Playing { rejoining, .. } if soon => {
+                *rejoining = true;
+                self.shop.pause();
+                return None;
+            }
+            Phase::Loading if soon => return None,
+            _ => {}
+        }
         self.said_away.clear();
         self.shop.next_match();
-        let began = self.begin(Phase::Between, now_ms);
-        Some(Change {
-            played_until: Some(now_ms),
-            ..began
-        })
+        Some(self.begin(Phase::Between, now_ms))
     }
 
     /// A loading screen is up at `t_ms`: a new match, whose shop is still to come. The same one seen
-    /// again is no change.
+    /// again is no change, nor is a reconnect's.
     pub fn loading(&mut self, t_ms: u64) -> Option<Change> {
-        if self.phase == Phase::Loading {
+        if let Phase::Loading
+        | Phase::Playing {
+            rejoining: true, ..
+        } = self.phase
+        {
             return None;
         }
         self.shop.next_match();
@@ -218,6 +234,7 @@ impl Match {
         }
         let playing = Phase::Playing {
             shop_ms: frame.t_ms,
+            rejoining: false,
         };
         let began = over.then(|| self.begin(playing, frame.t_ms));
         self.phase = playing;
@@ -282,7 +299,7 @@ impl Match {
 
     /// The match under way, if there was one, is over at `t_ms`.
     fn end(&mut self, t_ms: u64) -> Option<Change> {
-        let Phase::Playing { shop_ms } = self.phase else {
+        let Phase::Playing { shop_ms, .. } = self.phase else {
             return None;
         };
         self.phase = Phase::Between;
@@ -299,7 +316,7 @@ impl Match {
         self.forget(t_ms);
         Change {
             played_until: match last {
-                Phase::Playing { shop_ms } => Some(shop_ms),
+                Phase::Playing { shop_ms, .. } => Some(shop_ms),
                 Phase::Between | Phase::Loading => None,
             },
             began: true,
@@ -354,9 +371,10 @@ mod tests {
         g
     }
 
-    /// The app started at `now_ms`, with game process 1 the last one seen.
-    fn resumed(in_play: bool, now_ms: u64) -> Match {
-        Match::resume(CATALOG.clone(), Some(LastGame { pid: 1, in_play }), now_ms)
+    /// The app started at `now_ms`, with game process 1 the last one seen, and the shop of the match
+    /// under way in it at `shop_ms`.
+    fn resumed(shop_ms: Option<u64>, now_ms: u64) -> Match {
+        Match::resume(CATALOG.clone(), Some(LastGame { pid: 1, shop_ms }), now_ms)
     }
 
     /// The match played until `played_until` is over, and the next one is still to begin.
@@ -425,17 +443,65 @@ mod tests {
         assert_eq!(g.game(1, 0), None);
         assert_eq!(picked(&g), Some(PICK));
         // The next game, with no shop read between the two: forgotten at once.
-        assert_eq!(g.game(2, 2_000), Some(ended_and_began(2_000)));
+        assert_eq!(g.game(2, 2_000), Some(BEGAN));
         assert_eq!(picked(&g), None);
         // Set early in a game: kept while it lasts.
         pick(&mut g, PICK);
         assert_eq!(g.game(2, 3_000), None);
         assert_eq!(picked(&g), Some(PICK));
         // Seen first by a read of its shop.
-        let change = g.shop_read(3, &shop(4_000));
-        assert_eq!(change, Some(ended_and_began(4_000)));
+        assert_eq!(g.shop_read(3, &shop(4_000)), Some(BEGAN));
         assert_eq!(picked(&g), None);
         assert!(g.in_play());
+    }
+
+    /// The match goes on through the new process and the loading screen it shows.
+    #[test]
+    fn a_reconnect_after_a_crash_is_the_same_match() {
+        let mut g = playing();
+        pick(&mut g, PICK);
+        // In a carousel, the shop away.
+        assert_eq!(reads(&mut g, 500, 30_000, hidden), []);
+        assert_eq!(g.no_game(30_000), None);
+        assert_eq!(g.no_game(104_000), None);
+        assert_eq!(g.game(2, 104_500), None);
+        assert_eq!(g.loading(105_000), None);
+        assert_eq!(reads(&mut g, 105_000, 140_000, hidden), []);
+        assert_eq!(g.loading(140_000), None);
+        assert_eq!(read(&mut g, shop(140_500)), None);
+        assert_eq!(picked(&g), Some(PICK));
+        // The next loading screen is the next match's.
+        assert_eq!(g.loading(200_000), Some(ended_and_began(140_500)));
+    }
+
+    /// Out of the last match and straight into another in a new process: it's found by the shop.
+    #[test]
+    fn a_game_opened_again_at_once_for_a_new_match_is_found_out() {
+        let mut g = playing();
+        assert_eq!(g.no_game(1_000), None);
+        assert_eq!(g.game(2, 20_000), None);
+        assert_eq!(reads(&mut g, 20_000, 100_000, hidden), [ended(0)]);
+        assert_eq!(g.loading(100_000), Some(BEGAN));
+    }
+
+    #[test]
+    fn a_crash_in_the_loading_screen_keeps_what_was_picked_there() {
+        let mut g = first();
+        g.game(1, 0);
+        assert_eq!(g.loading(1_000), Some(BEGAN));
+        pick(&mut g, PICK);
+        assert_eq!(g.no_game(2_000), None);
+        assert_eq!(g.game(2, 30_000), None);
+        assert_eq!(g.loading(31_000), None);
+        assert_eq!(read(&mut g, shop(60_000)), None);
+        assert_eq!(picked(&g), Some(PICK));
+    }
+
+    #[test]
+    fn a_game_back_too_late_for_a_reconnect_is_a_new_match() {
+        let mut g = playing();
+        assert_eq!(g.no_game(1_000), None);
+        assert_eq!(g.game(2, 76_000), Some(ended_and_began(0)));
     }
 
     #[test]
@@ -627,61 +693,59 @@ mod tests {
         assert_eq!(g.game(1, 0), None);
         assert_eq!(g.no_game(80_000), None);
         assert_eq!(g.no_game(150_000), None);
-        // Closed: over, and the next game's opening ends what was made active in between.
+        // Closed: over, and what's built from then on is the next game's.
         assert_eq!(g.no_game(155_000), Some(ended(0)));
         assert_eq!(g.no_game(400_000), None);
-        assert_eq!(g.game(2, 400_000), Some(ended_and_began(400_000)));
-        // Built in its queue: kept.
+        assert_eq!(g.game(2, 400_000), Some(BEGAN));
         assert_eq!(reads(&mut g, 400_500, 499_000, hidden), []);
         assert_eq!(read(&mut g, shop(500_000)), None);
-        // The next game right after the last: over at once.
-        assert_eq!(g.game(3, 500_500), Some(ended_and_began(500_500)));
     }
 
     /// However long it took.
     #[test]
     fn a_match_outlives_an_app_restart() {
-        let mut g = resumed(true, 1_000_000);
+        let mut g = resumed(Some(0), 1_000_000);
         assert_eq!(g.no_game(1_000_100), None);
-        assert_eq!(g.game(1, 0), None);
+        assert_eq!(g.game(1, 1_000_200), None);
         assert_eq!(read(&mut g, shop(1_002_000)), None);
         assert!(g.in_play());
     }
 
     #[test]
     fn a_match_that_ended_while_the_app_was_away_is_over_in_the_lobby() {
-        let mut g = resumed(true, 0);
-        assert_eq!(reads(&mut g, 0, 80_000, hidden), [ended(0)]);
+        let mut g = resumed(Some(7_000), 1_000_000);
+        let lobby = reads(&mut g, 1_000_000, 1_080_000, hidden);
+        assert_eq!(lobby, [ended(7_000)]);
     }
 
     #[test]
     fn a_match_is_over_when_the_app_comes_back_to_another_game() {
-        let mut g = resumed(true, 0);
-        assert_eq!(g.game(2, 100), Some(ended_and_began(100)));
+        let mut g = resumed(Some(7_000), 1_000_000);
+        assert_eq!(g.game(2, 1_000_100), Some(ended_and_began(7_000)));
     }
 
     #[test]
     fn a_match_is_over_when_the_app_comes_back_to_no_game() {
-        let mut g = resumed(true, 1_000_000);
+        let mut g = resumed(Some(7_000), 1_000_000);
         assert_eq!(g.no_game(1_000_100), None);
-        assert_eq!(g.no_game(1_006_000), Some(ended(1_000_000)));
+        assert_eq!(g.no_game(1_006_000), Some(ended(7_000)));
     }
 
     #[test]
     fn what_was_built_in_the_queue_outlives_an_app_restart() {
-        let mut g = resumed(false, 1_000_000);
-        assert_eq!(g.game(1, 0), None);
+        let mut g = resumed(None, 1_000_000);
+        assert_eq!(g.game(1, 1_000_100), None);
         assert_eq!(read(&mut g, shop(1_100_000)), None);
     }
 
     #[test]
-    fn a_comp_from_after_the_last_games_matches_isnt_the_next_games() {
-        let mut g = resumed(false, 1_000_000);
+    fn a_comp_built_with_the_game_closed_is_the_next_games() {
+        let mut g = resumed(None, 1_000_000);
         assert_eq!(g.no_game(2_000_000), None);
-        assert_eq!(g.game(2, 2_000_000), Some(ended_and_began(2_000_000)));
+        assert_eq!(g.game(2, 2_000_000), Some(BEGAN));
         let between = LastGame {
             pid: 2,
-            in_play: false,
+            shop_ms: None,
         };
         assert_eq!(g.last_game(), Some(between));
     }
@@ -696,15 +760,21 @@ mod tests {
 
     #[test]
     fn the_last_game_reads_back_as_written() {
-        for (text, in_play) in [("24772", true), ("24772 over", false)] {
-            let last = LastGame {
-                pid: 24772,
-                in_play,
-            };
-            assert_eq!(last.to_string(), text);
-            assert_eq!(text.parse(), Ok(last));
+        let last = |shop_ms| LastGame {
+            pid: 24772,
+            shop_ms,
+        };
+        for (text, shop_ms) in [
+            ("24772 1798000000000", Some(1_798_000_000_000)),
+            ("24772 over", None),
+        ] {
+            assert_eq!(last(shop_ms).to_string(), text);
+            assert_eq!(text.parse(), Ok(last(shop_ms)));
         }
-        assert!("".parse::<LastGame>().is_err());
+        assert_eq!("24772".parse(), Ok(last(Some(0))), "as 0.3.1 wrote it");
+        for bad in ["", "24772 soon"] {
+            assert!(bad.parse::<LastGame>().is_err(), "{bad:?}");
+        }
     }
 
     #[test]
