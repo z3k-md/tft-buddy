@@ -120,7 +120,7 @@ impl Popup {
         let change = {
             let mut placed = lock(&self.placed);
             // Read under the lock a drag keeps the spot under ([`spot::dragged`]).
-            placed.follow(place(&shared.settings()), Instant::now())
+            placed.follow(place(&shared.settings.get()), Instant::now())
         };
         let change = change.filter(|c| self.control || *c != Change::Raise)?;
         let _ = app.run_on_main_thread(move || self.apply(change));
@@ -247,14 +247,15 @@ mod tests {
     #[cfg(not(target_os = "macos"))]
     #[test]
     fn a_move_to_anywhere_but_where_it_was_put_is_kept_as_the_players() {
+        use crate::settings::SettingsStore;
         use crate::windows::spot::centre_of;
 
-        let shared = Shared::new(Settings::default(), "unsaved.json".into());
+        let shared = Shared::new(SettingsStore::open("unsaved.json".into()));
         let popup = Popup::control("test", "").dragged(|settings, client, at| {
             settings.button_pos = Some(centre_of(client, at));
         });
         let put = |target| lock(&popup.placed).follow(target, Instant::now());
-        let kept = || shared.settings().button_pos;
+        let kept = || shared.settings.get().button_pos;
 
         put(Some(A));
         popup.moved(&shared, (30, 20));

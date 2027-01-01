@@ -69,7 +69,7 @@ pub fn dragged(shared: &Shared, raw: isize, at: &mut Rect, to: (i32, i32), keep:
 
 /// Changes the settings as the player drags, to be saved by [`save_settled`].
 pub fn remember(shared: &Shared, change: impl FnOnce(&mut Settings)) {
-    shared.update_settings_unsaved(change);
+    shared.settings.update_unsaved(change);
     *lock(&UNSAVED) = Some(Instant::now());
 }
 
@@ -77,7 +77,7 @@ pub fn remember(shared: &Shared, change: impl FnOnce(&mut Settings)) {
 pub fn save_settled(shared: &Shared) {
     let settled = lock(&UNSAVED).take_if(|at| at.elapsed() >= SETTLED);
     if settled.is_some()
-        && let Err(e) = shared.save_settings()
+        && let Err(e) = shared.settings.save()
     {
         log::warn!("couldn't save a dragged spot: {e}");
     }

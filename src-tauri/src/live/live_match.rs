@@ -55,7 +55,7 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
 /// Hands the planner everything `source` says of the match.
 fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
     source.follow(&mut |sight| {
-        let settings = shared.settings();
+        let settings = shared.settings.get();
         // The strip is one of the highlights: the switch that turns those off hides it too.
         let show_strip = settings.shop_marks && settings.plan_strip;
         planner.sight(sight, show_strip);

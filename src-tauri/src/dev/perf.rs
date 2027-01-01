@@ -66,7 +66,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path, main_thread: u32) {
         // A window's end cuts it short.
         std::thread::park_timeout(TICK);
         let ended = ENDED.swap(false, Ordering::Relaxed);
-        let settings = shared.settings();
+        let settings = shared.settings.get();
         let game = shared.window().filter(|_| settings.log_performance);
         let pid = game.as_ref().map(|g| g.pid);
         if let Some(last) = log.take_if(|log| Some(log.pid) != pid) {

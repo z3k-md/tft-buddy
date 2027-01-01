@@ -215,7 +215,7 @@ impl Supervisor {
                 None => find_game_window(),
             }
         };
-        let settings = self.shared.settings();
+        let settings = self.shared.settings.get();
 
         // The run ends before the window is published: whatever learns of a new game from it
         // finds the last game's reads already stopped.

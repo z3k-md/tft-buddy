@@ -117,7 +117,7 @@ fn tick(app: &AppHandle, shared: &Shared, [plan, board]: &mut [Hotkey; 2]) {
         planner.note_game(shared.window().map(|g| g.pid));
     }
 
-    let settings = shared.settings();
+    let settings = shared.settings.get();
     plan.update(app, &settings.hotkey, shown.chords);
     board.update(app, &settings.board_hotkey, shown.chords);
 }

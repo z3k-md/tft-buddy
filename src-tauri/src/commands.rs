@@ -9,7 +9,7 @@ use crate::data::stats::Stats;
 use crate::events;
 use crate::live::service::Service;
 use crate::planner::Planner;
-use crate::settings::Settings;
+use crate::settings::{Settings, SettingsStore};
 use crate::startup;
 use crate::status::{Shared, Status};
 
@@ -22,7 +22,7 @@ pub fn get_status(shared: State<'_, Arc<Shared>>) -> Status {
 
 #[tauri::command]
 pub fn get_settings(shared: State<'_, Arc<Shared>>) -> Settings {
-    shared.settings()
+    shared.settings.get()
 }
 
 #[tauri::command]
@@ -35,8 +35,8 @@ pub fn set_settings(
     if let Some(problem) = settings.problem() {
         return Err(problem);
     }
-    startup::settings_changing(&app, &shared.settings(), &settings)?;
-    let (old, settings) = save_settings(&shared, |s| *s = settings.saved_over(s))?;
+    startup::settings_changing(&app, &shared.settings.get(), &settings)?;
+    let (old, settings) = save_settings(&shared.settings, |s| *s = settings.saved_over(s))?;
     log::info!("settings changed: {settings:?}");
     send_status(&app, &shared);
     service.settings_changed();
@@ -58,7 +58,7 @@ pub fn set_shop_marks(
     shared: State<'_, Arc<Shared>>,
     on: bool,
 ) -> CommandResult<bool> {
-    save_settings(&shared, |s| s.shop_marks = on)?;
+    save_settings(&shared.settings, |s| s.shop_marks = on)?;
     log::info!("shop marks {}", if on { "on" } else { "off" });
     if let Some(planner) = app.try_state::<Arc<Planner>>() {
         if on {
@@ -72,13 +72,13 @@ pub fn set_shop_marks(
     Ok(on)
 }
 
-/// [`Shared::update_settings`], for a command: a failed save is said in words.
+/// [`SettingsStore::update`], for a command: a failed save is said in words.
 pub(crate) fn save_settings(
-    shared: &Shared,
+    settings: &SettingsStore,
     change: impl FnOnce(&mut Settings),
 ) -> CommandResult<(Settings, Settings)> {
-    shared
-        .update_settings(change)
+    settings
+        .update(change)
         .map_err(|e| format!("couldn't save settings: {e}"))
 }
 

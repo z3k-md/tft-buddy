@@ -193,7 +193,7 @@ pub fn hand_over() -> Option<Surface> {
 /// Forgets where the panel was dragged and, while it's open, puts it back over the board.
 pub fn reset_spot(app: &AppHandle) {
     let Some(shared) = shared(app) else { return };
-    if let Err(e) = shared.update_settings(|s| s.panel_pos = None) {
+    if let Err(e) = shared.settings.update(|s| s.panel_pos = None) {
         log::warn!("couldn't save the panel's spot: {e}");
     }
     if !is_open() {
@@ -225,7 +225,7 @@ fn moved(app: &AppHandle, to: (i32, i32)) {
 /// Where the panel opens now.
 fn place(app: &AppHandle, shared: &Shared) -> Option<(Surface, Rect)> {
     if let Some(client) = game_rect(shared) {
-        let at = over_game(client, shared.settings().panel_pos);
+        let at = over_game(client, shared.settings.get().panel_pos);
         return Some((Surface::Game, at));
     }
     let monitor = app.primary_monitor().ok().flatten()?;

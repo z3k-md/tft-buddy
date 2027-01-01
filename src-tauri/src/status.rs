@@ -1,10 +1,8 @@
-//! State the capture threads share with the commands, and the `status` the app reports. The
-//! panel's Settings page shows it, and its header shows `notice`.
+//! How the capture goes, as its threads tell it, and the `status` the app reports of it. The panel's
+//! Settings page shows it, and its header shows `notice`.
 
 use std::collections::VecDeque;
-use std::io;
-use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, RwLock};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use buddy_capture::{ClientRect, GameWindow};
@@ -12,9 +10,9 @@ use buddy_link::now_ms;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::locks::{lock, read, write};
+use crate::locks::lock;
 use crate::playing::Playing;
-use crate::settings::Settings;
+use crate::settings::SettingsStore;
 use crate::windows::hotkey::Opens;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -87,63 +85,22 @@ struct Live {
     recent: VecDeque<Instant>,
 }
 
+/// What the app's threads and the commands share.
 pub struct Shared {
-    settings: RwLock<Settings>,
-    /// Where the settings are saved.
-    settings_path: PathBuf,
-    /// Held by whoever changes or saves the settings, so changes take turns: none loses
-    /// another's field, and two saves never write the file at once.
-    settings_turn: Mutex<()>,
+    pub settings: SettingsStore,
     live: Mutex<Live>,
 }
 
 impl Shared {
-    /// Shares `settings`, which save to `settings_path`.
-    pub fn new(settings: Settings, settings_path: PathBuf) -> Self {
+    pub fn new(settings: SettingsStore) -> Self {
         Self {
-            settings: RwLock::new(settings),
-            settings_path,
-            settings_turn: Mutex::new(()),
-            live: Mutex::new(Live::default()),
+            settings,
+            live: Mutex::default(),
         }
     }
 
     fn live(&self) -> MutexGuard<'_, Live> {
         lock(&self.live)
-    }
-
-    pub fn settings(&self) -> Settings {
-        read(&self.settings).clone()
-    }
-
-    /// Makes `change` to the settings in use, saves them, and returns them before and after. A
-    /// failed save changes nothing.
-    pub fn update_settings(
-        &self,
-        change: impl FnOnce(&mut Settings),
-    ) -> io::Result<(Settings, Settings)> {
-        let _turn = lock(&self.settings_turn);
-        let old = self.settings();
-        let mut new = old.clone();
-        change(&mut new);
-        new.save(&self.settings_path)?;
-        *write(&self.settings) = new.clone();
-        Ok((old, new))
-    }
-
-    /// Makes `change` to the settings in use without saving them ([`Shared::save_settings`] does,
-    /// later).
-    pub fn update_settings_unsaved(&self, change: impl FnOnce(&mut Settings)) {
-        let _turn = lock(&self.settings_turn);
-        let mut new = self.settings();
-        change(&mut new);
-        *write(&self.settings) = new;
-    }
-
-    /// Saves the settings in use, in turn with [`Shared::update_settings`].
-    pub fn save_settings(&self) -> io::Result<()> {
-        let _turn = lock(&self.settings_turn);
-        self.settings().save(&self.settings_path)
     }
 
     pub fn set_window(&self, window: Option<GameWindow>) {
@@ -175,7 +132,7 @@ impl Shared {
     }
 
     pub fn frame_read(&self, read_ms: f32) {
-        let target = self.settings().shop_fps;
+        let target = self.settings.get().shop_fps;
         let mut live = self.live();
         live.read_ms = Some(read_ms);
         let now = Instant::now();
@@ -244,7 +201,7 @@ impl Shared {
     }
 
     pub fn status(&self) -> Status {
-        let settings = self.settings();
+        let settings = self.settings.get();
         let live = self.live();
         Status {
             game: live.window.as_ref().map(GameStatus::from),
@@ -317,7 +274,7 @@ mod tests {
 
     #[test]
     fn notices_and_errors_show_in_the_status() {
-        let shared = Shared::new(Settings::default(), PathBuf::from("settings.json"));
+        let shared = Shared::new(SettingsStore::open("unsaved.json".into()));
         shared.frame_read(9.5);
         shared.frame_read(11.0);
         shared.error("boom");
@@ -329,61 +286,5 @@ mod tests {
         assert_eq!(status.last_error.unwrap().message, "boom");
         assert_eq!(status.hotkey_problem, None);
         assert_eq!(status.board_hotkey_problem.as_deref(), Some("taken"));
-    }
-
-    #[test]
-    fn a_settings_page_save_keeps_the_dragged_spots_and_marks_switch() {
-        use crate::settings::Spot;
-
-        let dir = std::env::temp_dir().join(format!("buddy-settings-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("settings.json");
-        let shared = Shared::new(Settings::default(), path.clone());
-        // The drag and the marks switch, after the page took its copy.
-        let page = shared.settings();
-        let spot = Spot { x: 0.5, y: 0.25 };
-        shared.update_settings_unsaved(|s| {
-            s.button_pos = Some(spot);
-            s.panel_pos = Some(spot);
-            s.stats_pos = Some(spot);
-            s.stats_collapsed = true;
-            s.strip_pos = Some(spot);
-            s.strip_scale = 1.5;
-        });
-        shared.update_settings(|s| s.shop_marks = false).unwrap();
-
-        let edited = Settings {
-            hotkey: "Alt+P".into(),
-            ..page
-        };
-        let (old, new) = shared
-            .update_settings(|s| *s = edited.saved_over(s))
-            .unwrap();
-        assert_eq!(
-            (old.button_pos, old.hotkey.as_str()),
-            (Some(spot), "Ctrl+H")
-        );
-        assert_eq!(
-            (
-                new.button_pos,
-                new.panel_pos,
-                new.shop_marks,
-                new.hotkey.as_str()
-            ),
-            (Some(spot), Some(spot), false, "Alt+P")
-        );
-        assert_eq!((new.stats_pos, new.stats_collapsed), (Some(spot), true));
-        assert_eq!((new.strip_pos, new.strip_scale), (Some(spot), 1.5));
-        assert_eq!(shared.settings(), new);
-        assert_eq!(Settings::load(&path), new);
-
-        // A save that fails changes nothing.
-        std::fs::write(dir.join("file"), b"").unwrap();
-        let unwritable = dir.join("file").join("settings.json");
-        let stuck = Shared::new(new.clone(), unwritable);
-        let failed = stuck.update_settings(|s| s.shop_marks = true);
-        assert!(failed.is_err());
-        assert_eq!(stuck.settings(), new);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

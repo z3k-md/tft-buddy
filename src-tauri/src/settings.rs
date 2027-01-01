@@ -1,14 +1,14 @@
 //! User settings, stored as JSON in the app's config directory. Fields an older file holds that
 //! these don't are ignored, and a field it lacks takes its default.
 
-use std::fs;
-use std::io;
-use std::path::Path;
+mod store;
 
 use buddy_link::{DEFAULT_SERVER_URL, Sample};
 use serde::{Deserialize, Serialize};
 use tauri_plugin_global_shortcut::Shortcut;
 use ts_rs::TS;
+
+pub use store::SettingsStore;
 
 pub const SETTINGS_FILE: &str = "settings.json";
 
@@ -237,31 +237,6 @@ impl Settings {
         self
     }
 
-    /// Reads the settings file, falling back to defaults for a missing or unreadable one and for
-    /// any field it lacks.
-    pub fn load(path: &Path) -> Self {
-        let settings = match fs::read(path) {
-            Ok(bytes) => serde_json::from_slice::<Settings>(&bytes).unwrap_or_else(|e| {
-                log::warn!("settings {}: {e}; using defaults", path.display());
-                Settings::default()
-            }),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Settings {
-                welcomed: false,
-                ..Settings::default()
-            },
-            Err(e) => {
-                log::warn!("settings {}: {e}; using defaults", path.display());
-                Settings::default()
-            }
-        };
-        settings.sanitized()
-    }
-
-    /// Writes whole or not at all, so a crash mid-write never leaves half a file.
-    pub fn save(&self, path: &Path) -> io::Result<()> {
-        buddy_link::write_atomic(path, &serde_json::to_vec_pretty(self)?)
-    }
-
     /// The interval between shop reads.
     pub fn frame_interval(&self) -> std::time::Duration {
         std::time::Duration::from_secs_f64(1.0 / self.shop_fps.clamp(Self::MIN_FPS, Self::MAX_FPS))
@@ -398,20 +373,14 @@ mod tests {
         assert_eq!(server(&format!("{DEFAULT_SERVER_URL}/")).server_url, "");
     }
 
+    /// A page holding a copy from before the welcome was read can't bring it back.
     #[test]
-    fn only_a_new_install_is_welcomed() {
-        let dir = std::env::temp_dir().join(format!("tft-buddy-settings-{}", std::process::id()));
-        let path = dir.join(SETTINGS_FILE);
-        let new = Settings::load(&path);
-        assert!(!new.welcomed);
-        // Once read, a page holding an older copy can't bring it back.
-        let read = Settings::default();
-        assert!(new.clone().saved_over(&read).welcomed);
-        // A file from before the welcome is an old install.
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(&path, WRITTEN_BEFORE).unwrap();
-        assert!(Settings::load(&path).welcomed);
-        std::fs::remove_dir_all(&dir).unwrap();
+    fn the_welcome_stays_read() {
+        let unread = Settings {
+            welcomed: false,
+            ..Settings::default()
+        };
+        assert!(unread.saved_over(&Settings::default()).welcomed);
     }
 
     /// The chords Settings records (src/chord.ts), one for each key a browser names with Ctrl, Alt,
@@ -432,7 +401,7 @@ mod tests {
     /// A new install reads the shop at 60 fps, as the README says.
     #[test]
     fn a_new_install_reads_the_shop_60_times_a_second() {
-        let new = Settings::load(Path::new("no such settings file"));
+        let new = Settings::default();
         assert_eq!(new.shop_fps, 60.0);
         assert_eq!(new.frame_interval().as_micros(), 16_666);
         let slower = Settings {

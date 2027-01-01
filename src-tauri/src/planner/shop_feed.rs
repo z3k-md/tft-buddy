@@ -80,7 +80,7 @@ impl ShopSink for ShopFeed {
         if frame.visible {
             collab_badge::dock_seen(frame.t_ms);
         }
-        let settings = self.shared.settings();
+        let settings = self.shared.settings.get();
         // Marks while the game is in front or the planner panel is open over it; none while
         // alt-tabbed. The window as it is now; the game the frame came from, as it was then.
         let game_seen = self.shared.window().is_some_and(|g| {

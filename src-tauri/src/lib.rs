@@ -43,7 +43,7 @@ use crate::live::gamestate::ScreenReader;
 use crate::live::live_match;
 use crate::live::service::Service;
 use crate::planner::{Planner, ShopFeed, commands as planner_commands};
-use crate::settings::{SETTINGS_FILE, Settings};
+use crate::settings::{SETTINGS_FILE, SettingsStore};
 use crate::status::Shared;
 use crate::windows::{collab_badge, follow, hotkey, panel, stats_window, strip};
 
@@ -106,16 +106,15 @@ pub fn run() {
 
 fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let config_dir = app.path().app_config_dir()?;
-    let settings_path = config_dir.join(SETTINGS_FILE);
-    let settings = Settings::load(&settings_path);
-    log::info!("settings from {}: {settings:?}", settings_path.display());
+    let settings = SettingsStore::open(config_dir.join(SETTINGS_FILE));
+    log::info!("settings in {}: {:?}", config_dir.display(), settings.get());
 
-    let shared = Arc::new(Shared::new(settings, settings_path));
+    let shared = Arc::new(Shared::new(settings));
     app.manage(shared.clone());
     // Early, so trouble further on doesn't keep a fix from arriving.
     let cache_dir = app.path().app_cache_dir()?;
     updates::start(app.clone(), shared.clone(), &cache_dir);
-    startup::first_run(app, &shared);
+    startup::first_run(app, &shared.settings);
 
     // The set pack and its icons: the bundled catalog or the cache at once, then the server's
     // newer pack when it can be reached.
@@ -125,7 +124,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }));
     let setpacks = SetPacks::load(&cache_dir, SetPack::bundled(), art);
     app.manage(setpacks.clone());
-    setpacks.refresh_from(&shared.settings().server);
+    setpacks.refresh_from(&shared.settings.get().server);
 
     // The planner: its catalog is the pack in use at start (a newer one applies next start).
     let catalog = Arc::new(Catalog::from_setpack(&setpacks.pack()));
@@ -150,7 +149,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         },
         &cache_dir,
         catalog.clone(),
-        &shared.settings().server,
+        &shared.settings.get().server,
     );
     app.manage(stats.clone());
 
@@ -186,7 +185,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
     start_status_ticker(app.clone(), shared.clone())?;
     // A new install shows itself: with TFT closed there's only the tray icon to find.
-    if !shared.settings().welcomed {
+    if !shared.settings.get().welcomed {
         panel::open(app);
     }
     Ok(())

@@ -254,8 +254,8 @@ mod tests {
     #[test]
     fn a_window_starts_a_run_when_it_comes_into_sight() {
         let dir = std::env::temp_dir().join("tft-buddy-reader-test");
-        let settings = crate::settings::Settings::default();
-        let shared = Arc::new(Shared::new(settings, dir.join("settings.json")));
+        let settings = crate::settings::SettingsStore::open(dir.join("settings.json"));
+        let shared = Arc::new(Shared::new(settings));
         let pack = include_str!("../../../crates/planner/tests/fixtures/setpack.set19.json");
         let catalog = Catalog::from_setpack(&serde_json::from_str(pack).expect("the pack"));
         let match_on = Arc::new(AtomicBool::new(false));

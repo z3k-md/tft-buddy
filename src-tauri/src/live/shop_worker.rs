@@ -263,10 +263,8 @@ mod tests {
     /// with its own run, time and size.
     #[test]
     fn the_worker_reads_only_the_current_runs_frames() {
-        let shared = Arc::new(Shared::new(
-            crate::settings::Settings::default(),
-            std::env::temp_dir().join("tft-buddy-service-test.json"),
-        ));
+        let settings = crate::settings::SettingsStore::open("unsaved.json".into());
+        let shared = Arc::new(Shared::new(settings));
         let (handoff, sink) = (Arc::new(Handoff::default()), Sink::default());
         let (tx, rx) = crossbeam_channel::bounded(1);
         let worker = {

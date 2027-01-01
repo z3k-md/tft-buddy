@@ -20,6 +20,7 @@ Var DeleteSaved
     ; Settings and boards.
     Delete "$APPDATA\${BUNDLEID}\settings.json"
     Delete "$APPDATA\${BUNDLEID}\settings.json.tmp"
+    Delete "$APPDATA\${BUNDLEID}\settings.json.damaged"
     Delete "$APPDATA\${BUNDLEID}\plans.json"
     Delete "$APPDATA\${BUNDLEID}\plans.json.bak"
     Delete "$APPDATA\${BUNDLEID}\plans.json.tmp"

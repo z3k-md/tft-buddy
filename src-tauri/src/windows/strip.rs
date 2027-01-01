@@ -127,7 +127,7 @@ pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool,
     };
     let shape = shape();
     if start {
-        let scale = shown_scale(client, shape, &shared.settings());
+        let scale = shown_scale(client, shape, &shared.settings.get());
         *lock(&GRIPPED) = POPUP.shown().map(|rect| (rect, scale));
         return;
     }

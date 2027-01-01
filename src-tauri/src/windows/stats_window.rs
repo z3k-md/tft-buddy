@@ -87,7 +87,7 @@ impl StatsWindow {
         let Some(game) = game else {
             return self.hide();
         };
-        let settings = self.app.state::<Arc<Shared>>().settings();
+        let settings = self.app.state::<Arc<Shared>>().settings.get();
         let shown = settings.show_stats_window && in_front(game);
         // Collapsed, it doesn't say what the app uses.
         if shown && !settings.stats_collapsed && self.asked.elapsed() >= USAGE_EVERY {
@@ -195,7 +195,7 @@ fn on_header((x, y, w, _): Rect, header: u32, at: (i32, i32)) -> bool {
 /// state resizes the window and tells its page.
 #[tauri::command(rename_all = "snake_case")]
 pub fn stats_collapse(shared: State<'_, Arc<Shared>>, on: bool) -> CommandResult<()> {
-    save_settings(&shared, |s| s.stats_collapsed = on).map(|_| ())
+    save_settings(&shared.settings, |s| s.stats_collapsed = on).map(|_| ())
 }
 
 #[cfg(test)]
