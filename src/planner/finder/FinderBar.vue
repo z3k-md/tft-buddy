@@ -189,13 +189,13 @@
     letter-spacing: -1px;
   }
   .stars i {
-    color: #5b5648;
+    color: var(--unlit);
     font-style: normal;
   }
   .better {
     margin-left: -5px;
     padding: 3px 2px;
-    color: #5b5648;
+    color: var(--unlit);
     font-size: 14px;
     line-height: 1;
   }

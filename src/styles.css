@@ -9,6 +9,8 @@
   --text: #f0e6d2;
   --muted: #a09b8c;
   --faint: #6b6a63;
+  /* A star that isn't reached, and the edge of a box with nothing in it. */
+  --unlit: #5b5648;
   --accent: #c8aa6e;
   --accent-dim: rgba(200, 170, 110, 0.14);
   /* Dark ink for text and glyphs drawn on a gold fill. */

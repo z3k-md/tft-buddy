@@ -240,7 +240,7 @@
   .stars button {
     width: 19px;
     height: 30px;
-    color: #5b5648;
+    color: var(--unlit);
     font-size: 18px;
     line-height: 28px;
   }
@@ -263,7 +263,7 @@
     flex: none;
     height: 20px;
     padding: 0 7px;
-    border: 1px dashed #5a5344;
+    border: 1px dashed var(--unlit);
     border-radius: 10px;
     color: var(--muted);
     font-size: 11px;
@@ -295,7 +295,7 @@
     height: 30px;
   }
   .add {
-    border: 1px dashed #5a5344;
+    border: 1px dashed var(--unlit);
     border-radius: var(--radius);
     color: #7b7669;
     font-size: 17px;

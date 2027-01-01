@@ -112,7 +112,7 @@
     letter-spacing: -1px;
   }
   .star i {
-    color: #5b5648;
+    color: var(--unlit);
     font-style: normal;
   }
   .average {
