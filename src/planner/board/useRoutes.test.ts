@@ -108,16 +108,6 @@ test('while the board on screen is another than the routes are for, they say so'
   expect(routes.busy.value).toBe(false);
 });
 
-test('the team is never smaller than level 9 has, nor larger than a game gives', () => {
-  const { routes } = setup();
-  routes.resize(false);
-  expect(routes.slots.value).toBe(9);
-  routes.resize(true);
-  expect(routes.slots.value).toBe(10);
-  for (let i = 0; i < 9; i++) routes.resize(true);
-  expect(routes.slots.value).toBe(12);
-});
-
 test('a snapshot of a bigger team makes room for it, and the end of the match takes it back', async () => {
   const { routes, plan, held } = setup();
   const units = catalog.units.slice(0, 11).map(({ id }) => ({ unit_id: id, hex: null }));

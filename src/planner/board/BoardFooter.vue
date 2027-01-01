@@ -7,11 +7,11 @@
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import type { Under } from './boardView';
-  import EmblemCounter from './EmblemCounter.vue';
   import Face from '../parts/Face.vue';
   import { plural } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import { SMEECH, TRAITS_NEEDED } from './routes';
+  import Stepper from './Stepper.vue';
   import type { Breakdown } from '../../contract';
   import { tips } from '../tips/tips';
   import type { FinishList } from './useFinishes';
@@ -68,7 +68,7 @@
           @pointerleave="tips.leave()"
         />
         <span v-if="chips.length <= NAMED || !e.src" class="held-name">{{ e.trait.name }}</span>
-        <EmblemCounter
+        <Stepper
           class="held-count"
           :name="e.item.name"
           :count="e.count"

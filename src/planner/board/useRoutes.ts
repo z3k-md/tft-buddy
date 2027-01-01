@@ -5,11 +5,8 @@ import type { CatalogIndex } from '../catalog';
 import { plural } from '../../ui/numbers';
 import type { PlanView } from '../planView';
 import { workerFinder, type RouteFinder } from './routeFinder';
-import { SMEECH, TEAM_SLOTS, type Route, type RouteAsk } from './routes';
+import { MOST_SLOTS, SMEECH, TEAM_SLOTS, type Route, type RouteAsk } from './routes';
 import { activeTraits, tallyTraits, type Stars } from '../tally';
-
-/** More than augments and items give in any game. */
-const MOST_SLOTS = 12;
 
 export interface RouteOptions {
   /** Whether the player has them open. */
@@ -127,7 +124,7 @@ export function useRoutes(
       kept.value = next;
     },
     resize(more: boolean) {
-      slots.value = Math.min(MOST_SLOTS, Math.max(TEAM_SLOTS, slots.value + (more ? 1 : -1)));
+      slots.value += more ? 1 : -1;
     },
   };
 }

@@ -1,12 +1,16 @@
 <script setup lang="ts">
-  defineProps<{ name: string; count: number }>();
+  // A count between a − and a +, each off at its end.
+  withDefaults(defineProps<{ name: string; count: number; min?: number; max?: number }>(), {
+    min: 0,
+    max: Infinity,
+  });
   const emit = defineEmits<{ adjust: [add: boolean] }>();
 </script>
 
 <template>
   <span class="counter" role="group" :aria-label="name">
     <button
-      :disabled="!count"
+      :disabled="count <= min"
       :aria-label="'Remove one ' + name"
       :title="'Remove one ' + name"
       @click="emit('adjust', false)"
@@ -15,6 +19,7 @@
     </button>
     <span aria-live="polite">{{ count }}</span>
     <button
+      :disabled="count >= max"
       :aria-label="'Add one ' + name"
       :title="'Add one ' + name"
       @click="emit('adjust', true)"
@@ -56,6 +61,7 @@
 
   button:disabled {
     color: var(--faint);
-    cursor: default;
+    /* A press on it is the page's, which leaves the keyboard in the search. */
+    pointer-events: none;
   }
 </style>

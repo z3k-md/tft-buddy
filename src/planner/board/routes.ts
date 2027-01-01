@@ -11,6 +11,8 @@ export const SMEECH = 'DA_Smeech19';
 export const TRAITS_NEEDED = 9;
 /** The team at level 9, before anything that adds to it. */
 export const TEAM_SLOTS = 9;
+/** More than augments and items give in any game. */
+export const MOST_SLOTS = 12;
 
 /** Routes longer than this aren't looked for. */
 const MAX_BUYS = 4;

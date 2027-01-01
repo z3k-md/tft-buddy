@@ -3,10 +3,10 @@
   // who sits out for the round. A click on a champion who'd sit out keeps them on the board.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import EmblemCounter from './EmblemCounter.vue';
   import Face from '../parts/Face.vue';
   import PreviewList from './PreviewList.vue';
-  import { TRAITS_NEEDED, type Route } from './routes';
+  import { MOST_SLOTS, TEAM_SLOTS, TRAITS_NEEDED, type Route } from './routes';
+  import Stepper from './Stepper.vue';
   import TraitHex from '../parts/TraitHex.vue';
   import type { RouteList } from './useRoutes';
 
@@ -51,7 +51,14 @@
         Bench <Face v-for="id in bench" :id="id" :key="id" :index="index" />
       </span>
       <span class="group" title="Team size at level 9">
-        Team <EmblemCounter name="team slot" :count="slots" @adjust="resize" />
+        Team
+        <Stepper
+          name="team slot"
+          :count="slots"
+          :min="TEAM_SLOTS"
+          :max="MOST_SLOTS"
+          @adjust="resize"
+        />
       </span>
     </header>
     <PreviewList
