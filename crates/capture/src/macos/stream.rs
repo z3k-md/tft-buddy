@@ -16,7 +16,7 @@ use objc2_core_foundation::{CFArray, CFNumber, CFRetained, CFString};
 use objc2_core_graphics::{
     CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess, CGWindowID, kCGColorSpaceSRGB,
 };
-use objc2_core_media::{CMSampleBuffer, CMTime};
+use objc2_core_media::{CMClock, CMSampleBuffer, CMTime};
 use objc2_core_video::{
     CVPixelBuffer, CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow,
     CVPixelBufferGetHeight, CVPixelBufferGetWidth, CVPixelBufferLockBaseAddress,
@@ -82,6 +82,7 @@ impl Handler {
         let Some(due) = self.outlet.due(Instant::now()) else {
             return Ok(());
         };
+        let due = due.captured(age(sample));
         // SAFETY: a sample buffer handed to us, whole.
         let Some(window) = (unsafe { sample.image_buffer() }) else {
             return Ok(());
@@ -148,6 +149,18 @@ impl ClientArea<'_> {
             |rows| buffers.unpadded_bgra(&rows),
         )?
     }
+}
+
+/// How long ago a sample was captured. Frames wait in line while the one before is read, and one of
+/// a shop since bought from must not pass for the shop now.
+fn age(sample: &CMSampleBuffer) -> Duration {
+    // SAFETY: a sample buffer handed to us, whole, stamped by the system's own clock.
+    let seconds = unsafe {
+        let now = CMClock::host_time_clock().time();
+        now.seconds() - sample.presentation_time_stamp().seconds()
+    };
+    // Nothing when it has no stamp.
+    Duration::try_from_secs_f64(seconds).unwrap_or_default()
 }
 
 /// Whether a sample holds a new picture: ScreenCaptureKit also says when nothing changed.

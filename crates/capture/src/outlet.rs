@@ -37,6 +37,18 @@ pub(crate) struct Due {
     captured_at: SystemTime,
 }
 
+impl Due {
+    /// It was captured this long before it came: the system held it back while the last one was read.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn captured(mut self, ago: Duration) -> Self {
+        self.captured_at = self
+            .captured_at
+            .checked_sub(ago)
+            .unwrap_or(self.captured_at);
+        self
+    }
+}
+
 pub(crate) struct Outlet {
     name: &'static str,
     min_interval: Duration,
@@ -306,6 +318,17 @@ mod tests {
         assert!(give(&mut outlet, start, 200, 4));
         assert!(frames.try_recv().is_ok());
         assert!(!give(&mut outlet, start, 220, 4), "too soon");
+    }
+
+    /// Held back by the system, a frame is as old as when it was captured.
+    #[test]
+    fn a_frame_that_waited_to_be_read_isnt_taken_for_a_new_one() {
+        let (mut outlet, frames) = outlet(None);
+        let waited = Duration::from_secs(3);
+        let due = outlet.due(Instant::now()).unwrap().captured(waited);
+        let Ok(_) = outlet.give(due, &mut Column(4));
+        let age = frames.try_recv().unwrap().captured_at.elapsed().unwrap();
+        assert!(age >= waited, "{age:?}");
     }
 
     #[test]

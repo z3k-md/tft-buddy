@@ -42,8 +42,8 @@ windows = "0.62.2"
 debug = "line-tables-only"
 
 # The shop is read on every frame; keep dev builds fast enough to use live. Only `image` (the
-# OCR prep), its PNG decoder (the tests load hundreds of cuts) and the reader need it: the rest
-# at opt-level 0 halves a cold build.
+# OCR prep), its PNG decoder (the tests load hundreds of cuts), the capture (a Mac's frames are
+# copied pixel by pixel) and the reader need it: the rest at opt-level 0 halves a cold build.
 [profile.dev.package.image]
 opt-level = 3
 
@@ -51,6 +51,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.buddy-capture]
 opt-level = 3
 
 [profile.dev.package.buddy-vision]
