@@ -24,8 +24,8 @@ use self::lane::{Put, REREAD_AFTER, Slot};
 use self::live::Live;
 use crate::collector::Collector;
 use crate::cut::{Region, Seen};
-use crate::gate::Scene;
-use crate::ingress::Ingress;
+use crate::gate::{Scene, Verdict};
+use crate::ingress::{Due, Ingress};
 use crate::matches::{Epoch, MatchWatch, NewMatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
@@ -140,36 +140,21 @@ impl Hub {
         let frame = frame.into();
         let _span = buddy_perf::span("frame").size(frame.dimensions());
         let mut ingress = lock(&self.ingress);
-        let mut board_print = None;
-        if let Some((scene, board)) = ingress.between(frame, t_ms) {
-            let Some(board) = board else { return scene };
-            let print = print_of(&board);
-            if self.has_read(&board, &print) {
-                return scene;
+        let mut board_print = match ingress.due(frame, t_ms) {
+            Due::Whole => None,
+            Due::Nothing => return ingress.scene(),
+            Due::Board(board) => {
+                let print = print_of(&board);
+                if self.has_read(&board, &print) {
+                    return ingress.scene();
+                }
+                Some(print)
             }
-            board_print = Some(print);
-        }
+        };
         let round = lock(&self.shared.live).state.stage.value;
         let lanes = *lock(&self.lanes);
         let (verdict, seen) = ingress.admit(frame, t_ms, round, |r| lanes.read(r));
-        {
-            let live = &mut *lock(&self.shared.live);
-            if live.state.scene != verdict.scene {
-                live.news.raise();
-            }
-            (live.state.scene, live.state.scene_ms) = (verdict.scene, t_ms);
-            live.shop_open = verdict.opens(Region::Shop);
-            if !live.shop_open {
-                live.shop_read = None;
-            }
-            let read = |region| lanes.read(region) || region == Region::Shop;
-            for region in Region::ALL {
-                if !(read(region) && verdict.opens(region)) {
-                    self.shared.slot(region).close();
-                    live.close(region, t_ms);
-                }
-            }
-        }
+        self.shared.judged(verdict, lanes, t_ms);
         for seen in seen {
             let known = board_print.take_if(|_| seen.region() == Region::Board);
             self.hand_out(&seen, known.unwrap_or_else(|| print_of(&seen)));
@@ -332,6 +317,20 @@ impl Shared {
         self.slots.iter().for_each(Slot::clear);
     }
 
+    /// Takes in what the gate said of a frame captured at `t_ms`, and closes the regions it holds back
+    /// and those not in `lanes`. The shop stays open: what reads it instead asks the gate too.
+    fn judged(&self, verdict: Verdict, lanes: Lanes, t_ms: u64) {
+        let live = &mut *lock(&self.live);
+        live.judged(verdict, t_ms);
+        let read = |region| lanes.read(region) || region == Region::Shop;
+        for region in Region::ALL {
+            if !(read(region) && verdict.opens(region)) {
+                self.slot(region).close();
+                live.close(region, t_ms);
+            }
+        }
+    }
+
     fn collect(&self, put: &Put, reading: &Reading) {
         let _span = buddy_perf::span("lane.collect");
         if let Some(collector) = &self.collector {
@@ -425,6 +424,7 @@ mod tests {
     use crate::known::Sight;
     use crate::matches::Cause;
     use crate::state::{BoardRead, Field, Player};
+    use crate::testing::with_round;
     use buddy_vision::VisionError;
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
     use image::RgbaImage;
@@ -514,20 +514,25 @@ mod tests {
     fn a_region_left_out_is_never_cut_or_read() {
         let make: MakeOcr = Arc::new(|| Arc::new(NoOcr) as Arc<dyn TextReader>);
         let hub = Hub::start(make, None).expect("start");
+        // The round alone: it's a match, and nothing says which part of it.
+        let frame = with_round();
+        let read = || hub.state().lanes.into_keys().collect::<Vec<_>>();
         hub.read_only(Lanes {
             extras: false,
             shop: false,
         });
-        let lanes = *lock(&hub.lanes);
-        let read: Vec<Region> = Region::ALL.into_iter().filter(|&r| lanes.read(r)).collect();
-        assert!(read.contains(&Region::Board) && read.contains(&Region::Level));
-        for region in Region::EXTRAS.into_iter().chain([Region::Shop]) {
-            assert!(!read.contains(&region));
+        assert_eq!(hub.submit(&frame, 1_000), Scene::Unsure);
+        wait_for("those not left out", || {
+            read() == ["level", "players", "stage"]
+        });
+        hub.read_only(Lanes::ALL);
+        hub.submit(&frame, 2_000);
+        wait_for("the rest", || read().len() == 8);
+        let state = hub.state();
+        for region in [Region::Timer, Region::Xp, Region::Gold, Region::Shop] {
+            // Had it been read before, the same picture wouldn't be now.
+            assert_eq!(state.lanes[region.name()].t_ms, 2_000, "{}", region.name());
         }
-        assert!(Region::ALL.into_iter().all(|r| Lanes::ALL.read(r)));
-        // A frame of nothing still closes them all.
-        assert_eq!(hub.submit(&frame(60), 1), Scene::Off);
-        assert!(hub.state().lanes.is_empty());
     }
 
     #[test]
@@ -564,21 +569,6 @@ mod tests {
             hub.state().shop.value.is_none(),
             "a new run has shown none yet"
         );
-    }
-
-    /// A frame with the shape of a round label ("2-1") where the expanded round bar shows it,
-    /// so the stage lane finds it and reads it.
-    fn with_stage_label(mut frame: RgbaImage) -> RgbaImage {
-        let cream = image::Rgba([230, 220, 200, 255]);
-        // Two digits and a dash between them, centre-relative x and y, 3440×1440.
-        for (x, y, w, h) in [(-254, 14, 13, 19), (-237, 25, 6, 3), (-228, 14, 13, 19)] {
-            for yy in y..y + h {
-                for xx in x..x + w {
-                    frame.put_pixel((1720 + xx) as u32, yy as u32, cream);
-                }
-            }
-        }
-        frame
     }
 
     /// OCR that waits at a gate, then reads "2-1"; notes which lanes are waiting.
@@ -626,7 +616,7 @@ mod tests {
         let hub = Hub::start(make, Some(collector.clone())).expect("start");
         hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
         let old_game = collector.game().expect("a game");
-        let frame = with_stage_label(RgbaImage::new(3440, 1440));
+        let frame = with_round();
         hub.submit_all(&frame, 1_000);
         // The stage lane is mid-read of the old run's cut when the capture restarts.
         wait_for("the stage lane to start reading", || {
@@ -663,7 +653,7 @@ mod tests {
         let make: MakeOcr =
             Arc::new(move || Arc::new(GatedOcr(ocr_gate.clone())) as Arc<dyn TextReader>);
         let hub = Hub::start(make, None).expect("start");
-        let label = with_stage_label(RgbaImage::new(3440, 1440));
+        let label = with_round();
         hub.submit_all(&label, 1_000);
         wait_for("the stage lane to start reading", || {
             lock(&gate.waiting).iter().any(|n| n == "buddy-lane-stage")

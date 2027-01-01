@@ -177,10 +177,6 @@ impl Worker {
     /// read last now.
     fn handle(&mut self, shared: &Shared, put: &Put, last: Option<Last>) -> Option<Last> {
         let (region, t_ms) = (self.region, put.cut.meta.t_ms);
-        if put.generation < self.generation {
-            // Handed out just before a newer epoch began.
-            return last;
-        }
         let last = last.filter(|_| put.generation == self.generation);
         self.turn_to(put.generation, shared);
         if self.failures >= MAX_FAILURES {

@@ -23,6 +23,16 @@ pub struct Ingress {
     whole_ms: Option<u64>,
 }
 
+/// What there is to look at in a frame before it's judged.
+pub enum Due<'a> {
+    /// All of it: the gate judges it anew ([`Ingress::admit`]).
+    Whole,
+    /// Only the board, as the last frame that was judged showed it open. If it looks as it did, the
+    /// frame has nothing else to say.
+    Board(Seen<'a>),
+    Nothing,
+}
+
 /// How often a frame is looked at whole. Of the ones between only the board is: units are dragged about
 /// in a moment, while everything else changes seldom and stays. And the names in the player list are
 /// told by how many looks agree, so looks that show the same thing would count for more than they say.
@@ -36,20 +46,19 @@ impl Ingress {
         Self::default()
     }
 
-    /// Whether a frame captured at `t_ms` is one of those between two that are looked at whole, and then
-    /// what the last frame showed, and the board, if that's open. A frame whose board looks as it did
-    /// has nothing else to say.
-    pub fn between<'a>(
-        &mut self,
-        frame: impl Into<Frame<'a>>,
-        t_ms: u64,
-    ) -> Option<(Scene, Option<Seen<'a>>)> {
+    /// What there is to look at in a frame captured at `t_ms`.
+    pub fn due<'a>(&mut self, frame: impl Into<Frame<'a>>, t_ms: u64) -> Due<'a> {
         if self.whole(t_ms) {
-            return None;
+            return Due::Whole;
         }
         let open = self.verdict.opens(Region::Board);
         let board = self.find(frame.into(), t_ms, |r| open && r == Region::Board);
-        Some((self.verdict.scene, board.into_iter().next()))
+        board.into_iter().next().map_or(Due::Nothing, Due::Board)
+    }
+
+    /// What the last frame judged showed.
+    pub fn scene(&self) -> Scene {
+        self.verdict.scene
     }
 
     /// Whether a frame captured at `t_ms` is to be looked at whole.
@@ -179,17 +188,17 @@ mod tests {
             (1_100, true),
             (1_190, true),
         ] {
-            assert_eq!(ingress.between(&frame, t_ms).is_none(), whole, "{t_ms}");
+            let due = ingress.due(&frame, t_ms);
+            assert_eq!(matches!(due, Due::Whole), whole, "{t_ms}");
             ingress.admit(&frame, t_ms, None, |_| true);
         }
         // The board is there while it's open.
-        let mut board = |open| {
-            ingress.verdict.board = open;
-            let (_, board) = ingress.between(&frame, 1_200).expect("between two");
-            board.map(|b| b.region())
+        assert!(matches!(ingress.due(&frame, 1_200), Due::Nothing));
+        ingress.verdict.board = true;
+        let Due::Board(board) = ingress.due(&frame, 1_200) else {
+            panic!("no board");
         };
-        assert_eq!(board(false), None);
-        assert_eq!(board(true), Some(Region::Board));
+        assert_eq!(board.region(), Region::Board);
     }
 
     #[test]

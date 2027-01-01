@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar};
 use std::time::{Duration, Instant};
 
 use crate::cut::Region;
+use crate::gate::Verdict;
 use crate::known::Outcome;
 use crate::matches::{Cause, Epoch, MatchWatch};
 use crate::state::{GameState, Reading, ShopSlot};
@@ -70,6 +71,18 @@ impl Live {
             pid,
             ..Self::default()
         };
+    }
+
+    /// The gate said this of a frame captured at `t_ms`.
+    pub fn judged(&mut self, verdict: Verdict, t_ms: u64) {
+        if self.state.scene != verdict.scene {
+            self.news.raise();
+        }
+        (self.state.scene, self.state.scene_ms) = (verdict.scene, t_ms);
+        self.shop_open = verdict.opens(Region::Shop);
+        if !self.shop_open {
+            self.shop_read = None;
+        }
     }
 
     /// The gate closed `region` in a frame captured at `t_ms`: a cut from before is of something now

@@ -19,6 +19,17 @@ pub fn fill(image: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32, [r, g, b]: [u
     }
 }
 
+/// A black frame with the shape of a round label ("2-1") where the expanded round bar shows it, so
+/// it's of a match and the stage pipeline has something to read.
+pub fn with_round() -> RgbaImage {
+    let mut frame = RgbaImage::new(3440, 1440);
+    // Two digits and a dash between them.
+    for (x, y, w, h) in [(1466, 14, 13, 19), (1483, 25, 6, 3), (1492, 14, 13, 19)] {
+        fill(&mut frame, x, y, w, h, [230, 220, 200]);
+    }
+    frame
+}
+
 /// A mask drawn in rows of `#` and `.`, and its size.
 pub fn grid(rows: &[&str]) -> (Vec<bool>, u32, u32) {
     let ink = rows.concat().chars().map(|c| c == '#').collect();
