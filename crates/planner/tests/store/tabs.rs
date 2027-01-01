@@ -430,6 +430,45 @@ fn a_comp_picked_since_the_last_match_was_played_stays() {
     assert_eq!((&s.active().id, s.state().can_undo), (&a, true));
 }
 
+/// Closing its tab would throw it away, undo and all, and nobody was asked.
+#[test]
+fn a_saved_board_that_was_cleared_outlives_the_match() {
+    let save = || PlanEdit::SaveAs {
+        name: "Mine".into(),
+    };
+    let mut s = new_store();
+    let mine = comp(&mut s, "Comp", &["DA_Jinx19"]);
+    ok(&mut s, save());
+    ok(&mut s, PlanEdit::Clear);
+    comp(&mut s, "B", &["DA_Lux19"]);
+    assert_eq!(tabs(&s.state()), ["Mine*", "B*"]);
+
+    // The next match starts on a blank board all the same, and only once.
+    assert!(s.end_match(LATER, LATER));
+    assert_eq!(tabs(&s.state()), ["Mine*", "New board*"]);
+    assert!(s.active().units.is_empty() && s.active().id != mine);
+    assert!(!s.end_match(LATER, LATER));
+
+    // What was built for it gets a flag: the empty one has nothing to mark.
+    let mut s = new_store();
+    comp(&mut s, "Comp", &["DA_Jinx19"]);
+    ok(&mut s, save());
+    ok(&mut s, PlanEdit::Clear);
+    let played_until = {
+        comp(&mut s, "B", &["DA_Lux19"]);
+        s.active().updated_ms
+    };
+    comp(&mut s, "C", &["DA_Ashe19"]);
+    assert_eq!(tabs(&s.state()), ["Mine*", "B*", "C"]);
+    assert!(s.end_match(played_until, LATER));
+    assert_eq!(tabs(&s.state()), ["Mine*", "C*"]);
+
+    // It's still there to undo.
+    let mine = s.plans()[0].id.clone();
+    ok(&mut s, load(&mine));
+    assert_eq!(ok(&mut s, PlanEdit::Undo).active.units.len(), 1);
+}
+
 /// A flag put out by hand stays out.
 #[test]
 fn the_last_matchs_end_lights_no_board_the_player_put_out() {

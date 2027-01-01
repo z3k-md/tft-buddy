@@ -226,14 +226,18 @@ impl PlanStore {
 
     /// The match played until `played_until`, Unix ms, is over: every tab the player hasn't touched
     /// since closes, and its plan goes unless it's [`Plan::saved`]. What they built, picked or opened
-    /// since is for the next match, and stays as it is. When the active plan's tab closes, the last of those
-    /// left takes over, or else a blank "New board". Counts as an edit; returns whether anything
+    /// since is for the next match, and stays as it is. A saved plan that was cleared keeps its tab too:
+    /// it would go with it, undo and all. When the active plan's tab closes, the last one for the next
+    /// match takes over, or else a blank "New board". Counts as an edit; returns whether anything
     /// changed.
     pub fn end_match(&mut self, played_until: u64, now_ms: u64) -> bool {
         let tabs = self.tabs.list().iter().map(|tab| tab.plan_id.clone());
-        let (stay, go): (Vec<_>, Vec<_>) = tabs.partition(|id| self.touched_ms(id) > played_until);
+        let (next, last): (Vec<_>, Vec<_>) =
+            tabs.partition(|id| self.touched_ms(id) > played_until);
+        let cleared = |id: &String| self.plan(id).is_some_and(|p| p.saved && p.is_empty());
+        let go: Vec<_> = last.into_iter().filter(|id| !cleared(id)).collect();
         let fresh = self.unused() && self.active().name == NEW_PLAN;
-        if go.is_empty() || (fresh && go.len() == 1 && stay.is_empty()) {
+        if go.is_empty() || (fresh && go.len() == 1 && next.is_empty()) {
             return false;
         }
         let all_flags = self.tabs.lit().count() == MAX_LIT;
@@ -241,7 +245,7 @@ impl PlanStore {
             self.tabs.close(plan_id);
         }
         if !self.tabs.has(&self.active().id) {
-            if let Some(i) = stay.last().and_then(|id| self.position(id)) {
+            if let Some(i) = next.last().and_then(|id| self.position(id)) {
                 self.active = i;
             } else if !fresh {
                 let blank = self.blank(now_ms);
@@ -251,8 +255,9 @@ impl PlanStore {
         self.keep(|p| p.saved || !go.contains(&p.id));
         self.settle_tabs();
         // Two lit in the last match left no flag for what was built for the next.
-        if all_flags && self.tabs.lit().next().is_none() {
-            self.tabs.light_only(&self.plans[self.active].id);
+        if all_flags && self.lit().iter().all(|lit| lit.unit_ids.is_empty()) {
+            let up = &self.plans[self.active].id;
+            self.tabs.light(up, true, up);
         }
         self.changed();
         true

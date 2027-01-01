@@ -108,7 +108,7 @@ From six champions on, the planner says how the board that's up did in ranked ga
 - A right-click on a tab, or the `▾` on the one that's up once it has a champion or an emblem, saves or renames its board, duplicates it, or copies its team code.
 - `Ctrl+Shift+S` saves a copy.
 - Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others go when the match is over, and whenever TFT is started again.
-- Each match starts on one empty board, the other tabs closed. A comp built or opened in the queue is kept for it, from the last match's last shop on, and a blank board left up beside it closes as the match loads, unless the planner is open.
+- Each match starts on one empty board, the other tabs closed but for a saved plan that was cleared. A comp built or opened in the queue is kept for it, from the last match's last shop on, and a blank board left up beside it closes as the match loads, unless the planner is open.
 - Plans are in `%APPDATA%\md.zee.tftbuddy\plans.json`, with a backup of the last good copy.
 - [Team codes](team-codes.md) can be pasted in and copied out.
 
