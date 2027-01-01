@@ -41,7 +41,7 @@
 
 <template>
   <header :class="{ collapsed }" @pointerdown.left="drag">
-    <h2>Stats</h2>
+    <h2>Debug</h2>
     <button
       :title="collapsed ? 'Expand' : 'Collapse'"
       :aria-label="collapsed ? 'Expand' : 'Collapse'"
