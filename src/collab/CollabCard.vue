@@ -216,7 +216,7 @@
   }
 
   .grouped {
-    outline: calc(var(--u) * 2.5) solid var(--coach);
+    outline: calc(var(--u) * 2.5) solid var(--lobby);
     outline-offset: calc(var(--u) * 1);
   }
 </style>

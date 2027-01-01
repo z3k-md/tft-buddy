@@ -179,7 +179,7 @@
     padding: 0 4px;
     border-radius: 2px;
     background: rgba(196, 181, 253, 0.16);
-    color: var(--coach);
+    color: var(--lobby);
     font-size: var(--fs-micro);
     font-weight: 700;
     letter-spacing: 0.06em;

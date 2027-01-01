@@ -114,7 +114,7 @@
     white-space: nowrap;
   }
   .grouped {
-    outline: 1.5px solid var(--coach);
+    outline: 1.5px solid var(--lobby);
   }
   .mine {
     box-shadow: 0 4px 0 -1px var(--picked);

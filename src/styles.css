@@ -85,8 +85,8 @@
   --trait-3: #e0873a;
   --trait-4: #d4a531;
   --trait-5: linear-gradient(135deg, #f7a8d8, #a7c4ff 45%, #9cf2d4);
-  /* A trait whose membership depends on the lobby: TraitList's LOBBY tag. */
-  --coach: #c4b5fd;
+  /* A trait whose champions depend on the lobby, and this lobby's. */
+  --lobby: #c4b5fd;
   --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;

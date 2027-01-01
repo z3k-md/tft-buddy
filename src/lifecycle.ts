@@ -1,16 +1,14 @@
-// Event subscriptions tied to a component's life: each stops when the component unmounts,
-// including one still being set up then.
+// Event subscriptions tied to a component's life.
 import { onBeforeUnmount } from 'vue';
 import type { Events } from './contract';
 import { listen } from './ipc';
 
-/** Holds a subscription until unmount; resolves once it is held (or dropped). */
+/** Takes a listener's stop function, when it is set up; resolves then. */
 type Keep = (subscription: Promise<() => void>) => Promise<void>;
 
 /**
- * Call in setup. `keep` holds a subscription (a listener's stop function, when it is set up)
- * until the component unmounts; one that resolves after the unmount stops at once. One that
- * fails is dropped.
+ * Call in setup. What it returns holds a subscription until the component unmounts; one set up
+ * after that stops at once, and one that fails is dropped.
  */
 export function useSubscriptions(): Keep {
   const stops: (() => void)[] = [];

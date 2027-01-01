@@ -121,7 +121,7 @@
   }
 
   .known .hex {
-    background: var(--coach);
+    background: var(--lobby);
   }
 
   .hex img {
@@ -154,7 +154,7 @@
   }
 
   .src {
-    color: var(--coach);
+    color: var(--lobby);
     font-size: var(--fs-caption);
     font-weight: 600;
   }
