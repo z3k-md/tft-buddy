@@ -5,14 +5,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use buddy_capture::GameWindow;
 use tauri::{AppHandle, Manager};
 
 use crate::planner::Planner;
 use crate::status::Shared;
-use crate::windows::hotkey::{Hotkey, Opens};
+use crate::windows::hotkey::{self, Hotkey, Opens};
 use crate::windows::native_window::{self, Rect};
 use crate::windows::panel::{self, Surface};
-use crate::windows::{button, collab_badge, debug_panel, game_rect, overlay, spot, strip, ticks};
+use crate::windows::{button, client_area, collab_badge, debug_panel, overlay, spot, strip, ticks};
 
 const EVERY: Duration = Duration::from_millis(50);
 
@@ -46,6 +47,19 @@ struct Shown {
 }
 
 impl Seen {
+    fn now(window: Option<&GameWindow>) -> Self {
+        let game = window.and_then(client_area);
+        Self {
+            game,
+            game_front: game.is_some() && window.is_some_and(|g| g.foreground),
+            panel: panel::opened().map(|open| SeenPanel {
+                on: open.on,
+                front: panel::has_keyboard() || strip::has_keyboard(),
+                just_opened: open.just_opened(),
+            }),
+        }
+    }
+
     /// A click on the game, a switch to another app, or the game closing or minimizing closes
     /// the panel. On the desk, only the player closes it.
     fn closes_panel(&self) -> bool {
@@ -88,7 +102,15 @@ pub fn start(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<()> {
 }
 
 fn tick(app: &AppHandle, shared: &Shared, [plan, board]: &mut [Hotkey; 2]) {
-    let mut seen = look(shared);
+    let window = {
+        let _span = buddy_perf::span("follow.window");
+        shared.refresh_window(buddy_capture::refresh_game_window)
+    };
+    let mut seen = Seen::now(window.as_ref());
+    native_window::set_drag_area(seen.game);
+    if let (Some(window), Some(_)) = (&window, seen.game) {
+        native_window::set_scale(window.scale.into());
+    }
     if seen.closes_panel() {
         panel::close(app);
         // At once, so the button is back on this tick.
@@ -113,35 +135,15 @@ fn tick(app: &AppHandle, shared: &Shared, [plan, board]: &mut [Hotkey; 2]) {
 
     // A new game process is a new match, read or no read.
     if let Some(planner) = app.try_state::<Arc<Planner>>() {
-        planner.note_game(shared.window().map(|g| g.pid));
+        planner.note_game(window.map(|g| g.pid));
     }
 
+    if seen.panel.is_none() {
+        hotkey::stop_recording();
+    }
     let settings = shared.settings.get();
     plan.update(app, &settings.hotkey, shown.chords);
     board.update(app, &settings.board_hotkey, shown.chords);
-}
-
-fn look(shared: &Shared) -> Seen {
-    {
-        let _span = buddy_perf::span("follow.window");
-        shared.refresh_window(buddy_capture::refresh_game_window);
-    }
-    let game = game_rect(shared);
-    if game.is_some()
-        && let Some(window) = shared.window()
-    {
-        native_window::set_scale(window.scale.into());
-    }
-    native_window::set_drag_area(game);
-    Seen {
-        game,
-        game_front: game.is_some() && shared.window().is_some_and(|g| g.foreground),
-        panel: panel::opened().map(|open| SeenPanel {
-            on: open.on,
-            front: panel::has_keyboard() || strip::has_keyboard(),
-            just_opened: open.just_opened(),
-        }),
-    }
 }
 
 #[cfg(test)]

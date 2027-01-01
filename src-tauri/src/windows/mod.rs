@@ -32,6 +32,7 @@ pub mod strip;
 pub mod ticks;
 pub mod update_toast;
 
+use buddy_capture::GameWindow;
 use tauri::AppHandle;
 
 use crate::status::Shared;
@@ -56,8 +57,11 @@ pub fn create(app: &AppHandle) {
 
 /// The game's client area while it's open and not minimized.
 pub fn game_rect(shared: &Shared) -> Option<Rect> {
-    shared
-        .window()
-        .filter(|g| !g.minimized && g.client.width > 0 && g.client.height > 0)
-        .map(|g| g.client)
+    shared.window().as_ref().and_then(client_area)
+}
+
+/// The window's client area, while it has one to cover.
+fn client_area(game: &GameWindow) -> Option<Rect> {
+    let shows = !game.minimized && game.client.width > 0 && game.client.height > 0;
+    shows.then_some(game.client)
 }

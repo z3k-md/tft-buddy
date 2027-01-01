@@ -26,6 +26,11 @@ pub fn planner_chord_recording(on: bool) {
     RECORDING.store(on, Ordering::SeqCst);
 }
 
+/// The panel is closed, and Settings with it, which may not have said that it stopped.
+pub fn stop_recording() {
+    RECORDING.store(false, Ordering::SeqCst);
+}
+
 /// What a chord opens the panel on. Either closes it when it's open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opens {
@@ -92,7 +97,11 @@ impl Hotkey {
     }
 
     pub fn update(&mut self, app: &AppHandle, keys: &str, wanted: bool) {
-        let (keys, wanted, now) = (keys.trim(), wanted && !recording(), Instant::now());
+        let (keys, wanted, now) = (
+            keys.trim(),
+            wanted && !RECORDING.load(Ordering::SeqCst),
+            Instant::now(),
+        );
         while let Some(act) = self.chord.next(keys, wanted, now) {
             self.chord = match act {
                 Act::Release => {
@@ -162,14 +171,6 @@ impl Hotkey {
             shared.set_hotkey_problem(self.opens, problem);
         }
     }
-}
-
-/// Whether Settings is recording a chord, which it can only while the panel is open.
-fn recording() -> bool {
-    if !panel::is_open() {
-        RECORDING.store(false, Ordering::SeqCst);
-    }
-    RECORDING.load(Ordering::SeqCst)
 }
 
 #[cfg(test)]

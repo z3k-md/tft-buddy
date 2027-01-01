@@ -127,8 +127,8 @@ impl Popup {
         Some(change)
     }
 
-    /// Puts the window where it's wanted by now: two threads may place one, and the main thread hears
-    /// of it later.
+    /// Puts the window where it's wanted by now: several threads may place one, and the main thread
+    /// hears of it later.
     fn apply(&self, change: Change) {
         let raw = self.raw();
         // The lock goes at once: Windows says the window moved while it's being placed.

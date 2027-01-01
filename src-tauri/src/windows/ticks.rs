@@ -10,9 +10,9 @@
 //! keyboard. The boxes sit inside the cards: the strip above the shop holds the game's odds, gold
 //! and streak.
 //!
-//! Two threads place it, both through [`sync`]: the shop read when the marks change, and the
-//! follow thread as the game comes and goes. It hides while the panel is open, as the button
-//! does: the planner's board is right there.
+//! Whatever changes the marks places it, and the follow thread as the game comes and goes, all
+//! through [`sync`]. It hides while the panel is open, as the button does: the planner's board is right
+//! there.
 
 use std::sync::Mutex;
 
@@ -55,8 +55,9 @@ pub struct TickBox {
 
 static POPUP: Popup = Popup::control(LABEL, "TFT Buddy tick boxes");
 
-/// Two threads place the window, and its changes run in the order they were decided under this lock:
-/// nothing under it may wait on the main thread.
+/// Several threads place the window, the main one too, so nothing under this lock may wait on the main
+/// thread. A change made there overtakes those queued for it, which leaves nothing wrong on screen: it
+/// only ever takes the boxes down, and a [`Popup`] goes where it's wanted by then.
 static TICKS: Mutex<Ticks> = Mutex::new(Ticks {
     marks: Vec::new(),
     client: None,
