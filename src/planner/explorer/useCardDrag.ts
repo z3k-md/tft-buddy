@@ -2,7 +2,7 @@
 // click on what it started on.
 import { computed, shallowRef, watch, type Ref } from 'vue';
 import { clientRect, cssZoom } from '../../ui/zoom';
-import { DRAG_THRESHOLD } from '../drag/rosterDrag';
+import { dragClicks, isDrag } from '../../press';
 import type { Card } from './cards';
 
 interface Drag {
@@ -25,8 +25,7 @@ export function useCardDrag(
   const drag = shallowRef<Drag | null>(null);
   /** The card that's off its place; null until a press is a drag. */
   const carried = computed(() => (drag.value?.moved ? drag.value : null));
-  /** The press that's ending was a drag, not a click on what it started on. */
-  let dragged = false;
+  const { dropped, clicked } = dragClicks();
 
   function press(e: PointerEvent, from: number) {
     if (e.button !== 0) return;
@@ -40,10 +39,9 @@ export function useCardDrag(
     if (!e.buttons) return cancel();
     const off = e.clientY - d.startY;
     if (!d.moved) {
-      if (Math.abs(off) < DRAG_THRESHOLD) return;
+      if (!isDrag(off)) return;
       // Not sooner, or the card would be clicked and not the button on it.
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      dragged = true;
     }
     const others = elements().filter((_, at) => at !== d.from);
     const to = others.filter((el) => {
@@ -55,13 +53,12 @@ export function useCardDrag(
   function release() {
     const d = carried.value;
     drag.value = null;
-    // The click comes right after, if at all: a later one is the player's.
-    setTimeout(() => (dragged = false));
-    if (d && d.to !== d.from) carry(d.from, d.to);
+    if (!d) return;
+    dropped();
+    if (d.to !== d.from) carry(d.from, d.to);
   }
   function cancel() {
     drag.value = null;
-    dragged = false;
   }
   // Backspace mid-drag, say: its place may be another card's now, or none's.
   watch(cards, () => drag.value && cancel());
@@ -74,8 +71,7 @@ export function useCardDrag(
       if (!d || d.to === d.from) return null;
       return d.to < d.from ? d.to : d.to + 1;
     }),
-    /** Whether a click is one, and not the end of a drag. */
-    clicked: () => !dragged,
+    clicked,
     /** For `v-on`. */
     presses: (at: number) => ({
       pointerdown: (e: PointerEvent) => press(e, at),

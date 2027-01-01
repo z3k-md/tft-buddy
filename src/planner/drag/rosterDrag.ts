@@ -1,16 +1,14 @@
 // A champion dragged from a list toward the board. useUnitDrag.ts presses, moves and releases it;
 // HexBoard aims it (board.ts `aimRosterDrop`: the hex it would land on and what dropping there
 // does); DragGhost draws the portrait under the pointer; the release says where to drop it. A
-// press is a click until the pointer moves DRAG_THRESHOLD away.
+// press is a click until the pointer has moved (`isDrag`).
 //
 // The press and the aim are kept apart: the board's aim follows the press, so an aim written
 // into the press would set the board aiming again.
 import { computed, shallowRef } from 'vue';
 import type { Hex } from '../../contract';
+import { isDrag } from '../../press';
 import { sameMove, type Move } from './move';
-
-/** How far, in client pixels, the pointer moves before a press becomes a drag. */
-export const DRAG_THRESHOLD = 4;
 
 /** What a drag reads from a pointer event. */
 export type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
@@ -60,8 +58,7 @@ export const rosterDrag = {
   move(e: Pointer) {
     const p = press.value;
     if (!p || e.pointerId !== p.by.pointerId) return;
-    const [dx, dy] = [e.clientX - p.by.clientX, e.clientY - p.by.clientY];
-    if (!p.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!p.moved && !isDrag(e.clientX - p.by.clientX, e.clientY - p.by.clientY)) return;
     press.value = { ...p, moved: true, x: e.clientX, y: e.clientY };
   },
 

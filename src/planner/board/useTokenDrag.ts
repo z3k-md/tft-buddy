@@ -4,7 +4,7 @@ import { computed, ref, watch, type Ref } from 'vue';
 import { judgeSummon, judgeUnit, unitKeys, type Geometry } from './board';
 import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../../contract';
 import { sameMove, type Move } from '../drag/move';
-import { DRAG_THRESHOLD } from '../drag/rosterDrag';
+import { isDrag } from '../../press';
 import { clientRect, cssZoom } from '../../ui/zoom';
 
 /** How long a drop is drawn at its new hex when no new state comes, ms. */
@@ -104,7 +104,7 @@ export function useTokenDrag(options: {
     const d = drag.value;
     if (!d || e.pointerId !== d.pointerId || fixed.value) return;
     const [x, y] = [e.clientX - d.startX, e.clientY - d.startY];
-    if (!d.moved && Math.hypot(x, y) < DRAG_THRESHOLD) return;
+    if (!d.moved && !isDrag(x, y)) return;
     d.moved = true;
     gone = { x: x / d.zoom, y: y / d.zoom };
     if (held) held.style.translate = `${gone.x}px ${gone.y}px`;

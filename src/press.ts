@@ -1,7 +1,21 @@
-// A press on a window that can be dragged: let go where it was, it's a click, and moved, it's a drag.
+// A press on what can be dragged: let go where it was, it's a click, and moved, it's a drag.
 
-/** Pixels the pointer may move before a press becomes a drag. */
-const DRAG_AFTER = 4;
+/** Whether a press that has moved this far, in client pixels, is a drag. */
+export const isDrag = (dx: number, dy = 0) => Math.hypot(dx, dy) >= 4;
+
+/** Tells the click that the end of a drag makes from the player's own. */
+export function dragClicks() {
+  let ending = false;
+  return {
+    /** A drag was let go. */
+    dropped() {
+      ending = true;
+      // The click comes right after, if at all.
+      setTimeout(() => (ending = false));
+    },
+    clicked: () => !ending,
+  };
+}
 
 type At = Pick<PointerEvent, 'screenX' | 'screenY'>;
 type Down = At & Pick<PointerEvent, 'currentTarget' | 'pointerId'>;
@@ -14,7 +28,7 @@ export interface Press<T> {
   cancel(): void;
 }
 
-/** `click` is told what the press was on, at its release; `drag` is called as soon as it moves.
+/** For a window. `click` is told what the press was on, at its release; `drag` is called as soon as it moves.
  * `ended`, if given, is called when a press stops being a click in the making, whatever became of it. */
 export function createPress<T>(
   click: (on: T) => void,
@@ -40,7 +54,7 @@ export function createPress<T>(
       if (!start) return;
       // Released unheard: that press is over, and a later hover mustn't drag.
       if (!(e.buttons & 1)) end();
-      else if (Math.hypot(e.screenX - start.x, e.screenY - start.y) >= DRAG_AFTER) {
+      else if (isDrag(e.screenX - start.x, e.screenY - start.y)) {
         end();
         drag();
       }

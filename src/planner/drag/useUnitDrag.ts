@@ -3,6 +3,7 @@
 import { onBeforeUnmount, onDeactivated } from 'vue';
 import { rosterDrag, type Pointer } from './rosterDrag';
 import type { Hex } from '../../contract';
+import { dragClicks } from '../../press';
 import { cssZoom } from '../../ui/zoom';
 
 export function useUnitDrag(
@@ -11,7 +12,7 @@ export function useUnitDrag(
   fits: () => boolean,
   drop: (hex: Hex) => void
 ) {
-  let justDragged = false;
+  const { dropped, clicked } = dragClicks();
   /** The press made here last. */
   let pressed: Pointer | null = null;
   // No release reaches an element that's gone: a match of the search on Esc, a tab on ←.
@@ -35,14 +36,11 @@ export function useUnitDrag(
       pointerup(e: PointerEvent) {
         const { dragged, hex } = rosterDrag.finish(e);
         if (!dragged) return;
-        justDragged = true;
-        // The click comes right after, if at all: a later one is the player's.
-        setTimeout(() => (justDragged = false), 0);
+        dropped();
         if (hex) drop(hex);
       },
       pointercancel: rosterDrag.cancel,
     },
-    /** Whether a click is one, and not the end of a drag. */
-    clicked: () => !justDragged,
+    clicked,
   };
 }
