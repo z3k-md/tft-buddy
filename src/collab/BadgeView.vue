@@ -7,13 +7,16 @@
   import { useEvent } from '../lifecycle';
   import { invoke } from '../ipc';
   import CollabBadge from './CollabBadge.vue';
+  import { latest } from '../ui/latest';
   import type { CollabBadge as Badge } from '../contract';
 
   const badge = shallowRef<Badge | null>(null);
-  void useEvent('collab://badge', (b) => (badge.value = b)).then(async () => {
-    // One sent before this page loaded was missed.
-    badge.value = await invoke('collab_badge');
-  });
+  const sent = latest(
+    () => invoke('collab_badge'),
+    (b) => (badge.value = b)
+  );
+  // One sent before this page loaded was missed.
+  void useEvent('collab://badge', sent.accept).then(sent.load);
 
   const card = (on: boolean) => void invoke('collab_card', { on });
   function drag() {

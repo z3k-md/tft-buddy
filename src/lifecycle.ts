@@ -10,7 +10,7 @@ type Keep = (subscription: Promise<() => void>) => Promise<void>;
 /**
  * Call in setup. `keep` holds a subscription (a listener's stop function, when it is set up)
  * until the component unmounts; one that resolves after the unmount stops at once. One that
- * fails is dropped: a screen still works without its events.
+ * fails is dropped.
  */
 export function useSubscriptions(): Keep {
   const stops: (() => void)[] = [];
@@ -25,7 +25,7 @@ export function useSubscriptions(): Keep {
       if (unmounted) stop();
       else stops.push(stop);
     } catch {
-      // Without its events the screen works as before they came.
+      // A screen still works without its events.
     }
   };
 }
