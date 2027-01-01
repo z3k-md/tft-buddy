@@ -118,6 +118,7 @@ function onUnit(cards: readonly Card[], unitId: string, id: string, without: boo
 
 const withNew = (cards: readonly Card[], at: number, card: Card): Card[] | null => {
   if (at >= 0) return cards.with(at, card);
+  // Rust takes as many filters, and a run of "or" is one to it: cards are capped sooner.
   return cards.length < MAX_FILTERS ? [...cards, card] : null;
 };
 

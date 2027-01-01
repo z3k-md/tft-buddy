@@ -5,8 +5,8 @@
   import { computed, ref, watch } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import { brackets } from './cards';
-  import ExplorerFilter from './ExplorerFilter.vue';
-  import ExplorerWire from './ExplorerWire.vue';
+  import ExplorerCard from './ExplorerCard.vue';
+    import ExplorerWire from './ExplorerWire.vue';
   import type { Filters } from './filters';
   import { useCardDrag } from './useCardDrag';
 
@@ -49,7 +49,7 @@
             @join="join(at)"
             @flip="flip(at)"
           />
-          <ExplorerFilter
+          <ExplorerCard
             :index="index"
             :filters="filters"
             :card="cards[at]"

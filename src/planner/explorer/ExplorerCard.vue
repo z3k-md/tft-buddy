@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // One of Explorer's filters: a champion with their star and items, a trait at a breakpoint, or an
+  // One of Explorer's cards: a champion with their star and items, a trait at a breakpoint, or an
   // item. One the games are without is only its name: nothing else about it matters. So is an item on
   // anyone: the table is of who should hold it.
   import { computed } from 'vue';
