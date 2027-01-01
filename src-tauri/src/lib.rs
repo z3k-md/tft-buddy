@@ -45,7 +45,7 @@ use crate::live::service::Service;
 use crate::planner::{Planner, ShopFeed, commands as planner_commands};
 use crate::settings::{SETTINGS_FILE, SettingsStore};
 use crate::status::Shared;
-use crate::windows::{collab_badge, follow, hotkey, panel, stats_window, strip};
+use crate::windows::{collab_badge, debug_panel, follow, hotkey, panel, strip};
 
 /// Dev builds record what they do (`dev`) and leave the player's install alone.
 const DEV: bool = cfg!(debug_assertions);

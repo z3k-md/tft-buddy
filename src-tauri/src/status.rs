@@ -39,8 +39,8 @@ pub struct Status {
     pub board_hotkey: ChordStatus,
     /// The shop marks are on (`Settings::shop_marks`).
     pub shop_marks: bool,
-    /// This build has the game-state reader's stats window.
-    pub stats_window_available: bool,
+    /// This build has the game-state reader's debug panel.
+    pub debug_panel_available: bool,
     /// The version running.
     pub version: &'static str,
     /// The newer version that installs once the player isn't in a game.
@@ -218,7 +218,7 @@ impl Shared {
             notice: live.notice.clone(),
             last_error: live.last_error.clone(),
             shop_marks: settings.shop_marks,
-            stats_window_available: crate::DEV,
+            debug_panel_available: crate::DEV,
             hotkey: ChordStatus {
                 keys: settings.hotkey,
                 problem: live.hotkey_problem.clone(),

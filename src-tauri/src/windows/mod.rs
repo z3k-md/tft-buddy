@@ -9,7 +9,7 @@
 //!   that takes the keyboard from the panel gives it back.
 //! - [`button`], [`ticks`] (the tick boxes on marked shop cards) and [`collab_badge`]: shown while the
 //!   game is in front and the panel is closed.
-//! - [`stats_window`]: dev builds; the reader shows it.
+//! - [`debug_panel`]: dev builds; the reader shows it.
 //! - [`update_toast`]: the countdown to an update.
 //!
 //! The [`panel`] is the planner. A chord ([`hotkey`]) opens it on the plan as it is, another with the
@@ -20,6 +20,7 @@
 
 pub mod button;
 pub mod collab_badge;
+pub mod debug_panel;
 pub mod follow;
 pub mod hotkey;
 pub mod native_window;
@@ -27,7 +28,6 @@ pub mod overlay;
 pub mod panel;
 mod popup;
 mod spot;
-pub mod stats_window;
 pub mod strip;
 pub mod ticks;
 pub mod update_toast;
@@ -46,7 +46,7 @@ pub fn create(app: &AppHandle) {
         ("Collab badge", collab_badge::create(app)),
         ("button", button::create(app)),
         ("planner", panel::create(app)),
-        ("stats window", stats_window::create(app)),
+        ("debug panel", debug_panel::create(app)),
     ] {
         if let Err(e) = made {
             log::error!("couldn't create the {what}: {e}");

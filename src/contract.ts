@@ -15,6 +15,11 @@ export interface Commands {
   collab_badge(): CollabBadge | null;
   /** The pointer is over the badge, or has left it. */
   collab_card(args: { on: boolean }): void;
+  /**
+   * Collapses the debug panel to its header, or opens it again, and saves it. The reader's next
+   * state resizes the window and tells its page.
+   */
+  debug_collapse(args: { on: boolean }): void;
   get_settings(): Settings;
   get_status(): Status;
   /** From the panel's page, in dev builds. */
@@ -70,11 +75,6 @@ export interface Commands {
   stats_breakdown(args: { unit_ids: Array<string>; bonus_traits: Array<string> }): Breakdown | null;
   /** The builds for one unit, holding `holding` (completed item ids); `None` with no pack. */
   stats_builds(args: { unit_id: string; holding: Array<string> }): Builds | null;
-  /**
-   * Collapses the stats window to its header, or opens it again, and saves it. The reader's next
-   * state resizes the window and tells its page.
-   */
-  stats_collapse(args: { on: boolean }): void;
   /** Every comp's numbers with an emblem on the board, and without. */
   stats_emblem_split(): Array<EmblemSplit>;
   /**
@@ -154,7 +154,7 @@ export interface Events {
   'collab://card': CollabCard | null;
   /** To the update card, while it counts down. */
   'update://countdown': Countdown;
-  /** To dev builds' stats window. */
+  /** To dev builds' debug panel. */
   'gamestate://state': StatePayload;
   /**
    * `true` every window of the performance log, for what was timed since the last; `false` when the
@@ -1327,7 +1327,7 @@ export type Settings = {
   shop_marks: boolean;
   /** Shop reads per second. */
   shop_fps: number;
-  /** Show the game-state reader's stats window in dev builds. */
+  /** Show the game-state reader's debug panel in dev builds. */
   show_stats_window: boolean;
   /** Show the plan strip over the game. */
   plan_strip: boolean;
@@ -1361,12 +1361,12 @@ export type Settings = {
    */
   panel_pos: Spot | null;
   /**
-   * Where dev builds' stats window sits, once the player has dragged it: its top-right corner,
+   * Where dev builds' debug panel sits, once the player has dragged it: its top-right corner,
    * not its centre, so its header stays put as it collapses. `None` puts it in the game's
    * bottom-right corner.
    */
   stats_pos: Spot | null;
-  /** The stats window is down to its header. */
+  /** The debug panel is down to its header. */
   stats_collapsed: boolean;
   /**
    * Where the plan strip sits, once the player has dragged it, as shares of the room it has to
@@ -1451,7 +1451,7 @@ export type StarRow = {
   cells: Array<LevelCell>;
 };
 
-/** What the stats window gets. */
+/** What the debug panel gets. */
 export type StatePayload = {
   state: GameState;
   /** What the app itself uses; null until it's sampled. */
@@ -1537,8 +1537,8 @@ export type Status = {
   board_hotkey: ChordStatus;
   /** The shop marks are on (`Settings::shop_marks`). */
   shop_marks: boolean;
-  /** This build has the game-state reader's stats window. */
-  stats_window_available: boolean;
+  /** This build has the game-state reader's debug panel. */
+  debug_panel_available: boolean;
   /** The version running. */
   version: string;
   /** The newer version that installs once the player isn't in a game. */

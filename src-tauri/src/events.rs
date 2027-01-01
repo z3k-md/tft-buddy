@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter};
 use crate::planner::SentMarks;
 use crate::status::Status;
 use crate::windows::collab_badge::{CollabBadge, CollabCard};
-use crate::windows::stats_window::StatePayload;
+use crate::windows::debug_panel::StatePayload;
 use crate::windows::ticks::TickBox;
 use crate::windows::update_toast::Countdown;
 
@@ -90,7 +90,7 @@ events! {
     /// To the update card, while it counts down.
     UPDATE_COUNTDOWN: Countdown<'static> = "update://countdown";
 
-    /// To dev builds' stats window.
+    /// To dev builds' debug panel.
     GAME_STATE: StatePayload<'static> = "gamestate://state";
     /// `true` every window of the performance log, for what was timed since the last; `false` when the
     /// log closes.

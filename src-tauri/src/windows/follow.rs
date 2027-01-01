@@ -12,7 +12,7 @@ use crate::status::Shared;
 use crate::windows::hotkey::{Hotkey, Opens};
 use crate::windows::native_window::{self, Rect};
 use crate::windows::panel::{self, Surface};
-use crate::windows::{button, collab_badge, game_rect, overlay, spot, stats_window, strip, ticks};
+use crate::windows::{button, collab_badge, debug_panel, game_rect, overlay, spot, strip, ticks};
 
 const EVERY: Duration = Duration::from_millis(50);
 
@@ -108,7 +108,7 @@ fn tick(app: &AppHandle, shared: &Shared, [plan, board]: &mut [Hotkey; 2]) {
     ticks::follow(app, shown.controls);
     strip::follow(app, shown.marks);
     collab_badge::follow(app, shown.controls);
-    stats_window::follow_pointer(app);
+    debug_panel::follow_pointer(app);
     spot::save_settled(shared);
 
     // A new game process is a new match, read or no read.

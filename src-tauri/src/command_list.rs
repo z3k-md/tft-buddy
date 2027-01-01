@@ -32,7 +32,7 @@ macro_rules! with_commands {
             stats_commands::stats_fit,
             stats_commands::stats_breakdown,
             stats_commands::stats_emblem_split,
-            stats_window::stats_collapse,
+            debug_panel::debug_collapse,
             strip::strip_grip,
             strip::strip_resize,
             collab_badge::collab_badge,

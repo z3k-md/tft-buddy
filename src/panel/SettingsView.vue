@@ -127,7 +127,7 @@
           />
         </details>
 
-        <section v-if="status?.stats_window_available">
+        <section v-if="status?.debug_panel_available">
           <h3>Developer</h3>
           <SettingSwitch
             label="Show debug panel"

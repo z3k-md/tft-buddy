@@ -24,7 +24,7 @@ pub struct Settings {
     pub shop_marks: bool,
     /// Shop reads per second.
     pub shop_fps: f64,
-    /// Show the game-state reader's stats window in dev builds.
+    /// Show the game-state reader's debug panel in dev builds.
     pub show_stats_window: bool,
     /// Show the plan strip over the game.
     pub plan_strip: bool,
@@ -60,11 +60,11 @@ pub struct Windows {
     /// Where the planner panel sits, as fractions of the game's client area (its centre), once
     /// the player has dragged it. `None` puts it over the board.
     pub panel_pos: Option<Spot>,
-    /// Where dev builds' stats window sits, once the player has dragged it: its top-right corner,
+    /// Where dev builds' debug panel sits, once the player has dragged it: its top-right corner,
     /// not its centre, so its header stays put as it collapses. `None` puts it in the game's
     /// bottom-right corner.
     pub stats_pos: Option<Spot>,
-    /// The stats window is down to its header.
+    /// The debug panel is down to its header.
     pub stats_collapsed: bool,
     /// Where the plan strip sits, once the player has dragged it, as shares of the room it has to
     /// move in, not its centre (`windows/strip.rs`). `None` puts it in the game's bottom-left corner.

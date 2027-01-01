@@ -69,7 +69,7 @@
 </script>
 
 <template>
-  <div class="stats">
+  <div class="readings">
     <section>
       <h2>Game</h2>
       <dl>
@@ -142,7 +142,7 @@
 </template>
 
 <style scoped>
-  .stats {
+  .readings {
     position: absolute;
     inset: 24px 0 0;
     display: grid;

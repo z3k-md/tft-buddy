@@ -24,7 +24,7 @@ use crate::live::screen_reader::{ScreenReader, Watched};
 use crate::planner::Planner;
 use crate::status::Shared;
 use crate::threads;
-use crate::windows::stats_window::StatsWindow;
+use crate::windows::debug_panel::DebugPanel;
 
 /// How often what's known goes out while none of it is new: how long ago it was seen is.
 const UPDATE_EVERY: Duration = Duration::from_millis(200);
@@ -47,7 +47,7 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
         reader,
         presence: Presence::default(),
         told: crate::dev::perf::News::default(),
-        stats: DEV.then(|| StatsWindow::new(app.clone())),
+        debug: DEV.then(|| DebugPanel::new(app.clone())),
         shared: shared.clone(),
     };
     threads::spawn("buddy-gamestate", "the game-state reader", move || {
@@ -69,7 +69,7 @@ fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
 struct ScreenSource {
     reader: Arc<ScreenReader>,
     presence: Presence,
-    stats: Option<StatsWindow>,
+    debug: Option<DebugPanel>,
     told: crate::dev::perf::News,
     shared: Arc<Shared>,
 }
@@ -92,8 +92,8 @@ impl ScreenSource {
     fn look(&mut self, update: &mut dyn FnMut(Sight<'_>)) -> bool {
         let watched = self.reader.watched();
         let Some(game) = &watched.game else {
-            if let Some(stats) = &self.stats {
-                stats.hide();
+            if let Some(debug) = &self.debug {
+                debug.hide();
             }
             update(Sight::Nothing);
             return false;
@@ -108,8 +108,8 @@ impl ScreenSource {
             self.shared.saw_game(game.pid, on != On::Nothing);
         }
         self.tell(&state, on, update);
-        if let Some(stats) = &mut self.stats {
-            stats.update(&state, (on == On::Match).then_some(game));
+        if let Some(debug) = &mut self.debug {
+            debug.update(&state, (on == On::Match).then_some(game));
         }
         true
     }

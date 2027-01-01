@@ -1,4 +1,4 @@
-//! Dev builds: what TFT Buddy itself costs the machine, for the stats window. It counts the app's
+//! Dev builds: what TFT Buddy itself costs the machine, for the debug panel. It counts the app's
 //! process and the WebView2 processes under it, which draw its windows and hold much of its
 //! memory. CPU is a share of the whole machine and memory is the private working set, as Task
 //! Manager counts them.

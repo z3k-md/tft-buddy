@@ -1,6 +1,6 @@
 //! The shop's five cards, read by buddy-vision's shop reader: the same reader the shop marks
 //! use, given the same full-width band of rows it's built around, reading names only (the
-//! stats window shows no trait lines).
+//! debug panel shows no trait lines).
 
 use std::sync::Arc;
 

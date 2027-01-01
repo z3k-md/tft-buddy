@@ -69,7 +69,7 @@ test('the shop read says what it waits for, then how fast it goes', () => {
     hotkey: { keys: 'Ctrl+H', problem: null },
     board_hotkey: { keys: 'Ctrl+S', problem: null },
     shop_marks: true,
-    stats_window_available: false,
+    debug_panel_available: false,
     version: '1.2.3',
     update: null,
   };

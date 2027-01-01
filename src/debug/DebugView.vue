@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Dev builds' debug panel: a header that drags it and collapses it to itself, and what the
   // game-state reader knows. Clicks pass through all but the header. Rust shows, places and sizes
-  // the window (src-tauri/src/windows/stats_window.rs).
+  // the window (src-tauri/src/windows/debug_panel.rs).
   import { computed, shallowRef } from 'vue';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { StatePayload } from '../contract';
@@ -28,7 +28,7 @@
 
   const collapsed = computed(() => payload.value?.collapsed ?? false);
   const drag = () => void getCurrentWindow().startDragging();
-  const collapse = () => void invoke('stats_collapse', { on: !collapsed.value });
+  const collapse = () => void invoke('debug_collapse', { on: !collapsed.value });
 </script>
 
 <template>
@@ -47,7 +47,7 @@
 </template>
 
 <style scoped>
-  /* The part that takes clicks: its height is HEADER in src-tauri/src/windows/stats_window.rs. */
+  /* The part that takes clicks: its height is HEADER in src-tauri/src/windows/debug_panel.rs. */
   header {
     position: absolute;
     inset: 0 0 auto;

@@ -50,7 +50,7 @@ impl Pipeline for GoldPipeline {
             let value = text::agreed(&raw, COPIES, digits.count).filter(|n| *n < 1000);
             (raw, value)
         });
-        // Unread: what every read saw, for the stats window.
+        // Unread: what every read saw, for the debug panel.
         let gold = text::first_value(reads, |raws| {
             let seen: Vec<String> = raws.into_iter().filter(|r| !r.is_empty()).collect();
             (!seen.is_empty()).then(|| seen.join(" | "))
