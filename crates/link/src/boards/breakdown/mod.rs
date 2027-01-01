@@ -97,6 +97,38 @@ pub struct ComponentUse {
     pub per_board: f64,
 }
 
+/// The board asked about.
+struct Asked {
+    units: Vec<UnitNo>,
+    team: Units,
+    /// `None` for one on none of these boards.
+    emblems: Vec<Option<ItemNo>>,
+}
+
+impl Asked {
+    /// `None` when it's hardly begun, or has a champion these boards don't know.
+    fn of(boards: &Boards, unit_ids: &[String], bonus_traits: &[String]) -> Option<Self> {
+        let units = unit_ids.iter().map(|id| boards.unit(id));
+        let units: Vec<UnitNo> = units.collect::<Option<_>>()?;
+        let team = Units::of(&units);
+        let emblems = bonus_traits.iter().map(|id| boards.emblem_of(id));
+        (team.len() >= MIN_TEAM).then(|| Self {
+            units,
+            team,
+            emblems: emblems.collect(),
+        })
+    }
+}
+
+/// How the board asked about placed.
+struct Found<'a> {
+    /// The boards close to it that say what goes with it: those with its emblems, if there are enough.
+    pool: Vec<&'a Game>,
+    games: u32,
+    exact: bool,
+    avg_place: f64,
+}
+
 /// A ranked board close to the one asked about.
 struct Game {
     board: BoardNo,
@@ -131,70 +163,80 @@ impl Boards {
     /// The board with these champions, and an emblem for each of `bonus_traits`. `None` when it's
     /// hardly begun, has a champion these boards don't know, or too few are close to it.
     pub fn breakdown(&self, unit_ids: &[String], bonus_traits: &[String]) -> Option<Breakdown> {
-        let units: Vec<UnitNo> = unit_ids
-            .iter()
-            .map(|id| self.unit(id))
-            .collect::<Option<_>>()?;
-        let team = Units::of(&units);
-        if team.len() < MIN_TEAM {
-            return None;
-        }
-        let emblems: Vec<ItemNo> = bonus_traits
-            .iter()
-            .filter_map(|id| self.emblem_of(id))
-            .collect();
-
-        let near = self.near(team);
-        // No board has an emblem these don't know.
-        let known = emblems.len() == bonus_traits.len();
-        let with = |g: &&Game| known && self.holds_all(g.board, &emblems);
-        let mut pool: Vec<&Game> = near.iter().filter(with).collect();
-        let asked = sorted(&units);
-        let same = |g: &&Game| g.size == asked.len() && sorted(self.units_of(g.board)) == asked;
-        let own = placed(pool.iter().copied().filter(same));
-        let alike = |pool: &[&Game]| placed(pool.iter().copied().filter(|g| g.size == asked.len()));
-        if pool.len() < MIN_EMBLEM_BOARDS || alike(&pool).boards < MIN_SHOWN {
-            pool = near.iter().collect();
-        }
-        let exact = own.boards >= MIN_SHOWN;
-        let shown = if exact { own } else { alike(&pool) };
-        let avg_place = shown.average().filter(|_| shown.boards >= MIN_SHOWN)?;
-
+        let asked = Asked::of(self, unit_ids, bonus_traits)?;
+        let near = self.near(asked.team);
+        let found = self.found(&asked, &near)?;
         let holders = self.emblem_holders(&near);
-        let worn = worn(&holders, &emblems, &units);
-        let (joins, swaps) = self.joins_and_swaps(&pool, team);
-        let builds = self.best_builds(&near, &units, &worn);
+        let (joins, swaps) = self.joins_and_swaps(&found.pool, asked.team);
+        let builds = self.builds_on(&asked, &near, &holders);
         let holder = |(id, items): (&String, Vec<ItemNo>)| Holder {
             unit_id: id.clone(),
             item_ids: items.iter().map(|&i| self.item_id(i).to_owned()).collect(),
         };
         Some(Breakdown {
-            games: shown.boards,
-            exact,
-            avg_place,
+            games: found.games,
+            exact: found.exact,
+            avg_place: found.avg_place,
             units: unit_ids.iter().zip(builds).map(holder).collect(),
-            levels: self.level_boards(&pool, team),
-            emblems: self.emblem_picks(&near, &holders, &units),
-            joins: if units.len() < LARGEST_TEAM {
+            levels: self.level_boards(&found.pool, asked.team),
+            emblems: self.emblem_picks(&near, &holders, &asked.units),
+            joins: if asked.units.len() < LARGEST_TEAM {
                 joins
             } else {
                 Vec::new()
             },
             swaps,
-            components: self.components(&pool),
+            components: self.components(&found.pool),
         })
     }
 
     /// Who of a team, given with its +1 traits, has a full build; nobody when it has no
     /// [`Self::breakdown`].
     pub fn full_builds(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<String> {
-        let found = self.breakdown(unit_ids, bonus_traits);
-        let units = found.into_iter().flat_map(|b| b.units);
-        units
-            // Thief's Gloves, one item, go on whoever is left.
-            .filter(|u| u.item_ids.len() >= SLOTS)
-            .map(|u| u.unit_id)
-            .collect()
+        let builds = || {
+            let asked = Asked::of(self, unit_ids, bonus_traits)?;
+            let near = self.near(asked.team);
+            self.found(&asked, &near)?;
+            Some(self.builds_on(&asked, &near, &self.emblem_holders(&near)))
+        };
+        let builds = builds().unwrap_or_default();
+        // Thief's Gloves, one item, go on whoever is left.
+        let full = unit_ids
+            .iter()
+            .zip(builds)
+            .filter(|(_, b)| b.len() >= SLOTS);
+        full.map(|(id, _)| id.clone()).collect()
+    }
+
+    /// What `near`, the boards close to the one asked about, say of it; `None` when they're too few.
+    fn found<'a>(&self, asked: &Asked, near: &'a [Game]) -> Option<Found<'a>> {
+        // No board has an emblem these don't know.
+        let emblems: Option<Vec<ItemNo>> = asked.emblems.iter().copied().collect();
+        let with = |g: &&Game| emblems.as_ref().is_some_and(|e| self.holds_all(g.board, e));
+        let mut pool: Vec<&Game> = near.iter().filter(with).collect();
+        let units = sorted(&asked.units);
+        let same = |g: &&Game| g.size == units.len() && sorted(self.units_of(g.board)) == units;
+        let own = placed(pool.iter().copied().filter(same));
+        let alike = |pool: &[&Game]| placed(pool.iter().copied().filter(|g| g.size == units.len()));
+        if pool.len() < MIN_EMBLEM_BOARDS || alike(&pool).boards < MIN_SHOWN {
+            pool = near.iter().collect();
+        }
+        let exact = own.boards >= MIN_SHOWN;
+        let shown = if exact { own } else { alike(&pool) };
+        let avg_place = shown.average().filter(|_| shown.boards >= MIN_SHOWN)?;
+        Some(Found {
+            pool,
+            games: shown.boards,
+            exact,
+            avg_place,
+        })
+    }
+
+    /// The best build on each champion of the board, its emblems on whoever usually holds them.
+    fn builds_on(&self, asked: &Asked, near: &[Game], holders: &EmblemHolders) -> Vec<Vec<ItemNo>> {
+        let emblems: Vec<ItemNo> = asked.emblems.iter().flatten().copied().collect();
+        let worn = worn(holders, &emblems, &asked.units);
+        self.best_builds(near, &asked.units, &worn)
     }
 
     fn near(&self, team: Units) -> Vec<Game> {
@@ -371,6 +413,9 @@ mod tests {
         let found = open(&b, &TEAM, &[]).unwrap();
         assert_eq!(items(&found, "carry"), FULL);
         assert_eq!(items(&found, "tank"), [""; 0]);
+        let full = |team: &[&str]| b.boards().full_builds(&strings(team), &[]);
+        assert_eq!(full(&TEAM), ["carry"]);
+        assert_eq!(full(&TEAM[..5]), [""; 0]);
         // Everyone is there in the order asked.
         let ids: Vec<&str> = found.units.iter().map(|u| u.unit_id.as_str()).collect();
         assert_eq!(ids, TEAM);
