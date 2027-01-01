@@ -8,13 +8,14 @@ mod files;
 mod moment;
 
 use std::collections::{BTreeSet, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
-pub use self::files::{frames_in, images_in};
+use self::files::named_by_time;
+pub use self::files::{Recorded, frames_in, images_in};
 pub use self::moment::{Moment, Read};
 use crate::cut::{Cut, Region, Seen};
 use crate::dataset;
@@ -38,7 +39,6 @@ pub const REGIONS: [Region; 6] = [
 /// How many frames are loaded ahead of the one being read.
 const AHEAD: usize = 8;
 
-/// A file of a recording: a whole frame, or a cut of one.
 enum Loaded {
     Frame(RgbaImage),
     Cut(Cut),
@@ -55,8 +55,8 @@ impl Loaded {
 }
 
 /// Whether two files of a recording are cuts of the same frame, which they're both named after.
-fn of_one_frame((t_ms, path): &(u64, PathBuf), (other_ms, other): &(u64, PathBuf)) -> bool {
-    t_ms == other_ms && path.file_name() == other.file_name()
+fn of_one_frame(a: &Recorded, b: &Recorded) -> bool {
+    a.t_ms == b.t_ms && a.path.file_name() == b.path.file_name()
 }
 
 /// Reads a recording from its first frame to its last.
@@ -83,28 +83,26 @@ impl Replay {
         }
     }
 
-    /// What there is to read in a recording, and when each was captured, in order: its frames
-    /// ([`frames_in`]) or, of a match of the collected dataset, its cuts.
-    pub fn files(dir: &Path) -> Result<Vec<(u64, PathBuf)>, String> {
+    /// What there is to read in a recording, in order: its frames ([`frames_in`]) or, of a match of
+    /// the collected dataset, its cuts.
+    pub fn files(dir: &Path) -> Result<Vec<Recorded>, String> {
         let cuts = dataset::cuts_in(dir);
         if cuts.is_empty() {
             return frames_in(dir);
         }
-        let t_ms = |p: &Path| p.file_stem()?.to_str()?.parse().ok();
-        let timed = |p: PathBuf| Some((t_ms(&p)?, p));
-        let mut cuts: Vec<(u64, PathBuf)> = cuts.into_iter().filter_map(timed).collect();
+        let mut cuts: Vec<Recorded> = cuts.into_iter().filter_map(named_by_time).collect();
         cuts.sort();
         Ok(cuts)
     }
 
     /// [`Self::files`] of a collected match, with those of its bursts ([`crate::dataset`]) among them.
-    pub fn files_with_bursts(game: &Path) -> Result<Vec<(u64, PathBuf)>, String> {
+    pub fn files_with_bursts(game: &Path) -> Result<Vec<Recorded>, String> {
         let mut files = Self::files(game)?;
-        let of_board = |(_, p): &&(u64, PathBuf)| p.parent().is_some_and(|d| d.ends_with("board"));
-        let own: BTreeSet<u64> = files.iter().filter(of_board).map(|(t, _)| *t).collect();
+        let of_board = |f: &&Recorded| f.path.parent().is_some_and(|d| d.ends_with("board"));
+        let own: BTreeSet<u64> = files.iter().filter(of_board).map(|f| f.t_ms).collect();
         for burst in dataset::bursts_in(game) {
             let cuts = Self::files(&burst.folder(game))?.into_iter();
-            files.extend(cuts.filter(|(t, _)| !own.contains(t)));
+            files.extend(cuts.filter(|f| !own.contains(&f.t_ms)));
         }
         files.sort();
         Ok(files)
@@ -114,24 +112,23 @@ impl Replay {
     /// loaded: they're named on stderr and passed over.
     pub fn read<'a>(
         &mut self,
-        files: &'a [(u64, PathBuf)],
+        files: &'a [Recorded],
         mut take: impl FnMut(Moment) -> Result<(), String>,
     ) -> Result<usize, String> {
         self.stages = files
             .iter()
-            .filter_map(|(_, path)| dataset::stage_in(path))
+            .filter_map(|f| dataset::stage_in(&f.path))
             .collect();
         let mut unread = 0;
         std::thread::scope(|s| {
             // Most of the time goes to decoding, and that needs no order.
-            let load = |(_, path): &'a (u64, PathBuf)| (path, s.spawn(move || Loaded::of(path)));
+            let load = |f: &'a Recorded| (&f.path, s.spawn(|| Loaded::of(&f.path)));
             let mut frames = files
                 .chunk_by(of_one_frame)
-                .map(|files| (files[0].0, files.iter().map(load).collect::<Vec<_>>()));
+                .map(|files| (&files[0], files.iter().map(load).collect::<Vec<_>>()));
             let mut ahead: VecDeque<_> = frames.by_ref().take(AHEAD).collect();
-            while let Some((t_ms, loads)) = ahead.pop_front() {
+            while let Some((first, loads)) = ahead.pop_front() {
                 ahead.extend(frames.next());
-                let file = loads[0].0;
                 let mut loaded = Vec::new();
                 for (path, load) in loads {
                     match load.join().unwrap_or_else(|_| Err("it panicked".into())) {
@@ -143,15 +140,16 @@ impl Replay {
                     }
                 }
                 if !loaded.is_empty() {
-                    take(self.moment(t_ms, file, loaded))?;
+                    take(self.moment(first, loaded))?;
                 }
             }
             Ok(unread)
         })
     }
 
-    /// Reads a frame, or the cuts kept of one.
-    fn moment(&mut self, t_ms: u64, path: &Path, loaded: Vec<Loaded>) -> Moment {
+    /// Reads a frame, or the cuts kept of one, `first` the first of its files.
+    fn moment(&mut self, first: &Recorded, loaded: Vec<Loaded>) -> Moment {
+        let t_ms = first.t_ms;
         let (mut cuts, mut closed) = (Vec::new(), Vec::new());
         for part in loaded {
             match part {
@@ -168,7 +166,7 @@ impl Replay {
         let in_order = REGIONS.map(|region| cuts.iter().find(|c| c.region() == region));
         let reads = in_order.into_iter().flatten();
         let reads = reads.filter_map(|cut| self.read_cut(cut)).collect();
-        let file = path.file_name().unwrap_or_default().to_string_lossy();
+        let file = first.path.file_name().unwrap_or_default().to_string_lossy();
         Moment {
             t_ms,
             file: file.into_owned(),

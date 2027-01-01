@@ -300,7 +300,7 @@ mod tests {
         };
         let burst = burst.folder(game);
         let files = Replay::files(&burst).expect("cuts");
-        (burst, files.into_iter().map(|(t, _)| t).collect())
+        (burst, files.into_iter().map(|f| f.t_ms).collect())
     }
 
     #[test]
@@ -367,7 +367,7 @@ mod tests {
         .unwrap();
         assert_eq!(Replay::files(&game).unwrap().len(), 1);
         let all = Replay::files_with_bursts(&game).unwrap();
-        let first: Vec<u64> = all.iter().map(|(t, _)| *t).take(30).collect();
+        let first: Vec<u64> = all.iter().map(|f| f.t_ms).take(30).collect();
         assert_eq!(first, times);
     }
 

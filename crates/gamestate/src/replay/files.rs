@@ -5,25 +5,41 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-/// A recording's frames with when each was captured, Unix ms, oldest first: those its
-/// `frames.jsonl` lists (`{"t_ms", "file"}`), or without one the files named by their time.
-pub fn frames_in(dir: &Path) -> Result<Vec<(u64, PathBuf)>, String> {
-    let mut frames: Vec<(u64, PathBuf)> = match fs::read_to_string(dir.join("frames.jsonl")) {
+/// A file of a recording: a whole frame, or a cut of one.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Recorded {
+    /// When it was captured, Unix ms.
+    pub t_ms: u64,
+    pub path: PathBuf,
+}
+
+/// A recording's frames, oldest first: those its `frames.jsonl` lists (`{"t_ms", "file"}`), or
+/// without one the files named by their time.
+pub fn frames_in(dir: &Path) -> Result<Vec<Recorded>, String> {
+    let mut frames: Vec<Recorded> = match fs::read_to_string(dir.join("frames.jsonl")) {
         Ok(list) => list
             .lines()
             .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-            .filter_map(|l| Some((l["t_ms"].as_u64()?, dir.join(l["file"].as_str()?))))
+            .filter_map(|l| {
+                Some(Recorded {
+                    t_ms: l["t_ms"].as_u64()?,
+                    path: dir.join(l["file"].as_str()?),
+                })
+            })
             .collect(),
         Err(_) => fs::read_dir(dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?
-            .filter_map(|e| {
-                let path = e.ok()?.path();
-                Some((path.file_stem()?.to_str()?.parse().ok()?, path))
-            })
+            .filter_map(|e| named_by_time(e.ok()?.path()))
             .collect(),
     };
     frames.sort();
     Ok(frames)
+}
+
+/// A file whose name is when it was captured.
+pub(super) fn named_by_time(path: PathBuf) -> Option<Recorded> {
+    let t_ms = path.file_stem()?.to_str()?.parse().ok()?;
+    Some(Recorded { t_ms, path })
 }
 
 /// Every image named, those in a folder in name order.
