@@ -476,6 +476,22 @@ fn an_empty_slot_is_not_a_card_and_not_read_again() {
     assert_eq!(rig.asked(), [Asked::Check(4)], "only the cards");
 }
 
+/// There are no trait lines in an empty slot to wait for.
+#[test]
+fn a_bought_card_asks_for_no_trait_lines() {
+    let mut rig = Rig::new(NAMES);
+    for _ in 0..40 {
+        rig.read(&frame(true, [50; 5]));
+    }
+    rig.asked();
+    rig.read(&frame(true, [50, 0, 50, 50, 50]));
+    for _ in 0..40 {
+        let read = rig.read(&frame(true, [50, 0, 50, 50, 50]));
+        assert!(read.cards[1].traits.is_none() && read.cards[0].traits.is_some());
+    }
+    assert_eq!(rig.asked(), [Asked::Names]);
+}
+
 #[test]
 fn a_name_the_reads_disagree_on_is_read_again_a_few_times() {
     let mut rig = Rig::new(NAMES);

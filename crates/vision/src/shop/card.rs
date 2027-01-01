@@ -83,9 +83,10 @@ impl Card {
     /// Its trait lines are to be read on a still frame: they never were, or on a `retry` they
     /// changed or were read only once.
     pub fn traits_due(&self, look: &Look, retry: bool) -> bool {
-        self.traits(look).is_none_or(|read| {
-            retry && look.occupied && (look.traits_changed(&read.from) || read.times < TRAIT_READS)
-        })
+        look.occupied
+            && self.traits(look).is_none_or(|read| {
+                retry && (look.traits_changed(&read.from) || read.times < TRAIT_READS)
+            })
     }
 
     /// Takes in what the names row says.
