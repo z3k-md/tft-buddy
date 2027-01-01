@@ -21,15 +21,7 @@ impl GameState {
             gold: latest(&self.gold, |g| *g),
             streak: latest(&self.streak, |s| *s),
             shop: latest(&self.shop, |slots| slots.iter().map(units::card).collect()),
-            units: latest(&self.board, |board| {
-                let instruments = self.instruments.placed().into_iter().map(instrument);
-                board
-                    .units
-                    .iter()
-                    .map(Unit::from)
-                    .chain(instruments)
-                    .collect()
-            }),
+            units: latest(&self.board, |_| self.placed()),
             traits: latest(&self.traits, |t| t.rows.iter().filter_map(count).collect()),
             augments: latest(&self.augments, |a| a.iter().map(augment).collect()),
             players: (1..)
@@ -59,7 +51,7 @@ impl From<&state::BoardUnit> for Unit {
     }
 }
 
-fn instrument((id, spot): (&str, Spot)) -> Unit {
+pub(crate) fn instrument((id, spot): (&str, Spot)) -> Unit {
     Unit {
         unit_id: Some(id.to_owned()),
         star: None,

@@ -26,6 +26,7 @@ pub use reading::{
 use crate::cut::Region;
 use crate::gate::Scene;
 use crate::known::{Known, Since, Visibility};
+use crate::match_state::instrument;
 use crate::matches::{Cause, Epoch, NewMatch};
 use crate::odds::{self, Odds};
 use crate::players::standings::{self, Standings};
@@ -102,11 +103,12 @@ impl GameState {
         self.units.followed()
     }
 
-    /// The player's units, each with where it stands: what [`rules::BOARD`] calls the same board may
-    /// have them elsewhere.
+    /// The player's units and the instruments, each with where it stands: what [`rules::BOARD`]
+    /// calls the same board may have them elsewhere.
     pub(crate) fn placed(&self) -> Vec<Unit> {
         let units = self.board.value.iter().flat_map(|b| &b.units);
-        units.map(Unit::from).collect()
+        let instruments = self.instruments.placed().into_iter().map(instrument);
+        units.map(Unit::from).chain(instruments).collect()
     }
 
     /// Since when each field `region` gives has been as it is: one for each place in the player

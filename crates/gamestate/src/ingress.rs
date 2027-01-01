@@ -54,7 +54,8 @@ impl Ingress {
     /// What there is to look at in a frame captured at `t_ms`.
     pub fn due<'a>(&mut self, frame: impl Into<Frame<'a>>, t_ms: u64) -> Due<'a> {
         let frame = frame.into();
-        let since_whole = self.whole_ms.map(|last| t_ms.saturating_sub(last));
+        // `None` after the clock was set back too.
+        let since_whole = self.whole_ms.and_then(|last| t_ms.checked_sub(last));
         let part = if since_whole.is_none_or(|ms| ms + EARLY_MS >= WHOLE_EVERY_MS) {
             Part::Whole
         } else {
@@ -194,6 +195,10 @@ mod tests {
             (1_033, false),
             (1_066, false),
             (1_100, true),
+            (1_190, true),
+            // The clock was set back.
+            (500, true),
+            (600, true),
             (1_190, true),
         ] {
             let due = ingress.due(&frame, t_ms);

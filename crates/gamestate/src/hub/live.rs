@@ -209,6 +209,33 @@ impl Taken {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pipelines::board::instruments::Instrument;
+    use crate::pipelines::board::{Phase, RoundKind};
+    use crate::state::{BoardRead, Reading, Spot};
+
+    #[test]
+    fn an_instrument_that_moved_is_news() {
+        let mut live = Live::default();
+        let mut news = |column, t_ms| {
+            let spot = Spot::Hex { row: 1, column };
+            let board = BoardRead {
+                t_ms,
+                instruments: Some(vec![Instrument { spot, band: 2 }]),
+                ..BoardRead::default()
+            };
+            let reading = Reading::Board {
+                board: Some(board),
+                phase: Phase::Planning,
+                round: RoundKind::Unknown,
+            };
+            let before = live.news.count;
+            live.take(Fresh::new(reading, t_ms, 0.0, &mut MatchWatch::default()));
+            live.news.count > before
+        };
+        assert!(news(1, 1_000));
+        assert!(!news(1, 1_100));
+        assert!(news(2, 1_200));
+    }
 
     #[test]
     fn only_what_is_on_screen_has_an_age() {
