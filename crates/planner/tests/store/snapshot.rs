@@ -136,3 +136,50 @@ fn a_snapshot_brings_the_emblems_there_are() {
     let bonus = s.state().active.bonus_traits;
     assert_eq!(bonus, ["DA_Arcanist19", "DA_Mosher19", "DA_Mosher19"]);
 }
+
+/// It copies the board of the match just played, so it's no sign that the player is on to the next.
+#[test]
+fn a_snapshot_after_the_last_shop_goes_with_the_match() {
+    let snap = |s: &mut PlanStore| {
+        let board = [on(Some("DA_Olaf19"), 0, 3)];
+        let now = T0 + 1000 * s.revision() + 500;
+        s.snapshot(&board, vec![], now).unwrap();
+    };
+    let played = || {
+        let mut s = new_store();
+        let played_until = ok(&mut s, add("DA_Jinx19")).active.updated_ms;
+        (s, played_until)
+    };
+    let left = |mut s: PlanStore, played_until| {
+        s.end_match(played_until, LATER);
+        s.active().units.len()
+    };
+
+    // Over the board that was up, into a new one beside a saved one, and onto a blank one.
+    let (mut s, until) = played();
+    snap(&mut s);
+    snap(&mut s);
+    assert_eq!(left(s, until), 0);
+    let (mut s, _) = played();
+    let name = "Saved".into();
+    let until = ok(&mut s, PlanEdit::SaveAs { name }).active.updated_ms;
+    snap(&mut s);
+    assert_eq!(left(s, until), 0);
+    let (mut s, until) = played();
+    ok(&mut s, PlanEdit::New { name: None });
+    snap(&mut s);
+    assert_eq!(left(s, until), 0);
+
+    // Edited since, it's what the player builds on.
+    let (mut s, until) = played();
+    snap(&mut s);
+    ok(&mut s, add("DA_Lux19"));
+    assert_eq!(left(s, until), 2);
+
+    // Nor does it make a board built since the last match's: undo has it.
+    let (mut s, until) = played();
+    ok(&mut s, add("DA_Lux19"));
+    snap(&mut s);
+    assert!(!s.end_match(until, LATER));
+    assert_eq!(ok(&mut s, PlanEdit::Undo).active.units.len(), 2);
+}

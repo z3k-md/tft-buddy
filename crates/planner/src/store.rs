@@ -25,6 +25,13 @@ use buddy_set::Catalog;
 /// How many edits [`PlanEdit::Undo`] can take back.
 pub const UNDO_DEPTH: usize = 100;
 
+/// When the player last touched a plan, while its [`Plan::updated_ms`] is as it was: an edit
+/// since is the last touch.
+struct Touched {
+    updated_ms: u64,
+    at_ms: u64,
+}
+
 /// The plans and everything that changes them.
 pub struct PlanStore {
     catalog: Arc<Catalog>,
@@ -37,8 +44,8 @@ pub struct PlanStore {
     next_id: u64,
     /// By plan id: its board before each undoable edit, newest last.
     undo: BTreeMap<String, VecDeque<Board>>,
-    /// By plan id: when the player opened its tab this session, Unix ms.
-    opened_ms: BTreeMap<String, u64>,
+    /// By plan id, where [`Plan::updated_ms`] isn't when the player last touched it.
+    touched: BTreeMap<String, Touched>,
     /// Some change isn't on disk.
     dirty: bool,
     /// The newest revision a write reported on ([`PlanStore::written`]).
@@ -61,7 +68,7 @@ impl PlanStore {
             revision: file.revision,
             next_id: file.next_id,
             undo: BTreeMap::new(),
-            opened_ms: BTreeMap::new(),
+            touched: BTreeMap::new(),
             dirty: false,
             reported: file.revision,
             load_note: None,
@@ -251,11 +258,20 @@ impl PlanStore {
         true
     }
 
-    /// When the player last changed this plan or opened its tab, Unix ms.
+    /// When the player last changed this plan or opened its tab, Unix ms. A snapshot isn't counted: it
+    /// copies the board of the match being played, or just played.
     fn touched_ms(&self, plan_id: &str) -> u64 {
-        let changed = self.plan(plan_id).map(|plan| plan.updated_ms);
-        let opened = self.opened_ms.get(plan_id).copied();
-        changed.max(opened).unwrap_or(0)
+        let updated_ms = self.plan(plan_id).map_or(0, |plan| plan.updated_ms);
+        let touched = self.touched.get(plan_id);
+        let touched = touched.filter(|touched| touched.updated_ms == updated_ms);
+        touched.map_or(updated_ms, |touched| touched.at_ms)
+    }
+
+    /// Has the active plan last touched at `at_ms`, until its next edit.
+    fn touch_active(&mut self, at_ms: u64) {
+        let Plan { id, updated_ms, .. } = self.active();
+        let (id, updated_ms) = (id.clone(), *updated_ms);
+        self.touched.insert(id, Touched { updated_ms, at_ms });
     }
 
     /// Closes the active board when it was never used and another is open, whose board takes over: a
@@ -301,10 +317,17 @@ impl PlanStore {
             // It may have been a comp's.
             self.plans[self.active].name = NEW_PLAN.to_owned();
         }
+        // A blank board holds nothing of the player's.
+        let touched_ms = if self.unused() {
+            0
+        } else {
+            self.touched_ms(&self.active().id)
+        };
         self.edit_board(now_ms, |_, b| {
             *b = seen;
             Ok(())
         })?;
+        self.touch_active(touched_ms);
         self.changed();
         Ok(copied)
     }
@@ -384,11 +407,14 @@ impl PlanStore {
             }
             PlanEdit::Load { plan_id } => {
                 let i = self.find(&plan_id)?;
-                if !self.tabs.has(&plan_id) {
+                let opens = !self.tabs.has(&plan_id);
+                if opens {
                     self.room()?;
-                    self.opened_ms.insert(plan_id, now_ms);
                 }
                 self.active = i;
+                if opens {
+                    self.touch_active(now_ms);
+                }
             }
             PlanEdit::Rename { plan_id, name } => {
                 let i = self.find(&plan_id)?;
@@ -597,7 +623,7 @@ impl PlanStore {
     fn settle_tabs(&mut self) {
         self.tabs.settle(&self.plans, &self.plans[self.active].id);
         self.undo.retain(|id, _| self.tabs.has(id));
-        self.opened_ms.retain(|id, _| self.tabs.has(id));
+        self.touched.retain(|id, _| self.tabs.has(id));
     }
 
     /// Drops every plan `f` is false for but the active one.
