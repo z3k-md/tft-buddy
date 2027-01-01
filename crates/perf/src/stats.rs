@@ -246,6 +246,9 @@ mod tests {
         for _ in 0..3 {
             stats.add(key("steady"), call(began, 9, 9));
         }
+        for wall in [2, 20] {
+            stats.add(key("twice"), call(began, wall, 0));
+        }
         stats.count("skipped", "gold");
         stats.count("skipped", "gold");
         let out = stats.summary(10.0, began, Some(10.0));
@@ -256,8 +259,9 @@ mod tests {
         assert_eq!((read.cpu_ms, read.self_cpu_ms), (Some(26.0), Some(4.0)));
         assert_eq!((read.max_ms, &read.h[..]), (20.0, &[71, 3, 97, 1][..]));
         assert_eq!(read.parent.as_deref(), Some("frame"));
-        assert_eq!(out.slow.len(), 1);
-        assert_eq!((out.slow[0].span, out.slow[0].t), ("read", 1.0));
+        let mut slow: Vec<_> = out.slow.iter().map(|s| (s.span, s.t)).collect();
+        slow.sort_by_key(|s| s.0);
+        assert_eq!(slow, [("read", 1.0), ("twice", 1.0)]);
         assert_eq!((out.counts.len(), out.counts[0].n), (1, 2));
     }
 

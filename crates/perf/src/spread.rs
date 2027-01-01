@@ -29,9 +29,9 @@ impl Spread {
         self.n
     }
 
-    /// Where the middle one lies.
+    /// Where the middle one lies, the lower of two: of two calls, the slow one isn't its own usual.
     pub fn median(&self) -> Duration {
-        let mut left = self.n / 2;
+        let mut left = self.n.saturating_sub(1) / 2;
         for (slot, &n) in self.counts.iter().enumerate() {
             if left < n as usize {
                 return Duration::from_micros(start(slot));
