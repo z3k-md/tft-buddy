@@ -6,7 +6,7 @@ import type { MarksSwitch } from '../marks';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith, type CompBoard } from './plans';
-import type { Hex, PlanSummary, TeamCodeExport } from '../contract';
+import type { Hex, PlanState, TeamCodeExport } from '../contract';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
@@ -94,20 +94,20 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
     const name = called.trim() || null;
-    let same = undefined as PlanSummary | undefined;
+    const same = (s: PlanState) => planWith(s.saved, known, bonus_traits, s.active.id);
     const out = await edit((s) => {
-      same = planWith(s.saved, known, bonus_traits, s.active.id);
-      if (!same) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
-      return same.id === s.active.id ? null : { kind: 'load', plan_id: same.id };
+      const plan = same(s);
+      if (!plan) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
+      return plan.id === s.active.id ? null : { kind: 'load', plan_id: plan.id };
     });
-    if (same) {
-      if (state.value?.active.id !== same.id) return false;
-      if (same.name !== name) toast(`Opened “${same.name}”, which has the same board`, 'info');
+    if (out?.report?.kind === 'add_comp') {
+      const { skipped } = out.report;
+      if (skipped.length) toast(`Added ${called} · ${skipped.length} not in this set`, 'info');
       return true;
     }
-    if (out?.report?.kind !== 'add_comp') return false;
-    const { skipped } = out.report;
-    if (skipped.length) toast(`Added ${called} · ${skipped.length} not in this set`, 'info');
+    const plan = state.value && same(state.value);
+    if (!plan || plan.id !== state.value?.active.id) return false;
+    if (plan.name !== name) toast(`Opened “${plan.name}”, which has the same board`, 'info');
     return true;
   }
 
