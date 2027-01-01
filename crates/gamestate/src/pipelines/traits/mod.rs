@@ -129,7 +129,9 @@ mod tests {
     use image::{Rgba, imageops};
 
     use super::*;
-    use crate::testing::one_word;
+    use crate::testing::{cut, fill, one_word};
+
+    const PLATE: Rgba<u8> = Rgba([14, 20, 26, 255]);
 
     /// An engine that reads what it's told to, and counts how often it's asked.
     #[derive(Default)]
@@ -162,15 +164,16 @@ mod tests {
         (TraitsPipeline::new(engine.clone()), engine)
     }
 
-    /// A list of one trait, "Trickshot 1", off a real cut, when there are any (`buddy_cases`).
-    fn trickshot() -> Option<Cut> {
-        let case = buddy_cases::dir("cases")?.join("traits/1796668366098.png");
-        let (mut cut, _) = Cut::load(&case).unwrap();
-        let end = (middle(0) + middle(1)) as u32 / 2;
-        for (_, _, p) in cut.image.enumerate_pixels_mut().filter(|p| p.1 >= end) {
-            *p = Rgba([0, 0, 0, 255]);
+    /// A list of one trait that's started, its name in strokes for letters, and "1" under it.
+    fn list() -> Cut {
+        let mut image = RgbaImage::from_pixel(TRAITS.w as u32, TRAITS.h as u32, PLATE);
+        let (x, y) = (name::STARTED_X as u32 + 2, middle(0) as u32);
+        let ink = [225, 220, 210];
+        for (n, tall) in (0..).zip([13, 9, 12, 9, 13, 10, 9, 13, 9, 11, 13, 9]) {
+            fill(&mut image, x + 7 * n, y - 4 - tall, 3, tall, ink);
         }
-        Some(cut)
+        fill(&mut image, x, y + 11, 3, 12, ink);
+        cut(Region::Traits, image)
     }
 
     /// The names in the list.
@@ -188,33 +191,25 @@ mod tests {
     #[test]
     fn a_name_is_asked_for_once() {
         let (mut p, engine) = new();
-        let Some(cut) = trickshot() else {
-            return;
-        };
         engine.say("Trickshot");
-        assert_eq!(names(&mut p, &cut), ["Trickshot"]);
+        assert_eq!(names(&mut p, &list()), ["Trickshot"]);
         assert_eq!(engine.asked(), 1);
         engine.say("");
-        assert_eq!(names(&mut p, &cut), ["Trickshot"]);
+        assert_eq!(names(&mut p, &list()), ["Trickshot"]);
         assert_eq!(engine.asked(), 0);
     }
 
     #[test]
     fn a_name_matched_unsurely_is_not_known_by_that_picture() {
         let (mut p, engine) = new();
-        let Some(cut) = trickshot() else {
-            return;
-        };
         engine.say("Trickshot");
-        names(&mut p, &cut);
+        names(&mut p, &list());
         assert_eq!(engine.asked(), 1);
         // Blurred too much for the engine, and to be surely the same.
-        let Some(mut blurred) = trickshot() else {
-            return;
-        };
+        let mut blurred = list();
         let (x, y) = (name::STARTED_X as u32, (middle(0) + name::NAME_Y.0) as u32);
         let h = (name::NAME_Y.1 - name::NAME_Y.0) as u32;
-        let name = imageops::crop_imm(&cut.image, x, y, name::NAME_W as u32, h).to_image();
+        let name = imageops::crop_imm(&blurred.image, x, y, name::NAME_W as u32, h).to_image();
         let name = imageops::blur(&name, 1.3);
         imageops::replace(&mut blurred.image, &name, x.into(), y.into());
         engine.say("");
@@ -227,13 +222,10 @@ mod tests {
     #[test]
     fn a_name_read_as_nothing_is_asked_for_again() {
         let (mut p, engine) = new();
-        let Some(cut) = trickshot() else {
-            return;
-        };
-        assert!(names(&mut p, &cut).is_empty());
+        assert!(names(&mut p, &list()).is_empty());
         assert_eq!(engine.asked(), 1);
         engine.say("Trickshot");
-        assert_eq!(names(&mut p, &cut), ["Trickshot"]);
+        assert_eq!(names(&mut p, &list()), ["Trickshot"]);
         assert_eq!(engine.asked(), 1);
     }
 }

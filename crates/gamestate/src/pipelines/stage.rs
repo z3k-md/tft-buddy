@@ -10,12 +10,8 @@
 //!
 //! The OS engine often returns nothing for these three short glyphs as they come: their soft
 //! glow and the bar's texture behind them put it off, and the collapsed bar is see-through, so
-//! the scene shows behind it. So the label is first read as the ink the finder saw, white on
-//! black and a pixel bolder: the collapsed bar's strokes are a pixel or two thin, and read thin
-//! they come back as other digits ("4-7" as "44"). Then as the ink as it is; then as its bright
-//! cores, measured against its own brightness range so a dimmed bar (between rounds) reads like
-//! a lit one; then as it comes, at a few sizes, until one gives a stage. Some labels ("5-5") come
-//! back as nothing every way, and then each digit is read on its own, as a row of itself.
+//! the scene shows behind it. So they're drawn clean in one way after another until one gives a
+//! stage. Some labels ("5-5") come back as nothing every way, and then each digit is read alone.
 
 use std::sync::Arc;
 
@@ -84,6 +80,7 @@ impl Pipeline for StagePipeline {
         let bold = glyph::bold(&label.ink);
         let [small, large] = INK_SCALES;
         let tries = [
+            // First, as thin strokes come back as other digits.
             (&bold, small),
             (&bold, large),
             (&label.ink, small),
@@ -208,7 +205,7 @@ fn cores(image: &RgbaImage) -> RgbaImage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, SaysEach, cut};
     use image::Rgba;
 
     #[test]
@@ -227,6 +224,30 @@ mod tests {
     fn a_flat_cut_has_no_cores() {
         let c = cores(&RgbaImage::from_pixel(4, 2, Rgba([90, 90, 90, 255])));
         assert!(c.pixels().all(|p| p[0] == 0));
+    }
+
+    #[test]
+    fn a_label_is_read_every_way_it_is_drawn_and_then_digit_by_digit() {
+        let mut image = RgbaImage::from_pixel(180, 42, Rgba([25, 35, 35, 255]));
+        fill(&mut image, 56, 10, 13, 19);
+        fill(&mut image, 73, 21, 6, 3);
+        fill(&mut image, 83, 10, 13, 19);
+        let read = |misses: usize, reads: &[&'static str]| {
+            let ocr = Arc::new(SaysEach::of(&[&vec![""; misses], reads].concat()));
+            match (StagePipeline { ocr }).read(&cut(Region::Stage, image.clone())) {
+                Reading::Stage { stage } => stage.and_then(|s| s.value),
+                r => panic!("{r:?}"),
+            }
+        };
+        let stage = Some(Stage { stage: 2, round: 5 });
+        for misses in 0..7 {
+            assert_eq!(read(misses, &["2-5"]), stage, "after {misses}");
+        }
+        assert_eq!(read(7, &["2-5"]), None);
+        assert_eq!(read(7, &["2 2 2", "5 5 5"]), stage);
+        // Copies that differ are read again, larger.
+        assert_eq!(read(7, &["2 2 7", "222", "5 5 5"]), stage);
+        assert_eq!(read(7, &["2 2 2", "5 5", "5 S"]), None);
     }
 
     /// Fills a box of a cut with cream.

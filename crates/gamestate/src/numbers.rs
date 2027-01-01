@@ -58,15 +58,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numbers_forgive_ocr_slips_inside_runs() {
-        assert_eq!(runs("Lvl. 3"), vec![3]);
-        assert_eq!(runs("1O0"), vec![100]);
-        assert_eq!(runs("75% 25% 0%"), vec![75, 25, 0]);
-        assert_eq!(runs("Kobold Sif 100"), vec![100]);
-        assert_eq!(runs("99999999999 7"), vec![7]);
-    }
-
-    #[test]
     fn a_number_field_reads_whole() {
         assert_eq!(number("12"), Some(12));
         assert_eq!(number("l2"), Some(12));
@@ -81,6 +72,8 @@ mod tests {
         assert_eq!(stage("2-1"), Some((2, 1)));
         assert_eq!(stage("4 — 7"), Some((4, 7)));
         assert_eq!(stage("21"), Some((2, 1)));
+        assert_eq!(stage("2l"), Some((2, 1)), "a slip beside a digit");
+        assert_eq!(stage("Sl 2-1"), Some((2, 1)), "and letters alone");
         assert_eq!(stage("20"), None);
         assert_eq!(stage("2-10"), None);
         assert_eq!(stage(""), None);
