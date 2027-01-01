@@ -17,10 +17,11 @@
 //! only for a moment ([`MAX_GAP_MS`]).
 
 use super::{
-    ALIKE, Came, Looks, MAX_GAP_MS, STILL_PX, Tracked, Units, has_one_more, only, shown,
-    stars_agree, stars_agree_or_rose,
+    ALIKE, Came, Looks, MAX_GAP_MS, Tracked, Units, has_one_more, only, shown, stars_agree,
+    stars_agree_or_rose,
 };
 use crate::layout::Px;
+use crate::pipelines::board::bars::WIDTH;
 use crate::sight::{Look, Sight};
 use crate::state::{BoardRead, BoardUnit, Spot};
 
@@ -32,21 +33,21 @@ pub(super) const GONE_MS: u64 = 3_000;
 const STILL_ALIKE: f32 = 0.5;
 /// As alike as this and one may still be the other, for all the picture says.
 const MAYBE_ALIKE: f32 = 0.3;
-/// How far the bar of a unit that stands still may seem to move, as a share of its width.
-const BAR_STAYS: f32 = 0.05;
 /// A look leaves a champion open while it's no further from them than this beyond the nearest.
 const ABOUT_AS_NEAR: f32 = 0.2;
 
-/// The width of a health bar, reference units.
-const BAR_WIDTH: f32 = 116.0;
+/// How far the bar of a unit that stands may seem to move, and with another held over it, when the two
+/// are hard to tell apart. This and the rest of the distances here are in reference units.
+const STILL: f32 = 1.0;
+const STILL_BENEATH: f32 = 5.8;
 /// A bar further than this from another's place is another's.
-const ELSEWHERE_PX: f32 = 3.0;
+const ELSEWHERE: f32 = 3.0;
 /// The furthest that a bar still hides much of one under it, across and down.
-const HIDES_PX: (f32, f32) = (75.0, 11.0);
+const HIDES: (f32, f32) = (75.0, 11.0);
 /// Boards no further apart than this show a hand's every move, ms.
 const CLOSE_MS: u64 = 400;
 /// The furthest a hand carries a unit between two boards [`CLOSE_MS`] apart.
-const CARRIED_PX: f32 = 400.0;
+const CARRIED: f32 = 400.0;
 /// Looks that all say someone else, one after the other, give a unit that hasn't moved another name
 /// once there are as many as gave it the one it has: at least the first of these, and never more than
 /// the second. Each is a second's worth.
@@ -100,7 +101,7 @@ impl<'b> Pairing<'_, 'b> {
                 tracked.spot == unit.spot
                     && its_own
                     && stars_agree_or_rose(tracked.star, unit.star)
-                    && bar_off(tracked.bar, unit.bar).is_some_and(|off| off <= STILL_PX)
+                    && bar_off(tracked.bar, unit.bar).is_some_and(|off| off <= STILL)
                     && if self.lately {
                         !tracked.outweighed(unit, self.t_ms)
                     } else {
@@ -130,7 +131,7 @@ impl<'b> Pairing<'_, 'b> {
                 let same = tracked.spot == unit.spot && stars_agree(tracked.star, unit.star);
                 same && tracked.gone_ms.is_none()
                     && tracked.name().is_some()
-                    && bar_stayed(tracked.bar, unit.bar)
+                    && bar_off(tracked.bar, unit.bar).is_none_or(|off| off <= STILL_BENEATH)
             });
             if let Some(h) = stood {
                 self.take(u, h, By::Beneath);
@@ -156,7 +157,7 @@ impl<'b> Pairing<'_, 'b> {
             return;
         };
         let (tracked, unit) = (&self.tracked[h], &self.units[u]);
-        let near = bar_off(tracked.bar, unit.bar).is_some_and(|off| off <= CARRIED_PX);
+        let near = bar_off(tracked.bar, unit.bar).is_some_and(|off| off <= CARRIED);
         if near && stars_agree(tracked.star, unit.star) {
             self.take(u, h, By::Carried);
         }
@@ -474,7 +475,7 @@ impl Tracked {
         t_ms: u64,
         before_ms: Option<u64>,
     ) {
-        if bar_off(self.bar, unit.bar).is_some_and(|off| off > STILL_PX) {
+        if bar_off(self.bar, unit.bar).is_some_and(|off| off > STILL) {
             self.moved_ms = t_ms;
         } else if self.home == Some(self.spot) {
             // Where the bench's slots are may only just have been learned.
@@ -549,20 +550,15 @@ impl Tracked {
 /// How far a bar is from where it was, reference units. `None` for units made up without one.
 pub(super) fn bar_off(was: Px, is: Px) -> Option<f32> {
     let moved = was.x.abs_diff(is.x).max(was.y.abs_diff(is.y));
-    (was.w > 0 && is.w > 0).then_some(moved as f32 * BAR_WIDTH / is.w as f32)
+    (was.w > 0 && is.w > 0).then_some(moved as f32 * WIDTH / is.w as f32)
 }
 
 /// Whether a bar lies over the place of another and hides much of it.
 pub(super) fn hides(over: Px, under: Px) -> bool {
-    let reference = |px: u32| px as f32 * BAR_WIDTH / over.w as f32;
-    bar_off(under, over).is_some_and(|off| off > ELSEWHERE_PX)
-        && reference(over.x.abs_diff(under.x)) <= HIDES_PX.0
-        && reference(over.y.abs_diff(under.y)) <= HIDES_PX.1
-}
-
-fn bar_stayed(was: Px, is: Px) -> bool {
-    let moved = was.x.abs_diff(is.x).max(was.y.abs_diff(is.y));
-    moved as f32 <= BAR_STAYS * is.w as f32
+    let reference = |px: u32| px as f32 * WIDTH / over.w as f32;
+    bar_off(under, over).is_some_and(|off| off > ELSEWHERE)
+        && reference(over.x.abs_diff(under.x)) <= HIDES.0
+        && reference(over.y.abs_diff(under.y)) <= HIDES.1
 }
 
 /// Whether a look at the unit leaves `name` open: it names no one else, and is about as near to that

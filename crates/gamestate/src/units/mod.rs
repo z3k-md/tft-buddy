@@ -45,8 +45,6 @@ pub use list::Beside;
 const MAX_GAP_MS: u64 = 5_000;
 /// How alike two pictures of one unit are at least: moved, or after a while.
 const ALIKE: f32 = 0.7;
-/// How far the bar of a unit that stands may seem to move, reference units.
-const STILL_PX: f32 = 1.0;
 
 /// The player's units as followed so far.
 #[derive(Debug, Clone, Default, PartialEq)]
