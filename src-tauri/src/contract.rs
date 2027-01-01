@@ -18,7 +18,10 @@ use buddy_planner::{
 };
 use buddy_set::{Catalog, STAR_COUNTED};
 use serde_json::{Value, json};
-use syn::{Attribute, Expr, FnArg, GenericArgument, Item, ItemFn, Lit, Meta, PathArguments, Type};
+use syn::{
+    Attribute, Expr, FnArg, GenericArgument, Item, ItemFn, Lit, Meta, Pat, PatType, PathArguments,
+    Type,
+};
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::data::art::ArtManifest;
@@ -214,8 +217,17 @@ fn is_command(attribute: &Attribute) -> bool {
 fn signature(f: &ItemFn, command: &Attribute) -> String {
     let docs: Vec<String> = f.attrs.iter().filter_map(doc).collect();
     let docs: Vec<&str> = docs.iter().map(String::as_str).collect();
-    let args: Vec<String> = f.sig.inputs.iter().filter_map(argument).collect();
     let name = &f.sig.ident;
+    let written = |ty| typescript(ty).unwrap_or_else(|| panic!("{name}: a type not known here"));
+    let args = f.sig.inputs.iter().filter_map(|arg| match arg {
+        FnArg::Typed(arg) if is_tauris(&arg.ty) => None,
+        FnArg::Typed(PatType { pat, ty, .. }) => match &**pat {
+            Pat::Ident(arg) => Some(format!("{}: {}", arg.ident, written(ty))),
+            _ => panic!("{name}: an argument without a name"),
+        },
+        FnArg::Receiver(_) => unreachable!("{name} is no method"),
+    });
+    let args: Vec<String> = args.collect();
     assert!(
         args.iter().all(|a| !a.contains('_')) || matches!(command.meta, Meta::List(_)),
         "{name} needs rename_all = \"snake_case\", or Tauri wants its arguments in camelCase"
@@ -226,7 +238,7 @@ fn signature(f: &ItemFn, command: &Attribute) -> String {
     };
     let answer = match &f.sig.output {
         syn::ReturnType::Default => "void".to_owned(),
-        syn::ReturnType::Type(_, ty) => typescript(ty).unwrap(),
+        syn::ReturnType::Type(_, ty) => written(ty),
     };
     format!("{}{name}({args}): {answer};\n", comment(&docs))
 }
@@ -242,16 +254,14 @@ fn doc(attribute: &Attribute) -> Option<String> {
     None
 }
 
-/// `None` for one Tauri fills in itself.
-fn argument(arg: &FnArg) -> Option<String> {
-    let FnArg::Typed(arg) = arg else { return None };
-    let syn::Pat::Ident(name) = &*arg.pat else {
-        return None;
-    };
-    Some(format!("{}: {}", name.ident, typescript(&arg.ty)?))
+/// Whether an argument of this type is one Tauri fills in itself.
+fn is_tauris(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    let last = path.path.segments.last();
+    last.is_some_and(|s| ["AppHandle", "State", "WebviewWindow"].contains(&&*s.ident.to_string()))
 }
 
-/// A type in a command's signature. One of ours goes by its name.
+/// A type in a command's signature, if it's one known here. One of ours goes by its name.
 fn typescript(ty: &Type) -> Option<String> {
     let Type::Path(path) = ty else {
         return matches!(ty, Type::Tuple(t) if t.elems.is_empty()).then(|| "void".to_owned());
@@ -265,7 +275,6 @@ fn typescript(ty: &Type) -> Option<String> {
         _ => None,
     };
     match last.ident.to_string().as_str() {
-        "AppHandle" | "State" | "WebviewWindow" => None,
         "Arc" | "Result" | "CommandResult" => inner(),
         "Option" => Some(format!("{} | null", inner()?)),
         "Vec" => Some(format!("Array<{}>", inner()?)),
