@@ -1,10 +1,10 @@
-//! Naming: who each unit held is, of what the shop, its pictures and the trait list say.
+//! Naming: who each unit is, of what the shop, its pictures and the trait list say.
 
 use std::sync::LazyLock;
 
 use buddy_set::{TOWER, is_dummy};
 
-use super::{Held, Units};
+use super::{Tracked, Units};
 use crate::set;
 use crate::sight::{Sight, USUAL_SIZE};
 
@@ -21,7 +21,7 @@ pub(super) fn is_summon(id: &str) -> bool {
     SUMMONS.contains(&id)
 }
 
-impl Held {
+impl Tracked {
     /// Who its pictures say it is, if it can be.
     pub(super) fn pictured(&self) -> Option<&str> {
         self.seen.name().filter(|_| !self.behind)
@@ -80,23 +80,23 @@ impl Held {
 impl Units {
     /// Of the units that look like the same summon, leaves only the likest its name.
     pub(super) fn tell_summons_apart(&mut self) {
-        for held in &mut self.held {
-            held.behind = false;
+        for tracked in &mut self.tracked {
+            tracked.behind = false;
         }
         for &summon in &*SUMMONS {
-            let is_like = |h: &&mut Held| h.gone_ms.is_none() && h.seen.name() == Some(summon);
-            let mut like: Vec<&mut Held> = self.held.iter_mut().filter(is_like).collect();
+            let is_like = |h: &&mut Tracked| h.gone_ms.is_none() && h.seen.name() == Some(summon);
+            let mut like: Vec<&mut Tracked> = self.tracked.iter_mut().filter(is_like).collect();
             like.sort_by(|a, b| nearness(b, summon).total_cmp(&nearness(a, summon)));
-            for held in like.into_iter().skip(1) {
-                held.behind = true;
+            for tracked in like.into_iter().skip(1) {
+                tracked.behind = true;
             }
         }
     }
 }
 
 /// How near a unit's looks are to a champion.
-fn nearness(held: &Held, id: &str) -> f32 {
-    let mean = held.seen.mean();
+fn nearness(tracked: &Tracked, id: &str) -> f32 {
+    let mean = tracked.seen.mean();
     let mut all = Sight::shared().champions(&mean);
     all.find(|(other, _)| *other == id)
         .map_or(0.0, |(_, near)| near)

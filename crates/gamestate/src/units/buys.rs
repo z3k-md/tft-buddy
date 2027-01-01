@@ -2,7 +2,7 @@
 
 use buddy_match::{Buy, SHOP_SLOTS, ShopSlot as Card, StarUp, StarWatch};
 
-use super::{ALIKE, Came, Held, MAX_GAP_MS, Units, has_one_more, only, shown};
+use super::{ALIKE, Came, MAX_GAP_MS, Tracked, Units, has_one_more, only, shown};
 use crate::set;
 use crate::state::{BoardRead, BoardUnit, ShopSlot};
 
@@ -32,8 +32,8 @@ struct Due {
 
 impl Due {
     /// Whether a unit can be what it brought, by when it came.
-    fn may_be(&self, held: &Held) -> bool {
-        held.bought.is_none() && held.star == Some(1) && self.came_with(&held.came)
+    fn may_be(&self, tracked: &Tracked) -> bool {
+        tracked.bought.is_none() && tracked.star == Some(1) && self.came_with(&tracked.came)
     }
 
     /// Around the buy or, for one made with the board out of sight, on the first board after it.
@@ -76,11 +76,11 @@ impl Units {
     /// and have just left the board. `None` when no one said, or they were said to differ.
     pub(super) fn starred_up(&self, unit: &BoardUnit, left: &[usize]) -> Option<String> {
         let look = shown(unit)?;
-        let is_copy = |h: &&Held| {
+        let is_copy = |h: &&Tracked| {
             has_one_more(h.star, unit.star)
                 && (h.sign.as_ref()).is_some_and(|sign| sign.likeness(&look.sign) >= ALIKE)
         };
-        let copies = left.iter().map(|&h| &self.held[h]).filter(is_copy);
+        let copies = left.iter().map(|&h| &self.tracked[h]).filter(is_copy);
         let mut names = copies.filter_map(|h| h.bought.as_ref());
         let name = names.next()?;
         names.all(|other| other == name).then(|| name.clone())
@@ -112,22 +112,22 @@ impl Units {
     /// is it.
     fn merge(&mut self, unit_id: String, star: u8, t_ms: u64) {
         self.buys.due.retain(|d| !d.buy.unit_ids.contains(&unit_id));
-        let new = self.held.iter_mut().filter(|h| {
+        let new = self.tracked.iter_mut().filter(|h| {
             h.star == Some(star)
                 && h.gone_ms.is_none()
                 && !h.came.over_a_gap()
                 && t_ms.saturating_sub(h.came.t_ms) <= MAX_GAP_MS
         });
-        if let Some(held) = only(new) {
-            held.bought = Some(unit_id);
+        if let Some(tracked) = only(new) {
+            tracked.bought = Some(unit_id);
         }
     }
 
     /// Pairs each buy with a unit that came with it and is seen to be its champion.
     fn pair_buys_seen(&mut self) {
-        let held = &mut self.held;
+        let tracked = &mut self.tracked;
         self.buys.due.retain(|due| {
-            let own = held.iter_mut().find(|h| {
+            let own = tracked.iter_mut().find(|h| {
                 let seen = h.pictured();
                 h.gone_ms.is_none()
                     && due.may_be(h)
@@ -148,22 +148,22 @@ impl Units {
             return;
         };
         // The card may have gone into one that starred up instead.
-        let merged = |h: &Held| h.star != Some(1) && due.came_with(&h.came);
-        if self.held.iter().any(merged) {
+        let merged = |h: &Tracked| h.star != Some(1) && due.came_with(&h.came);
+        if self.tracked.iter().any(merged) {
             return;
         }
         // Until both have had their time, another unit could still land or another card leave.
         // One that's off the board for a moment may still be the one.
-        if let Some(held) = only(self.held.iter_mut().filter(|h| due.may_be(h)))
-            && let since = t_ms.saturating_sub(due.buy.t_ms.max(held.came.t_ms))
+        if let Some(tracked) = only(self.tracked.iter_mut().filter(|h| due.may_be(h)))
+            && let since = t_ms.saturating_sub(due.buy.t_ms.max(tracked.came.t_ms))
             && (LANDS_MS..=2 * LANDS_MS).contains(&since)
-            && held.gone_ms.is_none()
-            && !held.moved
-            && (held.alone || !held.came.over_a_gap())
-            && held.sign.is_some()
-            && !held.seen.named
+            && tracked.gone_ms.is_none()
+            && !tracked.moved
+            && (tracked.alone || !tracked.came.over_a_gap())
+            && tracked.sign.is_some()
+            && !tracked.seen.named
         {
-            held.bought = Some(unit_id.clone());
+            tracked.bought = Some(unit_id.clone());
             self.buys.due.clear();
         }
     }

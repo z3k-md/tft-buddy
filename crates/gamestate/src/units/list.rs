@@ -4,7 +4,7 @@
 use buddy_set::is_dummy;
 
 use super::naming::is_summon;
-use super::{Fitted, Held, Units};
+use super::{Fitted, Tracked, Units};
 use crate::lineup::{self, Lineup, Member};
 use crate::sight::Sight;
 use crate::state::{BoardRead, Spot, TraitsRead};
@@ -75,15 +75,16 @@ impl Units {
         level: Option<u32>,
     ) -> bool {
         let t_ms = board.t_ms;
-        let on_board = |h: &&mut Held| h.at.is_some() && matches!(h.stands_on(), Spot::Hex { .. });
-        let mut there: Vec<&mut Held> = self.held.iter_mut().filter(on_board).collect();
+        let on_board =
+            |h: &&mut Tracked| h.at.is_some() && matches!(h.stands_on(), Spot::Hex { .. });
+        let mut there: Vec<&mut Tracked> = self.tracked.iter_mut().filter(on_board).collect();
         let ids = there.iter().map(|h| h.id).collect();
         self.fielded.stand(ids, t_ms);
         let (Some(beside), Some(level)) = (beside, level) else {
             return false;
         };
         let is_champion =
-            |h: &&&mut Held| !h.pictured().is_some_and(|id| is_summon(id) || is_dummy(id));
+            |h: &&&mut Tracked| !h.pictured().is_some_and(|id| is_summon(id) || is_dummy(id));
         if board.covered || there.iter().filter(is_champion).count() < level as usize {
             return false;
         }
@@ -109,14 +110,14 @@ impl Units {
             SURE
         };
         let mut waits = false;
-        for (held, answer) in there.iter_mut().zip(lineup.answers) {
+        for (tracked, answer) in there.iter_mut().zip(lineup.answers) {
             let guess = answer.guess.filter(|g| g.sure >= sure);
-            if !held.fit(guess.map(|g| g.unit_id), answer.left, kept, t_ms) {
+            if !tracked.fit(guess.map(|g| g.unit_id), answer.left, kept, t_ms) {
                 continue;
             }
-            waits |= held.fit_is_new();
-            if let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) {
-                unit.unit_id = held.told_name();
+            waits |= tracked.fit_is_new();
+            if let Some(unit) = tracked.at.and_then(|at| board.units.get_mut(at)) {
+                unit.unit_id = tracked.told_name();
             }
         }
         waits
@@ -126,13 +127,13 @@ impl Units {
 /// Who the units on the board are by the trait list beside them, and whether that holds with what
 /// earlier lists said of them: that may have been wrong, or of another unit, and is left out when
 /// nothing fits it.
-fn solve(there: &[&mut Held], list: &TraitsRead) -> Option<(Lineup, bool)> {
+fn solve(there: &[&mut Tracked], list: &TraitsRead) -> Option<(Lineup, bool)> {
     let near: Vec<Vec<(&str, f32)>> = there
         .iter()
-        .map(|held| {
-            let mean = held.seen.mean();
+        .map(|tracked| {
+            let mean = tracked.seen.mean();
             let near = Sight::shared().champions(&mean);
-            near.filter(|(id, _)| !(held.behind && is_summon(id)))
+            near.filter(|(id, _)| !(tracked.behind && is_summon(id)))
                 .collect()
         })
         .collect();
@@ -141,7 +142,7 @@ fn solve(there: &[&mut Held], list: &TraitsRead) -> Option<(Lineup, bool)> {
             star: h.star,
             name: if earlier { h.name() } else { h.own_name() },
             near,
-            left: h.left.as_deref().filter(|_| earlier),
+            left: h.candidates.as_deref().filter(|_| earlier),
         });
         lineup::solve(list, &members.collect::<Vec<_>>())
     };
@@ -149,7 +150,7 @@ fn solve(there: &[&mut Held], list: &TraitsRead) -> Option<(Lineup, bool)> {
     kept.or_else(|| Some((with(false)?, false)))
 }
 
-impl Held {
+impl Tracked {
     /// Takes what a look at the trait list made of it: who it is, when that's sure, and who it
     /// could be. `kept` is whether that look took what earlier lists said for true. Says whether
     /// it took a name.
@@ -160,7 +161,7 @@ impl Held {
         if !kept && self.own_name().is_none() {
             self.fitted = None;
         }
-        self.left = Some(left).filter(|l| !l.is_empty());
+        self.candidates = Some(left).filter(|l| !l.is_empty());
         let Some(name) = sure else { return false };
         if self.fitted.as_ref().is_none_or(|f| f.unit_id != name) {
             self.fitted = Some(Fitted {

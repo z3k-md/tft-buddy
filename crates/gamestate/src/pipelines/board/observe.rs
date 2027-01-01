@@ -156,7 +156,7 @@ enum Stands {
     /// On it, taller than any champion: this large, in percent.
     Tall(u16),
     /// Over it, in the player's hand.
-    Held,
+    InHand,
     Off,
 }
 
@@ -209,8 +209,8 @@ fn stood(cut: &Cut, ours: Vec<BarFill>, bench: &Bench, dragging: bool) -> Vec<Un
         }
     }
     let mut off = units.iter_mut().filter(|u| u.is_off());
-    if let (true, Some(held), None) = (dragging, off.next(), off.next()) {
-        held.stands = Stands::Held;
+    if let (true, Some(unit), None) = (dragging, off.next(), off.next()) {
+        unit.stands = Stands::InHand;
     }
     units
 }

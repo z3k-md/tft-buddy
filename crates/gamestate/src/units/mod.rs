@@ -1,6 +1,6 @@
 //! Which champion each of the player's units is, followed through a match.
 //!
-//! A board read says where units stand, not which is which: [`follow`] matches each to one held from
+//! A board read says where units stand, not which is which: [`follow`] matches each to one tracked since
 //! the board before. A name goes with its unit, wherever it goes. A unit that hasn't moved stays who
 //! it is, whatever is over it, and one in the player's hand is where it was until it's put down
 //! ([`places`]).
@@ -51,7 +51,7 @@ const STILL_PX: f32 = 1.0;
 /// The player's units as followed so far.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Units {
-    held: Vec<Held>,
+    tracked: Vec<Tracked>,
     /// How many were met so far: each has its number.
     met: u32,
     /// When the last board was read, Unix ms.
@@ -79,7 +79,7 @@ pub struct Followed {
 
 /// One unit.
 #[derive(Debug, Clone, PartialEq)]
-struct Held {
+struct Tracked {
     id: u32,
     /// Its place in the last board's units, if it's one of them.
     at: Option<usize>,
@@ -112,7 +112,7 @@ struct Held {
     behind: bool,
     fitted: Option<Fitted>,
     /// Who the lists so far leave it could be, once one said.
-    left: Option<Vec<&'static str>>,
+    candidates: Option<Vec<&'static str>>,
     came: Came,
     /// Whether it was the only new unit on the board it was first seen on.
     alone: bool,
@@ -180,17 +180,17 @@ impl Units {
         let (who, lifted) = self.follow(board);
         self.settle_places(board, &who, lifted);
         board.units = self.as_they_stand(board, &who);
-        board.in_hand = self.held.iter().find(|h| h.in_hand).and_then(|h| h.at);
+        board.in_hand = self.tracked.iter().find(|h| h.in_hand).and_then(|h| h.at);
         self.tell_summons_apart();
         self.land(board);
         self.board_ms = Some(board.t_ms);
 
-        for held in &self.held {
-            if let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) {
-                unit.unit_id = held.told_name();
+        for tracked in &self.tracked {
+            if let Some(unit) = tracked.at.and_then(|at| board.units.get_mut(at)) {
+                unit.unit_id = tracked.told_name();
             }
         }
-        self.held.iter().any(Held::unsettled) || self.buys.any_due()
+        self.tracked.iter().any(Tracked::unsettled) || self.buys.any_due()
     }
 
     /// Whether the last board was read no more than this long before `t_ms`.
@@ -218,23 +218,23 @@ impl Units {
     /// Each unit once, as it has a name: what gave it, how long that took, and how many looks.
     fn newly_named(&mut self, t_ms: u64) -> Vec<(&'static str, Duration, u32)> {
         let mut new = Vec::new();
-        for held in self.held.iter_mut().filter(|h| !h.logged) {
-            let how = match held.name() {
+        for tracked in self.tracked.iter_mut().filter(|h| !h.logged) {
+            let how = match tracked.name() {
                 None => continue,
-                id if id == held.pictured() => "looks",
-                id if id == held.bought.as_deref() => "shop",
+                id if id == tracked.pictured() => "looks",
+                id if id == tracked.bought.as_deref() => "shop",
                 Some(_) => "list",
             };
-            held.logged = true;
-            let took = Duration::from_millis(t_ms.saturating_sub(held.came.t_ms));
-            new.push((how, took, held.looked));
+            tracked.logged = true;
+            let took = Duration::from_millis(t_ms.saturating_sub(tracked.came.t_ms));
+            new.push((how, took, tracked.looked));
         }
         new
     }
 
     /// The units of the last board, in no order.
     pub fn followed(&self) -> impl Iterator<Item = Followed> {
-        let there = self.held.iter().filter(|h| h.at.is_some());
+        let there = self.tracked.iter().filter(|h| h.at.is_some());
         there.map(|h| Followed {
             spot: h.stands_on(),
             star: h.star,
