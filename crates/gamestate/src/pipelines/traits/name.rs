@@ -1,5 +1,5 @@
-//! A trait's name, known by the picture it had when the OS engine last read it. The engine is asked
-//! once for each, and its answer must be a trait of the set, a slip or two forgiven.
+//! A trait's name, known by the picture it had when the OS engine last read it. The engine's
+//! answer must be a trait of the set, a slip or two forgiven, and then it isn't asked again.
 
 use std::sync::{Arc, LazyLock};
 
