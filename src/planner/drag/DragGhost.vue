@@ -1,7 +1,7 @@
 <script setup lang="ts">
-  // The portrait under the pointer while a champion is dragged from the roster (rosterDrag.ts):
-  // a hex in its cost colour, dimmed where it wouldn't fit. The planner draws it inside itself,
-  // so the panel's zoom and the planner's stacking apply.
+  // The portrait under the pointer while a champion is dragged from a list (rosterDrag.ts): a hex in
+  // its cost colour. The planner draws it inside itself, so the panel's zoom and the planner's
+  // stacking apply.
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';

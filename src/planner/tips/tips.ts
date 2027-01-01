@@ -29,10 +29,11 @@ export function besideRect(anchor: Element, beside?: Element | null): DOMRect {
   return new DOMRect(b.x, a.y, b.width, a.height);
 }
 
-/** The rest before a tooltip first opens, and the grace before one closes. */
+/** The rest before a tooltip first opens. */
 const SHOW_MS = 300;
 /** A label is a glance, and covers little: it hardly waits. */
 const LABEL_MS = 80;
+/** The grace before one closes. */
 const HIDE_MS = 160;
 
 const open = shallowRef<OpenTip | null>(null);
