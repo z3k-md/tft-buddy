@@ -4,6 +4,7 @@
 use std::io;
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use buddy_system::{now_ms, read_json, write_json};
 use serde::de::DeserializeOwned;
@@ -19,6 +20,8 @@ pub trait Payload: Serialize + DeserializeOwned {
     const FILE: &str;
     /// Whether a copy is good only for the server it came from, which its file then names.
     const PER_SERVER: bool;
+    /// How long it may take to come, over a slow connection.
+    const TIMEOUT: Duration;
 
     fn schema(&self) -> u32;
 
@@ -113,7 +116,7 @@ impl<P: Payload> Cache<P> {
         let kept = self.load_from(client, route);
         let known = kept.as_ref().filter(|c| c.pack.complete());
         let etag = known.and_then(|c| c.etag.as_deref());
-        let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA)?, kept) {
+        let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA, P::TIMEOUT)?, kept) {
             (Fetched::New { value: pack, .. }, Some(kept)) if pack.older_than(&kept.pack) => {
                 log::info!("GET {route}: older than the copy kept; keeping that");
                 return Ok((kept, false));

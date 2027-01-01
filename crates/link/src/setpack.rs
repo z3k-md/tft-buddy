@@ -1,5 +1,7 @@
 //! The set pack as the catalog server sends it.
 
+use std::time::Duration;
+
 use buddy_set::SetPack;
 
 use crate::cache::Payload;
@@ -10,6 +12,8 @@ impl Payload for SetPack {
     const FILE: &str = "setpack.json";
     /// The newest is the one to have, whoever sent it.
     const PER_SERVER: bool = false;
+    /// Under 100 kB.
+    const TIMEOUT: Duration = Duration::from_secs(10);
 
     fn schema(&self) -> u32 {
         self.schema

@@ -19,7 +19,8 @@ pub const DEFAULT_SERVER_URL: &str = "https://tftbuddy-catalog.zee.md";
 /// Largest answer read into memory. The largest files, the stats pack and the game text, are a little
 /// over 1 MB; anything near this is something else.
 const MAX_BODY: u64 = 16 * 1024 * 1024;
-const TIMEOUT: Duration = Duration::from_secs(10);
+/// To be reached at all; each file has its own limit for the rest.
+const CONNECT: Duration = Duration::from_secs(10);
 /// In an `Accept` header.
 const ANYTHING: &str = "*/*";
 
@@ -94,9 +95,9 @@ impl Client {
             // Error statuses come back as responses, so their JSON `error` can be read.
             .http_status_as_error(false)
             .user_agent(format!("tft-buddy/{}", env!("CARGO_PKG_VERSION")))
-            .timeout_connect(Some(TIMEOUT))
-            // Bun closes idle keep-alive connections after 10 s; reusing one it is about to close
-            // fails the request, so let ours go first.
+            .timeout_connect(Some(CONNECT))
+            // A server closes connections left idle; reusing one it is about to close fails the
+            // request, so ours go first.
             .max_idle_age(Duration::from_secs(4))
             .build()
             .new_agent();
@@ -131,13 +132,15 @@ impl Client {
     }
 
     /// GETs a JSON payload that declares contract version `schema`, unless `etag` is still current.
+    /// `timeout` covers the whole exchange, body included.
     pub(crate) fn fetch<T: DeserializeOwned>(
         &self,
         path: &str,
         etag: Option<&str>,
         schema: u32,
+        timeout: Duration,
     ) -> Result<Fetched<T>, LinkError> {
-        let mut response = self.get(path, "application/json", etag, TIMEOUT)?;
+        let mut response = self.get(path, "application/json", etag, timeout)?;
         if response.status() == StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);
         }

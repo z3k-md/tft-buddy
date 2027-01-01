@@ -2,6 +2,7 @@
 //! offline. All of it is the same for every player (docs/compliance.md).
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -189,6 +190,8 @@ impl Payload for StatsPack {
     const SCHEMA: u32 = 1;
     const FILE: &str = "stats.json";
     const PER_SERVER: bool = true;
+    /// A little over 1 MB, as a board file is.
+    const TIMEOUT: Duration = Duration::from_secs(60);
 
     fn schema(&self) -> u32 {
         self.schema
