@@ -108,10 +108,21 @@ impl Units {
         self.pair_the_last_buy(t_ms);
     }
 
-    /// A buy of this champion merged into a unit that has this many stars now: no unit that comes
-    /// is it.
+    /// Buys of this champion merged into a unit that has this many stars now, which explains every
+    /// change to the board. So a unit that came with them is a copy left over, and none still to come
+    /// is. The merge took one of them at least.
     fn merge(&mut self, unit_id: String, star: u8, t_ms: u64) {
-        self.buys.due.retain(|d| !d.buy.unit_ids.contains(&unit_id));
+        let of_it = |d: &mut Due| d.buy.unit_ids.contains(&unit_id);
+        let merged: Vec<Due> = self.buys.due.extract_if(.., of_it).collect();
+        let is_left = |h: &&mut Tracked| {
+            h.gone_ms.is_none() && !h.came.may_have_moved && merged.iter().any(|d| d.may_be(h))
+        };
+        let left: Vec<&mut Tracked> = self.tracked.iter_mut().filter(is_left).collect();
+        if left.len() < merged.len() {
+            for tracked in left.into_iter().filter(|h| !h.seen.named) {
+                tracked.bought = Some(unit_id.clone());
+            }
+        }
         let new = self.tracked.iter_mut().filter(|h| {
             h.star == Some(star)
                 && h.gone_ms.is_none()

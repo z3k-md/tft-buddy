@@ -552,6 +552,19 @@ fn two_buys_at_once_are_told_apart_only_by_their_pictures() {
 }
 
 #[test]
+fn of_two_bought_a_star_up_takes_only_the_one_it_needs() {
+    // Two Jinx are held, and two more bought: three merge, and the fourth is left over.
+    let mut u = Units::default();
+    let one = |spot, looks| unit(spot, 1, looks, Says::Stranger);
+    names(&mut u, 0, 1_000, &[one(HEX, 3), one(BENCH, 3)]);
+    shop(&mut u, 1_000, FULL);
+    shop(&mut u, 1_100, ["", "Lux", "", "Ashe", "Viego"]);
+    let after = [unit(HEX, 2, 3, Says::Stranger), one(Spot::Bench(1), 4)];
+    let both = [Some(JINX.to_owned()), Some(JINX.to_owned())];
+    assert_eq!(names(&mut u, 1_200, 3_000, &after), both);
+}
+
+#[test]
 fn a_unit_that_lands_before_its_own_card_is_seen_to_go_isnt_another_buys() {
     // Lux merged with copies nobody could make out; Jinx lands before the shop is read again.
     let mut u = Units::default();
