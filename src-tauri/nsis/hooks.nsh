@@ -43,6 +43,11 @@ Var DeleteSaved
     RMDir /r "$LOCALAPPDATA\${BUNDLEID}\EBWebView"
     RMDir "$LOCALAPPDATA\${BUNDLEID}"
 
+    ; The logs, which kept the program's own folder from going.
+    Delete "$LOCALAPPDATA\${PRODUCTNAME}\logs\tft-buddy_r*.log"
+    RMDir "$LOCALAPPDATA\${PRODUCTNAME}\logs"
+    RMDir "$LOCALAPPDATA\${PRODUCTNAME}"
+
     ; What Tauri would have cleared beside its folders.
     DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
     DeleteRegKey /ifempty SHCTX "${MANUKEY}"

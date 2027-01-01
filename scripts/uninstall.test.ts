@@ -30,7 +30,7 @@ function shipped(): string {
   return sources.map((source) => source.split('#[cfg(test)]\nmod tests')[0]).join('\n');
 }
 
-test('with the box ticked, it deletes every file the app writes but its logs', () => {
+test('with the box ticked, it deletes every file the app writes', () => {
   // A constant ending in FILE, or a name put together where it's used.
   const named = shipped().matchAll(/FILE: &str = "(.+?)"|format!\("([\w{}-]+\.\w+)"/g);
   const files = new Set([...named].map(([, constant, format]) => constant ?? format));
@@ -39,13 +39,11 @@ test('with the box ticked, it deletes every file the app writes but its logs', (
   expect(new Set(endings)).toEqual(new Set(['.tmp', '.damaged', '.bak']));
   for (const ending of ['.tmp', '.damaged']) files.add(`settings.json${ending}`);
   for (const ending of endings) files.add(`plans.json${ending}`);
+  const [, log] = shipped().match(/\.basename\("(.+?)"\)/)!;
+  files.add(`logs\\${log}_r*.log`);
   // It comes with the program, whose folder goes.
   expect(files.delete('gamedata.json')).toBe(true);
-  const deleted = [...hooks.matchAll(/^\s*Delete "\$\w+\\\$\{BUNDLEID\}\\(.*)"$/gm)].map(
-    (m) => m[1]
-  );
+  const deleted = [...hooks.matchAll(/^\s*Delete "\$\w+\\\$\{\w+\}\\(.*)"$/gm)].map((m) => m[1]);
   const left = [...files].filter((name) => !deleted.includes(name.replace(/\{\w+\}/, '*')));
   expect(left).toEqual([]);
-  // They stay.
-  expect(hooks).not.toContain('logs');
 });
