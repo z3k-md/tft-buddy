@@ -3,20 +3,41 @@
 
 use std::path::{Path, PathBuf};
 
-/// The folder `name` of the screenshots: in `$TFT_BUDDY_CASES`, where it has to be, or in
-/// `tft-buddy-lab/tests` beside this checkout. `None`, with a note in the test's output, when it
-/// isn't there.
+/// The folder `name` of the screenshots: in `$TFT_BUDDY_CASES`, or in `tft-buddy-lab/tests` beside
+/// this checkout. `None`, with a note in the test's output, when neither is there; one that is has
+/// to have the folder.
 pub fn dir(name: &str) -> Option<PathBuf> {
-    if let Some(root) = std::env::var_os("TFT_BUDDY_CASES") {
-        let dir = PathBuf::from(root).join(name);
-        assert!(dir.is_dir(), "TFT_BUDDY_CASES: no {}", dir.display());
-        return Some(dir);
-    }
-    let beside = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tft-buddy-lab/tests");
-    let dir = beside.join(name);
-    if !dir.is_dir() {
-        eprintln!("skipped: no screenshots at {}", dir.display());
+    let asked = std::env::var_os("TFT_BUDDY_CASES").map(PathBuf::from);
+    let lab = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tft-buddy-lab");
+    find(asked, &lab, name)
+}
+
+fn find(asked: Option<PathBuf>, lab: &Path, name: &str) -> Option<PathBuf> {
+    if asked.is_none() && !lab.is_dir() {
+        eprintln!("skipped: no {name}, as there is no {}", lab.display());
         return None;
     }
+    let dir = asked.unwrap_or_else(|| lab.join("tests")).join(name);
+    assert!(dir.is_dir(), "no screenshots at {}", dir.display());
     Some(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::catch_unwind;
+
+    use super::*;
+
+    #[test]
+    fn only_a_missing_lab_is_skipped() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let absent = here.join("absent");
+        assert_eq!(find(None, &absent, "shop"), None);
+        assert!(catch_unwind(|| find(None, here, "shop")).is_err());
+        assert!(catch_unwind(|| find(Some(absent.clone()), &absent, "shop")).is_err());
+        assert_eq!(
+            find(Some(here.into()), &absent, "src"),
+            Some(here.join("src"))
+        );
+    }
 }
