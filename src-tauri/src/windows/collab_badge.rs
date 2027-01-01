@@ -257,13 +257,7 @@ fn rect(client: Rect, bare: bool, settings: &Settings) -> Rect {
         y: (DOWN / 1440.0) as f32,
     };
     let spot = settings.windows.collab_pos.unwrap_or(first);
-    let (x, y) = centred_at(client, spot, width, height);
-    Rect {
-        x,
-        y,
-        width,
-        height,
-    }
+    centred_at(client, spot, width, height)
 }
 
 fn send_card(app: &AppHandle, known: &Known) {

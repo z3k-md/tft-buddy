@@ -29,13 +29,7 @@ pub fn follow(app: &AppHandle, client: Option<Rect>) {
 
 fn rect(client: Rect, spot: Spot) -> Rect {
     let size = (SHARE * f64::from(client.height)).round() as u32;
-    let (x, y) = centred_at(client, spot, size, size);
-    Rect {
-        x,
-        y,
-        width: size,
-        height: size,
-    }
+    centred_at(client, spot, size, size)
 }
 
 #[cfg(test)]

@@ -22,7 +22,7 @@ use crate::dev::usage::{Meter, Usage};
 use crate::events;
 use crate::settings::{Settings, Spot};
 use crate::status::Shared;
-use crate::windows::native_window::{self, Rect};
+use crate::windows::native_window::{self, Rect, rect_at};
 use crate::windows::panel;
 use crate::windows::popup::Popup;
 
@@ -162,12 +162,9 @@ fn stats_rect(client: Rect, scale: f64, settings: &Settings) -> Rect {
         ),
         None => (width - px(MARGIN), height - px(SIZE.1) - px(MARGIN)),
     };
-    Rect {
-        x: client.x + (right - w).clamp(0, (width - w).max(0)),
-        y: client.y + top.clamp(0, (height - h).max(0)),
-        width: w as u32,
-        height: h as u32,
-    }
+    let x = client.x + (right - w).clamp(0, (width - w).max(0));
+    let y = client.y + top.clamp(0, (height - h).max(0));
+    rect_at(x, y, w as u32, h as u32)
 }
 
 /// The spot of a stats window at this rect: its top-right corner as fractions of the client area.
@@ -212,7 +209,6 @@ pub fn stats_collapse(shared: State<'_, Arc<Shared>>, on: bool) -> CommandResult
 mod tests {
     use super::*;
     use crate::settings::Windows;
-    use crate::windows::native_window::rect_at;
 
     const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
 

@@ -8,7 +8,7 @@ use crate::locks::lock;
 use crate::settings::{Settings, Spot};
 use crate::status::Shared;
 use crate::windows::game_rect;
-use crate::windows::native_window::{self, Rect};
+use crate::windows::native_window::{self, Rect, rect_at};
 
 /// How long after a drag's last move the settings are saved.
 const SETTLED: Duration = Duration::from_millis(600);
@@ -25,17 +25,16 @@ pub fn unit(client: Rect) -> f64 {
     f64::from(client.height) / 1440.0
 }
 
-/// The top-left that puts a `w`×`h` window's centre at `spot`, kept inside the client area.
-pub fn centred_at(client: Rect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
+/// Where a window this large goes with its centre at `spot`, kept inside the client area.
+pub fn centred_at(client: Rect, spot: Spot, width: u32, height: u32) -> Rect {
     let along = |start: i32, room: u32, share: f32, size: u32| {
         let centre = f64::from(start) + f64::from(share) * f64::from(room);
         let last = (start + room as i32 - size as i32).max(start);
         ((centre - f64::from(size) / 2.0).round() as i32).clamp(start, last)
     };
-    (
-        along(client.x, client.width, spot.x, w),
-        along(client.y, client.height, spot.y, h),
-    )
+    let x = along(client.x, client.width, spot.x, width);
+    let y = along(client.y, client.height, spot.y, height);
+    rect_at(x, y, width, height)
 }
 
 /// The spot of a window at this rect: its centre.

@@ -15,7 +15,7 @@ use crate::locks::lock;
 use crate::settings::Spot;
 use crate::status::Shared;
 use crate::windows::game_rect;
-use crate::windows::native_window::{self, Rect};
+use crate::windows::native_window::{self, Rect, rect_at};
 use crate::windows::spot::{self, centre_of, centred_at};
 
 pub const LABEL: &str = "panel";
@@ -233,12 +233,7 @@ fn place(app: &AppHandle, shared: &Shared) -> Option<(Surface, Rect)> {
     let monitor = app.primary_monitor().ok().flatten()?;
     let (pos, size, scale) = (monitor.position(), monitor.size(), monitor.scale_factor());
     native_window::set_scale(scale);
-    let monitor = Rect {
-        x: pos.x,
-        y: pos.y,
-        width: size.width,
-        height: size.height,
-    };
+    let monitor = rect_at(pos.x, pos.y, size.width, size.height);
     let at = on_desk(monitor, scale);
     Some((Surface::Desk, at))
 }
@@ -250,19 +245,12 @@ fn over_game(client: Rect, spot: Option<Spot>) -> Rect {
     let (gw, gh) = (f64::from(client.width), f64::from(client.height));
     let h = (gh * HEIGHT).min(gw * 0.96 / ASPECT);
     let (width, height) = ((h * ASPECT).round() as u32, h.round() as u32);
-    let (x, y) = match spot {
-        Some(spot) => centred_at(client, spot, width, height),
-        None => (
-            client.x + (client.width.saturating_sub(width) / 2) as i32,
-            client.y + ((gh * TOP) as i32).min(client.height.saturating_sub(height) as i32),
-        ),
-    };
-    Rect {
-        x,
-        y,
-        width,
-        height,
+    if let Some(spot) = spot {
+        return centred_at(client, spot, width, height);
     }
+    let x = client.x + (client.width.saturating_sub(width) / 2) as i32;
+    let y = client.y + ((gh * TOP) as i32).min(client.height.saturating_sub(height) as i32);
+    rect_at(x, y, width, height)
 }
 
 /// Where the panel goes on a monitor: centred, and shrunk to fit a small one.
@@ -272,18 +260,14 @@ fn on_desk(monitor: Rect, scale: f64) -> Rect {
         .min(f64::from(monitor.height) * 0.9 / h)
         .min(1.0);
     let (width, height) = ((w * fit).round() as u32, (h * fit).round() as u32);
-    Rect {
-        x: monitor.x + (monitor.width.saturating_sub(width) / 2) as i32,
-        y: monitor.y + (monitor.height.saturating_sub(height) / 2) as i32,
-        width,
-        height,
-    }
+    let x = monitor.x + (monitor.width.saturating_sub(width) / 2) as i32;
+    let y = monitor.y + (monitor.height.saturating_sub(height) / 2) as i32;
+    rect_at(x, y, width, height)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::windows::native_window::rect_at;
 
     const RECT: Rect = rect_at(100, 50, 3440, 1440);
 

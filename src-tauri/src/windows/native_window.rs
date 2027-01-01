@@ -71,8 +71,7 @@ fn inside(rect: Rect, area: Rect) -> Rect {
     }
 }
 
-/// A rect in one line, for the tests.
-#[cfg(test)]
+/// A [`Rect`] in one line.
 pub const fn rect_at(x: i32, y: i32, width: u32, height: u32) -> Rect {
     Rect {
         x,
@@ -117,7 +116,7 @@ mod native {
     use buddy_capture::GameWindow;
     use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
-    use super::{DRAG_AREA, DRAGGED, Rect, inside};
+    use super::{DRAG_AREA, DRAGGED, Rect, inside, rect_at};
     use crate::locks::lock;
     use crate::windows::panel::Surface;
 
@@ -230,12 +229,12 @@ mod native {
                         let rect = &mut *(lparam.0 as *mut RECT);
                         // From the pointer, not from the rect it's given: that one follows from the
                         // last, and once held back it would never catch up with the pointer.
-                        let wanted = Rect {
-                            x: x - HELD_X.load(Ordering::SeqCst),
-                            y: y - HELD_Y.load(Ordering::SeqCst),
-                            width: (rect.right - rect.left) as u32,
-                            height: (rect.bottom - rect.top) as u32,
-                        };
+                        let wanted = rect_at(
+                            x - HELD_X.load(Ordering::SeqCst),
+                            y - HELD_Y.load(Ordering::SeqCst),
+                            (rect.right - rect.left) as u32,
+                            (rect.bottom - rect.top) as u32,
+                        );
                         let to = inside(wanted, area);
                         *rect = RECT {
                             left: to.x,

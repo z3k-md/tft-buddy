@@ -17,7 +17,7 @@ use crate::locks::lock;
 use crate::settings::{Settings, Spot, Windows};
 use crate::status::Shared;
 use crate::windows::game_rect;
-use crate::windows::native_window::Rect;
+use crate::windows::native_window::{Rect, rect_at};
 use crate::windows::popup::Popup;
 use crate::windows::spot::{self, unit};
 
@@ -196,12 +196,8 @@ fn strip_rect(client: Rect, shape: Shape, settings: &Settings) -> Option<Rect> {
             (margin.min(free_x), (free_y - margin).max(0.0))
         }
     };
-    Some(Rect {
-        x: client.x + x.round() as i32,
-        y: client.y + y.round() as i32,
-        width,
-        height,
-    })
+    let (x, y) = (client.x + x.round() as i32, client.y + y.round() as i32);
+    Some(rect_at(x, y, width, height))
 }
 
 /// The spot of a strip at this rect, as shares of the room it has to move in: 0 is against the left
@@ -229,7 +225,6 @@ mod tests {
     use buddy_planner::{FlagColor, StripRow, StripUnit};
 
     use super::*;
-    use crate::windows::native_window::rect_at;
 
     const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
 

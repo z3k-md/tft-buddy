@@ -11,7 +11,7 @@ use ts_rs::TS;
 use crate::events;
 use crate::status::Shared;
 use crate::windows;
-use crate::windows::native_window::{self, Rect};
+use crate::windows::native_window::{self, Rect, rect_at};
 use crate::windows::popup::Popup;
 
 pub const LABEL: &str = "update";
@@ -51,14 +51,11 @@ pub fn count_down(
     }
     let corner = screen(app, shared).map(|m| {
         native_window::set_scale(m.scale_factor());
-        let area = m.work_area();
-        let area = Rect {
-            x: area.position.x,
-            y: area.position.y,
-            width: area.size.width,
-            height: area.size.height,
-        };
-        corner(area, m.scale_factor())
+        let (at, size) = (m.work_area().position, m.work_area().size);
+        corner(
+            rect_at(at.x, at.y, size.width, size.height),
+            m.scale_factor(),
+        )
     });
     let end = Instant::now() + COUNT_FROM;
     loop {
@@ -99,18 +96,14 @@ fn screen(app: &AppHandle, shared: &Shared) -> Option<Monitor> {
 fn corner(area: Rect, scale: f64) -> Rect {
     let px = |logical: f64| (logical * scale).round() as i32;
     let (w, h, margin) = (px(SIZE.0), px(SIZE.1), px(MARGIN));
-    Rect {
-        x: area.x + area.width as i32 - margin - w,
-        y: area.y + area.height as i32 - margin - h,
-        width: w as u32,
-        height: h as u32,
-    }
+    let x = area.x + area.width as i32 - margin - w;
+    let y = area.y + area.height as i32 - margin - h;
+    rect_at(x, y, w as u32, h as u32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::windows::native_window::rect_at;
 
     #[test]
     fn the_card_sits_in_its_screens_corner_at_any_scale() {

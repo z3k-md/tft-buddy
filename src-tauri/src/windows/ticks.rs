@@ -23,7 +23,7 @@ use ts_rs::TS;
 
 use crate::events;
 use crate::locks::lock;
-use crate::windows::native_window::Rect;
+use crate::windows::native_window::{Rect, rect_at};
 use crate::windows::popup::{Change, Popup};
 use crate::windows::spot::unit;
 
@@ -135,12 +135,7 @@ fn layout(marks: &[ShopMark], client: Rect) -> Option<Layout> {
     let (width, height) = (w.round() as u32, (BOX_H * unit).round() as u32);
     let boxed = marks.iter().filter_map(|m| {
         let right = f64::from(m.rect.x + m.rect.w) * cw + out;
-        let at = Rect {
-            x: (right - w).round() as i32,
-            y: 0,
-            width,
-            height,
-        };
+        let at = rect_at((right - w).round() as i32, 0, width, height);
         // As tall as the window.
         let tick = TickBox {
             index: m.index,
@@ -174,7 +169,6 @@ fn layout(marks: &[ShopMark], client: Rect) -> Option<Layout> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::windows::native_window::rect_at;
     use buddy_planner::NormRect;
 
     const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
