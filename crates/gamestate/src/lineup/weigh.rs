@@ -10,8 +10,9 @@ const SPARE: f64 = -4.0;
 /// says nothing.
 const NEAR_WEIGHT: f64 = 12.0;
 const NEUTRAL: f32 = 0.4;
-/// The odds of a champion against a unit's likeliest one below which it's ruled out, and what's left
-/// of its weight when an earlier list did that.
+/// A champion with lower odds than this against a unit's likeliest one is ruled out.
+const LEAST_ODDS: f64 = 1e-3;
+/// What's left of the weight of one that an earlier list ruled out: it may have been wrong.
 const RULED_OUT: f64 = 1e-3;
 /// The most work in weighing the sets found: more say too little to name anyone.
 const MOST_WORK: usize = 4_000_000;
@@ -36,9 +37,9 @@ impl Look {
                 None => summon = summon.max(says),
             }
         }
-        if let Some(left) = unit.left {
+        if let Some(candidates) = unit.candidates {
             for (says, champion) in likely.iter_mut().zip(&facts.champions) {
-                if !left.contains(&champion.id.as_str()) {
+                if !candidates.contains(&champion.id.as_str()) {
                     *says *= RULED_OUT;
                 }
             }
@@ -56,9 +57,10 @@ impl Look {
 /// theirs in order, so a mask of so many units is where the first so many champions stand.
 struct Ways<'a> {
     looks: &'a [Look],
-    /// Those whose stars count first: once they have their units, the stars must be the list's.
+    /// The champions: first the `starred` ones, whose stars the list counts.
     order: Vec<Champion>,
     starred: usize,
+    /// How many stars it counts past those of the named, if that's known.
     stars_left: Option<i16>,
     /// The odds of each unit when it's left over.
     spare: Vec<f64>,
@@ -218,7 +220,7 @@ impl Tally {
         let each = self.weights.iter().zip(&self.looks);
         each.map(|(weights, look)| Answer {
             guess: self.likeliest(weights),
-            left: self.left(weights, look),
+            candidates: self.candidates(weights, look),
         })
     }
 
@@ -232,12 +234,12 @@ impl Tally {
     }
 
     /// Who the list doesn't rule out: the weights with the unit's looks taken out again.
-    fn left(&self, weights: &[f64], look: &Look) -> Vec<&'static str> {
+    fn candidates(&self, weights: &[f64], look: &Look) -> Vec<&'static str> {
         let listed = weights.iter().zip(&look.likely).map(|(w, l)| w / l);
         let listed: Vec<f64> = listed.collect();
         let most = listed.iter().copied().fold(0.0, f64::max);
         let champions = self.facts.champions.iter().zip(listed);
-        let may_be = champions.filter(|(_, weight)| *weight > most * RULED_OUT);
+        let may_be = champions.filter(|(_, weight)| *weight > most * LEAST_ODDS);
         may_be.map(|(c, _)| c.id.as_str()).collect()
     }
 }

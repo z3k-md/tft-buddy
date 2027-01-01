@@ -29,7 +29,7 @@ pub struct Search<'a> {
     hidden: Vec<u8>,
     pub stars_shown: Option<u8>,
     collab_shown: Option<u8>,
-    /// The champions taken: the named ones, then the rest, of which there is `room` for so many.
+    /// The champions taken: first the `named` ones, then up to `room` more.
     taken: Vec<Champion>,
     named: usize,
     room: usize,

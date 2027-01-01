@@ -45,8 +45,8 @@ pub struct Member<'a> {
     /// How near its looks are to each champion sight knows, by unit id, as a cosine. A champion
     /// that isn't there is one its looks say nothing about.
     pub near: &'a [(&'a str, f32)],
-    /// Who earlier lists left it could be ([`Answer::left`]), if any did.
-    pub left: Option<&'a [&'static str]>,
+    /// Who earlier lists say it could be ([`Answer::candidates`]), if any did.
+    pub candidates: Option<&'a [&'static str]>,
 }
 
 /// Who a unit most likely is.
@@ -63,7 +63,7 @@ pub struct Answer {
     /// `None` when nobody fits.
     pub guess: Option<Guess>,
     /// The champions the list doesn't rule out, whatever they look like.
-    pub left: Vec<&'static str>,
+    pub candidates: Vec<&'static str>,
 }
 
 /// What a trait list and the units under it come to.
@@ -154,7 +154,7 @@ mod tests {
             star: Some(1),
             name: Some(id),
             near: &[],
-            left: None,
+            candidates: None,
         }
     }
 
@@ -163,7 +163,7 @@ mod tests {
             star: Some(1),
             name: None,
             near,
-            left: None,
+            candidates: None,
         }
     }
 

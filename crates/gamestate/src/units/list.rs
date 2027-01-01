@@ -140,7 +140,7 @@ fn solve(there: &[&mut Tracked], list: &TraitsRead) -> Option<(Lineup, bool)> {
             star: h.star,
             name: if earlier { h.name() } else { h.own_name() },
             near,
-            left: h.candidates.as_deref().filter(|_| earlier),
+            candidates: h.candidates.as_deref().filter(|_| earlier),
         });
         lineup::solve(list, &members.collect::<Vec<_>>())
     };
@@ -171,7 +171,7 @@ impl Tracked {
         if !kept && self.own_name().is_none() {
             self.fitted = None;
         }
-        self.candidates = Some(answer.left).filter(|c| !c.is_empty());
+        self.candidates = Some(answer.candidates).filter(|c| !c.is_empty());
         let Some(name) = answer.guess.map(|g| g.unit_id) else {
             return false;
         };
