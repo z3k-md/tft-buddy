@@ -194,7 +194,7 @@ impl Replay {
             return;
         };
         if RoundKind::of(stage) == dataset::round_at(&self.stages, t_ms)
-            && let Some(lane) = self.state.lanes.get_mut(Region::Stage.name())
+            && let Some(lane) = self.state.lanes.get_mut(&Region::Stage)
         {
             lane.seen_ms = t_ms;
         }

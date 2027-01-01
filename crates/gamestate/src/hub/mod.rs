@@ -391,7 +391,7 @@ impl Shared {
         if live.counts(generation, region, t_ms) {
             live.state.failed(region);
         }
-        let lane = live.state.lanes.entry(region.name()).or_default();
+        let lane = live.state.lanes.entry(region).or_default();
         lane.seen_ms = t_ms;
         lane.panics += 1;
         lane.error = Some(why);
@@ -498,7 +498,7 @@ mod tests {
         });
         assert_eq!(hub.submit(&frame, 1_000), Scene::Unsure);
         wait_for("those not left out", || {
-            read() == ["level", "players", "stage"]
+            read() == [Region::Stage, Region::Level, Region::Players]
         });
         hub.set_lanes(Lanes::ALL);
         hub.submit(&frame, 2_000);
@@ -506,7 +506,7 @@ mod tests {
         let state = hub.state();
         for region in [Region::Timer, Region::Xp, Region::Gold, Region::Shop] {
             // Had it been read before, the same picture wouldn't be now.
-            assert_eq!(state.lanes[region.name()].t_ms, 2_000, "{}", region.name());
+            assert_eq!(state.lanes[&region].t_ms, 2_000, "{}", region.name());
         }
     }
 
@@ -528,10 +528,10 @@ mod tests {
         hub.shop(cards(), 2, 0.5);
         let state = hub.state();
         assert_eq!(state.shop.now().map(Vec::len), Some(5));
-        assert_eq!(state.lanes["shop"].reads, 1);
+        assert_eq!(state.lanes[&Region::Shop].reads, 1);
         hub.shop(cards(), 3, 0.5);
         let state = hub.state();
-        let lane = &state.lanes["shop"];
+        let lane = &state.lanes[&Region::Shop];
         assert_eq!((lane.reads, lane.skipped), (1, 1), "a still shop");
         assert_eq!(state.shop.confirmed_ms, 3);
         // The gate closes it at 4: a read of an older frame that lands after is dropped.
@@ -605,12 +605,12 @@ mod tests {
         wait_for("the stage lane to read the new run", || {
             hub.state()
                 .lanes
-                .get("stage")
+                .get(&Region::Stage)
                 .is_some_and(|l| l.t_ms == 2_000)
         });
         let s = hub.state();
         // Only the new run's read counts, and only it was kept.
-        assert_eq!(s.lanes["stage"].reads, 1);
+        assert_eq!(s.lanes[&Region::Stage].reads, 1);
         assert!(s.stage.now().is_some());
         collector.flush();
         let stage = |game: &str, t: u64| root.join(game).join("stage").join(format!("{t}.json"));
@@ -639,10 +639,14 @@ mod tests {
         hub.submit_all(&label, 3_000);
         wait_for("the stage lane to read it again", || {
             let s = hub.state();
-            s.lanes.get("stage").is_some_and(|l| l.t_ms == 3_000)
+            s.lanes.get(&Region::Stage).is_some_and(|l| l.t_ms == 3_000)
         });
         let s = hub.state();
-        assert_eq!(s.lanes["stage"].reads, 1, "only the read since counts");
+        assert_eq!(
+            s.lanes[&Region::Stage].reads,
+            1,
+            "only the read since counts"
+        );
         assert!(s.stage.now().is_some());
     }
 
@@ -769,7 +773,7 @@ mod tests {
         hub.submit_all(&frame(shade), t_ms);
         wait_for("every lane to read", || {
             let s = hub.state();
-            in_match().all(|r| s.lanes.get(r.name()).is_some_and(|l| l.seen_ms == t_ms))
+            in_match().all(|r| s.lanes.get(&r).is_some_and(|l| l.seen_ms == t_ms))
         });
     }
 
@@ -777,7 +781,7 @@ mod tests {
     fn a_region_the_gate_closes_is_out_of_sight_and_is_read_again_when_it_opens() {
         let (hub, _) = fake_hub(None);
         submit_and_wait(&hub, 60, 3_000);
-        let reads = || hub.state().lanes[Region::Gold.name()].reads;
+        let reads = || hub.state().lanes[&Region::Gold].reads;
         let before = reads();
         assert!(hub.state().gold.now().is_some());
         // A plain grey frame is no match.
@@ -898,7 +902,7 @@ mod tests {
         });
         let level = || {
             let s = hub.state();
-            let lane = &s.lanes["level"];
+            let lane = &s.lanes[&Region::Level];
             (
                 s.level.value,
                 s.level.confirmed_ms,
@@ -932,7 +936,7 @@ mod tests {
         submit_and_wait(&hub, 10, 1_000);
         // One bad cut: the lane says so, makes its pipeline anew and reads the next.
         submit_and_wait(&hub, 20, 1_013);
-        let gold = || hub.state().lanes["gold"].clone();
+        let gold = || hub.state().lanes[&Region::Gold].clone();
         assert_eq!(gold().panics, 1);
         assert_eq!(hub.state().gold.sight, Visibility::Unreadable);
         assert_eq!(hub.state().gold.value, Some(7), "the last good read stands");
@@ -973,7 +977,7 @@ mod tests {
             hub.shared
                 .failed(Generation(generation), Region::Gold, 1_000, why);
         };
-        let panics = || hub.state().lanes.get("gold").map(|lane| lane.panics);
+        let panics = || hub.state().lanes.get(&Region::Gold).map(|lane| lane.panics);
         lock(&hub.shared.live).close(Region::Gold, 2_000);
         fail(0);
         assert_eq!(panics(), Some(1), "its region went out of sight meanwhile");

@@ -7,10 +7,12 @@ mod reading;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-// What every source of match state has in common with this one.
-pub use buddy_match::{Place, Spot, Stage, Xp};
+use buddy_match::{Latest, Unit};
 use serde::Serialize;
 use ts_rs::TS;
+
+// What every source of match state has in common with this one.
+pub use buddy_match::{Place, Spot, Stage, Xp};
 
 pub use augments::Augment;
 use augments::AugmentsKnown;
@@ -70,8 +72,9 @@ pub struct GameState {
     /// The instruments on the board, followed the same way.
     #[serde(skip)]
     pub(crate) instruments: Instruments,
-    /// Each region's pipeline, by region name.
-    pub lanes: BTreeMap<&'static str, Lane>,
+    /// Each region's pipeline.
+    #[ts(as = "BTreeMap<String, Lane>")]
+    pub lanes: BTreeMap<Region, Lane>,
     /// When and why the readings last started over: a capture restart or a new match.
     pub epoch: Epoch,
 }
@@ -101,9 +104,9 @@ impl GameState {
 
     /// The player's units, each with where it stands: what [`rules::BOARD`] calls the same board may
     /// have them elsewhere.
-    pub(crate) fn placed(&self) -> Vec<(Spot, Option<u8>, Option<String>)> {
+    pub(crate) fn placed(&self) -> Vec<Unit> {
         let units = self.board.value.iter().flat_map(|b| &b.units);
-        units.map(|u| (u.spot, u.star, u.unit_id.clone())).collect()
+        units.map(Unit::from).collect()
     }
 
     /// Since when each field `region` gives has been as it is: one for each place in the player
@@ -139,7 +142,7 @@ impl GameState {
 
     /// Whether a loading screen was up less than `within_ms` ago.
     pub fn loading_shown(&self, now_ms: u64, within_ms: u64) -> bool {
-        let lane = self.lanes.get(Region::Loading.name());
+        let lane = self.lanes.get(&Region::Loading);
         lane.is_some_and(|l| now_ms.saturating_sub(l.seen_ms) < within_ms)
     }
 
@@ -147,7 +150,7 @@ impl GameState {
     /// now, not a round held from before: none while the bar is covered, and nothing at all while
     /// the round is in doubt.
     pub fn round_seen(&self) -> Option<RoundSeen> {
-        let lane = self.lanes.get(Region::Stage.name())?;
+        let lane = self.lanes.get(&Region::Stage)?;
         (self.stage.sight != Visibility::Doubted).then(|| RoundSeen {
             stage: self.stage.now().copied(),
             t_ms: lane.seen_ms,
@@ -160,7 +163,7 @@ impl GameState {
         if let Some(m) = fresh.new_match {
             self.new_match(m);
         }
-        let region = fresh.reading.region().name();
+        let region = fresh.reading.region();
         let lane = self.lanes.entry(region).or_default();
         lane.took(fresh.t_ms, fresh.ms);
         self.apply(fresh.reading, fresh.t_ms)
@@ -218,10 +221,12 @@ impl GameState {
                 false
             }
             Reading::UnitPanel { unit } => {
-                if let Some(PanelUnit { unit_id, collab }) = unit
-                    && let Some(has) = collab
+                if let Some(PanelUnit {
+                    unit_id,
+                    collab: Some(has),
+                }) = unit
                 {
-                    self.collab.units.insert(unit_id, (has, t_ms));
+                    self.collab.panel(unit_id, has, t_ms);
                 }
                 false
             }
@@ -291,13 +296,13 @@ pub struct RoundSeen {
     pub t_ms: u64,
 }
 
-/// Who has Collab, as the game's own panels have shown it this match, each with when, Unix ms.
+/// Who has Collab, as the game's own panels have shown it this match.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct CollabSeen {
     /// Everyone with it, off its tooltip.
-    pub everyone: Option<(Vec<String>, u64)>,
+    pub everyone: Option<Latest<Vec<String>>>,
     /// Whether a unit has it, off the unit's panel.
-    pub units: BTreeMap<String, (bool, u64)>,
+    pub units: BTreeMap<String, Latest<bool>>,
 }
 
 impl CollabSeen {
@@ -305,8 +310,20 @@ impl CollabSeen {
     fn tooltip(&mut self, shown: &[Option<String>], t_ms: u64) {
         let groups = set::collab();
         if let Some(group) = groups.and_then(|g| Some(&g.groups[g.shown_by(shown)?])) {
-            self.everyone = Some((group.clone(), t_ms));
+            self.everyone = Some(Latest {
+                value: group.clone(),
+                as_of_ms: t_ms,
+            });
         }
+    }
+
+    /// Takes in whether a unit's panel showed it has Collab.
+    fn panel(&mut self, unit_id: String, has: bool, t_ms: u64) {
+        let has = Latest {
+            value: has,
+            as_of_ms: t_ms,
+        };
+        self.units.insert(unit_id, has);
     }
 }
 
@@ -352,8 +369,7 @@ mod tests {
     fn a_loading_screen_counts_for_a_moment_after_it_was_seen() {
         let mut s = GameState::default();
         assert!(!s.loading_shown(5_000, 2_000));
-        let loading = Region::Loading.name();
-        s.lanes.entry(loading).or_default().seen_ms = 5_000;
+        s.lanes.entry(Region::Loading).or_default().seen_ms = 5_000;
         assert!(s.loading_shown(6_999, 2_000));
         assert!(!s.loading_shown(7_000, 2_000));
     }
@@ -411,13 +427,21 @@ mod tests {
         let portraits = Some(shown(&[group.as_slice(), &groups.always].concat()));
         s.apply(Reading::UnitTip { portraits }, 2);
         s.apply(Reading::TraitTip { portraits: None }, 3);
-        assert_eq!(s.collab.everyone, Some((group.clone(), 2)));
+        let everyone = Latest {
+            value: group.clone(),
+            as_of_ms: 2,
+        };
+        assert_eq!(s.collab.everyone, Some(everyone));
         for (collab, t_ms) in [(None, 4), (Some(true), 5)] {
             let unit_id = "DA_Zeri19".to_owned();
             let unit = Some(PanelUnit { unit_id, collab });
             s.apply(Reading::UnitPanel { unit }, t_ms);
         }
-        assert_eq!(s.collab.units, [("DA_Zeri19".into(), (true, 5))].into());
+        let zeri = Latest {
+            value: true,
+            as_of_ms: 5,
+        };
+        assert_eq!(s.collab.units, [("DA_Zeri19".into(), zeri)].into());
     }
 
     #[test]
@@ -439,7 +463,7 @@ mod tests {
         let mut s = GameState::default();
         assert_eq!(s.round_seen(), None, "no stage cut taken yet");
         s.apply(stage(3, 7), 5_000);
-        s.lanes.entry("stage").or_default().seen_ms = 5_000;
+        s.lanes.entry(Region::Stage).or_default().seen_ms = 5_000;
         assert_eq!(
             s.round_seen(),
             Some(RoundSeen {
@@ -526,14 +550,14 @@ mod tests {
             round: RoundKind::Unknown,
         };
         s.apply(board, 1);
-        s.lanes.entry("level").or_default().reads = 2;
+        s.lanes.entry(Region::Level).or_default().reads = 2;
         let m = NewMatch {
             since_ms: 1,
             at_ms: 2,
         };
         s.new_match(m);
         let lanes = s.lanes.clone();
-        assert_eq!(lanes["level"].reads, 2);
+        assert_eq!(lanes[&Region::Level].reads, 2);
         assert_eq!(
             s,
             GameState {

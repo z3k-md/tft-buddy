@@ -23,7 +23,12 @@ impl GameState {
             shop: latest(&self.shop, |slots| slots.iter().map(units::card).collect()),
             units: latest(&self.board, |board| {
                 let instruments = self.instruments.placed().into_iter().map(instrument);
-                board.units.iter().map(unit).chain(instruments).collect()
+                board
+                    .units
+                    .iter()
+                    .map(Unit::from)
+                    .chain(instruments)
+                    .collect()
             }),
             traits: latest(&self.traits, |t| t.rows.iter().filter_map(count).collect()),
             augments: latest(&self.augments, |a| a.iter().map(augment).collect()),
@@ -44,11 +49,13 @@ fn latest<T, U>(known: &Known<T>, of: impl FnOnce(&T) -> U) -> Option<Latest<U>>
     })
 }
 
-fn unit(unit: &state::BoardUnit) -> Unit {
-    Unit {
-        unit_id: unit.unit_id.clone(),
-        star: unit.star,
-        spot: unit.spot,
+impl From<&state::BoardUnit> for Unit {
+    fn from(unit: &state::BoardUnit) -> Self {
+        Self {
+            unit_id: unit.unit_id.clone(),
+            star: unit.star,
+            spot: unit.spot,
+        }
     }
 }
 
@@ -79,16 +86,16 @@ fn augment(augment: &state::Augment) -> Augment {
 }
 
 fn collab_signs(seen: &CollabSeen) -> Vec<Latest<CollabSign>> {
-    let everyone = seen.everyone.iter().map(|(ids, as_of_ms)| Latest {
-        value: CollabSign::Everyone(ids.clone()),
-        as_of_ms: *as_of_ms,
+    let everyone = seen.everyone.iter().map(|ids| Latest {
+        value: CollabSign::Everyone(ids.value.clone()),
+        as_of_ms: ids.as_of_ms,
     });
-    let units = seen.units.iter().map(|(id, &(has, as_of_ms))| Latest {
+    let units = seen.units.iter().map(|(id, has)| Latest {
         value: CollabSign::Unit {
             unit_id: id.clone(),
-            has,
+            has: has.value,
         },
-        as_of_ms,
+        as_of_ms: has.as_of_ms,
     });
     everyone.chain(units).collect()
 }

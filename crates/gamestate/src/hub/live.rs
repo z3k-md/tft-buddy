@@ -107,7 +107,7 @@ impl Live {
     pub fn unchanged(&mut self, region: Region, t_ms: u64) {
         buddy_perf::count("lane.unchanged", region.name());
         self.state.still(region, t_ms);
-        let lane = self.state.lanes.entry(region.name()).or_default();
+        let lane = self.state.lanes.entry(region).or_default();
         lane.seen_ms = t_ms;
         lane.skipped += 1;
     }
@@ -131,7 +131,7 @@ impl Live {
             outcomes: outcomes.collect(),
         };
         if taken.changed() {
-            let lane = self.state.lanes.entry(region.name()).or_default();
+            let lane = self.state.lanes.entry(region).or_default();
             lane.landed = Some(Instant::now());
         }
         // What has no field of its own (a tooltip, the loading screen) is news each time it's read.
@@ -150,7 +150,7 @@ impl Live {
     pub fn on_screen(&self) -> Vec<(Region, u64)> {
         let lasting = |region: &Region| !Region::PASSING.contains(region);
         let seen = |region: Region| {
-            let seen_ms = self.state.lanes.get(region.name())?.seen_ms;
+            let seen_ms = self.state.lanes.get(&region)?.seen_ms;
             let closed = self.closed_ms[region as usize];
             closed
                 .is_none_or(|closed| seen_ms > closed)
@@ -219,13 +219,13 @@ mod tests {
             (Region::Level, 90),
             (Region::UnitTip, 90),
         ] {
-            let lane = live.state.lanes.entry(region.name()).or_default();
+            let lane = live.state.lanes.entry(region).or_default();
             lane.seen_ms = seen_ms;
         }
         // The board was covered at 80, and hasn't been read since.
         live.close(Region::Board, 80);
         assert_eq!(live.on_screen(), [(Region::Level, 90)]);
-        live.state.lanes.entry("board").or_default().seen_ms = 95;
+        live.state.lanes.entry(Region::Board).or_default().seen_ms = 95;
         assert_eq!(live.on_screen(), [(Region::Level, 90), (Region::Board, 95)]);
     }
 }

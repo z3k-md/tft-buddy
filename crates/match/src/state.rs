@@ -9,7 +9,7 @@ use ts_rs::TS;
 /// The last a source knew of something, and when that was. The value stands while its source
 /// can't see it (the screen reader's board through a fight), and [`Latest::since`] tells one that is
 /// current from one that isn't.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 pub struct Latest<T> {
     pub value: T,
     /// When the source last saw that it was so, Unix ms. It moves on while the value stays the

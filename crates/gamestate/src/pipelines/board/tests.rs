@@ -8,7 +8,7 @@ use super::paint::{self, board, unit, with_monster};
 use super::*;
 use crate::layout::Px;
 use crate::replay::{Moment, Replay};
-use crate::state::{Field, Stage};
+use crate::state::Stage;
 use crate::testing::Says;
 
 const FULL: [((usize, usize), u8); 3] = [((0, 3), 2), ((1, 0), 1), ((3, 6), 3)];
@@ -202,9 +202,9 @@ fn models_on_the_bench_with_no_bar_over_them_mean_a_fight() {
 fn red_bars_are_read_by_the_round_the_state_shows() {
     let state = |stage: Option<(u8, u8)>, seen_ms: u64| {
         let mut s = GameState::default();
-        let stage = stage.map(|(stage, round)| Field::new("", Some(Stage { stage, round })));
+        let stage = stage.map(|(stage, round)| Stage { stage, round }.into());
         s.apply(Reading::Stage { stage }, seen_ms);
-        s.lanes.entry("stage").or_default().seen_ms = seen_ms;
+        s.lanes.entry(Region::Stage).or_default().seen_ms = seen_ms;
         s
     };
     let read = |p: &mut BoardPipeline, t: u64| {

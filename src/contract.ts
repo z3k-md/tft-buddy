@@ -503,12 +503,12 @@ export type CollabCard = { badge: CollabBadge; x: number; y: number; w: number; 
  */
 export type CollabPickArgs = { group: number | null };
 
-/** Who has Collab, as the game's own panels have shown it this match, each with when, Unix ms. */
+/** Who has Collab, as the game's own panels have shown it this match. */
 export type CollabSeen = {
   /** Everyone with it, off its tooltip. */
-  everyone: [Array<string>, number] | null;
+  everyone: Latest<Array<string>> | null;
   /** Whether a unit has it, off the unit's panel. */
-  units: { [key in string]: [boolean, number] };
+  units: { [key in string]: Latest<boolean> };
 };
 
 /** Where the game's Collab group stands, for the planner UI. */
@@ -804,7 +804,7 @@ export type GameState = {
   augments: Known<Array<Augment>>;
   /** Who has Collab this match, so far as the game has shown it. */
   collab: CollabSeen;
-  /** Each region's pipeline, by region name. */
+  /** Each region's pipeline. */
   lanes: { [key in string]: Lane };
   /** When and why the readings last started over: a capture restart or a new match. */
   epoch: Epoch;
@@ -985,6 +985,20 @@ export type Lane = {
 export type Late = {
   collab: [number, number, number, number, number, number, number, number];
   others: [number, number, number, number, number, number, number, number];
+};
+
+/**
+ * The last a source knew of something, and when that was. The value stands while its source
+ * can't see it (the screen reader's board through a fight), and [`Latest::since`] tells one that is
+ * current from one that isn't.
+ */
+export type Latest<T> = {
+  value: T;
+  /**
+   * When the source last saw that it was so, Unix ms. It moves on while the value stays the
+   * same and in sight.
+   */
+  as_of_ms: number;
 };
 
 /** How the board and those close to it placed at a final level. */

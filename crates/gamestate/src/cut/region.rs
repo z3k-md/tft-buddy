@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::layout::{self, Px, Screen};
 
 /// A part of the screen with a pipeline of its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Region {
     /// The stage and round in the bar at the top, "2-1".

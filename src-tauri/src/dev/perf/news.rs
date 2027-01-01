@@ -24,7 +24,7 @@ impl News {
             };
             buddy_perf::took_since("state.told", region.name(), changed_ms);
             // Of that, how long it lay in the state before they looked.
-            let landed = state.lanes.get(region.name()).and_then(|l| l.landed);
+            let landed = state.lanes.get(&region).and_then(|l| l.landed);
             if let Some(landed) = landed {
                 buddy_perf::took("state.waited", region.name(), landed.elapsed());
             }
