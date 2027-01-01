@@ -4,7 +4,7 @@
   import type { CatalogIndex } from '../catalog';
   import type { ListedComp } from './listedComp';
   import CompRow from './CompRow.vue';
-  import { fmtAvg, fmtCount, fmtGames } from '../../ui/numbers';
+  import { fmtAvg, fmtCount, fmtGames, fmtShare } from '../../ui/numbers';
   import { grade } from '../grade';
   import type { CompSort } from '../comps';
   import type { StatsOverview } from '../../contract';
@@ -22,7 +22,6 @@
   }>();
   const emit = defineEmits<{ open: [] }>();
 
-  const percent = (rate: number) => `${Math.round(rate * 100)}%`;
   /** The board that's up has its champions. */
   const open = computed(() => {
     const { comp, inPlan } = props;
@@ -34,7 +33,7 @@
     const value = props.comp[by] ?? props.comp.avg_place;
     const than = props.par === null ? props.overview?.pack?.average : { avg_place: props.par };
     return {
-      text: by === 'avg_place' ? fmtAvg(value) : percent(value),
+      text: by === 'avg_place' ? fmtAvg(value) : fmtShare(value),
       class: grade(by, value, than),
     };
   });
