@@ -48,7 +48,6 @@ fn an_odd_file_is_repaired_and_the_player_told_what_was_dropped() {
     let good = file["plans"][0].clone();
     let mut odd = good.clone();
     odd["name"] = format!(" {} x", "é".repeat(MAX_NAME_CHARS - 1)).into();
-    odd["schema"] = 0.into();
     let on = |unit_id: &str, row: u8, col: u8| json!({ "unit_id": unit_id, "hex": { "row": row, "col": col } });
     odd["units"] = json!([
         on("DA_BaronNashor19", 0, 3),
@@ -73,7 +72,6 @@ fn an_odd_file_is_repaired_and_the_player_told_what_was_dropped() {
     assert!(odd.id != good.id && nameless.id != odd.id && !nameless.id.is_empty());
     assert_eq!(nameless.name, "Plan");
     assert_eq!(odd.name, "é".repeat(MAX_NAME_CHARS - 1));
-    assert_eq!(odd.schema, PLAN_SCHEMA);
     // Jinx and Annie are auto-placed.
     let stand: Vec<_> = odd.units.iter().map(|u| (&*u.unit_id, u.hex)).collect();
     let expected = [

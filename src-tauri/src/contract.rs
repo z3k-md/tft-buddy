@@ -14,8 +14,8 @@ use buddy_link::{
 };
 use buddy_planner::{
     BACK_FILL, BOARD_COLS, BOARD_ROWS, CODE_SLOTS, CollabPickArgs, DoneArgs, EditError,
-    EditOutcome, FRONT_FILL, FlagColor, Hex, MAX_COPIES, MAX_NAME_CHARS, MAX_TABS, PLAN_SCHEMA,
-    PlannerEditArgs, SnapshotOutcome,
+    EditOutcome, FRONT_FILL, FlagColor, Hex, MAX_COPIES, MAX_NAME_CHARS, MAX_TABS, PlannerEditArgs,
+    SnapshotOutcome,
 };
 use buddy_set::{Catalog, STAR_COUNTED};
 use serde_json::{Value, json};
@@ -58,7 +58,6 @@ fn the_ui_has_the_contract_as_it_is() {
         contract.commands(&file);
     }
     for (name, value) in constants![
-        PLAN_SCHEMA,
         BOARD_ROWS,
         BOARD_COLS,
         FRONT_FILL,

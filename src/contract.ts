@@ -157,7 +157,6 @@ export interface Events {
   'perf://beat': boolean;
 }
 
-export const PLAN_SCHEMA = 2 as const;
 export const BOARD_ROWS = 4 as const;
 export const BOARD_COLS = 7 as const;
 export const FRONT_FILL = [3, 2, 4, 1, 5, 0, 6] as const;
@@ -1128,7 +1127,7 @@ export type Plan = {
   bonus_traits: Array<string>;
   /** When the plan last changed (units, +1 traits or name), Unix ms. */
   updated_ms: number;
-  /** [`PLAN_SCHEMA`] when written. */
+  /** Always 2. It stays because older versions of the app refuse a plan without it. */
   schema: number;
 };
 

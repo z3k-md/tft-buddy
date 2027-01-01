@@ -22,9 +22,9 @@ use ts_rs::TS;
 use crate::tabs::Tab;
 use crate::team_code::TeamCodeExport;
 
-/// The version of [`Plan`]'s JSON, in `plans.json`. Bumped on a change an older reader can't
-/// parse.
-pub const PLAN_SCHEMA: u32 = 2;
+/// [`Plan::schema`]. Nothing reads it: what keeps an older version off a file it can't read is
+/// [`crate::PLANS_FORMAT`].
+pub(crate) const PLAN_SCHEMA: u32 = 2;
 /// What a new plan is called when nobody names it.
 pub(crate) const NEW_PLAN: &str = "New board";
 pub const BOARD_ROWS: u8 = 4;
@@ -118,7 +118,7 @@ pub struct Plan {
     pub bonus_traits: Vec<String>,
     /// When the plan last changed (units, +1 traits or name), Unix ms.
     pub updated_ms: u64,
-    /// [`PLAN_SCHEMA`] when written.
+    /// Always 2. It stays because older versions of the app refuse a plan without it.
     pub schema: u32,
 }
 

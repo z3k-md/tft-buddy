@@ -61,8 +61,8 @@ pub use holding::{HeldChampion, Holding};
 pub use last_board::{FieldedUnit, LastBoard, ToCopy};
 pub use marks::{FRESH_MS, HOLD_MS, MARK_TTL_MS, ShopMark, ShopMarker, ShopMarks, Wanted};
 pub use plan::{
-    BACK_FILL, BOARD_COLS, BOARD_ROWS, FRONT_FILL, Hex, MAX_COPIES, MAX_NAME_CHARS, PLAN_SCHEMA,
-    Plan, PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
+    BACK_FILL, BOARD_COLS, BOARD_ROWS, FRONT_FILL, Hex, MAX_COPIES, MAX_NAME_CHARS, Plan,
+    PlanSource, PlanState, PlanSummary, PlanSummon, PlanUnit,
 };
 pub use shop::{NormRect, ShopFrame, SlotRead};
 pub use snapshot::{BoardSeen, Copied, SnapshotOutcome};

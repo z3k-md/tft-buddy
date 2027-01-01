@@ -40,7 +40,7 @@ pub struct PlansFile {
     /// As [`crate::PlanState::tabs`]; empty in files written before tabs.
     #[serde(default)]
     pub tabs: Vec<Tab>,
-    /// In list order; each plan's own `schema` versions its JSON.
+    /// In list order.
     pub plans: Vec<Plan>,
 }
 
