@@ -7,11 +7,11 @@
 
 use std::ptr::NonNull;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use block2::RcBlock;
 use buddy_capture::GameWindow;
-use buddy_system::now_ms;
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, NSObject, Sel};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, ffi, msg_send, sel};
 use objc2_app_kit::{
@@ -25,22 +25,27 @@ use objc2_core_graphics::{
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tauri::{PhysicalPosition, WebviewWindow, WindowEvent};
 
-use super::{DRAGGED, Rect};
+use super::Rect;
 use crate::locks::lock;
 use crate::windows::panel::Surface;
 
 /// How long after its last move a window still counts as dragged: macOS may say where it was
 /// dropped after the mouse button is up.
-const DRAG_TAIL_MS: u64 = 300;
+const DRAG_TAIL: Duration = Duration::from_millis(300);
 
 /// Pixels to a point where the windows go: the game's display, or the desk's.
 static SCALE: AtomicU32 = AtomicU32::new(1);
 /// The window with the keyboard, of those that can have it; 0 for none.
 static KEYBOARD: AtomicIsize = AtomicIsize::new(0);
-/// When the dragged window last moved.
-static DRAGGED_AT: AtomicU64 = AtomicU64::new(0);
+/// The window the player last dragged.
+static DRAG: Mutex<Option<Drag>> = Mutex::new(None);
 /// The windows cut down to parts of themselves ([`set_region`]), in their own pixels.
 static REGIONS: Mutex<Vec<(isize, Vec<Rect>)>> = Mutex::new(Vec::new());
+
+struct Drag {
+    raw: isize,
+    moved: Instant,
+}
 
 define_class!(
     // SAFETY: NSPanel may be subclassed, and this has no ivars or `Drop`.
@@ -288,9 +293,14 @@ fn button_held() -> bool {
 /// back inside once it's let go, where its remembered spot is.
 pub fn keep_drags_inside(_: isize) {}
 
-/// Whether the window marked as dragged still is.
-pub fn still_dragged() -> bool {
-    button_held() || now_ms().saturating_sub(DRAGGED_AT.load(Ordering::SeqCst)) < DRAG_TAIL_MS
+pub fn set_drag_area(_: Option<Rect>) {}
+
+/// The player is dragging this window. Nothing may place it meanwhile: it would jump between there and
+/// the pointer.
+pub fn dragging(raw: isize) -> bool {
+    lock(&DRAG)
+        .as_ref()
+        .is_some_and(|drag| drag.raw == raw && (button_held() || drag.moved.elapsed() < DRAG_TAIL))
 }
 
 /// Where a window Tauri says moved is, in the pixels the app counts in.
@@ -306,14 +316,11 @@ pub fn dragged(raw: isize, from: (i32, i32), to: (i32, i32)) -> bool {
     if (from.0 - to.0).abs() <= 1 && (from.1 - to.1).abs() <= 1 {
         return false;
     }
-    let held = button_held();
-    if !held && !super::dragging(raw) {
-        return false;
+    if !button_held() {
+        return dragging(raw);
     }
-    if held {
-        DRAGGED_AT.store(now_ms(), Ordering::SeqCst);
-        DRAGGED.store(raw, Ordering::SeqCst);
-    }
+    let moved = Instant::now();
+    *lock(&DRAG) = Some(Drag { raw, moved });
     true
 }
 
