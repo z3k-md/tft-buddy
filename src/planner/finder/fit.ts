@@ -2,7 +2,7 @@
 // more. Rust compares the past ranked boards with the rest of it (crates/link/src/boards/fit.rs).
 // The board is the planner's, however it was filled: typed, opened from a comp, or a Snapshot
 // (docs/compliance.md).
-import { computed, onActivated, onDeactivated, ref, type Ref } from 'vue';
+import { computed, type Ref } from 'vue';
 import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../bridge';
 import type { Finder } from './finder';
@@ -42,7 +42,6 @@ export function changesOf({ unit_id: into, team }: Question, { joins, replaces }
   return changes;
 }
 
-/** Call in the setup of a tab that's kept while hidden: it asks only while it's up. */
 export function useFit(opts: {
   plan: () => PlanView;
   pack: Readonly<Ref<OverviewPack | null>>;
@@ -50,9 +49,6 @@ export function useFit(opts: {
   finder: Pick<Shown<Finder>, 'question' | 'comp' | 'levels'>;
 }) {
   const { question, comp, levels } = opts.finder;
-  const up = ref(true);
-  onActivated(() => (up.value = true));
-  onDeactivated(() => (up.value = false));
 
   /** For one champion, searched alone, who isn't on the board. */
   const asking = computed((): Question | null => {
@@ -67,7 +63,7 @@ export function useFit(opts: {
     question: () => asking.value,
     ask: async (q) => (q ? changesOf(q, await opts.bridge.fit(q.team, q.unit_id, q.levels)) : []),
     boards,
-    active: computed(() => up.value && !!asking.value && !!boards()),
+    active: computed(() => !!asking.value && !!boards()),
   });
   /** Best first, joining last. The last ones stay up while the next are worked out. */
   return computed(() => (asking.value && result.value) || []);
