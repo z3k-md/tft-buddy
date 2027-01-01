@@ -5,7 +5,7 @@
   import { shallowRef } from 'vue';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { useEvent } from '../lifecycle';
-  import { invoke } from '../perf';
+  import { invoke } from '../ipc';
   import CollabBadge from './CollabBadge.vue';
   import type { CollabBadge as Badge } from '../contract';
 

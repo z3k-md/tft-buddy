@@ -5,7 +5,7 @@
 // after the log closes, nothing is watched.
 import type { App } from 'vue';
 import type { Commands, Timing, UiKind, UiSpan } from './contract';
-import { listen, send, type Answer, type Args } from './ipc';
+import { invoke, listen, timeCalls } from './ipc';
 
 /** Chromium's long animation frames, which lib.dom doesn't have. */
 interface LongFrame extends PerformanceEntry {
@@ -60,19 +60,8 @@ const round = (ms: number) => Math.round(ms * 100) / 100;
 
 let timings: Timings | null = null;
 
-/** Calls a command, timing the round trip while the log is open. */
-export async function invoke<C extends keyof Commands>(
-  command: C,
-  ...args: Args<C>
-): Promise<Answer<C>> {
-  if (!timings) return send(command, ...args);
-  const began = performance.now();
-  try {
-    return await send(command, ...args);
-  } finally {
-    timings?.add('call', command, performance.now() - began, began);
-  }
-}
+/** Calls a release never makes: the log's own, and the word for a dev build's screenshots. */
+const OURS: readonly (keyof Commands)[] = ['perf_ui', 'panel_changed'];
 
 /** Times how long after its frame of the game this came, and was painted: the page's part of it, as
  * the screen shows it a frame or two later. Call it once what came is in the page's state. */
@@ -99,6 +88,9 @@ export function watchPerformance(app: App) {
   const start = () => {
     const into = (timings = new Timings());
     app.config.performance = true;
+    timeCalls((command, took, began) => {
+      if (!OURS.includes(command)) into.add('call', command, took, began);
+    });
     const watch = (options: PerformanceObserverInit & { durationThreshold?: number }) => {
       if (!PerformanceObserver.supportedEntryTypes.includes(options.type ?? '')) return;
       const observer = new PerformanceObserver((list) =>
@@ -117,6 +109,7 @@ export function watchPerformance(app: App) {
     observers.forEach((o) => o.disconnect());
     observers = [];
     app.config.performance = false;
+    timeCalls(null);
     timings = null;
   };
 
@@ -124,6 +117,6 @@ export function watchPerformance(app: App) {
     if (!on) return stop();
     if (!timings) return start();
     const spans = timings.take(performance.now());
-    if (spans.length) send('perf_ui', { spans }).catch(() => undefined);
+    if (spans.length) invoke('perf_ui', { spans }).catch(() => undefined);
   }).catch(() => undefined);
 }

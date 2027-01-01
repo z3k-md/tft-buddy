@@ -3,8 +3,7 @@
 // vite`, then http://localhost:1430/) mock/mock.ts answers instead.
 import type { EditError, Events, Filter, Levels, PlanEdit, Term } from '../contract';
 import { errorText } from '../errors';
-import { listen } from '../ipc';
-import { invoke } from '../perf';
+import { invoke, listen } from '../ipc';
 
 type Hear<E extends keyof Events> = (payload: Events[E]) => void;
 export type PlannerBridge = ReturnType<typeof plannerBridge>;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // The shop marks switch in the panel's header, labelled as the game's own planner has its. The
   // floating button's right-click flips it too.
-  import { shopMarks, toggleMarks } from '../api';
+  import { shopMarks, toggleMarks } from '../status';
 
   const { on } = shopMarks;
 </script>

@@ -13,10 +13,10 @@
   import WelcomeCard from './WelcomeCard.vue';
   import { plannerBridge } from '../planner/bridge';
   import { useStats } from '../planner/stats';
-  import { invoke } from '../perf';
+  import { invoke } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { Sample, Status } from '../contract';
-  import { getSettings, setSettings, shopMarks, watchStatus } from '../api';
+  import { shopMarks, watchStatus } from '../status';
   import { chordRecording } from '../chord';
   import { useEvent, useSubscriptions } from '../lifecycle';
   import { fitPage } from './fit';
@@ -29,7 +29,10 @@
   /** The app's status, once a second: the planner says why the marks can't work, Settings the rest. */
   const status = ref<Status | null>(null);
 
-  const held = holdSettings(getSettings, setSettings);
+  const held = holdSettings(
+    () => invoke('get_settings'),
+    (settings) => invoke('set_settings', { settings })
+  );
   const { settings, load, change } = held;
   onMounted(load);
 

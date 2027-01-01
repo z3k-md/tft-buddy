@@ -2,7 +2,7 @@
   // One of the planner's chords in Settings: a click on it takes the next combo pressed (a modifier
   // and a key), Esc cancels. Rust releases the chords meanwhile, so their keys reach this page.
   import { onBeforeUnmount, ref } from 'vue';
-  import { setChordRecording } from '../api';
+  import { invoke } from '../ipc';
   import { chordLabel, chordRecording, modifierNames, readChord } from '../chord';
   import Glyph from '../ui/Glyph.vue';
 
@@ -44,7 +44,7 @@
     (document.activeElement as HTMLElement | null)?.blur();
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('blur', stop);
-    setChordRecording(true).catch(() => undefined);
+    void invoke('planner_chord_recording', { on: true }).catch(() => undefined);
   }
 
   function stop() {
@@ -52,7 +52,7 @@
     recording.value = chordRecording.value = false;
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('blur', stop);
-    setChordRecording(false).catch(() => undefined);
+    void invoke('planner_chord_recording', { on: false }).catch(() => undefined);
   }
 </script>
 

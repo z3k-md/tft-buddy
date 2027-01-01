@@ -4,7 +4,7 @@
   // the window and cuts it down to the boxes (src-tauri/src/windows/ticks.rs); its window is never
   // activated, so a click leaves TFT the keyboard.
   import { shallowRef } from 'vue';
-  import { invoke } from '../perf';
+  import { invoke } from '../ipc';
   import { useEvent } from '../lifecycle';
   import type { TickBox } from '../contract';
   import { createAim } from './ticks';

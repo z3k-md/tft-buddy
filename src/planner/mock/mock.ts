@@ -3,8 +3,7 @@
 import gamedata from '../../../data/gamedata.json';
 import plansFixture from '../../../crates/planner/tests/fixtures/plans.json';
 import type { CollabStatus, Commands, Events, GameData, Plan } from '../../contract';
-import type { Answer, listen } from '../../ipc';
-import type { invoke } from '../../perf';
+import type { Answer, invoke, listen } from '../../ipc';
 import { plannerBridge, type PlannerBridge } from '../bridge';
 import { startPlanner } from './wasm';
 

@@ -1,15 +1,15 @@
 <script setup lang="ts">
   // The updates' line in Settings: checks for one now, and installs one that is ready without
   // waiting for the game to end.
-  import { checkForUpdate, installUpdate } from '../api';
+  import { invoke } from '../ipc';
   import { useUpdate } from './useUpdate';
 
   /** The version that is downloaded, if any. */
   const props = defineProps<{ ready: string | null }>();
 
   const { busy, outcome, press } = useUpdate(() => props.ready, {
-    check: checkForUpdate,
-    install: installUpdate,
+    check: () => invoke('update_check'),
+    install: () => invoke('update_install'),
   });
 </script>
 

@@ -2,8 +2,7 @@
 // pack in use, by id (`art_manifest`, src-tauri/src/data/art.rs). Icons come from files the app keeps
 // on disk, or from Data Dragon while they download; a few ship with the app (BUNDLED).
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { invoke } from '../perf';
-import { listen } from '../ipc';
+import { invoke, listen } from '../ipc';
 import type { ArtIcon, ArtManifest, ArtUnit } from '../contract';
 import { shallowRef, type ShallowRef } from 'vue';
 import baron from './bundled/DA_BaronNashor19.png';

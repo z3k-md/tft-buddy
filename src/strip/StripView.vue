@@ -7,7 +7,7 @@
   import { shallowRef } from 'vue';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { useEvent } from '../lifecycle';
-  import { invoke } from '../perf';
+  import { invoke } from '../ipc';
   import type { PlanStrip as Strip, StripUnit } from '../contract';
   import { createPress } from '../press';
   import PlanStrip from './PlanStrip.vue';

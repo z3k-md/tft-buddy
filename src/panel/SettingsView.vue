@@ -2,7 +2,7 @@
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
   import { computed, onMounted, ref } from 'vue';
-  import { quit } from '../api';
+  import { invoke } from '../ipc';
   import { MAX_FPS, MIN_FPS, SERVER_OFF, type StatsOverview, type Status } from '../contract';
   import { MAC } from '../platform';
   import Glyph from '../ui/Glyph.vue';
@@ -200,7 +200,7 @@
       >
         What’s new
       </button>
-      <button class="quit" @click="quit()">Exit TFT Buddy</button>
+      <button class="quit" @click="invoke('quit')">Exit TFT Buddy</button>
     </footer>
   </div>
 </template>

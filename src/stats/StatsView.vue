@@ -6,7 +6,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { CollabStatus, StatePayload } from '../contract';
   import { useEvent } from '../lifecycle';
-  import { invoke } from '../perf';
+  import { invoke } from '../ipc';
   import { round, track, view, type Step } from './collab';
   import Readings from './Readings.vue';
 

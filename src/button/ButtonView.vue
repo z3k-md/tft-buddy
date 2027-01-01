@@ -3,10 +3,10 @@
   // leaves TFT the keyboard; Rust opens the panel. A press that moves turns into a window drag,
   // and Rust remembers where it was dropped. A right-click turns the shop marks off or on; a
   // red badge shows while they're off.
-  import { invoke } from '../perf';
+  import { invoke } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { computed, onMounted, ref } from 'vue';
-  import { shopMarks, toggleMarks, watchStatus } from '../api';
+  import { shopMarks, toggleMarks, watchStatus } from '../status';
   import { chordLabel } from '../chord';
   import { useSubscriptions } from '../lifecycle';
   import { createPress } from '../press';
