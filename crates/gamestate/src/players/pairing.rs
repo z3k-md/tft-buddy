@@ -28,7 +28,7 @@ impl Opponents {
     fn clearest(&self) -> Option<(usize, usize)> {
         let open = self.open_cards();
         let clear = self.met.iter().enumerate().filter_map(|(who, o)| {
-            let (read, _) = o.votes.lead().filter(|_| o.card.is_none())?;
+            let read = o.votes.likeliest().filter(|_| o.card.is_none())?;
             let near = |&card: &usize| Some((alike(read, self.cards[card].as_deref()?), card));
             let mut near: Vec<(f32, usize)> = open.iter().filter_map(near).collect();
             near.sort_by(|a, b| b.0.total_cmp(&a.0));

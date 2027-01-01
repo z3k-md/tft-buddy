@@ -130,7 +130,7 @@ impl Pipeline for LoadingPipeline {
         let mut cards = Vec::new();
         for (card, (spot, votes)) in spots.iter().zip(&mut showing.votes).enumerate() {
             let you = your_card == Some(card);
-            if !votes.settled() {
+            if votes.wants(Extent::Whole) {
                 let image = ink(spot, if you { GOLD } else { CREAM });
                 let read = |n| {
                     let scale = SCALES[n % SCALES.len()] / u;

@@ -224,13 +224,16 @@ impl Opponents {
 
     /// Reads the names of `ids` that aren't settled yet, off their pictures.
     pub fn read_names(&mut self, ids: &[Option<u32>], ocr: &dyn TextReader) {
-        let unread =
-            |o: &&mut Opponent| ids.contains(&Some(o.id)) && o.card.is_none() && !o.votes.settled();
+        let unread = |o: &&mut Opponent| ids.contains(&Some(o.id)) && o.card.is_none();
         for who in self.met.iter_mut().filter(unread) {
+            let shown = who.picture.extent();
+            if !who.votes.wants(shown) {
+                continue;
+            }
             let _span = buddy_perf::span("players.name");
             let image = who.picture.draw();
             let read = |n| name::read(ocr, &image, SCALES[n % SCALES.len()], CAPITALS);
-            who.votes.ask(READS_PER_CUT, who.picture.extent(), read);
+            who.votes.ask(READS_PER_CUT, shown, read);
         }
         self.pair();
     }
