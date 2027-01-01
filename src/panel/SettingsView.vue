@@ -44,6 +44,12 @@
   async function save(patch: Patch) {
     error.value = await change(patch);
   }
+  function saveScans(e: Event) {
+    const box = e.target as HTMLInputElement;
+    if (box.value) void save({ shop_fps: Number(box.value) });
+    // Emptied, or no number.
+    else box.value = `${settings.value?.shop_fps}`;
+  }
 </script>
 
 <template>
@@ -118,7 +124,7 @@
                   :min="MIN_FPS"
                   :max="MAX_FPS"
                   :value="settings.shop_fps"
-                  @change="save({ shop_fps: Number(($event.target as HTMLInputElement).value) })"
+                  @change="saveScans"
                 />
               </span>
             </label>
