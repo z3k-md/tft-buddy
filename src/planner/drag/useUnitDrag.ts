@@ -1,6 +1,6 @@
 // A champion in a list, dragged onto the board (rosterDrag.ts) or clicked: a press that moves past
 // the threshold is a drag, and the click its release makes isn't one.
-import { onBeforeUnmount } from 'vue';
+import { onBeforeUnmount, onDeactivated } from 'vue';
 import { rosterDrag, type Pointer } from './rosterDrag';
 import type { Hex } from '../../contract';
 import { cssZoom } from '../../ui/zoom';
@@ -14,10 +14,12 @@ export function useUnitDrag(
   let justDragged = false;
   /** The press made here last. */
   let pressed: Pointer | null = null;
-  // No release reaches an element that's gone (a match of the search, on Esc).
-  onBeforeUnmount(() => {
+  // No release reaches an element that's gone: a match of the search on Esc, a tab on ←.
+  function letGo() {
     if (rosterDrag.state.value?.by === pressed) rosterDrag.cancel();
-  });
+  }
+  onBeforeUnmount(letGo);
+  onDeactivated(letGo);
 
   return {
     /** For `v-on`. */

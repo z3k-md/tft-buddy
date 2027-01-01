@@ -24,6 +24,14 @@ const at = (clientX: number) =>
     currentTarget: { currentCSSZoom: 1, setPointerCapture: () => undefined },
   }) as unknown as PointerEvent;
 
+test('the drag ends with the tab it began in, though that is kept', async () => {
+  const { result, hide } = row('kayle');
+  result.presses.pointerdown(at(0));
+  result.presses.pointermove(at(50));
+  await hide();
+  expect(rosterDrag.ghost.value).toBeNull();
+});
+
 test('the drag ends with the row it began on, and with no other', () => {
   const [kayle, jinx] = [row('kayle'), row('jinx')];
   kayle.result.presses.pointerdown(at(0));
