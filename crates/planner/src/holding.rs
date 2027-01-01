@@ -6,8 +6,8 @@
 //! - with every unit named, it's gone once boards have lacked it for [`GONE_MS`] (sold);
 //! - with some unit unnamed, that unit may be it, so it stays for up to [`UNSURE_MS`].
 //!
-//! The same goes for a star level that drops (the 2★ sold, a 1★ kept). Only time with a board in
-//! sight counts: a fight or a look at another board neither keeps nor loses anyone.
+//! Each star level of a champion is followed by itself, so with the 2★ sold a 1★ takes over. Only time
+//! with a board in sight counts: a fight or a look at another board neither keeps nor loses anyone.
 
 use std::collections::BTreeMap;
 
@@ -28,20 +28,13 @@ const MAX_GAP_MS: u64 = 1_000;
 /// A board seen less recently than this says nothing of what the player has now.
 const IN_SIGHT_MS: u64 = 1_000;
 
-/// The champions the player has, by unit id, followed from board to board.
+/// The champions the player has, followed from board to board.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Holding {
-    held: BTreeMap<String, Held>,
+    /// By unit id and star level, how long boards in sight have lacked it, ms.
+    lacked_ms: BTreeMap<(String, u8), u64>,
     /// When the last board was seen, Unix ms.
     board_ms: Option<u64>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Held {
-    /// The best copy's.
-    star: u8,
-    /// How long boards in sight have lacked it at this star, ms.
-    lacked_ms: u64,
 }
 
 /// A champion the player has.
@@ -67,54 +60,40 @@ impl Holding {
         let last = self.board_ms.replace(t_ms).unwrap_or(t_ms);
         let gap = t_ms.saturating_sub(last).min(MAX_GAP_MS);
 
-        let mut seen: BTreeMap<&str, u8> = BTreeMap::new();
-        for unit in units {
-            let Some(id) = unit.unit_id.as_deref() else {
-                continue;
-            };
+        let seen = units.iter().filter_map(|unit| {
+            let id = unit.unit_id.clone()?;
             // A star that couldn't be read is the one it was.
-            let star = unit.star.or_else(|| self.star(id)).unwrap_or(1);
-            let best = seen.entry(id).or_insert(star);
-            *best = star.max(*best);
-        }
+            let star = unit.star.or_else(|| self.star(&id)).unwrap_or(1);
+            Some(((id, star), 0))
+        });
+        let seen: Vec<_> = seen.collect();
 
         let all_named = units.iter().all(|unit| unit.unit_id.is_some());
         let limit = if all_named { GONE_MS } else { UNSURE_MS };
-        self.held.retain(|id, held| {
-            let now = seen.remove(id.as_str());
-            let lacked_ms = held.lacked_ms + gap;
-            if now.is_none_or(|star| star < held.star) && lacked_ms < limit {
-                held.lacked_ms = lacked_ms;
-                return true;
-            }
-            // There, or gone long enough for a lower copy to take over.
-            let Some(star) = now else { return false };
-            *held = Held { star, lacked_ms: 0 };
-            true
+        self.lacked_ms.retain(|_, lacked_ms| {
+            *lacked_ms += gap;
+            *lacked_ms < limit
         });
-        let new = seen.into_iter().map(|(id, star)| {
-            let held = Held { star, lacked_ms: 0 };
-            (id.to_owned(), held)
-        });
-        self.held.extend(new);
+        self.lacked_ms.extend(seen);
     }
 
     /// The best star the player has this champion at; `None` when they don't have it.
     pub fn star(&self, unit_id: &str) -> Option<u8> {
-        self.held.get(unit_id).map(|h| h.star)
+        let stars = self.lacked_ms.keys().filter(|(id, _)| id == unit_id);
+        stars.map(|(_, star)| *star).max()
     }
 
     /// Every champion of the catalog's the player has now, by id.
     pub fn champions(&self, catalog: &Catalog) -> Vec<HeldChampion> {
-        let held = |(id, held): (&String, &Held)| HeldChampion {
+        let held = self.lacked_ms.iter();
+        let now = held.filter(|((id, _), ms)| **ms < SOLD_MS && catalog.unit(id).is_some());
+        // By star under each id, so the best is the last.
+        let best: BTreeMap<&String, u8> = now.map(|((id, star), _)| (id, *star)).collect();
+        let held = best.into_iter().map(|(id, star)| HeldChampion {
             unit_id: id.clone(),
-            star: held.star,
-        };
-        let known = self
-            .held
-            .iter()
-            .filter(|(id, held)| held.lacked_ms < SOLD_MS && catalog.unit(id).is_some());
-        known.map(held).collect()
+            star,
+        });
+        held.collect()
     }
 
     /// A new match: the player has no one.
@@ -243,6 +222,19 @@ mod tests {
         assert_eq!(holding.star(JINX), Some(2));
         let held = holding.champions(&catalog);
         assert_eq!((held.len(), held[0].unit_id.as_str()), (1, LUX), "{t}");
+    }
+
+    #[test]
+    fn with_the_best_copy_sold_a_snapshot_tells_of_the_one_left() {
+        let catalog = Catalog::bundled();
+        let mut holding = Holding::default();
+        holding.board(&[unit(JINX, 2), unit(JINX, 1)], 0);
+        watch(&mut holding, &[unit(JINX, 1)], 0, SOLD_MS);
+        let left = HeldChampion {
+            unit_id: JINX.into(),
+            star: 1,
+        };
+        assert_eq!(holding.champions(&catalog), [left]);
     }
 
     #[test]
