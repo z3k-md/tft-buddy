@@ -76,9 +76,9 @@ pub fn catalog() -> Catalog {
 }
 
 #[derive(Default)]
-pub struct Sample(Columns);
+pub struct MadeUp(Columns);
 
-impl Sample {
+impl MadeUp {
     /// Adds `n` boards of a comp, placed `places` in turn. An empty one is no comp.
     pub fn add(&mut self, n: usize, comp: &str, level: u8, places: &[u8], units: Fielded) {
         let all = &mut self.0;

@@ -43,12 +43,12 @@ impl Boards {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testing::Sample;
+    use super::super::testing::MadeUp;
     use super::*;
 
     #[test]
     fn the_lineup_is_the_late_board_played_most_with_each_unit_once() {
-        let mut sample = Sample::default();
+        let mut sample = MadeUp::default();
         let mut add = |n, level, units: &[&str]| {
             let units: Vec<(&str, &[&str])> = units.iter().map(|&u| (u, &[][..])).collect();
             sample.add(n, "comp", level, &[4], &units);

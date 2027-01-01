@@ -1,6 +1,6 @@
 use buddy_set::STAR_COUNTED;
 
-use super::super::testing::{Fielded, Sample};
+use super::super::testing::{Fielded, MadeUp};
 use super::*;
 use crate::held_by::{HeldBy, Holders};
 
@@ -53,7 +53,7 @@ const FULL: &[&str] = &["blade", "edge", "slayer"];
 const OTHER: &[&str] = &["blade", "edge", "whisper"];
 
 /// `n` boards of the comp "Rock carry" at level 8.
-fn rock(boards: &mut Sample, n: usize, places: &[u8], units: Fielded) {
+fn rock(boards: &mut MadeUp, n: usize, places: &[u8], units: Fielded) {
     boards.add(n, "Rock carry", 8, places, units);
 }
 
@@ -68,7 +68,7 @@ fn count(boards: &Boards, terms: &[Term]) -> u32 {
 
 #[test]
 fn it_counts_the_boards_that_have_every_term() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 10, ALL, &[("carry*1", &[]), ("tank", &["edge"])]);
     rock(&mut b, 20, ALL, &[("carry", &["edge", "edge"])]);
     rock(&mut b, 40, ALL, &[("carry*3", &["blade"]), ("drum", &[])]);
@@ -92,7 +92,7 @@ fn it_counts_the_boards_that_have_every_term() {
 
 #[test]
 fn components_ask_for_what_they_make() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 10, TOP, &[("carry", &["blade"])]);
     rock(&mut b, 20, BOTTOM, &[("carry", &["slayer"])]);
     rock(&mut b, 40, ALL, &[("tank", &["gauntlet"])]);
@@ -119,7 +119,7 @@ fn components_ask_for_what_they_make() {
 /// A champion that only comes at level 9 is no better for being on boards that lived that long.
 #[test]
 fn what_comes_late_gets_no_credit_for_it() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     b.add(400, "c", 8, BOTTOM, &[("carry", FULL)]);
     b.add(200, "c", 9, TOP, &[("carry", FULL), ("legend", &[])]);
     b.add(200, "c", 9, TOP, &[("carry", FULL)]);
@@ -129,7 +129,7 @@ fn what_comes_late_gets_no_credit_for_it() {
 
 #[test]
 fn a_traits_breakpoints_stand_side_by_side() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     let four: Fielded = &[("carry", &[]), ("cheap", &[]), ("drum", &[]), ("bass", &[])];
     rock(&mut b, 200, BOTTOM, &four[..2]);
     rock(&mut b, 200, ALL, &four[..3]);
@@ -163,7 +163,7 @@ fn a_traits_breakpoints_stand_side_by_side() {
 /// worse, and that says nothing about which to build.
 #[test]
 fn builds_compare_with_the_champions_other_builds() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 2000, &[1, 2, 3], &[("carry", FULL)]);
     rock(&mut b, 2000, &[3, 4, 5], &[("carry", OTHER)]);
     b.add(4000, "poor", 6, BOTTOM, &[("carry", &["blade"])]);
@@ -187,7 +187,7 @@ fn builds_compare_with_the_champions_other_builds() {
 
 #[test]
 fn artifacts_and_radiants_are_listed_apart_best_first() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     let with = |item: &'static str| ["blade", "edge", item];
     rock(&mut b, 1000, ALL, &[("carry", FULL)]);
     rock(&mut b, 400, TOP, &[("carry", &with("fishbones"))]);
@@ -236,9 +236,9 @@ fn artifacts_and_radiants_are_listed_apart_best_first() {
 }
 
 /// Boards where "carry" does well whatever it holds, and "tank" badly but with "fishbones".
-fn fishbones(n: usize) -> Sample {
+fn fishbones(n: usize) -> MadeUp {
     let with = ["blade", "edge", "fishbones"];
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 10 * n, TOP, &[("carry", FULL)]);
     rock(&mut b, 2 * n, TOP, &[("carry", &with)]);
     rock(&mut b, 10 * n, BOTTOM, &[("tank", FULL)]);
@@ -344,7 +344,7 @@ fn an_artifact_goes_with_a_trait_and_final_levels() {
 
 #[test]
 fn radiant_gloves_are_a_radiant() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 400, ALL, &[("carry", FULL)]);
     rock(&mut b, 100, ALL, &[("carry", &["DA_ThiefsGloves"])]);
     rock(&mut b, 100, TOP, &[("carry", &["DA_ThiefsGlovesRadiant"])]);
@@ -370,7 +370,7 @@ fn radiant_gloves_are_a_radiant() {
 
 #[test]
 fn who_holds_an_item_and_who_carries_a_trait() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     let rockers = [("cheap", &["blade"][..]), ("drum", &[])];
     rock(
         &mut b,
@@ -398,7 +398,7 @@ fn who_holds_an_item_and_who_carries_a_trait() {
 
 #[test]
 fn comps_come_best_first_at_the_depth_they_are_played_to() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     let three: Fielded = &[("carry", FULL), ("cheap", &[]), ("drum", &[])];
     rock(&mut b, 300, TOP, three);
     rock(&mut b, 100, ALL, &three[..2]);
@@ -430,7 +430,7 @@ fn comps_come_best_first_at_the_depth_they_are_played_to() {
 /// The board played most reaches the trait with an emblem, which the player may not have.
 #[test]
 fn a_comp_is_pictured_reaching_a_trait_without_an_emblem() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 60, ALL, &[("carry", &["rock"]), ("cheap", &[])]);
     let bare: Fielded = &[("carry", FULL), ("cheap", &[]), ("drum", &[])];
     rock(&mut b, 30, ALL, bare);
@@ -442,7 +442,7 @@ fn a_comp_is_pictured_reaching_a_trait_without_an_emblem() {
 /// Too few boards for a comp: the comps with a term less, and which one that is.
 #[test]
 fn a_rare_mix_shows_the_comps_without_a_term() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 300, TOP, &[("carry", FULL), ("cheap", &[])]);
     rock(&mut b, 5, ALL, &[("carry", FULL), ("tank", &["jazz"])]);
     b.add(200, "Jazz tank", 8, ALL, &[("tank", &["jazz"])]);
@@ -456,9 +456,10 @@ fn a_rare_mix_shows_the_comps_without_a_term() {
     assert_eq!(groups, [(&[1][..], "Rock carry"), (&[0], "Jazz tank")]);
 }
 
+
 #[test]
 fn what_goes_with_the_terms_is_no_term_and_no_seven_cost() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     let all: Fielded = &[("carry", FULL), ("cheap", &[]), ("baron*1", &[])];
     rock(&mut b, 100, TOP, all);
     rock(&mut b, 100, ALL, &[("carry", OTHER), ("tank", &[])]);
@@ -475,7 +476,7 @@ const SOON: Fielded = &[("carry", FULL)];
 
 /// One comp that rerolls and one that levels, as good as each other over all.
 fn two_comps() -> Boards {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     b.add(400, "reroll", 8, &[3], LATE);
     b.add(200, "reroll", 7, &[6], SOON);
     b.add(200, "levels", 8, &[7], &[("tank", FULL)]);
@@ -504,7 +505,7 @@ fn a_comp_averages_what_its_boards_at_the_levels_asked_for_do() {
 /// Whatever the grid shows is what asking for that level and star answers.
 #[test]
 fn every_cell_of_the_grid_is_an_answer_of_its_own() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     for (level, places) in [(7, BOTTOM), (8, ALL), (9, TOP)] {
         b.add(300, "c", level, places, &[("carry*3", FULL), ("tank", &[])]);
         b.add(200, "c", level, BOTTOM, &[("carry", FULL)]);
@@ -548,7 +549,7 @@ fn every_cell_of_the_grid_is_an_answer_of_its_own() {
 
 #[test]
 fn a_champion_can_be_asked_for_at_one_star_and_with_what_it_holds() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 40, ALL, &[("carry*1", &[]), ("tank", &["edge"])]);
     rock(
         &mut b,
@@ -617,7 +618,7 @@ fn find<'a>(rows: &'a [TableRow], id: &str, at: Option<u8>) -> Option<&'a TableR
 
 #[test]
 fn filters_go_together_and_each_takes_any_of_its_choices() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 10, ALL, &[("carry", &["edge"]), ("tank", &[])]);
     rock(&mut b, 20, ALL, &[("carry", &["blade"]), ("bass", &[])]);
     rock(&mut b, 40, ALL, &[("carry*1", &[]), ("legend*1", &[])]);
@@ -676,7 +677,7 @@ fn filters_go_together_and_each_takes_any_of_its_choices() {
 
 #[test]
 fn the_same_boards_are_the_same_answer_however_they_are_asked_for() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 40, &[1], &[("carry*3", FULL), ("tank", &["edge"])]);
     rock(
         &mut b,
@@ -715,7 +716,7 @@ fn the_same_boards_are_the_same_answer_however_they_are_asked_for() {
 
 #[test]
 fn an_item_is_on_who_holds_it_on_the_most_boards() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     // Too many boards to guess from a few of them, and held twice is still one board.
     for _ in 0..700 {
         rock(&mut b, 10, ALL, &[("tank", &["edge"]), ("carry", &[])]);
@@ -771,7 +772,7 @@ fn an_items_holders_are_told_by_what_it_adds_not_how_they_place() {
 
 #[test]
 fn an_emblem_and_thiefs_gloves_have_holders_too() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     // As many items on every board, so they compare.
     rock(&mut b, 200, BOTTOM, &[("tank", FULL)]);
     rock(&mut b, 100, TOP, &[("tank", &["blade", "edge", "jazz"])]);
@@ -790,7 +791,7 @@ fn an_emblem_and_thiefs_gloves_have_holders_too() {
 
 #[test]
 fn a_table_says_how_everything_really_placed() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(
         &mut b,
         20,
@@ -847,7 +848,7 @@ fn a_table_says_how_everything_really_placed() {
 
 #[test]
 fn boards_of_no_comp_are_counted_together() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 30, TOP, &[("carry", FULL)]);
     b.add(20, "", 8, BOTTOM, &[("tank", &[])]);
     let shown = table(&b.boards(), &[]);
@@ -860,7 +861,7 @@ fn boards_of_no_comp_are_counted_together() {
 /// The same boards are the same estimate whichever way they're asked for.
 #[test]
 fn a_table_and_a_search_agree() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 60, TOP, &[("carry", FULL), ("tank", &["edge"])]);
     rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass", &["edge"])]);
     rock(&mut b, 90, BOTTOM, &[("tank", OTHER), ("bass", &[])]);
@@ -891,7 +892,7 @@ fn a_table_and_a_search_agree() {
 /// What a row says is what its **With** answers: planner/explorer/cards.ts `withTerm`.
 #[test]
 fn a_row_says_what_a_filter_for_it_would() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 60, TOP, &[("carry*3", FULL), ("tank", &["edge"])]);
     rock(&mut b, 80, ALL, &[("carry", OTHER), ("bass*3", &["edge"])]);
     rock(&mut b, 90, BOTTOM, &[("carry*1", OTHER), ("bass", &[])]);
@@ -971,7 +972,7 @@ fn a_row_says_what_a_filter_for_it_would() {
 
 #[test]
 fn a_trait_can_count_its_champions_stars() {
-    let mut b = Sample::default();
+    let mut b = MadeUp::default();
     rock(&mut b, 10, ALL, &[("star*2", &[]), ("idol*1", &[])]);
     rock(&mut b, 20, ALL, &[("star*3", &["stars"]), ("idol*1", &[])]);
     // Of two copies, the best.

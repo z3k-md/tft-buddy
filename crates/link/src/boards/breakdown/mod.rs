@@ -285,7 +285,7 @@ fn placed<'a>(games: impl Iterator<Item = &'a Game>) -> Placed {
 #[cfg(test)]
 mod tests {
     use super::super::items::THIEFS_GLOVES;
-    use super::super::testing::{Sample, strings};
+    use super::super::testing::{MadeUp, strings};
     use super::*;
 
     const TEAM: [&str; 6] = ["carry", "tank", "a", "b", "c", "d"];
@@ -293,7 +293,7 @@ mod tests {
 
     /// `n` boards at the level of their size, placed `places` in turn, the first champion holding
     /// `items`.
-    fn add(boards: &mut Sample, n: usize, places: &[u8], items: &[&str], units: &[&str]) {
+    fn add(boards: &mut MadeUp, n: usize, places: &[u8], items: &[&str], units: &[&str]) {
         let held = |(at, &unit)| (unit, if at == 0 { items } else { &[][..] });
         let units: Vec<(&str, &[&str])> = units.iter().enumerate().map(held).collect();
         boards.add(n, "c", units.len() as u8, places, &units);
@@ -311,7 +311,7 @@ mod tests {
             .collect()
     }
 
-    fn open(boards: &Sample, team: &[&str], bonus: &[&str]) -> Option<Breakdown> {
+    fn open(boards: &MadeUp, team: &[&str], bonus: &[&str]) -> Option<Breakdown> {
         boards.boards().breakdown(&strings(team), &strings(bonus))
     }
 
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn a_board_has_its_own_games_or_with_too_few_those_a_champion_off() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 24, &[2], &[], &TEAM);
         assert_eq!(open(&b, &TEAM, &[]), None);
         add(&mut b, 36, &[6], &[], &team(&[("d", "e")], &[]));
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn a_second_copy_makes_it_another_board_than_a_seventh_champion() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         let twice = team(&[], &["carry"]);
         add(&mut b, 40, &[6], &[], &team(&[], &["e"]));
         add(&mut b, 24, &[2], &[], &twice);
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn there_is_nothing_to_say_of_a_board_hardly_begun_or_with_someone_unknown() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, &[4], &[], &TEAM);
         assert_eq!(open(&b, &TEAM[..5], &[]), None);
         assert_eq!(open(&b, &team(&[("d", "gone")], &[]), &[]), None);
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn each_champion_has_its_best_build() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 300, &[3, 4], FULL, &TEAM);
         add(&mut b, 400, &[5, 6], &["blade", "edge", "whisper"], &TEAM);
         // A handful of lucky boards, and a build nobody can make on purpose.
@@ -378,7 +378,7 @@ mod tests {
 
     #[test]
     fn thiefs_gloves_are_a_whole_build_of_two_components() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 50, &[4], FULL, &TEAM);
         add(&mut b, 60, &[3], &THIEFS_GLOVES[..1], &TEAM);
         let found = open(&b, &TEAM, &[]).unwrap();
@@ -389,7 +389,7 @@ mod tests {
 
     #[test]
     fn an_emblem_goes_on_its_usual_holder_and_is_compared_with_boards_without_any() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 300, &[4, 5], FULL, &TEAM);
         add(&mut b, 60, &[2, 3], &["blade", "edge", "jazz"], &TEAM);
         let found = open(&b, &TEAM, &[]).unwrap();
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn boards_without_the_emblem_say_it_when_those_with_it_are_another_size() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, &[4], &[], &TEAM);
         let bigger = team(&[], &["e"]);
         add(&mut b, 200, &[2], &["blade", "edge", "jazz"], &bigger);
@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn a_board_with_an_emblem_nobody_had_is_never_exact() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, &[4], &[], &TEAM);
         assert!(open(&b, &TEAM, &[]).unwrap().exact);
         let found = open(&b, &TEAM, &["Rock"]).unwrap();
@@ -430,7 +430,7 @@ mod tests {
 
     #[test]
     fn of_a_champions_two_copies_one_wears_the_emblem() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, &[4], FULL, &team(&[], &["carry"]));
         add(&mut b, 50, &[3], &["blade", "edge", "jazz"], &TEAM);
         let found = open(&b, &team(&[], &["carry"]), &["Jazz"]).unwrap();
@@ -440,7 +440,7 @@ mod tests {
 
     #[test]
     fn a_seldom_held_emblem_takes_the_weakest_slot_of_the_usual_build() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 300, &[3, 4], FULL, &TEAM);
         add(&mut b, 300, &[5, 6], &["blade", "edge", "whisper"], &TEAM);
         add(&mut b, 300, &[4], &["edge", "slayer", "whisper"], &TEAM);
@@ -453,7 +453,7 @@ mod tests {
 
     #[test]
     fn a_swap_and_who_joins_are_compared_with_the_board_as_it_is() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 300, &[4, 5], &[], &TEAM);
         add(&mut b, 100, &[6], &[], &team(&[("d", "e")], &[]));
         add(&mut b, 24, &[1], &[], &team(&[("d", "f")], &[]));
@@ -483,7 +483,7 @@ mod tests {
 
     #[test]
     fn a_swap_moves_the_board_as_the_search_says_it_does() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 300, &[4, 5], &[], &TEAM);
         add(&mut b, 100, &[2, 3], &[], &team(&[("d", "e")], &[]));
         add(&mut b, 80, &[3], &[], &team(&[], &["e"]));
@@ -497,7 +497,7 @@ mod tests {
 
     #[test]
     fn nobody_joins_a_full_team() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         let ten = team(&[], &["e", "f", "g", "h"]);
         add(&mut b, 100, &[5], &[], &ten[..9]);
         add(&mut b, 100, &[4], &[], &ten);
@@ -509,7 +509,7 @@ mod tests {
 
     #[test]
     fn a_level_has_the_board_played_most_there() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         let eight = team(&[], &["e", "f"]);
         let nine = team(&[], &["e", "f", "g"]);
         add(&mut b, 40, &[5], &[], &eight);

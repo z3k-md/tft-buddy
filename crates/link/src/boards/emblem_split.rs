@@ -60,11 +60,11 @@ impl Boards {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testing::Sample;
+    use super::super::testing::MadeUp;
 
     #[test]
     fn a_comps_numbers_split_by_whether_an_emblem_was_held() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         b.add(60, "c", 8, &[1, 4], &[("a", &["jazz"])]);
         b.add(24, "c", 8, &[8], &[("a", &["blade"])]);
         let [split] = &b.boards().emblem_split()[..] else {

@@ -100,18 +100,18 @@ impl Boards {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testing::{Sample, strings};
+    use super::super::testing::{MadeUp, strings};
     use super::*;
 
     /// `n` boards of these champions at level 8, placed `place`.
-    fn add(boards: &mut Sample, n: usize, place: u8, units: &[&str]) {
+    fn add(boards: &mut MadeUp, n: usize, place: u8, units: &[&str]) {
         let units: Vec<(&str, &[&str])> = units.iter().map(|&u| (u, &[][..])).collect();
         boards.add(n, "c", 8, &[place], &units);
     }
 
     const TEAM: [&str; 3] = ["carry", "tank", "cheap"];
 
-    fn fit(boards: &Sample, team: &[&str], unit: &str) -> Fit {
+    fn fit(boards: &MadeUp, team: &[&str], unit: &str) -> Fit {
         boards.boards().fit(&strings(team), unit, Levels::default())
     }
 
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn a_champion_joins_the_team_or_takes_a_place_in_it() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, 4, &TEAM);
         add(&mut b, 100, 4, &["carry", "tank", "cheap", "bass"]);
         // In for one of them, whoever else is there.
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn only_boards_that_ended_at_the_levels_count() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, 4, &TEAM);
         add(&mut b, 50, 3, &["carry", "tank", "cheap", "drum"]);
         let at = |level| {
@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn there_is_nothing_to_say_of_one_already_there_or_unknown_or_a_board_hardly_begun() {
-        let mut b = Sample::default();
+        let mut b = MadeUp::default();
         add(&mut b, 100, 4, &TEAM);
         add(&mut b, 100, 3, &["carry", "tank", "cheap", "drum"]);
         assert_eq!(fit(&b, &TEAM, "tank"), Fit::default());
