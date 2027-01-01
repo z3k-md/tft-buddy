@@ -22,19 +22,32 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/develop)" ]; then
   exit 1
 fi
 
+# However it ends, a version bump that isn't on develop yet is taken back, so the next try starts
+# from a clean checkout again.
+start=$(git rev-parse HEAD)
+bump=(Cargo.toml Cargo.lock package.json)
+undo() {
+  # A second interrupt mustn't cut this short.
+  trap '' HUP INT TERM
+  git reset -q --soft "$start"
+  git checkout -q "$start" -- "${bump[@]}"
+  echo "Not released: the version bump is undone." >&2
+}
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 if [ "$(bun scripts/release.ts tag)" != "v$version" ]; then
+  trap undo EXIT
   bun scripts/release.ts bump "$version"
   cargo update --workspace --quiet
 fi
 bun scripts/release.ts notes
-if ! scripts/check.sh; then
-  git checkout -q -- Cargo.toml Cargo.lock package.json
-  echo "Not released: the checks failed." >&2
-  exit 1
-fi
+scripts/check.sh
 if [ -n "$(git status --porcelain)" ]; then
-  git commit -qam "chore: release $version"
+  git commit -qm "chore: release $version" -- "${bump[@]}"
   git push -q origin HEAD:develop
 fi
+trap - EXIT
 git push -q origin HEAD:main
 echo "Releasing $version: https://github.com/z3k-md/tft-buddy/actions/workflows/release.yml"
