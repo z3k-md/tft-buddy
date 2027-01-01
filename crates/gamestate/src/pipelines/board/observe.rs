@@ -22,9 +22,6 @@ use crate::state::{BoardRead, BoardUnit, Place, Spot};
 /// A frame darker than this on average is a loading or transition screen: they dim the arena to 20
 /// or 30, where planning boards measure 70 and up.
 const DARK_LUMA: f32 = 45.0;
-/// The least height of a green fill read without a star, reference units: the player's bars' fills
-/// are 5 or 6 tall, and a thinner one with no emblem before it is green scenery (a carousel's).
-const FILL_MIN_H: f32 = 4.0;
 
 /// How far past the middle another player's unit must be to count as having crossed it.
 const ENEMY_CROSSED_BY: f32 = 20.0;
@@ -120,7 +117,6 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
         fills.into_iter().partition(|f| f.color == BarColor::Enemy);
     board.enemies = !enemies.is_empty();
     board.dragging = grid::is_drawn(cut);
-    let ours = ours.into_iter().filter(|f| is_a_bar(&cut.image, f, s));
     let ours = stood(cut, ours, bench, board.dragging);
 
     let not_planning = not_planning(cut, &enemies, &ours, bench);
@@ -187,12 +183,7 @@ impl Unit {
 }
 
 /// The player's units by their bars, each as it stands.
-fn stood(
-    cut: &Cut,
-    ours: impl Iterator<Item = BarFill>,
-    bench: &Bench,
-    dragging: bool,
-) -> Vec<Unit> {
+fn stood(cut: &Cut, ours: Vec<BarFill>, bench: &Bench, dragging: bool) -> Vec<Unit> {
     let unit = |fill: BarFill| {
         let feet = feet(cut, &fill);
         let (spot, on) = if feet.1 >= bench::FEET_FROM {
@@ -208,7 +199,7 @@ fn stood(
             stands: if on { Stands::On } else { Stands::Off },
         }
     };
-    let mut units: Vec<Unit> = ours.map(unit).collect();
+    let mut units: Vec<Unit> = ours.into_iter().map(unit).collect();
     for unit in units.iter_mut().filter(|u| u.is_off()) {
         if let Some(spot) = hexes::under_a_tall_one(unit.feet)
             && let Some(size) = dummy_at(cut, unit.bar)
@@ -260,14 +251,6 @@ fn not_planning(
     } else {
         None
     }
-}
-
-/// Whether a green fill is one of the player's units' bars: a star emblem stands before it, or it's
-/// as thick as theirs and as vivid. Bright green floor behind something dark looks like a bar, but is
-/// paler.
-fn is_a_bar(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
-    f.height() as f32 >= FILL_MIN_H * s && !bars::is_pale(img, f)
-        || bars::read_star(img, f, s).is_some()
 }
 
 /// The one of a cut's units that's surely held over another on the same spot.

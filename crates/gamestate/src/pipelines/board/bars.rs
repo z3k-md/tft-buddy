@@ -287,9 +287,14 @@ impl FillFinder {
     }
 }
 
-/// Whether a fill is a bar's: the row just above it is the bar's dark frame, and another player's
-/// bar also shows its star tick and either runs full or stops at the frame's dark empty part.
-/// Red and green in the arena (a lantern, the stripes on a sword) don't look like that.
+/// The least height of a green fill taken for a bar's without a star, reference units: the player's
+/// are 5 or 6 tall, and a thinner one with no emblem before it is green scenery (a carousel's).
+const ALLY_MIN_H: f32 = 4.0;
+
+/// Whether a fill is a bar's: the row just above it is the bar's dark frame, and a star's tick stands
+/// before it. One of the player's may have its tick hidden if it's as thick and as vivid as theirs are:
+/// green scenery is thinner or paler. Another player's also runs full or stops at the frame's dark empty
+/// part: red in the arena (a lantern, the stripes on a sword) doesn't.
 fn is_bar(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
     if f.y0 == 0 {
         return false;
@@ -297,14 +302,16 @@ fn is_bar(img: &RgbaImage, f: &BarFill, s: f32) -> bool {
     let dark = (f.x0..=f.x1)
         .filter(|&x| brightest(img.get_pixel(x, f.y0 - 1)) <= 90)
         .count();
+    let has_star = || read_star(img, f, s).is_some();
     dark * 5 >= f.width() as usize * 3
-        && (f.color == BarColor::Ally
-            || (read_star(img, f, s).is_some()
-                && (f.width() as f32 >= (FULL_FILL - 4.0) * s || empty_after(img, f, s))))
+        && match f.color {
+            BarColor::Ally => f.height() as f32 >= ALLY_MIN_H * s && !is_pale(img, f) || has_star(),
+            BarColor::Enemy => has_star() && (is_full(f, s) || empty_after(img, f, s)),
+        }
 }
 
 /// Whether a green fill is mostly pale: light on a bar, or scenery.
-pub fn is_pale(img: &RgbaImage, fill: &BarFill) -> bool {
+fn is_pale(img: &RgbaImage, fill: &BarFill) -> bool {
     let y = (fill.y0 + fill.y1) / 2;
     let count = |is: fn(&[u8]) -> bool| {
         let pixels = (fill.x0..=fill.x1).map(|x| img.get_pixel(x, y).0);
@@ -353,7 +360,11 @@ const FULL_FILL: f32 = 80.0;
 /// after it. A bar cut short by something drawn over it (another bar, a tooltip) shows no empty
 /// part, so it doesn't count.
 pub fn is_hurt(img: &RgbaImage, fill: &BarFill, s: f32) -> bool {
-    (fill.width() as f32) < (FULL_FILL - 4.0) * s && empty_after(img, fill, s)
+    !is_full(fill, s) && empty_after(img, fill, s)
+}
+
+fn is_full(fill: &BarFill, s: f32) -> bool {
+    fill.width() as f32 >= (FULL_FILL - 4.0) * s
 }
 
 /// Whether the bar's dark empty part follows its fill.
@@ -518,18 +529,20 @@ mod tests {
         let fills = find_fills(&img, 1.0);
         assert_eq!(fills.len(), 1);
         assert_eq!((fills[0].x0, fills[0].x1), (100, 181));
-        assert!(!is_pale(&img, &fills[0]));
     }
 
     #[test]
-    fn a_strip_of_green_floor_is_pale() {
+    fn a_strip_of_green_floor_is_no_bar() {
         let mut img = floor();
         rect(&mut img, 90, 40, 140, 60, Rgba([18, 24, 40, 255]));
         rect(&mut img, 100, 50, 106, 54, GREEN);
         rect(&mut img, 111, 50, 117, 54, GREEN);
-        let fills = find_fills(&img, 1.0);
-        assert_eq!(fills.len(), 1);
-        assert!(is_pale(&img, &fills[0]));
+        assert_eq!(find_fills(&img, 1.0), []);
+        // As vivid as a bar, it's one.
+        for x in [100, 111] {
+            rect(&mut img, x, 50, x + 6, 54, Rgba([16, 254, 16, 255]));
+        }
+        assert_eq!(find_fills(&img, 1.0).len(), 1);
     }
 
     #[test]
