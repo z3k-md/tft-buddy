@@ -48,7 +48,7 @@ function group(t: TraitTally): number {
   return t.toNext === 1 ? 1 : 2;
 }
 
-/** A trait at a count, and what of it is whose. */
+/** A trait at `count`, with the units and the emblems that add to it. */
 export function tallyAt(
   index: CatalogIndex,
   trait: CatalogTrait,

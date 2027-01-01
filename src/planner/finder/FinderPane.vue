@@ -95,8 +95,8 @@
   function counted(star: number, at: number): boolean {
     const unit = starred.value;
     if (!unit || !(levels.value || unit.exact || unit.star === 3)) return false;
-    const its = unit.exact ? star === unit.star : star >= unit.star;
-    return its && (!levels.value || covers(levels.value, at));
+    const asked = unit.exact ? star === unit.star : star >= unit.star;
+    return asked && (!levels.value || covers(levels.value, at));
   }
 
   function enter(at: number) {

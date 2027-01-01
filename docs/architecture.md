@@ -36,7 +36,7 @@ set: the champions, traits and items they all name
 | | |
 | --- | --- |
 | `src/panel` | The panel window and Settings |
-| `src/planner` | The planner: `board`, the `finder`'s tabs, the `explorer`, `tips`, the `parts` they share, the `bridge` to Rust, and the `mock` app it runs on in a browser and in tests |
+| `src/planner` | The planner: `board`, the `finder`'s tabs, the `explorer`, the `search` both read typed text with, `tips`, the `parts` they share, the `bridge` to Rust, and the `mock` app it runs on in a browser and in tests |
 | `src/contract.ts` | What crosses between Rust and the UI, written from the Rust by a test in `src-tauri/src/contract.rs` |
 | `src/ui` | What any window can use |
 | `src/overlay` | The frames over the shop, and the Collab badge's card |
