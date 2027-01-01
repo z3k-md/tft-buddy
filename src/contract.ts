@@ -178,6 +178,18 @@ export const LEVEL_BANDS = [
   { from: 9, to: 9 },
   { from: 10, to: 255 },
 ] as const;
+export const SHOP_ODDS = [
+  [100, 0, 0, 0, 0],
+  [100, 0, 0, 0, 0],
+  [75, 25, 0, 0, 0],
+  [55, 30, 15, 0, 0],
+  [45, 33, 20, 2, 0],
+  [30, 40, 25, 5, 0],
+  [16, 30, 43, 10, 1],
+  [15, 20, 32, 30, 3],
+  [10, 17, 25, 33, 15],
+  [5, 10, 20, 40, 25],
+] as const;
 export const MIN_FPS = 8.0 as const;
 export const MAX_FPS = 60.0 as const;
 export const SERVER_OFF = 'off' as const;

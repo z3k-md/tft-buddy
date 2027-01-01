@@ -4,7 +4,7 @@
 // with as many buys and fewer of the board's champions sitting out.
 import type { CatalogIndex } from '../catalog';
 import { adds, type Stars } from '../tally';
-import type { CatalogUnit } from '../../contract';
+import { SHOP_ODDS, type CatalogUnit } from '../../contract';
 
 export const SMEECH = 'DA_Smeech19';
 /** The traits his unlock takes. */
@@ -19,9 +19,8 @@ const MAX_BUYS = 4;
 const MAX_ROUTES = 3;
 /** How many others a route names for one of its buys. */
 const MAX_OTHERS = 2;
-/** The shop's chance of each cost at level 8, where most of the buying is done, percent
- * (crates/gamestate/src/odds.rs). */
-const SHOP_ODDS: Record<number, number> = { 1: 15, 2: 20, 3: 32, 4: 30, 5: 3 };
+/** The shop's chance of each cost at level 8, where most of the buying is done, percent. */
+const ODDS: readonly number[] = SHOP_ODDS[8 - 1];
 
 export interface RouteAsk {
   /** The board's champions, copies too: one counts for nothing but takes a place. */
@@ -169,27 +168,25 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
     return Array.from({ length: more }, (): Piece => ({ id, traits: [], adds: [], slots }));
   });
   const board = [...once, ...copies];
-  const bench = pieces(ask.held.keys()).filter((p) => !onBoard.has(p.id) && p.traits.length);
+  const cost = (p: Piece) => index.unit(p.id)!.cost;
+  /** Whether joining the board could help. Each who joins takes one slot, which the search counts on:
+   * Baron Nashor, who takes two, has no shared trait. */
+  const joins = (p: Piece) => p.traits.length > 0 && p.slots === 1 && !onBoard.has(p.id);
+  const bench = pieces(ask.held.keys()).filter(joins);
   const pool = pieces(index.units.map((u) => u.id)).filter(
-    (p) =>
-      p.traits.length &&
-      !onBoard.has(p.id) &&
-      !ask.held.has(p.id) &&
-      !index.unlockable.has(p.id) &&
-      index.unit(p.id)!.cost in SHOP_ODDS
+    (p) => joins(p) && !ask.held.has(p.id) && !index.unlockable.has(p.id) && cost(p) <= ODDS.length
   );
   const most = Math.max(0, ...pool.map((p) => p.traits.length));
   const benchable = board.filter((p) => !ask.pinned.has(p.id));
   const before = tallyOf(board);
 
-  const cost = (p: Piece) => index.unit(p.id)!.cost;
   // Those the player has are in the shop like any other.
   const rivals = new Map<number, number>();
   for (const u of index.units)
     if (!index.unlockable.has(u.id) || ask.held.has(u.id))
       rivals.set(u.cost, (rivals.get(u.cost) ?? 0) + 1);
   /** The shop slots it takes to see one, on average. */
-  const wait = (p: Piece) => (100 * rivals.get(cost(p))!) / SHOP_ODDS[cost(p)];
+  const wait = (p: Piece) => (100 * rivals.get(cost(p))!) / ODDS[cost(p) - 1];
   const gold = (p: Piece) =>
     cost(p) * (copies.includes(p) ? 1 : 3 ** ((ask.held.get(p.id) ?? 1) - 1));
   const sum = (of: readonly Piece[], by: (p: Piece) => number) => of.reduce((n, p) => n + by(p), 0);
@@ -253,9 +250,7 @@ export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
     const instead = bought.map((p) => {
       const rest = tallyOf(team.filter((o) => o !== p));
       const does = (o: Piece) => rest.active + rest.completes(o) >= TRAITS_NEEDED;
-      return pool
-        .filter((o) => !bought.includes(o) && o.slots <= p.slots && does(o))
-        .sort((a, b) => wait(a) - wait(b));
+      return pool.filter((o) => !bought.includes(o) && does(o)).sort((a, b) => wait(a) - wait(b));
     });
     const best = Math.max(0, ...instead.map((o) => o.length));
     const at = instead.findIndex((o) => o.length === best);

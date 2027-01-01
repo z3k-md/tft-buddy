@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use buddy_gamestate::odds;
 use buddy_link::{
     Breakdown, Builds, EmblemSplit, Explored, Filter, Finish, Fit, Levels, MAX_FILTERS, MAX_TERMS,
     MIN_TEAM, StatsOverview, THIN_COPIES, Table, Term, gamedata::GameData,
@@ -76,6 +77,8 @@ fn the_ui_has_the_contract_as_it_is() {
     }
     contract.constant("FLAG_COLORS", json!(FlagColor::ALL));
     contract.constant("LEVEL_BANDS", json!(Levels::EACH));
+    let odds: Vec<_> = (1..).map_while(odds::at).collect();
+    contract.constant("SHOP_ODDS", json!(odds));
     contract.constant("MIN_FPS", json!(Settings::MIN_FPS));
     contract.constant("MAX_FPS", json!(Settings::MAX_FPS));
     contract.constant("SERVER_OFF", json!(ServerSettings::OFF));
