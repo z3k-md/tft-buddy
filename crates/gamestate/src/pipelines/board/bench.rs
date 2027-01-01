@@ -17,7 +17,7 @@ use crate::cut::Cut;
 use crate::layout::Px;
 use crate::panel;
 use crate::pixel::luma;
-use crate::sight::Sight;
+use crate::sight::{Sight, USUAL_SIZE};
 
 // Reference units: x from the window's centre, y from its top.
 
@@ -157,7 +157,7 @@ impl Bench {
             // Edges grow denser per pixel as the frame shrinks.
             edge_strength(&cut.image, x0, y0, x1, y1) * s >= BUSY
                 && panel::share((&cut.image).into(), x0, y0, x1, y1) < COVERED
-                && sight.shows_a_champion(&sight.look(cut, bar_over(x, cut), 1.0))
+                && sight.shows_a_champion(&sight.look(cut, bar_over(x, cut), USUAL_SIZE))
         })
     }
 }

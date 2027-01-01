@@ -121,7 +121,7 @@ impl Read {
         match &read.reading {
             Reading::Board { board: Some(b), .. } => {
                 let looked = |u: &BoardUnit| u.look.is_some();
-                let portrait = |u| looked(u).then(|| sight::portrait(cut, u.bar));
+                let portrait = |u| looked(u).then(|| sight::portrait(cut, u.bar, u.size));
                 read.portraits = b.units.iter().map(portrait).collect();
                 read.looked = b.units.iter().map(looked).collect();
             }
@@ -207,6 +207,7 @@ mod tests {
                 spot,
                 star: Some(2),
                 unit_id: look.as_ref().and_then(|l| l.champion()).map(str::to_owned),
+                size: 180,
                 look,
                 bar: Px::default(),
                 body: Px::default(),

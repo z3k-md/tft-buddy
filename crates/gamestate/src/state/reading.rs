@@ -410,7 +410,7 @@ mod tests {
     /// The dataset and the locked cases are full of them.
     #[test]
     fn a_saved_reading_is_read_as_it_was() {
-        let saved = json!({
+        let mut saved = json!({
             "region": "board",
             "board": {
                 "t_ms": 7, "enemies": false, "covered": false, "dragging": true, "in_hand": 0,
@@ -425,6 +425,8 @@ mod tests {
             "round": "pvp",
         });
         let reading: Reading = serde_json::from_value(saved.clone()).expect("a reading");
+        // Older ones don't say how large a unit was.
+        saved["board"]["units"][0]["size"] = json!(100);
         assert_eq!(json!(reading), saved);
         let Reading::Board { board: Some(b), .. } = reading else {
             panic!("{reading:?}");

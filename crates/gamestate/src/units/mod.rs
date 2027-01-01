@@ -28,8 +28,6 @@ mod places;
 
 use std::time::Duration;
 
-use buddy_set::{TOWER, is_dummy};
-
 use crate::layout::Px;
 use crate::sight::{Look, Says, Sight, Sign};
 use crate::state::{BoardRead, BoardUnit, Spot};
@@ -97,6 +95,8 @@ struct Held {
     /// Whether its bar is out of sight under that of the one in the hand.
     covered: bool,
     star: Option<u8>,
+    /// How large it was, in percent.
+    size: u16,
     /// What it looked like when last seen; `None` until a look shows it.
     sign: Option<Sign>,
     /// Who the shop says it is.
@@ -184,14 +184,9 @@ impl Units {
         self.board_ms = Some(board.t_ms);
 
         for held in &self.held {
-            let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) else {
-                continue;
-            };
-            // The Tower's dummy is the plain one, only larger.
-            let giant = unit.look.as_ref().is_some_and(|l| l.giant);
-            let name = held.name();
-            let name = name.map(|id| if giant && is_dummy(id) { TOWER } else { id });
-            unit.unit_id = name.map(str::to_owned);
+            if let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) {
+                unit.unit_id = held.told_name();
+            }
         }
         self.held.iter().any(Held::unsettled) || self.buys.any_due()
     }
@@ -241,7 +236,7 @@ impl Units {
         there.map(|h| Followed {
             spot: h.stands_on(),
             star: h.star,
-            name: h.name().map(str::to_owned),
+            name: h.told_name(),
             bought: h.bought.clone(),
             fitted: h.fitted.as_ref().map(|f| f.unit_id.clone()),
             near: Sight::shared().champions(&h.seen.mean()).collect(),

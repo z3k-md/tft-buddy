@@ -1,9 +1,15 @@
+use std::sync::Arc;
+
+use buddy_set::TOWER;
+use buddy_vision::ocr::TextReader;
 use image::Rgba;
 
 use super::paint::{self, board, unit, with_monster};
 use super::*;
 use crate::layout::Px;
+use crate::replay::{Moment, Replay};
 use crate::state::{Field, Stage};
+use crate::testing::Says;
 
 const FULL: [((usize, usize), u8); 3] = [((0, 3), 2), ((1, 0), 1), ((3, 6), 3)];
 
@@ -340,4 +346,48 @@ fn a_board_not_read_changes_nothing_remembered() {
     paint::hurt_unit(&mut fight, (1, 0));
     assert!(p.read_in(&fight, RoundKind::Pvp).1.is_fight());
     assert_eq!(p.read_in(&survivor, RoundKind::Pvp).1, Phase::Held);
+}
+
+/// Read, saved and read back: in the state's board and among the units followed.
+#[test]
+fn the_towers_dummy_has_one_name_live_and_replayed() {
+    let Some(sight) = buddy_cases::dir("sight") else {
+        return;
+    };
+    let mut cut = board(&[((0, 5), 1)], &[]);
+    let (x, feet) = (hexes::x((1, 2)), hexes::ROW_Y[1] - 160.0);
+    let bar = Px {
+        x: (1720.0 + x - 71.0) as u32,
+        y: (feet - bars::TO_FEET) as u32 - 2,
+        w: bars::WIDTH as u32,
+        h: 9,
+    };
+    paint::model(&mut cut, bar, &sight, "DA_TrainingDummy", 1.8);
+    unit(&mut cut, (x, feet), 1);
+
+    let dir = std::env::temp_dir().join(format!("buddy-tower-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    cut.save(&dir.join("1000"), serde_json::json!({})).unwrap();
+    let (mut lines, mut pictures, mut live) = (Vec::new(), Vec::new(), Vec::new());
+    let ocr: Arc<dyn TextReader> = Arc::new(Says(""));
+    let files = Replay::files(&dir).unwrap();
+    let read = Replay::new(&ocr).read(&files, |moment| {
+        moment.save(&mut lines, &mut pictures)?;
+        live.push(moment);
+        Ok(())
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    read.unwrap();
+    let saved = Moment::saved(&lines[..], &pictures[..]).collect::<Result<Vec<_>, _>>();
+    for moments in [live, saved.unwrap()] {
+        let mut state = GameState::default();
+        moments[0].show(&mut state, |r| Some(r.clone()));
+        let on_board = state.board.value.iter().flat_map(|b| &b.units);
+        let on_board: Vec<_> = on_board.map(|u| (u.spot, u.unit_id.clone())).collect();
+        let followed: Vec<_> = state.followed().map(|u| (u.spot, u.name)).collect();
+        let dummy = (hexes::spot((1, 2)), Some(TOWER.to_owned()));
+        assert!(on_board.contains(&dummy), "{on_board:?}");
+        assert!(followed.contains(&dummy), "{followed:?}");
+    }
 }

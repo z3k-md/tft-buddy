@@ -39,6 +39,9 @@ const BELOW_BAR: f32 = 8.0;
 const EDGE: usize = 12;
 const ABOVE: usize = 17;
 
+/// The size of every unit but the Tower's Training Dummy, in percent: that one grows with its health.
+pub const USUAL_SIZE: u16 = 100;
+
 /// The sides of a [`portrait`].
 pub const PORTRAIT: u32 = (SIDE + 2 * EDGE) as u32;
 
@@ -111,8 +114,6 @@ pub struct Look {
     pub near: Vec<i8>,
     /// What it says by itself.
     pub says: Says,
-    /// Whether the unit is larger than any should be ([`Sight::look`]).
-    pub giant: bool,
 }
 
 impl Look {
@@ -221,13 +222,10 @@ impl Sight {
             .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// Looks at the unit whose health bar is at `bar`, in frame pixels, through a picture `times` as
-    /// wide and tall as usual: a unit that much larger than it should be looks its usual size in it.
-    pub fn look(&self, cut: &Cut, bar: Px, times: f32) -> Look {
-        Look {
-            giant: times > 1.0,
-            ..self.judge(&picture(cut, bar, times))
-        }
+    /// Looks at the unit whose health bar is at `bar`, in frame pixels. `size` is how large it is, in
+    /// percent ([`USUAL_SIZE`]): the picture takes in that much more.
+    pub fn look(&self, cut: &Cut, bar: Px, size: u16) -> Look {
+        self.judge(&picture(cut, bar, size))
     }
 
     /// The same from the unit's saved [`portrait`].
@@ -257,7 +255,6 @@ impl Sight {
             sign: Sign::of(v),
             near: near.iter().map(|n| (n * 127.0).round() as i8).collect(),
             says,
-            giant: false,
         }
     }
 

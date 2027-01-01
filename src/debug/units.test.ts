@@ -21,6 +21,7 @@ test('what is not known is a question mark', () => {
     spot: 'A4',
     star: 2,
     unit_id: 'DA_Jinx19',
+    size: 100,
     bar: px,
     body: px,
     ...over,

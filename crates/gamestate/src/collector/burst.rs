@@ -267,6 +267,7 @@ mod tests {
             spot,
             star: Some(1),
             unit_id: (!id.is_empty()).then(|| id.into()),
+            size: crate::sight::USUAL_SIZE,
             look: None,
             bar,
             body: bar,

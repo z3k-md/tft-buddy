@@ -16,7 +16,7 @@ use crate::cut::Cut;
 use crate::layout::Px;
 use crate::panel;
 use crate::pixel::luma;
-use crate::sight::{Glances, Sight};
+use crate::sight::{Glances, Sight, USUAL_SIZE};
 use crate::state::{BoardRead, BoardUnit, Place, Spot};
 
 /// A frame darker than this on average is a loading or transition screen: they dim the arena to 20
@@ -40,9 +40,9 @@ const BODY_ABOVE: f32 = 10.0;
 const BODY_BELOW: f32 = 165.0;
 
 /// How like a dummy a unit taller than any champion must look, as a cosine, and the sizes to look
-/// for one at, by the plain dummy's.
+/// for one at, in percent.
 const LIKE_A_DUMMY: f32 = 0.5;
-const TALL_TIMES: [f32; 5] = [1.25, 1.5, 1.75, 2.0, 2.3];
+const TALL: [u16; 5] = [125, 150, 175, 200, 230];
 
 /// What a cut shows.
 pub struct Observed {
@@ -52,8 +52,6 @@ pub struct Observed {
     not_planning: Option<NotPlanning>,
     /// Where the benched units' bars are across, reference units.
     pub benched: Vec<f32>,
-    /// The bar of the one unit taller than any champion, and how many times its usual size it is.
-    tall: Option<(Px, f32)>,
 }
 
 impl Observed {
@@ -81,8 +79,7 @@ impl Observed {
     pub fn read(mut self, cut: &Cut, hidden: Vec<BoardUnit>, glances: &mut Glances) -> BoardRead {
         let _span = buddy_perf::span("board.sight");
         for unit in &mut self.board.units {
-            let tall = self.tall.filter(|(bar, _)| *bar == unit.bar);
-            let look = glances.look(cut, unit.bar, tall.map_or(1.0, |(_, times)| times));
+            let look = glances.look(cut, unit.bar, unit.size);
             unit.unit_id = look.champion().map(str::to_owned);
             unit.look = Some(look);
         }
@@ -112,7 +109,6 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
             board,
             not_planning: Some(NotPlanning::Dark),
             benched: Vec::new(),
-            tall: None,
         };
     }
     let s = cut.screen().scale;
@@ -130,10 +126,6 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
     let not_planning = not_planning(cut, &enemies, &ours, bench);
     let benched = ours.iter().filter(|u| u.spot.place() == Place::Bench);
     let benched = benched.map(|u| u.feet.0).collect();
-    let tall = ours.iter().find_map(|u| match u.stands {
-        Stands::Tall(times) => Some((u.bar, times)),
-        _ => None,
-    });
     board.units = ours.iter().map(|u| u.read(cut)).collect();
     board.covered = !board.units.is_empty() && {
         let _span = buddy_perf::span("board.covers");
@@ -143,7 +135,6 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
         board,
         not_planning,
         benched,
-        tall,
     }
 }
 
@@ -163,11 +154,11 @@ struct Unit {
 }
 
 /// How a unit stands on the spot nearest to it.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Stands {
     On,
-    /// On it, this many times its usual size.
-    Tall(f32),
+    /// On it, taller than any champion: this large, in percent.
+    Tall(u16),
     /// Over it, in the player's hand.
     Held,
     Off,
@@ -184,6 +175,10 @@ impl Unit {
             spot: self.spot,
             star: bars::read_star(&cut.image, &self.fill, cut.screen().scale),
             unit_id: None,
+            size: match self.stands {
+                Stands::Tall(size) => size,
+                _ => USUAL_SIZE,
+            },
             look: None,
             bar: self.bar,
             body: body_box(cut, self.bar),
@@ -216,9 +211,9 @@ fn stood(
     let mut units: Vec<Unit> = ours.map(unit).collect();
     for unit in units.iter_mut().filter(|u| u.is_off()) {
         if let Some(spot) = hexes::under_a_tall_one(unit.feet)
-            && let Some(times) = dummy_at(cut, unit.bar)
+            && let Some(size) = dummy_at(cut, unit.bar)
         {
-            (unit.spot, unit.stands) = (spot, Stands::Tall(times));
+            (unit.spot, unit.stands) = (spot, Stands::Tall(size));
             break;
         }
     }
@@ -286,18 +281,18 @@ fn held_over(cut: &Cut, units: &[BoardUnit]) -> Option<usize> {
     grid::is_upper(cut, upper, lower).then_some(i)
 }
 
-/// How many times its usual size the dummy under a bar is, if one is there.
-fn dummy_at(cut: &Cut, bar: Px) -> Option<f32> {
+/// The size of the dummy under a bar, in percent, if one is there.
+fn dummy_at(cut: &Cut, bar: Px) -> Option<u16> {
     let sight = Sight::shared();
-    let like = |times: f32| {
-        let look = sight.look(cut, bar, times);
+    let like = |size: u16| {
+        let look = sight.look(cut, bar, size);
         let (id, near) = sight.nearest_champion(&look)?;
-        (is_dummy(id) && near >= LIKE_A_DUMMY).then_some((near, times))
+        (is_dummy(id) && near >= LIKE_A_DUMMY).then_some((near, size))
     };
-    let looks = TALL_TIMES.into_iter().filter_map(like);
+    let looks = TALL.into_iter().filter_map(like);
     looks
         .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, times)| times)
+        .map(|(_, size)| size)
 }
 
 /// Where the unit's model is drawn, around and below its bar, in frame pixels, clipped to the

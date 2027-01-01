@@ -11,6 +11,7 @@ use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, CutMeta, Region};
 use crate::layout::{Px, Screen};
+use crate::sight::USUAL_SIZE;
 use crate::state::{BoardUnit, Spot};
 
 /// Fills a box of an image with one colour.
@@ -46,6 +47,7 @@ pub fn unit(spot: Spot, star: u8) -> BoardUnit {
         spot,
         star: Some(star),
         unit_id: None,
+        size: USUAL_SIZE,
         look: None,
         bar: Px::default(),
         body: Px::default(),

@@ -290,6 +290,11 @@ export type BoardUnit = {
    * ([`crate::units`]).
    */
   unit_id: string | null;
+  /**
+   * How large it's drawn, in percent: [`USUAL_SIZE`], but for a dummy that has grown taller than
+   * any champion.
+   */
+  size: number;
   /** The health bar, emblem to frame end, in frame pixels. */
   bar: Px;
   /** Where its model is drawn, around and below the bar, in frame pixels: what identifies it. */

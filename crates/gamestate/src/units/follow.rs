@@ -439,6 +439,7 @@ impl Units {
             in_hand: false,
             covered: false,
             star: unit.star,
+            size: unit.size,
             sign: None,
             bought: self.starred_up(unit, &pairing.free),
             seen: Looks::new(!pairing.lately),
@@ -477,7 +478,8 @@ impl Held {
             // Where the bench's slots are may only just have been learned.
             self.home = Some(unit.spot);
         }
-        (self.spot, self.bar, self.body) = (unit.spot, unit.bar, unit.body);
+        (self.spot, self.size) = (unit.spot, unit.size);
+        (self.bar, self.body) = (unit.bar, unit.body);
         if has_one_more(self.star, unit.star) {
             self.came = Came { t_ms, before_ms };
         }

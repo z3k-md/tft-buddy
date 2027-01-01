@@ -29,14 +29,9 @@ const LASTS_MS: u64 = 3_000;
 const SAME: f32 = 4.0;
 
 impl Glances {
-    /// Looks at the unit whose bar is at `bar` in a cut captured at `t_ms`, through a picture
-    /// `times` its usual size ([`Sight::look`]).
-    pub fn look(&mut self, cut: &Cut, bar: Px, times: f32) -> Look {
-        let look = self.look_in(&picture(cut, bar, times), bar, cut.meta.t_ms);
-        Look {
-            giant: times > 1.0,
-            ..look
-        }
+    /// Looks at the unit of this size whose bar is at `bar` ([`Sight::look`]).
+    pub fn look(&mut self, cut: &Cut, bar: Px, size: u16) -> Look {
+        self.look_in(&picture(cut, bar, size), bar, cut.meta.t_ms)
     }
 
     /// The same from the unit's saved [`portrait`](super::portrait).
@@ -93,7 +88,6 @@ mod tests {
             sign: Sign::along(0),
             near: Vec::new(),
             says: Says::Champion("DA_Jinx19".into()),
-            giant: false,
         };
         // Whether a look at `t_ms` is still the one from 1,000 ms.
         let kept = |v: f32, bar: Px, t_ms: u64| {

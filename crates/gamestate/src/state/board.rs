@@ -10,7 +10,7 @@ use crate::layout::Px;
 use crate::pipelines::board::Phase;
 use crate::pipelines::board::instruments::Instrument;
 use crate::rules;
-use crate::sight::Look;
+use crate::sight::{Look, USUAL_SIZE};
 use crate::units::Beside;
 
 /// How long units missing from the board can be held as only out of sight: far longer than a
@@ -63,6 +63,10 @@ pub struct BoardUnit {
     /// it's what the one picture says, in the [`GameState`] what the match so far does
     /// ([`crate::units`]).
     pub unit_id: Option<String>,
+    /// How large it's drawn, in percent: [`USUAL_SIZE`], but for a dummy that has grown taller than
+    /// any champion.
+    #[serde(default = "usual_size")]
+    pub size: u16,
     /// What its picture says; `None` when no one looked.
     #[serde(skip)]
     pub look: Option<Look>,
@@ -70,6 +74,11 @@ pub struct BoardUnit {
     pub bar: Px,
     /// Where its model is drawn, around and below the bar, in frame pixels: what identifies it.
     pub body: Px,
+}
+
+/// What boards saved without a size had.
+fn usual_size() -> u16 {
+    USUAL_SIZE
 }
 
 /// A board's units without their pixels, sorted, so two reads of the same units match however

@@ -146,6 +146,7 @@ impl Units {
                 spot,
                 star: unit.and_then(|u| u.star).or(held.star),
                 unit_id: None,
+                size: held.size,
                 look: unit.and_then(|u| u.look.clone()),
                 bar: held.bar,
                 body: held.body,

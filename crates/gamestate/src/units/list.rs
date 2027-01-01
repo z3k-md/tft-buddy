@@ -116,7 +116,7 @@ impl Units {
             }
             waits |= held.fit_is_new();
             if let Some(unit) = held.at.and_then(|at| board.units.get_mut(at)) {
-                unit.unit_id = held.name().map(str::to_owned);
+                unit.unit_id = held.told_name();
             }
         }
         waits

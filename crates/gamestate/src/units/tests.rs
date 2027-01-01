@@ -1,9 +1,11 @@
 //! Units followed and named over boards and shops made up here, through what [`Units`] shows of them.
 
 use buddy_match::SHOP_SLOTS;
+use buddy_set::TOWER;
 
 use super::follow::GONE_MS;
 use super::*;
+use crate::sight::USUAL_SIZE;
 use crate::state::{ShopSlot, TraitRow, TraitsRead};
 
 const JINX: &str = "DA_Jinx19";
@@ -16,6 +18,7 @@ fn unit(spot: Spot, star: u8, looks: usize, says: Says) -> BoardUnit {
         spot,
         star: Some(star),
         unit_id: None,
+        size: USUAL_SIZE,
         look: Some(look(Sign::along(looks), says)),
         bar: Px::default(),
         body: Px::default(),
@@ -28,12 +31,7 @@ fn look(sign: Sign, says: Says) -> Look {
         Says::Champion(id) => Some((id, 1.0)),
         _ => None,
     });
-    Look {
-        sign,
-        near,
-        says,
-        giant: false,
-    }
+    Look { sign, near, says }
 }
 
 /// The unit, its picture this near to a champion.
@@ -847,12 +845,17 @@ fn with_a_unit_out_of_sight_the_list_names_no_one() {
 
 #[test]
 fn a_dummy_larger_than_any_should_be_is_the_towers() {
-    let mut dummy = unit(HEX, 1, 0, is("DA_TrainingDummy"));
-    let plain = names(&mut Units::default(), 0, 1_000, &[dummy.clone()]);
-    assert_eq!(plain, id("DA_TrainingDummy"));
-    dummy.look.as_mut().unwrap().giant = true;
-    assert_eq!(names(&mut Units::default(), 0, 1_000, &[dummy]), id(TOWER));
-    let mut jinx = unit(HEX, 1, 0, is(JINX));
-    jinx.look.as_mut().unwrap().giant = true;
-    assert_eq!(names(&mut Units::default(), 0, 1_000, &[jinx]), id(JINX));
+    let named = |says: &str, size: u16| {
+        let unit = unit(HEX, 1, 0, is(says));
+        names(
+            &mut Units::default(),
+            0,
+            1_000,
+            &[BoardUnit { size, ..unit }],
+        )
+    };
+    const DUMMY: &str = "DA_TrainingDummy";
+    assert_eq!(named(DUMMY, USUAL_SIZE), id(DUMMY));
+    assert_eq!(named(DUMMY, 175), id(TOWER));
+    assert_eq!(named(JINX, 175), id(JINX));
 }

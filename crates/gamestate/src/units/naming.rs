@@ -2,9 +2,11 @@
 
 use std::sync::LazyLock;
 
+use buddy_set::{TOWER, is_dummy};
+
 use super::{Held, Units};
 use crate::set;
-use crate::sight::Sight;
+use crate::sight::{Sight, USUAL_SIZE};
 
 /// For how long the trait list must say a name before it counts.
 const FIT_MS: u64 = 1_000;
@@ -37,6 +39,13 @@ impl Held {
     pub(super) fn name(&self) -> Option<&str> {
         self.own_name()
             .or_else(|| self.may_fit().filter(|_| self.fit_counts()))
+    }
+
+    /// The name it's told by. The Tower's dummy is the plain one, only larger.
+    pub(super) fn told_name(&self) -> Option<String> {
+        let name = self.name()?;
+        let is_the_towers = is_dummy(name) && self.size > USUAL_SIZE;
+        Some(if is_the_towers { TOWER } else { name }.to_owned())
     }
 
     /// Who the trait list says it is, unless the shop and its pictures both say otherwise: of two
