@@ -26,10 +26,10 @@ use crate::collector::Collector;
 use crate::cut::{Region, Seen};
 use crate::gate::{Scene, Verdict};
 use crate::ingress::{Due, Ingress};
-use crate::matches::{Epoch, MatchWatch, NewMatch};
+use crate::matches::{Epoch, MatchWatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
-use crate::state::{GameState, Reading, ShopSlot};
+use crate::state::{Fresh, GameState, Reading, ShopSlot};
 
 /// Makes a text reader for a lane's thread: each lane gets its own.
 pub type MakeOcr = Arc<dyn Fn() -> Arc<dyn TextReader> + Send + Sync>;
@@ -215,10 +215,9 @@ impl Hub {
             return;
         }
         let moved = recent.is_some();
-        let lane = live.state.lanes.entry(Region::Shop.name()).or_default();
-        lane.took(t_ms, ms);
         let shop = cards.clone();
-        let doubt = live.apply(Reading::Shop { shop }, t_ms, moved);
+        let fresh = Fresh::new(Reading::Shop { shop }, t_ms, ms, &mut live.watch);
+        let doubt = live.take(fresh, moved);
         live.shop_read = cards.filter(|_| !doubt).map(|c| (c, Instant::now()));
     }
 
@@ -339,8 +338,9 @@ impl Shared {
     }
 
     /// Applies a lane's reading of a cut, if it still counts. A player list may settle a new match: the
-    /// new epoch begins here, and the list is its first reading. Says whether the reading left a field
-    /// in doubt. `moved` is for [`Live::apply`].
+    /// new epoch begins here, and the list is its first reading. The collector moves along, and the
+    /// cuts waiting from before are dropped. Says whether the reading left a field in doubt. `moved` is
+    /// for [`Live::take`].
     fn commit(&self, put: &Put, reading: Reading, ms: f32, moved: bool) -> bool {
         let _span = buddy_perf::span("lane.commit");
         let live = &mut *lock(&self.live);
@@ -348,28 +348,16 @@ impl Shared {
         if !live.counts(put.generation, region, t_ms) {
             return false;
         }
-        if let Reading::Players { players } = &reading
-            && let Some(m) = live.watch.observe(players.as_deref(), t_ms)
-        {
-            self.new_match(live, m);
+        let fresh = Fresh::new(reading, t_ms, ms, &mut live.watch);
+        let new_match = fresh.new_match;
+        let doubt = live.take(fresh, moved);
+        if let Some(m) = new_match {
+            if let Some(collector) = &self.collector {
+                collector.new_match(live.generation(), m);
+            }
+            self.clear_slots();
         }
-        let doubt = live.apply(reading, t_ms, moved);
-        let lane = live.state.lanes.entry(region.name()).or_default();
-        lane.took(t_ms, ms);
-        lane.error = None;
         doubt
-    }
-
-    /// Starts the epoch of a new match: forgets the old match's readings, moves the collector
-    /// along, and drops the cuts waiting from before.
-    fn new_match(&self, live: &mut Live, m: NewMatch) {
-        live.state.new_match(m);
-        live.news.raise();
-        live.shop_read = None;
-        if let Some(collector) = &self.collector {
-            collector.new_match(live.generation(), m);
-        }
-        self.clear_slots();
     }
 
     /// Lets a pipeline see the state ([`Pipeline::see`]) before it reads a cut of epoch
@@ -422,9 +410,9 @@ mod tests {
     use crate::cut::Cut;
     use crate::dataset::{Burst, Why};
     use crate::known::Sight;
-    use crate::matches::Cause;
-    use crate::state::{BoardRead, Field, Player};
-    use crate::testing::with_round;
+    use crate::matches::{Cause, NewMatch};
+    use crate::state::{BoardRead, Player, Spot};
+    use crate::testing::{unit, with_round};
     use buddy_vision::VisionError;
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
     use image::RgbaImage;
@@ -744,9 +732,21 @@ mod tests {
                 phase: crate::pipelines::board::Phase::Planning,
                 round: crate::pipelines::board::RoundKind::Unknown,
             },
-            _ => Reading::Gold {
-                gold: Some(Field::new("7", Some(7))),
+            Region::Gold => Reading::Gold {
+                gold: Some(7.into()),
             },
+            Region::Stage => Reading::Stage { stage: None },
+            Region::Timer => Reading::Timer { timer: None },
+            Region::Level => Reading::Level { level: None },
+            Region::Xp => Reading::Xp { xp: None },
+            Region::Streak => Reading::Streak { streak: None },
+            Region::Shop => Reading::Shop { shop: None },
+            Region::Traits => Reading::Traits { traits: None },
+            Region::Augments => Reading::Augments { augments: None },
+            Region::Loading => Reading::Loading { loading: None },
+            Region::TraitTip => Reading::TraitTip { portraits: None },
+            Region::UnitTip => Reading::UnitTip { portraits: None },
+            Region::UnitPanel => Reading::UnitPanel { unit: None },
         }
     }
 
@@ -856,17 +856,7 @@ mod tests {
             let mut reading = fake_reading(region, t_ms.min(2_000));
             if let Reading::Board { board: Some(b), .. } = &mut reading {
                 b.t_ms = t_ms;
-                let spot = crate::state::Spot::Bench(1);
-                let unit = crate::state::BoardUnit {
-                    place: spot.place(),
-                    spot,
-                    star: Some(1),
-                    unit_id: None,
-                    look: None,
-                    bar: crate::layout::Px::default(),
-                    body: crate::layout::Px::default(),
-                };
-                b.units = vec![unit];
+                b.units = vec![unit(Spot::Bench(1), 1)];
                 b.dragging = t_ms >= 2_000;
             }
             reading
@@ -891,7 +881,7 @@ mod tests {
             Region::Level => {
                 let level = if t_ms < 2_000 { 4 } else { 7 };
                 Reading::Level {
-                    level: Some(Field::new("", Some(level))),
+                    level: Some(level.into()),
                 }
             }
             _ => fake_reading(region, 0),

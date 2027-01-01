@@ -10,7 +10,7 @@ use crate::cut::Region;
 use crate::gate::Verdict;
 use crate::known::Outcome;
 use crate::matches::{Cause, Epoch, MatchWatch};
-use crate::state::{GameState, Reading, ShopSlot};
+use crate::state::{Fresh, GameState, ShopSlot};
 
 #[derive(Default)]
 pub(super) struct Live {
@@ -38,7 +38,7 @@ pub(super) struct News {
 }
 
 impl News {
-    pub fn raise(&mut self) {
+    fn raise(&mut self) {
         self.count += 1;
         self.told.notify_all();
     }
@@ -107,13 +107,17 @@ impl Live {
         lane.skipped += 1;
     }
 
-    /// Takes in a reading of a cut captured at `t_ms`, and logs what came of it. `moved` says that
-    /// the region looked unlike when it was last read. Says whether a field was left in doubt.
-    pub fn apply(&mut self, reading: Reading, t_ms: u64, moved: bool) -> bool {
-        let region = reading.region();
+    /// Takes in what was read of a cut, and logs what came of it. `moved` says that the region looked
+    /// unlike when it was last read. Says whether a field was left in doubt.
+    pub fn take(&mut self, fresh: Fresh, moved: bool) -> bool {
+        let (region, t_ms) = (fresh.reading.region(), fresh.t_ms);
+        let new_match = fresh.new_match.is_some();
+        if new_match {
+            self.shop_read = None;
+        }
         let before = self.state.since(region);
         let stood = (region == Region::Board).then(|| self.state.placed());
-        let doubt = self.state.apply(reading, t_ms);
+        let doubt = self.state.take(fresh);
         let after = self.state.since(region);
         let outcomes: Vec<_> = before
             .iter()
@@ -122,7 +126,8 @@ impl Live {
             .collect();
         let changed = |o: &Outcome| matches!(o, Outcome::Changed | Outcome::Seconded(_));
         // What has no field of its own (a tooltip, the loading screen) is news each time it's read.
-        if outcomes.is_empty()
+        if new_match
+            || outcomes.is_empty()
             || outcomes.iter().any(changed)
             || stood.is_some_and(|stood| stood != self.state.placed())
         {

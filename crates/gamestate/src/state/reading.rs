@@ -8,6 +8,7 @@ use ts_rs::TS;
 
 use super::{Augment, BoardRead, units_shown};
 use crate::cut::Region;
+use crate::matches::{MatchWatch, NewMatch};
 use crate::pipelines::board::{Phase, RoundKind};
 
 /// One field as read: the value made of it, if any, and the text recognized in its spot.
@@ -96,6 +97,33 @@ pub enum Reading {
         /// The kind of round it was read in, as the stage lane last saw it.
         round: RoundKind,
     },
+}
+
+/// What was read of a cut, before the state has it ([`super::GameState::take`]).
+pub(crate) struct Fresh {
+    pub reading: Reading,
+    /// When the cut was captured, Unix ms.
+    pub t_ms: u64,
+    /// How long it took to read, ms.
+    pub ms: f32,
+    /// The match that it showed to have begun.
+    pub new_match: Option<NewMatch>,
+}
+
+impl Fresh {
+    /// `watch` looks at every player list, for a new match.
+    pub fn new(reading: Reading, t_ms: u64, ms: f32, watch: &mut MatchWatch) -> Self {
+        let new_match = match &reading {
+            Reading::Players { players } => watch.observe(players.as_deref(), t_ms),
+            _ => None,
+        };
+        Self {
+            reading,
+            t_ms,
+            ms,
+            new_match,
+        }
+    }
 }
 
 impl Reading {

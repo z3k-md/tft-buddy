@@ -19,10 +19,11 @@ pub use self::moment::{Moment, Read};
 use crate::bench;
 use crate::cut::{Cut, Region, Seen};
 use crate::dataset;
-use crate::engine::Engine;
+use crate::engine::InTurn;
 use crate::gate::Scene;
+use crate::ingress::Ingress;
 use crate::pipelines::board::RoundKind;
-use crate::state::{Reading, RoundSeen};
+use crate::state::{GameState, Reading, RoundSeen};
 
 /// The regions read, in the order they are: the board comes last, as it's named by what the others
 /// say.
@@ -61,7 +62,9 @@ fn of_one_frame((t_ms, path): &(u64, PathBuf), (other_ms, other): &(u64, PathBuf
 
 /// Reads a recording from its first frame to its last.
 pub struct Replay {
-    engine: Engine,
+    ingress: Ingress,
+    pipelines: InTurn,
+    state: GameState,
     /// What the stage cuts of the collected match being read show.
     stages: Vec<RoundSeen>,
     /// The frames are stills of a compressed video: the thin gold lines the gate finds the player
@@ -73,7 +76,9 @@ pub struct Replay {
 impl Replay {
     pub fn new(ocr: &Arc<dyn TextReader>) -> Self {
         Self {
-            engine: Engine::of(&REGIONS, ocr),
+            ingress: Ingress::new(),
+            pipelines: InTurn::new(&REGIONS, ocr),
+            state: GameState::default(),
             stages: Vec::new(),
             video: false,
         }
@@ -159,7 +164,7 @@ impl Replay {
             }
         }
         for region in &closed {
-            self.engine.state.out_of_sight(*region);
+            self.state.out_of_sight(*region);
         }
         let in_order = REGIONS.map(|region| cuts.iter().find(|c| c.region() == region));
         let reads = in_order.into_iter().flatten();
@@ -175,7 +180,7 @@ impl Replay {
 
     /// What the gate lets through of a frame, and the regions it closes.
     fn cuts(&mut self, frame: &RgbaImage, t_ms: u64) -> (Vec<Cut>, Vec<Region>) {
-        let (ingress, round) = (&mut self.engine.ingress, self.engine.state.stage.value);
+        let (ingress, round) = (&mut self.ingress, self.state.stage.value);
         let (verdict, mut seen) = ingress.admit(frame, t_ms, round, |r| REGIONS.contains(&r));
         if self.video && verdict.scene == Scene::Unsure {
             seen.extend(ingress.find(frame.into(), t_ms, |r| r == Region::Board));
@@ -187,24 +192,24 @@ impl Replay {
     /// Live, the stage lane says at every frame that the round is still on. A collected match keeps
     /// only a cut now and then, so what they say of the time between them stands in for it.
     fn keep_round(&mut self, t_ms: u64) {
-        let Some(stage) = self.engine.state.stage.value else {
+        let Some(stage) = self.state.stage.value else {
             return;
         };
         if RoundKind::of(stage) == bench::round_at(&self.stages, t_ms)
-            && let Some(lane) = self.engine.state.lanes.get_mut(Region::Stage.name())
+            && let Some(lane) = self.state.lanes.get_mut(Region::Stage.name())
         {
             lane.seen_ms = t_ms;
         }
     }
 
     fn read_cut(&mut self, cut: &Cut) -> Option<Read> {
-        let fresh = self.engine.read(cut, cut.meta.t_ms)?;
+        let fresh = self.pipelines.read(cut, &self.state)?;
         let covered = matches!(&fresh.reading, Reading::Board { board: Some(b), .. } if b.covered);
         if self.video && covered {
             return None;
         }
-        let read = Read::new(fresh, cut);
-        read.show(&mut self.engine.state, cut.meta.t_ms, |r| Some(r.clone()));
+        let read = Read::new(&fresh, cut);
+        self.state.take(fresh);
         Some(read)
     }
 }

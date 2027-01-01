@@ -15,6 +15,7 @@ use ts_rs::TS;
 pub use augments::Augment;
 pub(crate) use board::units_shown;
 pub use board::{BoardRead, BoardUnit};
+pub(crate) use reading::Fresh;
 pub use reading::{
     Field, Loading, LoadingCard, PanelUnit, Player, Reading, ShopSlot, TraitRow, TraitsRead,
 };
@@ -152,6 +153,18 @@ impl GameState {
             stage: self.stage.now().copied(),
             t_ms: lane.seen_ms,
         })
+    }
+
+    /// Takes in what was read of a cut: the match that began with it, its lane's progress and the
+    /// reading itself, which may leave a field in doubt ([`Self::apply`]).
+    pub(crate) fn take(&mut self, fresh: Fresh) -> bool {
+        if let Some(m) = fresh.new_match {
+            self.new_match(m);
+        }
+        let region = fresh.reading.region().name();
+        let lane = self.lanes.entry(region).or_default();
+        lane.took(fresh.t_ms, fresh.ms);
+        self.apply(fresh.reading, fresh.t_ms)
     }
 
     /// Takes in a pipeline's newest reading, of a cut captured at `t_ms`. Says whether it left a
@@ -321,11 +334,12 @@ pub struct Lane {
 
 impl Lane {
     /// Notes a read of the cut captured at `t_ms` that took `ms`.
-    pub(crate) fn took(&mut self, t_ms: u64, ms: f32) {
+    fn took(&mut self, t_ms: u64, ms: f32) {
         self.t_ms = t_ms;
         self.seen_ms = t_ms;
         self.ms = ms;
         self.reads += 1;
+        self.error = None;
     }
 }
 

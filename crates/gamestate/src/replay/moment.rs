@@ -7,10 +7,9 @@ use image::RgbImage;
 use serde::{Deserialize, Serialize};
 
 use crate::cut::{Cut, Region};
-use crate::engine::Fresh;
 use crate::matches::NewMatch;
 use crate::sight::{self, Glances, PORTRAIT};
-use crate::state::{BoardRead, BoardUnit, GameState, Reading, ShopSlot};
+use crate::state::{BoardRead, BoardUnit, Fresh, GameState, Reading, ShopSlot};
 
 /// What one frame of a recording showed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,9 +109,9 @@ impl Moment {
 }
 
 impl Read {
-    pub(super) fn new(fresh: Fresh, cut: &Cut) -> Self {
+    pub(super) fn new(fresh: &Fresh, cut: &Cut) -> Self {
         let mut read = Read {
-            reading: fresh.reading,
+            reading: fresh.reading.clone(),
             new_match: fresh.new_match,
             ms: fresh.ms,
             portraits: Vec::new(),
@@ -167,20 +166,16 @@ impl Read {
         Ok(())
     }
 
-    pub(super) fn show(
-        &self,
-        state: &mut GameState,
-        t_ms: u64,
-        how: impl Fn(&Reading) -> Option<Reading>,
-    ) {
-        if let Some(m) = self.new_match {
-            state.new_match(m);
-        }
-        let region = self.reading.region().name();
-        let lane = state.lanes.entry(region).or_default();
-        (lane.t_ms, lane.seen_ms) = (t_ms, t_ms);
+    fn show(&self, state: &mut GameState, t_ms: u64, how: impl Fn(&Reading) -> Option<Reading>) {
         if let Some(reading) = how(&self.reading) {
-            state.apply(reading, t_ms);
+            state.take(Fresh {
+                reading,
+                t_ms,
+                ms: self.ms,
+                new_match: self.new_match,
+            });
+        } else if let Some(m) = self.new_match {
+            state.new_match(m);
         }
     }
 }
