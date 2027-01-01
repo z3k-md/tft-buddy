@@ -243,9 +243,8 @@ fn red_bars_are_read_by_the_round_the_state_shows() {
 
 /// The cut with the player's nameplate over the bar of whoever is on `hex`.
 fn plated(mut cut: Cut, hex: (usize, usize)) -> Cut {
-    let x = (1720.0 + hexes::x(hex)) as u32 - cut.meta.x;
-    let y = (hexes::ROW_Y[hex.0] - bars::TO_FEET) as u32 - cut.meta.y;
-    paint::plate(&mut cut.image, x - 80, y - 12, 1.0);
+    let (x, y) = cut.at((hexes::x(hex), hexes::ROW_Y[hex.0] - bars::TO_FEET));
+    paint::plate(&mut cut.image, x as u32 - 80, y as u32 - 12, 1.0);
     cut
 }
 

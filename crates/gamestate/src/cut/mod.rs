@@ -91,6 +91,25 @@ impl Cut {
         }
     }
 
+    /// A point of the board in this crop's pixels, inside it or not. Its x is from the window's centre
+    /// and its y from the top, in reference units.
+    pub fn at(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let screen = self.screen();
+        (
+            screen.centre_x() + x * screen.scale - self.meta.x as f32,
+            y * screen.scale - self.meta.y as f32,
+        )
+    }
+
+    /// The point of the board that one of this crop's pixels shows: [`Cut::at`] undone.
+    pub fn units_at(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let screen = self.screen();
+        (
+            (self.meta.x as f32 + x - screen.centre_x()) / screen.scale,
+            (self.meta.y as f32 + y) / screen.scale,
+        )
+    }
+
     /// A copy of part of the crop.
     pub fn crop(&self, r: Px) -> RgbaImage {
         crop(&self.image, r)

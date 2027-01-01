@@ -126,14 +126,13 @@ static AROUND_EACH: LazyLock<Vec<Vec<usize>>> = LazyLock::new(|| {
 });
 
 /// The colour drawn at a point of the frame, if the cut has it.
-fn colour(cut: &Cut, (x, y): (f32, f32)) -> Option<[i32; 3]> {
-    let s = cut.screen().scale;
-    let px = (cut.meta.frame_width as f32 / 2.0 + x * s).round() - cut.meta.x as f32;
-    let py = (y * s).round() - cut.meta.y as f32;
-    if px < 0.0 || py < 0.0 {
+fn colour(cut: &Cut, point: (f32, f32)) -> Option<[i32; 3]> {
+    let (x, y) = cut.at(point);
+    let (x, y) = (x.round(), y.round());
+    if x < 0.0 || y < 0.0 {
         return None;
     }
-    let p = cut.image.get_pixel_checked(px as u32, py as u32)?;
+    let p = cut.image.get_pixel_checked(x as u32, y as u32)?;
     Some([p[0], p[1], p[2]].map(i32::from))
 }
 
@@ -328,12 +327,10 @@ mod tests {
 
     /// Lights a hex: its rim bright, the pool inside it dark.
     fn light(cut: &mut Cut, h: usize) {
-        let s = cut.screen().scale;
         let rim = |k: f32| rim(h / COLUMNS, h % COLUMNS, k).collect::<Vec<_>>();
         for (k, colour) in [(POOL, [30, 60, 130, 255]), (RIM, [90, 220, 250, 255])] {
-            for (x, y) in rim(k) {
-                let x = cut.meta.frame_width as f32 / 2.0 + x * s - cut.meta.x as f32;
-                let y = y * s - cut.meta.y as f32;
+            for point in rim(k) {
+                let (x, y) = cut.at(point);
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                     let at = (x as u32 + dx, y as u32 + dy);
                     if at.0 < cut.image.width() && at.1 < cut.image.height() {

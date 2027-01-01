@@ -215,15 +215,11 @@ fn stood(cut: &Cut, ours: Vec<BarFill>, bench: &Bench, dragging: bool) -> Vec<Un
     units
 }
 
-/// Where the unit under a bar stands, reference units: x from the window's centre, y from its top.
+/// Where the unit under a bar stands, in reference units ([`Cut::units_at`]).
 fn feet(cut: &Cut, fill: &BarFill) -> (f32, f32) {
-    let screen = cut.screen();
-    let middle = cut.meta.x as f32 + (fill.x0 + fill.x1) as f32 / 2.0;
-    let top = (cut.meta.y + fill.y0) as f32;
-    (
-        (middle - screen.centre_x()) / screen.scale,
-        top / screen.scale + bars::TO_FEET,
-    )
+    let middle = (fill.x0 + fill.x1) as f32 / 2.0;
+    let (x, top) = cut.units_at((middle, fill.y0 as f32));
+    (x, top + bars::TO_FEET)
 }
 
 /// Why these units aren't a planning board's, if they can't be.

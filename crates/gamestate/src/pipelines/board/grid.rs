@@ -37,17 +37,13 @@ const HALF_HIGH: f32 = 5.0;
 
 /// Whether the outlines are drawn.
 pub fn is_drawn(cut: &Cut) -> bool {
-    let s = cut.screen().scale;
-    let left = cut.meta.frame_width as f32 / 2.0 - cut.meta.x as f32;
-    let top = -(cut.meta.y as f32);
     let edges = EDGES
         .iter()
         .flat_map(|&(x, pitch, y)| (0..IN_A_ROW).map(move |k| (x + pitch * k as f32, y)));
     let painted = edges.flat_map(|(x, y)| {
         let colour = move |(from, to): (f32, f32)| {
-            let across = (left + (x + from) * s, left + (x + to) * s);
-            let down = (top + (y - HALF_HIGH) * s, top + (y + HALF_HIGH) * s);
-            mean(&cut.image, across, down)
+            let corners = [(x + from, y - HALF_HIGH), (x + to, y + HALF_HIGH)];
+            mean(&cut.image, corners.map(|corner| cut.at(corner)))
         };
         let sides = PAINT_AT.into_iter().zip(FLOOR_AT);
         sides.map(move |(paint, floor)| Some(is_paint(colour(paint)?, colour(floor)?)))
@@ -119,13 +115,13 @@ fn is_paint(seen: [f32; 3], floor: [f32; 3]) -> bool {
     PAINTED.contains(&went) && fits
 }
 
-/// The mean colour of a box of the image; `None` if it isn't all in it.
-fn mean(img: &RgbaImage, across: (f32, f32), down: (f32, f32)) -> Option<[f32; 3]> {
-    if across.0 < 0.0 || down.0 < 0.0 {
+/// The mean colour of the image between two corners; `None` if that isn't all in it.
+fn mean(img: &RgbaImage, [from, to]: [(f32, f32); 2]) -> Option<[f32; 3]> {
+    if from.0 < 0.0 || from.1 < 0.0 {
         return None;
     }
-    let (x0, y0) = (across.0 as u32, down.0 as u32);
-    let (x1, y1) = ((across.1 as u32).max(x0 + 1), (down.1 as u32).max(y0 + 1));
+    let (x0, y0) = (from.0 as u32, from.1 as u32);
+    let (x1, y1) = ((to.0 as u32).max(x0 + 1), (to.1 as u32).max(y0 + 1));
     if x1 > img.width() || y1 > img.height() {
         return None;
     }

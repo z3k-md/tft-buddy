@@ -67,8 +67,8 @@ pub fn with_monster(mut cut: Cut) -> Cut {
 
 /// Where in the cut the fill of a unit's bar starts.
 fn fill_at(cut: &Cut, (x, feet): (f32, f32)) -> (u32, u32) {
-    let middle = (cut.screen().centre_x() + x) as u32 - cut.meta.x;
-    (middle - 41, (feet - bars::TO_FEET) as u32 - cut.meta.y)
+    let (middle, top) = cut.at((x, feet - bars::TO_FEET));
+    (middle as u32 - 41, top as u32)
 }
 
 pub fn tick(star: u8) -> Rgba<u8> {
@@ -123,8 +123,8 @@ pub fn outlined_hexes(cut: &mut Cut) {
     let [r, g, b] = grid::PAINT.map(|c| c as u8);
     for (x, pitch, y) in grid::EDGES {
         for k in 0..grid::IN_A_ROW {
-            let x = (cut.screen().centre_x() + x + pitch * k as f32) as u32 - cut.meta.x;
-            let y = y as u32 - cut.meta.y;
+            let (x, y) = cut.at((x + pitch * k as f32, y));
+            let (x, y) = (x as u32, y as u32);
             let paint = Rgba([r, g, b, 255]);
             rect(&mut cut.image, x - 12, y - 8, x + 11, y + 7, paint);
         }

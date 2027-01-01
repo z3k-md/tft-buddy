@@ -149,11 +149,14 @@ impl Bench {
     pub fn holds_a_champion(&self, cut: &Cut) -> bool {
         let sight = Sight::shared();
         let s = cut.screen().scale;
-        let px = |x: f32| (x * s + cut.screen().centre_x() - cut.meta.x as f32).max(0.0) as u32;
-        let py = |y: f32| (y * s - cut.meta.y as f32).max(0.0) as u32;
-        let (y0, y1) = (py(MODEL_Y.0), py(MODEL_Y.1));
+        let pixel = |point: (f32, f32)| {
+            let (x, y) = cut.at(point);
+            // A negative one is 0 in a u32.
+            (x as u32, y as u32)
+        };
         (0..SLOTS).map(|k| self.x(k)).any(|x| {
-            let (x0, x1) = (px(x - MODEL_HALF_W), px(x + MODEL_HALF_W));
+            let (x0, y0) = pixel((x - MODEL_HALF_W, MODEL_Y.0));
+            let (x1, y1) = pixel((x + MODEL_HALF_W, MODEL_Y.1));
             // Edges grow denser per pixel as the frame shrinks.
             edge_strength(&cut.image, x0, y0, x1, y1) * s >= BUSY
                 && panel::share((&cut.image).into(), x0, y0, x1, y1) < COVERED
