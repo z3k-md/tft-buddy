@@ -130,7 +130,7 @@ impl Hub {
     }
 
     /// Reads these regions from the next frame on: all of them until told otherwise.
-    pub fn read_only(&self, lanes: Lanes) {
+    pub fn set_lanes(&self, lanes: Lanes) {
         *lock(&self.lanes) = lanes;
     }
 
@@ -492,7 +492,7 @@ mod tests {
         // The round alone: it's a match, and nothing says which part of it.
         let frame = with_round();
         let read = || hub.state().lanes.into_keys().collect::<Vec<_>>();
-        hub.read_only(Lanes {
+        hub.set_lanes(Lanes {
             extras: false,
             shop: false,
         });
@@ -500,7 +500,7 @@ mod tests {
         wait_for("those not left out", || {
             read() == ["level", "players", "stage"]
         });
-        hub.read_only(Lanes::ALL);
+        hub.set_lanes(Lanes::ALL);
         hub.submit(&frame, 2_000);
         wait_for("the rest", || read().len() == 8);
         let state = hub.state();

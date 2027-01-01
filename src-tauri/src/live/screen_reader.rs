@@ -168,7 +168,7 @@ impl ScreenReader {
     /// The window the frames are of from now on, `None` for none worth reading, and whether to read
     /// what nothing shows. A window it wasn't watching is read from scratch.
     pub fn watch(&self, game: Option<GameWindow>, extras: bool) {
-        self.hub.read_only(Lanes {
+        self.hub.set_lanes(Lanes {
             extras,
             shop: false,
         });
