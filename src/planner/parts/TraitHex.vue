@@ -5,6 +5,7 @@
   import type { CatalogIndex } from '../catalog';
   import { styleVar } from '../../ui/colours';
   import TraitIcon from '../../ui/TraitIcon.vue';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -13,11 +14,18 @@
     icon?: boolean;
   }>();
   const trait = computed(() => props.index.trait(props.id));
+  const name = computed(() => `${props.count} ${trait.value?.name ?? props.id}`);
   const colour = computed(() => styleVar(props.index.styleOf(props.id, props.count)));
 </script>
 
 <template>
-  <span class="hex" :style="{ '--c': colour }" :title="`${count} ${trait?.name ?? id}`">
+  <span
+    class="hex"
+    :style="{ '--c': colour }"
+    role="img"
+    :aria-label="name"
+    v-on="tips.label(name)"
+  >
     <TraitIcon v-if="icon" :id="id" class="icon" :icon="trait?.icon ?? null" />
     <template v-else>{{ count }}</template>
   </span>

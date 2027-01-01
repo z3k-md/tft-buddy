@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // Champions as tiles: every one by cost, or just the ones given. A click puts one on the board, a
   // right-click takes it off, and Ctrl and a click searches for it.
-  import { computed } from 'vue';
+  import { computed, ref } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import type { Finder } from './finder';
   import type { PlanView } from '../planView';
@@ -24,6 +24,8 @@
   const { toggle } = props.finder;
   const { addUnit, removeCopy } = props.actions;
 
+  const roster = ref<HTMLElement | null>(null);
+  const beside = () => roster.value;
   const tiers = computed(() =>
     props.units ? [{ cost: null, units: props.units }] : costTiers(props.index.units)
   );
@@ -32,7 +34,7 @@
 </script>
 
 <template>
-  <div class="roster">
+  <div ref="roster" class="roster">
     <section v-for="tier in tiers" :key="tier.cost ?? 'all'" class="tier">
       <div v-if="tier.cost" class="tier-head" :aria-label="`${tier.cost} cost`">
         <svg class="coin" viewBox="0 0 20 16" width="20" height="16" aria-hidden="true">
@@ -53,6 +55,7 @@
           :name="twins.has(u.base_name) ? u.name : u.base_name"
           :copies="plan.copies.get(u.id) ?? 0"
           :steps="steps"
+          :beside="beside"
           @add="(hex) => addUnit(u.id, hex)"
           @remove="removeCopy(u.id)"
           @ask="toggle(unitTerm(index, u.id))"

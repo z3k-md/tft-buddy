@@ -47,7 +47,7 @@
     :searched="searched"
     :in-plan="inPlan"
     :note="open ? 'Open' : fmtCount(comp.count, true)"
-    :title="fmtGames(comp.count)"
+    :says="fmtGames(comp.count)"
     :class="{ thin: comp.thin }"
     @open="emit('open')"
   >

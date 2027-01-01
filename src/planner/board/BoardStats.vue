@@ -13,6 +13,7 @@
   import { tone } from '../../ui/colours';
   import type { Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -45,7 +46,6 @@
       return trait ? [{ ...e, trait, on: !!props.plan.byTrait.get(trait)?.bonus }] : [];
     })
   );
-  const about = (id: string, games: number) => `${props.index.nameOf(id)} · ${fmtGames(games)}`;
 </script>
 
 <template>
@@ -73,12 +73,11 @@
           v-for="u in breakdown.joins.slice(0, ROWS)"
           :key="u.unit_id"
           class="pick"
-          :title="about(u.unit_id, u.games)"
           @click="addUnit(u.unit_id)"
         >
           <Face :id="u.unit_id" :index="index" />
           <span class="name">{{ index.nameOf(u.unit_id) }}</span>
-          <b :class="tone(u.delta)">{{ fmtDelta(u.delta) }}</b>
+          <b :class="tone(u.delta)" v-on="tips.label(fmtGames(u.games))">{{ fmtDelta(u.delta) }}</b>
         </button>
       </div>
       <div v-if="breakdown.swaps.length" class="swaps">
@@ -88,14 +87,13 @@
           :key="s.out + s.into"
           class="pick"
           :aria-label="`${index.nameOf(s.into)} for ${index.nameOf(s.out)}`"
-          :title="about(s.into, s.games)"
           @click="replaceUnit(s.out, s.into)"
         >
           <Face :id="s.out" :index="index" />
           <span class="arrow" aria-hidden="true">→</span>
           <Face :id="s.into" :index="index" />
           <span class="name" />
-          <b :class="tone(s.delta)">{{ fmtDelta(s.delta) }}</b>
+          <b :class="tone(s.delta)" v-on="tips.label(fmtGames(s.games))">{{ fmtDelta(s.delta) }}</b>
         </button>
       </div>
     </div>

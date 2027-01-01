@@ -154,7 +154,11 @@
             <Face v-else-if="row.kind !== 'comp'" :id="row.id" :index="index" />
             <span
               class="text"
-              :title="row.kind === 'comp' && !row.id ? 'Boards of no known comp' : row.name"
+              v-on="
+                row.kind === 'comp' && !row.id
+                  ? tips.label('Boards of no known comp')
+                  : tips.whole(row.name)
+              "
               >{{ row.name }}</span
             >
             <span v-if="split && row.kind === 'term' && row.term.kind === 'unit'" class="star">{{
@@ -187,7 +191,7 @@
             <button
               v-if="row.kind === 'holder'"
               :disabled="!canGive(row.id)"
-              title="Only games with it on them"
+              v-on="tips.label('Only games with it on them')"
               @click="giveTo(row.id)"
             >
               With
@@ -195,7 +199,7 @@
             <template v-else>
               <button
                 :disabled="!canAdd(row.term)"
-                title="Only games with it"
+                v-on="tips.label('Only games with it')"
                 @click="add(row.term)"
               >
                 With
@@ -204,7 +208,7 @@
                 v-if="row.out"
                 class="no"
                 :disabled="!canAdd(row.out, true)"
-                title="Only games without it"
+                v-on="tips.label('Only games without it')"
                 @click="add(row.out, true)"
               >
                 Without
@@ -214,7 +218,7 @@
               v-if="put"
               class="put"
               :class="{ there: put.there }"
-              :title="put.there ? 'Take off your board' : 'Add to your board'"
+              v-on="tips.label(put.there ? 'Take off your board' : 'Add to your board')"
               :aria-label="put.there ? 'Take off your board' : 'Add to your board'"
               @click="put.toggle"
             >
@@ -223,7 +227,11 @@
             <span v-else-if="placeable" class="put" />
           </div>
           <div v-else>
-            <button v-if="row.id" title="Open it as a board" @click="emit('openComp', row.id)">
+            <button
+              v-if="row.id"
+              v-on="tips.label('Open it as a board')"
+              @click="emit('openComp', row.id)"
+            >
               Open
             </button>
           </div>

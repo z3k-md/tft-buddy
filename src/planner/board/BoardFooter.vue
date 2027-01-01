@@ -67,18 +67,14 @@
           v-for="e in shown"
           :key="e.item.id"
           class="held-chip"
-          :title="`Counting your ${e.item.name}`"
+          v-on="tips.label(`Counting your ${e.item.name}`)"
         >
           <img
             v-if="e.src"
             :src="e.src"
             alt=""
-            title=""
             draggable="false"
-            @pointerenter="
-              tips.enter({ kind: 'item', id: e.item.id }, $event.currentTarget as Element)
-            "
-            @pointerleave="tips.leave()"
+            v-on="tips.on(() => ({ kind: 'item', id: e.item.id }))"
           />
           <span v-if="named || !e.src" class="held-name">{{ e.trait.name }}</span>
           <Stepper
@@ -96,21 +92,21 @@
           >+{{ rest.length }}</span
         >
       </div>
-      <div class="uses" title="Components a board uses">
+      <div class="uses" v-on="tips.label('Components a board uses')">
         <span v-for="c in breakdown?.components" :key="c.item_id">
           <Face :id="c.item_id" :index="index" />{{ c.per_board.toFixed(1) }}
         </span>
       </div>
     </div>
     <div class="totals">
-      <span v-if="plan.teamSize" title="Team slots this plan fills">
+      <span v-if="plan.teamSize" v-on="tips.label('Team slots this plan fills')">
         <b>{{ plan.teamSize }}</b> {{ plural(plan.teamSize, 'unit') }}
       </span>
       <button
         v-if="sona && available"
         class="unlock"
         :aria-pressed="under === 'finishes'"
-        :title="`Boards with ${index.nameOf(sona)}`"
+        v-on="tips.label(`Boards with ${index.nameOf(sona)}`)"
         @click="toggle('finishes')"
       >
         <Face :id="sona" :index="index" />
@@ -123,7 +119,7 @@
         v-if="plan.teamSize && index.unit(SMEECH)"
         class="unlock"
         :aria-pressed="under === 'routes'"
-        title="Routes to Smeech"
+        v-on="tips.label('Routes to Smeech')"
         @click="toggle('routes')"
       >
         <Face :id="SMEECH" :index="index" />
@@ -132,7 +128,7 @@
           >/{{ TRAITS_NEEDED }} traits</span
         >
       </button>
-      <span v-else-if="plan.teamSize" title="Active traits, not counting unique ones">
+      <span v-else-if="plan.teamSize" v-on="tips.label('Active traits, not counting unique ones')">
         <b>{{ plan.activeTraits }}</b> {{ plural(plan.activeTraits, 'trait') }}
       </span>
     </div>

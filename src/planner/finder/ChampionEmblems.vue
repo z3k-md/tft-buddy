@@ -45,11 +45,8 @@
         :delta="e.delta"
         :games="e.games"
         :aria-label="`Add one ${index.nameOf(e.id)}`"
-        @pointerenter="
-          emit('light', e.trait);
-          tips.enter({ kind: 'item', id: e.id, games: e.games }, $event.currentTarget as Element);
-        "
-        @pointerleave="tips.leave()"
+        v-on="tips.on(() => ({ kind: 'item', id: e.id, games: e.games }))"
+        @pointerenter="emit('light', e.trait)"
         @click="
           $event.ctrlKey || $event.metaKey
             ? toggle(itemTerm(index, e.id))

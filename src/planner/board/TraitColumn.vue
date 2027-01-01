@@ -31,11 +31,6 @@
   function label(t: TraitTally): string {
     return t.next === null ? `${t.count}` : `${t.count}/${t.next}`;
   }
-
-  function enter(t: TraitTally, e: PointerEvent) {
-    emit('hover', t.trait.id);
-    tips.enter({ kind: 'trait', id: t.trait.id }, e.currentTarget as Element);
-  }
 </script>
 
 <template>
@@ -53,8 +48,8 @@
       :class="{ pinned: pinned === t.trait.id, off: t.tier === 0 }"
       :style="{ '--c': styleVar(t.style) }"
       :aria-label="`${t.trait.name} ${label(t)}`"
-      @pointerenter="enter(t, $event)"
-      @pointerleave="tips.leave()"
+      v-on="tips.on(() => ({ kind: 'trait', id: t.trait.id }))"
+      @pointerenter="emit('hover', t.trait.id)"
       @click="emit('pin', t.trait.id)"
     >
       <span class="emblem">
@@ -64,7 +59,9 @@
           </svg>
           <TraitIcon :id="t.trait.id" :icon="t.trait.icon" />
         </span>
-        <span v-if="t.bonus" class="plus" title="Points from emblems">+{{ t.bonus }}</span>
+        <span v-if="t.bonus" class="plus" v-on="tips.label('Points from emblems')"
+          >+{{ t.bonus }}</span
+        >
       </span>
       <span class="count" :class="{ long: label(t).length > 4 }"
         ><b>{{ t.count }}</b

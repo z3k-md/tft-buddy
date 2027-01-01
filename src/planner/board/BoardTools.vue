@@ -9,6 +9,7 @@
   import type { BoardSeen, Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
   import { CTRL } from '../../platform';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     plan: PlanView;
@@ -30,10 +31,12 @@
     <span
       v-if="breakdown"
       class="placed"
-      :title="
-        breakdown.exact
-          ? 'Ranked games with exactly this board'
-          : 'Ranked games with a champion or two different'
+      v-on="
+        tips.label(
+          breakdown.exact
+            ? 'Ranked games with exactly this board'
+            : 'Ranked games with a champion or two different'
+        )
       "
     >
       <Average :of="breakdown.avg_place" />
@@ -43,12 +46,19 @@
       v-if="board"
       class="tool"
       :disabled="!board.units || reading"
-      :title="board.units ? 'Copy your board in the game' : 'No board seen yet this match'"
+      v-on="
+        tips.label(board.units ? 'Copy your board in the game' : 'No board seen yet this match')
+      "
       @click="emit('snapshot')"
     >
       <Glyph name="snapshot" /><span>{{ reading ? 'Reading…' : 'Snapshot' }}</span>
     </button>
-    <button class="tool" :disabled="!plan.canUndo" :title="`Undo (${CTRL}+Z)`" @click="undo">
+    <button
+      class="tool"
+      :disabled="!plan.canUndo"
+      v-on="tips.label(`Undo (${CTRL}+Z)`)"
+      @click="undo"
+    >
       <Glyph name="undo" /><span>Undo</span>
     </button>
     <button class="tool" :disabled="!canClear" @click="edit({ kind: 'clear' })">

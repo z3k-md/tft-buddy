@@ -13,6 +13,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
   import { fmtGames } from '../../ui/numbers';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -53,7 +54,7 @@
         :key="level.label"
         :aria-pressed="!!levels && covers(levels, column)"
         :aria-label="`Level ${level.label}`"
-        :title="table ? fmtGames(table.levels[column].boards) : undefined"
+        v-on="tips.label(table ? fmtGames(table.levels[column].boards) : undefined)"
         @click="pickLevel(column)"
       >
         {{ level.label }}<Average :of="table?.levels[column].average ?? null" />
@@ -65,7 +66,9 @@
           v-if="team.some((id) => !wanted.has(id))"
           class="link"
           :disabled="!room"
-          :title="room ? 'Filter by every champion on your board' : 'Not enough filters left'"
+          v-on="
+            tips.label(room ? 'Filter by every champion on your board' : 'Not enough filters left')
+          "
           @click="addUnits(team)"
         >
           Filter by all

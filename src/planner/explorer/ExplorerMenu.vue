@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string | number | null">
   // One of a few, picked from a list under a small control that says which.
   import Pop from '../../ui/Pop.vue';
+  import { tips } from '../tips/tips';
 
   defineProps<{
     title: string;
@@ -11,7 +12,7 @@
 </script>
 
 <template>
-  <Pop :title="title">
+  <Pop v-on="tips.label(title)">
     <template #label>{{ label }}</template>
     <template #default="{ close }">
       <div class="choices">

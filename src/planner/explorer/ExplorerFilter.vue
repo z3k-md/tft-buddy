@@ -68,7 +68,7 @@
         <button
           v-else-if="term.kind === 'trait'"
           class="count"
-          :title="countTitle(term)"
+          v-on="tips.label(countTitle(term))"
           @click="turn(at)"
         >
           Exactly <b>{{ term.count }}</b>
@@ -77,7 +77,7 @@
       <span
         v-if="term.kind === 'unit' && !card.without"
         class="stars"
-        :title="star ? `Only ${star}★` : 'Any star'"
+        v-on="tips.label(star ? `Only ${star}★` : 'Any star')"
       >
         <button
           v-for="n in 3"
@@ -93,12 +93,17 @@
       <button
         v-if="term.kind !== 'unit' && !card.without && !plain"
         class="not"
-        title="Only games without it"
+        v-on="tips.label('Only games without it')"
         @click="flip(at)"
       >
         not
       </button>
-      <button class="dismiss" title="Remove" :aria-label="`Remove ${name}`" @click="drop(at)">
+      <button
+        class="dismiss"
+        v-on="tips.label('Remove')"
+        :aria-label="`Remove ${name}`"
+        @click="drop(at)"
+      >
         ×
       </button>
     </div>
@@ -127,13 +132,15 @@
         v-for="n in room(card.items)"
         :key="`+${n}`"
         class="add"
-        title="Add an item"
+        v-on="tips.label('Add an item')"
         aria-label="Add an item"
         @click="emit('pick', $event.currentTarget as HTMLElement)"
       >
         +
       </button>
-      <button class="not" title="Only games without them" @click="flip(at)">not</button>
+      <button class="not" v-on="tips.label('Only games without them')" @click="flip(at)">
+        not
+      </button>
     </div>
   </div>
 </template>

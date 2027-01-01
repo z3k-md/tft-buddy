@@ -4,7 +4,8 @@
   import { ref } from 'vue';
   import { useAway } from './away';
 
-  defineProps<{ title?: string }>();
+  /** What's set on it is its button's. */
+  defineOptions({ inheritAttrs: false });
   const open = ref(false);
   const root = ref<HTMLElement | null>(null);
   const opener = ref<HTMLButtonElement | null>(null);
@@ -24,7 +25,7 @@
 
 <template>
   <div ref="root" class="pop">
-    <button ref="opener" class="pill" :title="title" :aria-expanded="open" @click="open = !open">
+    <button ref="opener" v-bind="$attrs" class="pill" :aria-expanded="open" @click="open = !open">
       <slot name="label" /><span class="more" aria-hidden="true">▾</span>
     </button>
     <div v-if="open" class="sheet"><slot :close="close" /></div>
@@ -47,7 +48,7 @@
     z-index: 15;
     padding: 4px;
     border: 1px solid var(--gold-dark);
-    background: #121923;
+    background: var(--sheet);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   }
 </style>

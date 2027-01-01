@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { tips } from '../tips/tips';
   // The line into one of Explorer's cards, with what joins it to the one before and whether it's a
   // "not". A click on either turns it over.
   defineProps<{
@@ -17,13 +18,18 @@
         v-if="gate"
         class="gate"
         :class="gate"
-        :title="gate === 'or' ? 'Either one · Click for and' : 'Both · Click for or'"
+        v-on="tips.label(gate === 'or' ? 'Either one · Click for and' : 'Both · Click for or')"
         @click="emit('join')"
       >
         {{ gate }}
       </button>
       <i v-if="gate && not" />
-      <button v-if="not" class="gate not" title="Without it · Click for with" @click="emit('flip')">
+      <button
+        v-if="not"
+        class="gate not"
+        v-on="tips.label('Without it · Click for with')"
+        @click="emit('flip')"
+      >
         not
       </button>
     </div>

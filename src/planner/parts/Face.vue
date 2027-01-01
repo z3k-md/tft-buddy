@@ -27,23 +27,15 @@
       ? icons.emblem(props.id, icon)
       : icons.item(props.id, icon);
   });
-  function enter(e: PointerEvent) {
+  const tip = tips.on(() => {
     const { id, games } = props;
-    const on = e.currentTarget as Element;
-    if (unit.value) tips.enter({ kind: 'unit', id }, on);
-    else if (item.value) tips.enter({ kind: 'item', id, games }, on);
-  }
+    if (unit.value) return { kind: 'unit', id };
+    return item.value ? { kind: 'item', id, games } : null;
+  });
 </script>
 
 <template>
-  <!-- The empty title keeps one of whatever it's in from opening over the tooltip. -->
-  <span
-    class="face"
-    :class="{ carry }"
-    :style="unit && { '--rim': costVar(unit.cost) }"
-    title=""
-    @pointerenter="enter"
-    @pointerleave="tips.leave()"
+  <span class="face" :class="{ carry }" :style="unit && { '--rim': costVar(unit.cost) }" v-on="tip"
     ><Art :src="src" :label="name"
   /></span>
 </template>

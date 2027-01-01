@@ -36,39 +36,18 @@
   const cost = computed(() => unit.value?.cost ?? 1);
 
   // A champion's tooltip over its hex, an item's over the item (Face.vue).
-  const target = computed(() => ({ kind: 'unit', id: props.id, build: true }) as const);
-  function enter(e: PointerEvent) {
-    if (!props.dragging) tips.enter(target.value, e.currentTarget as Element);
-  }
-  /** Off an item, still on its champion: back to the champion's tooltip. */
-  function itemLeave(e: PointerEvent) {
-    const hex = (e.currentTarget as Element).closest('.unit');
-    const back = e.relatedTarget instanceof Node && hex?.contains(e.relatedTarget);
-    if (back && !props.dragging) tips.enter(target.value, hex, { grace: true });
-  }
+  const tip = tips.on(() => (props.dragging ? null : { kind: 'unit', id: props.id, build: true }));
 </script>
 
 <template>
-  <div
-    class="unit"
-    :class="{ prismatic: cost === 7 }"
-    :style="{ '--c': costVar(cost) }"
-    @pointerenter="enter"
-    @pointerleave="tips.leave()"
-  >
+  <div class="unit" :class="{ prismatic: cost === 7 }" :style="{ '--c': costVar(cost) }" v-on="tip">
     <div class="ring" />
     <div class="frame hex-frame">
       <div class="portrait hex-face">
         <Art :src="icons.unit(id, unit?.icon ?? null)" :label="name" />
         <div class="foot">
           <span v-if="items.length" class="holds">
-            <Face
-              v-for="(item, n) in items"
-              :id="item"
-              :key="n"
-              :index="index"
-              @pointerleave="itemLeave"
-            />
+            <Face v-for="(item, n) in items" :id="item" :key="n" :index="index" />
           </span>
           <span class="name" :class="{ long: name.length > 10 }"
             ><Lock v-if="index.unlockable.has(id)" />{{ name }}</span
@@ -77,13 +56,13 @@
       </div>
     </div>
     <span v-if="joins" class="join-badge" :class="joins">{{ joins }}</span>
-    <span v-if="owned" class="owned-badge" title="On your board"
+    <span v-if="owned" class="owned-badge" v-on="tips.label('On your board')"
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg
     ></span>
     <button
       v-if="done"
       class="done-badge"
-      title="Not highlighted this match. Click to highlight it again."
+      v-on="tips.label('Not highlighted this match · Click to highlight')"
       :aria-label="`Highlight ${name} in the shop again`"
       @pointerdown.stop
       @click="emit('resume')"

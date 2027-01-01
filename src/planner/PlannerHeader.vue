@@ -6,6 +6,7 @@
   import Glyph from '../ui/Glyph.vue';
   import { useStorageNotice } from './notices';
   import type { PlanState } from '../contract';
+  import { tips } from './tips/tips';
 
   const props = defineProps<{
     state: PlanState | null;
@@ -32,18 +33,27 @@
     <header class="head" @mousedown="onDown">
       <slot />
       <div class="head-actions">
-        <span v-if="marksNotice" class="status-chip" :title="marksNotice">{{ marksNotice }}</span>
-        <span v-if="unsaved" class="unsaved" :title="unsaved">not saved</span>
+        <span v-if="marksNotice" class="status-chip" v-on="tips.whole(marksNotice)">{{
+          marksNotice
+        }}</span>
+        <span v-if="unsaved" class="unsaved" v-on="tips.label(unsaved)">not saved</span>
         <slot name="actions" />
-        <button class="tool" title="Close (Esc)" aria-label="Close" @click="emit('close')">
+        <button
+          class="tool"
+          v-on="tips.label('Close (Esc)')"
+          aria-label="Close"
+          @click="emit('close')"
+        >
           <Glyph name="close" />
         </button>
       </div>
     </header>
 
     <div v-if="banner" class="banner" role="status">
-      <span class="banner-text" :title="banner">{{ banner }}</span>
-      <button class="dismiss" title="Dismiss" aria-label="Dismiss" @click="dismiss">×</button>
+      <span class="banner-text" v-on="tips.whole(banner)">{{ banner }}</span>
+      <button class="dismiss" v-on="tips.label('Dismiss')" aria-label="Dismiss" @click="dismiss">
+        ×
+      </button>
     </div>
   </div>
 </template>

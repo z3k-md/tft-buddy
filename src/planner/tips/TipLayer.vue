@@ -73,6 +73,14 @@
   }
   watch(open, () => (peeked.value = null));
 
+  /** What an open one is of can go from under the pointer, which the browser says nothing of. */
+  const page = new MutationObserver(() => tips.look());
+  watch(
+    () => !!open.value,
+    (up) =>
+      up ? page.observe(document.body, { childList: true, subtree: true }) : page.disconnect()
+  );
+
   /** A press anywhere else (a drag, a click on the board) closes it. */
   function onPointerDown(e: PointerEvent) {
     // Also when nothing is open yet: a press (a drag starting) cancels a tooltip about to open.
@@ -88,6 +96,7 @@
     window.removeEventListener('wheel', tips.close);
     window.removeEventListener('blur', tips.close);
     tips.close();
+    page.disconnect();
   });
 </script>
 
@@ -163,9 +172,9 @@
   .tip.says {
     width: max-content;
     min-width: 0;
+    max-width: 320px;
     padding: 5px 10px 6px;
     font-weight: 600;
-    white-space: nowrap;
     pointer-events: none;
   }
 </style>

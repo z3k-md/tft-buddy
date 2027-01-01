@@ -8,6 +8,7 @@
   import type { TermHit } from '../search/termSearch';
   import { MAX_COPIES, type Hex } from '../../contract';
   import { useUnitDrag } from '../drag/useUnitDrag';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -57,13 +58,13 @@
       >{{ name.before }}<b>{{ name.match }}</b
       >{{ name.after }}</span
     >
-    <span v-if="copies" class="on" title="On your board">✓</span>
+    <span v-if="copies" class="on" v-on="tips.label('On your board')">✓</span>
     <span class="kind">{{ hit.kind }}</span>
     <span v-if="lit" class="does"><kbd>↵</kbd>{{ does }}</span>
     <button
       v-if="adds"
       class="does"
-      title="Search for it"
+      v-on="tips.label('Search for it')"
       @pointerdown.stop
       @click.stop="emit('filter')"
     >

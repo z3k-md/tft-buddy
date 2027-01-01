@@ -30,10 +30,11 @@
   });
 
   /** Its trait's: what each tier adds, the reached ones lit. Instruments go without one. */
-  function enter(e: PointerEvent) {
-    if (!summon.value || summon.value.empowers_adjacent || props.dragging) return;
-    tips.enter({ kind: 'trait', id: summon.value.trait_id }, e.currentTarget as Element);
-  }
+  const tip = tips.on(() =>
+    !summon.value || summon.value.empowers_adjacent || props.dragging
+      ? null
+      : { kind: 'trait', id: summon.value.trait_id }
+  );
 </script>
 
 <template>
@@ -41,8 +42,7 @@
     class="unit summon"
     :class="{ instrument: summon?.empowers_adjacent }"
     :style="frame && { '--c': frame }"
-    @pointerenter="enter"
-    @pointerleave="tips.leave()"
+    v-on="tip"
   >
     <div class="frame hex-frame">
       <div class="portrait hex-face">

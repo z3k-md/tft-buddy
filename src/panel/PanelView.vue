@@ -21,6 +21,7 @@
   import { useEvent, useSubscriptions } from '../lifecycle';
   import { fitPage } from './fit';
   import { holdSettings } from './settings';
+  import { tips } from '../planner/tips/tips';
 
   const bridge = plannerBridge();
   /** The stats pack, for the planner and Settings. */
@@ -100,7 +101,8 @@
         <button
           class="tool"
           :class="{ on: settingsOpen }"
-          title="Settings"
+          aria-label="Settings"
+          v-on="tips.label('Settings')"
           @click="settingsOpen = !settingsOpen"
         >
           <Glyph name="settings" />

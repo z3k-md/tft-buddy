@@ -145,7 +145,7 @@
       <span v-if="!about.what || !about.at" class="muted">{{
         about.what ? 'Games with' : 'Ended at'
       }}</span>
-      <b v-if="about.what" class="what" :title="about.what">{{ about.what }}</b>
+      <b v-if="about.what" class="what" v-on="tips.whole(about.what)">{{ about.what }}</b>
       <b v-if="about.at" class="at">{{ about.at }}</b>
       <Average :of="answer.explored.average" />
       <span class="muted">{{ fmtGames(answer.explored.boards) }}</span>

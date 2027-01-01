@@ -6,14 +6,18 @@ import type { OpenTip } from './tips';
 
 const GAP = 8;
 
-/** Where a control's label goes: centred under it, and kept inside the planner. */
+/** Where a control's label goes: centred under it, or over it at the planner's foot, and kept
+ * inside. */
 export function placeLabel(
-  anchor: { left: number; right: number; bottom: number },
-  w: number,
-  room: { w: number }
+  anchor: { left: number; right: number; top: number; bottom: number },
+  { w, h }: { w: number; h: number },
+  room: { w: number; h: number }
 ): { left: number; top: number } {
   const left = (anchor.left + anchor.right - w) / 2;
-  return { left: Math.max(GAP, Math.min(left, room.w - w - GAP)), top: anchor.bottom };
+  return {
+    left: Math.max(GAP, Math.min(left, room.w - w - GAP)),
+    top: anchor.bottom + h > room.h ? anchor.top - h : anchor.bottom,
+  };
 }
 
 /** Where a tooltip goes: beside its anchor, on its right unless there is no room, and kept inside
@@ -54,10 +58,9 @@ export function usePlaced(box: Readonly<Ref<HTMLElement | null>>, open: () => Op
       bottom: (tip.rect.bottom - from.top) / zoom,
     };
     const room = { w: planner.clientWidth, h: planner.clientHeight };
-    const { left, top } =
-      tip.target.kind === 'label'
-        ? placeLabel(anchor, el.offsetWidth, room)
-        : placeTip(anchor, { w: el.offsetWidth, h: el.offsetHeight }, room);
+    const size = { w: el.offsetWidth, h: el.offsetHeight };
+    const put = tip.target.kind === 'label' ? placeLabel : placeTip;
+    const { left, top } = put(anchor, size, room);
     style.value = { left: `${left}px`, top: `${top}px` };
   }
   watch(open, place);

@@ -14,6 +14,7 @@
   import TraitHex from '../parts/TraitHex.vue';
   import TraitList from './TraitList.vue';
   import type { CollabStatus } from '../../contract';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -56,7 +57,7 @@
           :key="s.count"
           class="depth"
           :aria-pressed="s.count === d.picked"
-          :title="fmtGames(s.boards)"
+          v-on="tips.label(fmtGames(s.boards))"
           @click="search(d.trait_id, s.count)"
         >
           <TraitHex :id="d.trait_id" :index="index" :count="s.count" />
@@ -69,13 +70,14 @@
       v-for="t in explored.traits"
       :key="`${t.trait_id} ${t.count}`"
       class="row"
-      :title="fmtGames(t.boards)"
       @click="search(t.trait_id, t.count)"
     >
       <TraitHex :id="t.trait_id" :index="index" :count="t.count" />
       <span class="name">{{ index.trait(t.trait_id)?.name }}</span>
       <Delta :of="t.average" :than="explored.average" />
-      <span class="share">{{ fmtShare(t.boards / Math.max(1, explored.boards)) }}</span>
+      <span class="share" v-on="tips.label(fmtGames(t.boards))">{{
+        fmtShare(t.boards / Math.max(1, explored.boards))
+      }}</span>
     </button>
   </div>
 </template>

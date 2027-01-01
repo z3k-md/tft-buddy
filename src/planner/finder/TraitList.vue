@@ -48,16 +48,8 @@
         role="button"
         :class="{ off: t.style === 0, pinned: pinned === t.trait.id }"
         :style="{ '--c': styleVar(t.style) }"
-        :title="
-          t.lobby
-            ? `${t.trait.name}: this game's group isn't known yet; only fixed units counted`
-            : undefined
-        "
-        @pointerenter="
-          emit('hover', t.trait.id);
-          tips.enter({ kind: 'trait', id: t.trait.id }, $event.currentTarget as Element);
-        "
-        @pointerleave="tips.leave()"
+        v-on="tips.on(() => ({ kind: 'trait', id: t.trait.id }))"
+        @pointerenter="emit('hover', t.trait.id)"
         @click="emit('pin', t.trait.id)"
       >
         <span class="hex">
@@ -67,7 +59,13 @@
         <span class="body">
           <span class="name">
             {{ t.trait.name }}
-            <span v-if="t.lobby" class="lobby" aria-label="lobby-dependent">LOBBY</span>
+            <span
+              v-if="t.lobby"
+              class="lobby"
+              aria-label="lobby-dependent"
+              v-on="tips.label('Group not known yet · Only fixed units counted')"
+              >LOBBY</span
+            >
           </span>
           <span class="bps">
             <template v-for="(b, i) in t.trait.breakpoints" :key="b">
@@ -78,7 +76,9 @@
         </span>
         <span class="end">
           <span v-if="t.count && t.toNext === 1" class="next">+1 → {{ t.next }}</span>
-          <span v-if="t.bonus" class="held" title="Points from emblems">+{{ t.bonus }}</span>
+          <span v-if="t.bonus" class="held" v-on="tips.label('Points from emblems')"
+            >+{{ t.bonus }}</span
+          >
         </span>
       </div>
     </template>

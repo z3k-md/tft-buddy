@@ -3,6 +3,7 @@
   import { computed, onMounted, ref } from 'vue';
   import { nameKey, type CatalogIndex } from '../catalog';
   import type { CollabStatus } from '../../contract';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     status: CollabStatus;
@@ -48,7 +49,7 @@
         :key="g.i"
         class="group"
         :class="{ out: !g.left, on: status.group === g.i }"
-        :title="g.left ? 'Use this group this game' : 'The game has ruled this group out'"
+        v-on="tips.label(g.left ? undefined : 'The game has ruled this group out')"
         @click="emit('pick', g.i)"
       >
         <span class="n">{{ g.i + 1 }}</span>

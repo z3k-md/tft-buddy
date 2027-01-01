@@ -13,6 +13,7 @@
   import { fmtGames } from '../../ui/numbers';
   import type { OverviewPack } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -46,7 +47,7 @@
         :key="c.out ?? ''"
         :delta="c.delta"
         :games="c.games"
-        :title="`${label(c)} · ${fmtGames(c.games)}`"
+        v-on="tips.label(`${label(c)} · ${fmtGames(c.games)}`)"
         :aria-label="label(c)"
         @click="make(c)"
       >

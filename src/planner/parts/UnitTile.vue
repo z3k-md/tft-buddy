@@ -21,6 +21,8 @@
     copies: number;
     /** The traits one more champion takes to a breakpoint. */
     steps: ReadonlyMap<string, number>;
+    /** What its tooltip opens beside: the whole list, so as not to cover its neighbours. */
+    beside: () => HTMLElement | null;
   }>();
   const emit = defineEmits<{
     add: [hex: Hex | null];
@@ -48,12 +50,10 @@
     })
   );
 
-  /** Beside the whole list, so it never covers the champions next to this one. */
-  function tip(e: PointerEvent) {
-    const tile = e.currentTarget as Element;
-    const target = { kind: 'unit', id: props.unit.id, build: true } as const;
-    if (!rosterDrag.state.value) tips.enter(target, tile, { beside: tile.closest('.roster') });
-  }
+  const tip = tips.on(
+    () => (rosterDrag.state.value ? null : { kind: 'unit', id: props.unit.id, build: true }),
+    () => props.beside()
+  );
 </script>
 
 <template>
@@ -63,11 +63,9 @@
     :style="{ '--c': costVar(unit.cost) }"
     :aria-label="unit.name"
     :aria-pressed="!!copies"
-    v-on="drag.presses"
+    v-on="{ ...drag.presses, ...tip }"
     @click="click"
     @contextmenu.prevent="emit('remove')"
-    @pointerenter="tip"
-    @pointerleave="tips.leave()"
   >
     <span class="face">
       <span class="face-art"><Art :src="icons.unit(unit.id, unit.icon)" :label="unit.name" /></span>

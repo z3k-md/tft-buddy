@@ -6,6 +6,7 @@
   import SettingSample from './SettingSample.vue';
   import type { SampleEdit } from './settings';
   import { sampleText } from './settingsText';
+  import { tips } from '../planner/tips/tips';
 
   const props = defineProps<{
     sample: Sample;
@@ -17,7 +18,7 @@
 </script>
 
 <template>
-  <Pop title="Whose games">
+  <Pop v-on="tips.label('Whose games')">
     <template #label>{{ label }}</template>
     <div class="menu">
       <SettingSample :sample="sample" @change="async (edit) => (error = await save(edit))" />

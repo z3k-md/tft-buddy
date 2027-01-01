@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { tips } from '../tips/tips';
   // A count between a − and a +, each off at its end.
   withDefaults(defineProps<{ name: string; count: number; min?: number; max?: number }>(), {
     min: 0,
@@ -12,7 +13,7 @@
     <button
       :disabled="count <= min"
       :aria-label="'Remove one ' + name"
-      :title="'Remove one ' + name"
+      v-on="tips.label('Remove one ' + name)"
       @click="emit('adjust', false)"
     >
       −
@@ -21,7 +22,7 @@
     <button
       :disabled="count >= max"
       :aria-label="'Add one ' + name"
-      :title="'Add one ' + name"
+      v-on="tips.label('Add one ' + name)"
       @click="emit('adjust', true)"
     >
       +

@@ -9,6 +9,7 @@
   import { useAway } from '../../ui/away';
   import { MAX_TABS } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     board: OpenBoard;
@@ -67,7 +68,7 @@
     <button
       role="menuitem"
       :disabled="board.empty || open >= MAX_TABS"
-      :title="open >= MAX_TABS ? 'Close a board to duplicate this one' : undefined"
+      v-on="tips.label(open >= MAX_TABS ? 'Close a board to duplicate this one' : undefined)"
       @click="edit({ kind: 'duplicate', plan_id: board.plan_id })"
     >
       <Glyph name="duplicate" />Duplicate
@@ -75,7 +76,7 @@
     <button
       role="menuitem"
       :class="{ off: board.code.kind !== 'ok' }"
-      title="Paste it in the game's planner"
+      v-on="tips.label('Paste it in the game\'s planner')"
       @click="copyCode(board.code)"
     >
       <Glyph name="copy" />Copy team code

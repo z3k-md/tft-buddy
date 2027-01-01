@@ -22,8 +22,12 @@ test('it stays inside the planner', () => {
 });
 
 test("a control's label is centred under it, inside the planner", () => {
-  const under = (left: number) => placeLabel({ left, right: left + 24, bottom: 40 }, 160, room);
+  const under = (left: number, top = 20) =>
+    placeLabel({ left, right: left + 24, top, bottom: top + 20 }, { w: 160, h: 30 }, room);
   expect(under(300)).toEqual({ left: 232, top: 40 });
   expect(under(10).left).toBe(8);
   expect(under(970).left).toBe(832);
+  // At the planner's foot it's over it.
+  expect(under(300, 650).top).toBe(670);
+  expect(under(300, 651).top).toBe(621);
 });

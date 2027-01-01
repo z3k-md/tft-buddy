@@ -9,6 +9,7 @@
   import Stepper from './Stepper.vue';
   import TraitHex from '../parts/TraitHex.vue';
   import type { RouteList } from './useRoutes';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -38,7 +39,11 @@
   <section class="routes" :aria-label="`Routes to ${TRAITS_NEEDED} traits`">
     <header>
       <b class="verdict" :class="{ good: list.length === 1 }" role="status">{{ verdict }}</b>
-      <span v-if="missing.length" class="group" title="On this board, but not yours yet">
+      <span
+        v-if="missing.length"
+        class="group"
+        v-on="tips.label('On this board, but not yours yet')"
+      >
         Not owned <Face v-for="id in missing" :id="id" :key="id" :index="index" />
       </span>
       <span v-if="pinned.size" class="group">
@@ -50,7 +55,7 @@
       <span v-if="bench.length" class="group">
         Bench <Face v-for="id in bench" :id="id" :key="id" :index="index" />
       </span>
-      <span class="group" title="Team size at level 9">
+      <span class="group" v-on="tips.label('Team size at level 9')">
         Team
         <Stepper
           name="team slot"

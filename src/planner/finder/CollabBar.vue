@@ -10,6 +10,7 @@
   import CollabPicker from './CollabPicker.vue';
   import type { CatalogIndex } from '../catalog';
   import type { CollabStatus } from '../../contract';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     status: CollabStatus;
@@ -64,7 +65,7 @@
         <button
           v-if="status.picked !== null"
           class="btn"
-          title="Go by what the game shows"
+          v-on="tips.label('Go by what the game shows')"
           @click="choose(null)"
         >
           Drop pick

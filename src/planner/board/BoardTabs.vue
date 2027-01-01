@@ -161,11 +161,10 @@
             class="name"
             role="tab"
             :aria-selected="b.active"
-            :title="b.name"
             @click="loadPlan(b.plan_id)"
             @dblclick="naming = b.plan_id"
           >
-            <span>{{ b.name }}</span>
+            <span v-on="tips.whole(b.name)">{{ b.name }}</span>
           </button>
           <button
             v-if="b.active && !b.blank && closing !== b.plan_id"
@@ -173,7 +172,7 @@
             :class="{ on: b === asked }"
             aria-haspopup="menu"
             :aria-expanded="b === asked"
-            title="Save, duplicate, copy team code"
+            v-on="tips.label('Save, duplicate, copy team code')"
             aria-label="Board menu"
             @click="toggleMenu(b, $event)"
           >
@@ -183,7 +182,7 @@
             v-if="closes(b)"
             class="close"
             :class="{ sure: closing === b.plan_id }"
-            :title="closing === b.plan_id ? sureTitle(b) : 'Close'"
+            v-on="tips.label(closing === b.plan_id ? sureTitle(b) : 'Close')"
             :aria-label="`Close ${b.name}`"
             @click="close(b)"
           >
@@ -197,7 +196,7 @@
       v-if="!blank"
       class="add"
       :disabled="full"
-      :title="full ? `${MAX_TABS} boards at most` : `New board (${CTRL}+T)`"
+      v-on="tips.label(full ? `${MAX_TABS} boards at most` : `New board (${CTRL}+T)`)"
       aria-label="New board"
       @click="newPlan"
     >

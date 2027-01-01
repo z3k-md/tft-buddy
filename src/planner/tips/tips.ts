@@ -1,8 +1,9 @@
 // The planner's hover tooltips, one at a time, as the game shows them: a trait's, a champion's, an
-// item's, or in a line what a small control does. Whatever has one calls `tips.enter` on hover and
-// `tips.leave` after; TipLayer.vue draws the open one.
+// item's, or in a line what a small control does. Whatever has one takes its listeners from
+// `tips.on` or `tips.label`; TipLayer.vue draws the open one.
 // A tooltip opens after a short rest, moves at once from one anchor to the next, and stays open
-// while the pointer crosses into it, so its champions can be clicked.
+// while the pointer crosses into it, so its champions can be clicked. Anchors nest: the innermost
+// under the pointer has its say.
 import { shallowRef } from 'vue';
 import { clientRect } from '../../ui/zoom';
 
@@ -36,52 +37,75 @@ const LABEL_MS = 80;
 /** The grace before one closes. */
 const HIDE_MS = 160;
 
-const open = shallowRef<OpenTip | null>(null);
-let showTimer: ReturnType<typeof setTimeout> | undefined;
-let hideTimer: ReturnType<typeof setTimeout> | undefined;
+interface Anchor {
+  el: Element;
+  target: TipTarget;
+  /** Its tooltip opens clear of this one's sides, level with the anchor. */
+  beside?: Element | null;
+}
 
-function clearTimers() {
-  clearTimeout(showTimer);
-  clearTimeout(hideTimer);
+const open = shallowRef<OpenTip | null>(null);
+/** The anchors the pointer is on, each in the one before. */
+let over: Anchor[] = [];
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Opens the innermost anchor's that's still on the page, or closes. */
+function show() {
+  clearTimeout(timer);
+  over = over.filter((a) => a.el.isConnected);
+  const on = over.at(-1);
+  open.value = on ? { target: on.target, rect: besideRect(on.el, on.beside) } : null;
+}
+function showIn(ms: number) {
+  clearTimeout(timer);
+  timer = setTimeout(show, ms);
+}
+function rest() {
+  const on = over.at(-1);
+  if (on) showIn(on.target.kind === 'label' ? LABEL_MS : SHOW_MS);
 }
 
 export const tips = {
   open,
-  /**
-   * The pointer came onto an anchor: open its tooltip (at once when one is already open). With
-   * `grace`, an open tooltip waits out the close grace first, so the pointer can still reach it
-   * across the new anchor (an item's tooltip, crossing its champion's portrait). With
-   * `beside`, it opens clear of that element's sides, level with the anchor.
-   */
-  enter(
-    target: TipTarget,
-    anchor: Element | null,
-    { grace = false, beside }: { grace?: boolean; beside?: Element | null } = {}
-  ) {
-    if (!anchor) return;
-    clearTimers();
-    const show = () => (open.value = { target, rect: besideRect(anchor, beside) });
-    if (open.value && grace) hideTimer = setTimeout(show, HIDE_MS);
-    else if (open.value) show();
-    else showTimer = setTimeout(show, target.kind === 'label' ? LABEL_MS : SHOW_MS);
-  },
-  /** The pointer left an anchor or the tooltip: close unless it comes back soon. */
-  leave() {
-    clearTimers();
-    if (open.value) hideTimer = setTimeout(() => (open.value = null), HIDE_MS);
-  },
-  /** For `v-on`: what a control does, in a line under it. */
-  label: (text: string) => ({
-    pointerenter: (e: PointerEvent) =>
-      tips.enter({ kind: 'label', text }, e.currentTarget as Element),
-    pointerleave: () => tips.leave(),
+  /** For `v-on`: what opens over an element, or null for nothing just now. */
+  on: (target: (el: Element) => TipTarget | null, beside?: () => Element | null) => ({
+    pointerenter(e: PointerEvent) {
+      const el = e.currentTarget as Element;
+      const opens = target(el);
+      if (!opens) return;
+      over = over.filter((a) => a.el !== el && a.el.contains(el));
+      over.push({ el, target: opens, beside: beside?.() });
+      if (open.value) show();
+      else rest();
+    },
+    pointerleave(e: PointerEvent) {
+      const el = e.currentTarget as Element;
+      over = over.filter((a) => !el.contains(a.el));
+      tips.leave();
+    },
   }),
+  /** For `v-on`: what a control does, in a line under it. */
+  label: (text: string | undefined) => tips.on(() => (text ? { kind: 'label', text } : null)),
+  /** For `v-on`: a name in full, where it's cut off. */
+  whole: (text: string) =>
+    tips.on((el) => (el.scrollWidth > el.clientWidth ? { kind: 'label', text } : null)),
+  /** The pointer left an anchor or the tooltip: an open one stays a little, as it may come back. */
+  leave() {
+    clearTimeout(timer);
+    if (open.value) showIn(HIDE_MS);
+    else rest();
+  },
   /** The pointer is over the tooltip itself. */
   hold() {
-    clearTimeout(hideTimer);
+    clearTimeout(timer);
+  },
+  /** The page changed: a tooltip whose anchor is gone goes too. */
+  look() {
+    if (over.some((a) => !a.el.isConnected)) show();
   },
   close() {
-    clearTimers();
+    clearTimeout(timer);
+    over = [];
     open.value = null;
   },
 };

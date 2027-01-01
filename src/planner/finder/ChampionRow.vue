@@ -9,6 +9,7 @@
   import ItemRow from '../parts/ItemRow.vue';
   import { fmtShare } from '../../ui/numbers';
   import TraitIcon from '../../ui/TraitIcon.vue';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -62,7 +63,7 @@
         :key="t.id"
         class="trait"
         :class="{ step: t.step }"
-        :title="t.step ? `Makes ${t.step} ${t.name}` : t.name"
+        v-on="tips.label(t.step ? `Makes ${t.step} ${t.name}` : t.name)"
         >{{ t.step }}<TraitIcon :id="t.id" :icon="t.icon"
       /></span>
     </span>

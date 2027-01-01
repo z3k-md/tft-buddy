@@ -5,6 +5,7 @@
   import { LEVELS } from '../levels';
   import { fmtCount, fmtGames } from '../../ui/numbers';
   import { THIN_COPIES, type LevelCell, type LevelGrid } from '../../contract';
+  import { tips } from '../tips/tips';
 
   /** A column's head. */
   export interface LevelHead {
@@ -39,7 +40,7 @@
       :class="{ thin: !grid.stars.length && thin(grid.all[at]) }"
       :aria-pressed="head.on"
       :aria-label="`Level ${LEVELS[at].label}`"
-      :title="fmtGames(grid.all[at].boards)"
+      v-on="tips.label(fmtGames(grid.all[at].boards))"
       :disabled="head.disabled"
       @click="emit('level', at)"
     >
@@ -56,7 +57,7 @@
         :key="at"
         class="cell"
         :class="{ thin: thin(cell), lit: lit?.(row.star, at) }"
-        :title="fmtGames(cell.boards)"
+        v-on="tips.label(fmtGames(cell.boards))"
         @click="emit('cell', row.star, at)"
       >
         <Average :of="cell.average" />

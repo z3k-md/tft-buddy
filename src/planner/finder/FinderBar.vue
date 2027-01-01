@@ -11,6 +11,7 @@
   import type { Term } from '../../contract';
   import TermIcon from '../parts/TermIcon.vue';
   import { termKey, termName, unitsOf } from '../terms';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -74,18 +75,23 @@
     @named="(name) => emit('named', name)"
   >
     <span v-if="chips.length" class="chips">
-      <span v-for="(c, i) in chips" :key="i" class="chip" :title="termName(index, c.term)">
+      <span v-for="(c, i) in chips" :key="i" class="chip">
         <TermIcon :index="index" :term="c.term" />
         <button
           v-if="c.term.kind === 'trait'"
           class="step"
-          title="Next breakpoint"
+          v-on="tips.label('Next breakpoint')"
           @click="turn(i)"
         >
           {{ c.term.count }}<span class="name">&nbsp;{{ c.name }}</span>
         </button>
-        <span v-else class="name">{{ c.name }}</span>
-        <button v-if="c.term.kind === 'unit'" class="stars" title="Next star" @click="turn(i)">
+        <span v-else class="name" v-on="tips.whole(termName(index, c.term))">{{ c.name }}</span>
+        <button
+          v-if="c.term.kind === 'unit'"
+          class="stars"
+          v-on="tips.label('Next star')"
+          @click="turn(i)"
+        >
           {{ '★'.repeat(c.term.star) }}<i>{{ '★'.repeat(3 - c.term.star) }}</i>
         </button>
         <button
@@ -93,7 +99,7 @@
           class="better"
           :aria-pressed="!c.term.exact"
           :aria-label="`${c.term.star} ${plural(c.term.star, 'star')} or better`"
-          :title="c.term.exact ? `Only ${c.term.star}★` : `${c.term.star}★ or better`"
+          v-on="tips.label(c.term.exact ? `Only ${c.term.star}★` : `${c.term.star}★ or better`)"
           @click="turnExact(i)"
         >
           +
@@ -101,7 +107,7 @@
         <button
           v-if="c.term.kind === 'item' && units.length"
           class="on"
-          :title="c.term.on ? `On ${index.nameOf(c.term.on)}` : 'On anyone'"
+          v-on="tips.label(c.term.on ? `On ${index.nameOf(c.term.on)}` : 'On anyone')"
           @click="turn(i)"
         >
           <Face v-if="c.term.on" :id="c.term.on" :index="index" />
@@ -109,13 +115,13 @@
         </button>
         <Delta
           v-if="chips.length > 1 && c.without !== undefined"
-          title="Against the games without it"
+          v-on="tips.label('Against the games without it')"
           :of="answer?.explored.average ?? null"
           :than="c.without"
         />
         <button
           class="dismiss"
-          title="Remove"
+          v-on="tips.label('Remove')"
           :aria-label="`Remove ${termName(index, c.term)}`"
           @click="drop(i)"
         >

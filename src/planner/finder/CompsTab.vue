@@ -16,6 +16,7 @@
   import type { CompSort } from '../comps';
   import { unitsOf } from '../terms';
   import type { StatsOverview, Term } from '../../contract';
+  import { tips } from '../tips/tips';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -111,7 +112,7 @@
           <button
             class="remove"
             :class="{ sure: deleting === p.id }"
-            :title="deleting === p.id ? 'Click again to delete' : 'Delete'"
+            v-on="tips.label(deleting === p.id ? 'Click again to delete' : 'Delete')"
             :aria-label="`Delete ${p.name}`"
             @click.stop="remove(p.id)"
           >
@@ -130,7 +131,7 @@
             v-if="emblems"
             class="emblems"
             :class="{ on: emblems !== 'any' }"
-            title="Which of a comp's games count"
+            v-on="tips.label('Which of a comp\'s games count')"
             @click="filterEmblems(FILTERS[emblems][1])"
           >
             {{ FILTERS[emblems][0] }}
@@ -139,7 +140,7 @@
             v-for="by in sorts"
             :key="by"
             :class="{ on: sort === by }"
-            :title="SORTS[by][1]"
+            v-on="tips.label(SORTS[by][1])"
             :aria-pressed="sort === by"
             @click="sortBy(by)"
           >

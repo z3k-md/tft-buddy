@@ -3,6 +3,7 @@
   // searched for are ringed, those on the player's board underlined.
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
+  import { tips } from '../tips/tips';
 
   defineProps<{
     index: CatalogIndex;
@@ -11,6 +12,8 @@
     searched: ReadonlySet<string>;
     inPlan: ReadonlyMap<string, number>;
     note: string;
+    /** The note in full. */
+    says?: string;
   }>();
   const emit = defineEmits<{ open: [] }>();
 </script>
@@ -20,7 +23,7 @@
     <span class="lead"><slot /></span>
     <span class="name">{{ name }}</span>
     <span class="end"
-      ><span class="note">{{ note }}</span
+      ><span class="note" v-on="tips.label(says)">{{ note }}</span
       ><slot name="end"
     /></span>
     <span class="faces">

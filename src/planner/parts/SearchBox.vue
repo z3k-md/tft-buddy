@@ -4,6 +4,7 @@
   import { ref } from 'vue';
   import NameField from './NameField.vue';
   import { looksLikeTeamCode } from './teamCode';
+  import { tips } from '../tips/tips';
 
   const text = defineModel<string>({ required: true });
   defineProps<{
@@ -66,7 +67,7 @@
       <button
         v-if="text"
         class="dismiss"
-        title="Clear the search (Esc)"
+        v-on="tips.label('Clear the search (Esc)')"
         aria-label="Clear the search"
         @click="text = ''"
       >
