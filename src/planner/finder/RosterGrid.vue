@@ -10,7 +10,7 @@
   import { nextSteps } from '../tally';
   import { unitTerm } from '../terms';
   import type { CatalogUnit } from '../../contract';
-  import UnitTile from '../parts/UnitTile.vue';
+  import UnitTile from './UnitTile.vue';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{
