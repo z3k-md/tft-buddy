@@ -4,7 +4,7 @@
 
 ## Frame to state
 
-The app has one capture. The shop service (`src-tauri/src/live/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 30 times a second, or 10 in a fight (`src-tauri/src/live/gamestate.rs`).
+The app has one capture. The shop service (`src-tauri/src/live/service.rs`) gets the shop's rows of each frame first, and then the reader looks at the whole frame where the capture has it, up to 30 times a second, or 10 in a fight (`src-tauri/src/live/screen_reader.rs`).
 
 With no match on and none loading for 10 seconds, and the last match over (its shop gone 75 seconds), the capture rests: no shop is copied or read, and one frame a second is looked at, only to see a match begin.
 

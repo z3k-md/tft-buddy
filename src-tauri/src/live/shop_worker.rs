@@ -12,8 +12,8 @@ use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::shop::{ShopRead, ShopReader};
 use crossbeam_channel::Receiver;
 
-use crate::live::gamestate::ScreenReader;
 use crate::live::handoff::{Handoff, Run, Tagged};
+use crate::live::screen_reader::ScreenReader;
 use crate::live::turnover::Turnover;
 use crate::status::Shared;
 

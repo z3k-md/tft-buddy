@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use tauri::AppHandle;
 
 use crate::events;
-use crate::live::gamestate;
+use crate::live::screen_reader;
 use crate::locks::lock;
 use crate::settings::Settings;
 use crate::status::Shared;
@@ -127,8 +127,8 @@ impl Log {
             "network": buddy_gamestate::sight::Sight::shipped(),
             "cores": std::thread::available_parallelism().map_or(1, usize::from),
             "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
-            "reader_fps": gamestate::FPS,
-            "reader_fight_fps": gamestate::FIGHT_FPS,
+            "reader_fps": screen_reader::FPS,
+            "reader_fight_fps": screen_reader::FIGHT_FPS,
         });
         if let (Some(about), Some(conditions)) = (about.as_object_mut(), conditions.as_object()) {
             about.extend(conditions.clone());

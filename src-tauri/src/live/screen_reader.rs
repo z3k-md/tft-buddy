@@ -250,10 +250,9 @@ mod tests {
 
     use super::*;
 
-    /// A window is read from scratch when it comes or comes back, and only then.
-    #[test]
-    fn a_window_starts_a_run_when_it_comes_into_sight() {
-        let dir = std::env::temp_dir().join("tft-buddy-reader-test");
+    /// A reader of its own files, and whether the planner has a match on for it.
+    fn reader(name: &str) -> (ScreenReader, Arc<AtomicBool>) {
+        let dir = std::env::temp_dir().join(format!("tft-buddy-reader-{name}"));
         let settings = crate::settings::SettingsStore::open(dir.join("settings.json"));
         let shared = Arc::new(Shared::new(settings));
         let pack = include_str!("../../../crates/planner/tests/fixtures/setpack.set19.json");
@@ -263,60 +262,82 @@ mod tests {
         let on: MatchOn = Box::new(move || planner.load(Ordering::Relaxed));
         let reader =
             ScreenReader::start(shared, Arc::new(catalog), dir.join("dataset"), on).expect("start");
-        let pixels = vec![0; 64 * 36 * 4];
-        let see = || {
-            reader.see(RawFrame {
-                pixels: &pixels,
-                pitch: 64 * 4,
-                width: 64,
-                height: 36,
-                captured_at: std::time::SystemTime::now(),
-            });
-            reader.watched().last_frame.is_some()
-        };
-        let window = |pid| {
-            Some(GameWindow {
-                hwnd: 5,
-                pid,
-                client: buddy_capture::ClientRect::default(),
-                scale: 1,
-                minimized: false,
-                foreground: true,
-            })
-        };
+        (reader, match_on)
+    }
+
+    fn window(pid: u32) -> Option<GameWindow> {
+        Some(GameWindow {
+            hwnd: 5,
+            pid,
+            client: buddy_capture::ClientRect::default(),
+            scale: 1,
+            minimized: false,
+            foreground: true,
+        })
+    }
+
+    /// Shows the reader a black frame.
+    fn see(reader: &ScreenReader) {
+        reader.see(RawFrame {
+            pixels: &[0; 64 * 36 * 4],
+            pitch: 64 * 4,
+            width: 64,
+            height: 36,
+            captured_at: std::time::SystemTime::now(),
+        });
+    }
+
+    /// A window is read from scratch when it comes or comes back, and only then.
+    #[test]
+    fn a_window_starts_a_run_when_it_comes_into_sight() {
+        let (reader, _) = reader("run");
         let run = || (reader.watched().run, reader.hub.epoch().generation);
-        assert!(!see(), "no window");
+        let seen = || reader.watched().last_frame.is_some();
+        see(&reader);
+        assert!(!seen(), "no window");
         reader.watch(window(1), false);
         assert_eq!(run(), (1, 1));
-        assert!(see());
+        see(&reader);
+        assert!(seen());
         reader.watch(window(1), false);
         assert_eq!(run(), (1, 1), "the same one");
         reader.watch(None, false);
         reader.watch(window(1), false);
         assert_eq!(run(), (2, 2), "minimized for a while");
-        assert!(reader.watched().last_frame.is_none());
+        assert!(!seen());
         reader.watch(window(2), false);
         assert_eq!(run(), (3, 3), "another game");
+    }
+
+    #[test]
+    fn a_fight_is_read_less_often() {
+        let (reader, _) = reader("fight");
         assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FPS));
         lock(&reader.watched).fight = true;
         assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FIGHT_FPS));
+    }
 
-        // Nothing on screen for a while, and then a window to read afresh.
-        lock(&reader.watched).quiet = Quiet(Instant::now().checked_sub(REST_AFTER));
-        assert_eq!((reader.resting(), reader.interval()), (true, GLANCE));
-        assert!(see());
+    #[test]
+    fn a_resting_capture_wakes_for_a_match_under_way_or_another_window() {
+        let (reader, match_on) = reader("rest");
+        reader.watch(window(1), false);
+        let long_quiet = || {
+            lock(&reader.watched).quiet = Quiet(Instant::now().checked_sub(REST_AFTER));
+            see(&reader);
+        };
+        long_quiet();
         assert!(reader.resting(), "an empty frame wakes nothing");
+        assert_eq!(reader.interval(), GLANCE);
         // The planner ends a match by the shop reads that a resting capture wouldn't make.
         match_on.store(true, Ordering::Relaxed);
-        assert!(see());
+        see(&reader);
         assert!(!reader.resting(), "the last match isn't over yet");
         match_on.store(false, Ordering::Relaxed);
-        assert!(see());
+        see(&reader);
         assert!(!reader.resting(), "it only just was");
-        lock(&reader.watched).quiet = Quiet(Instant::now().checked_sub(REST_AFTER));
-        assert!(see());
+        long_quiet();
         assert!(reader.resting());
-        reader.watch(window(3), false);
+        reader.watch(window(2), false);
         assert!(!reader.resting());
     }
 

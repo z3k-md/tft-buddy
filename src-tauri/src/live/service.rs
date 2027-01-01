@@ -20,8 +20,8 @@ use buddy_capture::{
 };
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TrySendError, never, select};
 
-use crate::live::gamestate::ScreenReader;
 use crate::live::handoff::{Handoff, Run, Tagged};
+use crate::live::screen_reader::ScreenReader;
 use crate::live::shop_worker::{self, ShopSink, WorkerMsg};
 use crate::settings::Settings;
 use crate::status::Shared;

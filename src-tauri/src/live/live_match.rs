@@ -20,7 +20,7 @@ use buddy_match::{MatchSource, Sight};
 use tauri::{AppHandle, Manager};
 
 use crate::DEV;
-use crate::live::gamestate::{ScreenReader, Watched};
+use crate::live::screen_reader::{ScreenReader, Watched};
 use crate::planner::Planner;
 use crate::status::Shared;
 use crate::threads;
