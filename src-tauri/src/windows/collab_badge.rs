@@ -17,9 +17,10 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use buddy_link::{Finish, Late, now_ms};
+use buddy_link::{Finish, Late};
 use buddy_planner::CollabStatus;
 use buddy_set::Catalog;
+use buddy_system::now_ms;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;

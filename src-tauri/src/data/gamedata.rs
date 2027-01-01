@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use buddy_link::Client;
 use buddy_link::client::Fetched;
 use buddy_link::gamedata::{GameData, METATFT, metatft_path};
-use buddy_link::{Client, now_ms, read_json, write_json};
+use buddy_system::{now_ms, read_json, write_json};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 

@@ -27,6 +27,7 @@ set: the champions, traits and items they all name
 | `crates/link` | Set data, ranked stats and boards: downloads, cache and ranking |
 | `crates/match` | What the app knows of the match, whatever found it out |
 | `crates/gamestate` | The [screen reader](reader.md), the only source of match state so far |
+| `crates/system` | Files written whole, and the time |
 | `crates/perf` | The performance log |
 | `crates/cases` | Finds the unpublished screenshots some tests need |
 | `crates/harness` | The planner and the stats as WebAssembly, for the UI in a plain browser and its tests. Never in the app |

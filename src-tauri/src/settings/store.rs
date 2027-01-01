@@ -85,7 +85,7 @@ impl SettingsStore {
             kept.push(".damaged");
             fs::copy(&self.path, kept)?;
         }
-        buddy_link::write_atomic(&self.path, &serde_json::to_vec_pretty(settings)?)?;
+        buddy_system::write_atomic(&self.path, &serde_json::to_vec_pretty(settings)?)?;
         *damaged = false;
         Ok(())
     }

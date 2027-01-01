@@ -167,7 +167,7 @@ impl ScreenReader {
         {
             self.hub.restart(Some(GameProcess {
                 pid: game.pid,
-                t_ms: buddy_link::now_ms(),
+                t_ms: buddy_system::now_ms(),
             }));
             self.shared.lost_sight_of_game();
             *watched = Watched {

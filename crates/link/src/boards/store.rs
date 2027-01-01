@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use buddy_set::Catalog;
+use buddy_system::write_atomic;
 
 use super::Boards;
 use super::file::Columns;
 use crate::client::{Client, Fetched, LinkError};
-use crate::files::write_atomic;
 use crate::sample::Sample;
 use crate::stats::ExplorerFiles;
 

@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use buddy_capture::{ClientRect, GameWindow};
-use buddy_link::now_ms;
+use buddy_system::now_ms;
 use serde::Serialize;
 use ts_rs::TS;
 

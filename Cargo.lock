@@ -380,6 +380,7 @@ version = "0.3.1"
 dependencies = [
  "buddy-perf",
  "buddy-set",
+ "buddy-system",
  "log",
  "serde",
  "serde_json",
@@ -423,6 +424,15 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "buddy-system"
+version = "0.3.1"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4159,6 +4169,7 @@ dependencies = [
  "buddy-perf",
  "buddy-planner",
  "buddy-set",
+ "buddy-system",
  "buddy-vision",
  "crossbeam-channel",
  "flexi_logger",

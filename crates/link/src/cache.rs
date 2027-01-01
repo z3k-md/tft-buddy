@@ -5,11 +5,11 @@ use std::io;
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 
+use buddy_system::{now_ms, read_json, write_json};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::client::{Client, Fetched, LinkError};
-use crate::files::{now_ms, read_json, write_json};
 
 pub trait Payload: Serialize + DeserializeOwned {
     const ROUTE: &str;

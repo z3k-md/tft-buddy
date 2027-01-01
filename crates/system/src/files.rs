@@ -34,14 +34,6 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
     write_atomic(path, &serde_json::to_vec(value)?)
 }
 
-/// Unix ms.
-pub fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
 /// `path` read as JSON; `None` when it's missing, or (logged, naming it `what`) when it can't be
 /// read or parsed.
 pub fn read_json<T: DeserializeOwned>(path: &Path, what: &str) -> Option<T> {

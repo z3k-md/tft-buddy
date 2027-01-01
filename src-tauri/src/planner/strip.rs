@@ -3,9 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use buddy_link::now_ms;
 use buddy_match::MatchState;
 use buddy_planner::{Holding, PlanStrip};
+use buddy_system::now_ms;
 
 use super::Planner;
 use super::news::News;

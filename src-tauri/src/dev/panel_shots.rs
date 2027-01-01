@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use buddy_link::now_ms;
+use buddy_system::now_ms;
 use tauri::AppHandle;
 
 #[cfg(target_os = "macos")]

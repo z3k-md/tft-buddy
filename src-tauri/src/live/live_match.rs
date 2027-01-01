@@ -15,8 +15,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use buddy_gamestate::GameState;
-use buddy_link::now_ms;
 use buddy_match::{MatchSource, Sight};
+use buddy_system::now_ms;
 use tauri::{AppHandle, Manager};
 
 use crate::DEV;

@@ -12,12 +12,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use buddy_link::now_ms;
 use buddy_match::Sight;
 use buddy_planner::{
     Change, CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
 };
 use buddy_set::Catalog;
+use buddy_system::now_ms;
 
 use super::Planner;
 use super::news::News;

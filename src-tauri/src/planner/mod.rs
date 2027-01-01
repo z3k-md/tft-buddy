@@ -14,12 +14,12 @@ mod this_match;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use buddy_link::now_ms;
 use buddy_planner::{
     Disk, EditError, EditOutcome, Hex, PLANS_FILE, PlanState, PlanStore, PlannerEditArgs,
     PlansFile, Team, Wanted,
 };
 use buddy_set::Catalog;
+use buddy_system::now_ms;
 use tauri::AppHandle;
 
 use crate::data::stats::Stats;

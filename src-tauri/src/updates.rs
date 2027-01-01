@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use buddy_link::{now_ms, write_json};
+use buddy_system::{now_ms, read_json, write_json};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Sender, block_on, channel};
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -212,7 +212,7 @@ impl Updater {
     }
 
     fn last_attempt(&self) -> Option<Attempt> {
-        buddy_link::read_json(&self.attempts, "the last update attempt")
+        read_json(&self.attempts, "the last update attempt")
     }
 }
 

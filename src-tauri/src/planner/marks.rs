@@ -4,9 +4,9 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use buddy_link::now_ms;
 use buddy_match::SHOP_SLOTS;
 use buddy_planner::{ShopFrame, ShopMarker, ShopMarks, Wanted};
+use buddy_system::now_ms;
 use serde::Serialize;
 use ts_rs::TS;
 

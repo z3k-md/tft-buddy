@@ -4,9 +4,9 @@
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use buddy_link::now_ms;
 use buddy_match::MatchState;
 use buddy_planner::{BoardSeen, EditError, EditErrorCode, LastBoard, SnapshotOutcome, ToCopy};
+use buddy_system::now_ms;
 
 use super::Planner;
 use super::news::News;

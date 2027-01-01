@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use buddy_capture::GameWindow;
 use buddy_gamestate::GameState;
-use buddy_link::now_ms;
+use buddy_system::now_ms;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
