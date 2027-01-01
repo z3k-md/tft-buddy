@@ -116,23 +116,25 @@ pub fn dragging() -> bool {
     POPUP.dragging()
 }
 
-/// The player drags the grip: `start` as it's pressed, then `by`, the size wanted against the size
-/// it had then. The top-left corner stays put unless the strip would leave the game. The size and
-/// the spot are remembered (and saved once the drag settles).
-#[tauri::command(rename_all = "snake_case")]
-pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool, by: f64) {
+/// The player presses the grip: [`strip_resize`] goes by the size it has now.
+#[tauri::command]
+pub fn strip_grip(shared: State<'_, Arc<Shared>>) {
     let Some(client) = game_rect(&shared) else {
         return;
     };
-    let shape = shape();
-    if start {
-        let scale = shown_scale(client, shape, &shared.settings.get());
-        *lock(&GRIPPED) = POPUP.shown().map(|rect| (rect, scale));
-        return;
-    }
-    let Some((from, scale)) = *lock(&GRIPPED) else {
+    let scale = shown_scale(client, shape(), &shared.settings.get());
+    *lock(&GRIPPED) = POPUP.shown().map(|rect| (rect, scale));
+}
+
+/// The player drags the grip: `by` is the size wanted against the size it had when that was
+/// pressed. The top-left corner stays put unless the strip would leave the game. The size and the
+/// spot are remembered (and saved once the drag settles).
+#[tauri::command(rename_all = "snake_case")]
+pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, by: f64) {
+    let (Some(client), Some((from, scale))) = (game_rect(&shared), *lock(&GRIPPED)) else {
         return;
     };
+    let shape = shape();
     if shape == Shape::NONE || !by.is_finite() {
         return;
     }

@@ -98,12 +98,14 @@ export interface Commands {
    * Explorer to list.
    */
   stats_table(args: { filters: Array<Filter>; levels: Levels | null }): Table;
+  /** The player presses the grip: [`strip_resize`] goes by the size it has now. */
+  strip_grip(): void;
   /**
-   * The player drags the grip: `start` as it's pressed, then `by`, the size wanted against the size
-   * it had then. The top-left corner stays put unless the strip would leave the game. The size and
-   * the spot are remembered (and saved once the drag settles).
+   * The player drags the grip: `by` is the size wanted against the size it had when that was
+   * pressed. The top-left corner stays put unless the strip would leave the game. The size and the
+   * spot are remembered (and saved once the drag settles).
    */
-  strip_resize(args: { start: boolean; by: number }): void;
+  strip_resize(args: { by: number }): void;
   /** Checks for an update now, and downloads it. Returns the version that is ready to install. */
   update_check(): string | null;
   /** Installs the downloaded update now, whether or not a game is on. */

@@ -3,5 +3,5 @@
   "identifier": "strip",
   "description": "The plan strip over the game: it shows the lit plans with the champions' art, and can be dragged and resized; a click on a champion ticks it off or takes its tick back.",
   "windows": ["strip"],
-  "permissions": ["core:event:default", "core:window:allow-start-dragging", "allow-perf-ui", "allow-art-manifest", "allow-strip-resize", "allow-planner-done"]
+  "permissions": ["core:event:default", "core:window:allow-start-dragging", "allow-perf-ui", "allow-art-manifest", "allow-strip-grip", "allow-strip-resize", "allow-planner-done"]
 }

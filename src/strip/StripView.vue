@@ -37,13 +37,13 @@
   function grip(e: PointerEvent) {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     held = { x: e.screenX, y: e.screenY, w: innerWidth, h: innerHeight };
-    void invoke('strip_resize', { start: true, by: 1 });
+    void invoke('strip_grip');
   }
 
   function resize(e: PointerEvent) {
     if (!held) return;
     const by = wanted(held.w, held.h, e.screenX - held.x, e.screenY - held.y);
-    void invoke('strip_resize', { start: false, by });
+    void invoke('strip_resize', { by });
   }
 </script>
 
