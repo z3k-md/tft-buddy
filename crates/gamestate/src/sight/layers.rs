@@ -172,7 +172,7 @@ pub(super) struct Depthwise {
 }
 
 impl Depthwise {
-    /// Over a picture `side` pixels wide and high, black beyond it; nothing comes out under 0.
+    /// Over a picture `side` pixels wide and high, 0 beyond it; nothing comes out under 0.
     #[inline(always)]
     pub fn run<const FUSED: bool>(&self, x: &[f32], side: usize) -> Vec<f32> {
         let n = self.bias.len();
@@ -218,7 +218,7 @@ impl Depthwise {
 }
 
 /// The colours under a 3×3 window at every other pixel of a picture, a row of 27 for each: what the
-/// first layer takes. Black beyond the picture.
+/// first layer takes. Beyond the picture they're 0, mid-grey, where a cut's end is black.
 #[inline(always)]
 pub(super) fn windows(picture: &[f32], side: usize) -> Vec<f32> {
     let out_side = side.div_ceil(2);
@@ -288,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_sees_black_beyond_the_picture() {
+    fn a_window_sees_zeros_beyond_the_picture() {
         let (side, n) = (7, 19);
         for stride in [1, 2] {
             let (w, bias, x) = (some(9 * n), some(n), some(side * side * n));
