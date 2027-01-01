@@ -17,7 +17,7 @@ use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, ffi, msg_
 use objc2_app_kit::{
     NSApplicationActivationOptions, NSEvent, NSEventMask, NSFloatingWindowLevel, NSPanel,
     NSResponder, NSRunningApplication, NSScreenSaverWindowLevel, NSWindow,
-    NSWindowCollectionBehavior, NSWindowLevel, NSWindowStyleMask,
+    NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowLevel, NSWindowStyleMask,
 };
 use objc2_core_graphics::{
     CGDisplayBounds, CGEventSource, CGEventSourceStateID, CGMainDisplayID, CGMouseButton,
@@ -126,8 +126,8 @@ pub fn handle(window: &WebviewWindow) -> Option<isize> {
     window.ns_window().ok().map(|w| w as isize)
 }
 
-/// Turns the window into a panel of `class` that floats over the game, fullscreen or not, on
-/// every Space, and never activates the app.
+/// Turns the window into a panel of `class` that floats over the game, fullscreen or not, and never
+/// activates the app.
 fn into_panel(raw: isize, class: &'static AnyClass, level: NSWindowLevel) {
     let Some(window) = window(raw) else { return };
     let object: &AnyObject = window.as_ref();
@@ -149,13 +149,26 @@ fn into_panel(raw: isize, class: &'static AnyClass, level: NSWindowLevel) {
         }
     }
     window.setHidesOnDeactivate(false);
+    // macOS fades a panel in and out otherwise, and a mark must go at once.
+    window.setAnimationBehavior(NSWindowAnimationBehavior::None);
+    live_on(window, Surface::Game);
+    window.setLevel(level);
+}
+
+/// Which Spaces the window is on. Over the game it's on the game's alone, the one it's shown on, and
+/// slides away with it. On the desk it's on every one, until the player closes it.
+fn live_on(window: &NSWindow, over: Surface) {
+    let spaces = match over {
+        Surface::Desk => {
+            NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::Stationary
+        }
+        Surface::Game => NSWindowCollectionBehavior::MoveToActiveSpace,
+    };
     window.setCollectionBehavior(
-        NSWindowCollectionBehavior::CanJoinAllSpaces
+        spaces
             | NSWindowCollectionBehavior::FullScreenAuxiliary
-            | NSWindowCollectionBehavior::Stationary
             | NSWindowCollectionBehavior::IgnoresCycle,
     );
-    window.setLevel(level);
 }
 
 /// Above a fullscreen game. What takes clicks goes one above what lets them through, and the
@@ -197,6 +210,7 @@ fn on_main(planner: &WebviewWindow, act: impl FnOnce(&NSWindow) + Send + 'static
 /// windows, where it mustn't cover what macOS itself asks.
 pub fn show_with_keyboard(planner: &WebviewWindow, over: Surface) {
     on_main(planner, move |window| {
+        live_on(window, over);
         window.setLevel(match over {
             Surface::Desk => NSFloatingWindowLevel,
             Surface::Game => over_the_game() + 2,
@@ -339,11 +353,22 @@ pub fn place(raw: isize, rect: Rect, above: Option<isize>) {
         window.setFrame_display(frame(rect), true);
     }
     raise(raw, above);
+    if let Some(window) = window(raw) {
+        buddy_capture::put_over_game(number(window), Some(window.frame().origin.x));
+    }
 }
 
-/// As [`place`], where the window is, in case another window came up.
+/// The window server's id for it.
+fn number(window: &NSWindow) -> u32 {
+    window.windowNumber() as u32
+}
+
+/// As [`place`], where the window is, in case another window came up. One whose Space the player has
+/// just left stays there: this would bring it along.
 pub fn raise(raw: isize, _: Option<isize>) {
-    if let Some(window) = window(raw) {
+    if let Some(window) = window(raw)
+        && (!window.isVisible() || window.isOnActiveSpace())
+    {
         window.orderFrontRegardless();
         follow_pointer();
     }
@@ -351,6 +376,7 @@ pub fn raise(raw: isize, _: Option<isize>) {
 
 pub fn hide(raw: isize) {
     if let Some(window) = window(raw) {
+        buddy_capture::put_over_game(number(window), None);
         window.orderOut(None);
     }
 }

@@ -22,7 +22,7 @@ Without TFT running, open the planner from the tray. The shop marks need the gam
 
 ## Mac
 
-The Mac build compiles, but nobody has run it on a Mac yet. It needs Apple silicon and macOS 14.
+The Mac build needs Apple silicon and macOS 14.
 
 1. Install Xcode's command line tools, rustup and Bun.
 2. Run `bun install`, then `bun run dev`.

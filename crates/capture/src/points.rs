@@ -62,16 +62,26 @@ pub(crate) fn on_display(window: &Points, display: &Display) -> bool {
     window.shared_with(&display.bounds) > 0.0
 }
 
-/// How much of the window's top is its title bar: none when it fills the display.
+/// How far right the game's window is, in points, once the Spaces are still. As one slides away for
+/// another, everything on it is said to move, the game and the app's windows over it alike: with
+/// any of `over` (how far right it was put, and how far it is now) gone as far from its place as the
+/// game from `known`, the game hasn't moved at all.
+pub(crate) fn x_at_rest(now: f64, known: f64, over: impl IntoIterator<Item = (f64, f64)>) -> f64 {
+    let gone = now - known;
+    let alike = |(put, is): (f64, f64)| (is - put - gone).abs() < 1.5;
+    let slides = gone.abs() >= 1.0 && over.into_iter().any(alike);
+    if slides { known } else { now }
+}
+
+/// How much of the window's top is its title bar: none when it fills the display. One as wide as
+/// that fills it wherever it is from left to right: its Space may be sliding.
 fn title_bar(window: &Points, display: &Display) -> f64 {
     let d = &display.bounds;
     let near = |a: f64, b: f64| (a - b).abs() < 1.0;
     let below_top = window.y - d.y;
     let top = below_top < 1.0 || (display.builtin && below_top <= NOTCH);
-    let fills = near(window.x, d.x)
-        && near(window.width, d.width)
-        && near(window.y + window.height, d.y + d.height)
-        && top;
+    let fills =
+        near(window.width, d.width) && near(window.y + window.height, d.y + d.height) && top;
     if fills {
         0.0
     } else {
@@ -163,9 +173,24 @@ mod tests {
         let beneath = at(0.0, 32.0, 1512.0, 950.0);
         assert_eq!(client(&beneath, &LAPTOP), rect(0, 64, 3024, 1900));
         assert_eq!(client(&DESK.bounds, &DESK), rect(1512, -100, 2560, 1440));
+        // Its Space sliding away.
+        let sliding = at(339.0, 32.0, 1512.0, 950.0);
+        assert_eq!(client(&sliding, &LAPTOP), rect(678, 64, 3024, 1900));
         // Zoomed under the menu bar of a display without a notch, it still has its title bar.
         let zoomed = at(1512.0, -76.0, 2560.0, 1416.0);
         assert_eq!(client(&zoomed, &DESK), rect(1512, -48, 2560, 1388));
+    }
+
+    #[test]
+    fn a_game_that_slides_with_its_space_stays_where_it_was() {
+        let x = |now, over: &[(f64, f64)]| x_at_rest(now, 100.0, over.iter().copied());
+        // Two windows over it, one put at its left edge and one the player dragged since.
+        assert_eq!(x(439.0, &[(700.0, 850.0), (100.0, 439.0)]), 100.0);
+        assert_eq!(x(-900.0, &[(100.0, -900.0)]), 100.0);
+        // The player moves it: the windows over it are where they were put.
+        assert_eq!(x(439.0, &[(100.0, 100.0)]), 439.0);
+        assert_eq!(x(439.0, &[]), 439.0);
+        assert_eq!(x(100.0, &[(100.0, 100.0)]), 100.0);
     }
 
     #[test]

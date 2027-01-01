@@ -3,6 +3,7 @@
 
 use std::ffi::c_void;
 use std::ptr;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::NSWorkspace;
@@ -19,7 +20,7 @@ use objc2_core_graphics::{
 use objc2_foundation::NSProcessInfo;
 
 use crate::GameWindow;
-use crate::points::{Display, Points, client, display_of, on_display, title_bar_height};
+use crate::points::{Display, Points, client, display_of, on_display, title_bar_height, x_at_rest};
 
 /// What the game's app may be called. `TFTClient-Mac-Shipping` is what it calls itself; the others
 /// are for a client that changes that. The `apps` example lists what's on screen.
@@ -100,13 +101,49 @@ fn all_windows() -> Vec<Listed> {
 }
 
 pub fn window(id: CGWindowID) -> Option<Listed> {
-    let mut ids = [id as usize as *const c_void];
+    windows_of(&[id]).into_iter().find(|w| w.id == id)
+}
+
+/// These windows, all as they were at one moment.
+fn windows_of(ids: &[CGWindowID]) -> Vec<Listed> {
+    let mut ids: Vec<_> = ids.iter().map(|&id| id as usize as *const c_void).collect();
     // SAFETY: the list is of the ids themselves, as the call below takes them, so nothing is
     // retained (no callbacks), and `ids` is copied.
-    let ids = unsafe { CFArray::new(None, ids.as_mut_ptr(), 1, ptr::null()) }?;
+    let ids = unsafe { CFArray::new(None, ids.as_mut_ptr(), ids.len() as isize, ptr::null()) };
+    let Some(ids) = ids else { return Vec::new() };
     // SAFETY: an array of window ids.
-    let list = unsafe { CGWindowListCreateDescriptionFromArray(Some(&ids)) };
-    read_list(list).into_iter().find(|w| w.id == id)
+    read_list(unsafe { CGWindowListCreateDescriptionFromArray(Some(&ids)) })
+}
+
+/// The app's windows over the game, and how far right each was put, in points.
+static OVER_GAME: Mutex<Vec<(CGWindowID, f64)>> = Mutex::new(Vec::new());
+
+fn over_game() -> MutexGuard<'static, Vec<(CGWindowID, f64)>> {
+    OVER_GAME.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// One of the app's windows was put over the game, `x` points from the left, or hidden (`None`).
+/// They tell a game that moves from one whose Space slides away ([`x_at_rest`]).
+pub fn put_over_game(id: CGWindowID, x: Option<f64>) {
+    let mut over = over_game();
+    over.retain(|(other, _)| *other != id);
+    over.extend(x.map(|x| (id, x)));
+}
+
+/// `game` as it will be once the Spaces are still, if it was at `known_x` before.
+fn at_rest(game: Listed, known_x: f64) -> Option<Listed> {
+    let over = over_game().clone();
+    if over.is_empty() || (game.bounds.x - known_x).abs() < 1.0 {
+        return Some(game);
+    }
+    // All at once: they slide on between two looks.
+    let ids: Vec<_> = over.iter().map(|(id, _)| *id).chain([game.id]).collect();
+    let now = windows_of(&ids);
+    let x_of = |id| now.iter().find(|w| w.id == id).map(|w| w.bounds.x);
+    let places = over.iter().filter_map(|&(id, put)| Some((put, x_of(id)?)));
+    let x = x_at_rest(x_of(game.id)?, known_x, places);
+    let bounds = Points { x, ..game.bounds };
+    Some(Listed { bounds, ..game })
 }
 
 /// Whether an app of this name is the game. Dev builds take another app for it when
@@ -189,7 +226,11 @@ pub fn refresh_game_window(known: &GameWindow) -> Option<GameWindow> {
     autoreleasepool(|_| {
         let window = window(known.id as CGWindowID)?;
         // An id used again could belong to another process by now.
-        (u32::try_from(window.pid) == Ok(known.pid)).then(|| describe(&window))?
+        if u32::try_from(window.pid) != Ok(known.pid) {
+            return None;
+        }
+        let known_x = f64::from(known.client.x) / f64::from(known.scale.max(1));
+        describe(&at_rest(window, known_x)?)
     })
 }
 

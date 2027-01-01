@@ -33,7 +33,7 @@ mod watch;
 
 pub use buffers::{FrameImage, Pixels};
 #[cfg(target_os = "macos")]
-pub use system::{apps_on_screen, front_pid};
+pub use system::{apps_on_screen, front_pid, put_over_game};
 pub use system::{find_game_window, find_game_window_again, refresh_game_window};
 
 /// The game window, identified without opening the game process.
