@@ -403,7 +403,7 @@ mod tests {
     use super::*;
     use crate::cut::Cut;
     use crate::dataset::{Burst, Why};
-    use crate::known::Sight;
+    use crate::known::Visibility;
     use crate::matches::{Cause, NewMatch};
     use crate::state::{BoardRead, Player, Spot};
     use crate::testing::{TempDir, unit, with_round};
@@ -913,11 +913,11 @@ mod tests {
         // Three levels up at once: doubted.
         submit_and_wait(&hub, 60, 2_000);
         assert_eq!(level(), (Some(4), 1_100, 2, 1));
-        assert_eq!(hub.state().level.sight, Sight::Doubted);
+        assert_eq!(hub.state().level.sight, Visibility::Doubted);
         // The next frame is too soon to say more of it.
         submit_and_wait(&hub, 60, 2_033);
         assert_eq!(level().2, 2);
-        assert_eq!(hub.state().level.sight, Sight::Doubted);
+        assert_eq!(hub.state().level.sight, Visibility::Doubted);
         // The same picture is read again soon after, not in REREAD_AFTER, and settles it.
         submit_and_wait(&hub, 60, 2_100);
         assert_eq!(level(), (Some(7), 2_100, 3, 2));
@@ -934,7 +934,7 @@ mod tests {
         submit_and_wait(&hub, 20, 1_013);
         let gold = || hub.state().lanes["gold"].clone();
         assert_eq!(gold().panics, 1);
-        assert_eq!(hub.state().gold.sight, Sight::Unreadable);
+        assert_eq!(hub.state().gold.sight, Visibility::Unreadable);
         assert_eq!(hub.state().gold.value, Some(7), "the last good read stands");
         assert!(
             gold()
@@ -977,7 +977,7 @@ mod tests {
         lock(&hub.shared.live).close(Region::Gold, 2_000);
         fail(0);
         assert_eq!(panics(), Some(1), "its region went out of sight meanwhile");
-        assert_eq!(hub.state().gold.sight, Sight::Hidden);
+        assert_eq!(hub.state().gold.sight, Visibility::Hidden);
         let m = NewMatch {
             since_ms: 0,
             at_ms: 3_000,

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{Field, GameState};
-use crate::known::Sight;
+use crate::known::Visibility;
 use crate::layout::Px;
 use crate::pipelines::board::Phase;
 use crate::pipelines::board::instruments::Instrument;
@@ -103,7 +103,7 @@ impl GameState {
             return self.board.read(unread, t_ms, &rules::BOARD);
         };
         if self.hides_units(&board, t_ms) {
-            self.board.lost(Sight::Unreadable);
+            self.board.lost(Visibility::Unreadable);
             return false;
         }
         let unnamed = self.units.board(&mut board);
@@ -138,6 +138,7 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::known::Visibility::{Hidden, Seen, Unreadable};
     use crate::pipelines::board::NotPlanning;
     use crate::testing::unit;
 
@@ -162,7 +163,7 @@ mod tests {
     }
 
     /// How many units are known, and how the board looks now.
-    fn known(s: &GameState) -> (usize, Sight) {
+    fn known(s: &GameState) -> (usize, Visibility) {
         let units = s.board.value.as_ref().map_or(0, |b| b.units.len());
         (units, s.board.sight)
     }
@@ -172,12 +173,12 @@ mod tests {
         let mut s = GameState::default();
         read(&mut s, board(&[1, 2]), 1);
         s.read_board(None, Phase::Unsure, 2);
-        assert_eq!(known(&s), (2, Sight::Unreadable));
+        assert_eq!(known(&s), (2, Unreadable));
         s.read_board(None, Phase::Not(NotPlanning::PvpFight), 3);
-        assert_eq!(known(&s), (2, Sight::Hidden));
+        assert_eq!(known(&s), (2, Hidden));
         assert_eq!(s.board.confirmed_ms, 1);
         read(&mut s, board(&[1, 2, 3]), 4);
-        assert_eq!(known(&s), (3, Sight::Seen));
+        assert_eq!(known(&s), (3, Seen));
         // The same units again, monsters in sight or not, are no change.
         let enemies = BoardRead {
             enemies: true,
@@ -192,19 +193,19 @@ mod tests {
         let mut s = GameState::default();
         // Better than nothing at first.
         read(&mut s, covered(&[1]), 1);
-        assert_eq!(known(&s), (1, Sight::Seen));
+        assert_eq!(known(&s), (1, Seen));
         read(&mut s, board(&[1, 1, 2]), 2);
         assert!(!read(&mut s, covered(&[1, 2]), 3));
-        assert_eq!(known(&s), (3, Sight::Unreadable));
+        assert_eq!(known(&s), (3, Unreadable));
         // As many or more are in sight: a star-up, a new unit.
         read(&mut s, covered(&[1, 2, 2, 1]), 4);
-        assert_eq!(known(&s), (4, Sight::Seen));
+        assert_eq!(known(&s), (4, Seen));
         // In the clear again, a unit missing is gone.
         read(&mut s, board(&[2, 2, 1]), 5);
-        assert_eq!(known(&s), (3, Sight::Seen));
+        assert_eq!(known(&s), (3, Seen));
         // And nothing stays covered for a minute.
         read(&mut s, covered(&[2]), 5 + OUT_OF_SIGHT_MS);
-        assert_eq!(known(&s), (1, Sight::Seen));
+        assert_eq!(known(&s), (1, Seen));
     }
 
     #[test]
@@ -219,13 +220,13 @@ mod tests {
         let mut s = GameState::default();
         read(&mut s, split(&[2, 2], &[1, 1]), 1);
         assert!(!read(&mut s, split(&[], &[1, 1]), 2));
-        assert_eq!(known(&s), (4, Sight::Unreadable));
+        assert_eq!(known(&s), (4, Unreadable));
         // Taken off the board, they are on the bench.
         read(&mut s, split(&[], &[2, 2, 1, 1]), 3);
-        assert_eq!(known(&s), (4, Sight::Seen));
+        assert_eq!(known(&s), (4, Seen));
         // Sold, all of them: believed once no fight's start can explain it.
         read(&mut s, split(&[2, 2], &[1]), 4);
         read(&mut s, split(&[], &[1]), 4 + OUT_OF_SIGHT_MS);
-        assert_eq!(known(&s), (1, Sight::Seen));
+        assert_eq!(known(&s), (1, Seen));
     }
 }

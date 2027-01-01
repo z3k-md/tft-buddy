@@ -954,7 +954,7 @@ export type Known<T> = {
    * As of the newest cut the field's lane took. A lane that stops taking cuts leaves it as it
    * was, so what must be current checks the time too ([`Known::fresh`]).
    */
-  sight: Sight;
+  sight: Visibility;
   /**
    * The text recognized in the newest read, for debugging; empty when there was none, and for
    * the regions that don't keep theirs (the shop, the player list, the board).
@@ -1404,9 +1404,6 @@ export type ShopMark = {
 /** One shop slot: the champion's name as read, or `None` for an empty (bought) slot. */
 export type ShopSlot = { name: string | null };
 
-/** How a field looked in the newest cut its lane took. */
-export type Sight = 'seen' | 'doubted' | 'unreadable' | 'hidden';
-
 /** An item, and who holds it most. */
 export type Slam = {
   item_id: string;
@@ -1774,6 +1771,9 @@ export type Usage = {
   /** Bytes. */
   memory: number;
 };
+
+/** How a field looked in the newest cut its lane took. */
+export type Visibility = 'seen' | 'doubted' | 'unreadable' | 'hidden';
 
 export type WithTrait = { trait_id: string; count: number; average: number | null; boards: number };
 

@@ -112,7 +112,7 @@ impl GameState {
 mod tests {
     use super::*;
     use crate::augments::Icon;
-    use crate::known::Sight;
+    use crate::known::Visibility;
     use crate::state::Reading;
 
     /// The pack's icon an augment has.
@@ -237,7 +237,10 @@ mod tests {
         let mut s = picked(&[((2, 1), Some(&[TREE])), ((3, 2), Some(both))]);
         let one = || Some(vec![Augment::of(icon("The Trait Tree"), None)]);
         assert!(s.read_augments(one(), 100));
-        assert_eq!((known(&s).len(), s.augments.sight), (2, Sight::Doubted));
+        assert_eq!(
+            (known(&s).len(), s.augments.sight),
+            (2, Visibility::Doubted)
+        );
         assert!(!s.read_augments(one(), 200));
         assert_eq!(known(&s).len(), 1);
     }

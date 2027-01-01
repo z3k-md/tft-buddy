@@ -3,7 +3,7 @@
 //! A pipeline's reading is what one cut showed, and a cut often shows nothing: a tooltip lies over
 //! the gold, or a fight hides the bench. So a good value stands until a new cut gives good reason
 //! to change it. [`Known`] keeps that value with when it was last confirmed and when it last
-//! changed, and says apart from it whether the field is in sight now ([`Sight`]). Take the value
+//! changed, and says apart from it whether the field is in sight now ([`Visibility`]). Take the value
 //! ([`Known::value`]) for "the last we know", and [`Known::now`] for "what the screen shows now".
 //!
 //! A change the game could have made is taken at once. One it couldn't ([`Rule::plausible`]) is
@@ -19,7 +19,7 @@ use crate::state::Field;
 /// How a field looked in the newest cut its lane took.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
-pub enum Sight {
+pub enum Visibility {
     /// On screen, showing the trusted value.
     Seen,
     /// On screen, reading as a value that doesn't follow from the trusted one: it waits for a
@@ -52,7 +52,7 @@ pub struct Known<T> {
     pub changed_ms: u64,
     /// As of the newest cut the field's lane took. A lane that stops taking cuts leaves it as it
     /// was, so what must be current checks the time too ([`Known::fresh`]).
-    pub sight: Sight,
+    pub sight: Visibility,
     /// The text recognized in the newest read, for debugging; empty when there was none, and for
     /// the regions that don't keep theirs (the shop, the player list, the board).
     pub raw: String,
@@ -66,7 +66,7 @@ impl<T> Default for Known<T> {
             value: None,
             confirmed_ms: 0,
             changed_ms: 0,
-            sight: Sight::default(),
+            sight: Visibility::default(),
             raw: String::new(),
             doubt: None,
         }
@@ -84,7 +84,9 @@ pub struct Rule<T> {
 impl<T> Known<T> {
     /// The value, if the newest cut showed it.
     pub fn now(&self) -> Option<&T> {
-        self.value.as_ref().filter(|_| self.sight == Sight::Seen)
+        self.value
+            .as_ref()
+            .filter(|_| self.sight == Visibility::Seen)
     }
 
     /// The value, if the newest cut showed it and was captured less than `within_ms` ago: a lane
@@ -98,9 +100,9 @@ impl<T> Known<T> {
     /// whether it left the field in doubt.
     pub(crate) fn read(&mut self, read: Option<Field<T>>, t_ms: u64, rule: &Rule<T>) -> bool {
         match read {
-            None => self.lost(Sight::Hidden),
+            None => self.lost(Visibility::Hidden),
             Some(Field { value: None, raw }) => {
-                self.lost(Sight::Unreadable);
+                self.lost(Visibility::Unreadable);
                 self.raw = raw;
             }
             Some(Field {
@@ -111,12 +113,12 @@ impl<T> Known<T> {
                 self.take(value, t_ms, rule);
             }
         }
-        self.sight == Sight::Doubted
+        self.sight == Visibility::Doubted
     }
 
     /// The newest cut gave no value. The trusted one stands, and so does a doubt: the next read
     /// that makes a value settles it.
-    pub(crate) fn lost(&mut self, sight: Sight) {
+    pub(crate) fn lost(&mut self, sight: Visibility) {
         self.sight = sight;
         self.raw = String::new();
     }
@@ -132,7 +134,7 @@ impl<T> Known<T> {
                 .as_ref()
                 .is_none_or(|v| (rule.plausible)(v, &value));
             if !follows && seconded.is_none() {
-                self.sight = Sight::Doubted;
+                self.sight = Visibility::Doubted;
                 self.doubt = Some(Doubt { value, t_ms });
                 return;
             }
@@ -141,12 +143,12 @@ impl<T> Known<T> {
         // Taken even when it's the same: a board's units keep the pixels they were last seen at.
         self.value = Some(value);
         self.confirmed_ms = t_ms;
-        self.sight = Sight::Seen;
+        self.sight = Visibility::Seen;
     }
 
     /// A cut captured at `t_ms` looks the same as the last one read: it shows what that one did.
     pub(crate) fn still(&mut self, t_ms: u64) {
-        if self.sight == Sight::Seen {
+        if self.sight == Visibility::Seen {
             self.confirmed_ms = t_ms;
         }
     }
@@ -154,7 +156,7 @@ impl<T> Known<T> {
     /// Forgets the value unless it's in sight, for one that moves on by itself: held, it would
     /// be wrong within a second.
     pub(crate) fn drop_unseen(&mut self) {
-        if self.sight != Sight::Seen {
+        if self.sight != Visibility::Seen {
             self.value = None;
             self.confirmed_ms = 0;
             self.changed_ms = 0;
@@ -208,6 +210,7 @@ impl<T> From<&Known<T>> for Since {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::known::Visibility::{Doubted, Hidden, Seen, Unreadable};
 
     /// Values only go up, by one at a time.
     const UP: Rule<u32> = Rule {
@@ -219,28 +222,28 @@ mod tests {
         k.read(Some(Field::new(value.to_string(), Some(value))), t_ms, &UP)
     }
 
-    fn at(k: &Known<u32>) -> (Option<u32>, u64, u64, Sight) {
+    fn at(k: &Known<u32>) -> (Option<u32>, u64, u64, Visibility) {
         (k.value, k.confirmed_ms, k.changed_ms, k.sight)
     }
 
     #[test]
     fn a_value_is_held_while_the_field_is_covered_or_unreadable() {
         let mut k = Known::default();
-        assert_eq!(at(&k), (None, 0, 0, Sight::Hidden));
+        assert_eq!(at(&k), (None, 0, 0, Hidden));
         read(&mut k, 4, 10);
-        assert_eq!(at(&k), (Some(4), 10, 10, Sight::Seen));
+        assert_eq!(at(&k), (Some(4), 10, 10, Seen));
         assert_eq!(k.now(), Some(&4));
 
         k.read(None, 20, &UP);
-        assert_eq!(at(&k), (Some(4), 10, 10, Sight::Hidden));
+        assert_eq!(at(&k), (Some(4), 10, 10, Hidden));
         assert_eq!((k.now(), k.raw.as_str()), (None, ""));
         k.read(Some(Field::new("?!", None)), 30, &UP);
-        assert_eq!(at(&k), (Some(4), 10, 10, Sight::Unreadable));
+        assert_eq!(at(&k), (Some(4), 10, 10, Unreadable));
         assert_eq!((k.now(), k.raw.as_str()), (None, "?!"));
 
         // Back in sight: confirmed again, and unchanged all along.
         read(&mut k, 4, 40);
-        assert_eq!(at(&k), (Some(4), 40, 10, Sight::Seen));
+        assert_eq!(at(&k), (Some(4), 40, 10, Seen));
     }
 
     #[test]
@@ -248,7 +251,7 @@ mod tests {
         let mut k = Known::default();
         read(&mut k, 4, 10);
         assert!(!read(&mut k, 5, 20));
-        assert_eq!(at(&k), (Some(5), 20, 20, Sight::Seen));
+        assert_eq!(at(&k), (Some(5), 20, 20, Seen));
     }
 
     #[test]
@@ -256,7 +259,7 @@ mod tests {
         let mut k = Known::default();
         read(&mut k, 4, 10);
         assert!(read(&mut k, 7, 20));
-        assert_eq!(at(&k), (Some(4), 10, 10, Sight::Doubted));
+        assert_eq!(at(&k), (Some(4), 10, 10, Doubted));
         assert_eq!(k.doubt, Some(Doubt { value: 7, t_ms: 20 }));
         assert_eq!(k.now(), None, "the screen doesn't show the trusted value");
         // The same frame again is no second look.
@@ -265,7 +268,7 @@ mod tests {
         assert!(read(&mut k, 9, 30));
         assert!(!read(&mut k, 9, 40));
         // Changed when it was first read.
-        assert_eq!(at(&k), (Some(9), 40, 30, Sight::Seen));
+        assert_eq!(at(&k), (Some(9), 40, 30, Seen));
         assert_eq!(k.doubt, None);
     }
 
@@ -275,7 +278,7 @@ mod tests {
         read(&mut k, 4, 10);
         read(&mut k, 7, 20);
         assert!(!read(&mut k, 4, 30));
-        assert_eq!((at(&k), &k.doubt), ((Some(4), 30, 10, Sight::Seen), &None));
+        assert_eq!((at(&k), &k.doubt), ((Some(4), 30, 10, Seen), &None));
         // The misread again, much later, starts from nothing.
         assert!(read(&mut k, 7, 40));
         assert_eq!(k.value, Some(4));
@@ -290,7 +293,7 @@ mod tests {
         k.read(Some(Field::new("?", None)), 40, &UP);
         assert_eq!(k.value, Some(4));
         assert!(!read(&mut k, 2, 50));
-        assert_eq!(at(&k), (Some(2), 50, 20, Sight::Seen));
+        assert_eq!(at(&k), (Some(2), 50, 20, Seen));
     }
 
     #[test]
@@ -315,10 +318,10 @@ mod tests {
         let mut k = Known::default();
         read(&mut k, 4, 10);
         k.still(20);
-        assert_eq!(at(&k), (Some(4), 20, 10, Sight::Seen));
+        assert_eq!(at(&k), (Some(4), 20, 10, Seen));
         k.read(None, 30, &UP);
         k.still(40);
-        assert_eq!(at(&k), (Some(4), 20, 10, Sight::Hidden));
+        assert_eq!(at(&k), (Some(4), 20, 10, Hidden));
     }
 
     #[test]

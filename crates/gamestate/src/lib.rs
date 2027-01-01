@@ -50,7 +50,7 @@ pub use cut::{Cut, CutFile, CutMeta, CutNotes, Region};
 pub use engine::Engine;
 pub use hub::{GameProcess, Hub, Lanes};
 pub use ingress::Ingress;
-pub use known::{Known, Sight};
+pub use known::{Known, Visibility};
 pub use matches::{Epoch, Generation, MatchWatch};
 pub use pipeline::Pipeline;
 pub use state::{GameState, Reading};

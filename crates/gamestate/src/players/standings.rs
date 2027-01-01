@@ -6,7 +6,7 @@
 //! place. A row whose name is covered has no `id`, and says who it is only as far as its HP does:
 //! a held player never goes beside an HP they weren't read with.
 
-use crate::known::{Known, Sight};
+use crate::known::{Known, Visibility};
 use crate::layout::PLAYER_SLOTS;
 use crate::rules;
 use crate::state::Player;
@@ -26,7 +26,7 @@ pub(crate) fn read(rows: &mut Standings, read: Option<Vec<Player>>, t_ms: u64) -
             (None, _) => row.read(None, t_ms, &rules::PLAYER),
             // A place's HP without its number is the last one read.
             (Some(Player { hp: None, .. }), Some(_)) => {
-                row.lost(Sight::Unreadable);
+                row.lost(Visibility::Unreadable);
                 false
             }
             (Some(new), held) => {
@@ -67,6 +67,7 @@ fn with_player<'a>(new: &'a Player, held: Option<&'a Player>) -> &'a Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::known::Visibility::{Doubted, Hidden, Seen, Unreadable};
 
     fn row(slot: usize, name: Option<&str>, hp: Option<u32>) -> Player {
         Player {
@@ -94,10 +95,10 @@ mod tests {
         read(&mut rows, Some(list), 10);
         // The first falls to second, and a panel covers the row they left.
         read(&mut rows, Some(vec![known(1, 0, 75), known(2, 2, 70)]), 20);
-        assert_eq!(shown(&rows, 0), (None, Some(90), Sight::Hidden));
-        assert_eq!(shown(&rows, 1), (Some("Moonpie"), Some(75), Sight::Seen));
+        assert_eq!(shown(&rows, 0), (None, Some(90), Hidden));
+        assert_eq!(shown(&rows, 1), (Some("Moonpie"), Some(75), Seen));
         // Their own place is still theirs.
-        assert_eq!(shown(&rows, 2), (Some("Tidepool"), Some(70), Sight::Seen));
+        assert_eq!(shown(&rows, 2), (Some("Tidepool"), Some(70), Seen));
     }
 
     #[test]
@@ -115,7 +116,7 @@ mod tests {
         assert_eq!(rows[0].value, Some(stranger));
     }
 
-    fn shown(rows: &Standings, slot: usize) -> (Option<&str>, Option<u32>, Sight) {
+    fn shown(rows: &Standings, slot: usize) -> (Option<&str>, Option<u32>, Visibility) {
         let v = rows[slot].value.as_ref();
         (
             v.and_then(|p| p.name.as_deref()),
@@ -130,13 +131,13 @@ mod tests {
         let list = vec![row(0, Some("a"), Some(90)), row(1, Some("b"), Some(80))];
         read(&mut rows, Some(list), 10);
         read(&mut rows, Some(vec![row(0, Some("a"), Some(85))]), 20);
-        assert_eq!(shown(&rows, 0), (Some("a"), Some(85), Sight::Seen));
-        assert_eq!(shown(&rows, 1), (Some("b"), Some(80), Sight::Hidden));
+        assert_eq!(shown(&rows, 0), (Some("a"), Some(85), Seen));
+        assert_eq!(shown(&rows, 1), (Some("b"), Some(80), Hidden));
         assert_eq!(rows[1].confirmed_ms, 10);
         // The whole list off screen holds every row.
         read(&mut rows, None, 30);
-        assert_eq!(shown(&rows, 0), (Some("a"), Some(85), Sight::Hidden));
-        assert_eq!(shown(&rows, 2), (None, None, Sight::Hidden));
+        assert_eq!(shown(&rows, 0), (Some("a"), Some(85), Hidden));
+        assert_eq!(shown(&rows, 2), (None, None, Hidden));
     }
 
     #[test]
@@ -144,11 +145,11 @@ mod tests {
         let mut rows = Standings::default();
         read(&mut rows, Some(vec![row(0, Some("a"), Some(90))]), 10);
         read(&mut rows, Some(vec![row(0, None, Some(90))]), 20);
-        assert_eq!(shown(&rows, 0), (Some("a"), Some(90), Sight::Seen));
+        assert_eq!(shown(&rows, 0), (Some("a"), Some(90), Seen));
         assert_eq!(rows[0].changed_ms, 10);
         // Another HP may be another player's.
         read(&mut rows, Some(vec![row(0, None, Some(84))]), 30);
-        assert_eq!(shown(&rows, 0), (None, Some(84), Sight::Seen));
+        assert_eq!(shown(&rows, 0), (None, Some(84), Seen));
     }
 
     #[test]
@@ -156,10 +157,10 @@ mod tests {
         let mut rows = Standings::default();
         // Better than nothing at first.
         read(&mut rows, Some(vec![row(0, Some("a"), None)]), 10);
-        assert_eq!(shown(&rows, 0), (Some("a"), None, Sight::Seen));
+        assert_eq!(shown(&rows, 0), (Some("a"), None, Seen));
         read(&mut rows, Some(vec![row(0, Some("a"), Some(90))]), 20);
         read(&mut rows, Some(vec![row(0, Some("b"), None)]), 30);
-        assert_eq!(shown(&rows, 0), (Some("a"), Some(90), Sight::Unreadable));
+        assert_eq!(shown(&rows, 0), (Some("a"), Some(90), Unreadable));
     }
 
     #[test]
@@ -172,12 +173,12 @@ mod tests {
             Some(vec![row(0, Some("a"), Some(100))]),
             20
         ));
-        assert_eq!(shown(&rows, 0), (Some("a"), Some(10), Sight::Doubted));
+        assert_eq!(shown(&rows, 0), (Some("a"), Some(10), Doubted));
         assert!(!read(
             &mut rows,
             Some(vec![row(0, Some("a"), Some(100))]),
             30
         ));
-        assert_eq!(shown(&rows, 0), (Some("a"), Some(100), Sight::Seen));
+        assert_eq!(shown(&rows, 0), (Some("a"), Some(100), Seen));
     }
 }

@@ -23,7 +23,7 @@ pub use reading::{
 
 use crate::cut::Region;
 use crate::gate::Scene;
-use crate::known::{Known, Sight, Since};
+use crate::known::{Known, Since, Visibility};
 use crate::matches::{Cause, Epoch, NewMatch};
 use crate::odds::{self, Odds};
 use crate::players::standings::{self, Standings};
@@ -148,7 +148,7 @@ impl GameState {
     /// the round is in doubt.
     pub fn round_seen(&self) -> Option<RoundSeen> {
         let lane = self.lanes.get(Region::Stage.name())?;
-        (self.stage.sight != Sight::Doubted).then(|| RoundSeen {
+        (self.stage.sight != Visibility::Doubted).then(|| RoundSeen {
             stage: self.stage.now().copied(),
             t_ms: lane.seen_ms,
         })
@@ -250,15 +250,15 @@ impl GameState {
 
     /// Notes that `region` wasn't worth reading in the newest frame: covered, or not on screen.
     pub fn out_of_sight(&mut self, region: Region) {
-        self.lose(region, Sight::Hidden);
+        self.lose(region, Visibility::Hidden);
     }
 
     /// Notes a cut of `region` whose read failed: it showed something, and nothing came of it.
     pub(crate) fn failed(&mut self, region: Region) {
-        self.lose(region, Sight::Unreadable);
+        self.lose(region, Visibility::Unreadable);
     }
 
-    fn lose(&mut self, region: Region, sight: Sight) {
+    fn lose(&mut self, region: Region, sight: Visibility) {
         match region {
             Region::Stage => self.stage.lost(sight),
             Region::Timer => {
@@ -464,7 +464,7 @@ mod tests {
         for t in [2, 3] {
             assert!(!s.apply(xp(18, 18), t));
         }
-        assert_eq!(s.xp.sight, Sight::Unreadable);
+        assert_eq!(s.xp.sight, Visibility::Unreadable);
         assert_eq!(s.xp.value.map(|x| x.current), Some(2));
     }
 
@@ -484,7 +484,10 @@ mod tests {
         assert_eq!(s.timer, Known::default());
         s.apply(timer(Some(28)), 2_700);
         s.apply(timer(None), 2_800);
-        assert_eq!((s.timer.value, s.timer.sight), (None, Sight::Unreadable));
+        assert_eq!(
+            (s.timer.value, s.timer.sight),
+            (None, Visibility::Unreadable)
+        );
     }
 
     #[test]
@@ -507,7 +510,7 @@ mod tests {
         s.failed(Region::Level);
         s.still(Region::Level, 9);
         assert_eq!((s.level.value, s.level.confirmed_ms), (Some(5), 1));
-        assert_eq!(s.level.sight, Sight::Unreadable);
+        assert_eq!(s.level.sight, Visibility::Unreadable);
     }
 
     #[test]
