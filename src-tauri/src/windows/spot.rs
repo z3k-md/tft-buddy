@@ -49,8 +49,8 @@ pub fn centre_of(client: Rect, at: Rect) -> Spot {
     }
 }
 
-/// The window last put at `at` has moved to `to`: anywhere else is the player's drag, and its spot is
-/// kept. Called under the lock `at` is behind. Whoever places the window reads its spot under that
+/// The window last put at `at` has moved to `to`: if the player dragged it there, its spot is kept.
+/// Called under the lock `at` is behind. Whoever places the window reads its spot under that
 /// lock too, so an old one never pulls it back.
 pub fn dragged(shared: &Shared, raw: isize, at: &mut Rect, to: (i32, i32), keep: Keep) {
     let Some(client) = game_rect(shared) else {

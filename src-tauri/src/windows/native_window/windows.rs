@@ -106,7 +106,7 @@ pub fn set_drag_area(area: Option<Rect>) {
     *lock(&DRAG_AREA) = area;
 }
 
-/// The player is dragging this window, one of those that [`keep_drags_inside`]. Nothing may place it
+/// The player is dragging this window, one of those that [`watch_drags`]. Nothing may place it
 /// meanwhile: it would jump between there and the pointer.
 pub fn dragging(raw: isize) -> bool {
     held(raw).is_some()
@@ -123,10 +123,16 @@ fn held(raw: isize) -> Option<(i32, i32)> {
 /// Has the window stop at the edges of the game ([`set_drag_area`]) as the player drags it. Called on
 /// the window's own thread.
 pub fn keep_drags_inside(raw: isize) {
+    watch_drags(raw, true);
+}
+
+/// Notes the player's drags of the window, which stop at the edges of the game if they're to stay
+/// `inside`. Called on the window's own thread.
+fn watch_drags(raw: isize, inside: bool) {
     // SAFETY: our own window's handle, and a procedure that lives as long as the app.
-    let ok = unsafe { SetWindowSubclass(hwnd(raw), Some(drag_proc), 1, 0) };
+    let ok = unsafe { SetWindowSubclass(hwnd(raw), Some(drag_proc), 1, usize::from(inside)) };
     if !ok.as_bool() {
-        log::warn!("couldn't keep a window's drags inside the game");
+        log::warn!("couldn't watch a window's drags: where it's left isn't kept");
     }
 }
 
@@ -150,7 +156,7 @@ unsafe extern "system" fn drag_proc(
     wparam: WPARAM,
     lparam: LPARAM,
     id: usize,
-    _: usize,
+    inside_game: usize,
 ) -> LRESULT {
     let raw = window.0 as isize;
     // SAFETY: Windows calls this with our own window and the message's own parameters;
@@ -165,7 +171,7 @@ unsafe extern "system" fn drag_proc(
                 }
             }
             WM_EXITSIZEMOVE => *lock(&DRAG) = None,
-            WM_MOVING => {
+            WM_MOVING if inside_game != 0 => {
                 let area = *lock(&DRAG_AREA);
                 if let (Some(held), Some(area), Some((x, y))) = (held(raw), area, pointer()) {
                     let rect = &mut *(lparam.0 as *mut RECT);
@@ -284,8 +290,13 @@ pub fn hand_over_keyboard() {
     }
 }
 
-/// The planner is an ordinary window here.
-pub fn keyboard_panel(_: &WebviewWindow) {}
+/// The planner is an ordinary window here, free to leave the game as it's dragged. Called on its own
+/// thread.
+pub fn keyboard_panel(planner: &WebviewWindow) {
+    if let Some(raw) = handle(planner) {
+        watch_drags(raw, false);
+    }
+}
 
 /// Shows the planner with the keyboard, unless Windows leaves that where it is. Never by Tauri's
 /// `set_focus`, which then presses Alt in whatever is in front (clippy.toml).
@@ -314,9 +325,10 @@ pub fn moved_to(_: &WebviewWindow, at: PhysicalPosition<i32>) -> (i32, i32) {
     (at.x, at.y)
 }
 
-/// Whether a move is the player's: any to somewhere else than where the window was put.
-pub fn dragged(_: isize, from: (i32, i32), to: (i32, i32)) -> bool {
-    from != to
+/// Whether the window went from where it was put to `to` because the player dragged it. Windows tells
+/// of the app's own moves too, maybe once the window is wanted somewhere else.
+pub fn dragged(raw: isize, from: (i32, i32), to: (i32, i32)) -> bool {
+    from != to && dragging(raw)
 }
 
 /// A hidden window of our own, and a drag of it.

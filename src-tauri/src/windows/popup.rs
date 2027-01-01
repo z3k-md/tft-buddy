@@ -244,21 +244,26 @@ mod tests {
         assert_eq!(at(2150, Some(B)), Some(Change::Move));
     }
 
-    /// A Mac asks the mouse whether a move is a drag.
-    #[cfg(not(target_os = "macos"))]
+    /// Windows tells of a popup's own move too, maybe once it's wanted elsewhere.
+    #[cfg(windows)]
     #[test]
-    fn a_move_to_anywhere_but_where_it_was_put_is_kept_as_the_players() {
+    fn a_move_is_kept_as_the_players_only_while_they_drag() {
         use crate::settings::SettingsStore;
+        use crate::windows::native_window::testing::Hidden;
         use crate::windows::spot::centre_of;
 
         let shared = Shared::new(SettingsStore::open("unsaved.json".into()));
         let popup = Popup::control("test", "").dragged(|settings, client, at| {
             settings.windows.button_pos = Some(centre_of(client, at));
         });
+        let window = Hidden::new();
+        native_window::keep_drags_inside(window.0);
+        popup.raw.store(window.0, Ordering::SeqCst);
         let put = |target| lock(&popup.placed).follow(target, Instant::now());
         let kept = || shared.settings.get().windows.button_pos;
 
         put(Some(A));
+        let drag = window.drag();
         popup.moved(&shared, (30, 20));
         assert_eq!(kept(), None, "no game to keep it over");
 
@@ -272,10 +277,16 @@ mod tests {
             foreground: true,
         }));
         popup.moved(&shared, (10, 20));
-        assert_eq!(kept(), None, "its own move");
+        assert_eq!(kept(), None, "where it was");
         popup.moved(&shared, (30, 20));
         assert_eq!(kept(), Some(centre_of(client, B)));
         // It's there already, so wanting it there takes no move.
         assert_eq!(put(Some(B)), None);
+
+        drop(drag);
+        put(Some(A));
+        popup.moved(&shared, (30, 20));
+        popup.moved(&shared, (500, 300));
+        assert_eq!(kept(), Some(centre_of(client, B)), "its own moves");
     }
 }
