@@ -178,32 +178,10 @@ impl Planner {
 
 #[cfg(test)]
 mod tests {
-    use buddy_planner::{Lit, NormRect, ShopSlot, SlotKind};
+    use buddy_planner::Lit;
 
     use super::*;
-
-    /// A shop of five Jinx cards.
-    fn jinx_shop((epoch, seq): (u64, u64), t_ms: u64) -> ShopFrame {
-        ShopFrame {
-            epoch,
-            seq,
-            t_ms,
-            visible: true,
-            slots: std::array::from_fn(|i| ShopSlot {
-                kind: SlotKind::Resolved,
-                candidate_ids: vec!["DA_Jinx19".into()],
-                changed: false,
-                rect: NormRect {
-                    x: 0.25 + i as f32 * 0.1,
-                    y: 0.86,
-                    w: 0.09,
-                    h: 0.12,
-                },
-                traits: None,
-                confirmed: false,
-            }),
-        }
-    }
+    use crate::planner::tests::jinx_shop;
 
     fn wants_jinx() -> Wanted {
         let plan = Lit {
@@ -216,7 +194,7 @@ mod tests {
     /// The newer frame waiting verifies the names first.
     #[test]
     fn an_overtaken_read_makes_no_marks() {
-        let (wanted, shop) = (wants_jinx(), jinx_shop((1, 0), 1000));
+        let (wanted, shop) = (wants_jinx(), jinx_shop(1000, true));
         let mut marks = Marks::default();
         let mut read = |overtaken| marks.for_frame(&shop, &wanted, true, overtaken, 1020);
         assert!(read(true).is_none());
@@ -225,7 +203,7 @@ mod tests {
 
     #[test]
     fn only_a_refresh_of_unchanged_marks_waits() {
-        let shop = jinx_shop((1, 0), 1000);
+        let shop = jinx_shop(1000, true);
         let mut marks = Marks::default();
         let sent = marks.for_frame(&shop, &wants_jinx(), true, false, 1020);
         let sent = sent.unwrap();

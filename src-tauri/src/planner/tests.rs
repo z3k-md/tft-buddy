@@ -13,6 +13,34 @@ use crate::settings::ServerSettings;
 
 const JINX: &str = "DA_Jinx19";
 
+/// A read of a shop of five Jinxes, or of a screen without one.
+pub(super) fn jinx_shop(t_ms: u64, visible: bool) -> ShopFrame {
+    let slot = |i| ShopSlot {
+        kind: if visible {
+            SlotKind::Resolved
+        } else {
+            SlotKind::Unknown
+        },
+        candidate_ids: visible.then(|| JINX.into()).into_iter().collect(),
+        changed: false,
+        rect: NormRect {
+            x: 0.25 + i as f32 * 0.1,
+            y: 0.86,
+            w: 0.09,
+            h: 0.12,
+        },
+        traits: None,
+        confirmed: false,
+    };
+    ShopFrame {
+        epoch: 1,
+        seq: t_ms,
+        t_ms,
+        visible,
+        slots: std::array::from_fn(slot),
+    }
+}
+
 /// A planner, and a word for each thing it told the windows.
 struct Told {
     planner: Planner,
@@ -100,32 +128,8 @@ impl Told {
         })
     }
 
-    /// A read of a shop of Jinxes, or of a screen without one.
     fn shop(&self, t_ms: u64, visible: bool) {
-        let slot = |i| ShopSlot {
-            kind: if visible {
-                SlotKind::Resolved
-            } else {
-                SlotKind::Unknown
-            },
-            candidate_ids: visible.then(|| JINX.into()).into_iter().collect(),
-            changed: false,
-            rect: NormRect {
-                x: 0.25 + i as f32 * 0.1,
-                y: 0.86,
-                w: 0.09,
-                h: 0.12,
-            },
-            traits: None,
-            confirmed: false,
-        };
-        let frame = ShopFrame {
-            epoch: 1,
-            seq: t_ms,
-            t_ms,
-            visible,
-            slots: std::array::from_fn(slot),
-        };
+        let frame = jinx_shop(t_ms, visible);
         let info = FrameInfo {
             run: Run {
                 generation: 1,

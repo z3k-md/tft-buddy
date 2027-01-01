@@ -39,7 +39,7 @@ fn wanted(units: &[&str], revision: u64) -> Wanted {
     Wanted::lit(vec![plan], revision)
 }
 
-fn slot(ids: &[&str], x: f32) -> ShopSlot {
+pub(super) fn slot(ids: &[&str], x: f32) -> ShopSlot {
     ShopSlot {
         kind: match ids {
             [] => SlotKind::Unknown,
@@ -88,7 +88,7 @@ fn frame(seq: u64, t_ms: u64) -> ShopFrame {
 }
 
 /// The same, all but slot 0's card, which is `card`.
-fn with_first(seq: u64, t_ms: u64, card: ShopSlot) -> ShopFrame {
+pub(super) fn with_first(seq: u64, t_ms: u64, card: ShopSlot) -> ShopFrame {
     let mut f = frame(seq, t_ms);
     f.slots[0] = card;
     f

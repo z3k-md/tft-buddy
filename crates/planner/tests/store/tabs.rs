@@ -407,34 +407,11 @@ fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
         &["DA_Lux19", "DA_Ashe19", "DA_Akali_TrueDamage19"],
     );
     let shop = |s: &PlanStore, ids: &[&str]| -> Option<Vec<FlagColor>> {
-        let kind = if ids.len() > 1 {
-            SlotKind::Ambiguous
-        } else {
-            SlotKind::Resolved
-        };
-        let card = ShopSlot {
-            kind,
-            candidate_ids: ids.iter().map(|id| id.to_string()).collect(),
-            changed: false,
-            rect: NormRect {
-                x: 0.1,
-                y: 0.9,
-                w: 0.1,
-                h: 0.08,
-            },
-            traits: None,
-            confirmed: false,
-        };
-        let frame = ShopFrame {
-            epoch: 1,
-            seq: 0,
-            t_ms: T0,
-            visible: true,
-            slots: std::array::from_fn(|_| card.clone()),
-        };
+        let card = marks::slot(ids, 0.1);
         let wanted = Wanted::lit(s.lit(), s.revision());
-        let marks = ShopMarker::default().read(&wanted, &frame, T0)?.marks;
-        marks.into_iter().next().map(|m| m.flags)
+        let read = ShopMarker::default().read(&wanted, &marks::with_first(0, T0, card), T0)?;
+        let first = read.marks.into_iter().find(|m| m.index == 0)?;
+        Some(first.flags)
     };
     // One board lit: marked, with no flags to tell apart.
     ok(&mut s, light(&a, false));

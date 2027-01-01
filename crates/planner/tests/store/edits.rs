@@ -121,71 +121,63 @@ fn a_full_side_spills_and_only_a_full_board_leaves_units_off() {
 }
 
 #[test]
-fn add_remove_place_and_swap() {
+fn a_unit_is_added_only_if_the_set_has_it_and_the_board_its_hex() {
     let mut s = new_store();
-    ok(&mut s, add("DA_Braum19"));
-    ok(&mut s, add("DA_Jinx19"));
-    ok(&mut s, add_at("DA_Lux19", 2, 2));
-    assert_eq!(
-        refused(&mut s, add("DA_Nobody19")),
-        EditErrorCode::UnknownUnit
-    );
-    assert_eq!(
-        refused(&mut s, add_at("DA_Lux19", 4, 0)),
-        EditErrorCode::BadHex
-    );
-    assert_eq!(
-        refused(&mut s, add_at("DA_Lux19", 0, 7)),
-        EditErrorCode::BadHex
-    );
+    let st = ok(&mut s, add_at("DA_Lux19", 2, 2));
+    assert_eq!(st.active.units, [PlanUnit::new("DA_Lux19", hex(2, 2))]);
+    let nobody = refused(&mut s, add("DA_Nobody19"));
+    assert_eq!(nobody, EditErrorCode::UnknownUnit);
+    for (row, col) in [(4, 0), (0, 7)] {
+        let off = refused(&mut s, add_at("DA_Jinx19", row, col));
+        assert_eq!(off, EditErrorCode::BadHex);
+    }
+}
 
-    // Place
+#[test]
+fn a_unit_moves_to_a_free_hex() {
+    let mut s = new_store();
+    ok(&mut s, add_at("DA_Braum19", 0, 3));
+    ok(&mut s, add_at("DA_Jinx19", 3, 0));
     let place = |index, row, col| PlanEdit::Place {
         index,
         hex: Hex { row, col },
     };
     ok(&mut s, place(0, 1, 1));
     ok(&mut s, place(0, 1, 1)); // onto its own hex: fine
-    assert_eq!(refused(&mut s, place(0, 3, 0)), EditErrorCode::Occupied);
-    assert_eq!(refused(&mut s, place(0, 3, 7)), EditErrorCode::BadHex);
-    assert_eq!(refused(&mut s, place(9, 0, 0)), EditErrorCode::BadIndex);
+    assert_eq!(hexes(&s), [hex(1, 1), hex(3, 0)]);
+    for (edit, why) in [
+        (place(0, 3, 0), EditErrorCode::Occupied),
+        (place(0, 3, 7), EditErrorCode::BadHex),
+        (place(9, 0, 0), EditErrorCode::BadIndex),
+    ] {
+        assert_eq!(refused(&mut s, edit), why);
+    }
+}
 
-    // Swap.
-    ok(&mut s, PlanEdit::Swap { a: 0, b: 1 });
-    assert_eq!(hexes(&s), [hex(3, 0), hex(1, 1), hex(2, 2)]);
-    assert_eq!(
-        refused(&mut s, PlanEdit::Swap { a: 1, b: 1 }),
-        EditErrorCode::BadIndex
-    );
-    assert_eq!(
-        refused(&mut s, PlanEdit::Swap { a: 0, b: 3 }),
-        EditErrorCode::BadIndex
-    );
+#[test]
+fn two_units_trade_hexes() {
+    let mut s = new_store();
     ok(&mut s, add_at("DA_BaronNashor19", 0, 0));
-    fill(&mut s, Some(false), 12); // rows 2 and 3 fill up
-    // Baron swaps onto a back-liner's corner hex (3,6) like anyone.
-    let corner = s
-        .active()
-        .units
-        .iter()
-        .position(|u| u.hex == hex(3, 6))
-        .unwrap();
-    ok(&mut s, PlanEdit::Swap { a: 3, b: corner });
-    assert_eq!(s.active().units[3].hex, hex(3, 6));
-    assert_eq!(s.active().units[corner].hex, hex(0, 0));
+    ok(&mut s, add_at("DA_Jinx19", 3, 6));
+    ok(&mut s, PlanEdit::Swap { a: 0, b: 1 });
+    assert_eq!(hexes(&s), [hex(3, 6), hex(0, 0)]);
+    for b in [1, 2] {
+        let edit = PlanEdit::Swap { a: 1, b };
+        assert_eq!(refused(&mut s, edit), EditErrorCode::BadIndex);
+    }
+}
 
-    // Remove keeps the order.
-    let n = s.active().units.len();
-    ok(&mut s, PlanEdit::Remove { index: 0 });
-    assert_eq!(s.active().units.len(), n - 1);
-    assert_eq!(s.active().units[0].unit_id, "DA_Jinx19");
-    assert_eq!(
-        refused(&mut s, PlanEdit::Remove { index: n }),
-        EditErrorCode::BadIndex
-    );
-
-    ok(&mut s, PlanEdit::Clear);
-    assert!(s.active().units.is_empty());
+#[test]
+fn a_removed_unit_leaves_no_gap() {
+    let mut s = new_store();
+    for id in ["DA_Braum19", "DA_Jinx19", "DA_Lux19"] {
+        ok(&mut s, add(id));
+    }
+    let units = ok(&mut s, PlanEdit::Remove { index: 0 }).active.units;
+    let ids: Vec<&str> = units.iter().map(|u| u.unit_id.as_str()).collect();
+    assert_eq!(ids, ["DA_Jinx19", "DA_Lux19"]);
+    let past = PlanEdit::Remove { index: 2 };
+    assert_eq!(refused(&mut s, past), EditErrorCode::BadIndex);
 }
 
 #[test]
@@ -272,156 +264,109 @@ fn revisions_count_applied_edits_only() {
     assert!(!st.can_undo);
 }
 
-#[test]
-fn plans_new_save_as_load_rename_delete() {
-    let mut s = new_store();
-    let first = s.active().id.clone();
-    ok(&mut s, add("DA_Jinx19"));
-    let st = ok(&mut s, PlanEdit::New { name: None });
-    assert_eq!(st.active.name, "New board");
-    assert!(st.active.units.is_empty());
-    let second = st.active.id.clone();
-    ok(&mut s, add("DA_Elise19"));
-    let st = ok(
-        &mut s,
-        PlanEdit::New {
-            name: Some("  Reroll  ".into()),
-        },
-    );
-    assert_eq!(st.active.name, "Reroll");
-    ok(&mut s, add("DA_Elise19"));
-    assert_eq!(
-        refused(
-            &mut s,
-            PlanEdit::New {
-                name: Some("   ".into())
-            }
-        ),
-        EditErrorCode::BadName
-    );
-    assert_eq!(
-        refused(
-            &mut s,
-            PlanEdit::New {
-                name: Some("x".repeat(61))
-            }
-        ),
-        EditErrorCode::BadName
-    );
+fn new(name: Option<&str>) -> PlanEdit {
+    PlanEdit::New {
+        name: name.map(Into::into),
+    }
+}
 
-    ok(
-        &mut s,
-        PlanEdit::Load {
-            plan_id: first.clone(),
-        },
-    );
-    // Never saved: saved where it is.
-    let save_as = |name: &str| PlanEdit::SaveAs { name: name.into() };
-    let st = ok(&mut s, save_as("Jinx"));
-    assert_eq!((&st.active.id, st.active.name.as_str()), (&first, "Jinx"));
-    assert!(st.active.saved && st.saved.len() == 3);
-    let st = ok(&mut s, save_as("Jinx copy"));
-    assert_eq!(st.active.name, "Jinx copy");
-    assert_eq!(st.active.units.len(), 1);
-    assert_ne!(st.active.id, first);
-    let copy = st.active.id.clone();
-    assert_eq!(
-        st.saved.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
-        [
-            first.as_str(),
-            second.as_str(),
-            st.saved[2].id.as_str(),
-            copy.as_str()
-        ]
-    );
-    assert_eq!(
-        refused(&mut s, PlanEdit::SaveAs { name: "".into() }),
-        EditErrorCode::BadName
-    );
-    assert_eq!(
-        refused(
-            &mut s,
-            PlanEdit::Load {
-                plan_id: "nope".into()
-            }
-        ),
-        EditErrorCode::UnknownPlan
-    );
+fn save_as(name: &str) -> PlanEdit {
+    PlanEdit::SaveAs { name: name.into() }
+}
 
-    let st = ok(
-        &mut s,
-        PlanEdit::Rename {
-            plan_id: second.clone(),
-            name: "Fast 9".into(),
-        },
-    );
-    assert_eq!(st.saved[1].name, "Fast 9");
-    assert_eq!(st.active.id, copy);
-    assert_eq!(
-        refused(
-            &mut s,
-            PlanEdit::Rename {
-                plan_id: "nope".into(),
-                name: "x".into()
-            }
-        ),
-        EditErrorCode::UnknownPlan
-    );
-    assert_eq!(
-        refused(
-            &mut s,
-            PlanEdit::Rename {
-                plan_id: second.clone(),
-                name: " ".into()
-            }
-        ),
-        EditErrorCode::BadName
-    );
+fn load(plan_id: &str) -> PlanEdit {
+    PlanEdit::Load {
+        plan_id: plan_id.into(),
+    }
+}
 
-    // Deleting the active last plan activates the one before it.
-    let st = ok(
-        &mut s,
-        PlanEdit::Delete {
-            plan_id: copy.clone(),
-        },
-    );
-    assert_eq!(st.active.name, "Reroll");
-    // Deleting the active first plan activates the one now in its place.
-    ok(
-        &mut s,
-        PlanEdit::Load {
-            plan_id: first.clone(),
-        },
-    );
-    let st = ok(&mut s, PlanEdit::Delete { plan_id: first });
-    assert_eq!(st.active.id, second);
-    // Deleting another plan keeps the active one.
-    let reroll = st.saved[1].id.clone();
-    let st = ok(&mut s, PlanEdit::Delete { plan_id: reroll });
-    assert_eq!(st.active.id, second);
-    assert_eq!(
-        refused(
-            &mut s,
-            PlanEdit::Delete {
-                plan_id: "nope".into()
-            }
-        ),
-        EditErrorCode::UnknownPlan
-    );
-    // Deleting the only plan leaves a new empty one.
-    let st = ok(&mut s, PlanEdit::Delete { plan_id: second });
-    assert_eq!(st.saved.len(), 1);
-    assert!(st.active.units.is_empty());
+fn rename(plan_id: &str, name: &str) -> PlanEdit {
+    PlanEdit::Rename {
+        plan_id: plan_id.into(),
+        name: name.into(),
+    }
+}
+
+fn delete(plan_id: &str) -> PlanEdit {
+    PlanEdit::Delete {
+        plan_id: plan_id.into(),
+    }
+}
+
+/// Another new board with a champion on it: its id.
+fn another(s: &mut PlanStore, unit_id: &str) -> String {
+    ok(s, new(None));
+    ok(s, add(unit_id)).active.id
 }
 
 #[test]
-fn delete_before_the_active_plan_keeps_it_active() {
+fn a_new_board_is_saved_once_it_has_a_name() {
+    let mut s = new_store();
+    let st = ok(&mut s, new(None));
+    assert_eq!((&*st.active.name, st.active.saved), ("New board", false));
+    let st = ok(&mut s, new(Some("  Reroll  ")));
+    assert_eq!((&*st.active.name, st.active.saved), ("Reroll", true));
+    assert!(st.active.units.is_empty());
+
+    let plan = another(&mut s, "DA_Jinx19");
+    let st = ok(&mut s, rename(&plan, "New board"));
+    assert!(st.active.saved, "even under the name it had");
+}
+
+#[test]
+fn a_name_has_1_to_60_characters() {
+    let mut s = new_store();
+    let id = s.active().id.clone();
+    for name in ["   ", &"x".repeat(MAX_NAME_CHARS + 1)] {
+        for edit in [new(Some(name)), save_as(name), rename(&id, name)] {
+            assert_eq!(refused(&mut s, edit), EditErrorCode::BadName);
+        }
+    }
+    ok(&mut s, save_as(&"é".repeat(MAX_NAME_CHARS)));
+}
+
+#[test]
+fn a_board_is_saved_where_it_is_and_a_saved_one_as_a_copy() {
+    let mut s = new_store();
+    let board = ok(&mut s, add("DA_Jinx19")).active;
+    let first = ok(&mut s, save_as("Jinx")).active;
+    assert_eq!((&first.id, &*first.name), (&board.id, "Jinx"));
+    let copy = ok(&mut s, save_as("Jinx copy")).active;
+    assert!(copy.saved && copy.id != first.id);
+    assert_eq!((&*copy.name, &copy.units), ("Jinx copy", &first.units));
+    assert_eq!(s.plans(), [first, copy]);
+}
+
+#[test]
+fn any_plan_can_be_loaded_or_renamed() {
     let mut s = new_store();
     let first = ok(&mut s, add("DA_Jinx19")).active.id;
-    ok(&mut s, PlanEdit::New { name: None });
-    let second = s.active().id.clone();
-    let st = ok(&mut s, PlanEdit::Delete { plan_id: first });
-    assert_eq!(st.active.id, second);
+    let second = another(&mut s, "DA_Lux19");
+    let st = ok(&mut s, rename(&first, "Fast 9"));
+    assert_eq!((&st.active.id, &*s.plans()[0].name), (&second, "Fast 9"));
+    assert_eq!(ok(&mut s, load(&first)).active.id, first);
+    for edit in [load("nope"), rename("nope", "x"), delete("nope")] {
+        assert_eq!(refused(&mut s, edit), EditErrorCode::UnknownPlan);
+    }
+}
+
+#[test]
+fn deleting_the_plan_that_is_up_brings_up_the_one_beside_it() {
+    let mut s = new_store();
+    let first = ok(&mut s, add("DA_Jinx19")).active.id;
+    let [second, third, last] =
+        ["DA_Lux19", "DA_Ashe19", "DA_Elise19"].map(|id| another(&mut s, id));
+    // The last one's goes to the one before it, the first one's to the one after.
+    assert_eq!(ok(&mut s, delete(&last)).active.id, third);
+    ok(&mut s, load(&first));
+    assert_eq!(ok(&mut s, delete(&first)).active.id, second);
+    // One that isn't up, before or after the one that is.
+    assert_eq!(ok(&mut s, delete(&third)).active.id, second);
+    let fourth = another(&mut s, "DA_Jinx19");
+    assert_eq!(ok(&mut s, delete(&second)).active.id, fourth);
+    // The only one leaves a new empty one.
+    let st = ok(&mut s, delete(&fourth));
+    assert!(st.saved.len() == 1 && st.active.units.is_empty());
 }
 
 #[test]
@@ -517,18 +462,12 @@ fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
     let mut s = new_store();
     let names =
         |st: &PlanState| -> Vec<String> { st.saved.iter().map(|p| p.name.clone()).collect() };
-    let new = |name: Option<&str>| PlanEdit::New {
-        name: name.map(Into::into),
-    };
 
     // A new board made on an empty one takes its place, and its name.
     assert_eq!(names(&ok(&mut s, new(None))), ["New board"]);
     let kept = ok(&mut s, add("DA_Jinx19")).active.id;
 
     // One not saved goes once it's left, cleared or never filled.
-    let load = |plan_id: &str| PlanEdit::Load {
-        plan_id: plan_id.into(),
-    };
     ok(&mut s, new(None));
     ok(&mut s, add("DA_Jinx19"));
     ok(&mut s, PlanEdit::Clear);
