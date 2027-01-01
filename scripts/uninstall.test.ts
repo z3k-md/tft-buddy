@@ -20,6 +20,14 @@ test("the uninstaller never deletes the app's data folders whole", () => {
   expect(hooks).not.toMatch(/^\s*Delete\s.*\\\*(\.\*)?"/im);
 });
 
+// Tauri's own wording doesn't say that the boards go too.
+test('the box in the uninstaller says what it deletes', () => {
+  const texts = readFileSync(join(tauri, nsis.customLanguageFiles.English), 'utf8');
+  expect(texts).toContain(
+    'LangString deleteAppData ${LANG_ENGLISH} "Also delete my settings and saved boards"'
+  );
+});
+
 const CONFIG = 'APPDATA/BUNDLEID';
 const CACHE = 'LOCALAPPDATA/BUNDLEID';
 /** A file written whole is another beside it first (crates/system/src/files.rs). */
