@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use buddy_link::Client;
 use buddy_link::client::Limits;
-use buddy_set::{ItemKind, SetPack, SetPackUnit};
+use buddy_set::{ItemKind, SetPack};
 use buddy_system::write_atomic;
 use serde::Serialize;
 use ts_rs::TS;
@@ -31,16 +31,7 @@ const LIMITS: Limits = Limits {
 const DOWNLOAD_THREADS: usize = 6;
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-pub struct ArtUnit {
-    pub id: String,
-    /// The champion's name, for a window without the catalog.
-    pub name: String,
-    pub cost: u8,
-    pub icon: Option<String>,
-}
-
-/// A trait's, emblem's or completed item's icon, by its id.
+/// A unit's, trait's, emblem's or completed item's icon, by its id.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ArtIcon {
     pub id: String,
@@ -51,7 +42,7 @@ pub struct ArtIcon {
 /// (`art_manifest`), by id.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ArtManifest {
-    pub units: Vec<ArtUnit>,
+    pub units: Vec<ArtIcon>,
     pub traits: Vec<ArtIcon>,
     pub emblems: Vec<ArtIcon>,
     pub items: Vec<ArtIcon>,
@@ -127,14 +118,8 @@ impl ArtCache {
             let items = pack.items.iter().filter(move |i| i.category == kind);
             items.map(|i| icon(&i.id, &i.icon))
         };
-        let unit = |u: &SetPackUnit| ArtUnit {
-            id: u.id.clone(),
-            name: u.name.clone(),
-            cost: u.cost,
-            icon: self.resolve(u.icon.as_deref()),
-        };
         ArtManifest {
-            units: pack.units.iter().map(unit).collect(),
+            units: pack.units.iter().map(|u| icon(&u.id, &u.icon)).collect(),
             traits: pack.traits.iter().map(|t| icon(&t.id, &t.icon)).collect(),
             emblems: items(ItemKind::Emblem).collect(),
             items: items(ItemKind::Component)
@@ -250,7 +235,7 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
 mod tests {
     use super::*;
     use crate::data::testing::{TempDir, answer, serve};
-    use buddy_set::{SetPackItem, SetPackTrait};
+    use buddy_set::{SetPackItem, SetPackTrait, SetPackUnit};
 
     const ASHE: &str =
         "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-champion/DA_Ashe19.png";

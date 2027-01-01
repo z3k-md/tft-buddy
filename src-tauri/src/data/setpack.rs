@@ -1,6 +1,6 @@
 //! The set pack in use: every unit, trait and item with its Riot id, name and icon.
 //!
-//! At startup the pack comes from the newer of the cache (the last pack the server sent, if any)
+//! At startup the pack comes from the newer of the cache (the newest pack a server sent, if any)
 //! and the bundled `data/setpack.json`, compiled into the app
 //! ([`SetPack::bundled`]). The server is then asked for a newer one, and when it can't be reached
 //! the app keeps what it has. Each pack put to use has its icons fetched into the [`ArtCache`].
@@ -76,7 +76,7 @@ impl SetPacks {
     /// is asked is asked after it. With the server off, or not to be reached, the pack in use stays.
     pub fn refresh_from(self: &Arc<Self>, settings: &ServerSettings) {
         let Some(url) = settings.url() else {
-            log::info!("set pack: the server is off; using the bundled catalog");
+            log::info!("set pack: the server is off; keeping ours");
             return;
         };
         let client = match Client::new(url) {
@@ -105,8 +105,7 @@ impl SetPacks {
     }
 }
 
-/// Each unit of the set pack in use with its name, cost and icon, and each trait with its icon (a
-/// cached file or its URL). Asked again after each `art` event.
+/// The icon of each unit, trait and item of the set pack in use (a cached file or its URL). Asked again after each `art` event.
 #[tauri::command]
 pub fn art_manifest(packs: tauri::State<'_, Arc<SetPacks>>) -> ArtManifest {
     packs.art.manifest(&packs.pack())

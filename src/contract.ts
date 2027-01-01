@@ -6,10 +6,7 @@
 
 /** Every command, with what it takes and answers. */
 export interface Commands {
-  /**
-   * Each unit of the set pack in use with its name, cost and icon, and each trait with its icon (a
-   * cached file or its URL). Asked again after each `art` event.
-   */
+  /** The icon of each unit, trait and item of the set pack in use (a cached file or its URL). Asked again after each `art` event. */
   art_manifest(): ArtManifest;
   /** The badge as it is now, for a window that just loaded. */
   collab_badge(): CollabBadge | null;
@@ -193,7 +190,7 @@ export type AddCompReport = {
   skipped: Array<string>;
 };
 
-/** A trait's, emblem's or completed item's icon, by its id. */
+/** A unit's, trait's, emblem's or completed item's icon, by its id. */
 export type ArtIcon = { id: string; icon: string | null };
 
 /**
@@ -201,18 +198,10 @@ export type ArtIcon = { id: string; icon: string | null };
  * (`art_manifest`), by id.
  */
 export type ArtManifest = {
-  units: Array<ArtUnit>;
+  units: Array<ArtIcon>;
   traits: Array<ArtIcon>;
   emblems: Array<ArtIcon>;
   items: Array<ArtIcon>;
-};
-
-export type ArtUnit = {
-  id: string;
-  /** The champion's name, for a window without the catalog. */
-  name: string;
-  cost: number;
-  icon: string | null;
 };
 
 /** One of the player's augments. */
