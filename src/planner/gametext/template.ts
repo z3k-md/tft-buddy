@@ -194,6 +194,12 @@ export function render(template: string, values: Values = {}): Span[] {
     if (live) out.length = start;
     live = false;
   }
+  function breakLine() {
+    if (hidden()) return;
+    endLine();
+    put({ kind: 'br' });
+    start = out.length;
+  }
   function put(span: Span) {
     if (hidden()) return;
     const last = out.at(-1);
@@ -220,11 +226,7 @@ export function render(template: string, values: Values = {}): Span[] {
   /** What's between two tags. */
   function putPlain(text: string) {
     text.split(LINE_BREAK).forEach((line, i) => {
-      if (i && !hidden()) {
-        endLine();
-        put({ kind: 'br' });
-        start = out.length;
-      }
+      if (i) breakLine();
       putText(line.replace(VARIABLE, (_, name: string, times = '1') => variable(name, times)));
     });
   }
@@ -241,7 +243,7 @@ export function render(template: string, values: Values = {}): Span[] {
     const [, closes, name, rest, selfCloses] = m;
     const tag = name.toLowerCase();
     if (closes) open.pop();
-    else if (tag === 'br') put({ kind: 'br' });
+    else if (tag === 'br') breakLine();
     else if (tag === 'tftcurvetable') putCurve(attrs(rest));
     else if (tag === 'img') putStats(attrs(rest).id);
     else if (tag === 'tftattribute') live ||= !hidden();
