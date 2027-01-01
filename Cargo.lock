@@ -4190,7 +4190,6 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "ts-rs",
- "ureq",
  "webview2-com",
  "windows",
 ]

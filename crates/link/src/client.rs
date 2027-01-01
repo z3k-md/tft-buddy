@@ -20,6 +20,8 @@ pub const DEFAULT_SERVER_URL: &str = "https://tftbuddy-catalog.zee.md";
 /// over 1 MB; anything near this is something else.
 const MAX_BODY: u64 = 16 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
+/// In an `Accept` header.
+const ANYTHING: &str = "*/*";
 
 /// Shown to the player as it reads.
 #[derive(Debug, thiserror::Error)]
@@ -48,6 +50,20 @@ impl LinkError {
     /// opposed to answering with an error.
     pub fn is_unreachable(&self) -> bool {
         matches!(self, LinkError::Unreachable { .. } | LinkError::Timeout)
+    }
+}
+
+/// The most a file may take: for the whole exchange, body included, and how many bytes.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub timeout: Duration,
+    pub bytes: u64,
+}
+
+impl Limits {
+    pub const fn within(timeout: Duration) -> Self {
+        let bytes = MAX_BODY;
+        Self { timeout, bytes }
     }
 }
 
@@ -91,20 +107,26 @@ impl Client {
         &self.base_url
     }
 
+    /// GETs a file as it is.
+    pub fn file(&self, path: &str, limits: Limits) -> Result<Vec<u8>, LinkError> {
+        let mut response = self.get(path, ANYTHING, None, limits.timeout)?;
+        read_bytes(&mut response, limits, &self.base_url)
+    }
+
     /// GETs a file as it is, unless `etag` is still current.
-    pub fn file(
+    pub fn newer_file(
         &self,
         path: &str,
         etag: Option<&str>,
-        timeout: Duration,
+        limits: Limits,
     ) -> Result<Fetched<Vec<u8>>, LinkError> {
-        let mut response = self.get(path, etag, timeout)?;
+        let mut response = self.get(path, ANYTHING, etag, limits.timeout)?;
         if response.status() == StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);
         }
         Ok(Fetched::New {
             etag: header_text(&response, header::ETAG),
-            value: read_bytes(&mut response, &self.base_url)?,
+            value: read_bytes(&mut response, limits, &self.base_url)?,
         })
     }
 
@@ -115,7 +137,7 @@ impl Client {
         etag: Option<&str>,
         schema: u32,
     ) -> Result<Fetched<T>, LinkError> {
-        let mut response = self.get(path, etag, TIMEOUT)?;
+        let mut response = self.get(path, "application/json", etag, TIMEOUT)?;
         if response.status() == StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);
         }
@@ -138,13 +160,14 @@ impl Client {
     fn get(
         &self,
         path: &str,
+        accept: &str,
         etag: Option<&str>,
         timeout: Duration,
     ) -> Result<Response<ureq::Body>, LinkError> {
         let mut request = self
             .agent
             .get(format!("{}{path}", self.base_url))
-            .header(header::ACCEPT, "application/json");
+            .header(header::ACCEPT, accept);
         if let Some(etag) = etag {
             request = request.header(header::IF_NONE_MATCH, etag);
         }
@@ -171,7 +194,7 @@ fn header_text(response: &Response<ureq::Body>, name: HeaderName) -> Option<Stri
 
 /// HTTPS through the OS's own TLS and certificate store (SChannel on Windows, Secure Transport on a
 /// Mac). Other builds (Linux, for tests) have no TLS, and an https request fails there.
-pub fn os_tls(config: ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope> {
+fn os_tls(config: ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope> {
     #[cfg(any(windows, target_os = "macos"))]
     let config = {
         use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -221,8 +244,12 @@ fn base_url(raw: &str) -> Result<String, LinkError> {
     Ok(url)
 }
 
-fn read_bytes(response: &mut Response<ureq::Body>, url: &str) -> Result<Vec<u8>, LinkError> {
-    let body = response.body_mut().with_config().limit(MAX_BODY);
+fn read_bytes(
+    response: &mut Response<ureq::Body>,
+    limits: Limits,
+    url: &str,
+) -> Result<Vec<u8>, LinkError> {
+    let body = response.body_mut().with_config().limit(limits.bytes);
     body.read_to_vec().map_err(|e| from_ureq(e, url))
 }
 
@@ -359,7 +386,7 @@ mod tests {
         // Connections wait in the listener's queue, never answered.
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let client = Client::new(&listener.local_addr().unwrap().to_string()).unwrap();
-        let answer = client.file("/", None, Duration::from_millis(100));
+        let answer = client.file("/", Limits::within(Duration::from_millis(100)));
         assert!(matches!(answer, Err(LinkError::Timeout)));
     }
 

@@ -11,12 +11,12 @@ use buddy_system::write_atomic;
 
 use super::Boards;
 use super::file::Columns;
-use crate::client::{Client, Fetched, LinkError};
+use crate::client::{Client, Limits, LinkError};
 use crate::sample::Sample;
 use crate::stats::ExplorerFiles;
 
 /// For one file: 1 MB has to make it over a slow connection.
-const TIMEOUT: Duration = Duration::from_secs(60);
+const LIMITS: Limits = Limits::within(Duration::from_secs(60));
 
 /// The board files on disk, in a folder of their own.
 pub struct BoardStore {
@@ -139,17 +139,10 @@ impl BoardStore {
 
 fn download(server: &Client, name: &str) -> Result<Vec<u8>, LinkError> {
     let path = format!("/api/boards/{name}");
-    let ask = || server.file(&path, None, TIMEOUT);
-    let answer = match ask() {
+    match server.file(&path, LIMITS) {
         // A first sync is dozens of requests: one dropped connection shouldn't end it.
-        Err(LinkError::Unreachable { .. }) => ask(),
+        Err(LinkError::Unreachable { .. }) => server.file(&path, LIMITS),
         answer => answer,
-    };
-    match answer? {
-        Fetched::New { value, .. } => Ok(value),
-        Fetched::NotModified => Err(LinkError::Decode(format!(
-            "GET {path} answered 304 to a request without an ETag"
-        ))),
     }
 }
 

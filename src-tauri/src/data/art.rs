@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use buddy_link::Client;
+use buddy_link::client::Limits;
 use buddy_set::{ItemKind, SetPack, SetPackUnit};
 use buddy_system::write_atomic;
 use serde::Serialize;
@@ -20,9 +22,12 @@ use ts_rs::TS;
 
 use crate::latest::Latest;
 
-const DDRAGON_CDN: &str = "https://ddragon.leagueoflegends.com/cdn/";
+const DDRAGON_CDN: &str = "https://ddragon.leagueoflegends.com/cdn";
 /// Data Dragon's icons are a few kilobytes; anything far bigger isn't an icon.
-const MAX_ICON_BYTES: u64 = 1024 * 1024;
+const LIMITS: Limits = Limits {
+    timeout: Duration::from_secs(20),
+    bytes: 1024 * 1024,
+};
 const DOWNLOAD_THREADS: usize = 6;
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
 
@@ -52,8 +57,8 @@ pub struct ArtManifest {
     pub items: Vec<ArtIcon>,
 }
 
-/// The icons kept of a pack, by URL, and where each goes under the cache folder. The other items'
-/// (radiants, artifacts) load when a search shows them.
+/// The icons kept of a pack, by their path on [`DDRAGON_CDN`], and where each goes under the cache
+/// folder. The other items' (radiants, artifacts) load when a search shows them.
 fn icons(pack: &SetPack) -> BTreeMap<&str, PathBuf> {
     use ItemKind::{Completed, Component, Emblem};
     let units = pack.units.iter().map(|u| &u.icon);
@@ -63,7 +68,7 @@ fn icons(pack: &SetPack) -> BTreeMap<&str, PathBuf> {
         .filter(|i| matches!(i.category, Emblem | Component | Completed))
         .map(|i| &i.icon);
     let urls = units.chain(traits).chain(items).flatten();
-    urls.filter_map(|url| Some((url.as_str(), relative_path(url)?)))
+    urls.filter_map(|url| Some((url.strip_prefix(DDRAGON_CDN)?, relative_path(url)?)))
         .collect()
 }
 
@@ -71,7 +76,7 @@ fn icons(pack: &SetPack) -> BTreeMap<&str, PathBuf> {
 /// `.../cdn/<version>/img/<kind>/<file>.png` becomes `<version>/<kind>/<file>.png`. `None` for
 /// any other URL, or one whose parts could step out of the folder.
 fn relative_path(url: &str) -> Option<PathBuf> {
-    let rest = url.strip_prefix(DDRAGON_CDN)?;
+    let rest = url.strip_prefix(DDRAGON_CDN)?.strip_prefix('/')?;
     match rest.split('/').collect::<Vec<_>>().as_slice() {
         [version, "img", kind, file]
             if safe_part(version)
@@ -159,13 +164,14 @@ impl ArtCache {
         let icons = icons(pack);
         let missing: Vec<(&str, &Path)> = icons
             .iter()
-            .map(|(&url, path)| (url, path.as_path()))
+            .map(|(&from, path)| (from, path.as_path()))
             .filter(|(_, path)| !self.root.join(path).is_file())
             .collect();
         if !missing.is_empty() {
             let (n, version) = (missing.len(), &pack.version);
             log::info!("art: downloading {n} icons for Data Dragon {version}");
-            let failed = self.fetch_all(&missing);
+            let server = Client::new(DDRAGON_CDN).expect("DDRAGON_CDN is a server's URL");
+            let failed = self.fetch_all(&server, &missing);
             let fetched = n - failed.len();
             match failed.first() {
                 None => log::info!("art: {fetched} icons downloaded"),
@@ -181,12 +187,12 @@ impl ArtCache {
         (self.on_ready)();
     }
 
-    /// Why each that failed did.
-    fn fetch_all(&self, icons: &[(&str, &Path)]) -> Vec<String> {
-        let agent = agent();
-        let fetch = |&(url, path): &(&str, &Path)| {
-            let problem = self.fetch(&agent, url, path).err()?;
-            Some(format!("{url}: {problem}"))
+    /// Why each that failed did. Without TLS (on Linux) every one does, and the icons stay on their
+    /// URLs.
+    fn fetch_all(&self, server: &Client, icons: &[(&str, &Path)]) -> Vec<String> {
+        let fetch = |&(from, path): &(&str, &Path)| {
+            let problem = self.fetch(server, from, path).err()?;
+            Some(format!("{from}: {problem}"))
         };
         let share = icons.len().div_ceil(DOWNLOAD_THREADS);
         std::thread::scope(|scope| {
@@ -199,8 +205,11 @@ impl ArtCache {
         })
     }
 
-    fn fetch(&self, agent: &ureq::Agent, url: &str, path: &Path) -> Result<(), String> {
-        let bytes = download(agent, url)?;
+    fn fetch(&self, server: &Client, from: &str, path: &Path) -> Result<(), String> {
+        let bytes = server.file(from, LIMITS).map_err(|e| e.to_string())?;
+        if !bytes.starts_with(PNG_MAGIC) {
+            return Err("not a PNG".into());
+        }
         // Whole or not at all, so a half-written icon is never shown.
         write_atomic(&self.root.join(path), &bytes).map_err(|e| e.to_string())
     }
@@ -235,25 +244,6 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
             }
         }
     }
-}
-
-fn agent() -> ureq::Agent {
-    buddy_link::client::os_tls(ureq::Agent::config_builder())
-        .timeout_global(Some(Duration::from_secs(20)))
-        .user_agent("tft-buddy")
-        .build()
-        .into()
-}
-
-/// An icon at `url`; without TLS (on Linux) every one fails, and the icons stay on their URLs.
-fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
-    let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
-    let body = response.body_mut().with_config().limit(MAX_ICON_BYTES);
-    let bytes = body.read_to_vec().map_err(|e| e.to_string())?;
-    if !bytes.starts_with(PNG_MAGIC) {
-        return Err("not a PNG".into());
-    }
-    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -373,21 +363,27 @@ mod tests {
     }
 
     #[test]
-    fn only_a_png_is_kept() {
-        let url = serve(|request| match request[0].contains("/icon") {
-            true => answer("200 OK", "", PNG_MAGIC),
-            false => answer("200 OK", "", b"<html>"),
+    fn only_a_png_of_an_icons_size_is_kept() {
+        let url = serve(|request| match request[0].split(' ').nth(1) {
+            Some("/icon") => answer("200 OK", "", PNG_MAGIC),
+            Some("/huge") => answer("200 OK", "", &[PNG_MAGIC, &[0; 1 << 20]].concat()),
+            _ => answer("200 OK", "", b"<html>"),
         });
         let root = TempDir::new("art-fetch");
         let art = ArtCache::new(&*root, || ());
-        let (icon, page) = (format!("{url}/icon"), format!("{url}/page"));
         let icons = [
-            (&*icon, Path::new("1/unit/icon.png")),
-            (&*page, Path::new("1/unit/page.png")),
+            ("/icon", Path::new("1/unit/icon.png")),
+            ("/page", Path::new("1/unit/page.png")),
+            ("/huge", Path::new("1/unit/huge.png")),
         ];
-        assert_eq!(art.fetch_all(&icons), [format!("{page}: not a PNG")]);
+        let failed = art.fetch_all(&Client::new(&url).unwrap(), &icons);
+        let problems = [
+            "/page: not a PNG",
+            "/huge: the server sent something unexpected: the answer is larger than 1048576 bytes",
+        ];
+        assert_eq!(failed, problems);
         assert_eq!(fs::read(root.join(icons[0].1)).unwrap(), PNG_MAGIC);
-        assert!(!root.join(icons[1].1).exists());
+        assert!(!root.join(icons[1].1).exists() && !root.join(icons[2].1).exists());
     }
 
     #[test]

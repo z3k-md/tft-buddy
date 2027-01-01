@@ -12,7 +12,7 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use buddy_link::Client;
-use buddy_link::client::Fetched;
+use buddy_link::client::{Fetched, Limits};
 use buddy_link::gamedata::{GameData, METATFT, metatft_path};
 use buddy_system::{now_ms, read_json, write_json};
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,7 @@ pub const BUNDLED_FILE: &str = "gamedata.json";
 /// How often the export is checked while the app runs.
 const PACE: Pace = Pace::every(Duration::from_secs(6 * 60 * 60));
 /// For a download: the export is about 1.3 MB.
-const TIMEOUT: Duration = Duration::from_secs(20);
+const LIMITS: Limits = Limits::within(Duration::from_secs(20));
 
 /// The trimmed form's version. A cache in an older one is ignored, and its ETag with it, so the
 /// next download fills the fields it lacks instead of being answered 304.
@@ -123,7 +123,7 @@ impl GameDataStore {
     fn refresh(&self, client: &Client) -> Result<bool, String> {
         let etag = read(&self.current).as_ref().and_then(|c| c.etag.clone());
         let answer = client
-            .file(&metatft_path(self.set), etag.as_deref(), TIMEOUT)
+            .newer_file(&metatft_path(self.set), etag.as_deref(), LIMITS)
             .map_err(|e| e.to_string())?;
         let Fetched::New { value, etag } = answer else {
             return Ok(false);
