@@ -18,3 +18,5 @@ await drawPack('face_pack', async (dir) => {
   );
 });
 console.log(`${units.length} champions of ${setpack.version}`);
+const missing = [...ids].filter((id) => !units.some((u) => u.id === id));
+if (missing.length) console.log(`Not in the set pack: ${missing.join(', ')}`);

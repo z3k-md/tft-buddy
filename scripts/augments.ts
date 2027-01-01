@@ -69,11 +69,12 @@ async function main() {
   const [found, missing] = entries(augments, new Set(published.keys()));
 
   await drawPack('augment_pack', async (dir) => {
-    const queue = [...new Set(found.map((e) => e.icon))];
+    const used = new Set(found.map((e) => e.icon));
+    // One queue, which the fetches side by side take from.
+    const queue = [...published].filter(([id]) => used.has(id)).values();
     const fetchSome = async () => {
-      for (let id = queue.pop(); id; id = queue.pop()) {
-        const file = encodeURIComponent(published.get(id) ?? '');
-        const icon = await get(`${CDN}/${version}/img/tft-augment/${file}`);
+      for (const [id, file] of queue) {
+        const icon = await get(`${CDN}/${version}/img/tft-augment/${encodeURIComponent(file)}`);
         await Bun.write(join(dir, `${id}.png`), icon);
       }
     };
