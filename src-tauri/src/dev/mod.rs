@@ -15,7 +15,10 @@ pub mod usage;
 /// Starts the panel's screenshots and the performance log, for the life of the app. Called on the
 /// main thread.
 pub fn start(app: &AppHandle, shared: &Arc<Shared>) {
-    let collected = dataset::collected();
+    let Some(collected) = dataset::collected() else {
+        log::warn!("dev: nowhere to record to");
+        return;
+    };
     panel_shots::start(app.clone(), collected.join(panel_shots::FOLDER));
     perf::start(app.clone(), shared.clone(), collected.join(perf::FOLDER));
 }

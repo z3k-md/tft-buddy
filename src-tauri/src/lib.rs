@@ -156,7 +156,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     );
     app.manage(stats.clone());
 
-    let star_log = DEV.then(|| dataset::collected().join(star_log::FILE));
+    let star_log = dataset::collected()
+        .filter(|_| DEV)
+        .map(|dir| dir.join(star_log::FILE));
     let planner = Planner::start(app.clone(), catalog, stats, &config_dir, star_log);
     app.manage(planner.clone());
 

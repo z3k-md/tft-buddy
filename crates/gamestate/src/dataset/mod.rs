@@ -12,7 +12,7 @@ mod labels;
 mod rounds;
 mod spacing;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub(crate) use self::bursts::{Burst, Why, bursts_in, move_bursts_after, prune_bursts};
 pub use self::cuts::{cut_id, cuts_in, game_of, move_cut};
@@ -29,18 +29,19 @@ pub(crate) use self::{
     spacing::MIN_GAP_MS,
 };
 
-/// Where dev builds keep what they collect. It isn't in the app's own folders, so nothing that clears
-/// those takes it along.
-pub fn collected() -> PathBuf {
+/// Where dev builds keep what they collect: nowhere, if the system doesn't say where caches go. It isn't
+/// in the app's own folders, so nothing that clears those takes it along.
+pub fn collected() -> Option<PathBuf> {
     let caches = if cfg!(target_os = "macos") {
-        Path::new(&std::env::var_os("HOME").unwrap_or_default()).join("Library/Caches")
+        PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches")
     } else {
-        PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
     };
-    caches.join("tft-buddy-lab")
+    // One that's empty would be the folder the app was started in.
+    caches.is_absolute().then(|| caches.join("tft-buddy-lab"))
 }
 
 /// Where dev builds collect their cuts.
-pub fn root() -> PathBuf {
-    collected().join("dataset")
+pub fn root() -> Option<PathBuf> {
+    Some(collected()?.join("dataset"))
 }

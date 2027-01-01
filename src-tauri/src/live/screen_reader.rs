@@ -142,7 +142,7 @@ impl ScreenReader {
     pub fn start(
         shared: Arc<Shared>,
         catalog: Arc<Catalog>,
-        dataset: PathBuf,
+        dataset: Option<PathBuf>,
         match_on: MatchOn,
     ) -> std::io::Result<Self> {
         if !buddy_gamestate::set::use_catalog(catalog) {
@@ -150,7 +150,7 @@ impl ScreenReader {
         }
         let make: MakeOcr = Arc::new(make_ocr);
         // Where the collector keeps cuts, in dev builds.
-        let dataset = DEV.then_some(dataset);
+        let dataset = dataset.filter(|_| DEV);
         if let Some(dir) = &dataset {
             log::info!("dev: collecting cuts into {}", dir.display());
         }
@@ -263,8 +263,8 @@ mod tests {
         let match_on = Arc::new(AtomicBool::new(false));
         let planner = match_on.clone();
         let on: MatchOn = Box::new(move || planner.load(Ordering::Relaxed));
-        let reader =
-            ScreenReader::start(shared, Arc::new(catalog), dir.join("dataset"), on).expect("start");
+        let reader = ScreenReader::start(shared, Arc::new(catalog), Some(dir.join("dataset")), on)
+            .expect("start");
         (reader, match_on)
     }
 
