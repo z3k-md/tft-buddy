@@ -10,6 +10,7 @@ const board = (id: string, saved: boolean, unit_ids: string[]): PlanSummary => (
   name: id.toUpperCase(),
   saved,
   unit_ids,
+  empty: !unit_ids.length,
 });
 const tab = (plan_id: string, color: Tab['color'], lit: boolean): Tab => ({
   plan_id,
@@ -50,8 +51,15 @@ test('a comp only browsed is no loss', () => {
 });
 
 test('a saved one that was cleared is lost too', () => {
-  const plans = state.plans.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
+  const plans = state.plans.map((p) => (p.id === 'a' ? { ...p, unit_ids: [], empty: true } : p));
   expect(openBoards({ ...state, plans }, true).map((b) => b.loses)).toEqual([true, true, false]);
+});
+
+test('one with only an emblem is neither empty nor blank, and is lost', () => {
+  const emblem = { bonus_traits: ['DA_Arcanist19'], empty: false };
+  const plans = state.plans.map((p) => (p.id === 'c' ? { ...p, ...emblem } : p));
+  const c = openBoards({ ...state, plans }, true)[2];
+  expect([c.empty, c.blank, c.loses]).toEqual([false, false, true]);
 });
 
 test('each has its own team code, and says when it has no champions', () => {
@@ -66,7 +74,7 @@ test('each has its own team code, and says when it has no champions', () => {
 
 test('one is blank when it is empty and not saved', () => {
   expect(openBoards(state, true).map((b) => b.blank)).toEqual([false, false, true]);
-  const plans = state.plans.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
+  const plans = state.plans.map((p) => (p.id === 'a' ? { ...p, unit_ids: [], empty: true } : p));
   expect(openBoards({ ...state, plans }, true).map((b) => b.blank)).toEqual([false, false, true]);
 });
 

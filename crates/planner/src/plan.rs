@@ -127,7 +127,7 @@ fn kept() -> bool {
 }
 
 impl Plan {
-    /// It has no units and no +1 traits.
+    /// It has no units and no +1 traits: nothing is lost with it.
     pub(crate) fn is_empty(&self) -> bool {
         self.units.is_empty() && self.bonus_traits.is_empty()
     }
@@ -145,6 +145,8 @@ pub struct PlanSummary {
     pub unit_ids: Vec<String>,
     /// As [`Plan::bonus_traits`]: the same champions with another emblem are another board.
     pub bonus_traits: Vec<String>,
+    /// It has no units and no +1 traits. Unless it's saved, another plan takes its place.
+    pub empty: bool,
 }
 
 impl PlanSummary {
@@ -156,6 +158,7 @@ impl PlanSummary {
             saved: plan.saved,
             unit_ids: plan.units.iter().map(|u| u.unit_id.clone()).collect(),
             bonus_traits: plan.bonus_traits.clone(),
+            empty: plan.is_empty(),
         }
     }
 }
@@ -171,7 +174,7 @@ pub struct PlanState {
     /// The active plan, whole.
     pub active: Plan,
     /// Every plan, the active one and the ones not [`Plan::saved`] included, in list order: new plans
-    /// go at the end. Only the active one, and a saved one in a tab, can have no units. Never empty.
+    /// go at the end. Only the active one, and a saved one in a tab, can be [`PlanSummary::empty`]. There is always one.
     pub plans: Vec<PlanSummary>,
     /// The open plans, in tab order ([`crate::tabs`]). The active one is always among them.
     pub tabs: Vec<Tab>,

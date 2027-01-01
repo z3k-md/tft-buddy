@@ -522,7 +522,7 @@ impl PlanStore {
     /// unless it's saved.
     fn room(&self) -> Result<(), EditError> {
         let active = self.active();
-        let goes = active.units.is_empty() && !active.saved;
+        let goes = active.is_empty() && !active.saved;
         let stay = self.tabs.list().len() - usize::from(goes);
         if stay < MAX_TABS {
             return Ok(());
@@ -586,11 +586,11 @@ impl PlanStore {
         self.dirty = true;
     }
 
-    /// Drops the plans without a champion, so the list never fills with them, but for the active one. A
+    /// Drops the empty plans, so the list never fills with them, but for the active one. A
     /// saved one that was cleared stays while its tab is open: undo can still fill it.
     fn drop_blank_plans(&mut self) {
         let tabs = self.tabs.clone();
-        self.keep(|p| !p.units.is_empty() || (p.saved && tabs.has(&p.id)));
+        self.keep(|p| !p.is_empty() || (p.saved && tabs.has(&p.id)));
     }
 
     /// Brings the tabs, and what's known of each, in step with the plans.

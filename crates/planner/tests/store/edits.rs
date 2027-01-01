@@ -457,6 +457,32 @@ fn a_new_match_starts_on_an_empty_plan() {
     assert!(!s.state().can_undo && s.plans().len() == 2);
 }
 
+/// It's the player's as much as one with champions, whatever leaves it.
+#[test]
+fn a_board_of_emblems_alone_isnt_an_empty_one() {
+    let mut s = new_store();
+    let emblems = ok(&mut s, bonus("DA_Arcanist19", true)).active;
+    let st = ok(&mut s, PlanEdit::New { name: None });
+    assert_eq!((st.tabs.len(), st.plans.len()), (2, 2));
+    let plan_id = emblems.id.clone();
+    let st = ok(&mut s, PlanEdit::Load { plan_id });
+    assert_eq!(st.active, emblems);
+    assert!(st.can_undo);
+
+    // Saved, it's kept when its tab closes, and by a restart.
+    let name = PlanEdit::SaveAs {
+        name: "Arcanist".into(),
+    };
+    let saved_one = ok(&mut s, name).active;
+    ok(&mut s, add("DA_Jinx19"));
+    ok(&mut s, PlanEdit::Undo);
+    let plan_id = saved_one.id.clone();
+    ok(&mut s, PlanEdit::Close { plan_id });
+    let st = opened(saved(&s)).state();
+    let kept = st.plans.iter().find(|p| p.id == saved_one.id).unwrap();
+    assert_eq!(kept.bonus_traits, saved_one.bonus_traits);
+}
+
 #[test]
 fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
     let mut s = new_store();

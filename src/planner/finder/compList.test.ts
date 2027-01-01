@@ -26,6 +26,7 @@ const plan = (name: string, unit: string): PlanSummary => ({
   saved: true,
   unit_ids: [idOf(unit)],
   bonus_traits: [],
+  empty: false,
 });
 
 /** With Kayle and another term: the comps with both, then those without either. */

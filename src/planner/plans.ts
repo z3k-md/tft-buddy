@@ -12,7 +12,9 @@ export interface CompBoard {
 /** The same for any two boards with the same champions and emblems, however ordered; a champion's
  * copies don't count. */
 const boardKey = (unitIds: readonly string[], bonus: readonly string[]) =>
-  unitIds.length ? [...new Set(unitIds)].sort().join('+') + '|' + [...bonus].sort().join('+') : '';
+  unitIds.length || bonus.length
+    ? [...new Set(unitIds)].sort().join('+') + '|' + [...bonus].sort().join('+')
+    : '';
 
 /** The plan with exactly these champions and emblems: the active one if it has them, else the first,
  * one the player saved before one they didn't. */
@@ -64,7 +66,7 @@ export function savedBoards(
   const finds = (p: PlanSummary) =>
     has(p, terms, index) &&
     (compMatches(p, typed.text, index) || (!!typed.terms && has(p, typed.terms, index)));
-  const found = plans.filter((p) => p.saved && p.unit_ids.length && finds(p));
+  const found = plans.filter((p) => p.saved && !p.empty && finds(p));
   return found.filter((p) => planWith(found, p.unit_ids, p.bonus_traits, '')?.id === p.id);
 }
 

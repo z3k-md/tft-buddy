@@ -22,7 +22,8 @@
           "source": "mine",
           "saved": false,
           "unit_ids": [],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": true
         }
       ],
       "tabs": [
@@ -134,7 +135,8 @@
           "source": "mine",
           "saved": false,
           "unit_ids": [],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": true
         },
         {
           "id": "pl_0002",
@@ -154,7 +156,8 @@
           ],
           "bonus_traits": [
             "DA_Prodigy19"
-          ]
+          ],
+          "empty": false
         },
         {
           "id": "pl_0003",
@@ -166,7 +169,8 @@
             "DA_Jinx19",
             "DA_Lux19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         },
         {
           "id": "pl_0004",
@@ -182,7 +186,8 @@
             "DA_Sona19",
             "DA_Lux19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         },
         {
           "id": "pl_0005",
@@ -202,7 +207,8 @@
             "DA_Annie19",
             "DA_Aurora19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         }
       ],
       "tabs": [
@@ -336,7 +342,8 @@
           "source": "mine",
           "saved": false,
           "unit_ids": [],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": true
         },
         {
           "id": "pl_0002",
@@ -354,7 +361,8 @@
             "DA_Aurora19",
             "DA_Annie19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         },
         {
           "id": "pl_0003",
@@ -366,7 +374,8 @@
             "DA_Jinx19",
             "DA_Lux19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         },
         {
           "id": "pl_0004",
@@ -382,7 +391,8 @@
             "DA_Sona19",
             "DA_Lux19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         },
         {
           "id": "pl_0005",
@@ -402,7 +412,8 @@
             "DA_Annie19",
             "DA_Aurora19"
           ],
-          "bonus_traits": []
+          "bonus_traits": [],
+          "empty": false
         }
       ],
       "tabs": [

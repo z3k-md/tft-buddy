@@ -13,6 +13,7 @@ const plan = (id: string, ...unit_ids: string[]): PlanSummary => ({
   saved: true,
   unit_ids,
   bonus_traits: [],
+  empty: !unit_ids.length,
 });
 
 const shown = (plans: PlanSummary[], text = '', ...terms: Term[]) =>
@@ -36,6 +37,10 @@ test('saved boards show once each, and never an empty one', () => {
   // An emblem makes it another board.
   expect(planWith(plans, ['y', 'x'], ['jazz'], 'c')).toBeUndefined();
   expect(planWith(plans, [], [], 'empty')).toBeUndefined();
+
+  // One with only an emblem isn't empty.
+  const emblem = { ...plan('emblem'), bonus_traits: ['jazz'], empty: false };
+  expect(shown([...plans, emblem])).toEqual(['a', 'c', 'emblem']);
 
   // An unsaved board isn't listed, and never stands in for the saved one it matches.
   plans.unshift({ ...plan('draft', 'x'), saved: false });

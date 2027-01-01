@@ -1185,7 +1185,7 @@ export type PlanState = {
   active: Plan;
   /**
    * Every plan, the active one and the ones not [`Plan::saved`] included, in list order: new plans
-   * go at the end. Only the active one, and a saved one in a tab, can have no units. Never empty.
+   * go at the end. Only the active one, and a saved one in a tab, can be [`PlanSummary::empty`]. There is always one.
    */
   plans: Array<PlanSummary>;
   /** The open plans, in tab order ([`crate::tabs`]). The active one is always among them. */
@@ -1220,6 +1220,8 @@ export type PlanSummary = {
   unit_ids: Array<string>;
   /** As [`Plan::bonus_traits`]: the same champions with another emblem are another board. */
   bonus_traits: Array<string>;
+  /** It has no units and no +1 traits. Unless it's saved, another plan takes its place. */
+  empty: boolean;
 };
 
 /** A summon on the board (see the [module docs](self#summons)). */

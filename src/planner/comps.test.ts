@@ -52,6 +52,7 @@ test('the same search matches saved names, champions and their traits, including
     saved: true,
     unit_ids: ['DA_Kayle19', 'unknown'],
     bonus_traits: [],
+    empty: false,
   };
   expect(compMatches(plan, 'REROLL kayle pentakill', index)).toBe(true);
   expect(compMatches(plan, 'reroll jinx', index)).toBe(false);
@@ -67,6 +68,7 @@ test('comps are found by nicknames and without punctuation, as champions are', (
     saved: true,
     unit_ids: units.map(idOf),
     bonus_traits: [],
+    empty: false,
   });
   expect(compMatches(plan('a', "Kai'Sa"), 'kaisa', index)).toBe(true);
   expect(compMatches(plan('a', "Kai'Sa"), "kai'sa", index)).toBe(true);
