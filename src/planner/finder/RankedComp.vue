@@ -30,7 +30,8 @@
   /** The number it leads with: the one they're sorted by, or the average. */
   const lead = computed(() => {
     const by = props.sort === 'count' ? 'avg_place' : props.sort;
-    const value = props.comp[by] ?? props.comp.avg_place;
+    // They're only sorted by what they have.
+    const value = props.comp[by]!;
     const than = props.par === null ? props.overview?.pack?.average : { avg_place: props.par };
     return {
       text: by === 'avg_place' ? fmtAvg(value) : fmtShare(value),

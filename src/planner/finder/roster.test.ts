@@ -9,8 +9,7 @@ const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b));
 
 test('by cost: cheapest first, each by name, every unit once', () => {
   const tiers = costTiers(units);
-  const costs = [...new Set(units.map((u) => u.cost))].sort((a, b) => a - b);
-  expect(tiers.map((t) => t.cost)).toEqual(costs);
+  expect(tiers.map((t) => t.cost)).toEqual([1, 2, 3, 4, 5, 7]);
   for (const tier of tiers) {
     expect(tier.units.every((u) => u.cost === tier.cost)).toBe(true);
     const names = tier.units.map((u) => u.name);

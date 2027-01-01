@@ -82,6 +82,7 @@
   </div>
 </template>
 
+<style scoped src="./lists.css"></style>
 <style scoped>
   .depths {
     display: flex;
@@ -108,24 +109,14 @@
     border-color: var(--accent);
   }
   .row {
-    display: flex;
-    align-items: center;
     gap: 10px;
     width: 100%;
-    height: 34px;
-    padding: 0 6px;
     background: none;
-    border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+    border-width: 0 0 1px;
     text-align: left;
   }
   .row:hover {
     background: var(--hover);
-  }
-  .name {
-    flex: 1;
-    font-size: var(--fs-small);
-    font-weight: 600;
   }
   .share {
     width: 38px;
