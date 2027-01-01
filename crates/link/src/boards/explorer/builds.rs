@@ -294,8 +294,8 @@ impl Boards {
         })
     }
 
-    /// A champion's builds on the set's boards, best first. `with`: items typed too, which a build
-    /// must hold when they're usually on this champion.
+    /// A champion's builds on the set's boards, best first. `with`: items typed too, but for those on
+    /// other champions. A build must hold them when they're usually on this one.
     pub(super) fn builds_of(
         &self,
         set: &Set,

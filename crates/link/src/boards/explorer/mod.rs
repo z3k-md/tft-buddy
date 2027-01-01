@@ -288,7 +288,8 @@ impl Boards {
         }
 
         let builds = units.iter();
-        let builds = builds.filter_map(|&asked| self.builds_of(&set, asked, &items));
+        let builds =
+            builds.filter_map(|&asked| self.builds_of(&set, asked, &atoms.items_on(asked.unit)));
         explored.builds = builds.collect();
         // The builds of a champion typed say who holds what.
         if units.is_empty() {

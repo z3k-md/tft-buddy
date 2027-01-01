@@ -7,7 +7,7 @@ use super::super::Boards;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::super::units::Units;
 use super::CompCarrier;
-use super::comps::Asked;
+use super::comps::{Asked, AskedItem};
 use super::holders::thin;
 use super::index::Step;
 
@@ -80,16 +80,17 @@ impl Carrying {
     }
 }
 
-/// An item typed, and how often each champion wears it on some boards.
+/// An item typed and, when it isn't asked of one champion, how often each wears it on some boards.
 struct Worn {
-    item: ItemNo,
+    asked: AskedItem,
     by: Vec<u32>,
 }
 
 impl Worn {
-    /// Who of `units` wears it most, the first of them on a tie.
+    /// The champion it was asked of, or who of `units` wears it most, the first of them on a tie.
     fn mostly_by(&self, units: impl Iterator<Item = UnitNo>) -> Option<UnitNo> {
-        units.max_by_key(|u| (self.by[usize::from(u.0)], Reverse(u.0)))
+        let most = || units.max_by_key(|u| (self.by[usize::from(u.0)], Reverse(u.0)));
+        self.asked.on.or_else(most)
     }
 }
 
@@ -114,7 +115,7 @@ impl Boards {
 
         let wearing = worn
             .iter()
-            .filter_map(|w| Some((w.mostly_by(shown.iter())?, w.item)));
+            .filter_map(|w| Some((w.mostly_by(shown.iter())?, w.asked.item)));
         let wearing: Vec<(UnitNo, ItemNo)> = wearing.collect();
         let info = |u: UnitNo| self.explorer.unit_info(u);
         let mut carriers = carrying.carriers(shown, &wearing);
@@ -150,10 +151,10 @@ impl Boards {
         Units::of(self.units_of(b))
     }
 
-    fn worn(&self, boards: &[BoardNo], items: &[ItemNo]) -> Vec<Worn> {
+    fn worn(&self, boards: &[BoardNo], items: &[AskedItem]) -> Vec<Worn> {
         let by = vec![0; self.columns.units.len()];
-        let none = |&item: &ItemNo| Worn {
-            item,
+        let none = |&asked: &AskedItem| Worn {
+            asked,
             by: by.clone(),
         };
         let mut worn: Vec<Worn> = items.iter().map(none).collect();
@@ -162,7 +163,8 @@ impl Boards {
         }
         for copy in boards.iter().flat_map(|&b| self.copies_of(b)) {
             for item in copy.items {
-                if let Some(worn) = worn.iter_mut().find(|w| w.item == *item) {
+                let is_it = |w: &&mut Worn| w.asked.on.is_none() && w.asked.item == *item;
+                if let Some(worn) = worn.iter_mut().find(is_it) {
                     worn.by[usize::from(copy.unit.0)] += 1;
                 }
             }

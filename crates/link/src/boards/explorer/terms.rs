@@ -2,7 +2,7 @@
 
 use super::super::Boards;
 use super::super::items::is_completed;
-use super::super::numbers::ItemNo;
+use super::super::numbers::{ItemNo, UnitNo};
 use super::atom::{Atom, Starred};
 use super::index::{Step, TraitNo};
 use super::{MAX_TERMS, Term, TooMany};
@@ -27,6 +27,12 @@ impl Atoms {
 
     pub fn items(&self) -> Vec<ItemNo> {
         self.all.iter().filter_map(Atom::item).collect()
+    }
+
+    /// Those but the ones asked of other champions.
+    pub fn items_on(&self, unit: UnitNo) -> Vec<ItemNo> {
+        let items = self.all.iter().filter_map(|a| a.item_on(unit));
+        items.collect()
     }
 
     pub fn steps(&self) -> Vec<Step> {

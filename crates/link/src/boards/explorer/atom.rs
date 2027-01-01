@@ -95,6 +95,20 @@ impl Atom {
         }
     }
 
+    /// The item, unless it's asked of another champion.
+    pub fn item_on(&self, unit: UnitNo) -> Option<ItemNo> {
+        self.item()
+            .filter(|_| self.holder().is_none_or(|by| by == unit))
+    }
+
+    /// The champion an item is asked of.
+    pub fn holder(&self) -> Option<UnitNo> {
+        match self {
+            Self::Held(by, ..) => Some(*by),
+            _ => None,
+        }
+    }
+
     pub fn step(&self) -> Option<Step> {
         match self {
             Self::Step(step) => Some(*step),

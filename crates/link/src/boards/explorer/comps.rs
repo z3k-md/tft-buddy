@@ -30,18 +30,29 @@ const DEPTHS: usize = 32;
 /// What the player asked for, as a comp's picture must show it.
 pub(super) struct Asked {
     pub steps: Vec<Step>,
-    pub items: Vec<ItemNo>,
+    pub items: Vec<AskedItem>,
     pub units: Vec<UnitNo>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct AskedItem {
+    pub item: ItemNo,
+    /// `None` for whoever holds it.
+    pub on: Option<UnitNo>,
 }
 
 impl Asked {
     /// `atoms` may be fewer than were typed. The champions typed are `units`, all of them.
     fn of(atoms: &[Atom], units: &[UnitNo]) -> Self {
-        let mut items: Vec<ItemNo> = atoms.iter().filter_map(Atom::item).collect();
+        let item = |a: &Atom| {
+            let on = a.holder();
+            a.item().map(|item| AskedItem { item, on })
+        };
+        let mut items: Vec<AskedItem> = atoms.iter().filter_map(item).collect();
         // Components that can only make one item are as good as that item.
         let made = atoms.iter().find_map(Atom::made);
-        if let (Some(&[only]), true) = (made, items.is_empty()) {
-            items.push(only);
+        if let (Some(&[item]), true) = (made, items.is_empty()) {
+            items.push(AskedItem { item, on: None });
         }
         Self {
             steps: atoms.iter().filter_map(Atom::step).collect(),

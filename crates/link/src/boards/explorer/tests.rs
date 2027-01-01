@@ -186,6 +186,46 @@ fn builds_compare_with_the_champions_other_builds() {
 }
 
 #[test]
+fn an_item_on_one_champion_asks_nothing_of_anothers_builds() {
+    let mut b = MadeUp::default();
+    rock(&mut b, 200, TOP, &[("carry", FULL), ("tank", FULL)]);
+    let bare = ["edge", "slayer", "whisper"];
+    rock(&mut b, 200, ALL, &[("carry", FULL), ("tank", &bare)]);
+    let b = b.boards();
+    let of_tank = |blade: Term| {
+        let terms = [unit("carry", 2), unit("tank", 2), blade];
+        explore(&b, &terms).builds.remove(1)
+    };
+    let pinned = of_tank(held("blade", "carry"));
+    let builds: Vec<_> = pinned.builds.iter().map(|b| &b.item_ids[..]).collect();
+    assert_eq!(builds, [FULL, &bare]);
+    assert!(pinned.items.iter().any(|i| i.item_id == "blade"));
+    // On whoever holds it, it's asked of whoever usually does.
+    let anyones = of_tank(item("blade"));
+    let builds: Vec<_> = anyones.builds.iter().map(|b| &b.item_ids[..]).collect();
+    assert_eq!(builds, [FULL]);
+    assert!(anyones.items.iter().all(|i| i.item_id != "blade"));
+}
+
+#[test]
+fn a_comp_is_pictured_with_an_item_on_the_champion_it_was_asked_on() {
+    let mut b = MadeUp::default();
+    let usual = ["edge", "slayer", "whisper"];
+    rock(&mut b, 60, ALL, &[("carry", FULL), ("tank", &usual)]);
+    // More blades than the carry has, all told, but hardly a build with one.
+    rock(&mut b, 70, ALL, &[("carry", FULL), ("tank", &["blade"; 2])]);
+    rock(&mut b, 5, ALL, &[("carry", FULL), ("tank", FULL)]);
+    let terms = [unit("carry", 2), held("blade", "carry")];
+    let row = &explore(&b.boards(), &terms).comps[0].rows[0];
+    let on = |id: &str| {
+        let on = row.carriers.iter().find(|c| c.unit_id == id).unwrap();
+        on.item_ids.clone()
+    };
+    assert_eq!(on("carry"), FULL);
+    assert_eq!(on("tank"), usual);
+}
+
+#[test]
 fn artifacts_and_radiants_are_listed_apart_best_first() {
     let mut b = MadeUp::default();
     let with = |item: &'static str| ["blade", "edge", item];
