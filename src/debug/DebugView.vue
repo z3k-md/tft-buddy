@@ -4,7 +4,7 @@
   // the window (src-tauri/src/windows/debug_panel.rs).
   import { computed, shallowRef } from 'vue';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import type { StatePayload } from '../contract';
+  import type { CollabStatus, StatePayload } from '../contract';
   import { useEvent } from '../lifecycle';
   import { invoke } from '../ipc';
   import { latest } from '../ui/latest';
@@ -14,14 +14,22 @@
   const payload = shallowRef<StatePayload | null>(null);
   void useEvent('gamestate://state', (p) => (payload.value = p));
 
+  const names = shallowRef(new Map<string, string>());
+  /** The id itself until the names are here. */
+  const nameOf = (id: string) => names.value.get(id) ?? id;
+  void invoke('planner_catalog').then(({ units, summons }) => {
+    names.value = new Map([...units, ...summons].map(({ id, name }) => [id, name]));
+  });
+
   let last: Narrowing | null = null;
-  const line = shallowRef(view(null, null));
+  const status = shallowRef<CollabStatus | null>(null);
+  const line = computed(() => view(status.value, last, nameOf));
   const collab = latest(
     () => invoke('planner_collab'),
-    (status) => {
+    (now) => {
       const stage = payload.value?.state.stage.value;
-      if (status) last = narrowed(last, status, stage ? round(stage) : null);
-      line.value = view(status, last);
+      if (now) last = narrowed(last, now, stage ? round(stage) : null);
+      status.value = now;
     }
   );
   void collab.loadAfter(useEvent('planner://collab', collab.accept));
@@ -43,7 +51,7 @@
       {{ collapsed ? '+' : '−' }}
     </button>
   </header>
-  <Readings v-if="payload && !collapsed" :payload="payload" :collab="line" />
+  <Readings v-if="payload && !collapsed" :payload="payload" :collab="line" :name-of="nameOf" />
 </template>
 
 <style scoped>

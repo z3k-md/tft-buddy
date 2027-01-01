@@ -2,7 +2,7 @@
 // the shop rules groups out, full only once the game's group is known; then its champions and
 // the round it became known. Shop reads that disagree with the group are named, in red.
 import type { CollabStatus, Stage } from '../contract';
-import { championName } from './units';
+import type { NameOf } from './units';
 
 /** "2-1". */
 export const round = ({ stage, round }: Stage) => `${stage}-${round}`;
@@ -51,16 +51,18 @@ export type CollabView =
     };
 
 /** Who the shop showed against a group: its champions without Collab, others with it. */
-function against(status: CollabStatus, group: string[]): string {
-  const out = status.ruled_out
-    .filter((u) => group.includes(u))
-    .map((u) => `${championName(u)} without`);
-  const stray = status.seen.filter((u) => !group.includes(u)).map((u) => `${championName(u)} with`);
+function against(status: CollabStatus, group: string[], nameOf: NameOf): string {
+  const out = status.ruled_out.filter((u) => group.includes(u)).map((u) => `${nameOf(u)} without`);
+  const stray = status.seen.filter((u) => !group.includes(u)).map((u) => `${nameOf(u)} with`);
   return [...out, ...stray].join(', ');
 }
 
 /** `last` is the narrowing that left the groups in `status`. */
-export function view(status: CollabStatus | null, last: Narrowing | null): CollabView {
+export function view(
+  status: CollabStatus | null,
+  last: Narrowing | null,
+  nameOf: NameOf
+): CollabView {
   if (!status) return { kind: 'none' };
   const total = status.groups.length;
   if (status.group === null) {
@@ -74,10 +76,10 @@ export function view(status: CollabStatus | null, last: Narrowing | null): Colla
   const picked = status.picked !== null;
   return {
     kind: 'known',
-    units: group.map(championName),
+    units: group.map(nameOf),
     picked,
     at: !picked && status.left.length === 1 && last ? last.round : null,
     progress: 1,
-    disagree: against(status, group),
+    disagree: against(status, group, nameOf),
   };
 }

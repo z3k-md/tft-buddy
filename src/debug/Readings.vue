@@ -7,9 +7,9 @@
   import CollabLine from './CollabLine.vue';
   import { round, type CollabView } from './collab';
   import { seen, show } from './known';
-  import { unitLines } from './units';
+  import { unitLines, type NameOf } from './units';
 
-  const props = defineProps<{ payload: StatePayload; collab: CollabView }>();
+  const props = defineProps<{ payload: StatePayload; collab: CollabView; nameOf: NameOf }>();
   const state = computed(() => props.payload.state);
   const say = <T,>(field: Known<T>, fmt?: (value: T) => string) =>
     show(field, props.payload.now_ms, fmt);
@@ -120,7 +120,7 @@
       <p v-else class="dim">not on screen</p>
     </section>
     <ol class="units" :class="{ held: !onScreen(state.board) }">
-      <li v-for="(u, i) in unitLines(state.board.value?.units ?? [])" :key="i">
+      <li v-for="(u, i) in unitLines(state.board.value?.units ?? [], nameOf)" :key="i">
         <span class="spot dim">{{ u.spot }}</span>
         <span class="name" :class="{ dim: u.name === '?' }">{{ u.name }}</span>
         <span>{{ u.star }}</span>
