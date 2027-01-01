@@ -49,13 +49,14 @@
   }>();
   const { question, comp: named, par, showItems } = props.finder;
   const { top, markedId } = props.comps;
-  const { builds, items, kinds, kind, slams, known, pick, letGo } = useItemList({
+  const { builds, items, kinds, kind, slams, known, pick, put, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
     finder: props.finder,
     sure: true,
     seek: (terms, levels) => emit('seek', terms, levels),
+    adjustEmblem: props.actions.adjustEmblem,
   });
 
   const BUILDS = 2;
@@ -153,7 +154,7 @@
         :rows="slams"
         :compares="known.size > 0"
         @pick="pick"
-        @put="pick"
+        @put="put"
         @let-go="letGo"
       />
     </template>
@@ -170,7 +171,7 @@
         :rows="u.best"
         compares
         @pick="pick"
-        @put="pick"
+        @put="put"
         @let-go="letGo"
       />
     </template>

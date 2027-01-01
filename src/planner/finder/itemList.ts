@@ -72,6 +72,8 @@ export function useItemList(opts: {
   finder: Shown<Finder>;
   /** Opens Explorer on who the item among these does most for. */
   seek: (terms: Term[], levels: Levels | null) => void;
+  /** One more of a trait's emblem on the board, or one less. */
+  adjustEmblem: (traitId: string, add: boolean) => void;
   /** Only the craftable items there are numbers for, and enough of them. */
   sure?: boolean;
 }) {
@@ -223,7 +225,18 @@ export function useItemList(opts: {
     const next = items.map((i): Term => ({ kind: 'item', id: i, on }));
     ask([...rest, ...next], holding.value ? 'items' : tab.value);
   }
-  const letGo = (id: string) => dropLast(itemTerm(opts.index(), id));
+  /** An item for the board, or off it. It takes only emblems: another is picked, or let go. */
+  const emblemOf = (id: string) => opts.index().item(id)?.grants_trait;
+  function put(id: string) {
+    const trait = emblemOf(id);
+    if (trait) opts.adjustEmblem(trait, true);
+    else pick(id);
+  }
+  function letGo(id: string) {
+    const trait = emblemOf(id);
+    if (trait) opts.adjustEmblem(trait, false);
+    else dropLast(itemTerm(opts.index(), id));
+  }
 
-  return { builds, items, others, kinds, kind, slams, known, listed, pick, letGo };
+  return { builds, items, others, kinds, kind, slams, known, listed, pick, put, letGo };
 }

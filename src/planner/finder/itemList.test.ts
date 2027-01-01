@@ -23,6 +23,7 @@ const unit = unitTerm(index, all.unit_id);
 function setup(explored = slams, sure = false) {
   const asked: string[][] = [];
   const sought: unknown[][] = [];
+  const board: unknown[][] = [];
   const { finder, list } = mountSetup(() => {
     const pk = shallowRef(pack);
     const finder = useFinder({
@@ -36,6 +37,7 @@ function setup(explored = slams, sure = false) {
       finder,
       sure,
       seek: (...of) => sought.push(of),
+      adjustEmblem: (...of) => board.push(of),
       bridge: {
         statsBuilds: async (unit_id, holding) => {
           asked.push(holding);
@@ -46,10 +48,29 @@ function setup(explored = slams, sure = false) {
     return { finder, list };
   }).result;
   const held = () => finder.terms.value.slice(1).map((t) => t.id);
-  return { finder, list, asked, sought, held };
+  return { finder, list, asked, sought, board, held };
 }
 
 describe('useItemList', () => {
+  test('only an emblem goes on the board, and comes off it', () => {
+    const { finder, list, board, sought, held } = setup();
+    const { item, trait } = index.emblems[0];
+    list.put(item.id);
+    list.letGo(item.id);
+    expect([board, sought]).toEqual([
+      [
+        [trait.id, true],
+        [trait.id, false],
+      ],
+      [],
+    ]);
+    finder.pick(unit);
+    list.put(crafted[0]);
+    expect(held()).toEqual([crafted[0]]);
+    list.letGo(crafted[0]);
+    expect([held(), board]).toMatchObject([[], { length: 2 }]);
+  });
+
   test('with nothing searched, every craftable item and no numbers', () => {
     const { list } = setup();
     expect(list.items.value).toHaveLength(crafted.length);

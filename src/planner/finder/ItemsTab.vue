@@ -30,12 +30,13 @@
     seek: [terms: Term[], levels: Levels | null];
   }>();
   const { question, ranked, showItems } = props.finder;
-  const { builds, items, others, kinds, kind, slams, listed, pick, letGo } = useItemList({
+  const { builds, items, others, kinds, kind, slams, listed, pick, put, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
     bridge: props.bridge,
     finder: props.finder,
     seek: (terms, levels) => emit('seek', terms, levels),
+    adjustEmblem: props.actions.adjustEmblem,
   });
 
   /** Of a champion's builds; its items are under them. */
@@ -71,14 +72,8 @@
     question.value.length > 0 && rows.some((r) => r.delta !== null);
 
   const traitOf = (id: string) => props.index.item(id)?.grants_trait ?? null;
-  function put(id: string, add: boolean) {
-    const trait = traitOf(id);
-    if (trait) props.actions.adjustEmblem(trait, add);
-    else if (add) pick(id);
-    else letGo(id);
-  }
   /** Without the ranked games an emblem has only the board to go to. */
-  const click = (id: string) => (ranked.value ? pick(id) : put(id, true));
+  const click = (id: string) => (ranked.value ? pick(id) : put(id));
 </script>
 
 <template>
@@ -102,8 +97,8 @@
         :rows="g.rows"
         :compares="compares(g.rows)"
         @pick="click"
-        @put="(id) => put(id, true)"
-        @let-go="(id) => put(id, false)"
+        @put="put"
+        @let-go="letGo"
         @hover="(id) => emit('light', id && traitOf(id))"
       />
     </template>
