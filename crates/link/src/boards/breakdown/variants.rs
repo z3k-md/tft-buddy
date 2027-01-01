@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use super::super::Boards;
-use super::super::fit::Change;
+use super::super::fit::{Change, Close};
 use super::super::items::distinct;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::Tally;
@@ -16,17 +16,9 @@ use super::{EmblemHolders, EmblemPick, Game, JoinPick, SwapPick, usual_holder};
 const PLAYED: usize = 8;
 const LISTED: usize = 5;
 
-/// The best of those played most, best first, each against the boards `without` has for it. The
-/// ones that can't be compared are left out.
-fn best<K: Copy>(
-    found: BTreeMap<K, Tally>,
-    without: impl Fn(K, &Tally) -> Tally,
-) -> Vec<(K, Change)> {
-    let change = |(what, with): (K, Tally)| {
-        let change = Change::between(&with, &without(what, &with))?;
-        Some((what, change))
-    };
-    let mut changes: Vec<_> = found.into_iter().filter_map(change).collect();
+/// The best of those played most, best first.
+fn best<K>(changes: impl Iterator<Item = (K, Change)>) -> Vec<(K, Change)> {
+    let mut changes: Vec<_> = changes.collect();
     changes.sort_by_key(|(_, c)| Reverse(c.games));
     changes.truncate(PLAYED);
     changes.sort_by(|(_, a), (_, b)| a.delta.total_cmp(&b.delta));
@@ -55,7 +47,8 @@ impl Boards {
             }
         }
         let holder = |emblem| usual_holder(holders, emblem, board.iter().copied());
-        best(with, |_, _| without)
+        let against_none = |(&emblem, with)| Some((emblem, Change::between(with, &without)?));
+        best(with.iter().filter_map(against_none))
             .into_iter()
             .map(|(emblem, change)| EmblemPick {
                 item_id: self.item_id(emblem).to_owned(),
@@ -71,26 +64,11 @@ impl Boards {
         pool: &[&Game],
         team: Units,
     ) -> (Vec<JoinPick>, Vec<SwapPick>) {
-        // The boards with all of the team, and those of them with each champion beside it.
-        let mut whole = Tally::default();
-        let mut joined: BTreeMap<UnitNo, Tally> = BTreeMap::new();
-        // Those with all but one of it, by who's out and who's in.
-        let mut swapped: BTreeMap<(UnitNo, UnitNo), Tally> = BTreeMap::new();
+        let mut close = Close::default();
         for g in pool {
-            let others = g.units.without(team);
-            if g.missing == Units::default() {
-                whole.add(g.finish);
-                for unit in others.iter() {
-                    joined.entry(unit).or_default().add(g.finish);
-                }
-            } else if let Some(out) = g.missing.single() {
-                for into in others.iter() {
-                    swapped.entry((out, into)).or_default().add(g.finish);
-                }
-            }
+            close.add(g.missing, g.units.without(team), g.finish);
         }
-        let without = |unit| joined.get(&unit).map_or(whole, |with| whole.less(with));
-        let swaps = best(swapped, |(_, into), _| without(into))
+        let swaps = best(close.swaps())
             .into_iter()
             .map(|((out, into), change)| SwapPick {
                 out: self.unit_id(out).to_owned(),
@@ -98,7 +76,7 @@ impl Boards {
                 change,
             })
             .collect();
-        let joins = best(joined, |_, with| whole.less(with))
+        let joins = best(close.joins())
             .into_iter()
             .map(|(unit, change)| JoinPick {
                 unit_id: self.unit_id(unit).to_owned(),

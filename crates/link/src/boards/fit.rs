@@ -9,7 +9,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::numbers::UnitNo;
-use super::tally::Tally;
+use super::tally::{Finish, Tally};
 use super::units::Units;
 use super::{Boards, Levels, MIN_SHOWN};
 
@@ -51,6 +51,51 @@ impl Change {
     }
 }
 
+/// The boards with a team, or all but one of it, by who else is on them.
+#[derive(Default)]
+pub(super) struct Close {
+    whole: Tally,
+    /// The whole ones with each champion too.
+    joined: BTreeMap<UnitNo, Tally>,
+    /// By who's out and who's in.
+    swapped: BTreeMap<(UnitNo, UnitNo), Tally>,
+}
+
+impl Close {
+    /// A board without `missing` of the team and with `others` beside it.
+    pub fn add(&mut self, missing: Units, others: Units, finish: Finish) {
+        if missing == Units::default() {
+            self.whole.add(finish);
+            for unit in others.iter() {
+                self.joined.entry(unit).or_default().add(finish);
+            }
+        } else if let Some(out) = missing.single() {
+            for into in others.iter() {
+                let swapped = self.swapped.entry((out, into));
+                swapped.or_default().add(finish);
+            }
+        }
+    }
+
+    /// The whole ones without `unit`: what it's compared with, joining or swapped in.
+    fn without(&self, unit: UnitNo) -> Tally {
+        let joined = self.joined.get(&unit);
+        joined.map_or(self.whole, |with| self.whole.less(with))
+    }
+
+    pub fn joins(&self) -> impl Iterator<Item = (UnitNo, Change)> {
+        let joined = self.joined.iter();
+        joined.filter_map(|(&unit, with)| Some((unit, Change::between(with, &self.without(unit))?)))
+    }
+
+    pub fn swaps(&self) -> impl Iterator<Item = ((UnitNo, UnitNo), Change)> {
+        self.swapped.iter().filter_map(|(&swap, with)| {
+            let without = self.without(swap.1);
+            Some((swap, Change::between(with, &without)?))
+        })
+    }
+}
+
 impl Boards {
     /// `unit` on a board with `team`, by the ranked boards that ended at `levels`. Nothing when
     /// it's there already, or the boards don't know everyone.
@@ -64,33 +109,20 @@ impl Boards {
             return Fit::default();
         }
 
-        // Boards with all of the team, by whether they have `unit`.
-        let (mut joined, mut whole) = (Tally::default(), Tally::default());
-        // Those with `unit` and all but one of it.
-        let mut replaced: BTreeMap<UnitNo, Tally> = BTreeMap::new();
+        let unit = Units::of(&[unit]);
+        let mut close = Close::default();
         for b in self.all().filter(|&b| levels.has(self.level(b))) {
             let on = Units::of(self.units_of(b));
-            let missing = team.without(on);
-            let tally = match (on.has(unit), missing.single()) {
-                (true, Some(out)) => replaced.entry(out).or_default(),
-                _ if missing != Units::default() => continue,
-                (true, None) => &mut joined,
-                (false, _) => &mut whole,
-            };
-            tally.add(self.finish(b));
+            close.add(team.without(on), on.shared(unit), self.finish(b));
         }
-        let mut replaces: Vec<Replaced> = replaced
-            .iter()
-            .filter_map(|(&out, with)| {
-                Some(Replaced {
-                    unit_id: self.unit_id(out).to_owned(),
-                    change: Change::between(with, &whole)?,
-                })
-            })
-            .collect();
+        let swaps = close.swaps().map(|((out, _), change)| Replaced {
+            unit_id: self.unit_id(out).to_owned(),
+            change,
+        });
+        let mut replaces: Vec<Replaced> = swaps.collect();
         replaces.sort_by(|a, b| a.change.delta.total_cmp(&b.change.delta));
         Fit {
-            joins: Change::between(&joined, &whole),
+            joins: close.joins().next().map(|(_, change)| change),
             replaces,
         }
     }
