@@ -25,7 +25,7 @@ use self::live::Live;
 use crate::collector::Collector;
 use crate::cut::{Region, Seen};
 use crate::gate::{Scene, Verdict};
-use crate::ingress::{Due, Ingress};
+use crate::ingress::{Ingress, Part};
 use crate::matches::{Epoch, MatchWatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
@@ -140,46 +140,40 @@ impl Hub {
         let frame = frame.into();
         let _span = buddy_perf::span("frame").size(frame.dimensions());
         let mut ingress = lock(&self.ingress);
-        let mut board_print = match ingress.due(frame, t_ms) {
-            Due::Whole => None,
-            Due::Nothing => return ingress.scene(),
-            Due::Board(board) => {
-                let print = print_of(&board);
-                if self.has_read(&board, &print) {
-                    return ingress.scene();
-                }
-                Some(print)
-            }
+        let due = ingress.due(frame, t_ms);
+        let known_new = match &due.part {
+            Part::Nothing => return ingress.scene(),
+            Part::Board(board) if self.has_read(board) => return ingress.scene(),
+            Part::Board(_) => true,
+            Part::Whole => false,
         };
         let round = lock(&self.shared.live).state.stage.value;
         let lanes = *lock(&self.lanes);
-        let (verdict, seen) = ingress.admit(frame, t_ms, round, |r| lanes.read(r));
+        let (verdict, seen) = ingress.admit(due, round, |r| lanes.read(r));
         self.shared.judged(verdict, lanes, t_ms);
         for seen in seen {
-            let known = board_print.take_if(|_| seen.region() == Region::Board);
-            self.hand_out(&seen, known.unwrap_or_else(|| print_of(&seen)));
+            if known_new || !self.has_read(&seen) {
+                self.hand_out(&seen);
+            }
         }
         verdict.scene
     }
 
-    /// Whether a region, with this print, looks the same as when its lane last read it, which then
-    /// counts as another look at it.
-    fn has_read(&self, seen: &Seen<'_>, print: &[u8]) -> bool {
+    /// Whether a region looks the same as when its lane last read it, which then counts as another
+    /// look at it.
+    fn has_read(&self, seen: &Seen<'_>) -> bool {
         let (region, t_ms) = (seen.region(), seen.meta.t_ms);
         let generation = lock(&self.shared.live).generation();
         let slot = self.shared.slot(region);
-        let read = slot.has_read(region, print, generation, t_ms);
+        let read = slot.has_read(region, seen.fingerprint(), generation, t_ms);
         if read {
             self.shared.unchanged(generation, region, t_ms);
         }
         read
     }
 
-    /// Hands a region to its lane, unless that has read it.
-    fn hand_out(&self, seen: &Seen<'_>, print: Vec<u8>) {
-        if self.has_read(seen, &print) {
-            return;
-        }
+    /// Hands a region to its lane.
+    fn hand_out(&self, seen: &Seen<'_>) {
         let region = seen.region();
         let slot = self.shared.slot(region);
         let generation = lock(&self.shared.live).generation();
@@ -191,7 +185,7 @@ impl Hub {
         buddy_perf::took_since("lane.given", region.name(), seen.meta.t_ms);
         let overtaken = slot.put(Put {
             cut: Arc::new(cut),
-            print,
+            print: seen.fingerprint().to_vec(),
             generation,
             at: Instant::now(),
         });
@@ -286,7 +280,9 @@ impl Hub {
     fn submit_all(&self, frame: &image::RgbaImage, t_ms: u64) {
         let mut ingress = lock(&self.ingress);
         for seen in ingress.find(frame.into(), t_ms, |_| true) {
-            self.hand_out(&seen, print_of(&seen));
+            if !self.has_read(&seen) {
+                self.hand_out(&seen);
+            }
         }
     }
 }
@@ -300,11 +296,6 @@ impl Drop for Hub {
             let _ = thread.join();
         }
     }
-}
-
-fn print_of(seen: &Seen<'_>) -> Vec<u8> {
-    let _span = buddy_perf::span_of("frame.compare", seen.region().name());
-    seen.fingerprint()
 }
 
 impl Shared {

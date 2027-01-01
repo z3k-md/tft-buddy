@@ -45,7 +45,8 @@ fn seen(frame: &RgbaImage) -> [(Scene, Vec<Region>); 2] {
     let mut ingress = Ingress::new();
     [0, LATER].map(|t_ms| {
         let round = Some(Stage { stage: 3, round: 5 });
-        let (verdict, cuts) = ingress.admit(frame, t_ms, round, |_| true);
+        let due = ingress.due(frame, t_ms);
+        let (verdict, cuts) = ingress.admit(due, round, |_| true);
         (verdict.scene, cuts.iter().map(Seen::region).collect())
     })
 }
@@ -121,7 +122,8 @@ fn the_regions_over_the_shop_are_cut_where_the_shop_is() {
     };
     let mut ingress = Ingress::new();
     let mut cut = |frame: &RgbaImage, t_ms| {
-        let (_, cuts) = ingress.admit(frame, t_ms, None, |_| true);
+        let due = ingress.due(frame, t_ms);
+        let (_, cuts) = ingress.admit(due, None, |_| true);
         cuts.iter()
             .find(|c| c.region() == Region::Gold)
             .map(Seen::cut)

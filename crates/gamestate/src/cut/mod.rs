@@ -3,6 +3,7 @@
 mod fingerprint;
 mod region;
 
+use std::cell::OnceCell;
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -195,20 +196,31 @@ pub(crate) fn crop(image: &RgbaImage, r: Px) -> RgbaImage {
 }
 
 /// A region where it lies in a frame, before anything of it is copied.
-#[derive(Clone, Copy)]
 pub struct Seen<'a> {
     pub meta: CutMeta,
     pub pixels: Frame<'a>,
+    print: OnceCell<Vec<u8>>,
 }
 
-impl Seen<'_> {
+impl<'a> Seen<'a> {
+    pub fn new(meta: CutMeta, pixels: Frame<'a>) -> Self {
+        Self {
+            meta,
+            pixels,
+            print: OnceCell::new(),
+        }
+    }
+
     pub fn region(&self) -> Region {
         self.meta.region
     }
 
-    /// [`Cut::fingerprint`], of the cut this would be.
-    pub fn fingerprint(&self) -> Vec<u8> {
-        fingerprint::fingerprint(self.region(), self.pixels)
+    /// [`Cut::fingerprint`], of the cut this would be: taken once, when it's first asked for.
+    pub fn fingerprint(&self) -> &[u8] {
+        self.print.get_or_init(|| {
+            let _span = buddy_perf::span_of("frame.compare", self.region().name());
+            fingerprint::fingerprint(self.region(), self.pixels)
+        })
     }
 
     pub fn cut(&self) -> Cut {

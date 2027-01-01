@@ -23,9 +23,14 @@ pub struct Ingress {
     whole_ms: Option<u64>,
 }
 
-/// What there is to look at in a frame before it's judged.
-pub enum Due<'a> {
-    /// All of it: the gate judges it anew ([`Ingress::admit`]).
+/// A frame, and what there is to look at in it: [`Ingress::admit`] judges it, if that's worth it.
+pub struct Due<'a> {
+    frame: Frame<'a>,
+    t_ms: u64,
+    pub part: Part<'a>,
+}
+
+pub enum Part<'a> {
     Whole,
     /// Only the board, as the last frame that was judged showed it open. If it looks as it did, the
     /// frame has nothing else to say.
@@ -48,12 +53,16 @@ impl Ingress {
 
     /// What there is to look at in a frame captured at `t_ms`.
     pub fn due<'a>(&mut self, frame: impl Into<Frame<'a>>, t_ms: u64) -> Due<'a> {
-        if self.whole(t_ms) {
-            return Due::Whole;
-        }
-        let open = self.verdict.opens(Region::Board);
-        let board = self.find(frame.into(), t_ms, |r| open && r == Region::Board);
-        board.into_iter().next().map_or(Due::Nothing, Due::Board)
+        let frame = frame.into();
+        let since_whole = self.whole_ms.map(|last| t_ms.saturating_sub(last));
+        let part = if since_whole.is_none_or(|ms| ms + EARLY_MS >= WHOLE_EVERY_MS) {
+            Part::Whole
+        } else {
+            let open = self.verdict.opens(Region::Board);
+            let mut board = self.find(frame, t_ms, |r| open && r == Region::Board);
+            board.pop().map_or(Part::Nothing, Part::Board)
+        };
+        Due { frame, t_ms, part }
     }
 
     /// What the last frame judged showed.
@@ -61,23 +70,15 @@ impl Ingress {
         self.verdict.scene
     }
 
-    /// Whether a frame captured at `t_ms` is to be looked at whole.
-    fn whole(&self, t_ms: u64) -> bool {
-        let last = self.whole_ms;
-        last.is_none_or(|last| t_ms.saturating_sub(last) + EARLY_MS >= WHOLE_EVERY_MS)
-    }
-
-    /// Judges a frame captured at `t_ms` and finds the regions worth reading in it
-    /// ([`crate::gate`]), of those `read`: only the board between two frames looked at whole. `round`
-    /// is the last one read off the bar.
+    /// Judges a frame and finds the regions worth reading in the part that's due ([`crate::gate`]), of
+    /// those `read`. `round` is the last one read off the bar.
     pub fn admit<'a>(
         &mut self,
-        frame: impl Into<Frame<'a>>,
-        t_ms: u64,
+        due: Due<'a>,
         round: Option<Stage>,
         read: impl Fn(Region) -> bool,
     ) -> (Verdict, Vec<Seen<'a>>) {
-        let frame = frame.into();
+        let Due { frame, t_ms, part } = due;
         let screen = Screen::new(frame.width(), frame.height());
         let verdict = {
             let _span = buddy_perf::span("gate");
@@ -86,12 +87,15 @@ impl Ingress {
             self.gate.judge(&cues, round, t_ms, covered)
         };
         self.verdict = verdict;
-        let whole = self.whole(t_ms);
-        if whole {
-            self.whole_ms = Some(t_ms);
-        }
-        let due = |r| whole || r == Region::Board;
-        let seen = self.find(frame, t_ms, |r| due(r) && read(r) && verdict.opens(r));
+        let opens = |r| read(r) && verdict.opens(r);
+        let seen = match part {
+            Part::Whole => {
+                self.whole_ms = Some(t_ms);
+                self.find(frame, t_ms, opens)
+            }
+            Part::Board(board) if opens(Region::Board) => vec![board],
+            Part::Board(_) | Part::Nothing => Vec::new(),
+        };
         (verdict, seen)
     }
 
@@ -138,7 +142,7 @@ impl Ingress {
                     y: r.y,
                 };
                 meta.check(pixels.dimensions()).ok()?;
-                Some(Seen { meta, pixels })
+                Some(Seen::new(meta, pixels))
             })
             .collect()
     }
@@ -170,11 +174,15 @@ mod tests {
     #[test]
     fn a_frame_that_shows_no_match_gives_no_cuts() {
         let (whole, empty) = (RgbaImage::new(3440, 1440), RgbaImage::new(0, 0));
-        let (verdict, cuts) = Ingress::new().admit(&whole, 7, None, |_| true);
+        let admit = |frame| {
+            let mut ingress = Ingress::new();
+            let due = ingress.due(frame, 7);
+            ingress.admit(due, None, |_| true)
+        };
+        let (verdict, cuts) = admit(&whole);
         assert_eq!(verdict, Verdict::default());
         assert!(cuts.is_empty());
-        let (_, cuts) = Ingress::new().admit(&empty, 7, None, |_| true);
-        assert!(cuts.is_empty());
+        assert!(admit(&empty).1.is_empty());
     }
 
     #[test]
@@ -189,13 +197,13 @@ mod tests {
             (1_190, true),
         ] {
             let due = ingress.due(&frame, t_ms);
-            assert_eq!(matches!(due, Due::Whole), whole, "{t_ms}");
-            ingress.admit(&frame, t_ms, None, |_| true);
+            assert_eq!(matches!(due.part, Part::Whole), whole, "{t_ms}");
+            ingress.admit(due, None, |_| true);
         }
         // The board is there while it's open.
-        assert!(matches!(ingress.due(&frame, 1_200), Due::Nothing));
+        assert!(matches!(ingress.due(&frame, 1_200).part, Part::Nothing));
         ingress.verdict.board = true;
-        let Due::Board(board) = ingress.due(&frame, 1_200) else {
+        let Part::Board(board) = ingress.due(&frame, 1_200).part else {
             panic!("no board");
         };
         assert_eq!(board.region(), Region::Board);

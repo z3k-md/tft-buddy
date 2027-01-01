@@ -178,7 +178,8 @@ impl Replay {
     /// What the gate lets through of a frame, and the regions it closes.
     fn cuts(&mut self, frame: &RgbaImage, t_ms: u64) -> (Vec<Cut>, Vec<Region>) {
         let (ingress, round) = (&mut self.ingress, self.state.stage.value);
-        let (verdict, mut seen) = ingress.admit(frame, t_ms, round, |r| REGIONS.contains(&r));
+        let due = ingress.due(frame, t_ms);
+        let (verdict, mut seen) = ingress.admit(due, round, |r| REGIONS.contains(&r));
         if self.video && verdict.scene == Scene::Unsure {
             seen.extend(ingress.find(frame.into(), t_ms, |r| r == Region::Board));
         }
