@@ -142,8 +142,12 @@ impl StarWatch {
                     unit_ids: unit_ids.to_vec(),
                     seen_ms: t_ms,
                 });
-            } else if *slot == ShopSlot::Empty
-                && !changed
+            } else if *slot != ShopSlot::Empty {
+                if changed {
+                    // Another card was dealt here, and hasn't been made out.
+                    *card = None;
+                }
+            } else if !changed
                 && let Some(Card { unit_ids, seen_ms }) = card.take()
                 && t_ms.saturating_sub(seen_ms) <= card_for
             {
@@ -418,5 +422,13 @@ mod tests {
         w.still(3200, ["", "", "", "", "?"]);
         w.shop_unchanged(5000);
         assert!(w.still(5100, ["", "", "", "", ""]).is_empty());
+    }
+
+    #[test]
+    fn a_reroll_that_deals_one_slot_its_champion_again_forgets_the_others() {
+        let mut w = started(stars(6, 2, 0));
+        let dealt = [JINX, "?", "DA_Ashe19", LUX, LUX];
+        w.shop(&shop(dealt), [false, true, true, true, true], 1100);
+        assert!(w.still(1200, [JINX, "", "DA_Ashe19", LUX, LUX]).is_empty());
     }
 }
