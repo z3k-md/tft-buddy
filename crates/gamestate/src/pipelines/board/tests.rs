@@ -92,20 +92,26 @@ fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
     assert!(!still.expect("a planning board").dragging);
 }
 
+/// Puts a unit in the player's hand, over the one on `hex`, with its outline beginning this far under
+/// the top of its bar.
+fn hold_over(cut: &mut Cut, hex: (usize, usize), begins: f32) {
+    let (x, feet) = (hexes::x(hex) + 20.0, hexes::ROW_Y[hex.0] - 40.0);
+    unit(cut, (x, feet), 1);
+    paint::outlined_hexes(cut);
+    let outlined = Px {
+        x: (1720.0 + x - 40.0) as u32,
+        y: (feet - bars::TO_FEET + begins) as u32,
+        w: 80,
+        h: 110,
+    };
+    paint::outline(cut, outlined);
+}
+
 #[test]
 fn the_outline_tells_which_of_two_is_in_the_hand() {
     let upper = |begins: f32| {
         let mut cut = board(&[((2, 2), 1)], &[]);
-        let (x, feet) = (hexes::x((2, 2)) + 20.0, hexes::ROW_Y[2] - 40.0);
-        unit(&mut cut, (x, feet), 1);
-        paint::outlined_hexes(&mut cut);
-        let outlined = Px {
-            x: (1720.0 + x - 40.0) as u32,
-            y: (feet - bars::TO_FEET + begins) as u32,
-            w: 80,
-            h: 110,
-        };
-        paint::outline(&mut cut, outlined);
+        hold_over(&mut cut, (2, 2), begins);
         let read = inspect(&cut, RoundKind::Unknown).expect("a planning board");
         let in_hand = read.in_hand.map(|u| read.units[u].bar.y);
         let highest = read.units.iter().map(|u| u.bar.y).min();
@@ -229,17 +235,20 @@ fn red_bars_are_read_by_the_round_the_state_shows() {
     assert_eq!(read(&mut p, late).1, Phase::Unsure);
 }
 
+/// The cut with the player's nameplate over the bar of whoever is on `hex`.
+fn plated(mut cut: Cut, hex: (usize, usize)) -> Cut {
+    let x = (1720.0 + hexes::x(hex)) as u32 - cut.meta.x;
+    let y = (hexes::ROW_Y[hex.0] - bars::TO_FEET) as u32 - cut.meta.y;
+    paint::plate(&mut cut.image, x - 80, y - 12, 1.0);
+    cut
+}
+
 #[test]
 fn a_unit_whose_bar_is_under_the_players_nameplate_is_still_there() {
     let hidden = (1, 2);
     let others = [((0, 3), 2), ((3, 6), 1)];
     let all = [others[0], others[1], (hidden, 2)];
-    let plated = |mut cut: Cut| {
-        let x = (1720.0 + hexes::x(hidden)) as u32 - cut.meta.x;
-        let y = (hexes::ROW_Y[1] - bars::TO_FEET) as u32 - cut.meta.y;
-        paint::plate(&mut cut.image, x - 80, y - 12, 1.0);
-        cut
-    };
+    let plated = |cut: Cut| plated(cut, hidden);
     let units = |p: &mut BoardPipeline, cut: Cut| p.read_in(&cut, RoundKind::Pvp).0.unwrap().units;
     let spots = |p: &mut BoardPipeline, cut: Cut| {
         let units = units(p, cut);
@@ -265,6 +274,21 @@ fn a_unit_whose_bar_is_under_the_players_nameplate_is_still_there() {
     // With nothing over it, it's gone.
     assert_eq!(spots(&mut p, board(&all, &[])).len(), 3);
     assert_eq!(spots(&mut p, board(&others, &[])).len(), 2);
+}
+
+#[test]
+fn the_one_in_the_hand_is_told_from_one_under_the_nameplate() {
+    let (first, under, from) = ((0, 3), (2, 2), (3, 6));
+    let mut p = BoardPipeline::default();
+    let before = board(&[(first, 1), (under, 1), (from, 1)], &[]);
+    assert!(p.read_in(&before, RoundKind::Unknown).0.is_some());
+    let mut cut = board(&[(under, 1)], &[]);
+    hold_over(&mut cut, under, 20.0);
+    let read = p.read_in(&plated(cut, first), RoundKind::Unknown).0;
+    let read = read.expect("a planning board");
+    let spots = [first, under, under].map(hexes::spot);
+    assert!(read.units.iter().map(|u| u.spot).eq(spots));
+    assert_eq!(read.in_hand, Some(1));
 }
 
 #[test]

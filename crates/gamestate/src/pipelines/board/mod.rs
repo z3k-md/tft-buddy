@@ -31,7 +31,7 @@ use crate::sight::Glances;
 use crate::state::{BoardRead, BoardUnit, GameState, Place, Reading};
 use bars::FillFinder;
 use bench::Bench;
-use observe::{in_order, observe};
+use observe::observe;
 use phase::{Fight, Rounds};
 use plate::LastBoard;
 
@@ -78,9 +78,7 @@ impl BoardPipeline {
         }
         self.fight.board_read(fielded, observed.is_covered());
         self.last = LastBoard::new(cut, there);
-        let mut board = observed.looked_at(cut, &mut self.glances);
-        board.units.extend(hidden);
-        in_order(&mut board.units);
+        let board = observed.read(cut, hidden, &mut self.glances);
         (Some(board), phase)
     }
 }
@@ -114,7 +112,7 @@ impl Pipeline for BoardPipeline {
 pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
     let observed = observe(cut, &mut FillFinder::default(), &Bench::default());
     match observed.phase(round) {
-        Phase::Planning => Ok(observed.looked_at(cut, &mut Glances::default())),
+        Phase::Planning => Ok(observed.read(cut, Vec::new(), &mut Glances::default())),
         phase => Err(phase),
     }
 }
@@ -123,5 +121,6 @@ pub fn inspect(cut: &Cut, round: RoundKind) -> Result<BoardRead, Phase> {
 /// itself would leave the board alone.
 pub fn units_in(cut: &Cut) -> Vec<BoardUnit> {
     let observed = observe(cut, &mut FillFinder::default(), &Bench::default());
-    observed.looked_at(cut, &mut Glances::default()).units
+    let board = observed.read(cut, Vec::new(), &mut Glances::default());
+    board.units
 }

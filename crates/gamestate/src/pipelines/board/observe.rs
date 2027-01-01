@@ -46,7 +46,7 @@ const TALL_TIMES: [f32; 5] = [1.25, 1.5, 1.75, 2.0, 2.3];
 
 /// What a cut shows.
 pub struct Observed {
-    /// The board, its units and instruments not looked at yet.
+    /// The board, its units and instruments not looked at yet, the units in no order.
     board: BoardRead,
     /// Why the cut can't be a planning board's, whatever the round.
     not_planning: Option<NotPlanning>,
@@ -77,8 +77,8 @@ impl Observed {
     }
 
     /// The board with each unit looked at: most of what a board costs to read, so only once the cut
-    /// is known to show one.
-    pub fn looked_at(mut self, cut: &Cut, glances: &mut Glances) -> BoardRead {
+    /// is known to show one. The `hidden` ones are on it too, but there's nothing of them to look at.
+    pub fn read(mut self, cut: &Cut, hidden: Vec<BoardUnit>, glances: &mut Glances) -> BoardRead {
         let _span = buddy_perf::span("board.sight");
         for unit in &mut self.board.units {
             let tall = self.tall.filter(|(bar, _)| *bar == unit.bar);
@@ -87,6 +87,11 @@ impl Observed {
             unit.look = Some(look);
         }
         glances.end_board();
+        self.board.units.extend(hidden);
+        in_order(&mut self.board.units);
+        if self.board.dragging {
+            self.board.in_hand = held_over(cut, &self.board.units);
+        }
         self.board.instruments = instruments::find(cut);
         self.board
     }
@@ -130,10 +135,6 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
         _ => None,
     });
     board.units = ours.iter().map(|u| u.read(cut)).collect();
-    in_order(&mut board.units);
-    if board.dragging {
-        board.in_hand = held_over(cut, &board.units);
-    }
     board.covered = !board.units.is_empty() && {
         let _span = buddy_perf::span("board.covers");
         panel::covers(&cut.image, s)
@@ -147,7 +148,7 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
 }
 
 /// Board first, then bench; each top to bottom, left to right.
-pub fn in_order(units: &mut [BoardUnit]) {
+fn in_order(units: &mut [BoardUnit]) {
     units.sort_by_key(|u| (u.place, u.bar.y / 8, u.bar.x));
 }
 
