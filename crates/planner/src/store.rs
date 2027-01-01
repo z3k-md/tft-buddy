@@ -374,12 +374,12 @@ impl PlanStore {
                 self.keep(|p| p.saved || p.id != plan_id);
             }
             PlanEdit::Light { plan_id, on } => {
-                self.find(&plan_id)?;
+                self.open_tab(&plan_id)?;
                 let active = &self.plans[self.active].id;
                 self.tabs.light(&plan_id, on, active);
             }
             PlanEdit::LightOnly { plan_id } => {
-                self.find(&plan_id)?;
+                self.open_tab(&plan_id)?;
                 self.tabs.light_only(&plan_id);
             }
             PlanEdit::Import { code, name } => {
@@ -456,6 +456,15 @@ impl PlanStore {
     fn find(&self, plan_id: &str) -> Result<usize, EditError> {
         self.position(plan_id)
             .ok_or_else(|| EditError::new(EditErrorCode::UnknownPlan, format!("No plan {plan_id}")))
+    }
+
+    /// Refuses an edit of this plan's tab when it has none.
+    fn open_tab(&self, plan_id: &str) -> Result<(), EditError> {
+        if self.tabs.has(plan_id) {
+            return Ok(());
+        }
+        let why = format!("No open plan {plan_id}");
+        Err(EditError::new(EditErrorCode::UnknownPlan, why))
     }
 
     /// The plan that takes over when this one's tab goes.

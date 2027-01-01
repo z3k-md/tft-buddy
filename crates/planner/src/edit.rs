@@ -155,7 +155,7 @@ pub enum EditErrorCode {
     UnknownUnit,
     /// `adjust_bonus`: the trait isn't in the catalog, or no emblem grants it.
     UnknownTrait,
-    /// No plan has this id.
+    /// No plan has this id, or `light` and `light_only`: none that's open.
     UnknownPlan,
     /// An `index` is out of range, or `swap` got the same index twice.
     BadIndex,

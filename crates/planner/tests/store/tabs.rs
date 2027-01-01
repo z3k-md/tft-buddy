@@ -97,6 +97,24 @@ fn one_board_is_lit_alone() {
 }
 
 #[test]
+fn a_board_without_a_tab_cant_be_lit() {
+    let mut s = new_store();
+    let closed = comp(&mut s, "Closed", &["DA_Jinx19"]);
+    let name = "Closed".into();
+    let plan_id = closed.clone();
+    ok(&mut s, PlanEdit::Rename { plan_id, name });
+    comp(&mut s, "Open", &["DA_Lux19"]);
+    ok(&mut s, close(&closed));
+    let only = PlanEdit::LightOnly {
+        plan_id: closed.clone(),
+    };
+    for edit in [only, light(&closed, true), light(&closed, false)] {
+        assert_eq!(refused(&mut s, edit), EditErrorCode::UnknownPlan);
+    }
+    assert_eq!(tabs(&s.state()), ["Open*"]);
+}
+
+#[test]
 fn closing_a_tab_keeps_a_saved_board_and_throws_away_another() {
     let mut s = new_store();
     let a = comp(&mut s, "A", &["DA_Jinx19"]);
