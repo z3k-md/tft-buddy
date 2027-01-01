@@ -4,7 +4,7 @@
 2. Land it on `develop`.
 3. From a clean checkout of `develop`, run `scripts/release.sh 0.2.0`. It runs the checks, bumps the version and fast-forwards `main`.
 
-Pushing `main` runs `.github/workflows/release.yml`, which builds and publishes the release. Never change a published version: fix it with the next one.
+Pushing `main` runs `.github/workflows/release.yml`, which builds and publishes the release. Until it has, land no change to `.github/workflows` on `develop`: GitHub may then refuse the tag. Never change a published version: fix it with the next one.
 
 ## Updates
 

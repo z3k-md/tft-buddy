@@ -53,8 +53,10 @@ Plain downloads, with nothing about the player in them but the rank and regions 
 | From | What | When |
 | --- | --- | --- |
 | `ddragon.leagueoflegends.com` | Champion, trait and item icons | Once each |
-| `data.metatft.com` | The game's tooltip text | At start and every six hours |
-| `tftbuddy-catalog.zee.md` | Set data, stats and ranked boards | At start; stats hourly |
+| `data.metatft.com` | The game's tooltip text | At start and every six hours, or sooner after a request that failed |
+| `tftbuddy-catalog.zee.md` | Set data, stats and ranked boards | At start; stats hourly, or sooner after a request that failed |
 | `tftbuddy.zee.md` and GitHub | Updates | At start and every 15 minutes, or 5 after a check that failed |
+
+"Sooner" is after 15 seconds, then twice as long each time it fails again, up to the usual wait.
 
 The stats server can be changed or turned off in Settings. Plans never leave the computer.
