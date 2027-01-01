@@ -2,8 +2,8 @@
 //! `<root>/<game>/<region>/<t_ms>.png` and `.json`, the cut's meta and what its pipeline read.
 //!
 //! A game is one match ([`games`]). Labelling adds votes (`label`) and the true answer (`expect`) to
-//! each cut's JSON ([`crate::cut::CutNotes`]), and marks the game ([`labels`]). The moments that are hardest to follow are kept
-//! frame by frame beside the rest ([`bursts`]).
+//! each cut's JSON ([`crate::cut::CutNotes`]), and marks the game ([`labels`]). The moments that are
+//! hardest to follow are kept frame by frame beside the rest ([`bursts`]).
 
 mod bursts;
 mod cuts;

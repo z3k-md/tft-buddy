@@ -283,7 +283,7 @@ export type BoardUnit = {
   /** 1 to 3, or `None` when the bar's emblem couldn't be read. */
   star: number | null;
   /**
-   * Which champion it is, by its set pack id; `None` when that isn't sure. In a [`Reading`]
+   * Which champion it is, by its set pack id; `None` when that isn't sure. In a `Reading`
    * it's what the one picture says, in the [`GameState`] what the match so far does
    * ([`crate::units`]).
    */

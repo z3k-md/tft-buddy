@@ -14,7 +14,7 @@ Terms as TFT Buddy's code uses them.
 - **Browsed**: a ranked comp that was opened to look at: it hasn't been changed or saved, nor its flag clicked. The next one browsed takes its tab (`crates/planner/src/tabs.rs`).
 - **Explorer**: the panel's other screen: a table of everything on the ranked boards the player's **filters** leave, with how it really placed beside the estimate a search shows (`src/planner/explorer`). Each filter is a term, or **NOT** one, joined to the next by **AND** or **OR**. Its engine (`crates/link/src/boards/explorer`) runs on this PC, on the ranked boards the app downloads with the stats pack. It answers the search too: how the boards with all of the player's **terms** placed, and the comps, champions, items, traits and builds on them.
 - **Term**: one thing in the search box: a champion at a star, or at it or better; an item, on one champion or anyone; a component; or a trait at a breakpoint. Always typed or clicked by the player.
-- **Final level**: the level a board ended at. Boards that win live longer and level more, so later levels place better whatever they play: a comp at some levels is held against other boards at the same ones (`crates/link/src/boards/explorer/levels.rs`).
+- **Final level**: the level a board ended at. Boards that win live longer and level more, so later levels place better whatever they play: a comp at some levels is held against other boards at the same ones (`crates/link/src/boards/levels.rs`).
 - **Depth**: one of a trait's breakpoints, set beside the others in the Traits tab. A board counts for the one it reached, not for those under it.
 - **Slam**: an item the components searched for can make.
 - **Carrier**: a champion that usually holds items on a comp's boards, with the ones it holds most.

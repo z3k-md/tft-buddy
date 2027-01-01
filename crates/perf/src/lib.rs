@@ -16,7 +16,7 @@
 //!   which of several (a region, a capture).
 //! - `slow`: that span's slowest call of the window, when it stood out.
 //! - `count`: how often something counted happened in the window.
-//! - Whatever else the app [`write`]s: `cpu` samples, one at the end of each window; the starts of
+//! - Whatever else the app [writes](write()): `cpu` samples, one at the end of each window; the starts of
 //!   matches.
 //!
 //! CPU time is a thread's own: what a span has another thread do (Windows' OCR, on the system's

@@ -1,6 +1,6 @@
 //! Snapshot: the board the player has in the game, taking over the active plan
 //! ([`crate::PlanStore::snapshot`]). Which board that is, is in [`crate::last_board`], and its emblems
-//! in [`crate::emblems`].
+//! in [`mod@crate::emblems`].
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

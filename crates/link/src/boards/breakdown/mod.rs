@@ -3,7 +3,7 @@
 //! swapped for another, and one who joins ([`Boards::breakdown`]).
 //!
 //! Few ranked boards are exactly the player's, so most of it comes from those close to it
-//! ([`Game::near`]). Every delta is shrunk by its noise. An emblem is compared with boards without any,
+//! ([`Boards::near`]). Every delta is shrunk by its noise. An emblem is compared with boards without any,
 //! a swap and a champion who joins with the board as it is.
 
 mod builds;
