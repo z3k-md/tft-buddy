@@ -229,6 +229,60 @@ mod tests {
     }
 
     #[test]
+    fn a_count_past_the_champions_is_an_emblem() {
+        let own = amumus();
+        let rows = [(own.as_str(), 1, true), ("Illbeats", 1, false)];
+        let line = solve(&list(&rows, 0), &[stranger(&[])]).unwrap();
+        assert_eq!(guess(&line, 0), ("DA_Amumu19", true));
+        assert_eq!(line.emblems, 1);
+    }
+
+    #[test]
+    fn a_second_copy_counts_for_nothing_and_gets_no_name() {
+        let own = amumus();
+        let units = [named("DA_Amumu19"), stranger(&[("DA_Amumu19", 0.9)])];
+        let line = solve(&list(&[(own.as_str(), 1, true)], 0), &units).unwrap();
+        assert_eq!(line.answers[1], Answer::default());
+        assert_eq!(line.emblems, 0);
+    }
+
+    #[test]
+    fn collab_counts_the_champions_of_one_group() {
+        // Taric is in some groups and his twin Zac in none.
+        let rows = [
+            ("Beach Pop", 1, false),
+            ("Collab", 1, false),
+            ("Juggernaut", 1, false),
+        ];
+        let line = solve(&list(&rows, 0), &[stranger(&[])]).unwrap();
+        assert_eq!(guess(&line, 0), ("DA_Taric19", true));
+
+        // Camille is in one of Taric's, and Kennen only in others.
+        let emblems = |other: &str, theirs: [&str; 2]| {
+            let [a, b] = theirs.map(|name| (name, 1, false));
+            let rows = [rows[0], ("Collab", 2, false), rows[2], a, b];
+            let units = [named("DA_Taric19"), named(other)];
+            solve(&list(&rows, 0), &units).unwrap().emblems
+        };
+        assert_eq!(emblems("DA_Camille19", ["Rock", "Slayer"]), 0);
+        assert_eq!(emblems("DA_Kennen19", ["Bodyguard", "True Damage"]), 1);
+    }
+
+    #[test]
+    fn a_trait_left_out_comes_after_the_last_row() {
+        // Both have Juggernaut, 1 of 2. Braum's Illbeats would stand before it and Taric's Beach
+        // Pop, 1 of 3, after.
+        let near = [("DA_Braum19", 0.8), ("DA_Taric19", 0.8)];
+        let who = |shown: &str| {
+            let line = solve(&list(&[(shown, 1, false)], 1), &[stranger(&near)]).unwrap();
+            let (id, sure) = guess(&line, 0);
+            (id.to_string(), sure)
+        };
+        assert_eq!(who("Juggernaut"), ("DA_Taric19".into(), true));
+        assert_eq!(who("Illbeats"), ("DA_Braum19".into(), true));
+    }
+
+    #[test]
     fn a_list_the_names_dont_fit_says_nothing() {
         let rows = [("Beach Pop", 1, false), ("Juggernaut", 1, false)];
         assert_eq!(
