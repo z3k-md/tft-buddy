@@ -6,6 +6,8 @@
     keyOf: (row: Row) => string;
     /** What a row's Hold holds, for a screen reader. */
     labelOf: (row: Row) => string;
+    /** These are for a board that has changed since: none can be held. */
+    busy?: boolean;
   }>();
   const emit = defineEmits<{
     show: [row: Row | null];
@@ -33,7 +35,12 @@
       @focusout="emit('show', null)"
     >
       <slot :row="row" />
-      <button class="hold" :aria-label="`Hold ${labelOf(row)}`" @click="emit('hold', row)">
+      <button
+        class="hold"
+        :disabled="busy"
+        :aria-label="`Hold ${labelOf(row)}`"
+        @click="emit('hold', row)"
+      >
         Hold
       </button>
     </div>
@@ -77,6 +84,10 @@
     color: var(--accent);
     font-size: var(--fs-small);
     font-weight: 600;
+  }
+  .hold:disabled {
+    /* A press on it is the page's, which leaves the keyboard in the search. */
+    pointer-events: none;
   }
   .hold:hover {
     border-color: var(--accent);

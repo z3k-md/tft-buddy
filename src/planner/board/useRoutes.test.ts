@@ -72,6 +72,42 @@ test('an answer for a board that changed since is dropped', async () => {
   expect(routes.found.value).toBe(newer);
 });
 
+test('closed, or with another board up, the routes are gone until the next answer', async () => {
+  const { routes, asked, plan, open } = setup();
+  const answered = async () => {
+    asked.at(-1)!.answer([]);
+    await settled();
+  };
+  open.value = true;
+  await settled();
+  await answered();
+  expect(routes.found.value).toEqual([]);
+  plan.value = viewPlan(index, { ...state, active: { ...state.active, id: 'another' } });
+  await settled();
+  expect(routes.found.value).toBeNull();
+  await answered();
+  expect(routes.found.value).toEqual([]);
+  open.value = false;
+  await settled();
+  expect(routes.found.value).toBeNull();
+});
+
+test('while the board on screen is another than the routes are for, they say so', async () => {
+  const { routes, asked, open } = setup();
+  open.value = true;
+  await settled();
+  expect(routes.busy.value).toBe(true);
+  asked[0].answer([]);
+  await settled();
+  expect(routes.busy.value).toBe(false);
+  routes.resize(true);
+  await settled();
+  expect([routes.found.value, routes.busy.value]).toEqual([[], true]);
+  asked[1].answer([]);
+  await settled();
+  expect(routes.busy.value).toBe(false);
+});
+
 test('the team is never smaller than level 9 has, nor larger than a game gives', () => {
   const { routes } = setup();
   routes.resize(false);
@@ -149,9 +185,10 @@ test('the verdict says how long the way is, or that it could not be found', asyn
     await settled();
     asked.at(-1)!.answer(found);
     await settled();
+    const { value } = routes.verdict;
     open.value = false;
     await settled();
-    return routes.verdict.value;
+    return value;
   };
   expect(await says([route('a', 'b')])).toBe('Best route · 2 buys');
   expect(await says([route('a'), route('b')])).toBe('1 buy each');

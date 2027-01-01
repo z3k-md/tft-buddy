@@ -31,14 +31,18 @@ export function useRoutes(
   /** The champions the player keeps on the board. */
   const pinned = computed(() => new Set([...kept.value].filter((id) => plan.value.copies.has(id))));
   const found = shallowRef<readonly Route[] | null>(null);
+  /** What's found is for the board as it was; the next answer is on its way. */
+  const busy = ref(false);
   /** The last search broke down. */
   const failed = ref(false);
   onBeforeUnmount(finder.stop);
 
-  watch(
-    () => plan.value.id,
-    () => (kept.value = new Set())
-  );
+  const planId = computed(() => plan.value.id);
+  watch(planId, () => (kept.value = new Set()));
+  watch([open, planId], () => {
+    found.value = null;
+    failed.value = false;
+  });
   // A new map comes with each snapshot, and an empty one once the match is over.
   watch(held, ({ size }) => {
     slots.value = size
@@ -94,12 +98,14 @@ export function useRoutes(
     const { held, pinned, ...rest } = question.value;
     return JSON.stringify([rest, [...held], [...pinned]]);
   });
-  watch([open, index, asked], async (_, __, onCleanup) => {
-    if (!open.value) return;
+  watch([open, index, asked, planId], async ([on], _, onCleanup) => {
+    busy.value = on;
+    if (!on) return;
     let current = true;
     onCleanup(() => (current = false));
     const routes = await finder.find(index.value, question.value);
     if (!current) return;
+    busy.value = false;
     failed.value = !routes;
     found.value = routes;
   });
@@ -110,6 +116,7 @@ export function useRoutes(
     bench,
     missing,
     found,
+    busy,
     ready,
     verdict,
     active,

@@ -19,7 +19,7 @@
     show: [route: Route | null];
     hold: [route: Route];
   }>();
-  const { slots, pinned, bench, missing, found, ready, verdict, pin, resize } = props.routes;
+  const { slots, pinned, bench, missing, found, busy, ready, verdict, pin, resize } = props.routes;
 
   const list = computed(() => found.value ?? []);
   /** Few enough champions that the names of those to buy fit. */
@@ -57,6 +57,7 @@
     <PreviewList
       v-if="list.length && !ready"
       :rows="list"
+      :busy="busy"
       :key-of="(route) => route.team.join()"
       :label-of="
         (route) =>
