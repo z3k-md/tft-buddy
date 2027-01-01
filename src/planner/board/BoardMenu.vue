@@ -1,10 +1,12 @@
 <script setup lang="ts">
   // What's done with a board as a whole, under its tab: save it, copy it to a tab of its own, copy
-  // its team code. The board needn't be the one that's up. A pick, a click elsewhere or a key closes
-  // it, and Esc does only that.
-  import { onBeforeUnmount, onMounted } from 'vue';
+  // its team code. The board needn't be the one that's up. A pick, a click elsewhere, Esc or a key
+  // pressed elsewhere closes it. Opened from the keyboard it takes the focus, and closes once that
+  // leaves.
+  import { onBeforeUnmount, onMounted, ref } from 'vue';
   import type { OpenBoard } from './boardTabs';
   import Glyph from '../../ui/Glyph.vue';
+  import { useAway } from '../../ui/away';
   import { MAX_TABS } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
@@ -16,7 +18,7 @@
     /** How far along the tabs' strip it hangs. */
     left: number;
     /** The board's ▾, whose own click closes the menu; null when the tab has none. */
-    toggle: Element | null;
+    toggle: HTMLElement | null;
   }>();
   const emit = defineEmits<{
     /** The board is to be named, which saves it. */
@@ -25,34 +27,38 @@
   }>();
   const { edit, copyCode } = props.actions;
 
-  function press(e: PointerEvent) {
-    const at = e.target as Element;
-    if (!at.closest('.board-menu') && !props.toggle?.contains(at)) emit('close');
+  const menu = ref<HTMLElement | null>(null);
+  const within = () => [menu.value, props.toggle];
+  useAway(
+    within,
+    () => true,
+    () => emit('close')
+  );
+  /** The keyboard is at `to`. */
+  function at(to: EventTarget | null) {
+    if (to && !within().some((el) => el?.contains(to as Node))) emit('close');
   }
-  function key(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-    emit('close');
-  }
+  const key = (e: KeyboardEvent) => at(e.target);
   onMounted(() => {
-    window.addEventListener('pointerdown', press, true);
     window.addEventListener('keydown', key, true);
+    // Clicks leave the focus in the search box.
+    if (document.activeElement === props.toggle) menu.value?.querySelector('button')?.focus();
   });
   onBeforeUnmount(() => {
-    window.removeEventListener('pointerdown', press, true);
     window.removeEventListener('keydown', key, true);
+    if (menu.value?.contains(document.activeElement)) props.toggle?.focus();
   });
 </script>
 
 <template>
   <div
+    ref="menu"
     class="board-menu"
     role="menu"
     :aria-label="board.name"
     :style="{ '--left': `${left}px` }"
     @click="emit('close')"
+    @focusout="at($event.relatedTarget)"
     @contextmenu.prevent
   >
     <button role="menuitem" class="star" :class="{ saved: board.saved }" @click="emit('name')">

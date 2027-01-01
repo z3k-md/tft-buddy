@@ -32,7 +32,6 @@
 
   const full = computed(() => props.boards.length >= MAX_TABS);
   const blank = computed(() => props.boards.some((b) => b.active && b.blank));
-  const FLAG_TIP = { kind: 'label', text: 'Toggle tracking of this comp' } as const;
 
   function rename(board: OpenBoard, typed: string | null, entered: boolean) {
     naming.value = null;
@@ -68,7 +67,7 @@
   const strip = ref<HTMLElement | null>(null);
   /** The board whose menu is open, its ▾ if it has one, and how far along the strip its tab starts.
    * The menu is outside the tabs, which clip what they scroll. */
-  const menu = shallowRef<{ id: string; toggle: Element | null; left: number } | null>(null);
+  const menu = shallowRef<{ id: string; toggle: HTMLElement | null; left: number } | null>(null);
   const asked = computed(() => props.boards.find((b) => b.plan_id === menu.value?.id));
   function openMenu(b: OpenBoard, e: MouseEvent) {
     const tab = (e.currentTarget as Element).closest('.tab');
@@ -88,7 +87,8 @@
   const row = ref<HTMLElement | null>(null);
   /** Which ends have more tabs past them: they fade. */
   const more = ref({ left: false, right: false });
-  function measure() {
+  /** The tabs moved, or what's shown of them changed: the menu no longer hangs under its own. */
+  function moved() {
     menu.value = null;
     const e = row.value;
     if (!e) return;
@@ -104,12 +104,12 @@
   async function show() {
     await nextTick();
     row.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    measure();
+    moved();
   }
   watch(() => props.boards.map((b) => b.plan_id + b.active).join(), show);
   let observer: ResizeObserver | null = null;
   onMounted(() => {
-    observer = new ResizeObserver(measure);
+    observer = new ResizeObserver(moved);
     if (row.value) observer.observe(row.value);
     void show();
   });
@@ -124,7 +124,7 @@
       :class="more"
       role="tablist"
       aria-label="Boards"
-      @scroll.passive="measure"
+      @scroll.passive="moved"
       @wheel.prevent="wheel"
     >
       <div
@@ -142,8 +142,7 @@
           :class="{ lit: b.lit }"
           :aria-pressed="b.lit"
           :aria-label="`Track ${b.name}`"
-          @pointerenter="tips.enter(FLAG_TIP, $event.currentTarget as Element)"
-          @pointerleave="tips.leave()"
+          v-on="tips.label('Toggle tracking of this comp')"
           @click="flipFlag(b.plan_id)"
         >
           <!-- As the shop's: a pennant. -->
