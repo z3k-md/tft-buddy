@@ -27,7 +27,7 @@ export function byCarries(
 /** Whether every word of `query` is in the comp's name, a champion's or a trait's, ignoring case and
  * punctuation ("kaisa"), or is a champion's nickname ("tf"). */
 export function compMatches(
-  comp: StatsComp | PlanSummary,
+  comp: StatsComp | Pick<PlanSummary, 'name' | 'unit_ids'>,
   query: string,
   index: CatalogIndex
 ): boolean {
@@ -49,15 +49,6 @@ export function compMatches(
     (w) =>
       parts.some((p) => p.includes(w)) || whole.some((n) => n.startsWith(w)) || nicks.includes(w)
   );
-}
-
-/** The pack's comps a search finds, in the pack's order. */
-export function findComps(
-  comps: readonly StatsComp[],
-  query: string,
-  index: CatalogIndex
-): StatsComp[] {
-  return comps.filter((c) => c.lineups.length && compMatches(c, query, index));
 }
 
 /** What the ranked comps sort by, the best (or most) first. */

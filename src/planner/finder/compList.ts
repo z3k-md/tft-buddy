@@ -6,7 +6,7 @@ import { nameKey, type CatalogIndex } from '../catalog';
 import { filterComps, useEmblemSplit, type EmblemFilter } from './emblemSplit';
 import type { Finder } from './finder';
 import { savedBoards, type CompBoard } from '../plans';
-import { byCarries, findComps, pickLineup, sortComps, type CompSort } from '../comps';
+import { byCarries, compMatches, pickLineup, sortComps, type CompSort } from '../comps';
 import {
   THIN_COPIES,
   type CompRow,
@@ -19,7 +19,7 @@ import { termName } from '../terms';
 
 /** A ranked comp as the list shows it. */
 export interface ListedComp {
-  /** Its own in the list: a comp can be there at two depths of its trait. */
+  /** Its own in the list: a comp can be there at two depths of its trait, and again without a term. */
   id: string;
   key: string;
   name: string;
@@ -63,9 +63,9 @@ export function fromPack(index: CatalogIndex, comp: StatsComp): ListedComp | nul
   return { id: key, key, name, thin, avg_place, top4_rate, win_rate, count, unit_ids, items };
 }
 
-function fromAnswer(row: CompRow): ListedComp {
+function fromAnswer(row: CompRow, without: readonly number[]): ListedComp {
   return {
-    id: `${row.key} ${row.depth?.count ?? ''}`,
+    id: [row.key, row.depth?.count, without].join(' '),
     key: row.key,
     name: row.name,
     thin: false,
@@ -155,19 +155,24 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
     const idx = index.value;
     const from = pack.value;
     if (!idx || !from) return [];
-    const listed = (comps: readonly StatsComp[]) => [
-      { title: 'Ranked', comps: comps.flatMap((c) => fromPack(idx, c) ?? []) },
-    ];
-    if (!searching.value) return listed(filterComps(from.comps, split.value, emblems.value));
-    if (!hit.value && text.value.trim()) return listed(findComps(from.comps, text.value, idx));
-    if (!ranked.value) return listed(packCompsWith(from, question.value));
+    // What's typed that no match takes narrows the list by name.
+    const typed = hit.value ? '' : text.value;
+    const finds = (comp: StatsComp | ListedComp) => compMatches(comp, typed, idx);
+    if (!asked.value) {
+      const comps = searching.value
+        ? packCompsWith(from, question.value)
+        : filterComps(from.comps, split.value, emblems.value);
+      const listed = comps.filter(finds).flatMap((c) => fromPack(idx, c) ?? []);
+      return [{ title: 'Ranked', comps: listed }];
+    }
     const { terms = [], explored } = answer.value ?? {};
-    return (explored?.comps ?? []).map((g) => ({
-      title: g.without.length
-        ? `Without ${g.without.map((at) => termName(idx, terms[at])).join(' + ')}`
+    const groups = (explored?.comps ?? []).map(({ without, rows }) => ({
+      title: without.length
+        ? `Without ${without.map((at) => termName(idx, terms[at])).join(' + ')}`
         : 'Ranked',
-      comps: g.rows.map(fromAnswer),
+      comps: rows.map((row) => fromAnswer(row, without)).filter(finds),
     }));
+    return groups.filter((g) => g.comps.length);
   });
   const shown = computed(() =>
     sections.value.map((s) => ({ ...s, comps: sortComps(s.comps, by.value) }))

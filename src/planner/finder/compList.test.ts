@@ -34,10 +34,15 @@ const plan = (name: string, unit: string): PlanSummary => ({
   bonus_traits: [],
 });
 
-function setup(from: OverviewPack = pack) {
+/** With Kayle and another term: the comps with both, then those without either. */
+const without = (answers as unknown as Explored[]).find(
+  (a) => a.comps.filter((g) => g.rows.length).length > 2
+)!;
+
+function setup(from: OverviewPack = pack, answer = explored) {
   return mountSetup(() => {
     const opts = { index: shallowRef(index), pack: shallowRef(from) };
-    const finder = useFinder({ ...opts, bridge: { explore: async () => explored } });
+    const finder = useFinder({ ...opts, bridge: { explore: async () => answer } });
     const comps = useCompList({
       ...opts,
       finder,
@@ -90,6 +95,19 @@ describe('useCompList', () => {
     expect(saved()).toEqual(['Reroll']);
     finder.text.value = 'zzzz';
     expect(comps.found.value).toBe(false);
+  });
+
+  test('text no match takes narrows the comps of the games searched', async () => {
+    const jinx = { ...explored.comps[0].rows[0], key: 'jinx', name: 'Renegade', carriers: [] };
+    const rows = [...explored.comps[0].rows, { ...jinx, unit_ids: [idOf('Jinx')] }];
+    const { finder, names } = setup(pack, { ...explored, comps: [{ ...explored.comps[0], rows }] });
+    finder.toggle(kayle);
+    finder.text.value = 'nx';
+    await settled();
+    expect(finder.hits.value).toEqual([]);
+    expect(names()).toEqual(['Renegade']);
+    finder.text.value = '';
+    expect(names()).toHaveLength(rows.length);
   });
 
   test('until the ranked boards are here, the pack answers', () => {
@@ -163,6 +181,17 @@ describe('useCompList', () => {
     comps.move(1);
     comps.move(-1);
     expect(comps.marked.value).toBeNull();
+  });
+
+  test('a comp also listed without a term is marked in one place', async () => {
+    const { finder, comps } = setup(pack, without);
+    finder.ask([kayle, unitTerm(index, idOf('Jinx'))], 'comps');
+    await settled();
+    const listed = comps.sections.value.flatMap((s) => s.comps);
+    const last = listed.findLast((c) => listed.find((o) => o.key === c.key) !== c)!;
+    comps.mark(last.id);
+    expect(comps.marked.value).toMatchObject({ comp: last });
+    expect(listed.filter((c) => c.id === comps.markedId.value)).toEqual([last]);
   });
 
   test('the keyboard is on no row while another tab is up', () => {
