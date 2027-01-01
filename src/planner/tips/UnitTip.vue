@@ -5,6 +5,7 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import type { GameText } from './gamedata';
+  import Lock from '../parts/Lock.vue';
   import type { TipTarget } from './tips';
   import TraitLines from './TraitLines.vue';
   import type { CatalogUnit } from '../../contract';
@@ -30,21 +31,7 @@
   <div class="head between">
     <span class="name">
       {{ unit.name }}
-      <svg
-        v-if="about?.unlock"
-        class="ulock"
-        viewBox="0 0 12 12"
-        width="12"
-        height="12"
-        aria-label="unlockable"
-      >
-        <path
-          d="M3.5 5V3.6a2.5 2.5 0 0 1 5 0V5M2.5 5h7v5.5h-7z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.2"
-        />
-      </svg>
+      <span v-if="about?.unlock" class="ulock" role="img" aria-label="unlockable"><Lock /></span>
     </span>
     <span v-if="about?.role" class="aside">{{ about.role }}</span>
   </div>
@@ -80,6 +67,7 @@
 <style scoped>
   .ulock {
     color: var(--muted);
+    font-size: 12px;
   }
 
   .traits {

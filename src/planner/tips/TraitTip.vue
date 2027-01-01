@@ -8,6 +8,7 @@
   import type { CatalogIndex } from '../catalog';
   import { costVar } from '../../ui/colours';
   import type { GameText } from './gamedata';
+  import Lock from '../parts/Lock.vue';
   import TipText from './TipText.vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import TraitLines from './TraitLines.vue';
@@ -93,16 +94,9 @@
       @pointerleave="hovered = null"
     >
       <Art :src="icons.unit(u.id, u.icon)" :label="u.name" />
-      <span v-if="index.unlockable.has(u.id)" class="lock" aria-label="unlockable">
-        <svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true">
-          <path
-            d="M3.5 5V3.6a2.5 2.5 0 0 1 5 0V5M2.5 5h7v5.5h-7z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.3"
-          />
-        </svg>
-      </span>
+      <span v-if="index.unlockable.has(u.id)" class="locked" role="img" aria-label="unlockable"
+        ><Lock
+      /></span>
     </button>
     <div
       v-if="hovered"
@@ -179,7 +173,7 @@
     box-shadow: 0 0 0 2px var(--accent);
   }
 
-  .lock {
+  .locked {
     position: absolute;
     top: -5px;
     right: -5px;
@@ -191,6 +185,7 @@
     border-radius: 50%;
     background: #10151c;
     color: #dfe5ec;
+    font-size: 9px;
   }
 
   /* A hovered champion's card: its name in its cost colour over its traits, the tooltip's own
