@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use crate::band::Band;
 use crate::frame::Frame;
 use crate::layout::{self, Px, SHOP_SLOTS, Screen, Spot};
-use crate::light::{Histogram, level, level_at};
+use crate::light::{histogram, level_at};
 use crate::wide;
 
 /// The Buy XP and Reroll buttons' left and right edges, relative to the first card's left edge.
@@ -176,23 +176,20 @@ impl Edges {
     fn find(&self, img: Band<'_>) -> Option<f32> {
         let screen = self.at.screen;
         let reach = screen.units(MAX_HUD_SHIFT) as i64;
-        let scores: Vec<(f32, f32)> = (-reach..=reach)
-            .map(|dx| (self.score(dx as f32), dx as f32))
-            .collect();
+        let scores: Vec<f32> = (-reach..=reach).map(|dx| self.score(dx as f32)).collect();
         // The local peaks strong enough to be the shop's frames, best first.
-        let mut peaks: Vec<(f32, f32)> = (0..scores.len())
+        let mut peaks: Vec<usize> = (0..scores.len())
             .filter(|&i| {
-                let s = scores[i].0;
+                let s = scores[i];
                 s >= MIN_EDGE_STEP
-                    && (i == 0 || scores[i - 1].0 < s)
-                    && scores.get(i + 1).is_none_or(|n| n.0 <= s)
+                    && (i == 0 || scores[i - 1] < s)
+                    && scores.get(i + 1).is_none_or(|&next| next <= s)
             })
-            .map(|i| scores[i])
             .collect();
-        peaks.sort_by(|a, b| b.0.total_cmp(&a.0));
+        peaks.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]));
         peaks
             .into_iter()
-            .map(|(_, dx)| dx)
+            .map(|i| (i as i64 - reach) as f32)
             .find(|&dx| shop_at(img, &screen, dx))
     }
 }
@@ -207,8 +204,15 @@ impl Edges {
 pub struct HudLock {
     /// The shift, in whole pixels, once the shop has been found.
     at: Option<f32>,
-    /// A run of finds away from `at` but near each other: where, since when, and how many.
-    away: Option<(f32, Instant, u32)>,
+    away: Option<Away>,
+}
+
+/// A run of finds away from the lock but near each other.
+#[derive(Debug, Clone)]
+struct Away {
+    at: f32,
+    since: Instant,
+    finds: u32,
 }
 
 impl HudLock {
@@ -240,14 +244,18 @@ impl HudLock {
             return false;
         }
         let (since, finds) = match away {
-            Some((there, since, n)) if (dx - there).abs() <= HUD_JITTER_PX => (since, n + 1),
+            Some(run) if (dx - run.at).abs() <= HUD_JITTER_PX => (run.since, run.finds + 1),
             _ => (now, 1),
         };
         if finds >= HUD_MOVE_FINDS && now.saturating_duration_since(since) >= HUD_MOVE {
             self.at = Some(dx);
             return true;
         }
-        self.away = Some((dx, since, finds));
+        self.away = Some(Away {
+            at: dx,
+            since,
+            finds,
+        });
         false
     }
 
@@ -300,15 +308,12 @@ fn gap(i: usize) -> Spot {
 }
 
 /// The median luminance there, and the share of the pixels within `tol` of it.
-fn flatness(img: Band<'_>, Px { x, y, w, h }: Px, tol: u8) -> (u8, f32) {
-    if w == 0 || h == 0 {
+fn flatness(img: Band<'_>, area: Px, tol: u8) -> (u8, f32) {
+    if area.is_empty() {
         return (u8::MAX, 0.0);
     }
-    let mut hist: Histogram = [0; 256];
-    for yy in y..y + h {
-        img.lumas(x..x + w, yy, 1, |l| hist[usize::from(level(l))] += 1);
-    }
-    let n = w * h;
+    let levels = img.levels(area, 1);
+    let (hist, n) = (histogram(&levels), levels.len());
     let median = level_at(&hist, n, 0.5);
     let near = usize::from(median.saturating_sub(tol))..=usize::from(median.saturating_add(tol));
     let near: u32 = hist[near].iter().sum();

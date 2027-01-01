@@ -3,15 +3,15 @@
 
 use crate::band::Band;
 use crate::layout::{CARD_NAME, CARD_NAME_TEXT, CARD_TRAITS, CardPart, Px, Screen};
-use crate::light::{Histogram, level, level_at};
+use crate::light::{histogram, level_at};
 
 /// How one slot looks in one frame.
 #[derive(Clone, Copy)]
 pub struct Look {
     letters: Ink,
     name: Sig,
-    /// All zero when trait lines aren't read.
-    traits: Sig,
+    /// `None` when trait lines aren't read.
+    traits: Option<Sig>,
     /// A card is in it: an empty slot is near black, and any card has a name plate.
     pub occupied: bool,
 }
@@ -22,11 +22,7 @@ impl Look {
         Self {
             letters: ink(img, part(INK_PART)),
             name: signature(img, part(CARD_NAME)),
-            traits: if with_traits {
-                signature(img, part(CARD_TRAITS))
-            } else {
-                [0; SIG_W * SIG_H]
-            },
+            traits: with_traits.then(|| signature(img, part(CARD_TRAITS))),
             occupied: occupied(img, part(CARD_NAME)),
         }
     }
@@ -50,7 +46,8 @@ impl Look {
 
     /// The trait lines look different: something came over them, or went.
     pub fn traits_changed(&self, before: &Look) -> bool {
-        differs(&self.traits, &before.traits)
+        let both = self.traits.zip(before.traits);
+        both.is_some_and(|(now, before)| differs(&now, &before))
     }
 }
 
@@ -76,24 +73,17 @@ const INK_CHANGE: f32 = 0.05;
 
 /// The pixels nearer the brightest few than the plate, whose shade is the median. None without
 /// letters (an empty slot).
-fn ink(img: Band<'_>, Px { x, y, w, h }: Px) -> Ink {
+fn ink(img: Band<'_>, area: Px) -> Ink {
     let mut out = [0u8; INK_W * INK_H];
-    let mut hist: Histogram = [0; 256];
-    let mut lumas = Vec::with_capacity((w * h) as usize);
-    for yy in y..y + h {
-        img.lumas(x..x + w, yy, 1, |l| {
-            let l = level(l);
-            hist[usize::from(l)] += 1;
-            lumas.push(l);
-        });
-    }
+    let levels = img.levels(area, 1);
+    let hist = histogram(&levels);
     let [plate, bright] =
-        [0.5, 0.985].map(|share| usize::from(level_at(&hist, lumas.len() as u32, share)));
+        [0.5, 0.985].map(|share| usize::from(level_at(&hist, levels.len(), share)));
     if bright < plate + INK_MIN_CONTRAST {
         return out;
     }
-    let (w, h) = (w as usize, h as usize);
-    for (k, &l) in lumas.iter().enumerate() {
+    let (w, h) = (area.w as usize, area.h as usize);
+    for (k, &l) in levels.iter().enumerate() {
         if usize::from(l) > (plate + bright) / 2 {
             let cell = &mut out[(k / w * INK_H / h) * INK_W + k % w * INK_W / w];
             *cell = cell.saturating_add(1);
@@ -152,18 +142,9 @@ fn differs(a: &Sig, b: &Sig) -> bool {
 const EMPTY_MAX_MEDIAN: u8 = 14;
 const EMPTY_MAX_SPREAD: u8 = 60;
 
-fn occupied(img: Band<'_>, Px { x, y, w, h }: Px) -> bool {
-    let mut hist: Histogram = [0; 256];
-    let mut n = 0u32;
-    for yy in (y..y + h).step_by(2) {
-        img.lumas(x..x + w, yy, 2, |l| {
-            hist[usize::from(level(l))] += 1;
-            n += 1;
-        });
-    }
-    if n == 0 {
-        return false;
-    }
-    let [low, median, high] = [0.1, 0.5, 0.97].map(|share| level_at(&hist, n, share));
+fn occupied(img: Band<'_>, area: Px) -> bool {
+    let levels = img.levels(area, 2);
+    let hist = histogram(&levels);
+    let [low, median, high] = [0.1, 0.5, 0.97].map(|share| level_at(&hist, levels.len(), share));
     median > EMPTY_MAX_MEDIAN || high.saturating_sub(low) >= EMPTY_MAX_SPREAD
 }

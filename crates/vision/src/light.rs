@@ -22,8 +22,14 @@ pub fn level(v: f32) -> u8 {
 /// How many pixels are at each brightness.
 pub type Histogram = [u32; 256];
 
+pub fn histogram(levels: &[u8]) -> Histogram {
+    let mut hist = [0; 256];
+    levels.iter().for_each(|&l| hist[usize::from(l)] += 1);
+    hist
+}
+
 /// The brightness that `share` of a histogram's `n` pixels are at or under: 0.5 for the median.
-pub fn level_at(hist: &Histogram, n: u32, share: f32) -> u8 {
+pub fn level_at(hist: &Histogram, n: usize, share: f32) -> u8 {
     let want = (n as f32 * share).ceil() as u32;
     let mut seen = 0;
     hist.iter()
@@ -40,11 +46,7 @@ mod tests {
 
     #[test]
     fn a_level_has_its_share_of_the_pixels_at_or_under_it() {
-        let hist = |levels: &[usize]| {
-            let mut hist = [0; 256];
-            levels.iter().for_each(|&l| hist[l] += 1);
-            (hist, levels.len() as u32)
-        };
+        let hist = |levels: &[u8]| (histogram(levels), levels.len());
         let (five, n) = hist(&[10, 20, 30, 40, 255]);
         let shares = [0.1, 0.2, 0.5, 0.8, 0.97];
         let levels = shares.map(|share| level_at(&five, n, share));

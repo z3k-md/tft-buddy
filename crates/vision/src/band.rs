@@ -6,7 +6,7 @@ use image::RgbaImage;
 
 use crate::frame::Frame;
 use crate::layout::{Px, Screen};
-use crate::light::luma;
+use crate::light::{level, luma};
 use crate::wide;
 
 /// Part of a frame: rows `top..top + img.height()` of a frame `height` tall, addressed in the
@@ -51,6 +51,15 @@ impl<'a> Band<'a> {
         for _ in row.len().div_ceil(step)..columns.len().div_ceil(step) {
             each(0.0);
         }
+    }
+
+    /// The luma, to a whole level, of every `step`th pixel each way of an area, row by row.
+    pub fn levels(&self, Px { x, y, w, h }: Px, step: usize) -> Vec<u8> {
+        let mut levels = Vec::with_capacity((w * h) as usize);
+        for y in (y..y + h).step_by(step) {
+            self.lumas(x..x + w, y, step, |l| levels.push(level(l)));
+        }
+        levels
     }
 
     /// Adds the lumas of a run of a row to `out`, left to right.
