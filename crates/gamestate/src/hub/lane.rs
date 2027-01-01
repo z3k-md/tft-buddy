@@ -120,6 +120,13 @@ impl Slot {
         self.ready.notify_one();
     }
 
+    /// Whether its lane is done with every cut it was given: the last one's memory is back.
+    #[cfg(test)]
+    pub fn is_idle(&self) -> bool {
+        let inbox = lock(&self.inbox);
+        inbox.cut.is_none() && !inbox.room.is_empty()
+    }
+
     /// Takes the newest cut once there is one, and what was read before it; `None` to stop.
     fn next(&self) -> Option<(Put, Option<Last>)> {
         let mut inbox = lock(&self.inbox);

@@ -955,7 +955,9 @@ mod tests {
                 .is_some_and(|e| e.starts_with("stopped"))
         );
         hub.submit_all(&frame(200), 6_000);
-        std::thread::sleep(Duration::from_millis(200));
+        wait_for("the lane to take it", || {
+            hub.shared.slot(Region::Gold).is_idle()
+        });
         assert_eq!(gold().reads, 2);
         // A capture restart gives it another chance.
         hub.restart(None);
