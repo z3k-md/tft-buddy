@@ -112,7 +112,7 @@ impl BoardStore {
             (Err(_), Some(server)) => server,
             (kept, _) => return kept,
         };
-        let bytes = download(server, name)?;
+        let bytes = download(server, name, LIMITS)?;
         let found = read(&bytes)?;
         if let Err(e) = write_atomic(&path, &bytes) {
             log::warn!("ranked boards {}: couldn't write: {e}", path.display());
@@ -137,11 +137,11 @@ impl BoardStore {
     }
 }
 
-fn download(server: &Client, name: &str) -> Result<Vec<u8>, LinkError> {
+fn download(server: &Client, name: &str, limits: Limits) -> Result<Vec<u8>, LinkError> {
     let path = format!("/api/boards/{name}");
-    match server.file(&path, LIMITS) {
-        // A first sync is dozens of requests: one dropped connection shouldn't end it.
-        Err(LinkError::Unreachable { .. }) => server.file(&path, LIMITS),
+    match server.file(&path, limits) {
+        // A first sync is dozens of requests: one that's dropped or stalls shouldn't end it.
+        Err(e) if e.is_unreachable() => server.file(&path, limits),
         answer => answer,
     }
 }
@@ -155,7 +155,25 @@ fn is_file_name(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
     use super::*;
+
+    #[test]
+    fn a_download_that_stalls_is_tried_once_more() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = Client::new(&listener.local_addr().unwrap().to_string()).unwrap();
+        std::thread::spawn(move || {
+            let _stalled = listener.accept().unwrap();
+            let (mut second, _) = listener.accept().unwrap();
+            let _ = second.read(&mut [0; 1024]);
+            let answer = b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok";
+            second.write_all(answer).unwrap();
+        });
+        let limits = Limits::within(Duration::from_millis(500));
+        assert_eq!(download(&server, "comps-1.bin", limits).unwrap(), b"ok");
+    }
 
     #[test]
     fn only_plain_names_become_paths() {
