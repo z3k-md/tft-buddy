@@ -4,7 +4,7 @@ import { MAX_FILTERS, type Term } from '../../contract';
 import type { CatalogIndex } from '../catalog';
 import type { NameHit, TermSearch } from '../search/termSearch';
 import { MAX_HELD } from '../items';
-import { cardOf, termsAlone, twoStars, withTerms, type Card } from './cards';
+import { cardOf, MAX_ITEMS, termsAlone, twoStars, withTerm, withTerms, type Card } from './cards';
 import type { Filters } from './filters';
 import { isCounted } from './fromSearch';
 
@@ -20,6 +20,15 @@ interface Typed {
   full: string | null;
 }
 const NOTHING: Typed = { hits: [], full: null };
+
+/** What a line that doesn't fit is too many of, at the first of it that has no room. */
+function capOf(cards: readonly Card[], [term, ...rest]: readonly Term[]): string {
+  const after = withTerm(cards, term);
+  if (after) return capOf(after, rest);
+  if (term.kind !== 'item' || !term.on) return `${MAX_FILTERS} filters`;
+  const named = cards[cardOf(cards, term.on)]?.items.length;
+  return `${named === MAX_ITEMS ? MAX_ITEMS : MAX_HELD} items`;
+}
 
 function readTyped(
   index: CatalogIndex,
@@ -60,12 +69,7 @@ function readTyped(
     return after ? [{ term: terms[terms.length - 1], kind, cards: after }] : [];
   });
   if (hits.length || !lines.length) return { hits, full: null };
-
-  const cardsFit = withTerms(
-    cards,
-    lines[0].terms.filter((t) => t.kind !== 'item' || !t.on)
-  );
-  return { hits, full: cardsFit ? `${MAX_HELD} items at most` : `${MAX_FILTERS} filters at most` };
+  return { hits, full: `${capOf(cards, lines[0].terms)} at most` };
 }
 
 export function useTyped(

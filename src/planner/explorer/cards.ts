@@ -5,7 +5,7 @@ import { MAX_HELD } from '../items';
 import { termKey } from '../terms';
 
 /** How many items a card can name, held or not. */
-const MAX_ITEMS = 12;
+export const MAX_ITEMS = 12;
 
 /** An item a champion holds, or doesn't. One that isn't on the card can be either. */
 export interface CardItem {
@@ -165,7 +165,7 @@ export const joinCard = (cards: readonly Card[], at: number): Card[] =>
 export function dropCard(cards: readonly Card[], at: number): Card[] {
   const next = cards.at(at + 1);
   const rest = cards.toSpliced(at, 1);
-  return next && at < rest.length ? rest.with(at, { ...next, or: next.or && cards[at].or }) : rest;
+  return next ? rest.with(at, { ...next, or: next.or && cards[at].or }) : rest;
 }
 
 /** With one of them at another place, `to` counting without it. Between two that an "or" joins it's

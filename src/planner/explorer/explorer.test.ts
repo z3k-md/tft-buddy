@@ -129,6 +129,15 @@ describe('useExplorer', () => {
     expect([explorer.full.value, filters()]).toEqual(['3 items at most', before]);
   });
 
+  test('a card can name twelve items, held or not', () => {
+    const { explorer, type } = setup();
+    type('kayle');
+    const others = index.catalog.items.filter((i) => i.kind === 'completed' && i.id !== RAGEBLADE);
+    for (const { id } of others.slice(0, 12)) explorer.filters.hold(0, id, true);
+    type('kayle guinsoo');
+    expect(explorer.full.value).toBe('12 items at most');
+  });
+
   test('a number beside a trait says nothing of the champion before it', () => {
     const { type, filters } = setup();
     type('kayle 5 pentakill');
