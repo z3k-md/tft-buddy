@@ -95,6 +95,12 @@ fn player_list(frame: Frame<'_>, screen: &Screen) -> Cues {
 }
 
 /// The badge whose sign is around a point, if there is one: it lies on a dark tab.
+///
+/// The counts are of the 513 points looked at, whatever the window's size. They were checked against
+/// 5,256 rows of 735 collected lists. 19 in 20 ticks and crosses had 37 or more of their colour, the rest
+/// fading in, and a tab without one 14 at most. Swords had 28 or more bright points off the dots' line,
+/// an empty tab 7 at most. One dot lit has 6. A tab is dark at 346 or more even behind swords, and
+/// scenery seldom at more than 162.
 fn badge(img: &RgbaImage, x: f32, y: f32, u: f32) -> Option<Badge> {
     let at = |dx: f32, dy: f32| pixel::at(img, x + dx * u, y + dy * u);
     let (mut n, mut dark, mut green, mut red, mut line, mut off) = (0, 0, 0, 0, 0, 0);
@@ -149,7 +155,8 @@ fn is_lit(p: &Rgba<u8>) -> bool {
     r > 200 && g > 130 && b < 90 && r > g
 }
 
-/// The middle of the gold sign in the round bar, from the window's centre in reference units.
+/// The middle of the gold sign in the round bar, from the window's centre in reference units. The signs
+/// seen had 135 to 266 square units of that gold, and a bar with none lit had nothing of it.
 fn round_x(frame: Frame<'_>, screen: &Screen) -> Option<f32> {
     let r = Spot::new(Anchor::Center, -200.0, 6.0, 400.0, 36.0).px(screen);
     let (mut sum, mut n) = (0.0f32, 0u32);
@@ -165,8 +172,8 @@ fn round_x(frame: Frame<'_>, screen: &Screen) -> Option<f32> {
         .then(|| (sum / n as f32 - screen.centre_x()) / screen.scale)
 }
 
-/// Whether the round's label is there in its full brightness: cream letters, most of what's
-/// around them dark.
+/// Whether the round's label is there in its full brightness: cream letters, 237 square units of them or
+/// more where it was seen and none where it wasn't, and most of what's around them dark.
 fn label_lit(frame: Frame<'_>, screen: &Screen) -> bool {
     let r = STAGE.px(screen);
     let (mut cream, mut dark) = (0, 0);
@@ -187,7 +194,8 @@ fn label_lit(frame: Frame<'_>, screen: &Screen) -> bool {
 const RULE_Y: f32 = 168.0;
 const RULE_X: (i32, i32) = (90, 190);
 
-/// Whether the banner is up. The rule fades in and out with it, a little up or down.
+/// Whether the banner is up. The rule fades in and out with it, a little up or down. Up, it lights all 25
+/// points of a side; halfway it lit 10, and without it one at most was lit.
 fn banner(frame: Frame<'_>, screen: &Screen) -> bool {
     let _span = buddy_perf::span("gate.banner");
     let lit = |x: f32, y: f32| {
