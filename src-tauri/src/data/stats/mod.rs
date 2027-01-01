@@ -17,7 +17,6 @@ mod shown;
 mod tests;
 
 use std::path::Path;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -27,10 +26,9 @@ use buddy_link::{
 };
 use buddy_set::Catalog;
 
-use crate::data::pace::Pace;
+use crate::data::refresh::{Pace, Refresher};
 use crate::locks::lock;
 use crate::settings::ServerSettings;
-use crate::threads;
 use shown::{Loaded, Pack, Shown};
 
 /// How often the server is asked for a newer pack while one is set.
@@ -57,8 +55,7 @@ pub struct Stats {
     store: BoardStore,
     catalog_set: u32,
     inner: Mutex<Inner>,
-    /// Wakes the refresh thread early (a new server).
-    wake: Sender<()>,
+    refresher: Refresher,
 }
 
 impl Stats {
@@ -74,13 +71,12 @@ impl Stats {
     }
 
     fn start_at(
-        mut pace: Pace,
+        pace: Pace,
         on_change: impl Fn() + Send + Sync + 'static,
         cache_dir: &Path,
         catalog: Arc<Catalog>,
         settings: &ServerSettings,
     ) -> Arc<Self> {
-        let (wake, woken) = mpsc::channel();
         let stats = Arc::new(Self {
             on_change: Box::new(on_change),
             cache: Cache::new(cache_dir),
@@ -91,31 +87,22 @@ impl Stats {
                 status: StatsStatus::Off,
                 shown: None,
             }),
-            wake,
+            refresher: Refresher::default(),
         });
         stats.set_server(settings);
         let worker = stats.clone();
-        threads::spawn("buddy-stats", "the stats refresh", move || {
-            loop {
-                let wait = pace.next(worker.refresh());
-                match woken.recv_timeout(wait) {
-                    Ok(()) => pace.start_over(),
-                    Err(RecvTimeoutError::Timeout) => {}
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
-            }
-        });
+        let refresh = move || worker.refresh();
+        let refresher = &stats.refresher;
+        refresher.start("buddy-stats", "the stats refresh", pace, refresh);
         stats
     }
 
     /// Settings were saved: a new server, or for other players' games, is asked as soon as the one
     /// before has answered.
     pub fn settings_changed(&self, old: &ServerSettings, new: &ServerSettings) {
-        if old == new {
-            return;
+        if old != new {
+            self.set_server(new);
         }
-        self.set_server(new);
-        let _ = self.wake.send(());
     }
 
     /// Points the stats at the server and sample in `settings`: no server clears them, and new ones
@@ -147,6 +134,7 @@ impl Stats {
             shown: kept.map(|kept| Shown::new(Pack::new(kept))),
         };
         *lock(&self.inner) = inner;
+        self.refresher.wake();
         (self.on_change)();
     }
 

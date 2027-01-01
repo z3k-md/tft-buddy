@@ -16,9 +16,8 @@ use buddy_link::{Client, Fetched, Limits};
 use buddy_system::{now_ms, read_json, write_json};
 use serde::{Deserialize, Serialize};
 
-use crate::data::pace::Pace;
+use crate::data::refresh::{Pace, Refresher};
 use crate::locks::{read, write};
-use crate::threads;
 
 pub const BUNDLED_FILE: &str = "gamedata.json";
 /// How often the export is checked while the app runs.
@@ -99,23 +98,29 @@ impl GameDataStore {
     /// Checks for newer text now and then every few hours, on its own thread. `on_change` runs when
     /// some was put in use.
     pub fn refresh_in_background(self: &Arc<Self>, on_change: impl Fn() + Send + 'static) {
-        let store = self.clone();
-        threads::spawn("buddy-gamedata", "the game text refresh", move || {
-            let client = Client::new(METATFT).expect("METATFT is a server's URL");
-            store.keep_current(&client, PACE, on_change);
-        });
+        let client = Client::new(METATFT).expect("METATFT is a server's URL");
+        self.keep_current(client, PACE, on_change);
     }
 
-    fn keep_current(&self, client: &Client, mut pace: Pace, on_change: impl Fn()) -> ! {
-        loop {
-            let asked = self.refresh(client);
+    fn keep_current(
+        self: &Arc<Self>,
+        client: Client,
+        pace: Pace,
+        on_change: impl Fn() + Send + 'static,
+    ) {
+        let store = self.clone();
+        let refresh = move || {
+            let asked = store.refresh(&client);
             match &asked {
                 Ok(true) => on_change(),
                 Ok(false) => {}
                 Err(e) => log::warn!("game text: couldn't refresh: {e}"),
             }
-            std::thread::sleep(pace.next(asked.is_ok()));
-        }
+            asked.is_ok()
+        };
+        let refresher = Refresher::default();
+        refresher.start("buddy-gamedata", "the game text refresh", pace, refresh);
+        refresher.wake();
     }
 
     /// Asks `client`'s host for newer text than the one in use. Whether any was put in use.
@@ -240,12 +245,10 @@ mod tests {
             0 => answer("500 Internal Server Error", "", b""),
             _ => answer("200 OK", "", export("live").as_bytes()),
         });
-        let soon = PACE.retrying_after(Duration::from_millis(5));
+        let soon = PACE.retrying_after(Duration::ZERO);
         let (changed, changes) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let client = Client::new(&url).unwrap();
-            store.keep_current(&client, soon, move || changed.send(()).unwrap());
-        });
+        let client = Client::new(&url).unwrap();
+        store.keep_current(client, soon, move || changed.send(()).unwrap());
         assert!(changes.recv_timeout(Duration::from_secs(10)).is_ok());
     }
 

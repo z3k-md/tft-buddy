@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{self, Receiver, Sender};
 
 use buddy_link::{LateBoards, Rank, RankedBy, StatsCollab};
 
@@ -317,7 +317,7 @@ fn ranked_boards_answer_once_theyre_here_and_until_newer_ones_are() {
     assert_eq!((asked_of(&stats), boards_named(&stats)), first);
 
     // The next pack names newer ones: the old ones answer while they download.
-    stats.wake.send(()).unwrap();
+    stats.refresher.wake();
     next(&changes);
     assert_eq!(shown(&stats).1.as_deref(), Some("2"));
     assert_eq!((asked_of(&stats), boards_named(&stats)), first);
@@ -374,7 +374,7 @@ fn the_comps_shown_are_those_of_the_boards_that_answer() {
     assert_eq!(asked_of(&stats), Ok(3));
 
     // The next's boards are on their way, then fail: the comps stay with the boards they name.
-    stats.wake.send(()).unwrap();
+    stats.refresher.wake();
     next(&changes);
     assert_eq!(shown(&stats).1.as_deref(), Some("2"));
     assert_eq!(
@@ -387,7 +387,7 @@ fn the_comps_shown_are_those_of_the_boards_that_answer() {
     assert_eq!(comp_keys(&stats), ["1", "1"]);
 
     // And one that names no boards has none.
-    stats.wake.send(()).unwrap();
+    stats.refresher.wake();
     next(&changes);
     assert_eq!(comp_keys(&stats), ["3", "3"]);
     assert!(asked_of(&stats).is_err());
@@ -412,7 +412,7 @@ fn a_pack_for_another_set_takes_the_ranked_boards_before_it_away() {
     while asked_of(&stats) != Ok(3) {
         next(&changes);
     }
-    stats.wake.send(()).unwrap();
+    stats.refresher.wake();
     next(&changes);
     assert_eq!(shown(&stats).0, StatsStatus::OtherSet { set: SET + 1 });
     assert_eq!(
@@ -488,7 +488,7 @@ fn ranked_boards_that_cant_be_fetched_say_so_until_they_are() {
         "{told}"
     );
     up.store(true, Ordering::SeqCst);
-    stats.wake.send(()).unwrap();
+    stats.refresher.wake();
     while asked_of(&stats).is_err() {
         next(&changes);
     }
@@ -517,7 +517,7 @@ fn newer_boards_arent_called_failed_for_those_before_them() {
     next(&changes);
     next(&changes);
     assert!(matches!(boards_status(&stats), StatsStatus::Error { .. }));
-    stats.wake.send(()).unwrap();
+    stats.refresher.wake();
     next(&changes);
     assert_eq!(shown(&stats).1.as_deref(), Some("2"));
     assert_eq!(boards_status(&stats), StatsStatus::Loading);
@@ -538,7 +538,7 @@ fn a_server_not_reached_at_start_is_asked_again_soon() {
             false => (asked > 2).then(|| board_file(path, 3)),
         }
     });
-    let soon = PACE.retrying_after(Duration::from_millis(5));
+    let soon = PACE.retrying_after(Duration::ZERO);
     let (tx, changes) = mpsc::channel();
     let on_change = move || tx.send(()).unwrap();
     let mut catalog = Catalog::bundled();
