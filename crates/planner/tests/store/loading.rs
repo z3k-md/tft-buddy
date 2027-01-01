@@ -8,11 +8,11 @@ use super::*;
 fn a_file_has_what_older_versions_read() {
     let mut s = new_store();
     let name = Some("Rock".into());
-    s.edit(0, PlanEdit::New { name }, &[], T0).unwrap();
-    s.edit(1, add_at("DA_Olaf19", 0, 3), &[], T0).unwrap();
+    edit_at_t0(&mut s, 0, PlanEdit::New { name }).unwrap();
+    edit_at_t0(&mut s, 1, add_at("DA_Olaf19", 0, 3)).unwrap();
     for revision in 2..4 {
         let emblem = bonus("DA_DemonVision19", true);
-        s.edit(revision, emblem, &[], T0).unwrap();
+        edit_at_t0(&mut s, revision, emblem).unwrap();
     }
     let id = "plan-1797000000000-1";
     let expected = json!({

@@ -8,7 +8,10 @@ use std::sync::Arc;
 use crate::arrange::Team;
 use crate::board::{Board, tidy_bonus};
 use crate::disk::{PLANS_FORMAT, PlansFile};
-use crate::edit::{AddCompReport, EditError, EditErrorCode, EditReport, PlanEdit};
+use crate::edit::{
+    AddCompReport, EditError, EditErrorCode, EditReport, PlanEdit, PlannerEditArgs, PreparedEdit,
+    ReadyEdit,
+};
 use crate::last_board::FieldedUnit;
 use crate::plan::{
     MAX_COPIES, MAX_NAME_CHARS, NEW_PLAN, PLAN_SCHEMA, Plan, PlanSource, PlanState, PlanSummary,
@@ -161,9 +164,14 @@ impl PlanStore {
         self.load_note = sentences([Some(how), self.load_note.take()]);
     }
 
-    /// The whole team `edit` places, if it does. Finding who of it holds items for
-    /// [`PlanStore::edit`] takes a while, so the caller does that off its lock.
-    pub fn team_of(&self, edit: &PlanEdit) -> Option<Team> {
+    /// The first step of an edit: see [`PreparedEdit`].
+    pub fn prepare(&self, args: PlannerEditArgs) -> PreparedEdit {
+        let team = self.team_of(&args.edit);
+        PreparedEdit { args, team }
+    }
+
+    /// The whole team `edit` places, if it does.
+    fn team_of(&self, edit: &PlanEdit) -> Option<Team> {
         let picked = |unit_ids| Some(pick_units(&self.catalog, unit_ids).ok()?.added);
         let (unit_ids, bonus_traits) = match edit {
             PlanEdit::Fill { unit_ids } => (picked(unit_ids)?, self.active().bonus_traits.clone()),
@@ -187,26 +195,20 @@ impl PlanStore {
         })
     }
 
-    /// Applies an edit made against `expected_revision`, or refuses it, changing nothing. See
-    /// [`PlanEdit`] for each edit's rules and [`EditErrorCode`] for the refusals. `holders` are the
-    /// units of its [`PlanStore::team_of`] with a full build; no other edit needs any.
-    pub fn edit(
-        &mut self,
-        expected_revision: u64,
-        edit: PlanEdit,
-        holders: &[String],
-        now_ms: u64,
-    ) -> Result<Option<EditReport>, EditError> {
-        if expected_revision != self.revision {
+    /// Applies an edit, or refuses it, changing nothing. See [`PlanEdit`] for each edit's rules and
+    /// [`EditErrorCode`] for the refusals.
+    pub fn edit(&mut self, edit: ReadyEdit, now_ms: u64) -> Result<Option<EditReport>, EditError> {
+        let ReadyEdit { args, holders } = edit;
+        if args.expected_revision != self.revision {
             return Err(EditError::new(
                 EditErrorCode::StaleRevision,
                 format!(
-                    "The plans changed (revision {expected_revision} is now {})",
-                    self.revision
+                    "The plans changed (revision {} is now {})",
+                    args.expected_revision, self.revision
                 ),
             ));
         }
-        let report = self.apply(edit, holders, now_ms)?;
+        let report = self.apply(args.edit, &holders, now_ms)?;
         self.changed();
         Ok(report)
     }

@@ -49,6 +49,7 @@ pub use collab::{CollabPickArgs, CollabStatus};
 pub use disk::{Disk, PLANS_FILE, PLANS_FORMAT, PlansFile};
 pub use edit::{
     AddCompReport, EditError, EditErrorCode, EditOutcome, EditReport, PlanEdit, PlannerEditArgs,
+    PreparedEdit, ReadyEdit,
 };
 pub use emblems::emblems;
 pub use holding::{HeldChampion, Holding};

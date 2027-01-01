@@ -126,11 +126,10 @@ impl Planner {
     /// Applies an edit, writes plans.json, then sends the state to every window.
     pub fn edit(&self, args: PlannerEditArgs) -> Result<EditOutcome, EditError> {
         let _span = buddy_perf::span("planner.edit");
-        let team = lock(&self.store).team_of(&args.edit);
+        let edit = lock(&self.store).prepare(args);
         // Goes through every ranked board, so not under the lock that the shop's marks wait on.
-        let holders = team.map_or_else(Vec::new, |team| self.holders(&team));
-        let (report, state) =
-            self.change(|store| store.edit(args.expected_revision, args.edit, &holders, now_ms()))?;
+        let edit = edit.held_by(|team| self.holders(team));
+        let (report, state) = self.change(|store| store.edit(edit, now_ms()))?;
         Ok(EditOutcome { state, report })
     }
 

@@ -235,16 +235,15 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
 #[test]
 fn whole_teams_are_placed_by_who_holds_items() {
     let mut s = new_store();
-    // Finds the holders of the edit's team as the app does, by its +1 traits too.
-    let place = |s: &mut PlanStore, edit: PlanEdit| {
-        let team = s.team_of(&edit).expect("a whole team");
-        let holders: &[&str] = match &team.bonus_traits[..] {
-            [] => &["DA_Swain19", "DA_Pyke19"],
-            _ => &["DA_Galio19", "DA_Locke19"],
+    // By its +1 traits too.
+    let holders = |team: &Team| -> Vec<String> {
+        let ids = match &team.bonus_traits[..] {
+            [] => ["DA_Swain19", "DA_Pyke19"],
+            _ => ["DA_Galio19", "DA_Locke19"],
         };
-        let holders: Vec<String> = holders.iter().map(|id| id.to_string()).collect();
-        apply_for(s, edit, &holders).unwrap().state
+        ids.map(String::from).to_vec()
     };
+    let place = |s: &mut PlanStore, edit| apply_for(s, edit, holders).unwrap().state;
     let team = ["Pyke", "Locke", "Alistar", "Swain", "Galio"].map(|n| format!("DA_{n}19"));
     let comp = |bonus_traits: &[&str]| PlanEdit::AddComp {
         name: None,
@@ -279,6 +278,8 @@ fn whole_teams_are_placed_by_who_holds_items() {
     place(&mut s, fill(&team));
     assert_eq!(hexes(&s), by_galio);
 
-    assert_eq!(s.team_of(&add("DA_Pyke19")), None, "one unit is no team");
-    assert_eq!(s.team_of(&fill(&["DA_NotAUnit".into()])), None);
+    // Nobody's looked up for one unit, nor for a team that's refused.
+    let asked = |_: &Team| panic!("no team to place");
+    assert!(apply_for(&mut s, add("DA_Jinx19"), asked).is_ok());
+    assert!(apply_for(&mut s, fill(&["DA_NotAUnit".into()]), asked).is_err());
 }

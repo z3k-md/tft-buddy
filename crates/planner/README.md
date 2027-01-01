@@ -12,9 +12,9 @@ WebAssembly. The doc comments are the spec: `cargo doc -p buddy-planner --open`.
 let (mut store, disk) = Disk::open(catalog, plans_path, now_ms);
 
 // An edit from the UI.
-let team = store.team_of(&args.edit);
-let holders = …; // who of it has a full build, found off the store's lock
-let report = store.edit(args.expected_revision, args.edit, &holders, now_ms)?;
+let edit = store.prepare(args); // the revision the UI last saw, and the edit
+let edit = edit.held_by(|team| …); // who of it has a full build, found off the store's lock
+let report = store.edit(edit, now_ms)?;
 if let Some(file) = store.unsaved() {
     let result = disk.write(&file); // off the store's lock too
     store.written(file.revision, result);

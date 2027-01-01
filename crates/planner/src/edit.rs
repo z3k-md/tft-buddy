@@ -13,6 +13,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::arrange::Team;
 use crate::plan::{Hex, PlanState};
 use crate::team_code::ImportReport;
 
@@ -21,6 +22,32 @@ use crate::team_code::ImportReport;
 pub struct PlannerEditArgs {
     pub expected_revision: u64,
     pub edit: PlanEdit,
+}
+
+/// An edit the store has looked at ([`crate::PlanStore::prepare`]). If it places a whole team, who of
+/// it holds items is still to be found, which takes too long for the store's lock.
+#[derive(Debug)]
+pub struct PreparedEdit {
+    pub(crate) args: PlannerEditArgs,
+    /// The whole team it places, if it does.
+    pub(crate) team: Option<Team>,
+}
+
+impl PreparedEdit {
+    /// `holders` gives the units of a team with a full build. It's asked only if there is a team.
+    pub fn held_by(self, holders: impl FnOnce(&Team) -> Vec<String>) -> ReadyEdit {
+        ReadyEdit {
+            holders: self.team.as_ref().map(holders).unwrap_or_default(),
+            args: self.args,
+        }
+    }
+}
+
+/// An edit for [`crate::PlanStore::edit`].
+#[derive(Debug)]
+pub struct ReadyEdit {
+    pub(crate) args: PlannerEditArgs,
+    pub(crate) holders: Vec<String>,
 }
 
 /// A change to the plans. `index` is a position in the active plan's `units`. A new plan goes at the

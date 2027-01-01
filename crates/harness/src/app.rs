@@ -197,10 +197,9 @@ impl App {
     }
 
     fn edit(&mut self, args: PlannerEditArgs, now_ms: u64) -> Result<EditOutcome, EditError> {
-        let team = self.store.team_of(&args.edit);
-        let holders = team.map_or_else(Vec::new, |team| self.holders(&team));
-        let revision = args.expected_revision;
-        let report = self.store.edit(revision, args.edit, &holders, now_ms)?;
+        let edit = self.store.prepare(args);
+        let edit = edit.held_by(|team| self.holders(team));
+        let report = self.store.edit(edit, now_ms)?;
         let state = self.saved();
         Ok(EditOutcome { state, report })
     }

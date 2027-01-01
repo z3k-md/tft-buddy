@@ -50,20 +50,35 @@ fn opened(plans_json: Value) -> PlanStore {
 
 /// Applies an edit against the current revision.
 fn apply(s: &mut PlanStore, edit: PlanEdit) -> Result<EditOutcome, EditError> {
-    apply_for(s, edit, &[])
+    apply_for(s, edit, |_| Vec::new())
 }
 
 /// The same, with who of its team holds items.
 fn apply_for(
     s: &mut PlanStore,
     edit: PlanEdit,
-    holders: &[String],
+    holders: impl FnOnce(&Team) -> Vec<String>,
 ) -> Result<EditOutcome, EditError> {
-    let rev = s.revision();
-    let now = T0 + 1000 * (rev + 1);
-    let report = s.edit(rev, edit, holders, now)?;
+    let expected_revision = s.revision();
+    let args = PlannerEditArgs {
+        expected_revision,
+        edit,
+    };
+    let now = T0 + 1000 * (expected_revision + 1);
+    let edit = s.prepare(args).held_by(holders);
+    let report = s.edit(edit, now)?;
     let state = s.state();
     Ok(EditOutcome { state, report })
+}
+
+/// Applies an edit made against `expected_revision`, at [`T0`].
+fn edit_at_t0(s: &mut PlanStore, expected_revision: u64, edit: PlanEdit) -> Result<(), EditError> {
+    let args = PlannerEditArgs {
+        expected_revision,
+        edit,
+    };
+    let edit = s.prepare(args).held_by(|_| Vec::new());
+    s.edit(edit, T0).map(|_| ())
 }
 
 fn ok(s: &mut PlanStore, edit: PlanEdit) -> PlanState {
