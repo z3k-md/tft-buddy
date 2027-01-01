@@ -10,7 +10,7 @@
 // in `perf` in data-dir.ts's folder. `--all` takes every log there. Several are added up as one.
 // `--by` gives a row of the main numbers for each match, commit, log or scene, or for the planner panel
 // open and closed. `--scene` counts only the windows with that scene ("off" for the lobby), `--panel`
-// those with the panel open or closed; `--against` puts another's numbers beside these.
+// those with the panel open or closed; `--against`, without `--by`, puts another's numbers beside these.
 // `--json` prints it all for other tools: the report, or with `--by` a list of them.
 //
 // CPU is in percent of one core: 100 is a core kept busy. Only the whole machine's is of all its
