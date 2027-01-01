@@ -6,9 +6,10 @@
 //! and install at once, in a game too.
 //!
 //! An installer that fails starts the old version again, which would find the same update and
-//! loop. So each attempt is written down first ([`Attempt`]), and one version is tried only every
+//! loop. So each attempt is written down first ([`Attempts`]), and one version is tried only every
 //! [`RETRY_AFTER`].
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -53,17 +54,36 @@ struct Attempt {
     reopen: Option<Surface>,
 }
 
-/// Where the planner opens again, in an app started at `now_ms`.
-fn to_reopen(last: Option<&Attempt>, now_ms: u64) -> Option<Surface> {
-    last.filter(|a| now_ms.saturating_sub(a.t_ms) < RESTARTED_WITHIN.as_millis() as u64)?
-        .reopen
+/// The last [`Attempt`], and the file that tells the next start of it.
+struct Attempts {
+    path: PathBuf,
+    last: Option<Attempt>,
 }
 
-/// Whether `version` may be installed now, after the `last` attempt.
-fn may_try(version: &str, last: Option<&Attempt>, now_ms: u64) -> bool {
-    last.is_none_or(|a| {
-        a.version != version || now_ms.saturating_sub(a.t_ms) >= RETRY_AFTER.as_millis() as u64
-    })
+impl Attempts {
+    fn open(path: PathBuf) -> Self {
+        let last = read_json(&path, "the last update attempt");
+        Self { path, last }
+    }
+
+    /// Notes one. It counts here even if it couldn't be written.
+    fn note(&mut self, attempt: Attempt) -> io::Result<()> {
+        write_json(&self.path, self.last.insert(attempt))
+    }
+
+    /// Where the planner opens again, in an app started at `now_ms`.
+    fn to_reopen(&self, now_ms: u64) -> Option<Surface> {
+        let last = self.last.as_ref()?;
+        let restarted = now_ms.saturating_sub(last.t_ms) < RESTARTED_WITHIN.as_millis() as u64;
+        last.reopen.filter(|_| restarted)
+    }
+
+    /// Whether `version` may be installed now.
+    fn may_try(&self, version: &str, now_ms: u64) -> bool {
+        self.last.as_ref().is_none_or(|a| {
+            a.version != version || now_ms.saturating_sub(a.t_ms) >= RETRY_AFTER.as_millis() as u64
+        })
+    }
 }
 
 struct Downloaded {
@@ -111,7 +131,7 @@ pub fn start(app: AppHandle, shared: Arc<Shared>, cache_dir: &Path) {
     let updater = Updater {
         app,
         shared,
-        attempts: cache_dir.join(ATTEMPT_FILE),
+        attempts: Attempts::open(cache_dir.join(ATTEMPT_FILE)),
         ready: None,
         next_check: Instant::now() + FIRST_CHECK,
     };
@@ -124,15 +144,14 @@ pub fn start(app: AppHandle, shared: Arc<Shared>, cache_dir: &Path) {
 struct Updater {
     app: AppHandle,
     shared: Arc<Shared>,
-    /// Where the last [`Attempt`] is written down.
-    attempts: PathBuf,
+    attempts: Attempts,
     ready: Option<Downloaded>,
     next_check: Instant,
 }
 
 impl Updater {
     fn run(mut self, asked: &Receiver<Ask>) {
-        if !DEV && let Some(on) = to_reopen(self.last_attempt().as_ref(), now_ms()) {
+        if !DEV && let Some(on) = self.attempts.to_reopen(now_ms()) {
             reopen_panel(&self.app, &self.shared, on);
         }
         loop {
@@ -186,7 +205,7 @@ impl Updater {
             return false;
         };
         let rehearsal = installer.is_none();
-        if !rehearsal && !may_try(version, self.last_attempt().as_ref(), now_ms()) {
+        if !rehearsal && !self.attempts.may_try(version, now_ms()) {
             return false;
         }
         let in_game = || {
@@ -201,7 +220,7 @@ impl Updater {
     /// failed, or in a rehearsal.
     fn install(&mut self) -> Option<Result<(), String>> {
         let downloaded = self.ready.take()?;
-        let installed = install_now(&self.app, &self.attempts, &downloaded);
+        let installed = install_now(&self.app, &mut self.attempts, &downloaded);
         update_toast::hide(&self.app);
         self.shared.set_update(None);
         Some(installed.map_err(|e| {
@@ -209,10 +228,6 @@ impl Updater {
             log::error!("update {version} dropped until the next check: {e}");
             "Couldn’t install it.".into()
         }))
-    }
-
-    fn last_attempt(&self) -> Option<Attempt> {
-        read_json(&self.attempts, "the last update attempt")
     }
 }
 
@@ -234,7 +249,7 @@ fn reopen_panel(app: &AppHandle, shared: &Shared, on: Surface) {
 /// started. A Mac's app is swapped for the new one where it stands, and has to start it itself.
 fn install_now(
     app: &AppHandle,
-    attempts: &Path,
+    attempts: &mut Attempts,
     downloaded: &Downloaded,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let version = &downloaded.version;
@@ -249,7 +264,7 @@ fn install_now(
         reopen: panel::hand_over(),
     };
     // Without the note a failing installer could loop, so no note, no install.
-    write_json(attempts, &attempt)?;
+    attempts.note(attempt)?;
     log::info!("installing update {version}; TFT Buddy restarts itself");
     update.install(installer)?;
     if cfg!(target_os = "macos") {
@@ -312,6 +327,11 @@ mod tests {
     use super::*;
     use crate::data::testing::{answer, serve};
 
+    fn attempts(last: Option<Attempt>) -> Attempts {
+        let path = "unsaved.json".into();
+        Attempts { path, last }
+    }
+
     #[test]
     fn a_download_that_stalls_is_given_up() {
         let (_tested, done) = mpsc::channel::<()>();
@@ -346,25 +366,40 @@ mod tests {
             t_ms: 1_000,
             reopen: None,
         };
-        assert!(may_try("0.2.0", None, 1_000));
-        assert!(!may_try("0.2.0", Some(&last), 1_000 + retry - 1));
-        assert!(may_try("0.2.0", Some(&last), 1_000 + retry));
+        assert!(attempts(None).may_try("0.2.0", 1_000));
+        let tried = attempts(Some(last));
+        assert!(!tried.may_try("0.2.0", 1_000 + retry - 1));
+        assert!(tried.may_try("0.2.0", 1_000 + retry));
         // The fix for a broken installer is the next version, which goes at once.
-        assert!(may_try("0.2.1", Some(&last), 1_001));
+        assert!(tried.may_try("0.2.1", 1_001));
+    }
+
+    #[test]
+    fn an_attempt_that_cant_be_written_down_counts_too() {
+        // A file where its folder should be.
+        let mut attempts = Attempts::open(Path::new("Cargo.toml").join(ATTEMPT_FILE));
+        let attempt = Attempt {
+            version: "0.2.0".into(),
+            t_ms: 1_000,
+            reopen: None,
+        };
+        assert!(attempts.note(attempt).is_err());
+        assert!(!attempts.may_try("0.2.0", 1_001));
     }
 
     #[test]
     fn the_planner_opens_again_only_in_the_app_the_installer_started() {
         // As the versions before this one wrote it.
         let closed: Attempt = serde_json::from_str(r#"{"version":"0.2.0","t_ms":1000}"#).unwrap();
-        assert_eq!(to_reopen(Some(&closed), 1_000), None);
+        assert_eq!(attempts(Some(closed.clone())).to_reopen(1_000), None);
         let open = Attempt {
             reopen: Some(Surface::Game),
             ..closed
         };
         let soon = RESTARTED_WITHIN.as_millis() as u64;
-        assert_eq!(to_reopen(Some(&open), 1_000 + soon - 1), open.reopen);
-        assert_eq!(to_reopen(Some(&open), 1_000 + soon), None);
-        assert_eq!(to_reopen(None, 1_000), None);
+        let updated = attempts(Some(open));
+        assert_eq!(updated.to_reopen(1_000 + soon - 1), Some(Surface::Game));
+        assert_eq!(updated.to_reopen(1_000 + soon), None);
+        assert_eq!(attempts(None).to_reopen(1_000), None);
     }
 }
