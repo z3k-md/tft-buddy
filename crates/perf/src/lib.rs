@@ -168,6 +168,9 @@ impl Drop for Span {
 /// Notes something that ended now and took `wall`, timed some other way: a wait in a queue, or
 /// work in a window's page. It's no part of the span it's noted in.
 pub fn took(name: &'static str, tag: impl Into<Tag>, wall: Duration) {
+    if !on() {
+        return;
+    }
     let now = Instant::now();
     took_from(name, tag, now.checked_sub(wall).unwrap_or(now), wall);
 }
