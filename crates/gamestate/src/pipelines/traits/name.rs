@@ -117,9 +117,9 @@ pub struct Names {
 impl Names {
     pub fn new(ocr: Arc<dyn TextReader>) -> Self {
         // The one name the engine reads nothing in.
-        let rnb = image::load_from_memory(include_bytes!("../../digits/trait_rnb.png")).ok();
-        let rnb = rnb.map(|p| Drawing::from_image(&p.to_rgba8()));
-        let known = rnb.zip(trait_named("R&B")).into_iter().collect();
+        let rnb = image::load_from_memory(include_bytes!("../../digits/trait_rnb.png"));
+        let rnb = Drawing::from_image(&rnb.expect("the bundled picture").to_rgba8());
+        let known = trait_named("R&B").map(|of| (rnb, of)).into_iter().collect();
         Self { ocr, known }
     }
 
