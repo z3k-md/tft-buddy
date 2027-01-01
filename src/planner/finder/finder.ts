@@ -97,7 +97,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   }
   const toggle = (term: Term) =>
     index.value && change(toggleTerm(index.value, question.value, term));
-  const drop = (at: number) => change(terms.value.toSpliced(at, 1));
+  /** Takes a term off; what's typed after it stays. */
+  const drop = (at: number) => (terms.value = letGo(terms.value.toSpliced(at, 1)));
   /** Takes the last term like this one off. */
   function dropLast(term: Term) {
     const at = question.value.findLastIndex((t) => t.kind === term.kind && t.id === term.id);

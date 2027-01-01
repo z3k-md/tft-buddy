@@ -186,6 +186,14 @@ describe('useFinder', () => {
     expect(finder.terms.value).toMatchObject([{ star: 3, exact: false }]);
   });
 
+  test('a term taken off leaves what is typed after it', () => {
+    const { finder, terms } = setup();
+    finder.ask([unitTerm(index, idOf('Kayle')), unitTerm(index, idOf('Yone'))], 'comps');
+    finder.text.value = 'jinx';
+    finder.drop(0);
+    expect([terms(), finder.text.value]).toEqual(['Yone', 'jinx']);
+  });
+
   test('a component has nothing to turn to, and what is typed stays', () => {
     const { finder } = setup();
     const sword = index.catalog.items.find((i) => i.name === 'B.F. Sword')!;
