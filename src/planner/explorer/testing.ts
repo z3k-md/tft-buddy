@@ -11,6 +11,7 @@ export const unitId = (name: string) => index.units.find((u) => u.name === name)
 export const itemId = (name: string) => index.catalog.items.find((i) => i.name === name)!.id;
 export const [KAYLE, SMEECH, YORICK] = ['Kayle', 'Smeech', 'Yorick'].map(unitId);
 export const [RAGEBLADE, EDGE] = ["Guinsoo's Rageblade", 'Infinity Edge'].map(itemId);
+export const PENTAKILL = index.traits.find((t) => t.name === 'Pentakill')!.id;
 
 export const pack = { ...stats, items: [], explorer_boards: 'boards' } as unknown as OverviewPack;
 
@@ -36,7 +37,11 @@ export const table: Table = {
     { unit_id: KAYLE, boards: 400, share: 0.1, with: 4, without: 4.05 },
     { unit_id: SMEECH, boards: 200, share: 0.2, with: 4.6, without: 4.9 },
   ],
-  traits: [],
+  traits: [
+    row(PENTAKILL, 400, 4.2, { at: 3 }),
+    row(PENTAKILL, 200, 3.9, { at: 5 }),
+    row('gone', 500, 1, { at: 2 }),
+  ],
   comps: [row(pack.comps[0].key, 700, 4.2), row('unknown', 700, 4), row('', 100, 5.4)],
 };
 

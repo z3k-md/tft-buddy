@@ -1,9 +1,8 @@
 // `bun test`. The rows Explorer makes of an answer, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
-import type { Term } from '../../contract';
 import { anyStar, twoStars, wants, type Card } from './cards';
 import { fewestFor, rowsOf, sortRows, type TableView } from './rows';
-import { index, KAYLE, pack, RAGEBLADE, SMEECH, table } from './testing';
+import { index, KAYLE, pack, PENTAKILL, RAGEBLADE, SMEECH, table } from './testing';
 
 const view: TableView = { tab: 'champions', split: false, on: null, kind: 'all' };
 const kayle = twoStars(KAYLE);
@@ -19,11 +18,11 @@ describe('rows', () => {
     expect(names([wants(kayle), { ...wants(twoStars(SMEECH)), or: true }])).toHaveLength(3);
     // Its stars still tell its games apart.
     const [one, , three] = rowsOf(index, pack, [wants(kayle)], table, { ...view, split: true });
-    expect([one.term, one.out]).toEqual([{ ...kayle, star: 1 } as Term, null]);
-    expect(three.term).toEqual({ ...kayle, star: 3 } as Term);
+    expect(one).toMatchObject({ term: { ...kayle, star: 1 }, out: null });
+    expect(three).toMatchObject({ term: { ...kayle, star: 3 } });
     // Listed without them, they're left out whole.
     const [smeech] = rowsOf(index, pack, [wants(kayle)], table, view);
-    expect([smeech.term, smeech.out]).toEqual([twoStars(SMEECH), anyStar(SMEECH)]);
+    expect(smeech).toMatchObject({ term: twoStars(SMEECH), out: anyStar(SMEECH) });
   });
 
   test('with an item on anyone, the champions are who holds it, by what it adds', () => {
@@ -50,6 +49,16 @@ describe('rows', () => {
     // Not held, or not known to be, it can be asked for.
     const not = wants(kayle, [{ id: RAGEBLADE, without: true }]);
     expect(names([not], { tab: 'items', on: KAYLE })).toHaveLength(1);
+  });
+
+  test('a trait is listed at each breakpoint, unless a filter says which it is at', () => {
+    const tab = 'traits';
+    expect(names([], { tab })).toEqual(['3 Pentakill', '5 Pentakill']);
+    const [three] = rowsOf(index, pack, [], table, { ...view, tab });
+    const term = { kind: 'trait', id: PENTAKILL, count: 3 } as const;
+    expect(three).toMatchObject({ term, out: term });
+    expect(names([wants(term)], { tab })).toEqual([]);
+    expect(names([{ ...wants(term), without: true }], { tab })).toHaveLength(2);
   });
 
   test('a delta is the adjusted average against that of all the games', () => {

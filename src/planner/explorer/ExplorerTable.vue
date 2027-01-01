@@ -7,7 +7,7 @@
   import type { Explorer } from './explorer';
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
-  import { ADJUSTED, HOLDER_FACES, type Column, type ExplorerRow } from './rows';
+  import { ADJUSTED, HOLDER_FACES, type Column, type ExplorerRow, type NumberColumn } from './rows';
   import { byCarries, pickLineup } from '../comps';
   import { fmtCount, fmtDelta, fmtShare } from '../../ui/numbers';
   import { tone } from '../../ui/colours';
@@ -39,8 +39,8 @@
   const STEP = 10;
   const SHOWN = 5 * STEP;
   const first = computed(() => {
-    const at = Math.floor(props.scrolled / ROW / STEP) * STEP - STEP;
-    return Math.max(0, Math.min(at, rows.value.length - SHOWN));
+    const from = Math.floor(props.scrolled / ROW / STEP) * STEP - STEP;
+    return Math.max(0, Math.min(from, rows.value.length - SHOWN));
   });
   const shown = computed(() =>
     rows.value.slice(first.value, first.value + SHOWN).map((row) => ({ row, put: placing(row) }))
@@ -56,7 +56,7 @@
     return whose ? `Item on ${props.index.nameOf(whose)}` : NAMES[tab.value];
   });
   interface Heading {
-    by: Exclude<Column, 'name'>;
+    by: NumberColumn;
     label: string;
     title: string;
   }
@@ -77,7 +77,7 @@
     { by: 'boards', label: 'Games', title: 'Finished builds holding it' },
     { by: 'play', label: 'Held', title: 'Share of their finished builds' },
     { by: 'adjusted', label: 'Avg with', title: `Holding it · ${ADJUSTED}` },
-    { by: 'without', label: 'Avg without', title: `Their other builds · ${ADJUSTED}` },
+    { by: 'averageWithout', label: 'Avg without', title: `Their other builds · ${ADJUSTED}` },
     { by: 'delta', label: 'Delta', title: 'With it, against without · Lower is better' },
   ];
   const columns = computed(() => (holding.value ? HOLDING : COLUMNS));
@@ -108,7 +108,7 @@
 
   /** What a row puts on the board; null when it's nothing that goes there. */
   function placing(row: ExplorerRow) {
-    if (row.term?.kind === 'unit') {
+    if (row.kind === 'holder' || (row.kind === 'term' && row.term.kind === 'unit')) {
       const there = props.plan.copies.has(row.id);
       const { addUnit, removeCopy } = props.actions;
       return { there, toggle: () => (there ? removeCopy(row.id) : addUnit(row.id)) };
@@ -145,68 +145,71 @@
         <td class="name">
           <div>
             <TraitHex
-              v-if="row.term?.kind === 'trait'"
+              v-if="row.kind === 'term' && row.term.kind === 'trait'"
               :id="row.id"
               :index="index"
               :count="row.term.count"
               icon
             />
-            <Face v-else-if="row.term" :id="row.id" :index="index" />
+            <Face v-else-if="row.kind !== 'comp'" :id="row.id" :index="index" />
             <span
               class="text"
-              :title="tab === 'comps' && !row.id ? 'Boards of no known comp' : row.name"
+              :title="row.kind === 'comp' && !row.id ? 'Boards of no known comp' : row.name"
               >{{ row.name }}</span
             >
-            <span v-if="split && row.term?.kind === 'unit' && row.at" class="star">{{
-              '★'.repeat(row.at)
+            <span v-if="split && row.kind === 'term' && row.term.kind === 'unit'" class="star">{{
+              '★'.repeat(row.term.star)
             }}</span>
           </div>
         </td>
         <td v-if="between" class="between">
           <div>
-            <template v-if="tab === 'comps'">
+            <template v-if="row.kind === 'comp'">
               <Face v-for="id in team(row.id)" :id="id" :key="id" :index="index" />
             </template>
-            <Face v-else-if="row.holder" :id="row.holder" :index="index" />
+            <Face v-else-if="row.kind === 'term' && row.holder" :id="row.holder" :index="index" />
           </div>
         </td>
-        <template v-for="{ by } in columns" :key="by">
-          <td v-if="by === 'boards'" class="muted">{{ fmtCount(row.boards) }}</td>
-          <td v-else-if="by === 'delta'">
-            <b v-if="row.delta !== null" :class="tone(row.delta)">{{ fmtDelta(row.delta) }}</b>
-          </td>
-          <td v-else-if="by === 'play' || by === 'top4' || by === 'win'">
-            {{ fmtShare(row[by] ?? 0) }}
-          </td>
-          <td v-else><Average :of="row[by]" /></td>
+        <td class="muted">{{ fmtCount(row.boards) }}</td>
+        <td>{{ fmtShare(row.play) }}</td>
+        <template v-if="row.kind !== 'holder'">
+          <td><Average :of="row.average" /></td>
+          <td>{{ fmtShare(row.top4) }}</td>
+          <td>{{ fmtShare(row.win) }}</td>
         </template>
+        <td><Average :of="row.adjusted" /></td>
+        <td v-if="row.kind === 'holder'"><Average :of="row.averageWithout" /></td>
+        <td>
+          <b v-if="row.delta !== null" :class="tone(row.delta)">{{ fmtDelta(row.delta) }}</b>
+        </td>
         <td class="does">
-          <div v-if="row.term">
+          <div v-if="row.kind !== 'comp'">
             <button
-              v-if="holding"
+              v-if="row.kind === 'holder'"
               :disabled="!canGive(row.id)"
               title="Only games with it on them"
               @click="giveTo(row.id)"
             >
               With
             </button>
-            <button
-              v-else
-              :disabled="!canAdd(row.term)"
-              title="Only games with it"
-              @click="add(row.term)"
-            >
-              With
-            </button>
-            <button
-              v-if="row.out"
-              class="no"
-              :disabled="!canAdd(row.out, true)"
-              title="Only games without it"
-              @click="add(row.out, true)"
-            >
-              Without
-            </button>
+            <template v-else>
+              <button
+                :disabled="!canAdd(row.term)"
+                title="Only games with it"
+                @click="add(row.term)"
+              >
+                With
+              </button>
+              <button
+                v-if="row.out"
+                class="no"
+                :disabled="!canAdd(row.out, true)"
+                title="Only games without it"
+                @click="add(row.out, true)"
+              >
+                Without
+              </button>
+            </template>
             <button
               v-if="put"
               class="put"
