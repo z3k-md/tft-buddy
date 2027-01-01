@@ -84,34 +84,20 @@ impl<'a> List<'a> {
 
     /// The rows, top to bottom.
     pub fn rows(&self) -> Vec<Row> {
-        let mut found: Vec<(Row, f32)> = Vec::new();
-        for dx in [0.0, WATCHED_DX] {
-            for y in self.framed(BOX_X + dx, BOX_H) {
-                let (hp, fit) = self.small_hp(y, dx);
-                found.push((
-                    Row {
-                        y,
-                        dx,
-                        you: false,
-                        hp,
-                    },
-                    fit,
-                ));
-            }
-        }
-        for y in self.framed(FRAME_X, FRAME_H) {
-            let (hp, fit) = self.big_hp(y);
-            let dx = 0.0;
-            found.push((
-                Row {
-                    y,
-                    dx,
-                    you: true,
-                    hp,
-                },
-                fit,
-            ));
-        }
+        let row = |y, dx, you| {
+            let (hp, fit) = if you {
+                self.big_hp(y)
+            } else {
+                self.small_hp(y, dx)
+            };
+            (Row { y, dx, you, hp }, fit)
+        };
+        let boxes = [0.0, WATCHED_DX].into_iter().flat_map(|dx| {
+            let middles = self.framed(BOX_X + dx, BOX_H).into_iter();
+            middles.map(move |y| row(y, dx, false))
+        });
+        let frames = self.framed(FRAME_X, FRAME_H).into_iter();
+        let mut found: Vec<(Row, f32)> = boxes.chain(frames.map(|y| row(y, 0.0, true))).collect();
         // Of two found in one place, and of two frames, the one whose number reads better is real.
         found.sort_by(|a, b| b.1.total_cmp(&a.1));
         let mut rows: Vec<Row> = Vec::new();

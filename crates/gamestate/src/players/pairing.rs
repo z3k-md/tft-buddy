@@ -56,7 +56,7 @@ impl Opponents {
     }
 }
 
-/// How alike a read and a name may prove to be: what part of a name says, a longer one may begin with.
+/// How alike a read and a name may prove to be: of part of a name, it goes for any that begins so.
 fn may_be(read: &str, seen: Extent, name: &str) -> f32 {
     let whole = alike(read, name);
     match seen {

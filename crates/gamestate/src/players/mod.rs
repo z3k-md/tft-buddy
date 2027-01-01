@@ -123,9 +123,13 @@ impl Opponents {
     pub fn place(&mut self, rows: &[Option<Glimpse>]) -> Vec<Option<u32>> {
         self.reads += 1;
         let mut fits = self.fits(rows);
-        if self.are_strangers(rows, &fits) {
-            self.start_over();
-            fits.clear();
+        if let Some(strange) = most_are_strange(rows, &fits).filter(|_| !self.met.is_empty()) {
+            self.strange = if strange { self.strange + 1 } else { 0 };
+            if self.are_others() {
+                self.start_over();
+                fits.clear();
+            }
+            self.doubted = false;
         }
         let mut ids = self.recognize(rows, fits);
         self.find_missing(&mut ids);
@@ -155,19 +159,10 @@ impl Opponents {
     }
 
     /// Whether the rows are another match's: most of them like nobody known, once if that was
-    /// in doubt, and for a while if not (something over the list does it for a moment). Two
-    /// matches share a few players at most: friends queueing together.
-    fn are_strangers(&mut self, rows: &[Option<Glimpse>], fits: &[Fit]) -> bool {
-        let named = rows.iter().flatten().filter(|g| g.has_ink()).count();
-        if named == 0 || self.met.is_empty() {
-            return false;
-        }
-        let is_known = |row: &usize| fits.iter().any(|f| f.row == *row);
-        let strange = (0..rows.len()).filter(is_known).count() * 2 <= named;
-        self.strange = if strange { self.strange + 1 } else { 0 };
-        let doubted = std::mem::take(&mut self.doubted);
-        let full = self.proven() >= OTHERS;
-        strange && (doubted || (full && self.strange >= STRANGE_READS))
+    /// in doubt, and for a while if not (something over the list does it for a moment).
+    fn are_others(&self) -> bool {
+        let long = self.proven() >= OTHERS && self.strange >= STRANGE_READS;
+        self.strange > 0 && (self.doubted || long)
     }
 
     /// Gives each row to the player it fits, the best fits first, each row and each player once.
@@ -252,6 +247,15 @@ impl Opponents {
         let who = self.met.iter().find(|o| o.id == id)?;
         who.on_card(&self.cards).or_else(|| who.votes.text())
     }
+}
+
+/// Whether most of the rows that show a name fit nobody: two matches share a few players at most,
+/// friends queueing together. `None` when none shows one.
+fn most_are_strange(rows: &[Option<Glimpse>], fits: &[Fit]) -> Option<bool> {
+    let named = rows.iter().flatten().filter(|g| g.has_ink()).count();
+    let is_known = |row: &usize| fits.iter().any(|f| f.row == *row);
+    let known = (0..rows.len()).filter(is_known).count();
+    (named > 0).then_some(known * 2 <= named)
 }
 
 #[cfg(test)]

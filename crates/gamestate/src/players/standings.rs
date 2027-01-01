@@ -30,7 +30,7 @@ pub(crate) fn read(rows: &mut Standings, read: Option<Vec<Player>>, t_ms: u64) -
                 false
             }
             (Some(new), held) => {
-                let new = with_player(new.clone(), held.as_ref());
+                let new = with_player(new, held.as_ref()).clone();
                 row.read(Some(new.into()), t_ms, &rules::PLAYER)
             }
         };
@@ -54,16 +54,14 @@ fn same_id(a: &Player, b: &Player) -> bool {
     a.id.is_some() && a.id == b.id
 }
 
-/// A row whose name is covered, with the player held for its place if nothing else about the
-/// row changed.
-fn with_player(mut new: Player, held: Option<&Player>) -> Player {
-    if new.name.is_none()
-        && let Some(held) = held.filter(|h| h.hp == new.hp && h.you == new.you)
-        && (new.id.is_none() || same_id(&new, held))
-    {
-        (new.name, new.id) = (held.name.clone(), held.id);
-    }
-    new
+/// A row as read or, when its name is covered and nothing else about it changed, as held.
+fn with_player<'a>(new: &'a Player, held: Option<&'a Player>) -> &'a Player {
+    let unchanged = |h: &&Player| {
+        new.name.is_none()
+            && (h.hp, h.you) == (new.hp, new.you)
+            && (new.id.is_none() || same_id(new, h))
+    };
+    held.filter(unchanged).unwrap_or(new)
 }
 
 #[cfg(test)]

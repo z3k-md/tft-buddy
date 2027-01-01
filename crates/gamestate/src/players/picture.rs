@@ -9,6 +9,8 @@ use crate::correlation::Sums;
 
 /// More than this is ink.
 const INKED: u8 = 140;
+/// The fewest pixels of ink a name has.
+const LEAST_INK: usize = 24;
 /// Glimpses a picture is the mean of, at most: enough to even out the scene behind the plate, few
 /// enough to follow a change.
 const MOST_GLIMPSES: f32 = 8.0;
@@ -96,9 +98,9 @@ impl Glimpse {
         Self::column(x).any(|i| self.ink[i] > INKED)
     }
 
-    /// Whether there's a name in it at all: a few pixels of solid ink.
+    /// Whether there's a name in it at all.
     pub fn has_ink(&self) -> bool {
-        self.ink.iter().filter(|&&i| i > INKED).count() >= Self::H
+        self.ink.iter().filter(|&&i| i > INKED).count() >= LEAST_INK
     }
 
     /// The last column with ink in it, `None` when that may be hidden.
