@@ -18,23 +18,32 @@ const file = new URL(
 );
 const module = await WebAssembly.compileStreaming(fetch(file));
 
-/** Starts a planner, and gives back what asks it a command. A refusal is thrown. */
+/** Starts a planner, and gives back what asks it a command. A refusal is thrown, as is a panic. */
 export function startPlanner(start: Start) {
   const { exports } = new WebAssembly.Instance(module);
-  const { memory, buffer, call } = exports as {
+  const { memory, buffer, call, panicked } = exports as {
     memory: WebAssembly.Memory;
     buffer: (length: number) => number;
     call: () => number;
+    panicked: () => number;
   };
   const inside = (length: number) => {
     // First: making room may move the memory.
     const at = buffer(length);
     return new Uint8Array(memory.buffer, at, length);
   };
+  const text = (length: number) => new TextDecoder().decode(inside(length));
+  const answered = () => {
+    try {
+      return call();
+    } catch (trap) {
+      throw new Error(text(panicked()), { cause: trap });
+    }
+  };
   const ask = (command: string, args?: unknown): unknown => {
     const asked = new TextEncoder().encode(JSON.stringify([Date.now(), { command, args }]));
     inside(asked.length).set(asked);
-    const answer = JSON.parse(new TextDecoder().decode(inside(call())));
+    const answer = JSON.parse(text(answered()));
     if ('Err' in answer) throw answer.Err;
     return answer.Ok;
   };
