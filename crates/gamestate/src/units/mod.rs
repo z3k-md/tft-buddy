@@ -21,6 +21,7 @@
 
 mod buys;
 mod follow;
+mod instruments;
 mod list;
 mod looks;
 mod naming;
@@ -36,6 +37,7 @@ pub(crate) use buys::card;
 use list::Fielded;
 use looks::Looks;
 
+pub use instruments::Instruments;
 pub use list::Beside;
 
 /// A longer time than this between two boards is a gap (a fight, a carousel): units come from

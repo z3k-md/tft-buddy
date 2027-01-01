@@ -25,11 +25,10 @@ use crate::gate::Scene;
 use crate::known::{Known, Sight, Since};
 use crate::matches::{Cause, Epoch, NewMatch};
 use crate::odds::{self, Odds};
-use crate::pipelines::board::instruments::Instruments;
 use crate::players::standings::{self, Standings};
 use crate::rules;
 use crate::set;
-use crate::units::{Followed, Units};
+use crate::units::{Followed, Instruments, Units};
 
 /// The game state: what is known of every field, by the readings so far ([`Known`]).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
