@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // The planner's header: the search box (its slot), and whatever the window that holds the planner
-  // adds. A press on its bare space drags that window. A storage problem hangs under it as a banner,
-  // then stays as a chip while changes are off disk.
+  // adds. A press on its bare space drags that window. A storage problem has a row under it, then
+  // stays as a chip while changes are off disk.
   import { toRef } from 'vue';
   import Glyph from '../ui/Glyph.vue';
   import { useStorageNotice } from './notices';
@@ -28,28 +28,34 @@
 </script>
 
 <template>
-  <header class="head" @mousedown="onDown">
-    <slot />
-    <div class="head-actions">
-      <span v-if="marksNotice" class="status-chip" :title="marksNotice">{{ marksNotice }}</span>
-      <span v-if="unsaved" class="unsaved" :title="unsaved">not saved</span>
-      <slot name="actions" />
-      <button class="tool" title="Close (Esc)" aria-label="Close" @click="emit('close')">
-        <Glyph name="close" />
-      </button>
-    </div>
-  </header>
+  <div class="top">
+    <header class="head" @mousedown="onDown">
+      <slot />
+      <div class="head-actions">
+        <span v-if="marksNotice" class="status-chip" :title="marksNotice">{{ marksNotice }}</span>
+        <span v-if="unsaved" class="unsaved" :title="unsaved">not saved</span>
+        <slot name="actions" />
+        <button class="tool" title="Close (Esc)" aria-label="Close" @click="emit('close')">
+          <Glyph name="close" />
+        </button>
+      </div>
+    </header>
 
-  <div v-if="banner" class="banner" role="status">
-    <span class="banner-text" :title="banner">{{ banner }}</span>
-    <button class="dismiss" title="Dismiss" aria-label="Dismiss" @click="dismiss">×</button>
+    <div v-if="banner" class="banner" role="status">
+      <span class="banner-text" :title="banner">{{ banner }}</span>
+      <button class="dismiss" title="Dismiss" aria-label="Dismiss" @click="dismiss">×</button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-  .head {
+  .top {
     grid-area: head;
+  }
+
+  .head {
     display: flex;
+    height: 60px;
     align-items: center;
     gap: 12px;
     padding: 0 14px 0 16px;
@@ -102,11 +108,6 @@
   }
 
   .banner {
-    position: absolute;
-    top: var(--head-h);
-    left: 0;
-    right: 0;
-    z-index: 25;
     display: flex;
     align-items: center;
     gap: 10px;
