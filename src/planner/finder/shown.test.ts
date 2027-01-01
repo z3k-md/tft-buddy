@@ -22,6 +22,18 @@ test('what is hidden holds still, and catches up when it shows', () => {
   expect(drawn).toBe('abbbABBB');
 });
 
+test('what was nothing as it was hidden stays nothing', () => {
+  const shown = ref(true);
+  const hit = ref<string>();
+  const view = whileShown(() => shown.value, { hit });
+  expect(view.hit.value).toBeUndefined();
+  shown.value = false;
+  hit.value = 'Kayle';
+  expect(view.hit.value).toBeUndefined();
+  shown.value = true;
+  expect(view.hit.value).toBe('Kayle');
+});
+
 test('hidden, nothing is worked out for it', () => {
   const shown = ref(true);
   const typed = ref(0);
