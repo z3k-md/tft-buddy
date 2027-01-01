@@ -14,7 +14,7 @@ export function useUpdate(ready: () => string | null, { check, install }: Update
   const busy = ref<'checking' | 'installing' | null>(null);
   /** How the last press went, when there's nothing else to show for it. */
   const outcome = ref('');
-  watch(ready, () => (outcome.value = ''));
+  watch(ready, (version) => version && (outcome.value = ''));
 
   async function press(what: 'checking' | 'installing') {
     busy.value = what;

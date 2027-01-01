@@ -29,8 +29,11 @@ test('a check that finds one is busy until the status names it', async () => {
   expect([busy.value, outcome.value]).toEqual([null, '']);
 });
 
-test('a failed install says why', async () => {
-  const { busy, outcome, press } = opened(null);
+test('a failed install says why, though its version is no longer ready', async () => {
+  const { ready, busy, outcome, press } = opened(null);
+  ready.value = '0.3.0';
   await press('installing');
+  ready.value = null;
+  await settled();
   expect([busy.value, outcome.value]).toEqual([null, 'no disk']);
 });
