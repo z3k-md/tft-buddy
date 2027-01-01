@@ -118,7 +118,7 @@ impl Boards {
         Ok(Self::new(columns, catalog))
     }
 
-    /// These boards as some of `everyone`'s.
+    /// These boards as some of `everyone`'s, which numbers champions and items as these do.
     fn among(self, everyone: Self) -> Self {
         let everyone = Some(Box::new(everyone));
         Self { everyone, ..self }

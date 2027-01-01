@@ -270,18 +270,16 @@ impl Boards {
             comps: self.comp_groups(&set, &atoms),
             ..Explored::default()
         };
-        // They number champions and items their own way.
         let everyone = self.everyone();
-        let theirs = everyone.atoms(terms)?.all;
         let top = if items.len() == 1 {
             HOLD_ONE
         } else {
             HOLD_EACH
         };
         if units.is_empty() {
-            explored.held = everyone.held_special(levels, &theirs, top);
+            explored.held = everyone.held_special(levels, &atoms.all, top);
         } else {
-            explored.special = everyone.special_on(levels, &theirs);
+            explored.special = everyone.special_on(levels, &atoms.all);
         }
         if set.sum.n < MIN_BOARDS {
             return Ok(explored);

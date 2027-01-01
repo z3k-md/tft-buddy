@@ -185,7 +185,8 @@ impl Boards {
         }
     }
 
-    /// An emblem counts with the traits: it moves placement as they do.
+    /// Whether it weighs as an item. An emblem counts with the traits: it moves placement as they do.
+    /// So do artifacts and radiants.
     pub(super) fn is_item(&self, atom: &Atom) -> bool {
         match atom {
             Atom::Item(item, _) | Atom::Held(_, item, _) => self.about(*item).completed,
