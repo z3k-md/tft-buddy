@@ -139,13 +139,23 @@ impl Count {
     }
 }
 
-/// The set a table is counted on, by its levels and terms, and whose items for what one champion
-/// holds.
-pub(super) type CountsOf = (Levels, Vec<Atom>, Option<UnitNo>);
+/// What of some boards is counted. Each numbers its counts its own way, which [`Boards::place`]
+/// knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Counted {
+    /// Champions at each star, items on anyone and trait steps.
+    Everything,
+    /// The items one champion holds.
+    HeldBy(UnitNo),
+}
+
+/// The set some counts are of, by its levels and terms.
+pub(super) type CountsOf = (Levels, Vec<Atom>, Counted);
 
 /// The boards the filters leave, and what counting something more of them starts from.
 struct Asked<'a> {
     set: &'a Set,
+    what: Counted,
     /// By [`Boards::place`], of the set, of every board there, and of each of its terms alone.
     here: Arc<Vec<Count>>,
     every: Arc<Vec<Count>>,
@@ -200,7 +210,7 @@ impl Boards {
         if set.sum.n < MIN_BOARDS {
             return Ok(table);
         }
-        let asked = self.asked(&set, None);
+        let asked = self.asked(&set, Counted::Everything);
         let row = |thing: Atom| self.row(&asked, &thing);
         let units = (0..self.columns.units.len()).map(|at| UnitNo(at as u8));
         let stars = units.flat_map(|u| (1..=STARS).map(move |star| Starred::exactly(u, star)));
@@ -212,7 +222,7 @@ impl Boards {
             })
         });
         let held = self.asked_for(&atoms).into_iter().map(|unit| {
-            let asked = self.asked(&set, Some(unit));
+            let asked = self.asked(&set, Counted::HeldBy(unit));
             let row = |item| self.row(&asked, &Atom::Held(unit, item, 1));
             HeldRows {
                 unit_id: self.unit_id(unit).to_owned(),
@@ -305,10 +315,10 @@ impl Boards {
         all
     }
 
-    fn asked<'a>(&self, set: &'a Set, on: Option<UnitNo>) -> Asked<'a> {
-        let counts = |atoms: &[Atom]| self.counts(&self.set(set.levels, atoms), on);
+    fn asked<'a>(&self, set: &'a Set, what: Counted) -> Asked<'a> {
+        let counts = |atoms: &[Atom]| self.counts(&self.set(set.levels, atoms), what);
         Asked {
-            here: self.counts(set, on),
+            here: self.counts(set, what),
             every: counts(&[]),
             each: set
                 .atoms
@@ -316,32 +326,40 @@ impl Boards {
                 .map(|a| counts(std::slice::from_ref(a)))
                 .collect(),
             set,
+            what,
         }
     }
 
-    /// Where the count of `thing` is: champions at each star, then items and trait steps as every
-    /// set numbers them. What a champion holds is by item.
-    fn place(&self, thing: &Atom) -> Option<usize> {
-        Some(match thing {
-            Atom::Unit(u) => starred(u.unit, u.star),
-            Atom::Held(_, item, _) => usize::from(item.0),
-            _ => self.stars() + usize::from(self.code_of(thing)?),
-        })
+    /// Where the count of `thing` is among those of `what`: champions at each star, then items and
+    /// trait steps as every set numbers them, or what one champion holds by item. `None` when it
+    /// isn't counted there.
+    fn place(&self, what: Counted, thing: &Atom) -> Option<usize> {
+        match (what, thing) {
+            (Counted::Everything, Atom::Unit(u)) => Some(starred(u.unit, u.star)),
+            (Counted::Everything, _) => Some(self.stars() + usize::from(self.code_of(thing)?)),
+            (Counted::HeldBy(unit), Atom::Held(by, item, 1)) if *by == unit => {
+                Some(usize::from(item.0))
+            }
+            (Counted::HeldBy(_), _) => None,
+        }
     }
 
     fn stars(&self) -> usize {
         self.columns.units.len() * usize::from(STARS)
     }
 
-    /// Everything on the set's boards by [`Boards::place`], or the items `on` one champion.
-    fn counts(&self, set: &Set, on: Option<UnitNo>) -> Arc<Vec<Count>> {
+    /// `what` is on the set's boards, by [`Boards::place`].
+    fn counts(&self, set: &Set, what: Counted) -> Arc<Vec<Count>> {
         // What a champion holds is the same whether or not it's asked for.
-        let there = |a: &Atom| a.unit().is_some_and(|u| Some(u.unit) == on && u.is_any());
+        let there = |a: &Atom| {
+            let unit = a.unit().filter(|u| u.is_any());
+            unit.is_some_and(|u| what == Counted::HeldBy(u.unit))
+        };
         let atoms = set.atoms.iter().filter(|a| !there(a)).cloned().collect();
         let counts = &self.explorer.counts;
-        counts.get((set.levels, atoms, on), |_| match on {
-            Some(unit) => self.count_held(set, unit),
-            None => self.count_all(set),
+        counts.get((set.levels, atoms, what), |_| match what {
+            Counted::HeldBy(unit) => self.count_held(set, unit),
+            Counted::Everything => self.count_all(set),
         })
     }
 
@@ -389,7 +407,7 @@ impl Boards {
     /// `None` on too few boards. Its estimate is what a filter for it would make of all of them, so
     /// a filter that `thing` is a closer look at doesn't count beside it.
     fn row(&self, asked: &Asked, thing: &Atom) -> Option<TableRow> {
-        let at = self.place(thing)?;
+        let at = self.place(asked.what, thing)?;
         let on = &asked.here[at];
         if on.sum.n < MIN_BOARDS {
             return None;
