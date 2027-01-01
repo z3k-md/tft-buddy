@@ -8,15 +8,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
 
 use crate::events;
 use crate::locks::lock;
 use crate::settings::Spot;
 use crate::status::Shared;
-use crate::windows::game_rect;
 use crate::windows::native_window::{self, Rect, rect_at};
 use crate::windows::spot::{self, centre_of, centred_at};
+use crate::windows::{client_area, game_rect};
 
 pub const LABEL: &str = "panel";
 
@@ -59,6 +59,14 @@ impl Open {
 pub enum Surface {
     Desk,
     Game,
+}
+
+/// Where the panel goes.
+struct Place {
+    on: Surface,
+    at: Rect,
+    /// Pixels to a point there, for a Mac.
+    scale: f64,
 }
 
 /// Builds the panel, hidden.
@@ -120,6 +128,24 @@ pub fn is_ready(shared: &Shared, on: Surface) -> bool {
     raw() != 0 && (on == Surface::Desk || game_rect(shared).is_some())
 }
 
+/// Hides the panel and gives TFT the focus back.
+#[tauri::command(rename_all = "snake_case")]
+pub fn planner_close(app: AppHandle) {
+    close_and_refocus(&app);
+}
+
+/// The floating button was clicked: open the panel, or close it.
+#[tauri::command(rename_all = "snake_case")]
+pub fn planner_toggle(app: AppHandle) {
+    toggle(&app);
+}
+
+/// A double-click on the panel's header: forget where it was dragged and put it back over the board.
+#[tauri::command(rename_all = "snake_case")]
+pub fn planner_reset_spot(app: AppHandle) {
+    reset_spot(&app);
+}
+
 /// Opens the panel, or closes it.
 pub fn toggle(app: &AppHandle) {
     if is_open() {
@@ -141,7 +167,7 @@ pub fn toggle_on_board(app: &AppHandle) {
 /// Shows the panel with the keyboard, over the game or, without one, on the desk.
 pub fn open(app: &AppHandle) {
     let Some(shared) = shared(app) else { return };
-    let Some((on, at)) = place(app, &shared) else {
+    let Some(place) = place(app, &shared) else {
         return;
     };
     let Some(window) = app.get_webview_window(LABEL) else {
@@ -149,12 +175,12 @@ pub fn open(app: &AppHandle) {
     };
     // Before it moves, so the move isn't read as the player's drag.
     *lock(&OPEN) = Some(Open {
-        on,
+        on: place.on,
         since: Instant::now(),
-        at,
+        at: place.at,
     });
-    native_window::move_to(&window, at);
-    native_window::show_with_keyboard(&window, on);
+    put(&window, &place);
+    native_window::show_with_keyboard(&window, place.on);
     events::PLANNER_OPENED.send_to(app, LABEL, &());
 }
 
@@ -174,7 +200,7 @@ pub fn close(app: &AppHandle) -> Option<Surface> {
 }
 
 /// Closes the panel and, if it was over the game, gives TFT the keyboard back.
-pub fn close_and_refocus(app: &AppHandle) {
+fn close_and_refocus(app: &AppHandle) {
     if close(app) == Some(Surface::Game)
         && let Some(game) = shared(app).and_then(|s| s.window())
     {
@@ -193,7 +219,7 @@ pub fn hand_over() -> Option<Surface> {
 }
 
 /// Forgets where the panel was dragged and, while it's open, puts it back over the board.
-pub fn reset_spot(app: &AppHandle) {
+fn reset_spot(app: &AppHandle) {
     let Some(shared) = shared(app) else { return };
     if let Err(e) = shared.settings.update(|s| s.windows.panel_pos = None) {
         log::warn!("couldn't save the panel's spot: {e}");
@@ -201,15 +227,19 @@ pub fn reset_spot(app: &AppHandle) {
     if !is_open() {
         return;
     }
-    let (Some((on, at)), Some(window)) = (place(app, &shared), app.get_webview_window(LABEL))
-    else {
+    let (Some(place), Some(window)) = (place(app, &shared), app.get_webview_window(LABEL)) else {
         return;
     };
     if let Some(open) = &mut *lock(&OPEN) {
         // The game may have started or closed since it opened.
-        (open.on, open.at) = (on, at);
+        (open.on, open.at) = (place.on, place.at);
     }
-    native_window::move_to(&window, at);
+    put(&window, &place);
+}
+
+fn put(window: &WebviewWindow, place: &Place) {
+    native_window::set_scale(place.scale);
+    native_window::move_to(window, place.at);
 }
 
 /// Over the game, the player's drag is kept; on the desk it isn't.
@@ -225,17 +255,23 @@ fn moved(app: &AppHandle, to: (i32, i32)) {
 }
 
 /// Where the panel opens now.
-fn place(app: &AppHandle, shared: &Shared) -> Option<(Surface, Rect)> {
-    if let Some(client) = game_rect(shared) {
-        let at = over_game(client, shared.settings.get().windows.panel_pos);
-        return Some((Surface::Game, at));
+fn place(app: &AppHandle, shared: &Shared) -> Option<Place> {
+    let game = shared.window();
+    if let Some((game, client)) = game.and_then(|g| client_area(&g).map(|client| (g, client))) {
+        return Some(Place {
+            on: Surface::Game,
+            at: over_game(client, shared.settings.get().windows.panel_pos),
+            scale: game.scale.into(),
+        });
     }
     let monitor = app.primary_monitor().ok().flatten()?;
     let (pos, size, scale) = (monitor.position(), monitor.size(), monitor.scale_factor());
-    native_window::set_scale(scale);
     let monitor = rect_at(pos.x, pos.y, size.width, size.height);
-    let at = on_desk(monitor, scale);
-    Some((Surface::Desk, at))
+    Some(Place {
+        on: Surface::Desk,
+        at: on_desk(monitor, scale),
+        scale,
+    })
 }
 
 /// Where the panel goes over this client area. It scales with the game, narrower than the game on a

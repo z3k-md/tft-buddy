@@ -46,10 +46,7 @@ export interface Commands {
   /** Rejects with an [`EditError`]; nothing changed then. */
   planner_edit(args: { args: PlannerEditArgs }): EditOutcome;
   planner_gamedata(): GameData | null;
-  /**
-   * A double-click on the panel's header: forget where it was dragged and put it back over the
-   * board.
-   */
+  /** A double-click on the panel's header: forget where it was dragged and put it back over the board. */
   planner_reset_spot(): void;
   /**
    * Copies the board over the active plan, or into a new one when that's saved. Rejects with an
@@ -626,7 +623,8 @@ export type EditErrorCode =
   | 'bad_name'
   | 'not_a_code'
   | 'other_set'
-  | 'no_known_units';
+  | 'no_known_units'
+  | 'broke';
 
 /** What `planner_edit` returns when it applies an edit. */
 export type EditOutcome = {

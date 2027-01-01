@@ -206,4 +206,6 @@ pub enum EditErrorCode {
     /// `import`, `add_comp` or `fill`: no unit in it is in the catalog. A snapshot: no champion on
     /// the board could be told, or no board has been seen this match.
     NoKnownUnits,
+    /// `planner_snapshot`: the app itself failed at it. The log says where.
+    Broke,
 }

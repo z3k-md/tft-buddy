@@ -7,10 +7,9 @@ use buddy_planner::{
     PlanState, PlannerEditArgs, SnapshotOutcome,
 };
 use buddy_set::Catalog;
-use tauri::{AppHandle, State};
+use tauri::State;
 
 use super::Planner;
-use crate::windows::panel;
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn planner_state(planner: State<'_, Arc<Planner>>) -> PlanState {
@@ -70,7 +69,7 @@ pub async fn planner_snapshot(
     let planner = planner.inner().clone();
     tauri::async_runtime::spawn_blocking(move || planner.snapshot())
         .await
-        .unwrap_or_else(|e| Err(EditError::new(EditErrorCode::NoKnownUnits, e.to_string())))
+        .unwrap_or_else(|e| Err(EditError::new(EditErrorCode::Broke, e.to_string())))
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -89,23 +88,4 @@ pub async fn planner_arrange(
         .into_iter()
         .map(|team| planner.arrange(team))
         .collect())
-}
-
-/// Hides the panel and gives TFT the focus back.
-#[tauri::command(rename_all = "snake_case")]
-pub fn planner_close(app: AppHandle) {
-    panel::close_and_refocus(&app);
-}
-
-/// The floating button was clicked: open the panel, or close it.
-#[tauri::command(rename_all = "snake_case")]
-pub fn planner_toggle(app: AppHandle) {
-    panel::toggle(&app);
-}
-
-/// A double-click on the panel's header: forget where it was dragged and put it back over the
-/// board.
-#[tauri::command(rename_all = "snake_case")]
-pub fn planner_reset_spot(app: AppHandle) {
-    panel::reset_spot(&app);
 }
