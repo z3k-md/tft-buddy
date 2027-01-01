@@ -478,6 +478,31 @@ fn a_unit_bought_as_another_is_sold_isnt_the_one_sold() {
     assert_eq!(names(&mut u, 1_200, 1_200, &[lit]), [None]);
 }
 
+/// The bench's slots put a bar where the last one was.
+#[test]
+fn a_unit_bought_into_the_slot_of_one_just_sold_isnt_the_one_sold() {
+    for read_empty in [true, false] {
+        let mut u = Units::default();
+        names(&mut u, 0, 4_000, &[jinx_at(BENCH, JINXS)]);
+        shop(&mut u, 4_000, FULL);
+        shop(&mut u, 4_100, ["Jinx", "", "Jinx", "Ashe", "Viego"]);
+        if read_empty {
+            names(&mut u, 4_100, 4_100, &[]);
+        }
+        let seen = [lux_at(BENCH, JINXS)];
+        assert_eq!(names(&mut u, 4_200, 4_200, &seen), id(LUX));
+    }
+    // Sold with no buy, and another put there.
+    let mut u = Units::default();
+    names(&mut u, 0, 4_000, &[jinx_at(BENCH, JINXS)]);
+    names(&mut u, 4_100, 4_100, &[]);
+    let vague = BoardUnit {
+        bar: JINXS,
+        ..like(LUX, 0.42, unit(BENCH, 1, 5, Says::Stranger))
+    };
+    assert_eq!(names(&mut u, 4_200, 4_200, &[vague]), [None]);
+}
+
 #[test]
 fn a_unit_whose_stars_cant_be_read_has_the_ones_it_had() {
     let mut u = Units::default();

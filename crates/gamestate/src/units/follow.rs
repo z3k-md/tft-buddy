@@ -68,6 +68,8 @@ struct Pairing<'h, 'b> {
     lately: bool,
     /// It was so short ago that a hand can't have done much.
     close: bool,
+    /// A unit that comes may be one bought.
+    landing: bool,
     /// Whom each unit read is.
     who: Vec<Option<(TrackedAt, By)>>,
     /// The one of those tracked that was in the hand.
@@ -106,14 +108,20 @@ impl<'b> Pairing<'_, 'b> {
     /// Those whose bar hasn't moved, whatever their pictures show: a unit doesn't become another where
     /// it stands, and a look at someone else is one at what's over it. Only looks that go on for as long
     /// as the name took to earn say it's another after all ([`Tracked::outweighed`]). After a gap a single
-    /// one does. Not one that another was just put down on: that one's bar may be at the same place.
+    /// one does. Not one that another was just put down on: that one's bar may be at the same place. So
+    /// is that of another put in a slot of the bench: in one just emptied, or while a buy may land, the
+    /// look must leave the name open.
     fn standing(&mut self) {
         for (u, unit) in self.units.iter().enumerate() {
             let is_it = |&h: &TrackedAt| {
                 let tracked = &self.tracked[h];
                 let its_own = tracked.home.is_none_or(|home| home == tracked.spot);
+                let refilled = matches!(unit.spot, Spot::Bench(_))
+                    && (tracked.gone_ms.is_some() || self.landing)
+                    && tracked.name().is_some_and(|name| !could_be(unit, name));
                 tracked.spot == unit.spot
                     && its_own
+                    && !refilled
                     && stars_agree_or_rose(tracked.star, unit.star)
                     && bar_off(tracked.bar, unit.bar) <= STILL
                     && if self.lately {
@@ -274,12 +282,12 @@ impl<'b> Pairing<'_, 'b> {
     /// Those that look like no one where they stood. One lit up, half hidden or caught mid-move is
     /// the one that stood there until its looks say it's someone else, and so is one with a star
     /// more: copies merge where one of them stood. A fight moves no one on the board, but the bench
-    /// may change behind it: there the look must leave the name open.
+    /// may change behind it, and as a buy lands: there the look must leave the name open.
     fn stayed_looking_odd(&mut self) {
-        let (lately, t_ms) = (self.lately, self.t_ms);
+        let (unchanged, t_ms) = (self.lately && !self.landing, self.t_ms);
         self.pair(By::TheRest, |tracked, unit| {
             let stays = tracked.spot == unit.spot && stars_agree_or_rose(tracked.star, unit.star);
-            let known = lately
+            let known = unchanged
                 || matches!(unit.spot, Spot::Hex { .. })
                 || tracked.name().is_some_and(|name| could_be(unit, name));
             (stays && known && tracked.gone_ms.is_none() && tracked.may_look_odd(shown(unit), t_ms))
@@ -288,13 +296,12 @@ impl<'b> Pairing<'_, 'b> {
     }
 
     /// The one put down looking like no one, and the one that left its spot, when no other of their
-    /// stars came or went: units don't come from nowhere. While a buy's unit is due (`landing`), one
-    /// that comes may be that.
-    fn moved_looking_odd(&mut self, landing: bool) {
+    /// stars came or went: units don't come from nowhere, but for one bought.
+    fn moved_looking_odd(&mut self) {
         if !self.lately {
             return;
         }
-        let first = if landing { 2 } else { 1 };
+        let first = if self.landing { 2 } else { 1 };
         for star in first..=3 {
             let came = (0..self.units.len())
                 .filter(|&u| self.who[u].is_none() && self.units[u].star == Some(star));
@@ -438,6 +445,7 @@ impl Units {
             t_ms,
             lately: self.read_within(MAX_GAP_MS, t_ms),
             close: self.read_within(CLOSE_MS, t_ms),
+            landing: self.buys.may_land(t_ms),
             who: vec![None; board.units.len()],
             in_hand: self.in_hand(),
             free: self.all_tracked().collect(),
@@ -450,7 +458,7 @@ impl Units {
         pairing.moved();
         pairing.over();
         pairing.stayed_looking_odd();
-        pairing.moved_looking_odd(self.buys.may_land(t_ms));
+        pairing.moved_looking_odd();
         pairing
     }
 
