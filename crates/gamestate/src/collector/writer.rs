@@ -4,6 +4,7 @@
 //! The jobs are done one at a time in the order they were given, so a cut is in its match's folder
 //! before that folder's cuts are moved, and one kept after is written where they went.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -19,15 +20,20 @@ pub(super) struct Writer {
 impl Writer {
     pub fn start() -> Self {
         let (jobs, given) = channel::<Job>();
-        let work = move || given.into_iter().for_each(|job| job());
+        let waiting = Arc::<AtomicUsize>::default();
+        let left = waiting.clone();
+        let work = move || {
+            for job in given {
+                // One that panics says so itself, and the rest are still to do.
+                let _ = catch_unwind(AssertUnwindSafe(job));
+                left.fetch_sub(1, Ordering::Relaxed);
+            }
+        };
         let thread = std::thread::Builder::new().name("collector".into());
         if let Err(e) = thread.spawn(work) {
             eprintln!("no cuts are kept: {e}");
         }
-        Self {
-            jobs,
-            waiting: Arc::default(),
-        }
+        Self { jobs, waiting }
     }
 
     /// The jobs not done yet. Whoever gives it pictures stops at some number of them: they are held in
@@ -38,23 +44,15 @@ impl Writer {
 
     pub fn give(&self, job: impl FnOnce() + Send + 'static) {
         self.waiting.fetch_add(1, Ordering::Relaxed);
-        let waiting = self.waiting.clone();
-        self.send(move || {
-            job();
-            waiting.fetch_sub(1, Ordering::Relaxed);
-        });
+        // It fails only without a thread, which was said when it didn't start.
+        let _ = self.jobs.send(Box::new(job));
     }
 
     /// Waits until every job given so far is done.
     pub fn flush(&self) {
         let (done, wait) = channel::<()>();
-        self.send(move || drop(done));
+        self.give(move || drop(done));
         let _ = wait.recv();
-    }
-
-    fn send(&self, job: impl FnOnce() + Send + 'static) {
-        // It fails only without a thread, which was said when it didn't start.
-        let _ = self.jobs.send(Box::new(job));
     }
 }
 

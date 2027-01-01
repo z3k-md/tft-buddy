@@ -904,6 +904,20 @@ mod tests {
     }
 
     #[test]
+    fn jobs_that_panic_stop_nothing() {
+        let root = temp_root("panics");
+        let collector = Collector::new(root.clone());
+        collector.run_on(1, 7, LATE);
+        for _ in 0..WAITING {
+            collector.writer.give(|| panic!("a broken cut"));
+        }
+        collector.flush();
+        assert!(offer(&collector, 1, gold(0, 10)));
+        assert_eq!(names(&root.join(GAME).join("gold")), ["0.json", "0.png"]);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_new_match_gets_its_cuts_though_they_werent_written_when_it_began() {
         let root = temp_root("late-writes");
         let collector = Collector::new(root.clone());
