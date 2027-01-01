@@ -17,7 +17,6 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use buddy_capture::ClientRect;
 use buddy_link::{Finish, Late, now_ms};
 use buddy_planner::CollabStatus;
 use buddy_set::Catalog;
@@ -107,7 +106,7 @@ struct Known {
     group: Option<Group>,
     badge: Option<CollabBadge>,
     /// The game's client area and the badge's place while the pointer is over it: its card is up.
-    pointed: Option<(ClientRect, Rect)>,
+    pointed: Option<(Rect, Rect)>,
 }
 
 static POPUP: Popup = Popup::control(LABEL, "TFT Buddy Collab badge")
@@ -229,7 +228,7 @@ impl Group {
 }
 
 /// Shows the badge over this client area while there is one and the dock is up, or hides it.
-pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
+pub fn follow(app: &AppHandle, client: Option<Rect>) {
     let playing = !NO_MATCH.load(Ordering::Relaxed)
         && dock_there(DOCK_SEEN_MS.load(Ordering::Relaxed), now_ms());
     let badge = lock(&KNOWN).badge.as_ref().map(|b| b.late.is_none());
@@ -248,16 +247,22 @@ pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
 
 /// Where the badge goes: its centre at the spot it was left at, or the first one, inside the client
 /// area.
-fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
+fn rect(client: Rect, bare: bool, settings: &Settings) -> Rect {
     let unit = unit(client);
-    let w = (if bare { WIDTH_BARE } else { WIDTH } * unit).round() as u32;
-    let h = (HEIGHT * unit).round() as u32;
+    let width = (if bare { WIDTH_BARE } else { WIDTH } * unit).round() as u32;
+    let height = (HEIGHT * unit).round() as u32;
     let first = Spot {
         x: (0.5 + RIGHT_OF_MIDDLE * unit / f64::from(client.width)) as f32,
         y: (DOWN / 1440.0) as f32,
     };
-    let (x, y) = centred_at(client, settings.windows.collab_pos.unwrap_or(first), w, h);
-    (x, y, w, h)
+    let spot = settings.windows.collab_pos.unwrap_or(first);
+    let (x, y) = centred_at(client, spot, width, height);
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
 }
 
 fn send_card(app: &AppHandle, known: &Known) {
@@ -287,14 +292,14 @@ pub fn collab_card(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, on: bo
     send_card(&app, &known);
 }
 
-fn card(badge: &CollabBadge, client: ClientRect, (x, y, w, h): Rect) -> CollabCard<'_> {
+fn card(badge: &CollabBadge, client: Rect, at: Rect) -> CollabCard<'_> {
     let (cw, ch) = (f64::from(client.width), f64::from(client.height));
     CollabCard {
         badge,
-        x: f64::from(x - client.x) / cw,
-        y: f64::from(y - client.y) / ch,
-        w: f64::from(w) / cw,
-        h: f64::from(h) / ch,
+        x: f64::from(at.x - client.x) / cw,
+        y: f64::from(at.y - client.y) / ch,
+        w: f64::from(at.width) / cw,
+        h: f64::from(at.height) / ch,
     }
 }
 
@@ -302,14 +307,10 @@ fn card(badge: &CollabBadge, client: ClientRect, (x, y, w, h): Rect) -> CollabCa
 mod tests {
     use super::*;
     use crate::settings::Windows;
+    use crate::windows::native_window::rect_at;
     use buddy_set::CollabGroups;
 
-    const CLIENT: ClientRect = ClientRect {
-        x: 100,
-        y: 50,
-        width: 3440,
-        height: 1440,
-    };
+    const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
 
     fn status(group: Option<usize>) -> CollabStatus {
         let groups = CollabGroups::bundled();
@@ -370,20 +371,24 @@ mod tests {
     #[test]
     fn it_starts_over_the_shops_lock_at_any_shape() {
         for width in [1920, 2560, 3440] {
-            let client = ClientRect { width, ..CLIENT };
-            let (x, y, w, h) = rect(client, false, &Settings::default());
-            let middle = 100 + width as i32 / 2;
+            let client = Rect { width, ..CLIENT };
+            let at = rect(client, false, &Settings::default());
+            let off_middle = at.x + at.width as i32 / 2 - (100 + width as i32 / 2);
             // The lock is 608 to 711 right of the middle, and its top 1173 down.
-            assert!(x + w as i32 / 2 > middle + 608 && x + (w as i32) / 2 < middle + 711);
-            assert!(y + h as i32 <= 50 + 1173);
+            assert!(off_middle > 608 && off_middle < 711);
+            assert!(at.y + at.height as i32 <= 50 + 1173);
         }
     }
 
     #[test]
     fn it_stays_where_it_was_left_with_a_number_or_without() {
-        let (x, y, w, h) = rect(CLIENT, false, &Settings::default());
-        assert_eq!((w, h), (112, 46));
-        let dragged = (x + 700, y - 300, w, h);
+        let first = rect(CLIENT, false, &Settings::default());
+        assert_eq!((first.width, first.height), (112, 46));
+        let dragged = Rect {
+            x: first.x + 700,
+            y: first.y - 300,
+            ..first
+        };
         let settings = Settings {
             windows: Windows {
                 collab_pos: Some(centre_of(CLIENT, dragged)),
@@ -392,14 +397,19 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(rect(CLIENT, false, &settings), dragged);
-        let (bx, by, bw, _) = rect(CLIENT, true, &settings);
-        assert_eq!((bx + bw as i32 / 2, by), (x + 700 + w as i32 / 2, y - 300));
+        let bare = rect(CLIENT, true, &settings);
+        let middle = |r: Rect| (r.x + r.width as i32 / 2, r.y);
+        assert_eq!(middle(bare), middle(dragged));
     }
 
     #[test]
     fn the_card_knows_where_the_badge_is_in_the_game() {
         let group = of_group(&status(Some(0)), &Arc::new(Catalog::bundled())).unwrap();
-        let card = card(&group.badge, CLIENT, (100 + 1720, 50 + 360, 344, 144));
+        let card = card(
+            &group.badge,
+            CLIENT,
+            rect_at(100 + 1720, 50 + 360, 344, 144),
+        );
         assert_eq!((card.x, card.y, card.w, card.h), (0.5, 0.25, 0.1, 0.1));
     }
 
@@ -413,7 +423,7 @@ mod tests {
             pointed: None,
         };
         assert!(known.card().is_none());
-        known.pointed = Some((CLIENT, (100, 50, 112, 46)));
+        known.pointed = Some((CLIENT, rect_at(100, 50, 112, 46)));
         assert_eq!(known.card().unwrap().badge, &badge(0));
         known.badge = Some(badge(1));
         assert_eq!(known.card().unwrap().badge, &badge(1));

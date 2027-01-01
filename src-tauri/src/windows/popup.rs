@@ -135,10 +135,10 @@ impl Popup {
         let Some(rect) = self.shown() else {
             return native_window::hide(raw);
         };
-        let moved = change != Change::Raise;
-        match panel::open_handle().filter(|_| self.control) {
-            Some(panel) => native_window::place_under(raw, rect, moved, panel),
-            None => native_window::place(raw, rect, moved),
+        let above = panel::open_handle().filter(|_| self.control);
+        match change {
+            Change::Raise => native_window::raise(raw, above),
+            Change::Move | Change::Hide => native_window::place(raw, rect, above),
         }
     }
 
@@ -217,9 +217,10 @@ impl Placed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows::native_window::rect_at;
 
-    const A: Rect = (10, 20, 89, 89);
-    const B: Rect = (30, 20, 89, 89);
+    const A: Rect = rect_at(10, 20, 89, 89);
+    const B: Rect = rect_at(30, 20, 89, 89);
 
     #[test]
     fn a_popup_moves_on_change_and_is_raised_once_a_second() {
@@ -261,12 +262,7 @@ mod tests {
         popup.moved(&shared, (30, 20));
         assert_eq!(kept(), None, "no game to keep it over");
 
-        let client = buddy_capture::ClientRect {
-            x: 0,
-            y: 0,
-            width: 1000,
-            height: 500,
-        };
+        let client = rect_at(0, 0, 1000, 500);
         shared.set_window(Some(buddy_capture::GameWindow {
             hwnd: 1,
             pid: 1,

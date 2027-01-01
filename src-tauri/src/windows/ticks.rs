@@ -16,7 +16,6 @@
 
 use std::sync::Mutex;
 
-use buddy_capture::ClientRect;
 use buddy_planner::{FlagColor, ShopMark, ShopMarks};
 use serde::Serialize;
 use tauri::AppHandle;
@@ -69,7 +68,7 @@ struct Ticks {
     /// The marks on screen.
     marks: Vec<ShopMark>,
     /// The game's client area, while the boxes may show over it.
-    client: Option<ClientRect>,
+    client: Option<Rect>,
     /// The boxes last sent, and their place in the window in pixels.
     boxes: Vec<TickBox>,
     region: Vec<Rect>,
@@ -93,7 +92,7 @@ pub fn marks(app: &AppHandle, marks: &ShopMarks) {
 
 /// The game's client area while the boxes may show (`None`: hide them). Called on every follow
 /// tick.
-pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
+pub fn follow(app: &AppHandle, client: Option<Rect>) {
     let mut ticks = lock(&TICKS);
     ticks.client = client;
     sync(app, &mut ticks);
@@ -129,40 +128,44 @@ struct Layout {
 
 /// Where the boxes go for these marks over this client area; `None` with no box to show. The
 /// window is the same whichever cards are marked.
-fn layout(marks: &[ShopMark], client: ClientRect) -> Option<Layout> {
+fn layout(marks: &[ShopMark], client: Rect) -> Option<Layout> {
     let (cw, ch) = (f64::from(client.width), f64::from(client.height));
     let unit = unit(client);
-    let (w, h, out) = (BOX_W * unit, BOX_H * unit, OUT * unit);
-    let on_strip: Vec<(&ShopMark, &String, Rect)> = marks
-        .iter()
-        .filter_map(|m| {
-            let right = f64::from(m.rect.x + m.rect.w) * cw + out;
-            let x = (right - w).round() as i32;
-            let rect = (x, 0, w.round() as u32, h.round() as u32);
-            Some((m, m.unit_id.as_ref()?, rect))
-        })
-        .collect();
-    // The cards' tops are level.
-    let &(first, _, (_, _, _, wh)) = on_strip.first()?;
-    let top = (f64::from(client.y) + f64::from(first.rect.y) * ch - out).round() as i32;
-    let ww = client.width;
-    let region: Vec<Rect> = on_strip.iter().map(|(_, _, r)| *r).collect();
-    let boxes = on_strip
-        .iter()
-        .zip(&region)
-        .map(|((m, unit_id, _), (x, y, w, h))| TickBox {
+    let (w, out) = (BOX_W * unit, OUT * unit);
+    let (width, height) = (w.round() as u32, (BOX_H * unit).round() as u32);
+    let boxed = marks.iter().filter_map(|m| {
+        let right = f64::from(m.rect.x + m.rect.w) * cw + out;
+        let at = Rect {
+            x: (right - w).round() as i32,
+            y: 0,
+            width,
+            height,
+        };
+        // As tall as the window.
+        let tick = TickBox {
             index: m.index,
-            unit_id: (*unit_id).clone(),
+            unit_id: m.unit_id.clone()?,
             ambiguous: m.ambiguous,
             flag: m.flags.last().copied(),
-            x: f64::from(*x) / f64::from(ww),
-            y: f64::from(*y) / f64::from(wh),
-            w: f64::from(*w) / f64::from(ww),
-            h: f64::from(*h) / f64::from(wh),
-        })
-        .collect();
+            x: f64::from(at.x) / cw,
+            y: 0.0,
+            w: f64::from(width) / cw,
+            h: 1.0,
+        };
+        Some((tick, at))
+    });
+    let (boxes, region): (Vec<_>, Vec<_>) = boxed.unzip();
+    if boxes.is_empty() {
+        return None;
+    }
+    // The cards' tops are level.
+    let top = f64::from(client.y) + f64::from(marks.first()?.rect.y) * ch - out;
     Some(Layout {
-        window: (client.x, top, ww, wh),
+        window: Rect {
+            y: top.round() as i32,
+            height,
+            ..client
+        },
         boxes,
         region,
     })
@@ -171,14 +174,10 @@ fn layout(marks: &[ShopMark], client: ClientRect) -> Option<Layout> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows::native_window::rect_at;
     use buddy_planner::NormRect;
 
-    const CLIENT: ClientRect = ClientRect {
-        x: 100,
-        y: 50,
-        width: 3440,
-        height: 1440,
-    };
+    const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
 
     fn mark(index: u8, unit_id: Option<&str>) -> ShopMark {
         ShopMark {
@@ -200,28 +199,28 @@ mod tests {
         let marks = [mark(0, Some("DA_Jinx19")), mark(3, Some("DA_Lux19"))];
         let l = layout(&marks, CLIENT).unwrap();
         assert_eq!(l.region.len(), 2);
-        let (x, y, w, h) = l.window;
+        let window = l.window;
         for (m, r) in marks.iter().zip(&l.region) {
             let right = 100.0 + (m.rect.x + m.rect.w) * 3440.0;
-            let (bx, by) = (x + r.0, y + r.1);
-            assert!((bx as f32 + r.2 as f32 - right - 5.0).abs() <= 1.0);
+            let (bx, by) = (window.x + r.x, window.y + r.y);
+            assert!((bx as f32 + r.width as f32 - right - 5.0).abs() <= 1.0);
             assert!((by as f32 - (50.0 + 0.86 * 1440.0 - 5.0)).abs() <= 1.0);
             // The left two thirds of the card, its name and its traits, stay the game's.
             assert!((bx as f32) > 100.0 + (m.rect.x + m.rect.w * 0.66) * 3440.0);
-            assert_eq!((r.2, r.3), (82, 42));
+            assert_eq!((r.width, r.height), (82, 42));
         }
         // The page's fractions land on the region.
-        assert_eq!((x, w, h), (100, 3440, 42));
-        assert!((l.boxes[1].x * f64::from(w) - f64::from(l.region[1].0)).abs() < 1e-6);
+        assert_eq!((window.x, window.width, window.height), (100, 3440, 42));
+        assert!((l.boxes[1].x * 3440.0 - f64::from(l.region[1].x)).abs() < 1e-6);
         assert_eq!(l.boxes[1].unit_id, "DA_Lux19");
         assert_eq!(l.boxes[1].flag, None);
         // A smaller game has smaller boxes.
-        let half = ClientRect {
+        let half = Rect {
             width: 1720,
             height: 720,
             ..CLIENT
         };
-        assert_eq!(layout(&marks, half).unwrap().region[0].2, 41);
+        assert_eq!(layout(&marks, half).unwrap().region[0].width, 41);
     }
 
     /// A card bought or rerolled changes which boxes there are, never where one is.

@@ -5,13 +5,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use buddy_capture::ClientRect;
 use tauri::{AppHandle, Manager};
 
 use crate::planner::Planner;
 use crate::status::Shared;
 use crate::windows::hotkey::{Hotkey, Opens};
-use crate::windows::native_window;
+use crate::windows::native_window::{self, Rect};
 use crate::windows::panel::{self, Surface};
 use crate::windows::{button, collab_badge, game_rect, overlay, spot, stats_window, strip, ticks};
 
@@ -21,7 +20,7 @@ const EVERY: Duration = Duration::from_millis(50);
 #[derive(Debug, Clone, Copy)]
 struct Seen {
     /// The game's client area while it's open and not minimized.
-    game: Option<ClientRect>,
+    game: Option<Rect>,
     /// The game is in front, in that area.
     game_front: bool,
     /// `None` while it's closed.
@@ -40,9 +39,9 @@ struct SeenPanel {
 #[derive(Debug, PartialEq)]
 struct Shown {
     /// The overlay and the plan strip.
-    marks: Option<ClientRect>,
+    marks: Option<Rect>,
     /// The button, the tick boxes and the Collab badge.
-    controls: Option<ClientRect>,
+    controls: Option<Rect>,
     chords: bool,
 }
 
@@ -133,7 +132,7 @@ fn look(shared: &Shared) -> Seen {
     {
         native_window::set_scale(window.scale.into());
     }
-    native_window::set_drag_area(game.map(native_window::all_of));
+    native_window::set_drag_area(game);
     Seen {
         game,
         game_front: game.is_some() && shared.window().is_some_and(|g| g.foreground),
@@ -148,13 +147,9 @@ fn look(shared: &Shared) -> Seen {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows::native_window::rect_at;
 
-    const RECT: ClientRect = ClientRect {
-        x: 100,
-        y: 50,
-        width: 3440,
-        height: 1440,
-    };
+    const RECT: Rect = rect_at(100, 50, 3440, 1440);
 
     /// The game in front, the panel closed.
     const PLAYING: Seen = Seen {

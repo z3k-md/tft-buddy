@@ -23,10 +23,11 @@ use objc2_core_graphics::{
     CGDisplayBounds, CGEventSource, CGEventSourceStateID, CGMainDisplayID, CGMouseButton,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use tauri::{AppHandle, PhysicalPosition, WebviewWindow};
+use tauri::{PhysicalPosition, WebviewWindow, WindowEvent};
 
 use super::{DRAGGED, Rect};
 use crate::locks::lock;
+use crate::windows::panel::Surface;
 
 /// How long after its last move a window still counts as dragged: macOS may say where it was
 /// dropped after the mouse button is up.
@@ -167,19 +168,33 @@ pub fn popup(raw: isize, click_through: bool) {
 }
 
 /// Makes the planner a panel that takes the keyboard without activating the app.
-pub fn keyboard_panel(raw: isize) {
+pub fn keyboard_panel(planner: &WebviewWindow) {
+    let Some(raw) = handle(planner) else { return };
     into_panel(raw, KeyboardPanel::class(), over_the_game() + 2);
+    planner.on_window_event(move |event| {
+        if let WindowEvent::Focused(focused) = event {
+            keyboard_moved(raw, *focused);
+        }
+    });
+}
+
+/// Has `act` do something to the planner's window on the main thread.
+fn on_main(planner: &WebviewWindow, act: impl FnOnce(&NSWindow) + Send + 'static) {
+    let of = planner.clone();
+    let _ = planner.run_on_main_thread(move || {
+        if let Some(planner) = handle(&of).and_then(window) {
+            act(planner);
+        }
+    });
 }
 
 /// Shows the planner with the keyboard: over the game, or on the desk among the other apps'
 /// windows, where it mustn't cover what macOS itself asks.
-pub fn show_with_keyboard(app: &AppHandle, _: &WebviewWindow, raw: isize, on_desk: bool) {
-    let _ = app.run_on_main_thread(move || {
-        let Some(window) = window(raw) else { return };
-        window.setLevel(if on_desk {
-            NSFloatingWindowLevel
-        } else {
-            over_the_game() + 2
+pub fn show_with_keyboard(planner: &WebviewWindow, over: Surface) {
+    on_main(planner, move |window| {
+        window.setLevel(match over {
+            Surface::Desk => NSFloatingWindowLevel,
+            Surface::Game => over_the_game() + 2,
         });
         window.orderFrontRegardless();
         window.makeKeyWindow();
@@ -187,7 +202,7 @@ pub fn show_with_keyboard(app: &AppHandle, _: &WebviewWindow, raw: isize, on_des
 }
 
 /// Tauri says whether a window took the keyboard or lost it.
-pub fn keyboard_moved(raw: isize, focused: bool) {
+fn keyboard_moved(raw: isize, focused: bool) {
     if focused {
         KEYBOARD.store(raw, Ordering::SeqCst);
     } else {
@@ -244,13 +259,13 @@ fn main_height() -> f64 {
 }
 
 /// A spot in pixels from the top left, as a frame in points from the bottom left.
-fn frame((x, y, w, h): Rect) -> NSRect {
+fn frame(rect: Rect) -> NSRect {
     let s = scale();
     let (x, y, w, h) = (
-        f64::from(x) / s,
-        f64::from(y) / s,
-        f64::from(w) / s,
-        f64::from(h) / s,
+        f64::from(rect.x) / s,
+        f64::from(rect.y) / s,
+        f64::from(rect.width) / s,
+        f64::from(rect.height) / s,
     );
     NSRect::new(NSPoint::new(x, main_height() - y - h), NSSize::new(w, h))
 }
@@ -303,28 +318,27 @@ pub fn dragged(raw: isize, from: (i32, i32), to: (i32, i32)) -> bool {
 }
 
 /// Moves and sizes the planner, shown or not.
-pub fn move_to(app: &AppHandle, _: &WebviewWindow, raw: isize, rect: Rect) {
-    let _ = app.run_on_main_thread(move || {
-        if let Some(window) = window(raw) {
-            window.setFrame_display(frame(rect), true);
-        }
+pub fn move_to(planner: &WebviewWindow, to: Rect) {
+    on_main(planner, move |window| {
+        window.setFrame_display(frame(to), true);
     });
 }
 
-/// Shows the window at this spot, over the game, without the keyboard. Unless `moved`, it's only
-/// raised, in case another window came up.
-pub fn place(raw: isize, rect: Rect, moved: bool) {
-    let Some(window) = window(raw) else { return };
-    if moved {
+/// Shows the window here, over the game, without the keyboard. The one it's to go beneath is the
+/// planner, whose level keeps it above every popup.
+pub fn place(raw: isize, rect: Rect, above: Option<isize>) {
+    if let Some(window) = window(raw) {
         window.setFrame_display(frame(rect), true);
     }
-    window.orderFrontRegardless();
-    follow_pointer();
+    raise(raw, above);
 }
 
-/// As [`place`]: the planner's level keeps it above every popup.
-pub fn place_under(raw: isize, rect: Rect, moved: bool, _: isize) {
-    place(raw, rect, moved);
+/// As [`place`], where the window is, in case another window came up.
+pub fn raise(raw: isize, _: Option<isize>) {
+    if let Some(window) = window(raw) {
+        window.orderFrontRegardless();
+        follow_pointer();
+    }
 }
 
 pub fn hide(raw: isize) {
@@ -379,9 +393,9 @@ fn follow_pointer() {
             (at.x - frame.origin.x) * s,
             (frame.origin.y + frame.size.height - at.y) * s,
         );
-        let on = rects.iter().any(|&(left, top, w, h)| {
-            let (dx, dy) = (x - f64::from(left), y - f64::from(top));
-            (0.0..f64::from(w)).contains(&dx) && (0.0..f64::from(h)).contains(&dy)
+        let on = rects.iter().any(|r| {
+            let (dx, dy) = (x - f64::from(r.x), y - f64::from(r.y));
+            (0.0..f64::from(r.width)).contains(&dx) && (0.0..f64::from(r.height)).contains(&dy)
         });
         if window.ignoresMouseEvents() == on {
             window.setIgnoresMouseEvents(!on);

@@ -10,7 +10,8 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
-use buddy_capture::ClientRect;
+/// Where a window is on screen, in physical pixels, or a part of it in its own.
+pub use buddy_capture::ClientRect as Rect;
 use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, Wry};
 
 use crate::locks::lock;
@@ -41,14 +42,6 @@ pub fn floating<'a>(
     .visible(false)
 }
 
-/// A window's spot on screen: (x, y, width, height) in physical pixels.
-pub type Rect = (i32, i32, u32, u32);
-
-/// All of the game's client area.
-pub fn all_of(r: ClientRect) -> Rect {
-    (r.x, r.y, r.width, r.height)
-}
-
 /// The game's client area: a window that [`keep_drags_inside`] stays in it as it's dragged.
 static DRAG_AREA: Mutex<Option<Rect>> = Mutex::new(None);
 /// The window being dragged, of those that [`keep_drags_inside`]; 0 for none.
@@ -67,19 +60,34 @@ pub fn dragging(raw: isize) -> bool {
 
 /// This rect moved the least that puts it inside `area`; against its top-left when it's larger.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn inside((x, y, w, h): Rect, area: Rect) -> Rect {
+fn inside(rect: Rect, area: Rect) -> Rect {
     let fit = |at: i32, size: u32, start: i32, room: u32| {
         at.min(start + room as i32 - size as i32).max(start)
     };
-    (fit(x, w, area.0, area.2), fit(y, h, area.1, area.3), w, h)
+    Rect {
+        x: fit(rect.x, rect.width, area.x, area.width),
+        y: fit(rect.y, rect.height, area.y, area.height),
+        ..rect
+    }
+}
+
+/// A rect in one line, for the tests.
+#[cfg(test)]
+pub const fn rect_at(x: i32, y: i32, width: u32, height: u32) -> Rect {
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
 }
 
 #[cfg(target_os = "macos")]
 pub use native::never_activate;
 pub use native::{
     dragged, focus, give_keyboard, hand_over_keyboard, handle, has_keyboard, hide, in_front,
-    keep_drags_inside, keyboard_moved, keyboard_panel, move_to, moved_to, pass_clicks, place,
-    place_under, pointer, popup, set_region, set_scale, show_with_keyboard,
+    keep_drags_inside, keyboard_panel, move_to, moved_to, pass_clicks, place, pointer, popup,
+    raise, set_region, set_scale, show_with_keyboard,
 };
 
 #[cfg(target_os = "macos")]
@@ -107,10 +115,11 @@ mod native {
     };
 
     use buddy_capture::GameWindow;
-    use tauri::{AppHandle, PhysicalPosition, PhysicalSize, WebviewWindow};
+    use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
     use super::{DRAG_AREA, DRAGGED, Rect, inside};
     use crate::locks::lock;
+    use crate::windows::panel::Surface;
 
     fn hwnd(raw: isize) -> HWND {
         HWND(raw as *mut c_void)
@@ -221,18 +230,18 @@ mod native {
                         let rect = &mut *(lparam.0 as *mut RECT);
                         // From the pointer, not from the rect it's given: that one follows from the
                         // last, and once held back it would never catch up with the pointer.
-                        let wanted = (
-                            x - HELD_X.load(Ordering::SeqCst),
-                            y - HELD_Y.load(Ordering::SeqCst),
-                            (rect.right - rect.left) as u32,
-                            (rect.bottom - rect.top) as u32,
-                        );
-                        let (x, y, w, h) = inside(wanted, area);
+                        let wanted = Rect {
+                            x: x - HELD_X.load(Ordering::SeqCst),
+                            y: y - HELD_Y.load(Ordering::SeqCst),
+                            width: (rect.right - rect.left) as u32,
+                            height: (rect.bottom - rect.top) as u32,
+                        };
+                        let to = inside(wanted, area);
                         *rect = RECT {
-                            left: x,
-                            top: y,
-                            right: x + w as i32,
-                            bottom: y + h as i32,
+                            left: to.x,
+                            top: to.y,
+                            right: to.x + to.width as i32,
+                            bottom: to.y + to.height as i32,
                         };
                         return LRESULT(1);
                     }
@@ -246,27 +255,33 @@ mod native {
         }
     }
 
-    /// Shows the window at (x, y) with this size, topmost, without activating it. Unless
-    /// `moved`, it only re-asserts the z-order, in case another topmost window came up.
-    pub fn place(raw: isize, rect: Rect, moved: bool) {
-        place_after(raw, rect, moved, HWND_TOPMOST);
-    }
-
-    /// As [`place`], just beneath the topmost window `above`.
-    pub fn place_under(raw: isize, rect: Rect, moved: bool, above: isize) {
-        place_after(raw, rect, moved, hwnd(above));
-    }
-
-    fn place_after(raw: isize, (x, y, w, h): Rect, moved: bool, after: HWND) {
-        let flags = if moved {
-            SWP_NOACTIVATE | SWP_SHOWWINDOW
-        } else {
-            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE
-        };
+    /// Shows the window here without activating it: topmost, or just beneath the topmost `above`.
+    pub fn place(raw: isize, rect: Rect, above: Option<isize>) {
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = rect;
+        let (after, flags) = (after(above), SWP_NOACTIVATE | SWP_SHOWWINDOW);
         // SAFETY: our own windows' handles; a stale one only makes the call fail.
         unsafe {
-            let _ = SetWindowPos(hwnd(raw), Some(after), x, y, w as i32, h as i32, flags);
+            let (width, height) = (width as i32, height as i32);
+            let _ = SetWindowPos(hwnd(raw), Some(after), x, y, width, height, flags);
         }
+    }
+
+    /// As [`place`], where the window is, in case another topmost window came up.
+    pub fn raise(raw: isize, above: Option<isize>) {
+        let flags = SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE;
+        // SAFETY: our own windows' handles; a stale one only makes the call fail.
+        unsafe {
+            let _ = SetWindowPos(hwnd(raw), Some(after(above)), 0, 0, 0, 0, flags);
+        }
+    }
+
+    fn after(above: Option<isize>) -> HWND {
+        above.map_or(HWND_TOPMOST, hwnd)
     }
 
     /// Cuts the window down to these rectangles, in its own pixels: it draws nothing outside
@@ -276,8 +291,9 @@ mod native {
         // set; one it refuses, and each part, is deleted here.
         unsafe {
             let region = CreateRectRgn(0, 0, 0, 0);
-            for &(x, y, w, h) in rects {
-                let part = CreateRectRgn(x, y, x + w as i32, y + h as i32);
+            for r in rects {
+                let (right, bottom) = (r.x + r.width as i32, r.y + r.height as i32);
+                let part = CreateRectRgn(r.x, r.y, right, bottom);
                 CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
                 let _ = DeleteObject(part.into());
             }
@@ -327,28 +343,27 @@ mod native {
         }
     }
 
-    /// Asked of Windows whenever it matters ([`has_keyboard`]).
-    pub fn keyboard_moved(_: isize, _: bool) {}
-
     /// The planner is an ordinary window here.
-    pub fn keyboard_panel(_: isize) {}
+    pub fn keyboard_panel(_: &WebviewWindow) {}
 
     /// Shows the planner with the keyboard, unless Windows leaves that where it is. Never by Tauri's
     /// `set_focus`, which then presses Alt in whatever is in front (clippy.toml).
-    pub fn show_with_keyboard(app: &AppHandle, window: &WebviewWindow, raw: isize, _: bool) {
-        let window = window.clone();
-        let _ = app.run_on_main_thread(move || {
+    pub fn show_with_keyboard(planner: &WebviewWindow, _: Surface) {
+        let window = planner.clone();
+        let _ = planner.run_on_main_thread(move || {
             let _ = window.show();
-            give_keyboard(raw);
+            if let Some(raw) = handle(&window) {
+                give_keyboard(raw);
+            }
         });
     }
 
     /// Moves and sizes the planner, shown or not.
-    pub fn move_to(_: &AppHandle, window: &WebviewWindow, _: isize, (x, y, w, h): Rect) {
+    pub fn move_to(planner: &WebviewWindow, to: Rect) {
         // Moved first: a move onto a monitor with another scale rescales the window, and the size
         // set after it stands.
-        let _ = window.set_position(PhysicalPosition::new(x, y));
-        let _ = window.set_size(PhysicalSize::new(w, h));
+        let _ = planner.set_position(PhysicalPosition::new(to.x, to.y));
+        let _ = planner.set_size(PhysicalSize::new(to.width, to.height));
     }
 
     /// Windows places windows in pixels.
@@ -374,9 +389,10 @@ mod native {
 #[cfg(not(any(windows, target_os = "macos")))]
 mod native {
     use buddy_capture::GameWindow;
-    use tauri::{AppHandle, PhysicalPosition, WebviewWindow};
+    use tauri::{PhysicalPosition, WebviewWindow};
 
     use super::Rect;
+    use crate::windows::panel::Surface;
 
     pub fn handle(_: &tauri::WebviewWindow) -> Option<isize> {
         None
@@ -392,9 +408,9 @@ mod native {
         None
     }
 
-    pub fn place(_: isize, _: Rect, _: bool) {}
+    pub fn place(_: isize, _: Rect, _: Option<isize>) {}
 
-    pub fn place_under(_: isize, _: Rect, _: bool, _: isize) {}
+    pub fn raise(_: isize, _: Option<isize>) {}
 
     pub fn set_region(_: isize, _: &[Rect]) {}
 
@@ -414,15 +430,13 @@ mod native {
 
     pub fn hand_over_keyboard() {}
 
-    pub fn keyboard_moved(_: isize, _: bool) {}
+    pub fn keyboard_panel(_: &WebviewWindow) {}
 
-    pub fn keyboard_panel(_: isize) {}
-
-    pub fn show_with_keyboard(_: &AppHandle, window: &WebviewWindow, _: isize, _: bool) {
-        let _ = window.show();
+    pub fn show_with_keyboard(planner: &WebviewWindow, _: Surface) {
+        let _ = planner.show();
     }
 
-    pub fn move_to(_: &AppHandle, _: &WebviewWindow, _: isize, _: Rect) {}
+    pub fn move_to(_: &WebviewWindow, _: Rect) {}
 
     pub fn set_scale(_: f64) {}
 
@@ -445,13 +459,20 @@ mod tests {
 
     #[test]
     fn a_window_past_an_edge_comes_back_to_it() {
-        let game = (100, 50, 3440, 1440);
-        assert_eq!(inside((500, 300, 573, 74), game), (500, 300, 573, 74));
-        assert_eq!(inside((-900, 300, 573, 74), game), (100, 300, 573, 74));
-        let corner = (3540 - 573, 1490 - 74, 573, 74);
-        assert_eq!(inside((9000, 9000, 573, 74), game), corner);
+        let game = rect_at(100, 50, 3440, 1440);
+        let there = rect_at(500, 300, 573, 74);
+        assert_eq!(inside(there, game), there);
+        assert_eq!(
+            inside(rect_at(-900, 300, 573, 74), game),
+            rect_at(100, 300, 573, 74)
+        );
+        let corner = rect_at(3540 - 573, 1490 - 74, 573, 74);
+        assert_eq!(inside(rect_at(9000, 9000, 573, 74), game), corner);
         // Larger than the game: its top left shows.
-        assert_eq!(inside((400, 60, 4000, 74), game), (100, 60, 4000, 74));
+        assert_eq!(
+            inside(rect_at(400, 60, 4000, 74), game),
+            rect_at(100, 60, 4000, 74)
+        );
     }
 
     /// The pages' way to what clippy.toml keeps Rust from: Tauri may press Alt in the game as it gives
@@ -487,17 +508,17 @@ mod tests {
             let raw = window.0 as isize;
             keep_drags_inside(raw);
             // As large as the window: one place to be, wherever the pointer is.
-            set_drag_area(Some((70, 80, 300, 40)));
+            set_drag_area(Some(rect_at(70, 80, 300, 40)));
             let mut rect = RECT {
                 left: -500,
                 top: 900,
                 right: -200,
                 bottom: 940,
             };
-            let at = LPARAM(&raw mut rect as isize);
+            let moving = LPARAM(&raw mut rect as isize);
             SendMessageW(window, WM_ENTERSIZEMOVE, None, None);
             assert!(dragging(raw));
-            SendMessageW(window, WM_MOVING, Some(WPARAM(0)), Some(at));
+            SendMessageW(window, WM_MOVING, Some(WPARAM(0)), Some(moving));
             SendMessageW(window, WM_EXITSIZEMOVE, None, None);
             assert!(!dragging(raw));
             set_drag_area(None);
@@ -535,7 +556,10 @@ mod tests {
                 None,
             )
             .unwrap();
-            set_region(window.0 as isize, &[(0, 0, 80, 40), (200, 0, 80, 40)]);
+            set_region(
+                window.0 as isize,
+                &[rect_at(0, 0, 80, 40), rect_at(200, 0, 80, 40)],
+            );
             let region = CreateRectRgn(0, 0, 0, 0);
             GetWindowRgn(window, region);
             let inside = |x| PtInRegion(region, x, 20).as_bool();

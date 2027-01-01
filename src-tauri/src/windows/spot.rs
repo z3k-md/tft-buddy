@@ -4,8 +4,6 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use buddy_capture::ClientRect;
-
 use crate::locks::lock;
 use crate::settings::{Settings, Spot};
 use crate::status::Shared;
@@ -19,16 +17,16 @@ const SETTLED: Duration = Duration::from_millis(600);
 static UNSAVED: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// How the settings keep where the player left a window: at this rect, over this client area.
-pub type Keep = fn(&mut Settings, ClientRect, Rect);
+pub type Keep = fn(&mut Settings, Rect, Rect);
 
 /// Pixels to one of a 1440-tall game, which the windows' sizes are given in: the game's own UI scales
 /// with its height.
-pub fn unit(client: ClientRect) -> f64 {
+pub fn unit(client: Rect) -> f64 {
     f64::from(client.height) / 1440.0
 }
 
 /// The top-left that puts a `w`×`h` window's centre at `spot`, kept inside the client area.
-pub fn centred_at(client: ClientRect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
+pub fn centred_at(client: Rect, spot: Spot, w: u32, h: u32) -> (i32, i32) {
     let along = |start: i32, room: u32, share: f32, size: u32| {
         let centre = f64::from(start) + f64::from(share) * f64::from(room);
         let last = (start + room as i32 - size as i32).max(start);
@@ -41,14 +39,14 @@ pub fn centred_at(client: ClientRect, spot: Spot, w: u32, h: u32) -> (i32, i32) 
 }
 
 /// The spot of a window at this rect: its centre.
-pub fn centre_of(client: ClientRect, (x, y, w, h): Rect) -> Spot {
+pub fn centre_of(client: Rect, at: Rect) -> Spot {
     let share = |at: i32, size: u32, start: i32, room: u32| {
         let centre = f64::from(at) + f64::from(size) / 2.0 - f64::from(start);
         (centre / f64::from(room)).clamp(0.0, 1.0) as f32
     };
     Spot {
-        x: share(x, w, client.x, client.width),
-        y: share(y, h, client.y, client.height),
+        x: share(at.x, at.width, client.x, client.width),
+        y: share(at.y, at.height, client.y, client.height),
     }
 }
 
@@ -59,10 +57,10 @@ pub fn dragged(shared: &Shared, raw: isize, at: &mut Rect, to: (i32, i32), keep:
     let Some(client) = game_rect(shared) else {
         return;
     };
-    if !native_window::dragged(raw, (at.0, at.1), to) {
+    if !native_window::dragged(raw, (at.x, at.y), to) {
         return;
     }
-    (at.0, at.1) = to;
+    (at.x, at.y) = to;
     let at = *at;
     remember(shared, |settings| keep(settings, client, at));
 }

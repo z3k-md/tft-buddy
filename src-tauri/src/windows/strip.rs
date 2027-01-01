@@ -10,7 +10,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use buddy_capture::ClientRect;
 use buddy_planner::PlanStrip;
 use tauri::{AppHandle, State};
 
@@ -102,7 +101,7 @@ fn shape() -> Shape {
 }
 
 /// Shows the strip over this client area while it has a row, or hides it (`None`).
-pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
+pub fn follow(app: &AppHandle, client: Option<Rect>) {
     POPUP.follow(app, |settings| strip_rect(client?, shape(), settings));
 }
 
@@ -147,27 +146,32 @@ pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool,
 }
 
 /// The scale and spot of a strip that was at `from` and is wanted at this scale.
-fn resized(client: ClientRect, shape: Shape, from: Rect, scale: f64) -> (f64, Spot) {
+fn resized(client: Rect, shape: Shape, from: Rect, scale: f64) -> (f64, Spot) {
     let scale = Windows::strip_scale_in_range(scale).min(widest(client, shape));
-    let (w, h) = size(client, shape, scale);
-    (scale, spot_in_room(client, (from.0, from.1, w, h)))
+    let (width, height) = size(client, shape, scale);
+    let at = Rect {
+        width,
+        height,
+        ..from
+    };
+    (scale, spot_in_room(client, at))
 }
 
 /// The window's size at this scale, in physical pixels.
-fn size(client: ClientRect, shape: Shape, scale: f64) -> (u32, u32) {
+fn size(client: Rect, shape: Shape, scale: f64) -> (u32, u32) {
     let unit = unit(client) * scale;
     let (w, h) = shape.full();
     ((w * unit).round() as u32, (h * unit).round() as u32)
 }
 
 /// The scale at which it's as wide as the game.
-fn widest(client: ClientRect, shape: Shape) -> f64 {
+fn widest(client: Rect, shape: Shape) -> f64 {
     f64::from(client.width) / f64::from(size(client, shape, 1.0).0.max(1))
 }
 
 /// The scale it shows at: the one set, or less for a plan too long for the game or, where it
 /// starts, for the room left of the shop.
-fn shown_scale(client: ClientRect, shape: Shape, settings: &Settings) -> f64 {
+fn shown_scale(client: Rect, shape: Shape, settings: &Settings) -> f64 {
     let most = if settings.windows.strip_pos.is_some() {
         widest(client, shape)
     } else {
@@ -179,12 +183,12 @@ fn shown_scale(client: ClientRect, shape: Shape, settings: &Settings) -> f64 {
 }
 
 /// Where a strip of this shape goes over this client area; `None` with nothing to show.
-fn strip_rect(client: ClientRect, shape: Shape, settings: &Settings) -> Option<Rect> {
+fn strip_rect(client: Rect, shape: Shape, settings: &Settings) -> Option<Rect> {
     if shape == Shape::NONE {
         return None;
     }
-    let (w, h) = size(client, shape, shown_scale(client, shape, settings));
-    let (free_x, free_y) = free(client, w, h);
+    let (width, height) = size(client, shape, shown_scale(client, shape, settings));
+    let (free_x, free_y) = free(client, width, height);
     let (x, y) = match settings.windows.strip_pos {
         Some(spot) => (f64::from(spot.x) * free_x, f64::from(spot.y) * free_y),
         None => {
@@ -192,28 +196,28 @@ fn strip_rect(client: ClientRect, shape: Shape, settings: &Settings) -> Option<R
             (margin.min(free_x), (free_y - margin).max(0.0))
         }
     };
-    Some((
-        client.x + x.round() as i32,
-        client.y + y.round() as i32,
-        w,
-        h,
-    ))
+    Some(Rect {
+        x: client.x + x.round() as i32,
+        y: client.y + y.round() as i32,
+        width,
+        height,
+    })
 }
 
 /// The spot of a strip at this rect, as shares of the room it has to move in: 0 is against the left
 /// or top edge and 1 the right or bottom, so it stays against an edge as its rows and their length
 /// change.
-fn spot_in_room(client: ClientRect, (x, y, w, h): Rect) -> Spot {
-    let (free_x, free_y) = free(client, w, h);
+fn spot_in_room(client: Rect, at: Rect) -> Spot {
+    let (free_x, free_y) = free(client, at.width, at.height);
     let share = |at: i32, free: f64| (f64::from(at) / free.max(1.0)).clamp(0.0, 1.0) as f32;
     Spot {
-        x: share(x - client.x, free_x),
-        y: share(y - client.y, free_y),
+        x: share(at.x - client.x, free_x),
+        y: share(at.y - client.y, free_y),
     }
 }
 
 /// How far a `w`×`h` window can move inside the client area.
-fn free(client: ClientRect, w: u32, h: u32) -> (f64, f64) {
+fn free(client: Rect, w: u32, h: u32) -> (f64, f64) {
     (
         f64::from(client.width.saturating_sub(w)),
         f64::from(client.height.saturating_sub(h)),
@@ -225,13 +229,9 @@ mod tests {
     use buddy_planner::{FlagColor, StripRow, StripUnit};
 
     use super::*;
+    use crate::windows::native_window::rect_at;
 
-    const CLIENT: ClientRect = ClientRect {
-        x: 100,
-        y: 50,
-        width: 3440,
-        height: 1440,
-    };
+    const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
 
     /// One plan of this many champions.
     fn one(tiles: usize) -> Shape {
@@ -257,23 +257,22 @@ mod tests {
     fn it_starts_in_the_corner_clear_of_the_shop() {
         let start = Settings::default();
         assert_eq!(strip_rect(CLIENT, Shape::NONE, &start), None);
-        let (x, y, w, h) = strip_rect(CLIENT, one(9), &start).unwrap();
         // 0.7 of 818 by 106.
-        assert_eq!((w, h), (573, 74));
-        assert_eq!((x, y + h as i32), (100 + 12, 1490 - 12));
+        let corner = rect_at(100 + 12, 1490 - 12 - 74, 573, 74);
+        assert_eq!(strip_rect(CLIENT, one(9), &start), Some(corner));
         // On a 16:9 game the same plan shrinks whole.
-        let wide = ClientRect {
+        let wide = Rect {
             width: 2560,
             ..CLIENT
         };
-        let (x, _, w, h) = strip_rect(wide, one(9), &start).unwrap();
-        assert_eq!((w, h), (330, 43));
-        assert_eq!(x + w as i32, 100 + 1280 - 926 - 12);
+        let shrunk = strip_rect(wide, one(9), &start).unwrap();
+        assert_eq!((shrunk.width, shrunk.height), (330, 43));
+        assert_eq!(shrunk.x + 330, 100 + 1280 - 926 - 12);
         // Dragged from there, it keeps the size it had.
         let kept = shown_scale(wide, one(9), &start);
-        let spot = spot_in_room(wide, (500, 300, w, h));
-        let dragged = strip_rect(wide, one(9), &at(Some(spot), kept));
-        assert_eq!(dragged, Some((500, 300, w, h)));
+        let dragged = rect_at(500, 300, 330, 43);
+        let settings = at(Some(spot_in_room(wide, dragged)), kept);
+        assert_eq!(strip_rect(wide, one(9), &settings), Some(dragged));
     }
 
     #[test]
@@ -281,7 +280,7 @@ mod tests {
         let (w, h) = size(CLIENT, one(9), 0.7);
         // Every pixel comes back as itself, or the strip would creep as it's dragged.
         for x in 100..=3540 - w as i32 {
-            let dragged = (x, 50 + x % 1300, w, h);
+            let dragged = rect_at(x, 50 + x % 1300, w, h);
             let spot = spot_in_room(CLIENT, dragged);
             assert_eq!(
                 strip_rect(CLIENT, one(9), &at(Some(spot), 0.7)),
@@ -289,20 +288,20 @@ mod tests {
             );
         }
         // Dragged off the game, it comes back in.
-        let off = spot_in_room(CLIENT, (-500, 3000, w, h));
-        let back = strip_rect(CLIENT, one(9), &at(Some(off), 0.7)).unwrap();
-        assert_eq!((back.0, back.1), (100, 1490 - h as i32));
+        let off = spot_in_room(CLIENT, rect_at(-500, 3000, w, h));
+        let back = strip_rect(CLIENT, one(9), &at(Some(off), 0.7));
+        assert_eq!(back, Some(rect_at(100, 1490 - h as i32, w, h)));
     }
 
     #[test]
     fn against_an_edge_it_stays_there_as_the_plan_changes() {
         let (w, h) = size(CLIENT, one(9), 0.7);
-        let right = at(Some(spot_in_room(CLIENT, (3540 - w as i32, 50, w, h))), 0.7);
-        let left = at(Some(spot_in_room(CLIENT, (100, 50, w, h))), 0.7);
+        let put = |x| at(Some(spot_in_room(CLIENT, rect_at(x, 50, w, h))), 0.7);
+        let (left, right) = (put(100), put(3540 - w as i32));
         for tiles in 1..=12 {
-            let (x, y, w, _) = strip_rect(CLIENT, one(tiles), &right).unwrap();
-            assert_eq!((x + w as i32, y), (3540, 50));
-            assert_eq!(strip_rect(CLIENT, one(tiles), &left).unwrap().0, 100);
+            let strip = strip_rect(CLIENT, one(tiles), &right).unwrap();
+            assert_eq!((strip.x + strip.width as i32, strip.y), (3540, 50));
+            assert_eq!(strip_rect(CLIENT, one(tiles), &left).unwrap().x, 100);
         }
     }
 
@@ -315,15 +314,13 @@ mod tests {
         };
         // 0.7 of 874 by 216.
         assert_eq!(size(CLIENT, two, 0.7), (612, 151));
-        let (x, y, _, h) = strip_rect(CLIENT, two, &Settings::default()).unwrap();
-        assert_eq!((x, y + h as i32), (100 + 12, 1490 - 12));
+        let corner = rect_at(100 + 12, 1490 - 12 - 151, 612, 151);
+        let start = Settings::default();
+        assert_eq!(strip_rect(CLIENT, two, &start), Some(corner));
         let (w, h) = size(CLIENT, one(9), 0.7);
-        let bottom = at(
-            Some(spot_in_room(CLIENT, (100, 1490 - h as i32, w, h))),
-            0.7,
-        );
-        let (_, y, _, h) = strip_rect(CLIENT, two, &bottom).unwrap();
-        assert_eq!(y + h as i32, 1490);
+        let bottom = spot_in_room(CLIENT, rect_at(100, 1490 - h as i32, w, h));
+        let grown = strip_rect(CLIENT, two, &at(Some(bottom), 0.7));
+        assert_eq!(grown, Some(rect_at(100, 1490 - 151, 612, 151)));
     }
 
     #[test]
@@ -362,28 +359,23 @@ mod tests {
                 strip_rect(CLIENT, one(9), &at(Some(spot), scale)).unwrap(),
             )
         };
-        let from = (800, 400, w, h);
+        let from = rect_at(800, 400, w, h);
         for step in 0..=170 {
             let wanted = 0.3 + f64::from(step) / 100.0;
-            let (scale, (x, y, w, h)) = resize(from, wanted);
-            assert_eq!(scale, wanted);
-            assert_eq!(((x, y), (w, h)), ((800, 400), size(CLIENT, one(9), wanted)));
+            let (w, h) = size(CLIENT, one(9), wanted);
+            assert_eq!(resize(from, wanted), (wanted, rect_at(800, 400, w, h)));
         }
         // No smaller or larger than it can be read or fits.
         assert_eq!(resize(from, -1.0).0, Windows::STRIP_SCALE_MIN);
         assert_eq!(resize(from, 9.0).0, Windows::STRIP_SCALE_MAX);
-        let (_, long) = {
-            let (scale, spot) = resized(CLIENT, one(28), from, 2.0);
-            (
-                scale,
-                strip_rect(CLIENT, one(28), &at(Some(spot), scale)).unwrap(),
-            )
-        };
-        assert_eq!((long.0, long.2), (100, 3440));
+        let (scale, spot) = resized(CLIENT, one(28), from, 2.0);
+        let long = strip_rect(CLIENT, one(28), &at(Some(spot), scale)).unwrap();
+        assert_eq!((long.x, long.width), (100, 3440));
         // In the corner it grows away from the edges, and back.
-        let corner = (3540 - w as i32, 1490 - h as i32, w, h);
-        let (_, (x, y, gw, gh)) = resize(corner, 1.0);
-        assert_eq!((x + gw as i32, y + gh as i32), (3540, 1490));
+        let corner = rect_at(3540 - w as i32, 1490 - h as i32, w, h);
+        let (_, grown) = resize(corner, 1.0);
+        let end = (grown.x + grown.width as i32, grown.y + grown.height as i32);
+        assert_eq!(end, (3540, 1490));
         assert_eq!(resize(corner, 0.7).1, corner);
     }
 }

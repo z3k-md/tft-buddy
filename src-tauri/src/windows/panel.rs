@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use buddy_capture::ClientRect;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WindowEvent};
 
@@ -70,7 +69,6 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let of = window.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::Moved(to) => moved(of.app_handle(), native_window::moved_to(&of, *to)),
-        WindowEvent::Focused(on) => native_window::keyboard_moved(raw(), *on),
         // Alt+F4: the app has one, made at start.
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
@@ -79,7 +77,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         _ => {}
     });
     if let Some(raw) = native_window::handle(&window) {
-        native_window::keyboard_panel(raw);
+        native_window::keyboard_panel(&window);
         HWND.store(raw, Ordering::SeqCst);
     }
     Ok(())
@@ -155,8 +153,8 @@ pub fn open(app: &AppHandle) {
         since: Instant::now(),
         at,
     });
-    native_window::move_to(app, &window, raw(), at);
-    native_window::show_with_keyboard(app, &window, raw(), on == Surface::Desk);
+    native_window::move_to(&window, at);
+    native_window::show_with_keyboard(&window, on);
     events::PLANNER_OPENED.send_to(app, LABEL, &());
 }
 
@@ -211,7 +209,7 @@ pub fn reset_spot(app: &AppHandle) {
         // The game may have started or closed since it opened.
         (open.on, open.at) = (on, at);
     }
-    native_window::move_to(app, &window, raw(), at);
+    native_window::move_to(&window, at);
 }
 
 /// Over the game, the player's drag is kept; on the desk it isn't.
@@ -235,95 +233,105 @@ fn place(app: &AppHandle, shared: &Shared) -> Option<(Surface, Rect)> {
     let monitor = app.primary_monitor().ok().flatten()?;
     let (pos, size, scale) = (monitor.position(), monitor.size(), monitor.scale_factor());
     native_window::set_scale(scale);
-    let at = on_desk((pos.x, pos.y, size.width, size.height), scale);
+    let monitor = Rect {
+        x: pos.x,
+        y: pos.y,
+        width: size.width,
+        height: size.height,
+    };
+    let at = on_desk(monitor, scale);
     Some((Surface::Desk, at))
 }
 
 /// Where the panel goes over this client area. It scales with the game, narrower than the game on a
 /// tall window. With no `spot` it's centred across the game over the board; at a spot, it's centred
 /// there, kept inside the client area.
-fn over_game(client: ClientRect, spot: Option<Spot>) -> Rect {
+fn over_game(client: Rect, spot: Option<Spot>) -> Rect {
     let (gw, gh) = (f64::from(client.width), f64::from(client.height));
     let h = (gh * HEIGHT).min(gw * 0.96 / ASPECT);
-    let (w, h) = ((h * ASPECT).round() as u32, h.round() as u32);
+    let (width, height) = ((h * ASPECT).round() as u32, h.round() as u32);
     let (x, y) = match spot {
-        Some(spot) => centred_at(client, spot, w, h),
+        Some(spot) => centred_at(client, spot, width, height),
         None => (
-            client.x + (client.width.saturating_sub(w) / 2) as i32,
-            client.y + ((gh * TOP) as i32).min(client.height.saturating_sub(h) as i32),
+            client.x + (client.width.saturating_sub(width) / 2) as i32,
+            client.y + ((gh * TOP) as i32).min(client.height.saturating_sub(height) as i32),
         ),
     };
-    (x, y, w, h)
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
 }
 
 /// Where the panel goes on a monitor: centred, and shrunk to fit a small one.
-fn on_desk((x, y, width, height): Rect, scale: f64) -> Rect {
+fn on_desk(monitor: Rect, scale: f64) -> Rect {
     let (w, h) = (DESK_SIZE.0 * scale, DESK_SIZE.1 * scale);
-    let fit = (f64::from(width) * 0.9 / w)
-        .min(f64::from(height) * 0.9 / h)
+    let fit = (f64::from(monitor.width) * 0.9 / w)
+        .min(f64::from(monitor.height) * 0.9 / h)
         .min(1.0);
-    let (w, h) = ((w * fit).round() as u32, (h * fit).round() as u32);
-    let left = x + (width.saturating_sub(w) / 2) as i32;
-    let top = y + (height.saturating_sub(h) / 2) as i32;
-    (left, top, w, h)
+    let (width, height) = ((w * fit).round() as u32, (h * fit).round() as u32);
+    Rect {
+        x: monitor.x + (monitor.width.saturating_sub(width) / 2) as i32,
+        y: monitor.y + (monitor.height.saturating_sub(height) / 2) as i32,
+        width,
+        height,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows::native_window::rect_at;
 
-    const RECT: ClientRect = ClientRect {
-        x: 100,
-        y: 50,
-        width: 3440,
-        height: 1440,
-    };
+    const RECT: Rect = rect_at(100, 50, 3440, 1440);
 
     #[test]
     fn the_panel_scales_with_the_game_and_leaves_the_shop_clear() {
-        let (x, y, w, h) = over_game(RECT, None);
-        assert_eq!((w, h), (1549, 999));
-        assert_eq!(x, 100 + (3440 - 1549) / 2);
-        assert_eq!(y, 50 + 93);
+        let at = over_game(RECT, None);
+        let middle = 100 + (3440 - 1549) / 2;
+        assert_eq!(at, rect_at(middle, 50 + 93, 1549, 999));
         // The shop starts at 1236/1440 of the height.
-        assert!(((y - 50) as u32 + h) as f64 / 1440.0 < 1236.0 / 1440.0);
+        assert!(93 + at.height < 1236);
         // A tall, narrow window: the width decides.
-        let narrow = ClientRect {
+        let narrow = Rect {
             width: 1000,
             ..RECT
         };
-        let (_, _, w, _) = over_game(narrow, None);
-        assert!(w <= 960);
+        assert!(over_game(narrow, None).width <= 960);
     }
 
     #[test]
     fn a_dragged_panel_opens_where_it_was_left_inside_the_game() {
-        let (_, _, w, h) = over_game(RECT, None);
         // Dragged left and down, then opened again: the same spot.
-        let dragged = (300, 400, w, h);
+        let dragged = Rect {
+            x: 300,
+            y: 400,
+            ..over_game(RECT, None)
+        };
         let spot = centre_of(RECT, dragged);
         assert_eq!(over_game(RECT, Some(spot)), dragged);
         // The same spot in a smaller game window: the same place, the panel scaled.
-        let half = ClientRect {
-            x: 0,
-            y: 0,
-            width: 1720,
-            height: 720,
-        };
-        let (x, y, hw, hh) = over_game(half, Some(spot));
-        assert_eq!((hw, hh), (775, 500));
-        assert!((x - (300 - 100) / 2).abs() <= 1 && (y - (400 - 50) / 2).abs() <= 1);
+        let half = over_game(rect_at(0, 0, 1720, 720), Some(spot));
+        assert_eq!((half.width, half.height), (775, 500));
+        assert!((half.x - (300 - 100) / 2).abs() <= 1 && (half.y - (400 - 50) / 2).abs() <= 1);
         // Dragged half off the game: it opens back inside it.
-        let off = centre_of(RECT, (3000, -300, w, h));
-        let (x, y, _, _) = over_game(RECT, Some(off));
-        assert_eq!((x, y), (100 + 3440 - w as i32, 50));
+        let off = Rect {
+            x: 3000,
+            y: -300,
+            ..dragged
+        };
+        let back = over_game(RECT, Some(centre_of(RECT, off)));
+        assert_eq!((back.x, back.y), (100 + 3440 - back.width as i32, 50));
     }
 
     #[test]
     fn on_the_desk_the_panel_is_centred_at_its_design_size_or_what_fits() {
-        assert_eq!(on_desk((0, 0, 2560, 1440), 1.25), (505, 220, 1550, 1000));
+        let main = on_desk(rect_at(0, 0, 2560, 1440), 1.25);
+        assert_eq!(main, rect_at(505, 220, 1550, 1000));
         // A small monitor left of the main one: nine tenths of its height.
-        let small = on_desk((-1366, 100, 1366, 768), 1.0);
-        assert_eq!(small, (-1219, 138, 1071, 691));
+        let small = on_desk(rect_at(-1366, 100, 1366, 768), 1.0);
+        assert_eq!(small, rect_at(-1219, 138, 1071, 691));
     }
 }

@@ -1,7 +1,6 @@
 //! The button: a small round one over the game that opens the planner (src/button/). It goes while
 //! the panel is open, which it would only sit over.
 
-use buddy_capture::ClientRect;
 use tauri::AppHandle;
 
 use crate::settings::Spot;
@@ -24,31 +23,32 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Shows the button over this client area, or hides it (`None`).
-pub fn follow(app: &AppHandle, client: Option<ClientRect>) {
+pub fn follow(app: &AppHandle, client: Option<Rect>) {
     POPUP.follow(app, |settings| client.map(|c| rect(c, settings.button())));
 }
 
-fn rect(client: ClientRect, spot: Spot) -> Rect {
+fn rect(client: Rect, spot: Spot) -> Rect {
     let size = (SHARE * f64::from(client.height)).round() as u32;
     let (x, y) = centred_at(client, spot, size, size);
-    (x, y, size, size)
+    Rect {
+        x,
+        y,
+        width: size,
+        height: size,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows::native_window::rect_at;
 
     #[test]
     fn the_button_sits_at_its_fractions_inside_the_client_area() {
-        let client = ClientRect {
-            x: 100,
-            y: 50,
-            width: 3440,
-            height: 1440,
-        };
+        let client = rect_at(100, 50, 3440, 1440);
         let middle = rect(client, Spot { x: 0.5, y: 0.5 });
-        assert_eq!(middle, (100 + 1720 - 44, 50 + 720 - 44, 89, 89));
+        assert_eq!(middle, rect_at(100 + 1720 - 44, 50 + 720 - 44, 89, 89));
         let corner = rect(client, Spot { x: 0.0, y: 1.0 });
-        assert_eq!(corner, (100, 50 + 1440 - 89, 89, 89));
+        assert_eq!(corner, rect_at(100, 50 + 1440 - 89, 89, 89));
     }
 }

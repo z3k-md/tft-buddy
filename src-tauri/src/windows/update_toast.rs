@@ -52,8 +52,13 @@ pub fn count_down(
     let corner = screen(app, shared).map(|m| {
         native_window::set_scale(m.scale_factor());
         let area = m.work_area();
-        let (at, size) = (area.position, area.size);
-        corner((at.x, at.y, size.width, size.height), m.scale_factor())
+        let area = Rect {
+            x: area.position.x,
+            y: area.position.y,
+            width: area.size.width,
+            height: area.size.height,
+        };
+        corner(area, m.scale_factor())
     });
     let end = Instant::now() + COUNT_FROM;
     loop {
@@ -91,25 +96,28 @@ fn screen(app: &AppHandle, shared: &Shared) -> Option<Monitor> {
 }
 
 /// Where the card goes in a screen's `area`, clear of the taskbar.
-fn corner((x, y, w, h): Rect, scale: f64) -> Rect {
+fn corner(area: Rect, scale: f64) -> Rect {
     let px = |logical: f64| (logical * scale).round() as i32;
-    let (cw, ch, margin) = (px(SIZE.0), px(SIZE.1), px(MARGIN));
-    let left = x + w as i32 - margin - cw;
-    let top = y + h as i32 - margin - ch;
-    (left, top, cw as u32, ch as u32)
+    let (w, h, margin) = (px(SIZE.0), px(SIZE.1), px(MARGIN));
+    Rect {
+        x: area.x + area.width as i32 - margin - w,
+        y: area.y + area.height as i32 - margin - h,
+        width: w as u32,
+        height: h as u32,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows::native_window::rect_at;
 
     #[test]
     fn the_card_sits_in_its_screens_corner_at_any_scale() {
-        assert_eq!(corner((0, 0, 1920, 1040), 1.0), (1604, 952, 300, 72));
+        let main = corner(rect_at(0, 0, 1920, 1040), 1.0);
+        assert_eq!(main, rect_at(1604, 952, 300, 72));
         // A screen left of the main one, at 150%.
-        assert_eq!(
-            corner((-2560, 100, 2560, 1400), 1.5),
-            (-474, 1368, 450, 108)
-        );
+        let left = corner(rect_at(-2560, 100, 2560, 1400), 1.5);
+        assert_eq!(left, rect_at(-474, 1368, 450, 108));
     }
 }

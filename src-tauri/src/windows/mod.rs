@@ -32,10 +32,10 @@ pub mod strip;
 pub mod ticks;
 pub mod update_toast;
 
-use buddy_capture::ClientRect;
 use tauri::AppHandle;
 
 use crate::status::Shared;
+use crate::windows::native_window::Rect;
 
 /// Builds the windows, hidden. The app does without one that fails.
 pub fn create(app: &AppHandle) {
@@ -55,7 +55,7 @@ pub fn create(app: &AppHandle) {
 }
 
 /// The game's client area while it's open and not minimized.
-pub fn game_rect(shared: &Shared) -> Option<ClientRect> {
+pub fn game_rect(shared: &Shared) -> Option<Rect> {
     shared
         .window()
         .filter(|g| !g.minimized && g.client.width > 0 && g.client.height > 0)

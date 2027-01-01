@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use buddy_capture::{ClientRect, GameWindow};
+use buddy_capture::GameWindow;
 use buddy_gamestate::GameState;
 use buddy_link::now_ms;
 use serde::Serialize;
@@ -120,7 +120,7 @@ fn in_front(game: &GameWindow) -> bool {
 }
 
 /// Shows the stats window over this client area, or hides it (`None`).
-fn follow(app: &AppHandle, client: Option<ClientRect>) {
+fn follow(app: &AppHandle, client: Option<Rect>) {
     // Asking for the scale waits on the main thread, so it's asked first, and never during a drag.
     if POPUP.dragging() {
         return;
@@ -137,7 +137,7 @@ fn follow(app: &AppHandle, client: Option<ClientRect>) {
 /// Where the stats window goes over this client area, kept inside it: its top-right corner at the
 /// spot it was dragged to, or else, open, it sits in the bottom-right corner. Collapsing keeps the
 /// corner, so the header doesn't move.
-fn stats_rect(client: ClientRect, scale: f64, settings: &Settings) -> Rect {
+fn stats_rect(client: Rect, scale: f64, settings: &Settings) -> Rect {
     let px = |logical: f64| (logical * scale).round() as i32;
     let (width, height) = (client.width as i32, client.height as i32);
     let (w, h) = if settings.windows.stats_collapsed {
@@ -153,18 +153,18 @@ fn stats_rect(client: ClientRect, scale: f64, settings: &Settings) -> Rect {
         ),
         None => (width - px(MARGIN), height - px(SIZE.1) - px(MARGIN)),
     };
-    (
-        client.x + (right - w).clamp(0, (width - w).max(0)),
-        client.y + top.clamp(0, (height - h).max(0)),
-        w as u32,
-        h as u32,
-    )
+    Rect {
+        x: client.x + (right - w).clamp(0, (width - w).max(0)),
+        y: client.y + top.clamp(0, (height - h).max(0)),
+        width: w as u32,
+        height: h as u32,
+    }
 }
 
 /// The spot of a stats window at this rect: its top-right corner as fractions of the client area.
-fn corner_of(client: ClientRect, (x, y, w, _): Rect) -> Spot {
-    let right = (x - client.x) as f64 + w as f64;
-    let top = (y - client.y) as f64;
+fn corner_of(client: Rect, at: Rect) -> Spot {
+    let right = (at.x - client.x) as f64 + at.width as f64;
+    let top = (at.y - client.y) as f64;
     Spot {
         x: (right / client.width as f64).clamp(0.0, 1.0) as f32,
         y: (top / client.height as f64).clamp(0.0, 1.0) as f32,
@@ -187,8 +187,9 @@ pub fn follow_pointer(app: &AppHandle) {
     }
 }
 
-fn on_header((x, y, w, _): Rect, header: u32, at: (i32, i32)) -> bool {
-    (x..x + w as i32).contains(&at.0) && (y..y + header as i32).contains(&at.1)
+fn on_header(window: Rect, header: u32, (x, y): (i32, i32)) -> bool {
+    (window.x..window.x + window.width as i32).contains(&x)
+        && (window.y..window.y + header as i32).contains(&y)
 }
 
 /// Collapses the stats window to its header, or opens it again, and saves it. The reader's next
@@ -202,21 +203,16 @@ pub fn stats_collapse(shared: State<'_, Arc<Shared>>, on: bool) -> CommandResult
 mod tests {
     use super::*;
     use crate::settings::Windows;
+    use crate::windows::native_window::rect_at;
 
-    const CLIENT: ClientRect = ClientRect {
-        x: 100,
-        y: 50,
-        width: 3440,
-        height: 1440,
-    };
+    const CLIENT: Rect = rect_at(100, 50, 3440, 1440);
 
     #[test]
     fn it_starts_in_the_corner_and_collapses_under_its_header() {
         let open = Settings::default();
-        let (x, y, w, h) = stats_rect(CLIENT, 1.25, &open);
-        assert_eq!((w, h), (700, 563));
-        assert_eq!(x + w as i32, 100 + 3440 - 13);
-        assert_eq!(y + h as i32, 50 + 1440 - 13);
+        let (right, bottom) = (100 + 3440 - 13, 50 + 1440 - 13);
+        let whole = stats_rect(CLIENT, 1.25, &open);
+        assert_eq!(whole, rect_at(right - 700, bottom - 563, 700, 563));
         let collapsed = Settings {
             windows: Windows {
                 stats_collapsed: true,
@@ -224,9 +220,8 @@ mod tests {
             },
             ..open
         };
-        let (cx, cy, cw, ch) = stats_rect(CLIENT, 1.25, &collapsed);
-        assert_eq!((cw, ch), (138, 30));
-        assert_eq!((cx + cw as i32, cy), (x + w as i32, y));
+        let header = stats_rect(CLIENT, 1.25, &collapsed);
+        assert_eq!(header, rect_at(right - 138, whole.y, 138, 30));
     }
 
     #[test]
@@ -244,23 +239,22 @@ mod tests {
         };
         // Every pixel comes back as itself, or the window would creep as it's dragged.
         for x in 100..100 + 3440 - 560 {
-            let dragged = (x, 50 + x % 900, 560, 450);
+            let dragged = rect_at(x, 50 + x % 900, 560, 450);
             assert_eq!(at(dragged, false), dragged);
         }
         // Collapsed and dragged to the bottom, it opens upwards, inside the game.
-        let bar = (2000, 50 + 1440 - 24, 110, 24);
+        let bar = rect_at(2000, 50 + 1440 - 24, 110, 24);
         assert_eq!(at(bar, true), bar);
-        assert_eq!(at(bar, false), (2110 - 560, 50 + 1440 - 450, 560, 450));
+        let opened = rect_at(2110 - 560, 50 + 1440 - 450, 560, 450);
+        assert_eq!(at(bar, false), opened);
         // Dragged off the game, it comes back in.
-        assert_eq!(
-            at((4000, -80, 110, 24), true),
-            (100 + 3440 - 110, 50, 110, 24)
-        );
+        let back = rect_at(100 + 3440 - 110, 50, 110, 24);
+        assert_eq!(at(rect_at(4000, -80, 110, 24), true), back);
     }
 
     #[test]
     fn only_the_header_takes_clicks() {
-        let rect = (100, 200, 560, 450);
+        let rect = rect_at(100, 200, 560, 450);
         assert!(on_header(rect, 24, (100, 200)));
         assert!(on_header(rect, 24, (659, 223)));
         for below_or_beside in [(300, 224), (660, 210), (99, 210), (300, 199)] {
