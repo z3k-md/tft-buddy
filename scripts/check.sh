@@ -74,11 +74,9 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-vue_tsc=(bun node_modules/vue-tsc/bin/vue-tsc.js)
-
 # Older versions of vue-tsc skip .vue files under Bun without saying so, and the typecheck passes.
 sees_vue() {
-  "${vue_tsc[@]}" --noEmit --listFilesOnly | grep '\.vue$' > /dev/null || {
+  bun node_modules/vue-tsc/bin/vue-tsc.js --noEmit --listFilesOnly | grep '\.vue$' > /dev/null || {
     echo "vue-tsc isn't checking any .vue files."
     return 1
   }
@@ -91,11 +89,8 @@ bun install --frozen-lockfile --silent
 front "Frontend build" bun run vite build || rust_ok=false
 
 back "Prettier" bunx prettier --check .
-back "Typecheck" "${vue_tsc[@]}" --noEmit
+back "Typecheck" bun run typecheck
 back "Typecheck: .vue files" sees_vue
-# The app's project leaves out the tests and the Vite config, which have their own.
-back "Typecheck: tests" "${vue_tsc[@]}" -p tsconfig.test.json --noEmit
-back "Typecheck: Vite config" bunx tsc -p tsconfig.node.json --noEmit
 back "Frontend and script tests" bun test src scripts
 
 front "rustfmt" cargo fmt --all --check || true
