@@ -6,6 +6,9 @@ use crate::text::edits;
 /// How alike a rough read and a name must be to be the same, and how much more alike than the
 /// next name.
 const ALIKE: f32 = 0.55;
+/// How alike while a card that couldn't be read is open, for the name may be that one's. Of 10,000
+/// pairs of players' names about five are [`ALIKE`], and hardly one is this.
+const ALIKE_DESPITE_UNREAD: f32 = 0.7;
 const ALIKE_LEAD: f32 = 0.15;
 
 impl Opponents {
@@ -27,6 +30,8 @@ impl Opponents {
     /// their place in [`Opponents::met`], and that card.
     fn clearest(&self) -> Option<(usize, usize)> {
         let open = self.open_cards();
+        let unread = open.iter().any(|&card| self.cards[card].is_none());
+        let enough = if unread { ALIKE_DESPITE_UNREAD } else { ALIKE };
         let clear = self.met.iter().enumerate().filter_map(|(who, o)| {
             let (read, seen) = o.votes.likeliest().filter(|_| o.card.is_none())?;
             let named = |&card: &usize| Some((card, self.cards[card].as_deref()?));
@@ -36,7 +41,7 @@ impl Opponents {
             let others = named.filter(|(other, _)| *other != card);
             let could_be = others.map(|(_, name)| may_be(read, seen, name));
             let next = could_be.fold(0.0, f32::max);
-            (fit >= ALIKE && fit - next >= ALIKE_LEAD).then_some((fit, who, card))
+            (fit >= enough && fit - next >= ALIKE_LEAD).then_some((fit, who, card))
         });
         let (_, who, card) = clear.reduce(|best, c| if c.0 > best.0 { c } else { best })?;
         Some((who, card))

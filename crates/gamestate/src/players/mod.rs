@@ -421,6 +421,18 @@ mod tests {
     }
 
     #[test]
+    fn a_name_much_like_a_cards_may_be_the_one_that_couldnt_be_read() {
+        let (mut o, ids) = full(W);
+        o.expect(vec![Some("Iron Lynx".into()), None]);
+        read(&mut o, &ids[..1], &["Iron Lamb"]);
+        assert_eq!(names(&o, &ids[..1]), [Some("Iron Lamb")]);
+        // With every card read, it's the one it comes closest to.
+        o.expect(cards(&["Iron Lynx", "Moonpie"]));
+        read(&mut o, &ids[..1], &["Iron Lamb"]);
+        assert_eq!(names(&o, &ids[..1]), [Some("Iron Lynx")]);
+    }
+
+    #[test]
     fn the_last_player_goes_with_the_last_card() {
         let (mut o, ids) = full(W);
         let on_cards = [
