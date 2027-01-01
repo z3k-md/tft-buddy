@@ -42,6 +42,20 @@ pub fn grid(rows: &[&str]) -> (Vec<bool>, u32, u32) {
     (ink, rows[0].len() as u32, rows.len() as u32)
 }
 
+/// The health bar of a unit standing on a spot. One with more stars is larger, so it hangs higher.
+pub fn bar_over(spot: Spot, star: u8) -> Px {
+    let (x, y) = match spot {
+        Spot::Hex { row, column } => (1_200 + 165 * u32::from(column), 450 + 105 * u32::from(row)),
+        Spot::Bench(slot) => (900 + 163 * u32::from(slot), 955),
+    };
+    Px {
+        x,
+        y: y - 12 * u32::from(star),
+        w: 116,
+        h: 9,
+    }
+}
+
 /// A unit of the player's as a board shows it, with no picture to know it by.
 pub fn unit(spot: Spot, star: u8) -> BoardUnit {
     BoardUnit {
@@ -50,7 +64,7 @@ pub fn unit(spot: Spot, star: u8) -> BoardUnit {
         unit_id: None,
         size: USUAL_SIZE,
         look: None,
-        bar: Px::default(),
+        bar: bar_over(spot, star),
         body: Px::default(),
     }
 }

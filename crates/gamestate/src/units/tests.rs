@@ -9,6 +9,7 @@ use super::follow::GONE_MS;
 use super::*;
 use crate::sight::USUAL_SIZE;
 use crate::state::{ShopSlot, TraitRow, TraitsRead};
+use crate::testing;
 
 const JINX: &str = "DA_Jinx19";
 const LUX: &str = "DA_Lux19";
@@ -16,14 +17,18 @@ const LUX: &str = "DA_Lux19";
 /// A unit read: what it looks like, by a number, and what its picture says.
 fn unit(spot: Spot, star: u8, looks: usize, says: Says) -> BoardUnit {
     BoardUnit {
-        spot,
-        star: Some(star),
-        unit_id: None,
-        size: USUAL_SIZE,
         look: Some(look(Sign::along(looks), says)),
-        bar: Px::default(),
-        body: Px::default(),
+        ..testing::unit(spot, star)
     }
+}
+
+/// The unit with its bar lower than another's on its spot: it was put down there, or is a shorter one.
+fn lower(unit: BoardUnit) -> BoardUnit {
+    let bar = Px {
+        y: unit.bar.y + 7,
+        ..unit.bar
+    };
+    BoardUnit { bar, ..unit }
 }
 
 /// A look that says so as surely as one can.
@@ -225,7 +230,7 @@ fn a_covered_unit_keeps_its_name() {
     assert_eq!(names(&mut u, 1_100, 3_000, &covered), id(JINX));
     // After a fight too, until the tooltip is off someone else.
     assert_eq!(names(&mut u, 40_000, 41_000, &covered), id(JINX));
-    let lux = [unit(BENCH, 1, 3, is(LUX))];
+    let lux = [lower(unit(BENCH, 1, 3, is(LUX)))];
     assert_eq!(names(&mut u, 41_100, 41_100, &lux), id(LUX));
 }
 
@@ -242,14 +247,14 @@ fn a_named_unit_may_look_like_no_one() {
     let odd = |sign| [unit(HEX, 1, sign, Says::Stranger)];
     assert_eq!(names(&mut u, 200, 1_000, &odd(5)), id(JINX));
     assert_eq!(names(&mut u, 1_100, 4_000, &odd(6)), id(JINX));
-    // One look that's sure it's another is enough.
+    // Once its bar has moved, one look that's sure it's another is enough.
     assert_eq!(
-        names(&mut u, 4_100, 4_100, &[unit(HEX, 1, 7, is(LUX))]),
+        names(&mut u, 4_100, 4_100, &[lower(unit(HEX, 1, 7, is(LUX)))]),
         id(LUX)
     );
     // A fight changes no one on the board, but the bench may: there it must still look like them.
     names(&mut u, 5_000, 5_000, &both(0, is(JINX)));
-    let later = |id| both(5, Says::Stranger).map(|unit| like(id, 0.3, unit));
+    let later = |id| both(5, Says::Stranger).map(|unit| lower(like(id, 0.3, unit)));
     assert_eq!(names(&mut u, 40_000, 40_000, &later(LUX)), [None, jinx]);
     names(&mut u, 40_100, 40_100, &both(0, is(JINX)));
     let still = names(&mut u, 80_000, 80_000, &later(JINX));
@@ -430,7 +435,7 @@ fn a_unit_put_down_looking_like_no_one_is_the_one_that_left() {
     let lit = like(JINX, 0.3, unit(HEX, 1, 5, Says::Stranger));
     assert_eq!(moved(std::slice::from_ref(&lit)), [jinx]);
     // Of two that came, either may be it. One with other stars isn't, nor is one like another.
-    let two = [lit.clone(), unit(BENCH, 1, 6, Says::Stranger)];
+    let two = [lit.clone(), unit(Spot::Bench(1), 1, 6, Says::Stranger)];
     assert_eq!(moved(&two), [None, None]);
     let starred = BoardUnit {
         star: Some(3),
@@ -453,7 +458,7 @@ fn looks_that_add_up_to_another_champion_outweigh_being_the_only_one() {
         );
         lux.into_iter().zip(jinx).map(|(a, b)| a.max(b)).collect()
     };
-    let mut like_both = unit(HEX, 1, 5, Says::Stranger);
+    let mut like_both = lower(unit(HEX, 1, 5, Says::Stranger));
     like_both.look.as_mut().unwrap().near = both(0.62, 0.46);
     let lux = [like_both];
     let mut read = board(200, &lux);
@@ -487,9 +492,9 @@ fn a_unit_whose_stars_cant_be_read_has_the_ones_it_had() {
 fn a_look_sure_its_another_isnt_outvoted_by_the_looks_before() {
     let mut u = Units::default();
     names(&mut u, 0, 20_000, &[unit(HEX, 1, 0, is(JINX))]);
-    let lux = [unit(HEX, 1, 0, is(LUX))];
+    let lux = [lower(unit(HEX, 1, 0, is(LUX)))];
     assert_eq!(names(&mut u, 20_100, 20_100, &lux), id(LUX));
-    // It was only something passing over: the unit is remembered.
+    // It was only another carried past: the unit is remembered.
     let jinx = [unit(HEX, 1, 0, is(JINX))];
     assert_eq!(names(&mut u, 20_200, 20_200, &jinx), id(JINX));
 }
@@ -498,7 +503,7 @@ fn a_look_sure_its_another_isnt_outvoted_by_the_looks_before() {
 fn odd_looks_that_add_up_to_another_champion_are_another_unit() {
     let mut u = Units::default();
     names(&mut u, 0, 100, &[unit(HEX, 1, 0, is(JINX))]);
-    let lux = [like(LUX, 0.42, unit(HEX, 1, 5, Says::Stranger))];
+    let lux = [lower(like(LUX, 0.42, unit(HEX, 1, 5, Says::Stranger)))];
     assert_eq!(names(&mut u, 200, 400, &lux), id(JINX));
     assert_eq!(names(&mut u, 500, 7_000, &lux), id(LUX));
 }
@@ -509,7 +514,7 @@ fn a_name_goes_with_its_unit() {
     names(&mut u, 0, 1_000, &[]);
     buy_jinx(&mut u, 1_000);
     let jinx = |spot| unit(spot, 1, 3, Says::Stranger);
-    let other = |spot| unit(spot, 1, 4, Says::Stranger);
+    let other = |spot| lower(unit(spot, 1, 4, Says::Stranger));
     assert_eq!(names(&mut u, 1_200, 2_700, &[jinx(BENCH)]), id(JINX));
     // Another unit where it stood is not it.
     let mut swapped = names(&mut u, 2_800, 2_800, &[other(BENCH), jinx(HEX)]);
@@ -529,7 +534,9 @@ fn two_names_that_differ_name_no_one() {
     let stranger = [unit(BENCH, 1, 3, Says::Stranger)];
     assert_eq!(names(&mut u, 1_200, 2_700, &stranger), id(JINX));
     let lux = [unit(BENCH, 1, 3, is(LUX))];
-    assert_eq!(names(&mut u, 2_800, 5_000, &lux), [None]);
+    // Its bar hasn't moved, so it takes them a while to say it's another.
+    assert_eq!(names(&mut u, 2_800, 3_800, &lux), id(JINX));
+    assert_eq!(names(&mut u, 3_900, 9_000, &lux), [None]);
 }
 
 #[test]
@@ -744,8 +751,7 @@ fn the_trait_list_names_a_unit_no_one_else_could() {
     );
     assert_eq!(fitted(&mut u, (600, 1_500), &units, (&list, 0), 2), both);
     // It keeps the name on the bench, where the list says nothing of it.
-    let mut benched = units.clone();
-    benched[1].spot = BENCH;
+    let benched = [units[0].clone(), unit(BENCH, 1, 1, Says::Stranger)];
     assert_eq!(names(&mut u, 1_600, 1_800, &benched), both);
 }
 

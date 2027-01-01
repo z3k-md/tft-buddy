@@ -87,7 +87,9 @@ impl Observed {
         in_order(&mut self.board.units);
         if self.board.dragging {
             let units = &self.board.units;
-            let off_its_hex = self.in_hand.and_then(|bar| units.iter().position(|u| u.bar == bar));
+            let off_its_hex = self
+                .in_hand
+                .and_then(|bar| units.iter().position(|u| u.bar == bar));
             self.board.in_hand = off_its_hex.or_else(|| held_over(cut, units));
         }
         self.board.instruments = instruments::find(cut);

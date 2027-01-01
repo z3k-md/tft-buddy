@@ -115,7 +115,7 @@ impl<'b> Pairing<'_, 'b> {
                 tracked.spot == unit.spot
                     && its_own
                     && stars_agree_or_rose(tracked.star, unit.star)
-                    && bar_off(tracked.bar, unit.bar).is_some_and(|off| off <= STILL)
+                    && bar_off(tracked.bar, unit.bar) <= STILL
                     && if self.lately {
                         !tracked.outweighed(unit, self.t_ms)
                     } else {
@@ -145,7 +145,7 @@ impl<'b> Pairing<'_, 'b> {
                 let same = tracked.spot == unit.spot && stars_agree(tracked.star, unit.star);
                 same && tracked.gone_ms.is_none()
                     && tracked.name().is_some()
-                    && bar_off(tracked.bar, unit.bar).is_none_or(|off| off <= STILL_BENEATH)
+                    && bar_off(tracked.bar, unit.bar) <= STILL_BENEATH
             });
             if let Some(h) = stood {
                 self.take(u, h, By::Beneath);
@@ -171,7 +171,7 @@ impl<'b> Pairing<'_, 'b> {
             return;
         };
         let (tracked, unit) = (&self.tracked[h], &self.units[u]);
-        let near = bar_off(tracked.bar, unit.bar).is_some_and(|off| off <= CARRIED);
+        let near = bar_off(tracked.bar, unit.bar) <= CARRIED;
         if near && stars_agree(tracked.star, unit.star) {
             self.take(u, h, By::Carried);
         }
@@ -494,7 +494,7 @@ impl Units {
 impl Tracked {
     /// It's this unit of a board.
     fn stands(&mut self, unit: &BoardUnit, look: Shows, t_ms: u64, before_ms: Option<u64>) {
-        if bar_off(self.bar, unit.bar).is_some_and(|off| off > STILL) {
+        if bar_off(self.bar, unit.bar) > STILL {
             self.moved_ms = t_ms;
         } else if self.home == Some(self.spot) {
             // Where the bench's slots are may only just have been learned.
@@ -569,16 +569,16 @@ impl Tracked {
     }
 }
 
-/// How far a bar is from where it was, reference units. `None` for units made up without one.
-pub(super) fn bar_off(was: Px, is: Px) -> Option<f32> {
+/// How far a bar is from where it was, reference units.
+fn bar_off(was: Px, is: Px) -> f32 {
     let moved = was.x.abs_diff(is.x).max(was.y.abs_diff(is.y));
-    (was.w > 0 && is.w > 0).then_some(moved as f32 * WIDTH / is.w as f32)
+    moved as f32 * WIDTH / is.w as f32
 }
 
 /// Whether a bar lies over the place of another and hides much of it.
 pub(super) fn hides(over: Px, under: Px) -> bool {
     let reference = |px: u32| px as f32 * WIDTH / over.w as f32;
-    bar_off(under, over).is_some_and(|off| off > ELSEWHERE)
+    bar_off(under, over) > ELSEWHERE
         && reference(over.x.abs_diff(under.x)) <= HIDES.0
         && reference(over.y.abs_diff(under.y)) <= HIDES.1
 }
