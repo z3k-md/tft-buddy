@@ -289,21 +289,27 @@ mod tests {
 
     const ALL: [u32; 7] = [1, 2, 3, 4, 5, 6, 7];
 
-    /// Opponents all seen a few times, and their ids.
-    fn full() -> (Opponents, Vec<Option<u32>>) {
+    /// Opponents all seen a few times with their names' columns from `covered` on hidden, and their
+    /// ids.
+    fn full(covered: usize) -> (Opponents, Vec<Option<u32>>) {
         let mut o = Opponents::default();
         let mut ids = Vec::new();
         for _ in 0..4 {
-            ids = o.place(&rows(&ALL));
+            ids = o.place(&ALL.map(|seed| Some(glimpse(seed, covered))));
         }
         assert!(ids.iter().all(Option::is_some));
         (o, ids)
     }
 
-    /// Has one read of a player's name say `text`.
-    fn vote(o: &mut Opponents, id: u32, shown: Extent, text: &str) {
-        let who = o.met.iter_mut().find(|o| o.id == id).expect("a player");
-        who.votes.ask(1, shown, |_| Some(text.into()));
+    fn cards(names: &[&str]) -> Vec<Option<String>> {
+        names.iter().map(|n| Some(n.to_string())).collect()
+    }
+
+    /// Reads each player's name as this.
+    fn read(o: &mut Opponents, ids: &[Option<u32>], says: &[&'static str]) {
+        for (id, text) in ids.iter().zip(says) {
+            o.read_names(&[*id], &Says(text));
+        }
     }
 
     fn names<'a>(o: &'a Opponents, ids: &[Option<u32>]) -> Vec<Option<&'a str>> {
@@ -312,14 +318,14 @@ mod tests {
 
     #[test]
     fn a_player_keeps_their_id_wherever_their_row_moves() {
-        let (mut o, ids) = full();
+        let (mut o, ids) = full(W);
         let moved = o.place(&rows(&[7, 3, 1, 2, 6, 5, 4]));
         assert_eq!(moved, [6, 2, 0, 1, 5, 4, 3].map(|i| ids[i]));
     }
 
     #[test]
     fn a_half_covered_name_still_matches_and_one_covered_row_is_who_is_missing() {
-        let (mut o, ids) = full();
+        let (mut o, ids) = full(W);
         let mut seen = rows(&ALL);
         seen[1] = Some(glimpse(2, W - 40));
         seen[4] = None;
@@ -335,42 +341,47 @@ mod tests {
     fn a_name_seen_in_parts_becomes_whole() {
         let mut o = Opponents::default();
         let id = o.place(&[Some(glimpse(3, W - 30))]);
-        assert_eq!(o.met[0].picture.extent(), Extent::Part);
+        read(&mut o, &id, &["Moonp"]);
+        read(&mut o, &id, &["Moonp"]);
+        assert_eq!(names(&o, &id), [Some("Moonp")]);
+        // Fewer reads, but of all of it.
         assert_eq!(o.place(&rows(&[3])), id);
-        assert_eq!(o.met[0].picture.extent(), Extent::Whole);
+        read(&mut o, &id, &["Moonpie"]);
+        assert_eq!(names(&o, &id), [Some("Moonpie")]);
     }
 
     #[test]
     fn a_passing_thing_over_a_row_is_forgotten() {
         let mut o = Opponents::default();
-        o.place(&rows(&[1, 2, 9]));
+        let passing = o.place(&rows(&[1, 2, 9]))[2];
         for _ in 0..STALE_READS + 1 {
             o.place(&rows(&[1, 2, 3]));
         }
-        assert_eq!(o.met.len(), 3);
+        assert_ne!(o.place(&rows(&[1, 2, 9]))[2], passing);
     }
 
     #[test]
     fn after_a_doubt_the_same_players_stay_and_others_start_over() {
-        let (mut o, ids) = full();
-        o.expect(vec![Some("Moonpie".into())]);
+        let (mut o, ids) = full(W);
+        o.expect(cards(&["Moonpie"]));
         o.doubt();
         // One popup and a changed order don't matter.
         let got = o.place(&rows(&[2, 1, 3, 4, 5, 6, 20]));
         assert_eq!(got[..2], [ids[1], ids[0]]);
-        assert_eq!(o.cards.len(), 1);
+        read(&mut o, &ids, &["Moonpic"]);
+        assert_eq!(names(&o, &ids)[0], Some("Moonpie"));
 
         // Another match, one friend along.
         o.doubt();
         let got = o.place(&rows(&[11, 12, 1, 13, 14, 15, 16]));
         assert!(got.iter().all(|id| id.is_some() && !ids.contains(id)));
-        assert_eq!(o.met.len(), OTHERS);
-        assert!(o.cards.is_empty());
+        read(&mut o, &got, &["Moonpic"]);
+        assert_eq!(names(&o, &got)[0], Some("Moonpic"), "the cards are gone");
     }
 
     #[test]
     fn players_who_fit_nobody_for_long_are_given_up() {
-        let (mut o, _) = full();
+        let (mut o, _) = full(W);
         let others = rows(&[11, 12, 13, 14, 15, 16, 17]);
         for _ in 1..STRANGE_READS {
             assert!(o.place(&others).iter().all(Option::is_none));
@@ -379,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn rough_reads_pair_with_the_loading_screens_names_and_the_last_goes_with_the_last() {
+    fn rough_reads_pair_with_the_loading_screens_names() {
         let on_cards = [
             "Moonpie",
             "Iron Lynx",
@@ -391,27 +402,23 @@ mod tests {
         let rough = [
             "Moonpic", "lron Lyn", "slrQuack", "boldOne", "Vex1ng", "Tidepo",
         ];
-        let (mut o, ids) = full();
-        let mut cards: Vec<_> = on_cards.iter().map(|n| Some(n.to_string())).collect();
+        let (mut o, ids) = full(W - 20);
+        let mut all = cards(&on_cards);
         // The seventh couldn't be read there either.
-        cards.insert(2, None);
-        o.expect(cards.clone());
-        for (id, text) in ids.iter().flatten().zip(rough) {
-            vote(&mut o, *id, Extent::Part, text);
-        }
-        o.pair();
+        all.insert(2, None);
+        o.expect(all.clone());
+        read(&mut o, &ids, &rough);
         let mut want = on_cards.map(Some).to_vec();
         want.push(None);
         assert_eq!(names(&o, &ids), want);
-        assert!(o.met.iter().all(|o| o.card.is_some()));
         // Told the same again, nothing is reopened.
-        o.expect(cards);
-        assert!(o.met.iter().all(|o| o.card.is_some()));
+        o.expect(all);
+        assert_eq!(names(&o, &ids), want);
     }
 
     #[test]
-    fn a_card_that_couldnt_be_read_says_nothing_of_its_player() {
-        let (mut o, ids) = full();
+    fn the_last_player_goes_with_the_last_card() {
+        let (mut o, ids) = full(W);
         let on_cards = [
             "Moonpie",
             "Iron Lynx",
@@ -420,16 +427,17 @@ mod tests {
             "Hazelnut",
             "Boldone",
         ];
-        let mut cards: Vec<_> = on_cards.iter().map(|n| Some(n.to_string())).collect();
-        cards.push(None);
-        for (id, text) in ids.iter().flatten().zip(on_cards) {
-            vote(&mut o, *id, Extent::Whole, text);
-        }
-        o.expect(cards);
-        o.pair();
-        assert_eq!(o.met[6].card, Some(6));
-        // Their name is still read off the list, and kept.
-        o.read_names(&ids, &Says("Tidepool"));
+        let mut all = cards(&on_cards);
+        all.push(Some("Tidepool".into()));
+        o.expect(all.clone());
+        read(&mut o, &ids, &on_cards);
+        assert_eq!(names(&o, &ids)[6], Some("Tidepool"));
+        // One that couldn't be read says nothing: their name is still read off the list, and kept.
+        all[6] = None;
+        o.expect(all);
+        read(&mut o, &ids, &on_cards);
+        assert_eq!(names(&o, &ids)[6], None);
+        read(&mut o, &ids[6..], &["Tidepool"]);
         assert_eq!(names(&o, &ids)[6], Some("Tidepool"));
     }
 
@@ -437,9 +445,20 @@ mod tests {
     fn two_names_too_close_to_call_wait() {
         let mut o = Opponents::default();
         let ids = o.place(&rows(&[1]));
-        o.expect(vec![Some("Moonpie1".into()), Some("Moonpie2".into())]);
-        vote(&mut o, 0, Extent::Whole, "Moonpie");
-        o.pair();
+        o.expect(cards(&["Moonpie1", "Moonpie2"]));
+        read(&mut o, &ids, &["Moonpie"]);
         assert_eq!(names(&o, &ids), [Some("Moonpie")]);
+    }
+
+    #[test]
+    fn part_of_a_name_that_two_cards_begin_with_waits_for_the_rest() {
+        let mut o = Opponents::default();
+        let ids = o.place(&[Some(glimpse(1, W - 40))]);
+        o.expect(cards(&["Moonpie", "Moonstruck"]));
+        read(&mut o, &ids, &["Moon"]);
+        assert_eq!(names(&o, &ids), [Some("Moon")]);
+        o.place(&rows(&[1]));
+        read(&mut o, &ids, &["Moonstruk"]);
+        assert_eq!(names(&o, &ids), [Some("Moonstruck")]);
     }
 }

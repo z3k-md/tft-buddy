@@ -1,6 +1,6 @@
 //! Which of the loading screen's names is whose.
 
-use super::{OTHERS, Opponents};
+use super::{Extent, OTHERS, Opponents};
 use crate::text::edits;
 
 /// How alike a rough read and a name must be to be the same, and how much more alike than the
@@ -28,12 +28,14 @@ impl Opponents {
     fn clearest(&self) -> Option<(usize, usize)> {
         let open = self.open_cards();
         let clear = self.met.iter().enumerate().filter_map(|(who, o)| {
-            let read = o.votes.likeliest().filter(|_| o.card.is_none())?;
-            let near = |&card: &usize| Some((alike(read, self.cards[card].as_deref()?), card));
-            let mut near: Vec<(f32, usize)> = open.iter().filter_map(near).collect();
-            near.sort_by(|a, b| b.0.total_cmp(&a.0));
-            let &(fit, card) = near.first()?;
-            let next = near.get(1).map_or(0.0, |n| n.0);
+            let (read, seen) = o.votes.likeliest().filter(|_| o.card.is_none())?;
+            let named = |&card: &usize| Some((card, self.cards[card].as_deref()?));
+            let named = open.iter().filter_map(named);
+            let fits = named.clone().map(|(card, name)| (alike(read, name), card));
+            let (fit, card) = fits.max_by(|a, b| a.0.total_cmp(&b.0))?;
+            let others = named.filter(|(other, _)| *other != card);
+            let next = others.map(|(_, name)| may_be(read, seen, name));
+            let next = next.fold(0.0, f32::max);
             (fit >= ALIKE && fit - next >= ALIKE_LEAD).then_some((fit, who, card))
         });
         let (_, who, card) = clear.reduce(|best, c| if c.0 > best.0 { c } else { best })?;
@@ -50,6 +52,18 @@ impl Opponents {
         let mut left = self.met.iter_mut().filter(unpaired);
         if let (&[card], Some(last), None) = (&open[..], left.next(), left.next()) {
             last.card = Some(card);
+        }
+    }
+}
+
+/// How alike a read and a name may prove to be: what part of a name says, a longer one may begin with.
+fn may_be(read: &str, seen: Extent, name: &str) -> f32 {
+    let whole = alike(read, name);
+    match seen {
+        Extent::Whole => whole,
+        Extent::Part => {
+            let start: String = name.chars().take(read.chars().count()).collect();
+            whole.max(alike(read, &start))
         }
     }
 }

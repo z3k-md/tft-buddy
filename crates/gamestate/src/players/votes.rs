@@ -83,9 +83,11 @@ impl NameVotes {
         known.then_some(text)
     }
 
-    /// What the most reads say, though it be one of half the name.
-    pub fn likeliest(&self) -> Option<&str> {
-        self.lead().map(|(text, _)| text)
+    /// What the most reads say, though it be one of half the name, and how much of it they saw.
+    pub fn likeliest(&self) -> Option<(&str, Extent)> {
+        let (text, votes) = self.lead()?;
+        let part = votes.whole == 0;
+        Some((text, if part { Extent::Part } else { Extent::Whole }))
     }
 
     fn lead(&self) -> Option<(&str, Reads)> {
