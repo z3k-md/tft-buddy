@@ -1,5 +1,5 @@
 //! What a plan read from `plans.json` goes through. An edit is refused when it's wrong, but a saved
-//! plan is repaired: it may be from an older version, another set, or a damaged file.
+//! plan is repaired: it may be from an older version, an earlier patch, or a damaged file.
 
 use crate::board::{Board, tidy_bonus};
 use crate::hexes::Occupancy;

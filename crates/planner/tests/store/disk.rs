@@ -50,6 +50,71 @@ fn plans_survive_a_restart() {
     assert_eq!(read(&dir, "plans.json.bak").revision, was.revision);
 }
 
+/// The next match may be found only after the app was started again.
+#[test]
+fn a_comp_picked_for_the_next_match_is_still_its_after_a_restart() {
+    let dir = TempDir::new("picked");
+    let (mut s, disk) = open(&dir);
+    let comp = |name: &str| PlanEdit::AddComp {
+        name: Some(name.into()),
+        unit_ids: vec!["DA_Jinx19".into()],
+        bonus_traits: vec![],
+        browsed: false,
+    };
+    made(&mut s, &disk, comp("Picked"));
+    let plan_id = s.active().id.clone();
+    made(&mut s, &disk, comp("Played"));
+    let played_until = s.active().updated_ms;
+    made(
+        &mut s,
+        &disk,
+        PlanEdit::Load {
+            plan_id,
+            picked: true,
+        },
+    );
+
+    let (mut s, _) = open(&dir);
+    assert!(s.end_match(played_until, LATER));
+    let names: Vec<_> = s.plans().iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["Picked"]);
+}
+
+/// A later set's first start, and a new patch of the same one.
+#[test]
+fn the_last_sets_plans_are_deleted() {
+    let next_set = || Arc::new(Catalog { set: 20, ..set19() });
+    for says_its_set in [true, false] {
+        let dir = TempDir::new("next-set");
+        let path = dir.join("plans.json");
+        let (mut s, disk) = open(&dir);
+        made(&mut s, &disk, add("DA_Jinx19"));
+        let name = "Mine".into();
+        made(&mut s, &disk, PlanEdit::SaveAs { name });
+        if !says_its_set {
+            let mut file: Value =
+                serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            file.as_object_mut().unwrap().remove("set").unwrap();
+            fs::write(&path, file.to_string()).unwrap();
+        }
+        let (s, _) = open(&dir);
+        assert_eq!((s.plans().len(), s.state().error), (1, None));
+        assert_eq!(s.active().name, "Mine");
+
+        let (mut s, disk) = Disk::open(next_set(), path.clone(), T0);
+        assert!(s.plans().len() == 1 && s.active().units.is_empty());
+        let told = "Set 20 is here: your Set 19 boards were deleted";
+        assert_eq!(s.state().error.as_deref(), Some(told));
+        let file = read(&dir, "plans.json");
+        assert_eq!((file.set, file.plans.as_slice()), (20, s.plans()));
+        // Nothing of them is left after the first edit, and they're told of once.
+        made(&mut s, &disk, add("DA_Lux19"));
+        assert_eq!(read(&dir, "plans.json.bak").set, 20);
+        let (s, _) = Disk::open(next_set(), path, T0);
+        assert_eq!((s.active().units.len(), s.state().error), (1, None));
+    }
+}
+
 #[test]
 fn a_damaged_file_falls_back_to_the_last_good_copy() {
     let dir = TempDir::new("damaged");

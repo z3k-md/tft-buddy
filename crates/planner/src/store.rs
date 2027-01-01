@@ -32,9 +32,9 @@ struct Step {
     name: String,
 }
 
-/// What's known of a plan in a tab until the tab closes or the app does.
+/// What's known of a plan in a tab until the tab closes.
 struct Open {
-    /// Newest last.
+    /// Newest last. It goes when the app closes.
     undo: VecDeque<Step>,
     /// See [`PlanStore::touched_ms`].
     touched_ms: u64,
@@ -93,6 +93,11 @@ impl PlanStore {
             store.plans.push(blank);
         }
         store.active = store.position(&file.active_id).unwrap_or(0);
+        let open = file.touched.into_iter().map(|(plan_id, touched_ms)| {
+            let undo = VecDeque::new();
+            (plan_id, Open { undo, touched_ms })
+        });
+        store.open = open.collect();
         store.drop_blank_plans();
         store.settle_tabs();
         store
@@ -154,10 +159,14 @@ impl PlanStore {
     pub(crate) fn file(&self) -> PlansFile {
         PlansFile {
             format: PLANS_FORMAT,
+            set: self.catalog.set,
             revision: self.revision,
             next_id: self.next_id,
             active_id: self.active().id.clone(),
             tabs: self.tabs.list().to_vec(),
+            touched: (self.open.iter())
+                .map(|(plan_id, open)| (plan_id.clone(), open.touched_ms))
+                .collect(),
             plans: self.plans.clone(),
         }
     }
@@ -175,8 +184,8 @@ impl PlanStore {
         self.dirty = self.write_error.is_some() || revision != self.revision;
     }
 
-    /// Tells the player how a damaged file was opened.
-    pub(crate) fn recovered(&mut self, how: String) {
+    /// Tells the player how the file was opened, when it wasn't as they left it.
+    pub(crate) fn opened(&mut self, how: String) {
         self.load_note = sentences([Some(how), self.load_note.take()]);
     }
 

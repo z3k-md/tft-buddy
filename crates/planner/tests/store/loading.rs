@@ -17,10 +17,12 @@ fn a_file_has_what_older_versions_read() {
     let id = "plan-1797000000000-1";
     let expected = json!({
         "format": 1,
+        "set": 19,
         "revision": 4,
         "next_id": 2,
         "active_id": id,
         "tabs": [{ "plan_id": id, "color": "green", "lit": true, "browsed": false }],
+        "touched": { id: T0 },
         "plans": [{
             "id": id,
             "name": "Rock",

@@ -4,6 +4,7 @@
 //! `plans.json.bak`, and the new one takes its place. So `.bak` is the state before the last change,
 //! and a crash at any point leaves a readable file.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -28,12 +29,17 @@ const RETRIES: usize = 4;
 const RETRY_AFTER: Duration = Duration::from_millis(200);
 /// The version of [`PlansFile`]. A file with a higher one is treated as damaged.
 pub const PLANS_FORMAT: u32 = 1;
+/// The set of a file that doesn't say: the only one there was up to 0.3.1.
+const FIRST_SET: u32 = 19;
 
 /// What `plans.json` holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlansFile {
     /// [`PLANS_FORMAT`].
     pub format: u32,
+    /// The set the plans are for. They go when a later one is out.
+    #[serde(default = "first_set")]
+    pub set: u32,
     /// [`crate::PlanState::revision`].
     pub revision: u64,
     /// The counter new plan ids are made from, so an id is never reused.
@@ -42,19 +48,31 @@ pub struct PlansFile {
     /// As [`crate::PlanState::tabs`]; empty in files written before tabs.
     #[serde(default)]
     pub tabs: Vec<Tab>,
+    /// When the player last had a hand in each open plan, by its id, Unix ms; one that isn't here
+    /// was last changed then ([`Plan::updated_ms`]).
+    #[serde(default)]
+    pub touched: BTreeMap<String, u64>,
     /// In list order.
     pub plans: Vec<Plan>,
+}
+
+fn first_set() -> u32 {
+    FIRST_SET
 }
 
 /// A [`PlansFile`] whose tabs and plans are still to be read, so one that can't be costs no other.
 #[derive(Deserialize)]
 struct Unread {
     format: u32,
+    #[serde(default = "first_set")]
+    set: u32,
     revision: u64,
     next_id: u64,
     active_id: String,
     #[serde(default)]
     tabs: Vec<Value>,
+    #[serde(default)]
+    touched: Value,
     plans: Vec<Value>,
 }
 
@@ -90,8 +108,9 @@ enum There {
 impl Disk {
     /// Opens the plans in `path`, and those that can't be read there from the `.bak` beside it. Never
     /// fails: a damaged file is kept as `.damaged`, with nothing to open there is one empty plan, and [`crate::PlanState::error`] says
-    /// what happened. What was restored is written at once. With a file left that may hold more, only
-    /// an edit is, so the next start tries that file again.
+    /// what happened. The last set's plans are of no use in this one: they're deleted. What was
+    /// restored, or is left, is written at once. With a file left that may hold more, only an edit is,
+    /// so the next start tries that file again.
     pub fn open(catalog: Arc<Catalog>, path: PathBuf, now_ms: u64) -> (PlanStore, Disk) {
         let Found {
             file,
@@ -99,9 +118,23 @@ impl Disk {
             bad_backup,
             note,
         } = find(&path);
+        let set = catalog.set;
+        let (file, old) = match file {
+            Some(file) if file.set < set => (None, Some(file)),
+            file => (file, None),
+        };
         let mut store = PlanStore::new(catalog, file, now_ms);
+        if let Some(old) = old
+            .as_ref()
+            .filter(|old| old.plans.iter().any(|p| !p.is_empty()))
+        {
+            store.opened(format!(
+                "Set {set} is here: your Set {} boards were deleted",
+                old.set
+            ));
+        }
         if let Some(note) = note {
-            store.recovered(note);
+            store.opened(note);
         }
         let last = Mutex::new(Last {
             revision: None,
@@ -112,7 +145,8 @@ impl Disk {
             bad_backup,
             last,
         };
-        if there == There::Spare && !bad_backup {
+        let changed = there == There::Spare || (there == There::Good && old.is_some());
+        if changed && !bad_backup {
             let file = store.file();
             store.written(file.revision, disk.write(&file));
         }
@@ -181,7 +215,7 @@ enum Bad {
     Damaged {
         why: String,
         /// The file without the plans that couldn't be read, when the others could.
-        rest: Option<PlansFile>,
+        rest: Option<Box<PlansFile>>,
     },
 }
 
@@ -196,7 +230,7 @@ impl Bad {
     fn rest(self) -> Option<PlansFile> {
         match self {
             Bad::Unread(_) => None,
-            Bad::Damaged { rest, .. } => rest,
+            Bad::Damaged { rest, .. } => rest.map(|rest| *rest),
         }
     }
 
@@ -242,18 +276,20 @@ fn read(path: &Path) -> Result<Option<PlansFile>, Bad> {
     let there = file.plans.len();
     let file = PlansFile {
         format: file.format,
+        set: file.set,
         revision: file.revision,
         next_id: file.next_id,
         active_id: file.active_id,
         // A plan is as good without its tab.
         tabs: readable(file.tabs),
+        touched: serde_json::from_value(file.touched).unwrap_or_default(),
         plans: readable(file.plans),
     };
     match there - file.plans.len() {
         0 => Ok(Some(file)),
         lost => Err(Bad::Damaged {
             why: format!("{lost} of its plans can't be read"),
-            rest: Some(file),
+            rest: Some(Box::new(file)),
         }),
     }
 }
@@ -351,6 +387,7 @@ fn put_together(
         };
         return (backup, done.to_owned());
     };
+    let backup = backup.filter(|backup| backup.set == file.set);
     let mut lacked = backup.map(|backup| backup.plans).unwrap_or_default();
     lacked.retain(|plan| file.plans.iter().all(|there| there.id != plan.id));
     let done = match lacked.len() {
