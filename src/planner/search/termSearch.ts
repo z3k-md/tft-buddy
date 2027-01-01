@@ -206,6 +206,13 @@ export class TermSearch {
   /** What a name can mean with the number before or after it, if it has one: a trait's breakpoint, or
    * a champion's star. */
   private numbered(typed: readonly string[], leads: boolean, forgive: boolean): NameHit[] {
+    const at = typed.findIndex((w, i) => /^stars?$/i.test(w) && COUNT.test(typed[i - 1] ?? ''));
+    if (at > 0) {
+      // "3 star kayle". With a trait it's of its name: "3 star guardian".
+      const star = typed[at - 1] + typed[at];
+      const hits = this.numbered(typed.toSpliced(at - 1, 2, star), leads, forgive);
+      if (hits.length) return hits;
+    }
     const numbers = typed.filter(isNumber);
     if (!numbers.length) return this.find(typed, forgive);
     const after = isNumber(typed[typed.length - 1]);
