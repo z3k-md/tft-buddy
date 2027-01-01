@@ -10,7 +10,8 @@ cd "$(dirname "$0")/.."
 live=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 log=/tmp/tft-buddy-dev.log
 
-if netstat -ano | grep -q ':1430 .*LISTENING'; then
+# Not `grep -q`, which hangs up on netstat at the first match, and pipefail takes that for none.
+if netstat -ano | grep ':1430 .*LISTENING' > /dev/null; then
   echo "Dev is already running (port 1430 is taken). Close its window first to restart it." >&2
   exit 1
 fi

@@ -99,7 +99,7 @@ rust "Clippy" cargo clippy --workspace --all-targets -- -D warnings
 # script in Objective-C needs a Mac too, so its library is named instead of built. Its own target
 # folder keeps the two systems' builds from waiting on each other.
 mac=aarch64-apple-darwin
-if [ "$(uname)" != Darwin ] && rustup target list --installed | grep -q "$mac"; then
+if [ "$(uname)" != Darwin ]; then
   rust "Clippy: macOS" env CARGO_TARGET_DIR=target/mac cargo clippy --workspace --all-targets \
     --target "$mac" \
     --config "target.$mac.objc2_exception_helper_0_1.rustc-link-lib=[\"objc\"]" -- -D warnings

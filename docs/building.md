@@ -32,7 +32,7 @@ An unsigned build loses that permission each time it's rebuilt: remove it in Sys
 
 The app finds the game by its app name (`GAME_NAMES` in `crates/capture/src/macos/window.rs`). `cargo run -p buddy-capture --example apps` lists the names on screen, and `TFT_BUDDY_GAME=<name>` makes a dev build take another app for the game.
 
-From Windows, `rustup target add aarch64-apple-darwin` makes `bun run check` lint the Mac code too.
+`bun run check` lints the Mac code from Windows too.
 
 ## Linux
 
