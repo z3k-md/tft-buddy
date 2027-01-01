@@ -62,7 +62,8 @@ pub fn started(image: &RgbaImage, y: i32, first: u8) -> Option<u8> {
 /// `y` is the middle of the row that would come next.
 pub fn more(image: &RgbaImage, y: i32) -> Option<u8> {
     let (y0, y1) = (y + MORE_Y.0, y + MORE_Y.1);
-    let shade = panel::share(image.into(), BADGE_X.0, y0 as u32, BADGE_X.1, y1 as u32);
+    let badge = Px::span(BADGE_X.0, y0 as u32, BADGE_X.1, y1 as u32);
+    let shade = panel::share(image.into(), badge);
     if shade < MIN_BADGE {
         return Some(0);
     }

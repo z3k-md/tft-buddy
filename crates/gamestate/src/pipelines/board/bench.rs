@@ -157,9 +157,10 @@ impl Bench {
         (0..SLOTS).map(|k| self.x(k)).any(|x| {
             let (x0, y0) = pixel((x - MODEL_HALF_W, MODEL_Y.0));
             let (x1, y1) = pixel((x + MODEL_HALF_W, MODEL_Y.1));
+            let model = Px::span(x0, y0, x1, y1);
             // Edges grow denser per pixel as the frame shrinks.
-            edge_strength(&cut.image, x0, y0, x1, y1) * s >= BUSY
-                && panel::share((&cut.image).into(), x0, y0, x1, y1) < COVERED
+            edge_strength(&cut.image, model) * s >= BUSY
+                && panel::share((&cut.image).into(), model) < COVERED
                 && sight.shows_a_champion(&sight.look(cut, bar_over(x, cut), USUAL_SIZE))
         })
     }
@@ -178,12 +179,15 @@ pub fn bar_over(x: f32, cut: &Cut) -> Px {
 }
 
 /// Mean luma step to the left and above, per pixel, over a box of the image (clipped to it).
-fn edge_strength(img: &RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) -> f32 {
+fn edge_strength(img: &RgbaImage, area: Px) -> f32 {
     let at = |x: u32, y: u32| luma(img.get_pixel(x, y));
-    let (x1, y1) = (x1.min(img.width()), y1.min(img.height()));
+    let (x1, y1) = (
+        area.right().min(img.width()),
+        area.bottom().min(img.height()),
+    );
     let (mut sum, mut n) = (0.0f32, 0u32);
-    for y in y0.max(1)..y1 {
-        for x in x0.max(1)..x1 {
+    for y in area.y.max(1)..y1 {
+        for x in area.x.max(1)..x1 {
             let l = at(x, y);
             sum += (l - at(x - 1, y)).abs() + (l - at(x, y - 1)).abs();
             n += 1;

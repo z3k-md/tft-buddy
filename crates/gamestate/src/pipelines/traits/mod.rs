@@ -22,7 +22,7 @@ use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
 use crate::cut::{Cut, Region};
-use crate::layout::{TRAIT_FIRST_Y, TRAIT_PITCH, TRAIT_ROWS, TRAITS};
+use crate::layout::{Px, TRAIT_FIRST_Y, TRAIT_PITCH, TRAIT_ROWS, TRAITS};
 use crate::panel;
 use crate::pipeline::Pipeline;
 use crate::state::{Reading, TraitRow, TraitsRead};
@@ -116,7 +116,7 @@ fn middle(i: usize) -> i32 {
 fn covered(image: &RgbaImage, y: i32) -> bool {
     let (x0, x1) = COVER_X;
     let (y0, y1) = ((y + COVER_Y.0) as u32, (y + COVER_Y.1) as u32);
-    panel::share(image.into(), x0, y0, x1, y1) >= MIN_COVER
+    panel::share(image.into(), Px::span(x0, y0, x1, y1)) >= MIN_COVER
 }
 
 #[cfg(test)]

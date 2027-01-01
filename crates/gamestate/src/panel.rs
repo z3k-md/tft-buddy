@@ -40,7 +40,7 @@ pub fn covers_in<'a>(img: impl Into<Frame<'a>>, area: Px, s: f32) -> bool {
     let least = (MIN_FILL * (MIN_W * MIN_H) as f32).ceil() as u32;
     let is_panel = |c: usize, r: usize| {
         let (x, y) = (area.x + c as u32 * cell, area.y + r as u32 * cell);
-        share(img, x, y, x + cell, y + cell) >= MIN_SHARE
+        share(img, Px::span(x, y, x + cell, y + cell)) >= MIN_SHARE
     };
     // Every box of the least size crosses one of every `MIN_H`th rows, with at least this many
     // panel cells there though all its others be panel. Hardly any frame has them, and then the
@@ -75,8 +75,9 @@ pub fn covers_in<'a>(img: impl Into<Frame<'a>>, area: Px, s: f32) -> bool {
 wide! {
     /// The share of a box's pixels in the panels' shade (the box is clipped to the image). Every
     /// other pixel each way is plenty.
-    pub fn share(img: Frame<'_>, x0: u32, y0: u32, x1: u32, y1: u32) -> f32 {
-        let (x1, y1) = (x1.min(img.width()), y1.min(img.height()));
+    pub fn share(img: Frame<'_>, area: Px) -> f32 {
+        let (x0, y0) = (area.x, area.y);
+        let (x1, y1) = (area.right().min(img.width()), area.bottom().min(img.height()));
         if x0 >= x1 || y0 >= y1 {
             return 0.0;
         }
