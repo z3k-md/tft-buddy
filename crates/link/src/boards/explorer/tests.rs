@@ -456,6 +456,25 @@ fn a_rare_mix_shows_the_comps_without_a_term() {
     assert_eq!(groups, [(&[1][..], "Rock carry"), (&[0], "Jazz tank")]);
 }
 
+/// With a term left out too: the champion who wears it is pictured with it.
+#[test]
+fn components_that_only_make_one_item_are_that_item() {
+    let mut b = MadeUp::default();
+    let worn: Fielded = &[
+        ("carry", &["edge", "slayer", "whisper"]),
+        ("drum", &["blade"]),
+    ];
+    rock(&mut b, 100, ALL, worn);
+    rock(&mut b, 5, ALL, &[("legend", &["blade"])]);
+    let b = b.boards();
+    let comps = |made: &[Term]| explore(&b, &[made, &[unit("legend", 1)]].concat()).comps;
+    let of_components = comps(&[component("bow"), component("rod")]);
+    assert_eq!(of_components[0].without, [2]);
+    let carriers = of_components[0].rows[0].carriers.iter();
+    let blade: Vec<_> = carriers.filter(|c| c.item_ids == ["blade"]).collect();
+    assert_eq!(blade[0].unit_id, "drum");
+    assert_eq!(of_components[0].rows, comps(&[item("blade")])[0].rows);
+}
 
 #[test]
 fn what_goes_with_the_terms_is_no_term_and_no_seven_cost() {

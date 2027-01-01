@@ -36,6 +36,23 @@ pub(super) struct Asked {
     pub units: Vec<UnitNo>,
 }
 
+impl Asked {
+    /// `atoms` may be fewer than were typed. The champions typed are `units`, all of them.
+    fn of(atoms: &[Atom], units: &[UnitNo]) -> Self {
+        let mut items: Vec<ItemNo> = atoms.iter().filter_map(Atom::item).collect();
+        // Components that can only make one item are as good as that item.
+        let made = atoms.iter().find_map(Atom::made);
+        if let (Some(&[only]), true) = (made, items.is_empty()) {
+            items.push(only);
+        }
+        Self {
+            steps: atoms.iter().filter_map(Atom::step).collect(),
+            items,
+            units: units.to_vec(),
+        }
+    }
+}
+
 /// A comp at one depth of its own trait.
 struct Row {
     comp: CompNo,
@@ -49,15 +66,8 @@ struct Row {
 impl Boards {
     /// The comps with all of the terms, and when those are hardly any, with fewer of them.
     pub(super) fn comp_groups(&self, set: &Set, atoms: &Atoms) -> Vec<CompGroup> {
-        let mut asked = Asked {
-            steps: atoms.steps(),
-            items: atoms.items(),
-            units: atoms.units().iter().map(|u| u.unit).collect(),
-        };
-        // Components that can only make one item are as good as that item.
-        if let ([only], true) = (atoms.made(), asked.items.is_empty()) {
-            asked.items.push(*only);
-        }
+        let units: Vec<UnitNo> = atoms.units().iter().map(|u| u.unit).collect();
+        let asked = Asked::of(&atoms.all, &units);
         let typed = atoms.all.len();
         let mut groups = Vec::new();
         let rows = self.comp_rows(set, &asked, if typed == 0 { ALL_ROWS } else { ROWS });
@@ -71,7 +81,7 @@ impl Boards {
         }
         if hardly_any {
             let most = if groups.is_empty() { typed - 1 } else { 1 };
-            let mut less = (1..=most).map(|n| self.groups_without(set.levels, atoms, n, &asked));
+            let mut less = (1..=most).map(|n| self.groups_without(set.levels, atoms, n, &units));
             groups.extend(less.find(|g| !g.is_empty()).unwrap_or_default());
         }
         groups
@@ -83,7 +93,7 @@ impl Boards {
         levels: Levels,
         atoms: &Atoms,
         n: usize,
-        asked: &Asked,
+        units: &[UnitNo],
     ) -> Vec<CompGroup> {
         let all = atoms.all.len();
         let mut ways: Vec<(Vec<usize>, Arc<Set>)> = (1u32..1 << all)
@@ -98,11 +108,7 @@ impl Boards {
         ways.sort_by_key(|(_, set)| Reverse(set.len()));
         ways.truncate(WAYS);
         let groups = ways.iter().map(|(gone, set)| {
-            let asked = Asked {
-                steps: set.atoms.iter().filter_map(Atom::step).collect(),
-                items: set.atoms.iter().filter_map(Atom::item).collect(),
-                units: asked.units.clone(),
-            };
+            let asked = Asked::of(&set.atoms, units);
             let term = |at: &usize| atoms.of.iter().position(|a| a == at);
             let mut rows = self.depth_rows(set);
             rows.retain(|r| r.usual);

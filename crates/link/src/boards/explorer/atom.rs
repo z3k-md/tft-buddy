@@ -102,6 +102,14 @@ impl Atom {
         }
     }
 
+    /// What components make.
+    pub fn made(&self) -> Option<&[ItemNo]> {
+        match self {
+            Self::Made(items) => Some(items),
+            _ => None,
+        }
+    }
+
     /// Whether this is what a champion holds, and `other` the champion.
     fn is_held_by(&self, other: &Self) -> bool {
         matches!((self, other), (Self::Held(by, ..), Self::Unit(u)) if *by == u.unit)

@@ -35,11 +35,7 @@ impl Atoms {
 
     /// What the components make.
     pub fn made(&self) -> &[ItemNo] {
-        let made = self.all.iter().find_map(|atom| match atom {
-            Atom::Made(items) => Some(&items[..]),
-            _ => None,
-        });
-        made.unwrap_or_default()
+        self.all.iter().find_map(Atom::made).unwrap_or_default()
     }
 }
 
