@@ -122,7 +122,7 @@ impl Units {
                 && held.home.is_some()
                 && over.iter().any(|&bar| hides(bar, held.bar));
             if held.covered {
-                (held.gone_ms, held.there_ms) = (None, t_ms);
+                held.is_there(t_ms);
             }
         }
     }

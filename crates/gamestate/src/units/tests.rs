@@ -274,6 +274,24 @@ fn one_beneath_another_is_known_by_its_bar() {
     assert_eq!(names(&mut u, 4_200, 4_200, &[hidden]), id(LUX));
 }
 
+#[test]
+fn one_missed_for_a_moment_stays_while_another_is_held_over_it() {
+    let mut u = Units::default();
+    let jinx = jinx_at(HEX, JINXS);
+    let lux = lux_at(BENCH, bar(100, 900));
+    let both = [jinx.clone(), lux.clone()];
+    let named = [Some(JINX.to_owned()), Some(LUX.to_owned())];
+    assert_eq!(names(&mut u, 0, 500, &both), named);
+    names(&mut u, 600, 600, std::slice::from_ref(&lux));
+    // By now both pictures are of Lux.
+    let over = [lux_at(HEX, bar(690, 360)), lux_at(HEX, JINXS)];
+    let (before, mut last) = (stand([(HEX, JINX), (BENCH, LUX)]), Vec::new());
+    for t in (700..=700 + 2 * GONE_MS).step_by(100) {
+        last = told(&mut u, t, true, &over);
+    }
+    assert_eq!(last, before);
+}
+
 /// The names of Jinx, standing still, and of the unit held over her, whose picture is of her too.
 fn over_jinx(there: &[BoardUnit]) -> Vec<Option<String>> {
     let mut u = Units::default();

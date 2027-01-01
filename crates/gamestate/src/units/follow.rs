@@ -389,7 +389,7 @@ impl Units {
             }
             let held = &mut self.held[h];
             if matches!(who, Some((_, By::Beneath))) {
-                held.there_ms = t_ms;
+                held.is_there(t_ms);
             } else {
                 held.stands(unit, look, odd, t_ms, self.board_ms);
             }
@@ -482,8 +482,7 @@ impl Held {
             self.came = Came { t_ms, before_ms };
         }
         self.star = unit.star.or(self.star);
-        self.gone_ms = None;
-        self.there_ms = t_ms;
+        self.is_there(t_ms);
         match look {
             Some(look) if odd => self.odd.add(look, t_ms),
             Some(look) => {
@@ -494,6 +493,11 @@ impl Held {
             }
             None => {}
         }
+    }
+
+    /// It's on the board read at `t_ms`, whether or not it can be seen.
+    pub(super) fn is_there(&mut self, t_ms: u64) {
+        (self.gone_ms, self.there_ms) = (None, t_ms);
     }
 
     /// Whether the look at a unit is one at it: like it, and naming no one else.
