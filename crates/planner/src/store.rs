@@ -32,11 +32,12 @@ struct Step {
     name: String,
 }
 
-/// When the player last touched a plan, while its [`Plan::updated_ms`] is as it was: an edit
-/// since is the last touch.
-struct Touched {
-    updated_ms: u64,
-    at_ms: u64,
+/// What's known of a plan in a tab until the tab closes or the app does.
+struct Open {
+    /// Newest last.
+    undo: VecDeque<Step>,
+    /// See [`PlanStore::touched_ms`].
+    touched_ms: u64,
 }
 
 /// The plans and everything that changes them.
@@ -49,10 +50,8 @@ pub struct PlanStore {
     tabs: Tabs,
     revision: u64,
     next_id: u64,
-    /// By plan id, newest last.
-    undo: BTreeMap<String, VecDeque<Step>>,
-    /// By plan id, where [`Plan::updated_ms`] isn't when the player last touched it.
-    touched: BTreeMap<String, Touched>,
+    /// By plan id.
+    open: BTreeMap<String, Open>,
     /// Some change isn't on disk.
     dirty: bool,
     /// The newest revision a write reported on ([`PlanStore::written`]).
@@ -74,8 +73,7 @@ impl PlanStore {
             tabs: Tabs::new(file.tabs),
             revision: file.revision,
             next_id: file.next_id,
-            undo: BTreeMap::new(),
-            touched: BTreeMap::new(),
+            open: BTreeMap::new(),
             dirty: false,
             reported: file.revision,
             load_note: None,
@@ -233,9 +231,9 @@ impl PlanStore {
 
     /// The match played until `played_until`, Unix ms, is over: every tab the player hasn't touched
     /// since closes, and its plan goes unless it's [`Plan::saved`]. What they built, picked or opened
-    /// since is for the next match, and stays as it is. A saved plan that was cleared keeps its tab too:
-    /// it would go with it, undo and all. When the active plan's tab closes, the last one for the next
-    /// match takes over, or else a blank "New board". Counts as an edit; returns whether anything
+    /// since is for the next match, and stays as it is. A saved plan that was cleared keeps its tab
+    /// too: it would go with it, undo and all. When the active plan's tab closes, the last one for the
+    /// next match takes over, or else a blank "New board". Counts as an edit; returns whether anything
     /// changed.
     pub fn end_match(&mut self, played_until: u64, now_ms: u64) -> bool {
         let tabs = self.tabs.list().iter().map(|tab| tab.plan_id.clone());
@@ -270,20 +268,30 @@ impl PlanStore {
         true
     }
 
-    /// When the player last changed this plan, picked it or opened its tab, Unix ms. A snapshot isn't counted: it
-    /// copies the board of the match being played, or just played.
+    /// When the player last changed this plan, picked it or opened its tab, Unix ms. A snapshot isn't
+    /// counted: it copies the board of the match being played, or just played.
     fn touched_ms(&self, plan_id: &str) -> u64 {
-        let updated_ms = self.plan(plan_id).map_or(0, |plan| plan.updated_ms);
-        let touched = self.touched.get(plan_id);
-        let touched = touched.filter(|touched| touched.updated_ms == updated_ms);
-        touched.map_or(updated_ms, |touched| touched.at_ms)
+        let updated_ms = || self.plan(plan_id).map_or(0, |plan| plan.updated_ms);
+        let open = self.open.get(plan_id);
+        open.map_or_else(updated_ms, |open| open.touched_ms)
     }
 
-    /// Has the active plan last touched at `at_ms`, until its next edit.
-    fn touch_active(&mut self, at_ms: u64) {
-        let Plan { id, updated_ms, .. } = self.active();
-        let (id, updated_ms) = (id.clone(), *updated_ms);
-        self.touched.insert(id, Touched { updated_ms, at_ms });
+    /// What's known of the active plan, whose tab may still be to come.
+    fn open_active(&mut self) -> &mut Open {
+        let Plan { id, updated_ms, .. } = &self.plans[self.active];
+        self.open.entry(id.clone()).or_insert(Open {
+            undo: VecDeque::new(),
+            touched_ms: *updated_ms,
+        })
+    }
+
+    /// The player changed the plan at `i`.
+    fn touch(&mut self, i: usize, now_ms: u64) {
+        let plan = &mut self.plans[i];
+        plan.updated_ms = now_ms;
+        if let Some(open) = self.open.get_mut(&plan.id) {
+            open.touched_ms = now_ms;
+        }
     }
 
     /// Closes the active board when it was never used and another is open, whose board takes over: a
@@ -342,7 +350,7 @@ impl PlanStore {
             // It may have been a comp's.
             plan.name = NEW_PLAN.to_owned();
         }
-        self.touch_active(touched_ms);
+        self.open_active().touched_ms = touched_ms;
         self.changed();
         Ok(copied)
     }
@@ -382,18 +390,18 @@ impl PlanStore {
                 Ok(())
             })?,
             PlanEdit::Undo => {
-                let plan = &mut self.plans[self.active];
-                let Some(step) = self.undo.get_mut(&plan.id).and_then(VecDeque::pop_back) else {
+                let Some(step) = self.open_active().undo.pop_back() else {
                     return Err(EditError::new(
                         EditErrorCode::NothingToUndo,
                         "Nothing to undo",
                     ));
                 };
+                let plan = &mut self.plans[self.active];
                 step.board.put(plan);
                 if !plan.saved {
                     plan.name = step.name;
                 }
-                plan.updated_ms = now_ms;
+                self.touch(self.active, now_ms);
             }
             PlanEdit::New { name } => {
                 let saved = name.is_some();
@@ -420,7 +428,7 @@ impl PlanStore {
                     let plan = &mut self.plans[self.active];
                     plan.name = name;
                     plan.saved = true;
-                    plan.updated_ms = now_ms;
+                    self.touch(self.active, now_ms);
                 }
             }
             PlanEdit::Load { plan_id, picked } => {
@@ -431,7 +439,7 @@ impl PlanStore {
                 }
                 self.active = i;
                 if opens || picked {
-                    self.touch_active(now_ms);
+                    self.open_active().touched_ms = now_ms;
                 }
             }
             PlanEdit::Rename { plan_id, name } => {
@@ -441,7 +449,7 @@ impl PlanStore {
                 plan.saved = true;
                 if plan.name != name {
                     plan.name = name;
-                    plan.updated_ms = now_ms;
+                    self.touch(i, now_ms);
                 }
             }
             PlanEdit::Delete { plan_id } => {
@@ -512,16 +520,15 @@ impl PlanStore {
         after.settle(&self.catalog);
         if after != before {
             after.put(plan);
-            plan.updated_ms = now_ms;
-            let undo = self.undo.entry(plan.id.clone()).or_default();
+            let name = plan.name.clone();
+            self.touch(self.active, now_ms);
+            let undo = &mut self.open_active().undo;
             if undo.len() == UNDO_DEPTH {
                 undo.pop_front();
             }
-            undo.push_back(Step {
-                board: before,
-                name: plan.name.clone(),
-            });
-            self.tabs.set_browsed(&plan.id, false);
+            let board = before;
+            undo.push_back(Step { board, name });
+            self.tabs.set_browsed(&self.plans[self.active].id, false);
         }
         Ok(())
     }
@@ -561,8 +568,8 @@ impl PlanStore {
 
     /// The active plan has something to undo.
     fn can_undo(&self) -> bool {
-        let undo = self.undo.get(&self.active().id);
-        undo.is_some_and(|steps| !steps.is_empty())
+        let open = self.open.get(&self.active().id);
+        open.is_some_and(|open| !open.undo.is_empty())
     }
 
     /// Refuses another tab once [`MAX_TABS`] are open. An empty board that's up gives its own up,
@@ -643,8 +650,7 @@ impl PlanStore {
     /// Brings the tabs, and what's known of each, in step with the plans.
     fn settle_tabs(&mut self) {
         self.tabs.settle(&self.plans, &self.plans[self.active].id);
-        self.undo.retain(|id, _| self.tabs.has(id));
-        self.touched.retain(|id, _| self.tabs.has(id));
+        self.open.retain(|id, _| self.tabs.has(id));
     }
 
     /// Drops every plan `f` is false for but the active one.

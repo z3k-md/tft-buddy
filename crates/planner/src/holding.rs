@@ -16,6 +16,8 @@ use buddy_set::Catalog;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::last_board::IN_SIGHT_MS;
+
 /// How long boards with every unit named must lack a champion: a drag takes its unit off the board.
 const GONE_MS: u64 = 3_000;
 /// The same for boards with a unit that has no name. Long, but no unit that never gets a name may
@@ -25,8 +27,6 @@ const UNSURE_MS: u64 = 30_000;
 const SOLD_MS: u64 = 1_000;
 /// The most one gap between boards counts for: a longer one had the board out of sight.
 const MAX_GAP_MS: u64 = 1_000;
-/// A board seen less recently than this says nothing of what the player has now.
-const IN_SIGHT_MS: u64 = 1_000;
 
 /// The champions the player has, followed from board to board.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

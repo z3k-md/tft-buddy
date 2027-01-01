@@ -39,7 +39,7 @@ const SETTLED_MS: u64 = 1_000;
 /// The same with a unit on it that couldn't be told yet: a new one takes a few looks.
 const NAMED_MS: u64 = 2_000;
 /// A board seen less than this ago is in sight.
-const IN_SIGHT_MS: u64 = 1_000;
+pub(crate) const IN_SIGHT_MS: u64 = 1_000;
 
 /// The player's board as it was last seen this match.
 #[derive(Debug, Clone, Default)]
