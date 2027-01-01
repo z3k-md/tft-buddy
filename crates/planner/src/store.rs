@@ -15,7 +15,7 @@ use crate::plan::{
 };
 use crate::repair::{Dropped, repair, sentences};
 use crate::snapshot::Copied;
-use crate::tabs::{FlagColor, MAX_TABS, Tabs};
+use crate::tabs::{Lit, MAX_TABS, Tabs};
 use crate::team_code;
 use buddy_set::Catalog;
 
@@ -104,11 +104,17 @@ impl PlanStore {
         &self.plans[self.active]
     }
 
-    /// The plans the shop marks, in tab order, each with its flag's colour: none to two.
-    pub fn lit(&self) -> Vec<(&Plan, FlagColor)> {
-        let lit = self.tabs.lit();
-        lit.filter_map(|t| Some((self.plan(&t.plan_id)?, t.color)))
-            .collect()
+    /// The plans the shop marks, in tab order: none to two.
+    pub fn lit(&self) -> Vec<Lit> {
+        let flagged = self.tabs.lit().count() > 1;
+        let lit = self.tabs.lit().filter_map(|tab| {
+            let units = &self.plan(&tab.plan_id)?.units;
+            Some(Lit {
+                unit_ids: units.iter().map(|u| u.unit_id.clone()).collect(),
+                flag: flagged.then_some(tab.color),
+            })
+        });
+        lit.collect()
     }
 
     /// Every plan, in list order.

@@ -7,9 +7,8 @@ use buddy_match::SHOP_SLOTS;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::plan::Plan;
 use crate::shop::{NormRect, ShopFrame, ShopSlot, SlotKind};
-use crate::tabs::FlagColor;
+use crate::tabs::{FlagColor, Lit};
 
 /// How old a frame may be, from capture to marking, and still mark cards.
 pub const FRESH_MS: u64 = 250;
@@ -71,14 +70,15 @@ pub struct Wanted {
 
 impl Wanted {
     /// Every champion in the lit plans ([`crate::PlanStore::lit`]).
-    pub fn lit(plans: &[(&Plan, FlagColor)], plan_revision: u64) -> Wanted {
-        let flagged = plans.len() > 1;
+    pub fn lit(plans: Vec<Lit>, plan_revision: u64) -> Wanted {
         let mut ids: BTreeMap<String, Vec<FlagColor>> = BTreeMap::new();
-        for (plan, color) in plans {
-            for unit in &plan.units {
-                let flags = ids.entry(unit.unit_id.clone()).or_default();
-                if flagged && !flags.contains(color) {
-                    flags.push(*color);
+        for plan in plans {
+            for unit_id in plan.unit_ids {
+                let flags = ids.entry(unit_id).or_default();
+                if let Some(flag) = plan.flag
+                    && !flags.contains(&flag)
+                {
+                    flags.push(flag);
                 }
             }
         }

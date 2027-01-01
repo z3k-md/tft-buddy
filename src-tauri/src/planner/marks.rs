@@ -178,7 +178,7 @@ impl Planner {
 
 #[cfg(test)]
 mod tests {
-    use buddy_planner::{NormRect, ShopSlot, SlotKind};
+    use buddy_planner::{Lit, NormRect, ShopSlot, SlotKind};
 
     use super::*;
 
@@ -206,18 +206,11 @@ mod tests {
     }
 
     fn wants_jinx() -> Wanted {
-        let plan = buddy_planner::Plan {
-            id: "p1".into(),
-            name: "P".into(),
-            source: buddy_planner::PlanSource::Mine,
-            saved: true,
-            units: vec![buddy_planner::PlanUnit::new("DA_Jinx19", None)],
-            summons: vec![],
-            bonus_traits: vec![],
-            updated_ms: 0,
-            schema: buddy_planner::PLAN_SCHEMA,
+        let plan = Lit {
+            unit_ids: vec!["DA_Jinx19".into()],
+            flag: None,
         };
-        Wanted::lit(&[(&plan, buddy_planner::FlagColor::Green)], 1)
+        Wanted::lit(vec![plan], 1)
     }
 
     /// The newer frame waiting verifies the names first.

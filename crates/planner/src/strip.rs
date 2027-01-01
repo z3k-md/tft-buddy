@@ -8,8 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::holding::Holding;
-use crate::plan::Plan;
-use crate::tabs::FlagColor;
+use crate::tabs::{FlagColor, Lit};
 
 /// A champion on the strip.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -43,15 +42,14 @@ impl PlanStrip {
     /// The strip for the lit plans ([`crate::PlanStore::lit`]), with the champions `done` ticked off
     /// ([`crate::Match::done`]).
     pub fn of(
-        lit: &[(Plan, FlagColor)],
+        lit: &[Lit],
         catalog: &Catalog,
         holding: &Holding,
         done: &BTreeSet<String>,
     ) -> PlanStrip {
-        let flagged = lit.len() > 1;
-        let rows = lit.iter().map(|(plan, color)| StripRow {
-            flag: flagged.then_some(*color),
-            units: StripUnit::all(plan, catalog, holding),
+        let rows = lit.iter().map(|plan| StripRow {
+            flag: plan.flag,
+            units: StripUnit::all(&plan.unit_ids, catalog, holding),
         });
         let strip = PlanStrip {
             rows: rows.filter(|row| !row.units.is_empty()).collect(),
@@ -70,10 +68,9 @@ impl PlanStrip {
 
 impl StripUnit {
     /// The plan's champions, as its row shows them.
-    fn all(plan: &Plan, catalog: &Catalog, holding: &Holding) -> Vec<StripUnit> {
+    fn all(unit_ids: &[String], catalog: &Catalog, holding: &Holding) -> Vec<StripUnit> {
         let mut units: Vec<StripUnit> = Vec::new();
-        for planned in &plan.units {
-            let id = &planned.unit_id;
+        for id in unit_ids {
             if units.iter().any(|u| u.unit_id == *id) {
                 continue;
             }
@@ -98,7 +95,6 @@ mod tests {
     use buddy_match::{Spot, Unit};
 
     use super::*;
-    use crate::plan::{PLAN_SCHEMA, PlanSource, PlanUnit};
 
     const JINX: &str = "DA_Jinx19";
     const LUX: &str = "DA_Lux19";
@@ -115,17 +111,10 @@ mod tests {
         holding
     }
 
-    fn plan(ids: &[&str]) -> Plan {
-        Plan {
-            id: "p1".into(),
-            name: "P".into(),
-            source: PlanSource::Mine,
-            saved: true,
-            units: ids.iter().map(|id| PlanUnit::new(*id, None)).collect(),
-            summons: vec![],
-            bonus_traits: vec![],
-            updated_ms: 0,
-            schema: PLAN_SCHEMA,
+    fn lit(ids: &[&str], flag: Option<FlagColor>) -> Lit {
+        Lit {
+            unit_ids: ids.iter().map(|id| id.to_string()).collect(),
+            flag,
         }
     }
 
@@ -137,14 +126,8 @@ mod tests {
             units.nth(n).unwrap().id.clone()
         };
         let (four, one_b, one_a) = (of_cost(4, 0), of_cost(1, 1), of_cost(1, 0));
-        let plan = plan(&[&four, &one_b, &one_a, &one_b]);
-        let holding = holding(&one_a);
-        let strip = PlanStrip::of(
-            &[(plan, FlagColor::Green)],
-            &catalog,
-            &holding,
-            &BTreeSet::new(),
-        );
+        let plan = lit(&[&four, &one_b, &one_a, &one_b], None);
+        let strip = PlanStrip::of(&[plan], &catalog, &holding(&one_a), &BTreeSet::new());
         assert_eq!(strip.rows.len(), 1);
         let units = &strip.rows[0].units;
         let shown: Vec<_> = units.iter().map(|u| (&u.unit_id, u.star)).collect();
@@ -152,32 +135,18 @@ mod tests {
     }
 
     #[test]
-    fn two_lit_plans_have_a_row_each_under_their_flags() {
+    fn each_lit_plan_with_a_champion_has_a_row() {
         let catalog = Catalog::bundled();
-        let holding = holding(JINX);
-        let rows = |lit: &[(Plan, FlagColor)]| -> Vec<_> {
-            let rows = PlanStrip::of(lit, &catalog, &holding, &BTreeSet::new())
-                .rows
-                .into_iter();
-            rows.map(|r| {
-                let held = r.units.iter().filter(|u| u.star.is_some()).count();
-                (r.flag, held, r.units.len())
-            })
-            .collect()
-        };
-        let (green, blue) = (FlagColor::Green, FlagColor::Blue);
-        let (both, lux) = (plan(&[JINX, LUX]), plan(&[LUX]));
-        assert_eq!(rows(&[(both.clone(), green)]), [(None, 1, 2)]);
-        assert_eq!(
-            rows(&[(both, green), (lux.clone(), blue)]),
-            [(Some(green), 1, 2), (Some(blue), 0, 1)]
-        );
-        // One with no champions has no row, and the other keeps its flag, as in the shop.
-        assert_eq!(
-            rows(&[(plan(&[]), green), (lux, blue)]),
-            [(Some(blue), 0, 1)]
-        );
-        assert_eq!(rows(&[(plan(&[]), green)]), []);
+        let (green, blue) = (Some(FlagColor::Green), Some(FlagColor::Blue));
+        let plans = [lit(&[JINX, LUX], green), lit(&[LUX], blue), lit(&[], green)];
+        let strip = PlanStrip::of(&plans, &catalog, &holding(JINX), &BTreeSet::new());
+        let held = |row: &StripRow| row.units.iter().filter(|u| u.star.is_some()).count();
+        let rows: Vec<_> = strip
+            .rows
+            .iter()
+            .map(|r| (r.flag, held(r), r.units.len()))
+            .collect();
+        assert_eq!(rows, [(green, 1, 2), (blue, 0, 1)]);
     }
 
     #[test]
@@ -187,10 +156,7 @@ mod tests {
             let units = strip.rows.iter().flat_map(|r| &r.units);
             units.map(|u| (u.unit_id.clone(), u.done)).collect()
         };
-        let lit = [
-            (plan(&[JINX, LUX]), FlagColor::Green),
-            (plan(&[JINX]), FlagColor::Blue),
-        ];
+        let lit = [lit(&[JINX, LUX], None), lit(&[JINX], None)];
         // Held or not makes no difference.
         let jinx = BTreeSet::from([JINX.to_owned()]);
         let strip = PlanStrip::of(&lit, &catalog, &Holding::default(), &jinx);

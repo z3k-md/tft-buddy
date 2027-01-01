@@ -432,7 +432,7 @@ fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
             visible: true,
             slots: std::array::from_fn(|_| card.clone()),
         };
-        let wanted = Wanted::lit(&s.lit(), s.revision());
+        let wanted = Wanted::lit(s.lit(), s.revision());
         let marks = ShopMarker::default().read(&wanted, &frame, T0)?.marks;
         marks.into_iter().next().map(|m| m.flags)
     };
@@ -449,4 +449,9 @@ fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
     assert_eq!(shop(&s, &["DA_Olaf19"]), None);
     let akalis = ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"];
     assert_eq!(shop(&s, &akalis), Some(both));
+
+    // One lit with no champions left still takes two to tell apart.
+    ok(&mut s, load(&a));
+    ok(&mut s, PlanEdit::Clear);
+    assert_eq!(shop(&s, &["DA_Lux19"]), Some(vec![FlagColor::Blue]));
 }

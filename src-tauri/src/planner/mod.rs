@@ -118,7 +118,7 @@ impl Planner {
     fn wanted(&self) -> Wanted {
         let lit = {
             let store = lock(&self.store);
-            Wanted::lit(&store.lit(), store.revision())
+            Wanted::lit(store.lit(), store.revision())
         };
         lit.without(lock(&self.this_match).known.done())
     }

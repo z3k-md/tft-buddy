@@ -31,22 +31,12 @@ impl Shop {
     }
 }
 
-fn plan_of(units: &[&str]) -> Plan {
-    Plan {
-        id: "p1".into(),
-        name: "P".into(),
-        source: PlanSource::Mine,
-        saved: true,
-        units: units.iter().map(|u| PlanUnit::new(*u, None)).collect(),
-        summons: vec![],
-        bonus_traits: vec![],
-        updated_ms: 0,
-        schema: PLAN_SCHEMA,
-    }
-}
-
 fn wanted(units: &[&str], revision: u64) -> Wanted {
-    Wanted::lit(&[(&plan_of(units), FlagColor::Green)], revision)
+    let plan = Lit {
+        unit_ids: units.iter().map(|id| id.to_string()).collect(),
+        flag: None,
+    };
+    Wanted::lit(vec![plan], revision)
 }
 
 fn slot(ids: &[&str], x: f32) -> ShopSlot {
@@ -127,8 +117,9 @@ fn shop_scenarios_give_the_expected_marks() {
         .map(|c| (c.name, c.value))
         .collect();
     for Case { name, value, .. } in fixture::<Vec<Case<ShopScenario>>>("shop_scenarios.json") {
-        let plan = &plans[&value.plan];
-        let wanted = Wanted::lit(&[(plan, FlagColor::Green)], value.plan_revision);
+        let units = plans[&value.plan].units.iter();
+        let ids: Vec<&str> = units.map(|u| u.unit_id.as_str()).collect();
+        let wanted = wanted(&ids, value.plan_revision);
         let mut marker = ShopMarker::default();
         for (n, step) in value.steps.iter().enumerate() {
             let got = marker.read(&wanted, &step.frame, step.now_ms);

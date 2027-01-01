@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use buddy_link::now_ms;
 use buddy_match::MatchState;
-use buddy_planner::{FlagColor, Holding, Plan, PlanStrip};
+use buddy_planner::{Holding, PlanStrip};
 
 use super::Planner;
 use super::news::News;
@@ -35,10 +35,8 @@ impl Planner {
     pub(super) fn sync_strip(&self, state: &MatchState, show: bool) {
         let _span = buddy_perf::span("strip.sync");
         let now = now_ms();
-        let lit: Vec<(Plan, FlagColor)> = if show {
-            let store = lock(&self.store);
-            let lit = store.lit().into_iter();
-            lit.map(|(plan, color)| (plan.clone(), color)).collect()
+        let lit = if show {
+            lock(&self.store).lit()
         } else {
             Vec::new()
         };

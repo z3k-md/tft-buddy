@@ -56,6 +56,15 @@ pub struct Tab {
     pub browsed: bool,
 }
 
+/// A plan the shop marks, as its cards and the plan strip show it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lit {
+    /// Its champions, copies included, in plan order.
+    pub unit_ids: Vec<String>,
+    /// Its flag while another is lit too: with one there's nothing to tell apart.
+    pub flag: Option<FlagColor>,
+}
+
 /// The open boards, in the order they were opened. The store calls [`Tabs::settle`] after every
 /// change to the plans, which keeps the rules above.
 #[derive(Debug, Clone, Default)]

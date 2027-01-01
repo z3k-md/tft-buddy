@@ -62,6 +62,6 @@ pub use shop::{NormRect, ShopFrame, ShopSlot, SlotKind};
 pub use snapshot::{BoardSeen, Copied, SnapshotOutcome};
 pub use store::{PlanStore, UNDO_DEPTH};
 pub use strip::{PlanStrip, StripRow, StripUnit};
-pub use tabs::{FlagColor, MAX_LIT, MAX_TABS, Tab};
+pub use tabs::{FlagColor, Lit, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};
 pub use this_match::{DoneArgs, LastGame, Match, Said};
