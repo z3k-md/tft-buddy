@@ -140,7 +140,7 @@ struct Outcome {
 
 /// Reads cases with a text reader of their own.
 #[cfg(any(windows, target_os = "macos"))]
-fn read_cases<'a>(pngs: impl Iterator<Item = (usize, &'a PathBuf)>) -> Vec<(usize, Outcome)> {
+fn read_cases<'a>(pngs: impl Iterator<Item = &'a PathBuf>) -> Vec<Outcome> {
     use std::sync::Arc;
 
     use buddy_gamestate::{Cut, bench};
@@ -148,17 +148,16 @@ fn read_cases<'a>(pngs: impl Iterator<Item = (usize, &'a PathBuf)>) -> Vec<(usiz
     let ocr = Arc::new(buddy_vision::ocr::OsOcr::new().expect("ocr"));
     // The cases are of many matches, so one's stage cuts say nothing of another's round.
     let reader = bench::CutReader::new(ocr, &[]);
-    let read = |(i, png): (usize, &PathBuf)| {
+    let read = |png: &PathBuf| {
         let (cut, notes) = Cut::load(png).expect("load a case");
         let got = reader.read(png, &cut, &notes).reading.values();
         let expect = notes.expect.expect("what it must read as");
-        let outcome = Outcome {
+        Outcome {
             region: cut.region().name(),
             right: bench::compare(cut.region(), &expect, &got).exact,
             locked: notes.locked,
             misread: format!("{}: expected {expect}, read {got}", png.display()),
-        };
-        (i, outcome)
+        }
     };
     pngs.map(read).collect()
 }
@@ -181,14 +180,13 @@ fn locked_cases_read_right() {
         })
         .collect();
     // Every eighth case to a thread, as a region's take about as long each.
-    let mut outcomes: Vec<(usize, Outcome)> = std::thread::scope(|scope| {
+    let outcomes: Vec<Outcome> = std::thread::scope(|scope| {
         let pngs = &pngs;
-        let part = |n| move || read_cases(pngs.iter().enumerate().skip(n).step_by(THREADS));
+        let part = |n| move || read_cases(pngs.iter().skip(n).step_by(THREADS));
         let threads: Vec<_> = (0..THREADS).map(|n| scope.spawn(part(n))).collect();
         let read = threads.into_iter().map(|t| t.join().expect("a reader"));
         read.flatten().collect()
     });
-    outcomes.sort_by_key(|(i, _)| *i);
     assert_eq!(outcomes.len(), pngs.len());
 
     #[derive(Default)]
@@ -199,7 +197,7 @@ fn locked_cases_read_right() {
     }
     let mut by_region: BTreeMap<&str, Tally> = BTreeMap::new();
     let mut failures = Vec::new();
-    for (_, case) in outcomes {
+    for case in outcomes {
         let tally = by_region.entry(case.region).or_default();
         tally.cases += 1;
         tally.right += usize::from(case.right);
@@ -214,6 +212,7 @@ fn locked_cases_read_right() {
             t.right, t.cases, t.locked
         );
     }
+    failures.sort();
     assert!(
         failures.is_empty(),
         "locked cases misread:\n{}",
