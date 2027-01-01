@@ -18,38 +18,6 @@ function tierCounts(t: TraitText): number[] {
 /** Riot's effect styles as the planner's: 1 bronze, 2 silver, 3 unique, 4 gold, 5 prismatic. */
 const STYLE_OF_RIOT: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 4, 5: 5, 6: 3 };
 
-/** A trait's tooltip, values filled in. */
-export interface TraitTip {
-  desc: Span[];
-  effects: TierTip[];
-  /** Text under the tiers. */
-  post: Span[];
-}
-
-export interface TierTip {
-  min: number;
-  style: number;
-  text: Span[];
-  /**
-   * One of several effects at the same count whose higher style needs more than the count
-   * (a prismatic version, or the record side not picked): never lit from the count alone.
-   */
-  conditional: boolean;
-}
-
-/** A champion's tooltip: the role's name and the unlock, when it has one. */
-export interface UnitTip {
-  role: string | null;
-  unlock: { level: number | null; text: string } | null;
-}
-
-/** An item's tooltip, values filled in. */
-export interface ItemTip {
-  stats: { value: string; stat: string }[];
-  /** What it does, a paragraph each. */
-  desc: Span[][];
-}
-
 /** The spans between line breaks. */
 function paragraphs(spans: readonly Span[]): Span[][] {
   const all: Span[][] = [[]];
@@ -74,7 +42,8 @@ export class GameText {
     this.unlockable = new Set(data.units.filter((u) => u.unlock).map((u) => u.id));
   }
 
-  trait(id: string): TraitTip | null {
+  /** What a trait's tooltip says: its text, its tiers and what goes under them. */
+  trait(id: string) {
     const t = this.traits.get(id);
     if (!t) return null;
     const ctx = { curves: t.curves, attributes: t.attributes };
@@ -84,13 +53,14 @@ export class GameText {
       desc: render(t.desc, ctx),
       effects: tiers.map((e) => ({
         min: e.min_units,
-        style: e.style,
         // A tier's values sit in its column, the tier's rank, unless the template names one.
         text: render(e.desc, {
           ...ctx,
           variables: e.variables,
           column: mins.indexOf(e.min_units) + 1,
         }),
+        // One of several at the same count whose higher style needs more than the count (a prismatic
+        // version, or the record side not picked): never lit from the count alone.
         conditional: tiers.some((o) => o.min_units === e.min_units && o.style < e.style),
       })),
       post: render(t.post_desc ?? '', ctx),
@@ -118,22 +88,24 @@ export class GameText {
     return mins.length ? mins : null;
   }
 
-  item(id: string): ItemTip | null {
+  /** What an item gives, and what it does, a paragraph each. */
+  item(id: string) {
     const i = this.items.get(id);
     if (!i) return null;
     const fill = (template = '') =>
       render(withItemValues(template, i.attributes), { curves: i.curves, style: 'bright' });
-    const tip: ItemTip = { stats: [], desc: paragraphs(fill(i.desc)) };
     // Each stat is its value, then its icon.
+    const stats: { value: string; stat: string }[] = [];
     let value = '';
     for (const s of fill(i.stats)) {
       if (s.kind === 'text') value = s.text.trim() || value;
-      else if (s.kind === 'stat') tip.stats.push({ value, stat: s.stat });
+      else if (s.kind === 'stat') stats.push({ value, stat: s.stat });
     }
-    return tip;
+    return { stats, desc: paragraphs(fill(i.desc)) };
   }
 
-  unit(id: string): UnitTip | null {
+  /** A champion's role by name, and its unlock when it has one. */
+  unit(id: string) {
     const u = this.units.get(id);
     if (!u) return null;
     return { role: u.role ? (this.data.roles[u.role] ?? null) : null, unlock: u.unlock };
