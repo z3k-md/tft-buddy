@@ -15,6 +15,11 @@ use crate::playing::Playing;
 use crate::settings::SettingsStore;
 use crate::windows::hotkey::Opens;
 
+/// How far back the achieved rate looks.
+const RATE_WINDOW: Duration = Duration::from_secs(5);
+/// With no frame for this long, the reads have stopped.
+const STALE_AFTER: Duration = Duration::from_secs(2);
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Status {
     /// The game window, when it's open.
@@ -28,18 +33,14 @@ pub struct Status {
     /// unsupported resolution), shown in the panel header and in Settings.
     pub notice: Option<String>,
     pub last_error: Option<StatusError>,
-    /// The planner chord as set ("Ctrl+H"); empty when it’s off.
-    pub hotkey: String,
-    /// The chord for the player's own board, likewise ("Ctrl+S").
-    pub board_hotkey: String,
+    /// The planner's chord.
+    pub hotkey: ChordStatus,
+    /// The chord for the player's own board.
+    pub board_hotkey: ChordStatus,
     /// The shop marks are on (`Settings::shop_marks`).
     pub shop_marks: bool,
     /// This build has the game-state reader's stats window.
     pub stats_window_available: bool,
-    /// Why the planner chord doesn’t work (another app holds it), while that lasts.
-    pub hotkey_problem: Option<String>,
-    /// The same of the board's.
-    pub board_hotkey_problem: Option<String>,
     /// The version running.
     pub version: &'static str,
     /// The newer version that installs once the player isn't in a game.
@@ -52,6 +53,14 @@ pub struct GameStatus {
     pub client: ClientRect,
     pub foreground: bool,
     pub minimized: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ChordStatus {
+    /// As set ("Ctrl+H"); empty when it’s off.
+    pub keys: String,
+    /// Why it doesn’t work (another app holds it), while that lasts.
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -132,16 +141,14 @@ impl Shared {
     }
 
     pub fn frame_read(&self, read_ms: f32) {
-        let target = self.settings.get().shop_fps;
         let mut live = self.live();
         live.read_ms = Some(read_ms);
         let now = Instant::now();
         live.recent.push_back(now);
-        let window = rate_window(target);
         while live
             .recent
             .front()
-            .is_some_and(|t| now.duration_since(*t) > window)
+            .is_some_and(|t| now.duration_since(*t) > RATE_WINDOW)
         {
             live.recent.pop_front();
         }
@@ -206,34 +213,32 @@ impl Shared {
         Status {
             game: live.window.as_ref().map(GameStatus::from),
             capturing: live.capturing,
-            read_fps: achieved_fps(&live.recent, Instant::now(), settings.shop_fps),
+            read_fps: achieved_fps(&live.recent, Instant::now()),
             read_ms: live.read_ms,
             notice: live.notice.clone(),
             last_error: live.last_error.clone(),
             shop_marks: settings.shop_marks,
             stats_window_available: crate::DEV,
-            hotkey: settings.hotkey,
-            board_hotkey: settings.board_hotkey,
-            hotkey_problem: live.hotkey_problem.clone(),
-            board_hotkey_problem: live.board_hotkey_problem.clone(),
+            hotkey: ChordStatus {
+                keys: settings.hotkey,
+                problem: live.hotkey_problem.clone(),
+            },
+            board_hotkey: ChordStatus {
+                keys: settings.board_hotkey,
+                problem: live.board_hotkey_problem.clone(),
+            },
             version: env!("CARGO_PKG_VERSION"),
             update: live.update.clone(),
         }
     }
 }
 
-/// How far back the achieved rate looks.
-fn rate_window(target_fps: f64) -> Duration {
-    Duration::from_secs_f64((4.0 / target_fps.max(0.01)).max(5.0))
-}
-
 /// Frames per second over `times`; 0 when the last frame is stale or there are too few.
-fn achieved_fps(times: &VecDeque<Instant>, now: Instant, target_fps: f64) -> f64 {
+fn achieved_fps(times: &VecDeque<Instant>, now: Instant) -> f64 {
     let (Some(first), Some(last)) = (times.front(), times.back()) else {
         return 0.0;
     };
-    let stale_after = Duration::from_secs_f64((2.5 / target_fps.max(0.01)).max(2.0));
-    if times.len() < 2 || now.duration_since(*last) > stale_after {
+    if times.len() < 2 || now.duration_since(*last) > STALE_AFTER {
         return 0.0;
     }
     let span = last.duration_since(*first).as_secs_f64();
@@ -255,21 +260,18 @@ mod tests {
             .map(|i| start + Duration::from_millis(i * 500))
             .collect();
         let now = start + Duration::from_millis(2_100);
-        let fps = achieved_fps(&times, now, 2.0);
+        let fps = achieved_fps(&times, now);
         assert!((fps - 2.0).abs() < 1e-9, "{fps}");
     }
 
     #[test]
     fn achieved_rate_is_zero_without_enough_fresh_frames() {
         let start = Instant::now();
-        assert_eq!(achieved_fps(&VecDeque::new(), start, 2.0), 0.0);
+        assert_eq!(achieved_fps(&VecDeque::new(), start), 0.0);
         let one: VecDeque<Instant> = [start].into();
-        assert_eq!(achieved_fps(&one, start, 2.0), 0.0);
+        assert_eq!(achieved_fps(&one, start), 0.0);
         let two: VecDeque<Instant> = [start, start + Duration::from_millis(500)].into();
-        assert_eq!(
-            achieved_fps(&two, start + Duration::from_secs(10), 2.0),
-            0.0
-        );
+        assert_eq!(achieved_fps(&two, start + Duration::from_secs(10)), 0.0);
     }
 
     #[test]
@@ -284,7 +286,7 @@ mod tests {
         assert_eq!(status.read_ms, Some(11.0));
         assert_eq!(status.notice.as_deref(), Some("no English OCR"));
         assert_eq!(status.last_error.unwrap().message, "boom");
-        assert_eq!(status.hotkey_problem, None);
-        assert_eq!(status.board_hotkey_problem.as_deref(), Some("taken"));
+        assert_eq!(status.hotkey.problem, None);
+        assert_eq!(status.board_hotkey.problem.as_deref(), Some("taken"));
     }
 }

@@ -1,7 +1,7 @@
 //! The planner's chords, one to open it and one to open it with a snapshot: registered only while
 //! TFT or the panel is in front (a registered chord takes its keys from every app), released while
 //! Settings records a new one, and retried when another app held it. A failure that persists shows
-//! in Settings (`Status::hotkey_problem` and `Status::board_hotkey_problem`).
+//! in Settings (`ChordStatus::problem`).
 
 use std::str::FromStr;
 use std::sync::Arc;

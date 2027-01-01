@@ -61,13 +61,13 @@
           <SettingChord
             label="Planner shortcut"
             :chord="settings.hotkey"
-            :problem="status?.hotkey_problem ?? null"
+            :problem="status?.hotkey.problem ?? null"
             :save="(chord) => change({ hotkey: chord })"
           />
           <SettingChord
             label="Snapshot shortcut"
             :chord="settings.board_hotkey"
-            :problem="status?.board_hotkey_problem ?? null"
+            :problem="status?.board_hotkey.problem ?? null"
             :save="(chord) => change({ board_hotkey: chord })"
           />
           <SettingSwitch

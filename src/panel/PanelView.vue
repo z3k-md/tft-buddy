@@ -121,7 +121,7 @@
         </div>
       </div>
     </Transition>
-    <WelcomeCard v-if="welcome" :hotkey="status?.hotkey ?? ''" @done="endWelcome" />
+    <WelcomeCard v-if="welcome" :hotkey="status?.hotkey.keys ?? ''" @done="endWelcome" />
   </div>
 </template>
 

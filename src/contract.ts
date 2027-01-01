@@ -468,6 +468,13 @@ export type Change = {
 /** Boards that all of these are true of: a champion, say, and what they hold or don't. */
 export type Choice = { all: Array<Part> };
 
+export type ChordStatus = {
+  /** As set ("Ctrl+H"); empty when it’s off. */
+  keys: string;
+  /** Why it doesn’t work (another app holds it), while that lasts. */
+  problem: string | null;
+};
+
 /** The game's client area in physical screen pixels. */
 export type ClientRect = { x: number; y: number; width: number; height: number };
 
@@ -1517,18 +1524,14 @@ export type Status = {
    */
   notice: string | null;
   last_error: StatusError | null;
-  /** The planner chord as set ("Ctrl+H"); empty when it’s off. */
-  hotkey: string;
-  /** The chord for the player's own board, likewise ("Ctrl+S"). */
-  board_hotkey: string;
+  /** The planner's chord. */
+  hotkey: ChordStatus;
+  /** The chord for the player's own board. */
+  board_hotkey: ChordStatus;
   /** The shop marks are on (`Settings::shop_marks`). */
   shop_marks: boolean;
   /** This build has the game-state reader's stats window. */
   stats_window_available: boolean;
-  /** Why the planner chord doesn’t work (another app holds it), while that lasts. */
-  hotkey_problem: string | null;
-  /** The same of the board's. */
-  board_hotkey_problem: string | null;
   /** The version running. */
   version: string;
   /** The newer version that installs once the player isn't in a game. */

@@ -30,7 +30,7 @@
 
   const keep = useSubscriptions();
   onMounted(() => {
-    void keep(watchStatus((s) => (hotkey.value = s.hotkey)));
+    void keep(watchStatus((s) => (hotkey.value = s.hotkey.keys)));
   });
 
   function down(e: PointerEvent) {

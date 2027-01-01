@@ -60,12 +60,14 @@ pub fn update(app: &AppHandle, status: &Status) {
     let Some(tray) = app.try_state::<Tray>() else {
         return;
     };
+    let keys = &status.hotkey.keys;
     let mut shown = lock(&tray.shown);
-    if shown.as_ref() == Some(&status.hotkey) {
+    if shown.as_ref() == Some(keys) {
         return;
     }
     // The chord shows as the item's accelerator text; the tray menu never claims its keys.
-    let keys = (!status.hotkey.is_empty()).then_some(status.hotkey.as_str());
-    let _ = tray.open.set_accelerator(keys);
-    *shown = Some(status.hotkey.clone());
+    let _ = tray
+        .open
+        .set_accelerator((!keys.is_empty()).then_some(keys));
+    *shown = Some(keys.clone());
 }
