@@ -125,7 +125,7 @@ impl Shared {
         let known = self.live().window.clone()?;
         let fresh = refresh(&known);
         let mut live = self.live();
-        if live.window.as_ref().map(|w| w.hwnd) == Some(known.hwnd) {
+        if live.window.as_ref().map(|w| w.id) == Some(known.id) {
             live.window = fresh.clone();
         }
         fresh

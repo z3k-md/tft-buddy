@@ -105,7 +105,7 @@ fn exe_name(pid: u32) -> Option<String> {
 /// or is minimized, and where its client area is. Cheap enough to call many times a second;
 /// it checks one window handle instead of enumerating every window.
 pub fn refresh_game_window(window: &GameWindow) -> Option<GameWindow> {
-    let hwnd = handle(window.hwnd);
+    let hwnd = handle(window.id);
     // A recycled handle could belong to another process by now.
     let pid = owner(hwnd).filter(|&pid| pid == window.pid)?;
     describe(hwnd, pid)
@@ -115,7 +115,7 @@ pub fn refresh_game_window(window: &GameWindow) -> Option<GameWindow> {
 /// no going through every window and process for it.
 pub fn find_game_window_again(last: &GameWindow) -> Option<GameWindow> {
     refresh_game_window(last)
-        .filter(|w| looks_like_the_game(handle(w.hwnd)))
+        .filter(|w| looks_like_the_game(handle(w.id)))
         .or_else(find_game_window)
 }
 
@@ -124,7 +124,7 @@ fn describe(hwnd: HWND, pid: u32) -> Option<GameWindow> {
     // SAFETY: no pointers.
     let (minimized, front) = unsafe { (IsIconic(hwnd).as_bool(), GetForegroundWindow()) };
     Some(GameWindow {
-        hwnd: hwnd.0 as isize,
+        id: hwnd.0 as isize,
         pid,
         client,
         scale: 1,

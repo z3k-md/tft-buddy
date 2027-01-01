@@ -285,7 +285,6 @@ mod tests {
         let send = |run| {
             handoff.put(Tagged {
                 frame: CapturedFrame {
-                    seq: 1,
                     captured_at: SystemTime::UNIX_EPOCH + Duration::from_millis(5),
                     image: image::RgbaImage::new(64, 8).into(),
                     top: 92,

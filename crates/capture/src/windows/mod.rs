@@ -22,7 +22,7 @@ pub fn start(
     window: &GameWindow,
     mut outlet: Outlet,
 ) -> std::result::Result<Session, CaptureError> {
-    let hwnd = window.hwnd;
+    let hwnd = window.id;
     let mut in_place = None;
     let (thread, spacing) = (outlet.thread_name(), outlet.spacing_now());
     Session::start(thread, hwnd, spacing, move |frame| {
@@ -78,11 +78,11 @@ impl Picture for ClientArea<'_> {
             height: rows.end - rows.start,
             ..self.area
         };
-        read(&mut self.frame, area, "", |mapped| unpad(buffers, &mapped))
+        off_gpu(&mut self.frame, area, "", |mapped| unpad(buffers, &mapped))
     }
 
     fn look(&mut self, buffers: &Buffers, see: impl FnOnce(Pixels<'_>)) -> Result<()> {
-        read(&mut self.frame, self.area, "whole", |mapped| {
+        off_gpu(&mut self.frame, self.area, "whole", |mapped| {
             let in_place = *self.in_place.get_or_insert_with(|| {
                 let quick = quick_to_read(mapped.bytes);
                 if !quick {
@@ -105,16 +105,16 @@ impl Picture for ClientArea<'_> {
 }
 
 /// [`GpuFrame::read`], timing the copy off the GPU and the wait for it.
-fn read<T>(
+fn off_gpu<T>(
     frame: &mut GpuFrame<'_>,
     area: Area,
     tag: &'static str,
-    read: impl FnOnce(Pixels<'_>) -> T,
+    see: impl FnOnce(Pixels<'_>) -> T,
 ) -> Result<T> {
     let copy = buddy_perf::span_of("capture.copy", tag).size((area.width, area.height));
     frame.read(area, |mapped| {
         drop(copy);
-        read(mapped)
+        see(mapped)
     })
 }
 
@@ -139,15 +139,15 @@ fn quick_to_read(pixels: &[u8]) -> bool {
         return true;
     }
     let mut copy = vec![0; some.len()];
-    let mut read = || {
+    let mut time_copy = || {
         let started = Instant::now();
         copy.copy_from_slice(some);
         std::hint::black_box(&copy);
         started.elapsed()
     };
-    read();
+    time_copy();
     // The quickest: another thread may take the CPU during any of them.
-    let best = (0..TRIES).map(|_| read()).min().unwrap_or_default();
+    let best = (0..TRIES).map(|_| time_copy()).min().unwrap_or_default();
     some.len() as f64 >= CACHED * best.as_nanos() as f64
 }
 

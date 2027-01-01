@@ -316,13 +316,13 @@ mod native {
 
     /// The game's window is in front.
     pub fn in_front(game: &GameWindow) -> bool {
-        has_keyboard(game.hwnd)
+        has_keyboard(game.id)
     }
 
     /// Brings the game to the front with the keyboard. Window management only: no input
     /// reaches it.
     pub fn focus(game: &GameWindow) {
-        give_keyboard(game.hwnd);
+        give_keyboard(game.id);
     }
 
     /// Brings a window to the front with the keyboard, from another of ours that has it.

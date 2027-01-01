@@ -35,8 +35,8 @@ use crate::outlet::{Outlet, Picture};
 use crate::points::{client_top, frame_size};
 use crate::{CaptureError, FrameImage, GameWindow, Pixels};
 
-/// How often a running capture looks at the window itself: its size, and its title bar.
-const LOOK_EVERY: Duration = Duration::from_millis(250);
+/// How often a running capture checks the window itself: its size, and its title bar.
+const CHECK_EVERY: Duration = Duration::from_millis(250);
 /// The longest to wait for ScreenCaptureKit to list the windows, or to start.
 const ANSWER: Duration = Duration::from_secs(5);
 
@@ -51,19 +51,19 @@ struct Handler {
     size: (u32, u32),
     /// The row of it the client area starts at.
     top: u32,
-    looked: Instant,
+    checked: Instant,
 }
 
 /// The capture is over: the window closed, or changed in a way the stream can't follow.
 struct Over(&'static str);
 
 impl Handler {
-    /// Looks at the window now and then: a stream keeps the size it was started with.
-    fn look(&mut self) -> Result<(), Over> {
-        if self.looked.elapsed() < LOOK_EVERY {
+    /// Checks the window now and then: a stream keeps the size it was started with.
+    fn check_window(&mut self) -> Result<(), Over> {
+        if self.checked.elapsed() < CHECK_EVERY {
             return Ok(());
         }
-        self.looked = Instant::now();
+        self.checked = Instant::now();
         let window = window(self.window).ok_or(Over("game window closed"))?;
         let display = display_under(&window).ok_or(Over("no display"))?;
         if frame_size(&window.bounds, &display) != self.size {
@@ -75,7 +75,7 @@ impl Handler {
 
     fn on_frame(&mut self, sample: &CMSampleBuffer) -> Result<(), Over> {
         self.outlet.came();
-        self.look()?;
+        self.check_window()?;
         if !complete(sample) {
             return Ok(());
         }
@@ -323,7 +323,7 @@ pub fn start(window: &GameWindow, outlet: Outlet) -> Result<Session, CaptureErro
     if !allowed() {
         return Err(CaptureError::NotAllowed);
     }
-    autoreleasepool(|_| stream(window.hwnd as CGWindowID, outlet))
+    autoreleasepool(|_| stream(window.id as CGWindowID, outlet))
 }
 
 fn stream(id: CGWindowID, outlet: Outlet) -> Result<Session, CaptureError> {
@@ -357,7 +357,7 @@ fn stream(id: CGWindowID, outlet: Outlet) -> Result<Session, CaptureError> {
         outlet,
         size,
         top: client_top(&listed.bounds, &display),
-        looked: Instant::now(),
+        checked: Instant::now(),
     })));
     let output = Output::new(slot.clone());
 

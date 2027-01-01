@@ -43,7 +43,6 @@ pub(crate) struct Outlet {
     rows: fn(u32, u32) -> Range<u32>,
     tx: Sender<CapturedFrame>,
     pace: Pace,
-    seq: u64,
     buffers: Buffers,
     gaps: Gaps,
     watching: Option<Watching>,
@@ -60,7 +59,6 @@ impl Outlet {
             rows: config.rows,
             tx,
             pace: Pace::default(),
-            seq: 0,
             buffers: Buffers::new(),
             gaps: Gaps::default(),
             watching: config.watcher.map(Watching::new),
@@ -82,8 +80,9 @@ impl Outlet {
     /// [`Outlet::spacing`], or the watcher's while only it gets any.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub fn spacing_now(&self) -> Duration {
-        let resting = self.watching.as_ref().filter(|w| w.resting());
-        resting.map_or(self.spacing(), |w| w.interval() / 2)
+        let wants = self.watching.as_ref().map(Watching::wants);
+        let resting = wants.filter(|w| w.resting);
+        resting.map_or(self.spacing(), |w| w.interval / 2)
     }
 
     pub fn came(&self) {
@@ -95,12 +94,13 @@ impl Outlet {
 
     /// Whether anybody is due the frame that has come at `now`.
     pub fn due(&mut self, now: Instant) -> Option<Due> {
-        let resting = self.watching.as_ref().is_some_and(Watching::resting);
+        let watching = self.watching.as_mut().map(|w| (w.wants(), w));
+        let resting = watching.as_ref().is_some_and(|(wants, _)| wants.resting);
         if resting {
             self.gaps.rested();
         }
         let wanted = !resting && !self.tx.is_full() && self.pace.due(now, self.min_interval);
-        let watched = self.watching.as_mut().is_some_and(|w| w.due(now));
+        let watched = watching.is_some_and(|(wants, w)| w.due(now, wants));
         (wanted || watched).then(|| Due {
             wanted,
             watched,
@@ -144,9 +144,7 @@ impl Outlet {
         let Some(image) = picture.copy(rows, &self.buffers)? else {
             return Ok(ControlFlow::Continue(()));
         };
-        self.seq += 1;
         let sent = self.tx.try_send(CapturedFrame {
-            seq: self.seq,
             captured_at,
             image,
             top,
@@ -208,7 +206,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use super::*;
-    use crate::Watcher;
+    use crate::{Wants, Watcher};
 
     /// A picture one pixel wide, each of its rows filled with the row's number.
     struct Column(u8);
@@ -260,11 +258,12 @@ mod tests {
     }
 
     impl Watcher for Eye {
-        fn interval(&self) -> Duration {
-            Duration::from_millis(if self.resting() { 1_000 } else { 100 })
-        }
-        fn resting(&self) -> bool {
-            self.resting.load(Ordering::Relaxed)
+        fn wants(&self) -> Wants {
+            let resting = self.resting.load(Ordering::Relaxed);
+            Wants {
+                interval: Duration::from_millis(if resting { 1_000 } else { 100 }),
+                resting,
+            }
         }
         fn see(&self, frame: Pixels<'_>, _: u64) {
             assert!(frame.height > 1);
@@ -303,9 +302,9 @@ mod tests {
         assert!(!give(&mut outlet, start, 100, 4), "one is waiting");
         let first = frames.try_recv().unwrap();
         assert_eq!(first.image.as_raw(), &[1, 1, 1, 1, 2, 2, 2, 2]);
-        assert_eq!((first.seq, first.top, first.full_height), (1, 1, 4));
+        assert_eq!((first.top, first.full_height), (1, 4));
         assert!(give(&mut outlet, start, 200, 4));
-        assert_eq!(frames.try_recv().unwrap().seq, 2);
+        assert!(frames.try_recv().is_ok());
         assert!(!give(&mut outlet, start, 220, 4), "too soon");
     }
 

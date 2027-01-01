@@ -39,9 +39,9 @@ pub use system::{find_game_window, find_game_window_again, refresh_game_window};
 /// The game window, identified without opening the game process.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameWindow {
-    /// Raw window handle, kept as an integer so the struct can cross threads; on a Mac, the
-    /// window server's id for the window.
-    pub hwnd: isize,
+    /// The window's handle, as an integer so the struct can cross threads; on a Mac, the window
+    /// server's id for it.
+    pub id: isize,
     pub pid: u32,
     pub client: ClientRect,
     /// Screen pixels to a unit the system places windows in: 1 on Windows, 2 on a Retina display.
@@ -63,8 +63,6 @@ pub struct ClientRect {
 /// One captured frame of the game's client area.
 #[derive(Debug)]
 pub struct CapturedFrame {
-    /// Increments for every frame this capture delivered.
-    pub seq: u64,
     pub captured_at: SystemTime,
     /// The rows [`CaptureConfig::rows`] picked: the whole client area, or a band of it.
     pub image: FrameImage,
@@ -89,14 +87,19 @@ fn unix_ms(at: SystemTime) -> u64 {
 /// Looks at whole frames where the capture has them: most of a frame isn't worth a copy. The
 /// capture waits for it, so it's quick, and gets the frame after the consumer has its rows.
 pub trait Watcher: Send + Sync {
-    /// Target spacing of the frames it sees: asked again for each.
-    fn interval(&self) -> Duration;
-    /// Whether the frames it sees are all that's wanted for now: the consumer gets none.
-    fn resting(&self) -> bool {
-        false
-    }
+    /// Asked again for each frame.
+    fn wants(&self) -> Wants;
     /// `frame` is the whole client area, captured at `t_ms`, Unix ms.
     fn see(&self, frame: Pixels<'_>, t_ms: u64);
+}
+
+/// Which of the frames to come a [`Watcher`] wants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wants {
+    /// Target spacing of the frames it sees.
+    pub interval: Duration,
+    /// Those are all that's wanted for now: the consumer gets none.
+    pub resting: bool,
 }
 
 /// How to capture. One frame at a time waits for the consumer; newer ones are dropped while it does.

@@ -264,7 +264,7 @@ mod tests {
 
         let client = rect_at(0, 0, 1000, 500);
         shared.set_window(Some(buddy_capture::GameWindow {
-            hwnd: 1,
+            id: 1,
             pid: 1,
             client,
             scale: 1,

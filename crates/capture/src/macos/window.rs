@@ -162,7 +162,7 @@ fn describe(window: &Listed) -> Option<GameWindow> {
     let display = display_under(window)?;
     let pid = u32::try_from(window.pid).ok()?;
     Some(GameWindow {
-        hwnd: window.id as isize,
+        id: window.id as isize,
         pid,
         client: client(&window.bounds, &display),
         scale: display.scale,
@@ -187,7 +187,7 @@ pub fn find_game_window() -> Option<GameWindow> {
 /// or off screen, and where its client area is.
 pub fn refresh_game_window(known: &GameWindow) -> Option<GameWindow> {
     autoreleasepool(|_| {
-        let window = window(known.hwnd as CGWindowID)?;
+        let window = window(known.id as CGWindowID)?;
         // An id used again could belong to another process by now.
         (u32::try_from(window.pid) == Ok(known.pid)).then(|| describe(&window))?
     })

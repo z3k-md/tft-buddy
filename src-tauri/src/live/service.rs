@@ -158,7 +158,7 @@ impl Service {
 
 struct ActiveCapture<C> {
     capture: C,
-    hwnd: isize,
+    window: isize,
     /// The game process and this capture's generation: a new process is a new match, never
     /// the same one in a new window.
     run: Run,
@@ -175,7 +175,7 @@ impl<C: Capture> ActiveCapture<C> {
             Some("capture ended")
         } else if window.pid != self.run.pid {
             Some("a new game started")
-        } else if window.hwnd != self.hwnd {
+        } else if window.id != self.window {
             Some("the game has a new window")
         } else if fps != self.fps {
             Some("the frame rate was changed")
@@ -187,14 +187,14 @@ impl<C: Capture> ActiveCapture<C> {
 
 /// The game window last captured, from the try until a frame of it came.
 struct Tried {
-    hwnd: isize,
+    window: isize,
     pid: u32,
     again_at: Instant,
 }
 
 impl Tried {
     fn holds_off(&self, window: &GameWindow) -> bool {
-        (window.hwnd, window.pid) == (self.hwnd, self.pid) && Instant::now() < self.again_at
+        (window.id, window.pid) == (self.window, self.pid) && Instant::now() < self.again_at
     }
 }
 
@@ -308,7 +308,7 @@ impl<S: System> Supervisor<S> {
             watcher: self.reader.clone().map(|r| r as _),
         };
         self.tried = Some(Tried {
-            hwnd: window.hwnd,
+            window: window.id,
             pid: window.pid,
             again_at: Instant::now() + START_RETRY,
         });
@@ -331,7 +331,7 @@ impl<S: System> Supervisor<S> {
                 }
                 self.capture = Some(ActiveCapture {
                     capture,
-                    hwnd: window.hwnd,
+                    window: window.id,
                     run,
                     fps,
                 });
@@ -426,7 +426,7 @@ mod tests {
 
     fn game(pid: u32) -> GameWindow {
         GameWindow {
-            hwnd: 5,
+            id: 5,
             pid,
             client: rect_at(0, 0, 3440, 1440),
             scale: 1,
@@ -483,7 +483,6 @@ mod tests {
         assert!(supervisor.capture.is_some());
         // One that gave a frame is followed by the next at once.
         supervisor.forward(CapturedFrame {
-            seq: 1,
             captured_at: SystemTime::now(),
             image: image::RgbaImage::new(64, 8).into(),
             top: 92,
@@ -511,7 +510,7 @@ mod tests {
         assert!(over(None, fps));
         assert!(over(Some(&game(2)), fps));
         let another = GameWindow {
-            hwnd: 6,
+            id: 6,
             ..now.clone()
         };
         assert!(over(Some(&another), fps));

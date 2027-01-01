@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use buddy_capture::{GameWindow, Pixels, Watcher};
+use buddy_capture::{GameWindow, Pixels, Wants, Watcher};
 use buddy_gamestate::collector::Collector;
 use buddy_gamestate::gate::Scene;
 use buddy_gamestate::hub::MakeOcr;
@@ -161,7 +161,7 @@ impl ScreenReader {
             shop: false,
         });
         let mut watched = lock(&self.watched);
-        let window = |g: &GameWindow| (g.hwnd, g.pid);
+        let window = |g: &GameWindow| (g.id, g.pid);
         if let Some(game) = &game
             && watched.game.as_ref().map(window) != Some(window(game))
         {
@@ -204,16 +204,15 @@ impl ScreenReader {
 }
 
 impl Watcher for ScreenReader {
-    fn interval(&self) -> Duration {
-        if self.resting() {
-            return GLANCE;
-        }
-        let fight = lock(&self.watched).fight;
-        Duration::from_secs_f64(1.0 / if fight { FIGHT_FPS } else { FPS })
-    }
-
-    fn resting(&self) -> bool {
-        lock(&self.watched).quiet.rests(Instant::now())
+    fn wants(&self) -> Wants {
+        let watched = lock(&self.watched);
+        let resting = watched.quiet.rests(Instant::now());
+        let interval = if resting {
+            GLANCE
+        } else {
+            Duration::from_secs_f64(1.0 / if watched.fight { FIGHT_FPS } else { FPS })
+        };
+        Wants { interval, resting }
     }
 
     fn see(&self, frame: Pixels<'_>, t_ms: u64) {
@@ -266,7 +265,7 @@ mod tests {
 
     fn window(pid: u32) -> Option<GameWindow> {
         Some(GameWindow {
-            hwnd: 5,
+            id: 5,
             pid,
             client: buddy_capture::ClientRect::default(),
             scale: 1,
@@ -311,9 +310,10 @@ mod tests {
     #[test]
     fn a_fight_is_read_less_often() {
         let (reader, _) = reader("fight");
-        assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FPS));
+        let interval = || reader.wants().interval;
+        assert_eq!(interval(), Duration::from_secs_f64(1.0 / FPS));
         lock(&reader.watched).fight = true;
-        assert_eq!(reader.interval(), Duration::from_secs_f64(1.0 / FIGHT_FPS));
+        assert_eq!(interval(), Duration::from_secs_f64(1.0 / FIGHT_FPS));
     }
 
     #[test]
@@ -324,20 +324,21 @@ mod tests {
             lock(&reader.watched).quiet = Quiet(Instant::now().checked_sub(REST_AFTER));
             see(&reader);
         };
+        let resting = || reader.wants().resting;
         long_quiet();
-        assert!(reader.resting(), "an empty frame wakes nothing");
-        assert_eq!(reader.interval(), GLANCE);
+        assert!(resting(), "an empty frame wakes nothing");
+        assert_eq!(reader.wants().interval, GLANCE);
         // The planner ends a match by the shop reads that a resting capture wouldn't make.
         match_on.store(true, Ordering::Relaxed);
         see(&reader);
-        assert!(!reader.resting(), "the last match isn't over yet");
+        assert!(!resting(), "the last match isn't over yet");
         match_on.store(false, Ordering::Relaxed);
         see(&reader);
-        assert!(!reader.resting(), "it only just was");
+        assert!(!resting(), "it only just was");
         long_quiet();
-        assert!(reader.resting());
+        assert!(resting());
         reader.watch(window(2), false);
-        assert!(!reader.resting());
+        assert!(!resting());
     }
 
     #[test]
