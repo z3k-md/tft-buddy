@@ -208,7 +208,8 @@ pub struct Augment {
 /// Something the game told of Collab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CollabSign {
-    /// Everyone it was given to this game, by unit id.
+    /// Everyone it was given to this game, by unit id, in any order. Those who have it every game
+    /// may be among them.
     Everyone(Vec<String>),
     /// Whether one champion has it.
     Unit { unit_id: String, has: bool },

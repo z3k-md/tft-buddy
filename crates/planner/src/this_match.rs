@@ -274,7 +274,7 @@ impl Match {
         {
             news |= match sign {
                 CollabSign::Everyone(ids) => {
-                    let shown = groups.groups.iter().position(|group| group == ids);
+                    let shown = groups.made_of(ids);
                     shown.is_some_and(|group| self.collab.note_tooltip(group))
                 }
                 CollabSign::Unit { unit_id, has } => self.collab.note_panel(groups, unit_id, *has),
@@ -411,6 +411,22 @@ mod tests {
         assert_eq!(g.shop_read(3, &shop(500)), Some(Change::EndedAndBegan));
         assert_eq!(picked(&g), None);
         assert!(g.in_play());
+    }
+
+    #[test]
+    fn everyone_with_collab_is_a_group_in_any_order_with_or_without_those_who_always_have_it() {
+        let groups = CollabGroups::bundled();
+        let hears = |ids: Vec<String>| {
+            let mut g = playing();
+            let value = CollabSign::Everyone(ids);
+            g.note_signs(&[Latest { value, as_of_ms: 1 }]);
+            g.collab().unwrap().group
+        };
+        let group = &groups.groups[PICK];
+        let turned: Vec<String> = group.iter().rev().cloned().collect();
+        assert_eq!(hears(turned.clone()), Some(PICK));
+        assert_eq!(hears([turned, groups.always].concat()), Some(PICK));
+        assert_eq!(hears(group[1..].to_vec()), None);
     }
 
     #[test]

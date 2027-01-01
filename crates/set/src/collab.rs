@@ -56,6 +56,14 @@ impl CollabGroups {
         ids.map(String::as_str).collect()
     }
 
+    /// The group these units are, in any order and with or without [`CollabGroups::always`].
+    pub fn made_of(&self, unit_ids: &[String]) -> Option<usize> {
+        let given = unit_ids.iter().filter(|id| !self.always.contains(id));
+        let given: BTreeSet<&String> = given.collect();
+        let is_it = |group: &Vec<String>| group.iter().collect::<BTreeSet<_>>() == given;
+        self.groups.iter().position(is_it)
+    }
+
     /// The group whose tooltip has these portraits: it and [`CollabGroups::always`], no more and
     /// no fewer. One may be unknown (`None`); no two groups are that alike.
     pub fn shown_by(&self, portraits: &[Option<String>]) -> Option<usize> {
