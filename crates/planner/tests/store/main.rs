@@ -7,6 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 
+use buddy_match::ShopSlot;
 use buddy_planner::team_code;
 use buddy_planner::*;
 use buddy_set::testing::set19;

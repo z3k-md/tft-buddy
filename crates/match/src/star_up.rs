@@ -134,25 +134,21 @@ impl StarWatch {
         };
         let mut bought = Vec::new();
         for ((card, slot), changed) in self.cards.iter_mut().zip(slots).zip(changed) {
-            match slot {
-                ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => {
-                    *card = Some(Card {
-                        unit_ids: unit_ids.clone(),
-                        seen_ms: t_ms,
-                    });
-                }
-                ShopSlot::Empty if !changed => {
-                    if let Some(Card { unit_ids, seen_ms }) = card.take()
-                        && t_ms.saturating_sub(seen_ms) <= card_for
-                    {
-                        bought.push(Buy {
-                            unit_ids,
-                            seen_ms,
-                            t_ms,
-                        });
-                    }
-                }
-                ShopSlot::Empty | ShopSlot::Card { .. } => {}
+            if let Some(unit_ids) = slot.named() {
+                *card = Some(Card {
+                    unit_ids: unit_ids.to_vec(),
+                    seen_ms: t_ms,
+                });
+            } else if *slot == ShopSlot::Empty
+                && !changed
+                && let Some(Card { unit_ids, seen_ms }) = card.take()
+                && t_ms.saturating_sub(seen_ms) <= card_for
+            {
+                bought.push(Buy {
+                    unit_ids,
+                    seen_ms,
+                    t_ms,
+                });
             }
         }
         self.buys.extend(bought.iter().cloned());
@@ -166,12 +162,9 @@ impl StarWatch {
             .cards
             .iter()
             .zip(slots)
-            .filter_map(|(card, slot)| match slot {
-                ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => Some((card, unit_ids)),
-                _ => None,
-            });
+            .filter_map(|(card, slot)| Some((card, slot.named()?)));
         named.clone().count() >= 2
-            && named.all(|(card, ids)| card.as_ref().is_some_and(|c| c.unit_ids == *ids))
+            && named.all(|(card, ids)| card.as_ref().is_some_and(|c| c.unit_ids == ids))
     }
 
     /// Takes a planning board read at `t_ms` with every star on it read. Returns what the buys

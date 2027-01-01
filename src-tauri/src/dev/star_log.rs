@@ -10,8 +10,8 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use buddy_match::{Buy, Latest, MatchState, ShopSlot, StarUp, StarWatch, Stars, Unit};
-use buddy_planner::{ShopFrame, SlotKind, Wanted};
+use buddy_match::{Buy, Latest, MatchState, StarUp, StarWatch, Stars, Unit};
+use buddy_planner::{ShopFrame, Wanted};
 use serde::Serialize;
 
 pub const FILE: &str = "star-log.jsonl";
@@ -77,13 +77,8 @@ impl StarLog {
         if !frame.visible {
             return;
         }
-        let slots = frame.slots.each_ref().map(|slot| match slot.kind {
-            SlotKind::Empty => ShopSlot::Empty,
-            _ => ShopSlot::Card {
-                unit_ids: slot.candidate_ids.clone(),
-            },
-        });
-        let changed = frame.slots.each_ref().map(|slot| slot.changed);
+        let slots = frame.slots.each_ref().map(|read| read.slot.clone());
+        let changed = frame.slots.each_ref().map(|read| read.changed);
         for Buy { unit_ids, t_ms, .. } in self.watch.shop(&slots, changed, frame.t_ms) {
             self.write(
                 t_ms,
@@ -156,7 +151,8 @@ fn counted(units: &Latest<Vec<Unit>>, current_ms: u64) -> Option<(Stars, u64)> {
 mod tests {
     use super::*;
     use crate::data::testing::TempDir;
-    use buddy_match::Spot;
+    use buddy_match::{ShopSlot, Spot};
+    use buddy_planner::{NormRect, SlotRead};
 
     #[test]
     fn only_current_units_with_every_star_known_are_counted() {
@@ -185,11 +181,10 @@ mod tests {
 
     #[test]
     fn a_card_gone_from_a_hidden_shop_is_no_buy() {
-        let card = |kind, ids: &[&str]| buddy_planner::ShopSlot {
-            kind,
-            candidate_ids: ids.iter().map(|id| id.to_string()).collect(),
+        let read = |slot| SlotRead {
+            slot,
             changed: false,
-            rect: buddy_planner::NormRect {
+            rect: NormRect {
                 x: 0.0,
                 y: 0.0,
                 w: 0.1,
@@ -198,16 +193,18 @@ mod tests {
             traits: None,
             confirmed: true,
         };
-        let shop = |t_ms, visible, slot: &buddy_planner::ShopSlot| ShopFrame {
+        let shop = |t_ms, visible, read: &SlotRead| ShopFrame {
             epoch: 1,
             seq: t_ms,
             t_ms,
             visible,
-            slots: std::array::from_fn(|_| slot.clone()),
+            slots: std::array::from_fn(|_| read.clone()),
         };
         let (jinx, empty) = (
-            card(SlotKind::Resolved, &["DA_Jinx19"]),
-            card(SlotKind::Empty, &[]),
+            read(ShopSlot::Card {
+                unit_ids: vec!["DA_Jinx19".to_owned()],
+            }),
+            read(ShopSlot::Empty),
         );
         let dir = TempDir::new("star-shop");
         let path = dir.join(FILE);

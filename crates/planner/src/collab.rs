@@ -16,12 +16,12 @@
 
 use std::collections::BTreeMap;
 
-use buddy_match::SHOP_SLOTS;
+use buddy_match::{SHOP_SLOTS, ShopSlot};
 use buddy_set::{Catalog, CollabGroups};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::shop::{ShopFrame, ShopSlot, SlotKind};
+use crate::shop::{ShopFrame, SlotRead};
 
 /// What a sighting of a champion with Collab outside a group costs that group, against one per
 /// sighting of a group's champion without it.
@@ -114,12 +114,12 @@ struct Card {
 
 impl Card {
     /// Whether the slot's card has Collab, when this read of it is the first to say so.
-    fn news(&mut self, groups: &CollabGroups, catalog: &Catalog, slot: &ShopSlot) -> Option<bool> {
-        let ([id], Some(lines)) = (&self.ids[..], &slot.traits) else {
+    fn news(&mut self, groups: &CollabGroups, catalog: &Catalog, read: &SlotRead) -> Option<bool> {
+        let ([id], Some(lines)) = (&self.ids[..], &read.traits) else {
             return None;
         };
         // A misread name would judge the lines against another champion's traits.
-        if !slot.confirmed || !groups.in_any(id) {
+        if !read.confirmed || !groups.in_any(id) {
             return None;
         }
         if self.counted == Some(true) || self.judged.as_ref() == Some(lines) {
@@ -149,23 +149,25 @@ impl Collab {
             self.cards = Default::default();
         }
         let mut news = false;
-        for (card, slot) in self.cards.iter_mut().zip(&frame.slots) {
-            if slot.changed || slot.kind == SlotKind::Unknown {
+        for (card, read) in self.cards.iter_mut().zip(&frame.slots) {
+            if read.changed {
                 continue;
             }
-            if slot.kind == SlotKind::Empty {
-                *card = None;
+            let Some(ids) = read.slot.named() else {
+                if read.slot == ShopSlot::Empty {
+                    *card = None;
+                }
                 continue;
-            }
+            };
             let card = match card {
-                Some(card) if card.ids == slot.candidate_ids => card,
+                Some(card) if card.ids == ids => card,
                 other => other.insert(Card {
-                    ids: slot.candidate_ids.clone(),
+                    ids: ids.to_vec(),
                     counted: None,
                     judged: None,
                 }),
             };
-            let Some(has) = card.news(groups, catalog, slot) else {
+            let Some(has) = card.news(groups, catalog, read) else {
                 continue;
             };
             let shown = self.shown.entry(card.ids[0].clone()).or_default();
@@ -294,12 +296,12 @@ mod tests {
         }
 
         /// A card of a champion whose own traits all read, and Collab if it `has` it.
-        fn card(&self, id: &str, has: bool) -> ShopSlot {
+        fn card(&self, id: &str, has: bool) -> SlotRead {
             let traits = &self.catalog.unit(id).unwrap().traits;
             let own = traits.iter().filter(|t| **t != self.groups.trait_id);
             let names = own.map(|t| self.catalog.trait_(t).unwrap().name.clone());
             let collab = has.then(|| "Collab".to_owned());
-            ShopSlot {
+            SlotRead {
                 traits: Some(names.chain(collab).collect()),
                 confirmed: true,
                 ..card(&[id])
@@ -311,7 +313,7 @@ mod tests {
         }
 
         /// A read of these cards, the rest of the shop bought: whether it was news.
-        fn read(&mut self, cards: &[ShopSlot]) -> bool {
+        fn read(&mut self, cards: &[SlotRead]) -> bool {
             let slot = |i| cards.get(i).cloned().unwrap_or_else(bought);
             self.frame(&shop(0, std::array::from_fn(slot)))
         }
@@ -339,8 +341,8 @@ mod tests {
     }
 
     /// A card as the reader gave it, its lines split by " / ".
-    fn as_read(id: &str, lines: &str) -> ShopSlot {
-        ShopSlot {
+    fn as_read(id: &str, lines: &str) -> SlotRead {
+        SlotRead {
             traits: Some(lines.split(" / ").map(str::to_owned).collect()),
             confirmed: true,
             ..card(&[id])
@@ -391,15 +393,15 @@ mod tests {
     fn a_card_hidden_moving_unread_or_of_a_champion_in_no_group_says_nothing() {
         let mut game = Game::new();
         let lillia = game.card("DA_Lillia19", false);
-        let moving = ShopSlot {
+        let moving = SlotRead {
             changed: true,
             ..lillia.clone()
         };
-        let unread = ShopSlot {
+        let unread = SlotRead {
             traits: None,
             ..lillia.clone()
         };
-        let unconfirmed = ShopSlot {
+        let unconfirmed = SlotRead {
             confirmed: false,
             ..lillia.clone()
         };
@@ -438,7 +440,7 @@ mod tests {
         let katarina = [game.card(KATARINA, false)];
         let mut hidden = shop(0, std::array::from_fn(|_| katarina[0].clone()));
         hidden.visible = false;
-        let moving = ShopSlot {
+        let moving = SlotRead {
             changed: true,
             ..card(&["DA_Vi19"])
         };

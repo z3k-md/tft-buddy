@@ -93,12 +93,23 @@ pub struct Xp {
 pub const SHOP_SLOTS: usize = 5;
 
 /// One slot of the shop.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ShopSlot {
     /// Bought.
     Empty,
     /// A card, by the units it could be: one, both Akalis, or none when it isn't known.
     Card { unit_ids: Vec<String> },
+}
+
+impl ShopSlot {
+    /// The units its card could be, once its name is known.
+    pub fn named(&self) -> Option<&[String]> {
+        match self {
+            ShopSlot::Card { unit_ids } if !unit_ids.is_empty() => Some(unit_ids),
+            _ => None,
+        }
+    }
 }
 
 /// One of the player's units: a champion, what a trait summoned, or a dummy an augment gave.

@@ -4,8 +4,8 @@
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use buddy_match::SHOP_SLOTS;
-use buddy_planner::{Change, NormRect, ShopFrame, ShopSlot, SlotKind};
+use buddy_match::{SHOP_SLOTS, ShopSlot};
+use buddy_planner::{Change, NormRect, ShopFrame, SlotRead};
 use buddy_set::{ShopNames, name_key};
 use buddy_vision::shop::{CardRead, ShopRead};
 
@@ -104,24 +104,23 @@ impl ShopSink for ShopFeed {
     }
 }
 
-/// One card's slot; `Unknown` while the shop isn't on screen. Only a slot with no name and no card in
-/// it is `Empty`: a card that couldn't be read is `Unknown`, so it contradicts no mark.
-fn slot(names: &ShopNames, card: &CardRead, visible: bool) -> ShopSlot {
+/// One card's slot; a card not known while the shop isn't on screen. Only a slot with no name and no
+/// card in it is `Empty`: a card that couldn't be read isn't, so it contradicts no mark.
+fn slot(names: &ShopNames, card: &CardRead, visible: bool) -> SlotRead {
     let [x, y, w, h] = card.rect;
-    let candidate_ids = if visible {
+    let unit_ids = if visible {
         names.units(&card.name)
     } else {
         &[]
     };
-    let kind = match candidate_ids {
-        [_] => SlotKind::Resolved,
-        [_, ..] => SlotKind::Ambiguous,
-        [] if visible && !card.occupied && name_key(&card.name).is_empty() => SlotKind::Empty,
-        [] => SlotKind::Unknown,
+    let slot = match unit_ids {
+        [] if visible && !card.occupied && name_key(&card.name).is_empty() => ShopSlot::Empty,
+        _ => ShopSlot::Card {
+            unit_ids: unit_ids.to_vec(),
+        },
     };
-    ShopSlot {
-        kind,
-        candidate_ids: candidate_ids.to_vec(),
+    SlotRead {
+        slot,
         changed: card.changed,
         rect: NormRect { x, y, w, h },
         traits: visible.then(|| card.traits.clone()).flatten(),
@@ -158,29 +157,35 @@ mod tests {
         }
     }
 
+    fn card_of(ids: &[&str]) -> ShopSlot {
+        ShopSlot::Card {
+            unit_ids: ids.iter().map(|id| id.to_string()).collect(),
+        }
+    }
+
     #[test]
     fn a_slot_is_what_its_name_stands_for() {
         let names = ShopNames::new(&set19());
         let akalis = ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"];
-        for (name, occupied, kind, ids) in [
-            ("JINX", true, SlotKind::Resolved, &["DA_Jinx19"][..]),
+        for (name, occupied, ids) in [
+            ("JINX", true, Some(&["DA_Jinx19"][..])),
             // A name read counts even where no card was seen.
-            ("Jinx", false, SlotKind::Resolved, &["DA_Jinx19"]),
-            ("Akali", true, SlotKind::Ambiguous, &akalis),
+            ("Jinx", false, Some(&["DA_Jinx19"])),
+            ("Akali", true, Some(&akalis)),
             // The Vi case: a card whose name doesn't read is no bought slot, so it can't contradict
             // a held mark.
-            ("Yi", true, SlotKind::Unknown, &[]),
-            ("", true, SlotKind::Unknown, &[]),
-            ("", false, SlotKind::Empty, &[]),
-            ("-", false, SlotKind::Empty, &[]),
+            ("Yi", true, Some(&[])),
+            ("", true, Some(&[])),
+            ("", false, None),
+            ("-", false, None),
         ] {
             let read = CardRead {
                 occupied,
                 ..card(name)
             };
             let slot = slot(&names, &read, true);
-            assert_eq!(slot.kind, kind, "{name:?}");
-            assert_eq!(slot.candidate_ids, ids, "{name:?}");
+            let stands_for = ids.map_or(ShopSlot::Empty, card_of);
+            assert_eq!(slot.slot, stands_for, "{name:?}");
         }
     }
 
@@ -200,16 +205,14 @@ mod tests {
         assert_eq!((hidden.epoch, hidden.seq, hidden.t_ms), (3, 4, 5));
         assert!(!hidden.visible);
         for (i, slot) in hidden.slots.iter().enumerate() {
-            assert_eq!(slot.kind, SlotKind::Unknown);
-            assert!(slot.candidate_ids.is_empty());
+            assert_eq!(slot.slot, card_of(&[]));
             assert_eq!(slot.changed, i == 2);
             assert_eq!(slot.rect.x, 0.1 * i as f32);
         }
         let shown = frame(&names, &read(true), (3, 4), 5);
         assert!(shown.visible);
         for slot in &shown.slots {
-            assert_eq!(slot.kind, SlotKind::Resolved);
-            assert_eq!(slot.candidate_ids, ["DA_Jinx19"]);
+            assert_eq!(slot.slot, card_of(&["DA_Jinx19"]));
         }
         assert!(shown.slots[2].changed && !shown.slots[1].changed);
     }

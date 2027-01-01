@@ -39,14 +39,11 @@ fn wanted(units: &[&str]) -> Wanted {
     Wanted::lit(vec![plan])
 }
 
-pub(super) fn slot(ids: &[&str], x: f32) -> ShopSlot {
-    ShopSlot {
-        kind: match ids {
-            [] => SlotKind::Unknown,
-            [_] => SlotKind::Resolved,
-            _ => SlotKind::Ambiguous,
+pub(super) fn slot(ids: &[&str], x: f32) -> SlotRead {
+    SlotRead {
+        slot: ShopSlot::Card {
+            unit_ids: ids.iter().map(|s| s.to_string()).collect(),
         },
-        candidate_ids: ids.iter().map(|s| s.to_string()).collect(),
         changed: false,
         rect: NormRect {
             x,
@@ -59,13 +56,13 @@ pub(super) fn slot(ids: &[&str], x: f32) -> ShopSlot {
     }
 }
 
-fn unread() -> ShopSlot {
+fn unread() -> SlotRead {
     slot(&[], 0.0)
 }
 
-fn bought() -> ShopSlot {
-    ShopSlot {
-        kind: SlotKind::Empty,
+fn bought() -> SlotRead {
+    SlotRead {
+        slot: ShopSlot::Empty,
         ..unread()
     }
 }
@@ -88,7 +85,7 @@ fn frame(seq: u64, t_ms: u64) -> ShopFrame {
 }
 
 /// The same, all but slot 0's card, which is `card`.
-pub(super) fn with_first(seq: u64, t_ms: u64, card: ShopSlot) -> ShopFrame {
+pub(super) fn with_first(seq: u64, t_ms: u64, card: SlotRead) -> ShopFrame {
     let mut f = frame(seq, t_ms);
     f.slots[0] = card;
     f

@@ -95,8 +95,8 @@
   };
   const collabOpen = ref(params.has('collab'));
   function cardUnit(i: number) {
-    const slot = frame.value.slots[i];
-    return slot.candidate_ids.length ? props.index.unit(slot.candidate_ids[0]) : undefined;
+    const { slot } = frame.value.slots[i];
+    return typeof slot === 'string' ? undefined : props.index.unit(slot.card.unit_ids[0]);
   }
 </script>
 
@@ -127,15 +127,14 @@
     <p class="note">{{ current.note }}</p>
     <div class="screen">
       <div
-        v-for="(slot, i) in frame.slots"
+        v-for="({ rect }, i) in frame.slots"
         :key="i"
         class="card"
-        :class="slot.kind"
         :style="{
-          left: `${slot.rect.x * 100}%`,
-          top: `${slot.rect.y * 100}%`,
-          width: `${slot.rect.w * 100}%`,
-          height: `${slot.rect.h * 100}%`,
+          left: `${rect.x * 100}%`,
+          top: `${rect.y * 100}%`,
+          width: `${rect.w * 100}%`,
+          height: `${rect.h * 100}%`,
           '--c': costVar(cardUnit(i)?.cost ?? 1),
         }"
       >

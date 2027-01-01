@@ -1,7 +1,7 @@
 //! How long the shop has been away ([`ShopAway`]): off the screen, not merely unread. One that is
 //! bought out, or whose names don't read, is still there.
 
-use crate::shop::{ShopFrame, ShopSlot};
+use crate::shop::ShopFrame;
 
 /// The most one gap between reads adds to the time away: a longer one is the capture stopped (the
 /// game minimized), not the shop hidden. Unless the shop was away on both sides of it: minimized
@@ -74,7 +74,7 @@ impl ShopAway {
             return false;
         }
         let corner = corner(frame);
-        if frame.slots.iter().any(ShopSlot::named) {
+        if frame.slots.iter().any(|s| s.slot.named().is_some()) {
             self.spot = Some(corner);
             self.steady_since.get_or_insert(frame.t_ms);
             return true;

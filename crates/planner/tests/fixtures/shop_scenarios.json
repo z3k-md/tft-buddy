@@ -14,10 +14,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -27,10 +24,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -40,10 +34,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Elise19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Elise19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -53,11 +44,7 @@
                 }
               },
               {
-                "kind": "ambiguous",
-                "candidate_ids": [
-                  "DA_AkaliKDA19",
-                  "DA_Akali_TrueDamage19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -67,10 +54,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Sona19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Sona19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -141,11 +125,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "ambiguous",
-                "candidate_ids": [
-                  "DA_AkaliKDA19",
-                  "DA_Akali_TrueDamage19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -155,10 +135,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Elise19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Elise19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -168,8 +145,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -179,10 +155,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Lux19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Lux19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -192,10 +165,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -266,10 +236,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Tibbers19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Tibbers19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -279,11 +246,7 @@
                 }
               },
               {
-                "kind": "ambiguous",
-                "candidate_ids": [
-                  "DA_AkaliKDA19",
-                  "DA_Akali_TrueDamage19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -293,10 +256,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -306,10 +266,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Lux19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Lux19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -319,10 +276,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Briar19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Briar19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -393,10 +347,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -406,8 +357,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -417,8 +367,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -428,8 +377,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -439,8 +387,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -478,8 +425,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -489,8 +435,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -500,8 +445,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -511,8 +455,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -522,8 +465,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -557,10 +499,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -570,8 +509,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -581,8 +519,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -592,8 +529,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -603,8 +539,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -642,8 +577,7 @@
             "visible": false,
             "slots": [
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -653,8 +587,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -664,8 +597,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -675,8 +607,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -686,8 +617,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -725,8 +655,7 @@
             "visible": false,
             "slots": [
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -736,8 +665,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -747,8 +675,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -758,8 +685,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -769,8 +695,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -804,10 +729,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -817,10 +739,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Lux19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Lux19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -830,8 +749,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -841,8 +759,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -852,8 +769,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -903,10 +819,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -916,10 +829,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Lux19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Lux19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -929,8 +839,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -940,8 +849,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -951,8 +859,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1011,10 +918,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1024,8 +928,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1035,8 +938,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1046,8 +948,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1057,8 +958,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1096,8 +996,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1107,10 +1006,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Lux19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Lux19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1120,8 +1016,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1131,8 +1026,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1142,8 +1036,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1165,10 +1058,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1178,10 +1068,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Lux19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Lux19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1191,8 +1078,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1202,8 +1088,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1213,8 +1098,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1264,8 +1148,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1275,8 +1158,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1286,8 +1168,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1297,8 +1178,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1308,8 +1188,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1340,10 +1219,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1353,8 +1229,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1364,10 +1239,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Elise19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Elise19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1377,8 +1249,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1388,8 +1259,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1439,10 +1309,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3383,
@@ -1452,8 +1319,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.4174,
@@ -1463,10 +1329,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Elise19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Elise19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1476,8 +1339,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.5756,
@@ -1487,8 +1349,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6547,
@@ -1538,10 +1399,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1551,8 +1409,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1562,10 +1419,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Elise19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Elise19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1575,8 +1429,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1586,8 +1439,7 @@
                 }
               },
               {
-                "kind": "empty",
-                "candidate_ids": [],
+                "slot": "empty",
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1618,10 +1470,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Jinx19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Jinx19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1631,8 +1480,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1642,8 +1490,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1653,10 +1500,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Elise19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Elise19"] } },
                 "changed": true,
                 "rect": {
                   "x": 0.575,
@@ -1666,10 +1510,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Briar19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Briar19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,
@@ -1731,10 +1572,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Shyvana19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Shyvana19"] } },
                 "changed": true,
                 "rect": {
                   "x": 0.3395,
@@ -1744,10 +1582,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Annie19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Annie19"] } },
                 "changed": true,
                 "rect": {
                   "x": 0.418,
@@ -1757,8 +1592,7 @@
                 }
               },
               {
-                "kind": "unknown",
-                "candidate_ids": [],
+                "slot": { "card": { "unit_ids": [] } },
                 "changed": true,
                 "rect": {
                   "x": 0.4965,
@@ -1768,10 +1602,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Aurora19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Aurora19"] } },
                 "changed": true,
                 "rect": {
                   "x": 0.575,
@@ -1781,10 +1612,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Gwen19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Gwen19"] } },
                 "changed": true,
                 "rect": {
                   "x": 0.6535,
@@ -1858,10 +1686,7 @@
             "visible": true,
             "slots": [
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Shyvana19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Shyvana19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.3395,
@@ -1871,10 +1696,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Annie19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Annie19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.418,
@@ -1884,10 +1706,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Sona19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Sona19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.4965,
@@ -1897,10 +1716,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Aurora19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Aurora19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.575,
@@ -1910,10 +1726,7 @@
                 }
               },
               {
-                "kind": "resolved",
-                "candidate_ids": [
-                  "DA_Gwen19"
-                ],
+                "slot": { "card": { "unit_ids": ["DA_Gwen19"] } },
                 "changed": false,
                 "rect": {
                   "x": 0.6535,

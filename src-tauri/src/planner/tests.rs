@@ -3,8 +3,8 @@
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
-use buddy_match::{Latest, MatchState, Sight, Spot, Unit};
-use buddy_planner::{CollabPickArgs, DoneArgs, NormRect, PlanEdit, ShopFrame, ShopSlot, SlotKind};
+use buddy_match::{Latest, MatchState, ShopSlot, Sight, Spot, Unit};
+use buddy_planner::{CollabPickArgs, DoneArgs, NormRect, PlanEdit, ShopFrame, SlotRead};
 
 use super::*;
 use crate::data::testing::TempDir;
@@ -16,13 +16,10 @@ const JINX: &str = "DA_Jinx19";
 
 /// A read of a shop of five Jinxes, or of a screen without one.
 pub(super) fn jinx_shop(t_ms: u64, visible: bool) -> ShopFrame {
-    let slot = |i| ShopSlot {
-        kind: if visible {
-            SlotKind::Resolved
-        } else {
-            SlotKind::Unknown
+    let slot = |i| SlotRead {
+        slot: ShopSlot::Card {
+            unit_ids: visible.then(|| JINX.into()).into_iter().collect(),
         },
-        candidate_ids: visible.then(|| JINX.into()).into_iter().collect(),
         changed: false,
         rect: NormRect {
             x: 0.25 + i as f32 * 0.1,

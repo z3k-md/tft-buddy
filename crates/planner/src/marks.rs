@@ -3,11 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use buddy_match::SHOP_SLOTS;
+use buddy_match::{SHOP_SLOTS, ShopSlot};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::shop::{NormRect, ShopFrame, ShopSlot, SlotKind};
+use crate::shop::{NormRect, ShopFrame, SlotRead};
 use crate::tabs::{FlagColor, Lit};
 
 /// How old a frame may be, from capture to marking, and still mark cards.
@@ -95,12 +95,10 @@ impl Wanted {
     }
 
     /// The mark for slot `index`, when its read names a champion wanted.
-    fn mark(&self, index: usize, slot: &ShopSlot) -> Option<ShopMark> {
-        if !slot.named() {
-            return None;
-        }
-        let candidates = slot.candidate_ids.iter();
-        let planned: Vec<_> = candidates
+    fn mark(&self, index: usize, read: &SlotRead) -> Option<ShopMark> {
+        let could_be = read.slot.named()?;
+        let planned: Vec<_> = could_be
+            .iter()
             .filter_map(|id| self.ids.get_key_value(id))
             .collect();
         let (first, _) = planned.first()?;
@@ -113,8 +111,8 @@ impl Wanted {
         }
         Some(ShopMark {
             index: index as u8,
-            rect: slot.rect,
-            ambiguous: planned.len() < slot.candidate_ids.len(),
+            rect: read.rect,
+            ambiguous: planned.len() < could_be.len(),
             unit_id: (planned.len() == 1).then(|| (*first).clone()),
             flags,
         })
@@ -160,16 +158,17 @@ impl ShopMarker {
         }
         let closed = self.closed(frame);
         let live = frame.visible && now_ms <= frame.t_ms.saturating_add(FRESH_MS);
-        for (i, (held, slot)) in self.held.iter_mut().zip(&frame.slots).enumerate() {
-            if let Some(mark) = live.then(|| wanted.mark(i, slot)).flatten() {
+        for (i, (held, read)) in self.held.iter_mut().zip(&frame.slots).enumerate() {
+            if let Some(mark) = live.then(|| wanted.mark(i, read)).flatten() {
                 let read_ms = frame.t_ms;
                 *held = Some(Held { mark, read_ms });
                 continue;
             }
             // A stale read marks nothing, but still says what the card is.
-            let another = slot.kind == SlotKind::Empty
-                || slot.named() && !slot.candidate_ids.iter().any(|id| wanted.contains(id));
-            let gone = closed || slot.changed || frame.visible && another;
+            let named = read.slot.named();
+            let another = read.slot == ShopSlot::Empty
+                || named.is_some_and(|ids| !ids.iter().any(|id| wanted.contains(id)));
+            let gone = closed || read.changed || frame.visible && another;
             held.take_if(|h| gone || frame.t_ms.saturating_sub(h.read_ms) > HOLD_MS);
         }
         Some(self.held_at(frame.t_ms))

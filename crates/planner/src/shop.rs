@@ -1,6 +1,6 @@
 //! What the reader made of the shop, a frame at a time ([`ShopFrame`]).
 
-use buddy_match::SHOP_SLOTS;
+use buddy_match::{SHOP_SLOTS, ShopSlot};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -15,31 +15,16 @@ pub struct NormRect {
     pub h: f32,
 }
 
-/// What the reader made of one shop card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SlotKind {
-    /// No card: bought, or the shop is empty. No candidates.
-    Empty,
-    /// A card, but its name didn't read as exactly one roster name (blurred, covered, a fuzzy
-    /// match the reader won't trust). No candidates; never marked.
-    Unknown,
-    /// One unit: exactly one candidate.
-    Resolved,
-    /// A name several units share ("Akali"): two or more candidates, all with that
-    /// `base_name`, in catalog order.
-    Ambiguous,
-}
-
-/// One shop card, left to right.
+/// One read of a slot of the shop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ShopSlot {
-    pub kind: SlotKind,
-    /// Catalog unit ids, distinct; how many depends on `kind`.
-    pub candidate_ids: Vec<String>,
+pub struct SlotRead {
+    /// A card's units are distinct, share its name and are in catalog order. It has none when its
+    /// name didn't read as exactly one of the roster's (blurred, covered, a fuzzy match the reader
+    /// won't trust): such a card is never marked.
+    pub slot: ShopSlot,
     /// The card's pixels differ from the previous frame's: a reroll, a buy, an animation, the cursor.
     pub changed: bool,
-    /// The whole card, from the layout (not from the read), so it is set for every kind.
+    /// The whole card, from the layout (not from the read), so an empty slot has one too.
     pub rect: NormRect,
     /// The OCR text of the card's trait lines, top to bottom: `None` until the reader has read
     /// them for the card now shown (it does on a still shop). Only [`crate::collab`] reads them.
@@ -53,13 +38,6 @@ pub struct ShopSlot {
     pub confirmed: bool,
 }
 
-impl ShopSlot {
-    /// The card reads as a champion.
-    pub fn named(&self) -> bool {
-        matches!(self.kind, SlotKind::Resolved | SlotKind::Ambiguous)
-    }
-}
-
 /// One read of the shop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ShopFrame {
@@ -71,8 +49,8 @@ pub struct ShopFrame {
     pub t_ms: u64,
     /// The shop row is on screen, checked from geometry, not text: false on carousel, augment
     /// and item choices, while scouting or loading. When false the slots carry no meaning
-    /// (all `unknown`) and nothing is marked.
+    /// (all cards not known) and nothing is marked.
     pub visible: bool,
     /// Left to right.
-    pub slots: [ShopSlot; SHOP_SLOTS],
+    pub slots: [SlotRead; SHOP_SLOTS],
 }
