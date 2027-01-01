@@ -1,5 +1,7 @@
 // How well what's typed fits a name: as it is, by what players call it, its initials or a word of
 // it, or with a typo or two.
+import { nameKey } from '../catalog';
+import { nicknames } from '../nicknames';
 
 /** What a name goes by, all of it folded (`nameKey`). */
 export interface NameKeys {
@@ -8,6 +10,19 @@ export interface NameKeys {
   nicks: readonly string[];
   /** "ie"; empty for a single word. */
   initials: string;
+}
+
+/** A name's words, folded. */
+export const wordsOf = (name: string): string[] =>
+  name
+    .split(/[\s\-/&]+/)
+    .map(nameKey)
+    .filter(Boolean);
+
+export function keysOf(name: string): NameKeys {
+  const words = wordsOf(name);
+  const initials = words.length > 1 ? words.map((w) => w[0]).join('') : '';
+  return { key: nameKey(name), words, nicks: nicknames(name), initials };
 }
 
 /** How a word fits, best first. */

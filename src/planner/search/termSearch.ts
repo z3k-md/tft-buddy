@@ -4,9 +4,8 @@
 // breakpoint ("6 slayer"), or start a ranked comp's name ("jazz jinx"). "@" finds emblems alone.
 // Precomputed per catalog; runs per keystroke.
 import { nameKey, type CatalogIndex } from '../catalog';
-import { nicknames } from '../nicknames';
 import type { ItemKind, StatsComp, Term } from '../../contract';
-import { isStart, typoFit, wordFit, wordsFit, type NameKeys } from './nameFit';
+import { isStart, keysOf, typoFit, wordFit, wordsFit, wordsOf, type NameKeys } from './nameFit';
 import { itemTerm, stepTo, termName, unitsOf, unitTerm } from '../rules/terms';
 
 /** What a match says an item is. */
@@ -68,13 +67,6 @@ const COUNT = /^\d{1,2}$/;
 const STAR = /^([1-3])(?:[★*]|-?stars?)\+?$/i;
 const isNumber = (word: string) => COUNT.test(word) || STAR.test(word);
 
-/** A name's words, folded. */
-const words = (name: string) =>
-  name
-    .split(/[\s\-/&]+/)
-    .map(nameKey)
-    .filter(Boolean);
-
 export class TermSearch {
   private entries: Entry[];
   private comps: { hit: CompHit; folded: string }[];
@@ -92,17 +84,16 @@ export class TermSearch {
       return [{ hit, folded: nameKey(name) }];
     });
     const entry = (term: Term, name: string, kind: NameKind): Entry => {
-      // "Radiant IE": a radiant goes by what its item is called.
-      const plain = words(name.replace(/^Radiant /, ''));
-      const short = plain.length > 1 && kind !== 'Emblem' && kind !== 'Trait';
+      const keys = keysOf(name);
+      const short = kind !== 'Emblem' && kind !== 'Trait';
       return {
+        ...keys,
         hit: { term, name, kind },
         played: played.get(term.id) ?? 0,
-        key: nameKey(name),
         // "Slayer spat".
-        words: kind === 'Emblem' ? [...words(name), 'spatula'] : words(name),
-        nicks: nicknames(name),
-        initials: short ? plain.map((w) => w[0]).join('') : '',
+        words: kind === 'Emblem' ? [...keys.words, 'spatula'] : keys.words,
+        // "Radiant IE": a radiant goes by what its item is called.
+        initials: short ? keysOf(name.replace(/^Radiant /, '')).initials : '',
       };
     };
     this.entries = [
@@ -235,7 +226,7 @@ export class TermSearch {
 
   /** Everything one name can mean, best first. */
   private find(typed: readonly string[], forgive: boolean): NameHit[] {
-    const each = typed.flatMap(words);
+    const each = typed.flatMap(wordsOf);
     if (!each.length) return [];
     const exact = this.ranked((e) => wordsFit(e, each));
     const found = exact.length || !forgive ? exact : this.ranked((e) => typoFit(e, each));

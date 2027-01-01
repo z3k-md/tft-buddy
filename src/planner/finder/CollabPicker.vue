@@ -1,7 +1,8 @@
 <script setup lang="ts">
   // The set's Collab groups to pick from, those still possible first, filtered by a champion's name.
   import { computed, onMounted, ref } from 'vue';
-  import { nameKey, type CatalogIndex } from '../catalog';
+  import type { CatalogIndex } from '../catalog';
+  import { groupsWith } from './collabGroups';
   import type { CollabStatus } from '../../contract';
   import { tips } from '../tips/tips';
 
@@ -18,17 +19,7 @@
   const input = ref<HTMLInputElement | null>(null);
   onMounted(() => input.value?.focus());
 
-  const rows = computed(() => {
-    const typed = nameKey(filter.value);
-    const left = new Set(props.status.left);
-    const all = props.status.groups.map((units, i) => ({
-      i,
-      names: units.map((id) => props.index.nameOf(id)),
-      left: left.has(i),
-    }));
-    const shown = all.filter((g) => g.names.some((name) => nameKey(name).startsWith(typed)));
-    return [...shown.filter((g) => g.left), ...shown.filter((g) => !g.left)];
-  });
+  const rows = computed(() => groupsWith(props.index, props.status, filter.value));
 </script>
 
 <template>
