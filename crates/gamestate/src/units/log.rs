@@ -25,14 +25,14 @@ impl Units {
     /// Each unit once, as it has a name: what gave it, how long that took, and how many looks.
     pub(super) fn newly_named(&mut self, t_ms: u64) -> Vec<(&'static str, Duration, u32)> {
         let mut new = Vec::new();
-        for tracked in &self.tracked {
+        for tracked in &mut self.tracked {
             let how = match tracked.name() {
                 None => continue,
                 id if id == tracked.pictured() => "looks",
                 id if id == tracked.bought.as_deref() => "shop",
                 Some(_) => "list",
             };
-            if self.logged.insert(tracked.id) {
+            if !std::mem::replace(&mut tracked.logged, true) {
                 let took = Duration::from_millis(t_ms.saturating_sub(tracked.came.t_ms));
                 new.push((how, took, tracked.seen.taken));
             }

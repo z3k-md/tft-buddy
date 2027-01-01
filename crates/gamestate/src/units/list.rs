@@ -52,24 +52,16 @@ impl Fielded {
 
     /// Whether a list that has been as it is since `changed_ms` counts them: it's as it was when a
     /// unit was last put down.
-    fn are_counted(&mut self, changed_ms: u64, t_ms: u64) -> bool {
-        let agreed = Some((self.ids.clone(), changed_ms));
-        let counted = changed_ms + EARLY_MS >= self.since_ms
+    fn are_counted(&self, changed_ms: u64, t_ms: u64) -> bool {
+        let agreed = |(ids, ms): &(Vec<u32>, u64)| *ids == self.ids && *ms == changed_ms;
+        changed_ms + EARLY_MS >= self.since_ms
             || t_ms.saturating_sub(self.since_ms) >= DRAG_MS
-            || self.agreed == agreed;
-        if counted {
-            self.agreed = agreed;
-        }
-        counted
+            || self.agreed.as_ref().is_some_and(agreed)
     }
 
-    /// Whether it's time to look at the list again. If so, it counts as looked at.
-    fn is_due(&mut self, t_ms: u64) -> bool {
-        let due = t_ms.saturating_sub(self.looked_ms) >= EVERY_MS;
-        if due {
-            self.looked_ms = t_ms;
-        }
-        due
+    /// Whether it's time to look at the list again.
+    fn is_due(&self, t_ms: u64) -> bool {
+        t_ms.saturating_sub(self.looked_ms) >= EVERY_MS
     }
 }
 
@@ -101,12 +93,14 @@ impl Units {
             // The board may look the same by the time the list has changed.
             return unnamed;
         }
+        self.fielded.agreed = Some((self.fielded.ids.clone(), beside.changed_ms));
         if !unnamed {
             return false;
         }
         if !self.fielded.is_due(t_ms) {
             return there.iter().any(|h| h.fit_is_new());
         }
+        self.fielded.looked_ms = t_ms;
         let _span = buddy_perf::span("fit");
         let Some((lineup, kept)) = solve(&there, beside.list) else {
             return false;

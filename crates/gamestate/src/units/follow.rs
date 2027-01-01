@@ -412,21 +412,21 @@ impl Units {
         }
         let lifted = who.iter().flatten().find(|(_, by)| *by == By::Lifted);
         let lifted = lifted.map(|(h, _)| *h);
-        let who = board.units.iter().zip(who).zip(looks);
-        let who = who.map(|((unit, who), look)| {
-            let h = who.map_or(self.tracked.len(), |(h, _)| h);
-            if who.is_none() {
+        let mut followed = Vec::with_capacity(who.len());
+        for ((unit, known), look) in board.units.iter().zip(who).zip(looks) {
+            let h = known.map_or(self.tracked.len(), |(h, _)| h);
+            if known.is_none() {
                 self.tracked.extend(new.next());
             }
             let tracked = &mut self.tracked[h];
-            if matches!(who, Some((_, By::Beneath))) {
+            if matches!(known, Some((_, By::Beneath))) {
                 tracked.is_there(t_ms);
             } else {
                 tracked.stands(unit, look, t_ms, self.board_ms);
             }
-            h
-        });
-        (who.collect(), lifted)
+            followed.push(h);
+        }
+        (followed, lifted)
     }
 
     fn pair_up<'b>(&self, board: &'b BoardRead) -> Pairing<'_, 'b> {
@@ -486,6 +486,7 @@ impl Units {
             },
             there_ms: pairing.t_ms,
             gone_ms: None,
+            logged: false,
         });
         new.collect()
     }

@@ -28,8 +28,6 @@ mod looks;
 mod naming;
 mod places;
 
-use std::collections::BTreeSet;
-
 use crate::layout::Px;
 use crate::sight::{Look, Says, Sight, Sign};
 use crate::state::{BoardRead, BoardUnit, Spot};
@@ -59,8 +57,6 @@ pub struct Units {
     board_ms: Option<u64>,
     buys: Buys,
     fielded: Fielded,
-    /// The numbers of those whose first name is in the performance log.
-    logged: BTreeSet<u32>,
 }
 
 /// A unit of the last board, and what each way of naming it says so far: more than its name does
@@ -119,6 +115,8 @@ struct Tracked {
     there_ms: u64,
     /// When it was first missed, if it's off the board, Unix ms.
     gone_ms: Option<u64>,
+    /// Whether how long its first name took is in the performance log.
+    logged: bool,
 }
 
 /// Who the trait list says a unit is, and since when, Unix ms.
