@@ -29,23 +29,25 @@ pub fn get_settings(shared: State<'_, Arc<Shared>>) -> Settings {
 pub fn set_settings(
     app: AppHandle,
     shared: State<'_, Arc<Shared>>,
-    service: State<'_, Service>,
+    packs: State<'_, Arc<SetPacks>>,
+    stats: State<'_, Arc<Stats>>,
     settings: Settings,
 ) -> CommandResult<Settings> {
     if let Some(problem) = settings.problem() {
         return Err(problem);
     }
-    startup::settings_changing(&app, &shared.settings.get(), &settings)?;
-    let (old, settings) = save_settings(&shared.settings, |s| *s = settings.saved_over(s))?;
+    let was = shared.settings.get().start_with_windows;
+    let (old, settings) = startup::change_with(&app, was, settings.start_with_windows, || {
+        save_settings(&shared.settings, |s| *s = settings.saved_over(s))
+    })?;
     log::info!("settings changed: {settings:?}");
     send_status(&app, &shared);
-    service.settings_changed();
-    if let Some(packs) = app.try_state::<Arc<SetPacks>>() {
-        packs.settings_changed(&old.server, &settings.server);
+    // None if the capture couldn't start: that's no reason to refuse the settings.
+    if let Some(service) = app.try_state::<Service>() {
+        service.settings_changed();
     }
-    if let Some(stats) = app.try_state::<Arc<Stats>>() {
-        stats.settings_changed(&old.server, &settings.server);
-    }
+    packs.settings_changed(&old.server, &settings.server);
+    stats.settings_changed(&old.server, &settings.server);
     Ok(settings)
 }
 
@@ -56,17 +58,16 @@ pub fn set_settings(
 pub fn set_shop_marks(
     app: AppHandle,
     shared: State<'_, Arc<Shared>>,
+    planner: State<'_, Arc<Planner>>,
     on: bool,
 ) -> CommandResult<bool> {
     save_settings(&shared.settings, |s| s.shop_marks = on)?;
     log::info!("shop marks {}", if on { "on" } else { "off" });
-    if let Some(planner) = app.try_state::<Arc<Planner>>() {
-        if on {
-            planner.light_active_if_none();
-        } else {
-            planner.clear_marks();
-            planner.hide_strip();
-        }
+    if on {
+        planner.light_active_if_none();
+    } else {
+        planner.clear_marks();
+        planner.hide_strip();
     }
     send_status(&app, &shared);
     Ok(on)

@@ -7,7 +7,8 @@ use tauri::AppHandle;
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::DEV;
-use crate::settings::{Settings, SettingsStore};
+use crate::commands::CommandResult;
+use crate::settings::SettingsStore;
 
 /// Turns it on the first time an installed build runs.
 pub fn first_run(app: &AppHandle, settings: &SettingsStore) {
@@ -31,15 +32,33 @@ pub fn first_run(app: &AppHandle, settings: &SettingsStore) {
     }
 }
 
-/// Settings is saving `new` over `old`.
-pub fn settings_changing(app: &AppHandle, old: &Settings, new: &Settings) -> Result<(), String> {
-    match new.start_with_windows {
-        Some(on) if !DEV && old.start_with_windows != Some(on) => set(app, on),
-        _ => Ok(()),
+/// Has the system do what the setting says as `save` saves it: both change, or neither.
+pub fn change_with<T>(
+    app: &AppHandle,
+    was: Option<bool>,
+    wanted: Option<bool>,
+    save: impl FnOnce() -> CommandResult<T>,
+) -> CommandResult<T> {
+    match wanted.filter(|_| !DEV && wanted != was) {
+        Some(on) => both(on, |on| set(app, on), save),
+        None => save(),
     }
 }
 
-fn set(app: &AppHandle, on: bool) -> Result<(), String> {
+fn both<T>(
+    on: bool,
+    set: impl Fn(bool) -> CommandResult<()>,
+    save: impl FnOnce() -> CommandResult<T>,
+) -> CommandResult<T> {
+    set(on)?;
+    save().inspect_err(|_| {
+        if let Err(e) = set(!on) {
+            log::warn!("{e}");
+        }
+    })
+}
+
+fn set(app: &AppHandle, on: bool) -> CommandResult<()> {
     let autostart = app.autolaunch();
     let done = if on {
         autostart.enable()
@@ -47,4 +66,31 @@ fn set(app: &AppHandle, on: bool) -> Result<(), String> {
         autostart.disable()
     };
     done.map_err(|e| format!("couldn't change starting when you sign in: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    #[test]
+    fn it_changes_with_the_setting_or_not_at_all() {
+        let started = Cell::new(true);
+        let set = |on| {
+            started.set(on);
+            Ok(())
+        };
+        assert!(both(false, set, || Err::<(), _>("no room".into())).is_err());
+        assert!(started.get());
+        both(false, set, || Ok(())).unwrap();
+        assert!(!started.get());
+
+        let refused = both(
+            true,
+            |_| Err("no".into()),
+            || -> CommandResult<()> { panic!("saved what the system refused") },
+        );
+        assert!(refused.is_err());
+    }
 }
