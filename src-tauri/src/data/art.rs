@@ -13,8 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use buddy_link::Client;
-use buddy_link::client::Limits;
+use buddy_link::{Client, Limits};
 use buddy_set::{ItemKind, SetPack};
 use buddy_system::write_atomic;
 use serde::Serialize;
