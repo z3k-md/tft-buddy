@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use buddy_planner::{
     Disk, EditError, EditOutcome, Hex, PLANS_FILE, PlanState, PlanStore, PlannerEditArgs,
-    PlansFile, Team, Wanted,
+    PlansFile, Team, Wanted, arrange,
 };
 use buddy_set::Catalog;
 use buddy_system::now_ms;
@@ -132,11 +132,7 @@ impl Planner {
 
     /// Where a team would stand as a new board.
     fn arrange(&self, unit_ids: Vec<String>) -> Vec<Option<Hex>> {
-        let team = Team {
-            unit_ids,
-            ..Team::default()
-        };
-        buddy_planner::arrange(&self.catalog, &team, &self.holders(&team))
+        arrange(&self.catalog, unit_ids, |team| self.holders(team))
     }
 
     fn holders(&self, team: &Team) -> Vec<String> {

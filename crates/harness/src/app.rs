@@ -205,11 +205,7 @@ impl App {
     }
 
     fn arrange(&self, unit_ids: Vec<String>) -> Vec<Option<Hex>> {
-        let team = Team {
-            unit_ids,
-            ..Team::default()
-        };
-        arrange(&self.catalog, &team, &self.holders(&team))
+        arrange(&self.catalog, unit_ids, |team| self.holders(team))
     }
 
     /// Everyone on the board in the game has one star, and two on the bench have two.

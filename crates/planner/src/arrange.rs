@@ -129,10 +129,22 @@ fn second_cols(front: &[u8]) -> Vec<u8> {
     right.into_iter().chain(left).chain(FRONT_FILL).collect()
 }
 
-/// A hex for each of a team's units, by its place in [`Team::unit_ids`]. `None` for a unit the
-/// catalog lacks, and once the board is full. `holders` are the units with a full build: without any,
-/// cost alone says who matters most.
-pub fn arrange(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<Option<Hex>> {
+/// Where these champions would stand as a new board, each by its place in the list. `None` for one the
+/// catalog lacks, and once the board is full. `holders` gives the units of a team with a full build.
+pub fn arrange(
+    catalog: &Catalog,
+    unit_ids: Vec<String>,
+    holders: impl FnOnce(&Team) -> Vec<String>,
+) -> Vec<Option<Hex>> {
+    let team = Team {
+        unit_ids,
+        ..Team::default()
+    };
+    places(catalog, &team, &holders(&team))
+}
+
+/// [`arrange`] for a team with its +1 traits. Without any `holders`, cost alone says who matters most.
+pub(crate) fn places(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<Option<Hex>> {
     let lines = Lines::of(catalog, &team.unit_ids, holders);
     let ids = team.unit_ids.iter().map(String::as_str);
     let summon = summoned(catalog, ids, &team.bonus_traits).any(|s| !s.empowers_adjacent);
@@ -178,7 +190,7 @@ mod tests {
             unit_ids: ids(&catalog, names),
             ..Team::default()
         };
-        let hexes = arrange(&catalog, &team, &ids(&catalog, holders));
+        let hexes = places(&catalog, &team, &ids(&catalog, holders));
         std::array::from_fn(|row| {
             let at = |col| {
                 let hex = Hex {
@@ -264,7 +276,7 @@ mod tests {
             unit_ids: unit_ids.to_vec(),
             ..Team::default()
         };
-        arrange(catalog, &team, &[])
+        places(catalog, &team, &[])
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::arrange::{Team, arrange};
+use crate::arrange::{Team, places};
 use crate::edit::{EditError, EditErrorCode};
 use crate::hexes::{Occupancy, neighbours};
 use crate::last_board::FieldedUnit;
@@ -301,7 +301,7 @@ impl Board {
 }
 
 fn arranged(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<PlanUnit> {
-    let hexes = arrange(catalog, team, holders);
+    let hexes = places(catalog, team, holders);
     let stand = |(id, hex): (&String, _)| PlanUnit::new(id, hex);
     team.unit_ids.iter().zip(hexes).map(stand).collect()
 }
