@@ -18,7 +18,7 @@ use buddy_planner::{
     Change, CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
 };
 use buddy_set::Catalog;
-use buddy_system::now_ms;
+use buddy_system::{now_ms, write_atomic};
 
 use super::Planner;
 use super::news::News;
@@ -53,7 +53,7 @@ impl MatchFile {
         if self.on_disk == Some(game) || self.retry_at.is_some_and(|at| now < at) {
             return;
         }
-        let written = std::fs::write(&self.path, game.to_string());
+        let written = write_atomic(&self.path, game.to_string().as_bytes());
         self.on_disk = written.is_ok().then_some(game);
         self.retry_at = written.is_err().then(|| now + Self::RETRY);
         if let Err(e) = written {
@@ -308,8 +308,9 @@ mod tests {
         };
         let kept = || MatchFile::open(folder.join(MatchFile::NAME)).on_disk;
         let start = Instant::now();
+        std::fs::write(&folder, "in its way").unwrap();
         file.keep(game, start);
-        std::fs::create_dir(&folder).unwrap();
+        std::fs::remove_file(&folder).unwrap();
         file.keep(game, start + Duration::from_millis(50));
         assert_eq!(kept(), None, "too soon");
         file.keep(game, start + MatchFile::RETRY);

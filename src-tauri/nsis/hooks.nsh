@@ -27,6 +27,7 @@ Var DeleteSaved
     Delete "$APPDATA\${BUNDLEID}\plans.json.damaged"
     Delete "$APPDATA\${BUNDLEID}\plans.json.unread"
     Delete "$APPDATA\${BUNDLEID}\match-in-play"
+    Delete "$APPDATA\${BUNDLEID}\match-in-play.tmp"
     RMDir "$APPDATA\${BUNDLEID}"
 
     ; Downloads, and the web view's own files.
