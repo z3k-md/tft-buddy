@@ -104,8 +104,13 @@ impl Columns {
         let is_gloves = |id: &String| THIEFS_GLOVES.contains(&id.as_str());
         let is_gloves: Vec<bool> = header.items.iter().map(is_gloves).collect();
         // Each file numbers its own ids.
-        let unit_no = numbers(&mut self.units, header.units)?;
-        let item_no = numbers(&mut self.items, header.items)?;
+        let (all_units, unit_no) = joined(&self.units, header.units)?;
+        let (all_items, item_no) = joined(&self.items, header.items)?;
+        let too_many = |here: usize, more: usize| u32::try_from(here + more).is_err();
+        if too_many(self.unit.len(), units.len()) || too_many(self.item.len(), items.len()) {
+            return Err("too many boards".into());
+        }
+        (self.units, self.items) = (all_units, all_items);
         let mut copies = units.iter().zip(copies);
         for (&result, &count) in results.iter().zip(counts) {
             self.place.push((result & 7) + 1);
@@ -123,8 +128,8 @@ impl Columns {
                 let on = on.iter().map(|&i| ItemNo(item_no[usize::from(i)]));
                 self.item.extend(on);
             }
-            self.unit_end.push(offset(self.unit.len())?);
-            self.item_end.push(offset(self.item.len())?);
+            self.unit_end.push(self.unit.len() as u32);
+            self.item_end.push(self.item.len() as u32);
         }
         Ok(())
     }
@@ -250,16 +255,12 @@ pub(super) fn number(all: &mut Vec<String>, id: String) -> Option<u8> {
     u8::try_from(at).ok().filter(|&n| n != u8::MAX)
 }
 
-/// The numbers of a file's ids in `all`, which learns the new ones.
-fn numbers(all: &mut Vec<String>, ids: Vec<String>) -> Result<Vec<u8>, String> {
-    ids.into_iter()
-        .map(|id| number(all, id))
-        .collect::<Option<_>>()
-        .ok_or_else(|| "over 255 different ids".into())
-}
-
-fn offset(n: usize) -> Result<u32, String> {
-    u32::try_from(n).map_err(|_| "too many boards".into())
+/// `known` with a file's new `ids` after them, and the number there of each of the file's.
+fn joined(known: &[String], ids: Vec<String>) -> Result<(Vec<String>, Vec<u8>), String> {
+    let mut all = known.to_vec();
+    let numbers = ids.into_iter().map(|id| number(&mut all, id));
+    let numbers = numbers.collect::<Option<_>>();
+    Ok((all, numbers.ok_or("over 255 different ids")?))
 }
 
 #[cfg(test)]
@@ -351,6 +352,19 @@ mod tests {
         assert!(b.set_comps(&file(comps, &[1])).is_err());
         assert!(b.set_comps(&file(comps, &[0, 0])).is_err());
         assert!(b.set_comps(&file(comps, &[NO_COMP])).is_ok());
+    }
+
+    #[test]
+    fn a_file_with_more_ids_than_there_are_numbers_adds_nothing() {
+        let mut columns = Columns::default();
+        columns.push_file(&file(HEADER, &COLUMNS)).unwrap();
+        let before = columns.clone();
+        let more: Vec<String> = (0..255).map(|n| format!("item {n}")).collect();
+        let header = serde_json::json!({
+            "units": ["Zed"], "items": more, "boards": 0, "copies": 0, "held": 0,
+        });
+        assert!(columns.push_file(&file(&header.to_string(), &[])).is_err());
+        assert_eq!((columns.units, columns.items), (before.units, before.items));
     }
 
     #[test]
