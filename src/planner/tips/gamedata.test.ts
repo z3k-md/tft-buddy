@@ -1,11 +1,11 @@
-// `bun test`. The game's own text, over the frozen Set 19 game data: a copy of the bundled
-// data/gamedata.json, so a patch refresh changes no test of it. The items' tests and "every bundled
-// trait" read the bundled file itself.
+// `bun test`. The game's own text, over frozen copies of some of the bundled data/gamedata.json, so a
+// patch refresh changes no test of it. Only "every" trait and item read the bundled file itself.
 import { describe, expect, test } from 'bun:test';
 import bundled from '../../../data/gamedata.json';
 import setpack from '../../../data/setpack.json';
 import set19 from '../../../crates/planner/tests/fixtures/gamedata.set19.json';
 import { GameText, withLiveBreakpoints } from './gamedata';
+import items from './items.set19.json';
 import { plain } from './testing';
 import type { GameData } from '../../contract';
 
@@ -98,10 +98,10 @@ describe('the Set 19 game text', () => {
 });
 
 describe('items', () => {
-  const id = (name: string) => setpack.items.find((i) => i.name === name)!.id;
-  const tip = (name: string) => live.item(id(name))!;
-  const said = (name: string) => tip(name).desc.map(plain);
-  const stats = (name: string) => tip(name).stats.map((s) => `${s.value} ${s.stat}`);
+  const frozen = new GameText({ ...set19, items: Object.values(items) } as unknown as GameData);
+  const tip = (name: keyof typeof items) => frozen.item(items[name].id)!;
+  const said = (name: keyof typeof items) => tip(name).desc.map(plain);
+  const stats = (name: keyof typeof items) => tip(name).stats.map((s) => `${s.value} ${s.stat}`);
 
   test('an item gives its stats, each with its icon', () => {
     expect(stats('Edge of Night')).toEqual(['10% ad', '10% ap', '20 armor', '15% as']);

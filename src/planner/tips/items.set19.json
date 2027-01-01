@@ -1,0 +1,138 @@
+{
+  "Edge of Night": {
+    "id": "DA_EdgeOfNight",
+    "stats": "<TFTCurveTable row=\"AttackDamage\" icon=\"icon.AD\" format=\"percent\" type=\"stat\"/> <TFTCurveTable row=\"AbilityPower\" icon=\"icon.AP\" format=\"percent\" type=\"stat\"/> <TFTCurveTable row=\"Armor\" icon=\"icon.Armor\" type=\"stat\"/> <TFTCurveTable row=\"AttackSpeed\" icon=\"icon.AS\" format=\"percentMinusOne\" type=\"stat\"/>",
+    "desc": "At <TFTCurveTable row=\"HPPercentageToProcAt\" format=\"percent\"/> Health, briefly become untargetable, shed negative effects, and heal <TFTCurveTable row=\"MissingHPHeal\" format=\"percent\"/> missing health.",
+    "curves": {
+      "AbilityPower": [[1.0, 0.1]],
+      "Armor": [[1.0, 20.0]],
+      "AttackDamage": [[1.0, 0.1]],
+      "AttackSpeed": [[1.0, 1.15]],
+      "HPPercentageToProcAt": [[1.0, 0.4]],
+      "MissingHPHeal": [[1.0, 0.15]]
+    }
+  },
+  "Void Gauntlet": {
+    "id": "DA_Artifact_VoidGauntlet",
+    "stats": "<TFTCurveTable row=\"HealthBase\" type=\"stat\" icon=\"icon.Health\"/> <TFTCurveTable row=\"DurabilityBase\" type=\"stat\" icon=\"icon.Dura\" format=\"invertedPercent\"/>",
+    "desc": "Store <TFTCurveTable row=\"HealthStoreInitial\" format=\"percent\"/> max Health plus <TFTCurveTable row=\"HealthStoreTickAmount\" format=\"percent\"/> more every second. On death, unleash the stored Health as magic damage split between enemies within 4 hexes.\r\n\r\n<rules>Unique - only 1 per champion</>",
+    "curves": {
+      "DurabilityBase": [[1.0, 0.9]],
+      "HealthBase": [[1.0, 300.0]],
+      "HealthStoreInitial": [[1.0, 0.3]],
+      "HealthStoreTickAmount": [[1.0, 0.025]]
+    }
+  },
+  "Steadfast Heart": {
+    "id": "DA_SteadfastHeart",
+    "stats": "<TFTAttribute attributeId=\"TFTCalculationAttributes.HealthCalc1\" icon=\"icon.Health\" type=\"stat\" fallbackRow=\"Base_Health\"/> <TFTCurveTable row=\"Base_Armor\" icon=\"icon.Armor\" type=\"stat\"/> <TFTCurveTable row=\"Base_CritChance\" icon=\"icon.CritChance\" type=\"stat\" format=\"percent\"/>",
+    "desc": "Gain <TFTCurveTable row=\"LowHealthIncDmgMod\"/>% Durability. While above <TFTCurveTable row=\"MaxHealthThreshold\" format=\"percent\"/> Health, instead gain <TFTCurveTable row=\"HighHealthIncomingDmgMod\"/>%  Durability.{Augment.Variant.HeartofSteel.Tooltip}",
+    "curves": {
+      "Base_Armor": [[1.0, 20.0]],
+      "Base_CritChance": [[1.0, 0.2]],
+      "HighHealthIncomingDmgMod": [[1.0, 15.0]],
+      "LowHealthIncDmgMod": [[1.0, 5.0]],
+      "MaxHealthThreshold": [[1.0, 0.5]]
+    },
+    "attributes": {
+      "TFTCalculationAttributes.HealthCalc1": [300.0, 300.0, 300.0, 300.0]
+    }
+  },
+  "Spatula": {
+    "id": "DA_Component_Spatula",
+    "desc": "<rules>It must do something...</>"
+  },
+  "Lich Bane": {
+    "id": "DA_Artifact_LichBane",
+    "stats": "<TFTCurveTable row=\"AbilityPower\" type=\"stat\" format=\"percent\" icon=\"Icon.AP\"/> <TFTCurveTable row=\"AttackSpeed\" type=\"stat\" icon=\"Icon.AS\" format=\"percentMinusOne\"/>",
+    "desc": "The holder’s first attack after each Ability cast deals <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\"/> bonus magic damage.\r\n\r\n<Rules>Damage increases based on Stage.</>",
+    "curves": {
+      "AbilityPower": [
+        [1.0, 0.55],
+        [8.0, 0.55]
+      ],
+      "AttackSpeed": [
+        [1.0, 1.1],
+        [8.0, 1.1]
+      ]
+    },
+    "attributes": {
+      "TFTCalculationAttributes.GenericCalc1": [175.0, 275.0, 375.0, 475.0, 575.0, 575.0]
+    }
+  },
+  "Nashor's Tooth": {
+    "id": "DA_NashorsTooth",
+    "stats": "<TFTCurveTable row=\"HealthBase\" icon=\"Icon.Health\" type=\"stat\"/> <TFTCurveTable row=\"AbilityPowerBase\" icon=\"Icon.AP\" format=\"percent\" type=\"stat\"/> <TFTCurveTable row=\"AttackSpeedBase\" icon=\"Icon.AS\" format=\"percentMinusOne\" type=\"stat\"/> <TFTCurveTable row=\"CritChance\" icon=\"icon.Critchance\" format=\"percent\" type=\"stat\"/> ",
+    "desc": "Attacks grant <TFTCurveTable row=\"ManaPerAttack\"/> bonus Mana, increased to <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\" fallbackRow=\"Default_CritBonus\"/> if they critically strike.",
+    "curves": {
+      "AbilityPowerBase": [[1.0, 0.15]],
+      "AttackSpeedBase": [[1.0, 1.15]],
+      "CritChance": [[1.0, 0.2]],
+      "HealthBase": [[1.0, 150.0]],
+      "ManaPerAttack": [[1.0, 2.0]]
+    },
+    "attributes": {
+      "TFTCalculationAttributes.GenericCalc1": [4.0, 4.0, 4.0, 4.0]
+    }
+  },
+  "Aegis of Dawn": {
+    "id": "DA_Artifact_AegisOfDawn",
+    "stats": "<TFTCurveTable row=\"BaseHealth\" icon=\"icon.Health\" type=\"stat\"/> <TFTCurveTable row=\"BaseArmor\" icon=\"icon.Armor\" type=\"stat\"/>",
+    "desc": "Every <TFTCurveTable row=\"AOEFrequency\"/> seconds, steal <TFTCurveTable row=\"ArmorSteal\"/> Armor from enemies within 1-hex and heal <TFTAttribute attributeID=\"TFTCalculationAttributes.GenericCalc1\" format=\"percent\"/> of the holder's Armor.\r\n\r\nIf Aegis of Dusk is also equipped, trigger this item's effect every <TFTCurveTable row=\"DuskBonusFrequency\"/> seconds instead.\r\n\r\n<Rules>Healing increases based on Stage.</>",
+    "curves": {
+      "AOEFrequency": [[1.0, 2.5]],
+      "ArmorSteal": [[1.0, 3.0]],
+      "BaseArmor": [[1.0, 50.0]],
+      "BaseHealth": [[1.0, 400.0]],
+      "DuskBonusFrequency": [[1.0, 1.25]]
+    }
+  },
+  "Cappa Juice": {
+    "id": "DA_Artifact_CappaJuice",
+    "stats": "<TFTCurveTable row=\"Base_AD\" icon=\"icon.AD\" format=\"percent\" type=\"stat\"/> <TFTCurveTable row=\"Base_AP\" icon=\"icon.AP\" format=\"percent\" type=\"stat\"/> <TFTCurveTable row=\"Base_AS\" type=\"stat\" icon=\"Icon.AS\" format=\"percentMinusOne\"/>",
+    "desc": "The holder dons a Hat on each takedown. The holder gains <TFTCurveTable row=\"APPerStack\" format=\"percent\"/> Attack Damage and Ability Power per Hat. On death lose <TFTCurveTable row=\"PercentLossOnDeath\" format=\"percent\"/> of all Hats.\r\n\r\n<rules>Current Hats:</> <TFTAttribute attributeID=\"TFTItemAttributes.Stack\" style=\"rules\"/>",
+    "curves": {
+      "APPerStack": [[1.0, 0.01]],
+      "Base_AD": [[1.0, 0.25]],
+      "Base_AP": [[1.0, 0.25]],
+      "Base_AS": [[1.0, 1.25]],
+      "PercentLossOnDeath": [[1.0, 0.2]]
+    }
+  },
+  "Hextech Gunblade": {
+    "id": "DA_HextechGunblade",
+    "stats": "<TFTCurveTable type=\"stat\" row=\"BaseAD\" format=\"percent\" icon=\"Icon.AD\"/> <TFTCurveTable type=\"stat\" row=\"BaseAP\" format=\"percent\" icon=\"Icon.AP\"/> <TFTCurveTable type=\"stat\" row=\"BaseOmnivamp\" format=\"percent\" icon=\"Icon.Omnivamp\"/> <TFTCurveTable type=\"stat\" row=\"BaseManaRegen\" icon=\"Icon.ManaRegen\"/>",
+    "desc": "Heal the lowest percent Health ally for <TFTCurveTable row=\"DamageToHealRatio\" format=\"percent\"/> of damage dealt.\r\n\r\nAlly Healing: <TFTAttribute attributeID=\"TFTCalculationAttributes.HealthCalc1\" precision=\"0\"/>",
+    "curves": {
+      "BaseAD": [[1.0, 0.2]],
+      "BaseAP": [[1.0, 0.2]],
+      "BaseManaRegen": [[1.0, 1.0]],
+      "BaseOmnivamp": [[1.0, 0.15]],
+      "DamageToHealRatio": [[1.0, 0.2]]
+    }
+  },
+  "Adaptive Helm": {
+    "id": "DA_AdaptiveHelm",
+    "stats": "<TFTCurveTable row=\"MagicResistBase\" type=\"stat\" icon=\"Icon.MR\"/> <TFTCurveTable row=\"ManaRegenBase\" type=\"stat\" icon=\"Icon.ManaRegen\"/>",
+    "desc": "Gain an additional <TFTCurveTable row=\"ManaMultiplierFromAllSources\" format=\"percent\"/> Mana from all sources. The wearer gains an additional bonus based on their Role:\r\n\r\nTanks and Fighters: Gain <TFTCurveTable row=\"ArmorForTanksAndFighters\"/> Armor and Magic Resistance.\r\n\r\nOther Roles: Gain <TFTCurveTable row=\"ADForOthers\" format=\"percent\"/> Attack Damage and Ability Power.",
+    "curves": {
+      "ADForOthers": [[1.0, 0.1]],
+      "ArmorForTanksAndFighters": [[1.0, 35.0]],
+      "MagicResistBase": [[1.0, 20.0]],
+      "ManaMultiplierFromAllSources": [[1.0, 0.15]],
+      "ManaRegenBase": [[1.0, 3.0]]
+    }
+  },
+  "Radiant Adaptive Helm": {
+    "id": "DA_AdaptiveHelm_Radiant",
+    "stats": "<TFTCurveTable row=\"MagicResistBase\" type=\"stat\" icon=\"Icon.MR\"/> <TFTCurveTable row=\"ManaRegenBase\" type=\"stat\" icon=\"Icon.ManaRegen\"/>",
+    "desc": "Gain an additional <TFTCurveTable row=\"ManaMultiplierFromAllSources\" format=\"percent\" style=\"colorRadiant\"/> Mana from all sources. The wearer gains an additional bonus based on their Role:\r\n\r\nTanks and Fighters: Gain <TFTCurveTable row=\"ArmorForTanksAndFighters\" style=\"colorRadiant\"/> Armor and Magic Resistance.\r\n\r\nOther Roles: Gain <TFTCurveTable row=\"ADForOthers\" format=\"percent\" style=\"colorRadiant\"/> Attack Damage and Ability Power.",
+    "curves": {
+      "ADForOthers": [[1.0, 0.35]],
+      "ArmorForTanksAndFighters": [[1.0, 85.0]],
+      "MagicResistBase": [[1.0, 40.0]],
+      "ManaMultiplierFromAllSources": [[1.0, 0.3]],
+      "ManaRegenBase": [[1.0, 6.0]]
+    }
+  }
+}
