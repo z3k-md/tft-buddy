@@ -372,13 +372,7 @@ mod tests {
 
     fn list(hp: u32) -> Reading {
         Reading::Players {
-            players: Some(vec![Player {
-                slot: 0,
-                name: Some(String::new()),
-                hp: Some(hp),
-                you: true,
-                id: None,
-            }]),
+            players: Some(vec![Player::local(0, Some(hp))]),
         }
     }
 

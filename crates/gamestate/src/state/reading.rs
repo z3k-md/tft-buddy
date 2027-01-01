@@ -245,6 +245,19 @@ pub struct Player {
     pub id: Option<u32>,
 }
 
+impl Player {
+    /// The local player's row, its name as saved lists have it.
+    pub(crate) fn local(slot: usize, hp: Option<u32>) -> Self {
+        Self {
+            slot,
+            name: Some(String::new()),
+            hp,
+            you: true,
+            id: None,
+        }
+    }
+}
+
 /// The loading screen before a match: a card for each player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Loading {

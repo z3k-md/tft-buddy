@@ -80,17 +80,16 @@ impl Pipeline for PlayersPipeline {
         self.opponents.read_names(&ids, self.ocr.as_ref());
         let mut ids = ids.into_iter();
         let player = |(row, slot): (&Row, usize)| {
-            let (id, name) = if row.you {
-                (None, Some(""))
-            } else {
-                let id = ids.next().flatten();
-                (id, id.and_then(|id| self.opponents.name(id)))
-            };
+            if row.you {
+                return Player::local(slot, row.hp);
+            }
+            let id = ids.next().flatten();
+            let name = id.and_then(|id| self.opponents.name(id));
             Player {
                 slot,
                 name: name.map(str::to_string),
                 hp: row.hp,
-                you: row.you,
+                you: false,
                 id,
             }
         };
