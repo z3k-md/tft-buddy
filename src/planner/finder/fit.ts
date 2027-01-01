@@ -63,14 +63,12 @@ export function useFit(opts: {
     return { unit_id: unit.id, team: [...copies.keys()].sort(), levels: levels.value };
   });
   const boards = () => opts.pack.value?.explorer_boards ?? null;
-  const { result } = useAnswers(
-    async (q: Question | null) =>
-      q ? changesOf(q, await opts.bridge.fit(q.team, q.unit_id, q.levels)) : [],
-    () => asking.value,
-    JSON.stringify,
+  const { result } = useAnswers({
+    question: () => asking.value,
+    ask: async (q) => (q ? changesOf(q, await opts.bridge.fit(q.team, q.unit_id, q.levels)) : []),
     boards,
-    computed(() => up.value && !!asking.value && !!boards())
-  );
+    active: computed(() => up.value && !!asking.value && !!boards()),
+  });
   /** Best first, joining last. The last ones stay up while the next are worked out. */
   return computed(() => (asking.value && result.value) || []);
 }

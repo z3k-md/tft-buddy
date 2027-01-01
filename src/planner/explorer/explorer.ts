@@ -46,17 +46,16 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
 
   const boards = () => pack.value?.explorer_boards ?? null;
   const ranked = computed(() => !!boards());
-  const answers = useAnswers<Question, Question & { from: string | null; table: Table }>(
-    async (q) => ({
+  const answers = useAnswers<Question, Question & { from: string | null; table: Table }>({
+    question: () => ({ cards: cards.value, levels: filters.levels.value }),
+    ask: async (q) => ({
       ...q,
       from: boards(),
       table: await bridge.table(toFilters(q.cards), q.levels),
     }),
-    () => ({ cards: cards.value, levels: filters.levels.value }),
-    JSON.stringify,
     boards,
-    computed(() => open.value && ranked.value)
-  );
+    active: computed(() => open.value && ranked.value),
+  });
   /** Never one from other boards: the ranks and regions beside it are these ones'. */
   const answer = computed(() => {
     const last = answers.result.value;

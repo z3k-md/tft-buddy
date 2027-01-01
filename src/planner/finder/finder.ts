@@ -67,21 +67,19 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   );
   /** How all the games went by final level, whatever is searched: what those at the levels picked are
    * held against. */
-  const everyone = useAnswers<null, LevelCell[]>(
-    async () => (await bridge.explore([], null)).levels.all,
-    () => null,
-    String,
+  const everyone = useAnswers<null, LevelCell[]>({
+    question: () => null,
+    ask: async () => (await bridge.explore([], null)).levels.all,
     boards,
-    computed(() => ranked.value && !!levels.value)
-  );
+    active: computed(() => ranked.value && !!levels.value),
+  });
   // With nothing searched too, for the grid of levels.
-  const answers = useAnswers<Question, Answer>(
-    async (asked) => ({ ...asked, explored: await bridge.explore(asked.terms, asked.levels) }),
-    () => ({ terms: question.value, levels: levels.value }),
-    JSON.stringify,
+  const answers = useAnswers<Question, Answer>({
+    question: () => ({ terms: question.value, levels: levels.value }),
+    ask: async (q) => ({ ...q, explored: await bridge.explore(q.terms, q.levels) }),
     boards,
-    ranked
-  );
+    active: ranked,
+  });
   /** Null for nothing searched, and until it's known. The last one stays up while the next is
    * worked out. */
   const answer = computed(() => {

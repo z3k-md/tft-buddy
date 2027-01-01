@@ -10,16 +10,15 @@ function answers() {
   const question = ref('a');
   const boards = ref('one');
   const got = mountSetup(() =>
-    useAnswers<string, string | null>(
-      (q) => {
+    useAnswers<string, string | null>({
+      question: () => question.value,
+      ask(q) {
         asked.push({ question: q, ...pending() });
         return asked.at(-1)!.promise;
       },
-      () => question.value,
-      String,
-      () => boards.value,
-      ref(true)
-    )
+      boards: () => boards.value,
+      active: ref(true),
+    })
   ).result;
   return { ...got, asked, question, boards };
 }

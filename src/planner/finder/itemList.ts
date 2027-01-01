@@ -79,13 +79,13 @@ export function useItemList(opts: {
   const crafted = computed(() => new Set(opts.pack.value?.items));
   const holding = computed(() => holdingOf(opts.index(), opts.finder, crafted.value));
 
-  const { result } = useAnswers<Holding | null, Builds | null>(
-    async (h) => (h ? opts.bridge.statsBuilds(h.unit_id, h.items) : null),
-    () => holding.value,
-    JSON.stringify,
-    () => (opts.pack.value ? `${opts.pack.value.patch} ${opts.pack.value.sampled_boards}` : null),
-    computed(() => !!holding.value)
-  );
+  const { result } = useAnswers<Holding | null, Builds | null>({
+    question: () => holding.value,
+    ask: async (h) => (h ? opts.bridge.statsBuilds(h.unit_id, h.items) : null),
+    boards: () =>
+      opts.pack.value ? `${opts.pack.value.patch} ${opts.pack.value.sampled_boards}` : null,
+    active: computed(() => !!holding.value),
+  });
   const ranked = computed(() =>
     holding.value && result.value?.unit_id === holding.value.unit_id ? result.value : null
   );

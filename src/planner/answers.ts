@@ -2,17 +2,19 @@
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import { errorText } from '../errors';
 
-/** Rust's answer to `question` from the ranked boards, asked for while `active`. The last one stays
- * up while the next is worked out, and a few are kept, by `keyOf` their question, for as long as
- * `boards` names the same ones. */
-export function useAnswers<Q, A>(
-  ask: (question: Q) => Promise<A>,
-  question: () => Q,
-  keyOf: (question: Q) => string,
-  boards: () => string | null,
-  active: Ref<boolean>
-) {
-  const cache = new Map<string, A>();
+/** Rust's answer to `question` from the ranked boards. The last one stays up while the next is worked
+ * out, and a few are kept. */
+export function useAnswers<Q, A>(options: {
+  /** Plain data: two that read the same as JSON are one. */
+  question: () => Q;
+  ask: (question: Q) => Promise<A>;
+  /** Names the boards: an answer is from the ones there were as it was asked. */
+  boards: () => string | null;
+  /** Nothing is asked otherwise. */
+  active: Readonly<Ref<boolean>>;
+}) {
+  const { question, ask, boards, active } = options;
+  const kept = new Map<string, A>();
   const result = shallowRef<A | null>(null);
   const error = ref('');
   const busy = ref(false);
@@ -20,9 +22,8 @@ export function useAnswers<Q, A>(
   /** Settles once no question is being worked out: they go one at a time, the latest next. */
   let asked: Promise<unknown> = Promise.resolve();
   watch(
-    [() => keyOf(question()), attempt, boards, active],
-    async ([id, , from, on], previous, onCleanup) => {
-      if (previous[2] !== from) cache.clear();
+    [() => JSON.stringify([boards(), question()]), active, attempt],
+    async ([id, on], _, onCleanup) => {
       if (!on) {
         busy.value = false;
         return;
@@ -33,10 +34,10 @@ export function useAnswers<Q, A>(
       onCleanup(() => (current = false));
       error.value = '';
       // An answer can be null, and is kept like any other.
-      const known = cache.has(id);
+      const known = kept.has(id);
       busy.value = !known;
       if (known) {
-        result.value = cache.get(id)!;
+        result.value = kept.get(id)!;
         return;
       }
       try {
@@ -45,11 +46,8 @@ export function useAnswers<Q, A>(
         const asking = ask(now);
         asked = asking.catch(() => undefined);
         const answer = await asking;
-        // New boards may have come while it was on its way.
-        if (boards() === from) {
-          cache.set(id, answer);
-          if (cache.size > 20) cache.delete(cache.keys().next().value!);
-        }
+        kept.set(id, answer);
+        if (kept.size > 20) kept.delete(kept.keys().next().value!);
         if (!current) return;
         result.value = answer;
       } catch (e) {

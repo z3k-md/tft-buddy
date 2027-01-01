@@ -34,12 +34,11 @@ export function useBreakdown(opts: {
   const active = computed(
     () => opts.visible?.value !== false && opts.plan.value.copies.size >= MIN_TEAM && !!boards()
   );
-  const { result, busy } = useAnswers(
-    ({ unit_ids, bonus_traits }) => opts.bridge.breakdown(unit_ids, bonus_traits),
-    () => board.value,
-    JSON.stringify,
+  const { result, busy } = useAnswers({
+    question: () => board.value,
+    ask: ({ unit_ids, bonus_traits }) => opts.bridge.breakdown(unit_ids, bonus_traits),
     boards,
-    active
-  );
+    active,
+  });
   return { breakdown: computed(() => (active.value ? result.value : null)), busy };
 }
