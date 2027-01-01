@@ -11,7 +11,7 @@ export const shopMarks = createMarksSwitch((on) => invoke('set_shop_marks', { on
 export const toggleMarks = () => void shopMarks.set(!shopMarks.on.value).catch(() => undefined);
 
 /** Calls back with the status now and then once a second, and keeps the marks switch to it. */
-export async function watchStatus(onStatus: (status: Status) => void): Promise<UnlistenFn> {
+export function watchStatus(onStatus: (status: Status) => void): Promise<UnlistenFn> {
   const status = latest(
     () => invoke('get_status'),
     (now) => {
@@ -19,7 +19,5 @@ export async function watchStatus(onStatus: (status: Status) => void): Promise<U
       onStatus(now);
     }
   );
-  const unlisten = await listen('status', status.accept);
-  void status.load();
-  return unlisten;
+  return status.loadAfter(listen('status', status.accept));
 }

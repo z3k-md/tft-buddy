@@ -13,15 +13,11 @@ export type Stats = ReturnType<typeof useStats>;
 export function useStats(bridge: PlannerBridge) {
   const keep = useSubscriptions();
   const overview = shallowRef<StatsOverview | null>(null);
-  const { load } = latest(
+  const sent = latest(
     () => bridge.stats(),
     (o) => (overview.value = o)
   );
-  onMounted(async () => {
-    // Listening first, so a change while the first answer is on its way isn't missed.
-    await keep(bridge.onStats(() => void load()));
-    void load();
-  });
+  onMounted(() => void sent.loadAfter(keep(bridge.onStats(sent.load))));
   const pack = computed(() => overview.value?.pack ?? null);
   return { overview, pack };
 }

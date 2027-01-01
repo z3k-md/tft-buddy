@@ -57,8 +57,7 @@ let started = false;
 function start() {
   if (started) return;
   started = true;
-  void manifest.load();
-  if (!mock) listen('art', manifest.load).catch(() => undefined);
+  manifest.loadAfter(listen('art', manifest.load)).catch(() => undefined);
 }
 
 /**

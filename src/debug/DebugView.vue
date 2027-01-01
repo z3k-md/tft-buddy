@@ -24,7 +24,7 @@
       line.value = view(status, last);
     }
   );
-  void useEvent('planner://collab', collab.accept).then(collab.load);
+  void collab.loadAfter(useEvent('planner://collab', collab.accept));
 
   const collapsed = computed(() => payload.value?.collapsed ?? false);
   const drag = () => void getCurrentWindow().startDragging();

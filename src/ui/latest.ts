@@ -4,19 +4,22 @@
  */
 export function latest<T>(ask: () => Promise<T>, take: (value: T) => void) {
   let newest = 0;
+  async function load() {
+    const n = ++newest;
+    try {
+      const value = await ask();
+      if (n === newest) take(value);
+    } catch {
+      // Every screen works without it.
+    }
+  }
   return {
-    async load() {
-      const n = ++newest;
-      try {
-        const value = await ask();
-        if (n === newest) take(value);
-      } catch {
-        // Every screen works without it.
-      }
-    },
+    load,
     accept(value: T) {
       newest++;
       take(value);
     },
+    /** Loads it once its changes are heard, or can't be, so none is missed in between. */
+    loadAfter: <L>(listening: Promise<L>) => listening.finally(() => void load()),
   };
 }

@@ -15,8 +15,7 @@
     () => invoke('collab_badge'),
     (b) => (badge.value = b)
   );
-  // One sent before this page loaded was missed.
-  void useEvent('collab://badge', sent.accept).then(sent.load);
+  void sent.loadAfter(useEvent('collab://badge', sent.accept));
 
   const card = (on: boolean) => void invoke('collab_card', { on });
   function drag() {
