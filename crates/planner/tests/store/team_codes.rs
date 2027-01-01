@@ -173,6 +173,7 @@ fn a_code_is_found_in_the_text_around_it() {
     let code = "023e9000000000000000000000000000TFTSet19";
     assert_eq!(read(&format!("é{code}é")), ahri());
     assert_eq!(read(&format!("{code}_ next")), ahri());
+    assert_eq!(read(&format!("{code}_Act2")), ahri());
     // After a lookalike, and after an old code.
     assert_eq!(read(&format!("02zz {code}")), ahri());
     assert_eq!(

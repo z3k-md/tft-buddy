@@ -60,7 +60,7 @@ struct TeamCode<'a> {
     old: bool,
     /// Planner ids in slot order, each once, without the empty slots.
     ids: Vec<u16>,
-    /// `"TFTSet19"`, maybe with `_word` parts after it, or [`PBE_SET`].
+    /// `"TFTSet19"`, or [`PBE_SET`].
     set: &'a str,
 }
 
@@ -92,20 +92,17 @@ impl TeamCode<'_> {
     }
 }
 
-/// The set name the text starts with: `TFTSet19` and any `_word` parts after it, or [`PBE_SET`].
+/// The set name the text starts with: `TFTSet19`, or [`PBE_SET`]. Any `_word` after it, such as
+/// `_Act2`, says nothing of which set it is.
 fn set_name(text: &str) -> Option<&str> {
-    let end = text.find(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-    let mut words = text[..end.unwrap_or(text.len())].split('_');
-    let set = words.next()?;
+    let end = text.find(|c: char| !c.is_ascii_alphanumeric());
+    let set = &text[..end.unwrap_or(text.len())];
     if set == PBE_SET {
         return Some(set);
     }
     let number = set.strip_prefix("TFTSet")?;
-    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let parts = words.take_while(|word| !word.is_empty());
-    Some(&text[..set.len() + parts.map(|word| 1 + word.len()).sum::<usize>()])
+    let numbered = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    numbered.then_some(set)
 }
 
 /// The code for these units, each once in the order they come, or why there is none.
@@ -148,7 +145,6 @@ pub fn import(catalog: &Catalog, text: &str) -> Result<ImportReport, EditError> 
         })?;
     if code.old || (code.set != catalog.set_name() && code.set != PBE_SET) {
         let set = code.set.strip_prefix("TFTSet").unwrap_or(code.set);
-        let set = set.split('_').next().unwrap_or(set);
         let old = if code.old {
             " (an old code format)"
         } else {
