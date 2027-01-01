@@ -25,7 +25,7 @@
   import type { Shown } from './shown';
   import type { FinderTab } from './tabs';
   import type { Levels, OverviewPack, StatsOverview, Term } from '../../contract';
-  import { itemsOf, onlyUnit, unitsOf } from '../terms';
+  import { itemsOf, onlyUnit, unitsOf } from '../rules/terms';
   import TraitMembers from './TraitMembers.vue';
   import type { PlanActions } from '../usePlanActions';
 

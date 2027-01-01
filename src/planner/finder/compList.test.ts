@@ -10,7 +10,7 @@ import { boardOf, type ListedComp } from './listedComp';
 import { useFinder } from './finder';
 import { set19 } from '../mock/set19';
 import type { Explored, OverviewPack, PlanSummary } from '../../contract';
-import { itemTerm, unitTerm } from '../terms';
+import { itemTerm, unitTerm } from '../rules/terms';
 
 const index = new CatalogIndex(set19);
 const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;

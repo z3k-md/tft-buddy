@@ -10,7 +10,7 @@ import { fromAnswer, fromPack, type ListedComp } from './listedComp';
 import { savedBoards } from '../plans';
 import { compMatches, pickLineup, sortComps, type CompSort } from '../comps';
 import type { OverviewPack, PlanSummary, StatsComp, Term } from '../../contract';
-import { termName } from '../terms';
+import { termName } from '../rules/terms';
 
 /** The comps of the games with everything searched, or of those without some of it. */
 export interface CompSection {

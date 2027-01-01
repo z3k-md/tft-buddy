@@ -1,5 +1,5 @@
 // Final levels in the search: the ones told apart, and the run of them the player picks.
-import { LEVEL_BANDS, type LevelCell, type Levels } from '../contract';
+import { LEVEL_BANDS, type LevelCell, type Levels } from '../../contract';
 
 const LAST = LEVEL_BANDS.length - 1;
 /** As the ranked boards' answers have them, in order: ≤7, 8, 9 and 10+. */

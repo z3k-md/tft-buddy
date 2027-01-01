@@ -2,11 +2,11 @@
 import { describe, expect, test } from 'bun:test';
 import gamedata from '../../../crates/planner/tests/fixtures/gamedata.set19.json';
 import { CatalogIndex } from '../catalog';
-import { GameText } from '../tips/gamedata';
+import { GameText } from '../gametext/gamedata';
 import type { GameData } from '../../contract';
 import { findRoutes, SMEECH, TRAITS_NEEDED, type RouteAsk } from './routes';
 import { set19 } from '../mock/set19';
-import { activeTraits, tallyTraits, type Stars } from '../tally';
+import { activeTraits, tallyTraits, type Stars } from '../rules/tally';
 
 const { unlockable } = new GameText(gamedata as unknown as GameData);
 const index = new CatalogIndex(set19, unlockable);

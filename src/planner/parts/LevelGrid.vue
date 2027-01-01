@@ -2,7 +2,7 @@
   // How games went by the final level they reached and, for a champion, its star: a level and a
   // star are each a click, and a cell is both. Without stars it's one row, the levels alone.
   import Average from './Average.vue';
-  import { LEVELS } from '../levels';
+  import { LEVELS } from '../rules/levels';
   import { fmtCount, fmtGames } from '../../ui/numbers';
   import { THIN_COPIES, type LevelCell, type LevelGrid } from '../../contract';
   import { tips } from '../tips/tips';

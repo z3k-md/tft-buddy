@@ -6,7 +6,7 @@ import { plural } from '../../ui/numbers';
 import type { PlanView } from '../planView';
 import { workerFinder, type RouteFinder } from './routeFinder';
 import { MOST_SLOTS, SMEECH, TEAM_SLOTS, type Route, type RouteAsk } from './routes';
-import { activeTraits, tallyTraits, type Stars } from '../tally';
+import { activeTraits, tallyTraits, type Stars } from '../rules/tally';
 
 export interface RouteOptions {
   /** Whether the player has them open. */

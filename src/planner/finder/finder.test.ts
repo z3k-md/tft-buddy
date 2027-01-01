@@ -8,10 +8,10 @@ import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFinder } from './finder';
 import type { FinderTab } from './tabs';
-import { averageAt, levelsText } from '../levels';
+import { averageAt, levelsText } from '../rules/levels';
 import { set19 } from '../mock/set19';
 import type { Explored, OverviewPack, Term } from '../../contract';
-import { itemTerm, termName, unitTerm } from '../terms';
+import { itemTerm, termName, unitTerm } from '../rules/terms';
 
 const index = new CatalogIndex(set19);
 const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;

@@ -7,7 +7,7 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import { costVar } from '../../ui/colours';
-  import type { GameText } from './gamedata';
+  import type { GameText } from '../gametext/gamedata';
   import Lock from '../parts/Lock.vue';
   import TipText from './TipText.vue';
   import TraitIcon from '../../ui/TraitIcon.vue';

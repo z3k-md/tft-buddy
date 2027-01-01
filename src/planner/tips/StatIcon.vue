@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // One of the game's stat icons (template.ts `STATS`), sized by the text it's in; its label for
   // one without art.
-  import { STATS } from './template';
+  import { STATS } from '../gametext/template';
 
   defineProps<{ stat: string }>();
 

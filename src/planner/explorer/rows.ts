@@ -1,7 +1,7 @@
 // What Explorer lists: everything on the boards its filters leave, a row each, in one of four tabs.
 import type { HolderRow, OverviewPack, Table, TableRow, Term } from '../../contract';
 import { ITEM_HEADINGS, type CatalogIndex } from '../catalog';
-import { termName } from '../terms';
+import { termName } from '../rules/terms';
 import { less } from '../../ui/numbers';
 import { anyStar, isAboutHolders, termsAlone, unitsAlone, type Card } from './cards';
 

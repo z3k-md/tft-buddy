@@ -7,8 +7,8 @@
   import type { PlanView } from '../planView';
   import { costTiers, sharedNames } from './roster';
   import type { Shown } from './shown';
-  import { nextSteps } from '../tally';
-  import { unitTerm } from '../terms';
+  import { nextSteps } from '../rules/tally';
+  import { unitTerm } from '../rules/terms';
   import type { CatalogUnit } from '../../contract';
   import UnitTile from './UnitTile.vue';
   import type { PlanActions } from '../usePlanActions';

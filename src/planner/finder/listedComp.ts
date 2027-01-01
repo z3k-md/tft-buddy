@@ -4,7 +4,7 @@ import { byCarries, pickLineup } from '../comps';
 import type { CatalogIndex } from '../catalog';
 import type { CompBoard } from '../plans';
 import { THIN_COPIES, type CompRow, type StatsComp, type Term } from '../../contract';
-import { itemsOf } from '../terms';
+import { itemsOf } from '../rules/terms';
 
 export interface ListedComp {
   /** Its own in the list: a comp can be there at two depths of its trait, and again without a term. */

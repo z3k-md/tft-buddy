@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // A run of the game's tooltip text (template.ts `render`): its keyword and stat colours, stat
   // icons, and line breaks.
-  import type { Span } from './template';
+  import type { Span } from '../gametext/template';
   import StatIcon from './StatIcon.vue';
 
   defineProps<{ spans: Span[] }>();

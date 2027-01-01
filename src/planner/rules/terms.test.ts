@@ -1,8 +1,8 @@
 // `bun test`. What the terms searched for do to one another.
 import { expect, test } from 'bun:test';
-import { CatalogIndex } from './catalog';
-import { set19 } from './mock/set19';
-import { MAX_TERMS, type Term } from '../contract';
+import { CatalogIndex } from '../catalog';
+import { set19 } from '../mock/set19';
+import { MAX_TERMS, type Term } from '../../contract';
 import {
   itemTerm,
   joinTerms,

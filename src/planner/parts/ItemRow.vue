@@ -2,7 +2,7 @@
   // A build, the items typed ringed. Thief's Gloves fill the other slots with items nobody picks.
   import { computed } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import { isThiefsGloves, MAX_HELD } from '../items';
+  import { isThiefsGloves, MAX_HELD } from '../rules/items';
   import Face from './Face.vue';
 
   const props = defineProps<{

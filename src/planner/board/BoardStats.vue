@@ -6,7 +6,7 @@
   import type { CatalogIndex } from '../catalog';
   import Face from '../parts/Face.vue';
   import LevelGrid from '../parts/LevelGrid.vue';
-  import { columnOf } from '../levels';
+  import { columnOf } from '../rules/levels';
   import { fmtDelta, fmtGames, fmtShare } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';

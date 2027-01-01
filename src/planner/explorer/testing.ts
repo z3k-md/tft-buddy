@@ -3,7 +3,7 @@ import stats from '../../../crates/link/tests/fixtures/stats.json';
 import type { OverviewPack, Table, TableRow } from '../../contract';
 import { CatalogIndex } from '../catalog';
 import { set19 } from '../mock/set19';
-import { termName } from '../terms';
+import { termName } from '../rules/terms';
 import { isAnyStar, type Card } from './cards';
 
 export const index = new CatalogIndex(set19);

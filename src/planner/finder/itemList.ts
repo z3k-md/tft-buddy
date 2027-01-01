@@ -6,7 +6,7 @@ import { useAnswers } from '../answers';
 import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
 import type { Finder, HeldKind } from './finder';
-import { byComponents, byPlain, holdItem, MAX_HELD, plainOf } from '../items';
+import { byComponents, byPlain, holdItem, MAX_HELD, plainOf } from '../rules/items';
 import type { Shown } from './shown';
 import {
   THIN_COPIES,
@@ -17,7 +17,7 @@ import {
   type OverviewPack,
   type Term,
 } from '../../contract';
-import { itemsOf, itemTerm, onlyUnit, unitsOf, usualStar } from '../terms';
+import { itemsOf, itemTerm, onlyUnit, unitsOf, usualStar } from '../rules/terms';
 import { less } from '../../ui/numbers';
 
 export interface ListedBuild {

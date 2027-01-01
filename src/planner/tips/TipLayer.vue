@@ -5,10 +5,10 @@
   // Without the game text (none bundled for the set) they still show names, traits and tiers.
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
   import type { CatalogIndex } from '../catalog';
-  import type { GameText } from './gamedata';
+  import type { GameText } from '../gametext/gamedata';
   import ItemTip from './ItemTip.vue';
   import type { HeldBy } from '../../contract';
-  import type { TraitTally } from '../tally';
+  import type { TraitTally } from '../rules/tally';
   import TraitTip from './TraitTip.vue';
   import { besideRect, tips, type OpenTip, type TipTarget } from './tips';
   import UnitTip from './UnitTip.vue';

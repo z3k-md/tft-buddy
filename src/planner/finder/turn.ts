@@ -1,7 +1,7 @@
 // What a click on one of the search's terms turns it to.
 import type { CatalogIndex } from '../catalog';
 import type { Term } from '../../contract';
-import { unitsOf, usualStar } from '../terms';
+import { unitsOf, usualStar } from '../rules/terms';
 
 /** `terms` with a champion at `star`, or better; three is the most there is, so it's never only
  * that. */

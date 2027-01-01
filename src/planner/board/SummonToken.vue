@@ -5,7 +5,7 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import { useIcons } from '../../art';
-  import type { TraitTally } from '../tally';
+  import type { TraitTally } from '../rules/tally';
   import { styleVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
 

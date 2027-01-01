@@ -6,7 +6,7 @@
   import SearchBox from '../parts/SearchBox.vue';
   import TermIcon from '../parts/TermIcon.vue';
   import type { Term } from '../../contract';
-  import { termKey, termName } from '../terms';
+  import { termKey, termName } from '../rules/terms';
 
   const props = defineProps<{
     index: CatalogIndex;

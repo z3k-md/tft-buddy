@@ -8,10 +8,10 @@ import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFinder } from './finder';
 import { useItemList } from './itemList';
-import { plainOf } from '../items';
+import { plainOf } from '../rules/items';
 import { set19 } from '../mock/set19';
 import type { Builds, Explored, OverviewPack } from '../../contract';
-import { itemTerm, unitTerm } from '../terms';
+import { itemTerm, unitTerm } from '../rules/terms';
 
 const index = new CatalogIndex(set19);
 const all = (kept as Builds[]).find((b) => !b.holding.length)!;

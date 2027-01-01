@@ -14,13 +14,13 @@
   import type { ListedComp } from './listedComp';
   import LevelGrid from '../parts/LevelGrid.vue';
   import Tabs from '../parts/Tabs.vue';
-  import { covers, LEVELS, levelsText } from '../levels';
+  import { covers, LEVELS, levelsText } from '../rules/levels';
   import { fmtGames } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import { whileShown } from './shown';
   import type { FinderTab } from './tabs';
   import type { Stats } from '../stats';
-  import { termKey, termText, unitsOf } from '../terms';
+  import { termKey, termText, unitsOf } from '../rules/terms';
   import { tips } from '../tips/tips';
   import TopTab from './TopTab.vue';
   import TraitsTab from './TraitsTab.vue';

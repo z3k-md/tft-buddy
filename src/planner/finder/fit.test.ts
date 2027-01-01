@@ -7,7 +7,7 @@ import { useFit } from './fit';
 import type { PlanView } from '../planView';
 import { set19 } from '../mock/set19';
 import type { Fit, Levels, OverviewPack, Term } from '../../contract';
-import { itemTerm, unitTerm } from '../terms';
+import { itemTerm, unitTerm } from '../rules/terms';
 
 const index = new CatalogIndex(set19);
 const [yorick, ...team] = index.units.slice(0, 5).map((u) => u.id);

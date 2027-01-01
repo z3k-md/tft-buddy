@@ -4,10 +4,10 @@
 // breakpoint ("6 slayer"), or start a ranked comp's name ("jazz jinx"). "@" finds emblems alone.
 // Precomputed per catalog; runs per keystroke.
 import { nameKey, type CatalogIndex } from '../catalog';
-import { nicknames } from './nicknames';
+import { nicknames } from '../nicknames';
 import type { ItemKind, StatsComp, Term } from '../../contract';
 import { isStart, typoFit, wordFit, wordsFit, type NameKeys } from './nameFit';
-import { itemTerm, stepTo, termName, unitsOf, unitTerm } from '../terms';
+import { itemTerm, stepTo, termName, unitsOf, unitTerm } from '../rules/terms';
 
 /** What a match says an item is. */
 const ITEM_NAMES: Record<ItemKind, NameKind> = {

@@ -9,7 +9,7 @@
   import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import type { OverviewPack } from '../../contract';
-  import { itemTerm, onlyUnit } from '../terms';
+  import { itemTerm, onlyUnit } from '../rules/terms';
   import { tips } from '../tips/tips';
   import type { PlanActions } from '../usePlanActions';
 

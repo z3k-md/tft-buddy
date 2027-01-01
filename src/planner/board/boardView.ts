@@ -7,7 +7,7 @@ import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
 import type { PlanView } from '../planView';
 import { SMEECH, type Route } from './routes';
-import { tallyTraits, type Stars, type TraitTally } from '../tally';
+import { tallyTraits, type Stars, type TraitTally } from '../rules/tally';
 import type { Breakdown, PlanSummon, PlanUnit } from '../../contract';
 import type { FinishList, FinishRow } from './useFinishes';
 import type { RouteList } from './useRoutes';

@@ -8,7 +8,7 @@ import { useSubscriptions } from '../../lifecycle';
 import { latest } from '../../ui/latest';
 import type { PlanView } from '../planView';
 import type { CollabStatus, Finish } from '../../contract';
-import type { Stars } from '../tally';
+import type { Stars } from '../rules/tally';
 
 export interface FinishOptions {
   /** Whether the player has them open. */

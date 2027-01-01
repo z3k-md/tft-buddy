@@ -13,7 +13,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
-  import { itemsOf } from '../terms';
+  import { itemsOf } from '../rules/terms';
   import type { Levels, OverviewPack, Term } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 

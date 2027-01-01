@@ -14,7 +14,7 @@
   import { statsLine } from '../sample';
   import { useNow } from '../../ui/ago';
   import type { CompSort } from '../comps';
-  import { termKey, unitsOf } from '../terms';
+  import { termKey, unitsOf } from '../rules/terms';
   import type { StatsOverview, Term } from '../../contract';
   import { tips } from '../tips/tips';
 

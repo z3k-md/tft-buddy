@@ -10,7 +10,7 @@ import { useCompList } from './finder/compList';
 import { useFinder } from './finder/finder';
 import { useBoardScreen } from './screens';
 import { useStats } from './stats';
-import { termName } from './terms';
+import { termName } from './rules/terms';
 import { usePlanActions } from './usePlanActions';
 import { usePlanner } from './usePlanner';
 

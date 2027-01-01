@@ -1,6 +1,6 @@
 // What the screen shows of the active plan: the plan itself and everything counted from it.
 import type { CatalogIndex } from './catalog';
-import { activeTraits, tallyTraits, type Stars, type TraitTally } from './tally';
+import { activeTraits, tallyTraits, type Stars, type TraitTally } from './rules/tally';
 import type { Plan, PlanState } from '../contract';
 
 export interface PlanView extends Plan {

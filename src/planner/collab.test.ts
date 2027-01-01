@@ -5,7 +5,7 @@ import statuses from '../../crates/planner/tests/fixtures/collab_statuses.json';
 import { CatalogIndex } from './catalog';
 import { collabFaces, collabMembers, withCollab } from './collab';
 import { set19 } from './mock/set19';
-import { tallyTraits } from './tally';
+import { tallyTraits } from './rules/tally';
 import type { CollabStatus } from '../contract';
 
 const catalog = set19;

@@ -4,7 +4,7 @@
   import { computed } from 'vue';
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
-  import type { GameText } from './gamedata';
+  import type { GameText } from '../gametext/gamedata';
   import Lock from '../parts/Lock.vue';
   import type { TipTarget } from './tips';
   import TraitLines from './TraitLines.vue';

@@ -2,8 +2,8 @@
 // counts once however many copies are planned, and each emblem the player holds adds one. K/DA counts
 // its champions' stars where Snapshot has read them, and one for any other. Lobby-dependent traits
 // (Collab) count only these fixed contributions and are marked.
-import type { CatalogIndex } from './catalog';
-import { STAR_COUNTED, type CatalogTrait, type PlanUnit } from '../contract';
+import type { CatalogIndex } from '../catalog';
+import { STAR_COUNTED, type CatalogTrait, type PlanUnit } from '../../contract';
 
 /** The player's champions with their best star. */
 export type Stars = ReadonlyMap<string, number>;

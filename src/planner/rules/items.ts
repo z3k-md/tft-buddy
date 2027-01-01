@@ -1,5 +1,5 @@
 // Rules about items: the order they're listed in, and what a champion can hold.
-import type { CatalogItem } from '../contract';
+import type { CatalogItem } from '../../contract';
 
 /** The components in the order the game lists them: attack, magic, defence, then the rest. */
 const COMPONENTS = [

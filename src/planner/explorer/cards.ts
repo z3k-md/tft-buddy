@@ -1,8 +1,8 @@
 // Explorer's filters as cards in a chain: each is something the games have, or don't, joined to the
 // one before by "and" or "or". "or" binds first, so a run of it is one choice among the rest.
 import { MAX_FILTERS, type Filter, type Part, type Term } from '../../contract';
-import { MAX_HELD } from '../items';
-import { termKey } from '../terms';
+import { MAX_HELD } from '../rules/items';
+import { termKey } from '../rules/terms';
 
 /** How many items a card can name, held or not. */
 export const MAX_ITEMS = 12;

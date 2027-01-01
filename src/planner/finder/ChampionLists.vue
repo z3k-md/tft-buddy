@@ -9,8 +9,8 @@
   import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import type { HeldItem, ItemHolder, WithUnit } from '../../contract';
-  import { nextSteps } from '../tally';
-  import { unitTerm } from '../terms';
+  import { nextSteps } from '../rules/tally';
+  import { unitTerm } from '../rules/terms';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{

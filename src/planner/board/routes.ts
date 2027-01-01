@@ -3,7 +3,7 @@
 // and who sits that round out. The search is exact: no shown route could do with fewer buys, or
 // with as many buys and fewer of the board's champions sitting out.
 import type { CatalogIndex } from '../catalog';
-import { adds, type Stars } from '../tally';
+import { adds, type Stars } from '../rules/tally';
 import { SHOP_ODDS, type CatalogUnit } from '../../contract';
 
 export const SMEECH = 'DA_Smeech19';

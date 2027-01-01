@@ -7,7 +7,7 @@
   import { computed } from 'vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { TRAIT_KINDS, type CatalogIndex } from '../catalog';
-  import { tallyAt, type TraitTally } from '../tally';
+  import { tallyAt, type TraitTally } from '../rules/tally';
   import { styleVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
 

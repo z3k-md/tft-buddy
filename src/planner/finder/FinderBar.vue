@@ -10,7 +10,7 @@
   import SearchBox from '../parts/SearchBox.vue';
   import type { Term } from '../../contract';
   import TermIcon from '../parts/TermIcon.vue';
-  import { termKey, termName, unitsOf } from '../terms';
+  import { termKey, termName, unitsOf } from '../rules/terms';
   import { tips } from '../tips/tips';
 
   const props = defineProps<{

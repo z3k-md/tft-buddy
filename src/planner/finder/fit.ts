@@ -8,7 +8,7 @@ import type { PlannerBridge } from '../bridge';
 import type { Finder } from './finder';
 import type { PlanView } from '../planView';
 import type { Shown } from './shown';
-import { onlyUnit } from '../terms';
+import { onlyUnit } from '../rules/terms';
 import type { Change, Fit, Levels, OverviewPack } from '../../contract';
 
 /** The most changes shown: one row of them. */

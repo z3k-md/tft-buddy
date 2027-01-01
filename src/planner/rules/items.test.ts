@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import pack from '../../crates/link/tests/fixtures/stats.json';
-import { set19 } from './mock/set19';
+import pack from '../../../crates/link/tests/fixtures/stats.json';
+import { set19 } from '../mock/set19';
 import { byComponents, holdItem } from './items';
 
 test('items sit by component, the sword ones first and gloves on gloves last', () => {

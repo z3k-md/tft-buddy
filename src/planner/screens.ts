@@ -9,7 +9,7 @@ import type { Finder } from './finder/finder';
 import { boardOf, type ListedComp } from './finder/listedComp';
 import type { KeyContext, ScreenKey } from './keys';
 import type { Toast } from './notices';
-import { unitTerm } from './terms';
+import { unitTerm } from './rules/terms';
 import { tips } from './tips/tips';
 import type { usePlanActions } from './usePlanActions';
 

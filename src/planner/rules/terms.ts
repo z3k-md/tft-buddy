@@ -1,7 +1,7 @@
 // What the search is about: the terms in its bar. Pure rules, shared by the bar, its matches and
 // the tabs. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
-import type { CatalogIndex } from './catalog';
-import { MAX_TERMS, type Term } from '../contract';
+import type { CatalogIndex } from '../catalog';
+import { MAX_TERMS, type Term } from '../../contract';
 
 /** The star a champion is mostly played at. */
 export const usualStar = (index: CatalogIndex, id: string) =>

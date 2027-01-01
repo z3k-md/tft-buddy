@@ -6,7 +6,7 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import { costVar, tone } from '../../ui/colours';
-  import type { GameText } from './gamedata';
+  import type { GameText } from '../gametext/gamedata';
   import { fmtDelta, fmtGames } from '../../ui/numbers';
   import StatIcon from './StatIcon.vue';
   import type { CatalogItem, HeldBy } from '../../contract';

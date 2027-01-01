@@ -9,7 +9,7 @@
   import ExplorerChain from './ExplorerChain.vue';
   import ExplorerItemPicker from './ExplorerItemPicker.vue';
   import Face from '../parts/Face.vue';
-  import { covers, LEVELS } from '../levels';
+  import { covers, LEVELS } from '../rules/levels';
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
   import { fmtGames } from '../../ui/numbers';

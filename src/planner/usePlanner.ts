@@ -8,7 +8,7 @@ import type { PlannerBridge } from './bridge';
 import { asEditError } from './bridge';
 import { CatalogIndex } from './catalog';
 import { withCollab } from './collab';
-import { GameText, withLiveBreakpoints } from './tips/gamedata';
+import { GameText, withLiveBreakpoints } from './gametext/gamedata';
 import { latest } from '../ui/latest';
 import type {
   BoardSeen,

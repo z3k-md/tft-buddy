@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { CatalogIndex } from '../catalog';
 import { set19 } from '../mock/set19';
 import type { StatsComp, Term } from '../../contract';
-import { mergeTerms, termName, termText } from '../terms';
+import { mergeTerms, termName, termText } from '../rules/terms';
 import { TermSearch } from './termSearch';
 
 const index = new CatalogIndex(set19);

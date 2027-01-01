@@ -1,10 +1,10 @@
 // `bun test`. Trait tallies over the shared fixture catalog and plans.
 import { describe, expect, test } from 'bun:test';
-import catalog from '../../crates/planner/tests/fixtures/catalog.json';
-import plans from '../../crates/planner/tests/fixtures/plans.json';
-import { CatalogIndex } from './catalog';
+import catalog from '../../../crates/planner/tests/fixtures/catalog.json';
+import plans from '../../../crates/planner/tests/fixtures/plans.json';
+import { CatalogIndex } from '../catalog';
 import { activeTraits, nextSteps, tallyTraits } from './tally';
-import type { Catalog, Plan, PlanUnit } from '../contract';
+import type { Catalog, Plan, PlanUnit } from '../../contract';
 
 const index = new CatalogIndex(catalog as Catalog);
 const plan = (name: string) =>

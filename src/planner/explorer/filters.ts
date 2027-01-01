@@ -3,7 +3,7 @@
 import { shallowRef, type Ref } from 'vue';
 import type { Levels, Term } from '../../contract';
 import type { CatalogIndex } from '../catalog';
-import { toggleLevel } from '../levels';
+import { toggleLevel } from '../rules/levels';
 import {
   cardOf,
   dropCard,
