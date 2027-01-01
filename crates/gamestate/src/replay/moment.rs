@@ -9,10 +9,10 @@ use serde::{Deserialize, Serialize};
 use crate::cut::{Cut, Region};
 use crate::matches::NewMatch;
 use crate::sight::{self, Glances, PORTRAIT};
-use crate::state::{BoardRead, BoardUnit, Fresh, GameState, Reading, ShopSlot};
+use crate::state::{BoardRead, BoardUnit, Fresh, GameState, Reading};
 
 /// What one frame of a recording showed.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Moment {
     /// When it was captured, Unix ms.
     pub t_ms: u64,
@@ -23,42 +23,36 @@ pub struct Moment {
 }
 
 /// What one region showed.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Read {
     pub reading: Reading,
     /// The match that this read showed to have begun.
     pub new_match: Option<NewMatch>,
-    /// How long it took to read, ms.
-    #[serde(skip)]
+    /// How long it took to read, ms. It isn't saved.
     pub ms: f32,
     /// A board's units as they looked ([`sight::portrait`]), in its order; `None` for one that
     /// wasn't looked at.
-    #[serde(skip)]
     pub portraits: Vec<Option<RgbImage>>,
-    /// What a saved reading leaves out: whether each unit was looked at, and of each of the shop's
-    /// cards.
+}
+
+/// A [`Moment`] as its line has it.
+#[derive(Serialize, Deserialize)]
+struct SavedMoment {
+    t_ms: u64,
+    file: String,
+    closed: Vec<Region>,
+    reads: Vec<SavedRead>,
+}
+
+/// A [`Read`] as its moment's line has it, with what a saved [`Reading`] leaves out.
+#[derive(Serialize, Deserialize)]
+struct SavedRead {
+    reading: Reading,
+    new_match: Option<NewMatch>,
+    /// Whether each of a board's units was looked at: its picture is the next in the file beside.
     looked: Vec<bool>,
-    cards: Vec<Card>,
-}
-
-/// A card of the shop, saved as a pair.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(from = "(bool, bool)", into = "(bool, bool)")]
-struct Card {
-    unread: bool,
-    changed: bool,
-}
-
-impl From<(bool, bool)> for Card {
-    fn from((unread, changed): (bool, bool)) -> Self {
-        Self { unread, changed }
-    }
-}
-
-impl From<Card> for (bool, bool) {
-    fn from(card: Card) -> Self {
-        (card.unread, card.changed)
-    }
+    /// Whether each of a shop's cards is unread, and whether it's changed.
+    cards: Vec<(bool, bool)>,
 }
 
 impl Moment {
@@ -82,7 +76,13 @@ impl Moment {
 
     /// Writes it as a line of `lines`, and its pictures to `pictures`.
     pub fn save(&self, lines: &mut impl Write, pictures: &mut impl Write) -> Result<(), String> {
-        let line = serde_json::to_string(self).map_err(|e| e.to_string())?;
+        let saved = SavedMoment {
+            t_ms: self.t_ms,
+            file: self.file.clone(),
+            closed: self.closed.clone(),
+            reads: self.reads.iter().map(SavedRead::of).collect(),
+        };
+        let line = serde_json::to_string(&saved).map_err(|e| e.to_string())?;
         writeln!(lines, "{line}").map_err(|e| e.to_string())?;
         for picture in self.reads.iter().flat_map(|r| r.portraits.iter().flatten()) {
             pictures.write_all(picture).map_err(|e| e.to_string())?;
@@ -99,71 +99,35 @@ impl Moment {
         let mut glances = Glances::default();
         lines.lines().map(move |line| {
             let line = line.map_err(|e| e.to_string())?;
-            let mut moment: Moment = serde_json::from_str(&line).map_err(|e| e.to_string())?;
-            for read in &mut moment.reads {
-                read.restore(&mut pictures, moment.t_ms, &mut glances)?;
-            }
-            Ok(moment)
+            let saved: SavedMoment = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+            let reads = saved.reads.into_iter();
+            let restored = reads.map(|read| read.restore(&mut pictures, saved.t_ms, &mut glances));
+            Ok(Moment {
+                t_ms: saved.t_ms,
+                file: saved.file,
+                closed: saved.closed,
+                reads: restored.collect::<Result<_, String>>()?,
+            })
         })
     }
 }
 
 impl Read {
     pub(super) fn new(fresh: &Fresh, cut: &Cut) -> Self {
-        let mut read = Read {
+        let portrait = |u: &BoardUnit| {
+            let looked = u.look.is_some();
+            looked.then(|| sight::portrait(cut, u.bar, u.size))
+        };
+        let portraits = match &fresh.reading {
+            Reading::Board { board: Some(b), .. } => b.units.iter().map(portrait).collect(),
+            _ => Vec::new(),
+        };
+        Read {
             reading: fresh.reading.clone(),
             new_match: fresh.new_match,
             ms: fresh.ms,
-            portraits: Vec::new(),
-            looked: Vec::new(),
-            cards: Vec::new(),
-        };
-        match &read.reading {
-            Reading::Board { board: Some(b), .. } => {
-                let looked = |u: &BoardUnit| u.look.is_some();
-                let portrait = |u| looked(u).then(|| sight::portrait(cut, u.bar, u.size));
-                read.portraits = b.units.iter().map(portrait).collect();
-                read.looked = b.units.iter().map(looked).collect();
-            }
-            Reading::Shop { shop: Some(slots) } => {
-                let card = |s: &ShopSlot| Card {
-                    unread: s.unread,
-                    changed: s.changed,
-                };
-                read.cards = slots.iter().map(card).collect();
-            }
-            _ => {}
+            portraits,
         }
-        read
-    }
-
-    /// Puts back what a saved reading leaves out.
-    fn restore(
-        &mut self,
-        pictures: &mut impl std::io::Read,
-        t_ms: u64,
-        glances: &mut Glances,
-    ) -> Result<(), String> {
-        match &mut self.reading {
-            Reading::Board { board: Some(b), .. } => {
-                for (unit, looked) in b.units.iter_mut().zip(&self.looked) {
-                    let portrait = looked.then(|| next_portrait(pictures)).transpose()?;
-                    let look = |p| glances.look_at(p, unit.bar, t_ms);
-                    unit.look = portrait.as_ref().map(look);
-                    let champion = unit.look.as_ref().and_then(|l| l.champion());
-                    unit.unit_id = champion.map(str::to_owned);
-                    self.portraits.push(portrait);
-                }
-                glances.end_board();
-            }
-            Reading::Shop { shop: Some(slots) } => {
-                for (slot, card) in slots.iter_mut().zip(&self.cards) {
-                    (slot.unread, slot.changed) = (card.unread, card.changed);
-                }
-            }
-            _ => {}
-        }
-        Ok(())
     }
 
     fn show(&self, state: &mut GameState, t_ms: u64, how: impl Fn(&Reading) -> Option<Reading>) {
@@ -180,6 +144,57 @@ impl Read {
     }
 }
 
+impl SavedRead {
+    fn of(read: &Read) -> Self {
+        let cards = match &read.reading {
+            Reading::Shop { shop: Some(slots) } => {
+                slots.iter().map(|s| (s.unread, s.changed)).collect()
+            }
+            _ => Vec::new(),
+        };
+        Self {
+            reading: read.reading.clone(),
+            new_match: read.new_match,
+            looked: read.portraits.iter().map(Option::is_some).collect(),
+            cards,
+        }
+    }
+
+    fn restore(
+        self,
+        pictures: &mut impl std::io::Read,
+        t_ms: u64,
+        glances: &mut Glances,
+    ) -> Result<Read, String> {
+        let mut read = Read {
+            reading: self.reading,
+            new_match: self.new_match,
+            ms: 0.0,
+            portraits: Vec::new(),
+        };
+        match &mut read.reading {
+            Reading::Board { board: Some(b), .. } => {
+                for (unit, looked) in b.units.iter_mut().zip(self.looked) {
+                    let portrait = looked.then(|| next_portrait(pictures)).transpose()?;
+                    let look = |p| glances.look_at(p, unit.bar, t_ms);
+                    unit.look = portrait.as_ref().map(look);
+                    let champion = unit.look.as_ref().and_then(|l| l.champion());
+                    unit.unit_id = champion.map(str::to_owned);
+                    read.portraits.push(portrait);
+                }
+                glances.end_board();
+            }
+            Reading::Shop { shop: Some(slots) } => {
+                for (slot, card) in slots.iter_mut().zip(self.cards) {
+                    (slot.unread, slot.changed) = card;
+                }
+            }
+            _ => {}
+        }
+        Ok(read)
+    }
+}
+
 fn next_portrait(pictures: &mut impl std::io::Read) -> Result<RgbImage, String> {
     let mut portrait = RgbImage::new(PORTRAIT, PORTRAIT);
     let bytes: &mut [u8] = &mut portrait;
@@ -193,7 +208,7 @@ mod tests {
     use crate::layout::Px;
     use crate::pipelines::board::{Phase, RoundKind};
     use crate::sight::Sight;
-    use crate::state::Spot;
+    use crate::state::{ShopSlot, Spot};
 
     #[test]
     fn a_saved_moment_comes_back_as_it_was_read() {
@@ -234,28 +249,19 @@ mod tests {
                 changed: true,
             }]),
         };
-        let read = |reading: &Reading| Read {
+        let read = |reading: &Reading, portraits| Read {
             reading: reading.clone(),
             new_match: None,
             ms: 0.0,
-            portraits: Vec::new(),
-            looked: Vec::new(),
-            cards: Vec::new(),
+            portraits,
         };
         let moment = Moment {
             t_ms: 5,
             file: "5.png".into(),
             closed: vec![Region::Level],
             reads: vec![
-                Read {
-                    cards: vec![(true, true).into()],
-                    ..read(&shop)
-                },
-                Read {
-                    portraits: vec![None, Some(portrait.clone())],
-                    looked: vec![false, true],
-                    ..read(&board)
-                },
+                read(&shop, Vec::new()),
+                read(&board, vec![None, Some(portrait.clone())]),
             ],
         };
         let (mut lines, mut pictures) = (Vec::new(), Vec::new());
@@ -266,7 +272,8 @@ mod tests {
             .unwrap();
         assert_eq!(back.len(), 2);
         let saved = String::from_utf8(lines).unwrap();
-        assert!(saved.contains(r#""cards":[[true,true]]"#), "{saved}");
+        assert!(saved.contains(r#""looked":[],"cards":[[true,true]]"#));
+        assert!(saved.contains(r#""looked":[false,true],"cards":[]"#));
         for back in &back {
             assert_eq!(back.closed, moment.closed);
             assert_eq!(back.reads[0].reading, shop);
