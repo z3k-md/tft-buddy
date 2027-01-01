@@ -10,7 +10,7 @@ import { useFinder } from './finder';
 import { useItemList } from './itemList';
 import { plainOf } from '../rules/items';
 import { set19 } from '../mock/set19';
-import type { Builds, Explored, OverviewPack } from '../../contract';
+import { MAX_TERMS, type Builds, type Explored, type OverviewPack } from '../../contract';
 import { itemTerm, unitTerm } from '../rules/terms';
 
 const index = new CatalogIndex(set19);
@@ -105,6 +105,43 @@ describe('useItemList', () => {
     expect(held()).toEqual([a, c]);
     list.letGo(d);
     expect(held()).toEqual([a, c]);
+  });
+
+  test('one put on anyone stays so when another is clicked', () => {
+    const { finder, list } = setup();
+    const [a, b] = crafted;
+    finder.pick(unit);
+    list.pick(a);
+    finder.turn(1);
+    list.pick(b);
+    expect(finder.terms.value.slice(1)).toMatchObject([
+      { id: a, on: null },
+      { id: b, on: unit.id },
+    ]);
+  });
+
+  test('of two champions the last gains or loses an item, whatever the first holds', () => {
+    const { finder, list } = setup();
+    const [a] = crafted;
+    const other = unitTerm(index, index.units.find((u) => u.id !== unit.id)!.id);
+    const holders = () => finder.terms.value.flatMap((t) => (t.kind === 'item' ? [t.on] : []));
+    finder.pick(unit);
+    list.pick(a);
+    finder.pick(other);
+    list.pick(a);
+    expect(holders()).toEqual([unit.id, other.id]);
+    list.pick(a);
+    expect(holders()).toEqual([unit.id]);
+  });
+
+  test('a search already as long as it can be loses its first term to an item clicked', () => {
+    const { finder, list } = setup();
+    const others = index.units.filter((u) => u.id !== unit.id).slice(0, MAX_TERMS - 1);
+    for (const u of others) finder.pick(unitTerm(index, u.id));
+    finder.pick(unit);
+    list.pick(crafted[0]);
+    expect(finder.terms.value).toHaveLength(MAX_TERMS);
+    expect(finder.terms.value.at(-1)).toMatchObject({ id: crafted[0], on: unit.id });
   });
 
   test('with no champion, an item clicked is looked up, with the trait and levels searched', () => {

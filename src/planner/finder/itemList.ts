@@ -17,7 +17,7 @@ import {
   type OverviewPack,
   type Term,
 } from '../../contract';
-import { itemsOf, itemTerm, onlyUnit, unitsOf, usualStar } from '../rules/terms';
+import { itemsOf, itemTerm, mergeTerms, onlyUnit, unitsOf, usualStar } from '../rules/terms';
 import { less } from '../../ui/numbers';
 
 export interface ListedBuild {
@@ -208,8 +208,9 @@ export function useItemList(opts: {
   });
   const items = computed(() => lists[kind.value].value);
 
-  /** An item clicked: the last champion holds one more of it. One that's there already is let go,
-   * unless the pack ranks what goes with two of it. With no champion, the question is whose it is. */
+  /** An item clicked: the last champion holds one more of it. One it has already, or anyone, is let
+   * go, unless the pack ranks what goes with two of it. With no champion, the question is whose it
+   * is. */
   function pick(id: string) {
     const term = itemTerm(opts.index(), id);
     const on = unitsOf(question.value).at(-1)?.id;
@@ -217,13 +218,16 @@ export function useItemList(opts: {
       const more = question.value.filter((t) => t.kind === 'trait');
       return opts.seek([...more, term], question.value.length ? levels.value : null);
     }
-    if (held(id) && !holding.value) return dropLast(term);
+    const there = question.value.findLastIndex(
+      (t) => t.id === id && (t.kind !== 'item' || !t.on || t.on === on)
+    );
+    if (there >= 0 && !holding.value) return ask(question.value.toSpliced(there, 1), tab.value);
     if (opts.index().item(id)?.kind === 'emblem') return opts.finder.pick(term);
     const holds = (t: Term) => t.kind === 'item' && t.on === on;
     const rest = question.value.filter((t) => !holds(t) && t.kind !== 'component');
     const items = holdItem(itemsOf(question.value.filter(holds)), id);
     const next = items.map((i): Term => ({ kind: 'item', id: i, on }));
-    ask([...rest, ...next], holding.value ? 'items' : tab.value);
+    ask(mergeTerms(rest, next), holding.value ? 'items' : tab.value);
   }
   /** An item for the board, or off it. It takes only emblems: another is picked, or let go. */
   const emblemOf = (id: string) => opts.index().item(id)?.grants_trait;

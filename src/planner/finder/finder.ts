@@ -52,9 +52,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   const itemKind = ref<HeldKind>('completed');
   watch(searching, (on) => on && (itemKind.value = 'completed'), { flush: 'sync' });
 
-  const join = (to: readonly Term[], more: readonly Term[]) =>
-    index.value ? joinTerms(index.value, to, more) : [...to];
-  const withHit = (h: TermHit) => join(terms.value, termsOf(h));
+  const withHit = (h: TermHit) =>
+    index.value ? joinTerms(index.value, terms.value, termsOf(h)) : terms.value;
   /** What the search is about, and the tabs answer for. */
   const question = computed(() => (hit.value ? withHit(hit.value) : terms.value));
 
@@ -104,9 +103,9 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     const at = question.value.findLastIndex((t) => t.kind === term.kind && t.id === term.id);
     if (at >= 0) change(question.value.toSpliced(at, 1));
   }
-  /** The search becomes these terms. */
+  /** The search becomes these terms, each item on whom it says. */
   function ask(next: Term[], to: FinderTab) {
-    change(join([], next));
+    change(next);
     tab.value = to;
   }
   /** Starts over with just this one; again, with nothing. */
