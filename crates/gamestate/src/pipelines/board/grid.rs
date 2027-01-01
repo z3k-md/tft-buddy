@@ -20,27 +20,42 @@ const OFF: f32 = 30.0;
 /// How many sides must be painted.
 const ENOUGH: usize = 10;
 
-/// Each row's upright edges between two hexes, reference units: the first one's x from the window's
-/// centre, the pitch between them, and the y they're measured at.
-pub const EDGES: [(f32, f32, f32); 4] = [
-    (-448.0, 151.8, 590.0),
-    (-390.0, 158.0, 695.0),
-    (-487.0, 164.0, 800.0),
-    (-422.0, 170.8, 917.0),
-];
-pub const IN_A_ROW: usize = 6;
+/// A row's upright edges between two hexes, reference units: the first one's x from the window's
+/// centre, the pitch between them, and the y they're looked at.
+struct Edges {
+    first_x: f32,
+    pitch: f32,
+    y: f32,
+}
+
+const EDGES: [Edges; 4] = {
+    const fn row(first_x: f32, pitch: f32, y: f32) -> Edges {
+        Edges { first_x, pitch, y }
+    }
+    [
+        row(-448.0, 151.8, 590.0),
+        row(-390.0, 158.0, 695.0),
+        row(-487.0, 164.0, 800.0),
+        row(-422.0, 170.8, 917.0),
+    ]
+};
+const IN_A_ROW: usize = 6;
 /// What's measured beside an edge, across from it: the paint to its left and right, and the floor
 /// further out on each side.
 const PAINT_AT: [(f32, f32); 2] = [(-11.0, -5.0), (4.0, 10.0)];
 const FLOOR_AT: [(f32, f32); 2] = [(-40.0, -28.0), (28.0, 40.0)];
 const HALF_HIGH: f32 = 5.0;
 
+/// Where each edge is looked at, row by row.
+pub fn edges() -> impl Iterator<Item = (f32, f32)> {
+    let along =
+        |row: &'static Edges| (0..IN_A_ROW).map(|k| (row.first_x + row.pitch * k as f32, row.y));
+    EDGES.iter().flat_map(along)
+}
+
 /// Whether the outlines are drawn.
 pub fn is_drawn(cut: &Cut) -> bool {
-    let edges = EDGES
-        .iter()
-        .flat_map(|&(x, pitch, y)| (0..IN_A_ROW).map(move |k| (x + pitch * k as f32, y)));
-    let painted = edges.flat_map(|(x, y)| {
+    let painted = edges().flat_map(|(x, y)| {
         let colour = move |(from, to): (f32, f32)| {
             let corners = [(x + from, y - HALF_HIGH), (x + to, y + HALF_HIGH)];
             mean(&cut.image, corners.map(|corner| cut.at(corner)))

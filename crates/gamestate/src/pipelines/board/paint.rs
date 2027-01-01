@@ -5,7 +5,8 @@ use std::path::Path;
 
 use image::{Rgba, RgbaImage};
 
-use super::{bars, bench, grid, hexes};
+use super::hexes::Hex;
+use super::{bars, bench, grid};
 use crate::cut::{Cut, CutMeta, Region};
 use crate::layout::{Px, Screen};
 
@@ -33,12 +34,12 @@ pub fn floor((width, height): (u32, u32)) -> Cut {
     }
 }
 
-/// A 3440×1440 frame's board cut with the player's units standing at these hexes (row, column) and
-/// on these bench slots, each with its star.
-pub fn board(fielded: &[((usize, usize), u8)], benched: &[(usize, u8)]) -> Cut {
+/// A 3440×1440 frame's board cut with the player's units standing on these hexes and bench slots,
+/// each with its star.
+pub fn board(fielded: &[(Hex, u8)], benched: &[(usize, u8)]) -> Cut {
     let mut cut = floor((3440, 1440));
     for &(hex, star) in fielded {
-        unit(&mut cut, (hexes::x(hex), hexes::ROW_Y[hex.0]), star);
+        unit(&mut cut, hex.feet(), star);
     }
     for &(slot, star) in benched {
         unit(&mut cut, (bench::usual_x(slot), bench::FEET_Y), star);
@@ -53,8 +54,8 @@ pub fn unit(cut: &mut Cut, feet: (f32, f32), star: u8) {
 }
 
 /// One that has lost health.
-pub fn hurt_unit(cut: &mut Cut, hex: (usize, usize)) {
-    let (x, y) = fill_at(cut, (hexes::x(hex), hexes::ROW_Y[hex.0]));
+pub fn hurt_unit(cut: &mut Cut, hex: Hex) {
+    let (x, y) = fill_at(cut, hex.feet());
     bar(&mut cut.image, x, y, 1, 30, true);
 }
 
@@ -121,13 +122,11 @@ pub fn model(cut: &mut Cut, bar: Px, sight: &Path, who: &str, times: f32) {
 /// The outlines of the hexes, by their upright edges.
 pub fn outlined_hexes(cut: &mut Cut) {
     let [r, g, b] = grid::PAINT.map(|c| c as u8);
-    for (x, pitch, y) in grid::EDGES {
-        for k in 0..grid::IN_A_ROW {
-            let (x, y) = cut.at((x + pitch * k as f32, y));
-            let (x, y) = (x as u32, y as u32);
-            let paint = Rgba([r, g, b, 255]);
-            rect(&mut cut.image, x - 12, y - 8, x + 11, y + 7, paint);
-        }
+    for edge in grid::edges() {
+        let (x, y) = cut.at(edge);
+        let (x, y) = (x as u32, y as u32);
+        let paint = Rgba([r, g, b, 255]);
+        rect(&mut cut.image, x - 12, y - 8, x + 11, y + 7, paint);
     }
 }
 

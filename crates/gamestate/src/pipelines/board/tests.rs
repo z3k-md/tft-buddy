@@ -4,6 +4,7 @@ use buddy_set::TOWER;
 use buddy_vision::ocr::TextReader;
 use image::Rgba;
 
+use super::hexes::Hex;
 use super::paint::{self, board, unit, with_monster};
 use super::*;
 use crate::layout::Px;
@@ -11,7 +12,7 @@ use crate::replay::{Moment, Replay};
 use crate::state::{BoardRead, Stage};
 use crate::testing::Says;
 
-const FULL: [((usize, usize), u8); 3] = [((0, 3), 2), ((1, 0), 1), ((3, 6), 3)];
+const FULL: [(Hex, u8); 3] = [(Hex::at(0, 3), 2), (Hex::at(1, 0), 1), (Hex::at(3, 6), 3)];
 
 fn at(mut cut: Cut, t_ms: u64) -> Cut {
     cut.meta.t_ms = t_ms;
@@ -51,10 +52,10 @@ fn one_unit_may_stand_taller_than_any_champion() {
         return;
     };
     let with_tall = |feet: &[f32], who: &str| {
-        let mut cut = board(&[((0, 5), 1)], &[]);
+        let mut cut = board(&[(Hex::at(0, 5), 1)], &[]);
         for (c, above) in feet.iter().enumerate() {
-            let x = hexes::x((1, c + 1));
-            let feet = hexes::ROW_Y[1] - above;
+            let (x, feet) = Hex::at(1, c + 1).feet();
+            let feet = feet - above;
             let bar = Px {
                 x: (1720.0 + x - 71.0) as u32,
                 y: (feet - bars::TO_FEET) as u32 - 2,
@@ -84,11 +85,11 @@ fn one_unit_may_stand_taller_than_any_champion() {
 fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
     let beyond_the_middle = hexes::MIDLINE - 120.0;
     for (feet, without_a_hand) in [
-        (hexes::ROW_Y[1], NotPlanning::OffHex),
+        (Hex::at(1, 3).feet().1, NotPlanning::OffHex),
         (beyond_the_middle, NotPlanning::Fighting),
     ] {
-        let mut cut = with_monster(board(&[((0, 5), 1)], &[(0, 1)]));
-        let held_at = hexes::x((1, 3)) + 40.0;
+        let mut cut = with_monster(board(&[(Hex::at(0, 5), 1)], &[(0, 1)]));
+        let held_at = Hex::at(1, 3).feet().0 + 40.0;
         unit(&mut cut, (held_at, feet), 1);
         assert_eq!(phase_in(&cut, RoundKind::Pve), Phase::Not(without_a_hand));
         paint::outlined_hexes(&mut cut);
@@ -98,17 +99,18 @@ fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
         let in_hand = &read.units[read.in_hand.expect("the one off its hex")];
         assert!(in_hand.bar.x.abs_diff((1720.0 + held_at) as u32 - 71) <= 1);
         // There's one hand.
-        unit(&mut cut, (hexes::x((1, 1)) + 40.0, feet), 1);
+        unit(&mut cut, (Hex::at(1, 1).feet().0 + 40.0, feet), 1);
         assert_eq!(phase_in(&cut, RoundKind::Pve), Phase::Not(without_a_hand));
     }
-    let still = inspect(&board(&[((0, 5), 1)], &[]), RoundKind::Pve);
+    let still = inspect(&board(&[(Hex::at(0, 5), 1)], &[]), RoundKind::Pve);
     assert!(!planning_board(still).dragging);
 }
 
 /// Puts a unit in the player's hand, over the one on `hex`, with its outline beginning this far under
 /// the top of its bar.
-fn hold_over(cut: &mut Cut, hex: (usize, usize), begins: f32) {
-    let (x, feet) = (hexes::x(hex) + 20.0, hexes::ROW_Y[hex.0] - 40.0);
+fn hold_over(cut: &mut Cut, hex: Hex, begins: f32) {
+    let (x, feet) = hex.feet();
+    let (x, feet) = (x + 20.0, feet - 40.0);
     unit(cut, (x, feet), 1);
     paint::outlined_hexes(cut);
     let outlined = Px {
@@ -123,8 +125,8 @@ fn hold_over(cut: &mut Cut, hex: (usize, usize), begins: f32) {
 #[test]
 fn the_outline_tells_which_of_two_is_in_the_hand() {
     let upper = |begins: f32| {
-        let mut cut = board(&[((2, 2), 1)], &[]);
-        hold_over(&mut cut, (2, 2), begins);
+        let mut cut = board(&[(Hex::at(2, 2), 1)], &[]);
+        hold_over(&mut cut, Hex::at(2, 2), begins);
         let read = planning_board(inspect(&cut, RoundKind::Unknown));
         let in_hand = read.in_hand.map(|u| read.units[u].bar.y);
         let highest = read.units.iter().map(|u| u.bar.y).min();
@@ -140,8 +142,8 @@ fn the_outline_tells_which_of_two_is_in_the_hand() {
 fn nothing_on_the_board_or_a_hurt_unit_is_no_planning_board() {
     let empty = phase_in(&board(&[], &[]), RoundKind::Pvp);
     assert_eq!(empty, Phase::Not(NotPlanning::NoUnits));
-    let mut hurt = board(&[((0, 3), 2)], &[]);
-    paint::hurt_unit(&mut hurt, (1, 2));
+    let mut hurt = board(&[(Hex::at(0, 3), 2)], &[]);
+    paint::hurt_unit(&mut hurt, Hex::at(1, 2));
     // Whatever the round, and though red bars alone would say less.
     for cut in [hurt.clone(), with_monster(hurt)] {
         for round in [RoundKind::Pve, RoundKind::Pvp, RoundKind::Unknown] {
@@ -250,16 +252,17 @@ fn red_bars_are_read_by_the_round_the_state_shows() {
 }
 
 /// The cut with the player's nameplate over the bar of whoever is on `hex`.
-fn plated(mut cut: Cut, hex: (usize, usize)) -> Cut {
-    let (x, y) = cut.at((hexes::x(hex), hexes::ROW_Y[hex.0] - bars::TO_FEET));
+fn plated(mut cut: Cut, hex: Hex) -> Cut {
+    let (x, feet) = hex.feet();
+    let (x, y) = cut.at((x, feet - bars::TO_FEET));
     paint::plate(&mut cut.image, x as u32 - 80, y as u32 - 12, 1.0);
     cut
 }
 
 #[test]
 fn a_unit_whose_bar_is_under_the_players_nameplate_is_still_there() {
-    let hidden = (1, 2);
-    let others = [((0, 3), 2), ((3, 6), 1)];
+    let hidden = Hex::at(1, 2);
+    let others = [(Hex::at(0, 3), 2), (Hex::at(3, 6), 1)];
     let all = [others[0], others[1], (hidden, 2)];
     let plated = |cut: Cut| plated(cut, hidden);
     let units =
@@ -279,7 +282,7 @@ fn a_unit_whose_bar_is_under_the_players_nameplate_is_still_there() {
     }
     // One like it on the bench may be it.
     let benched = plated(board(&others, &[(4, 2)]));
-    assert!(!spots(&mut p, benched).contains(&hexes::spot(hidden)));
+    assert!(!spots(&mut p, benched).contains(&hidden.spot()));
     // Nor is it where it was in a window of another size.
     let mut wider = board(&all, &[]);
     wider.meta.frame_width += 2;
@@ -292,14 +295,14 @@ fn a_unit_whose_bar_is_under_the_players_nameplate_is_still_there() {
 
 #[test]
 fn the_one_in_the_hand_is_told_from_one_under_the_nameplate() {
-    let (first, under, from) = ((0, 3), (2, 2), (3, 6));
+    let (first, under, from) = (Hex::at(0, 3), Hex::at(2, 2), Hex::at(3, 6));
     let mut p = BoardPipeline::default();
     let before = board(&[(first, 1), (under, 1), (from, 1)], &[]);
     planning_board(p.read_in(&before, RoundKind::Unknown));
     let mut cut = board(&[(under, 1)], &[]);
     hold_over(&mut cut, under, 20.0);
     let read = planning_board(p.read_in(&plated(cut, first), RoundKind::Unknown));
-    let spots = [first, under, under].map(hexes::spot);
+    let spots = [first, under, under].map(Hex::spot);
     assert!(read.units.iter().map(|u| u.spot).eq(spots));
     assert_eq!(read.in_hand, Some(1));
 }
@@ -311,7 +314,7 @@ fn after_a_fight_the_board_waits_for_its_fallen_to_come_back() {
     };
     let full = board(&FULL, &[(0, 1)]);
     let mut fight = board(&FULL[2..], &[]);
-    paint::hurt_unit(&mut fight, (0, 3));
+    paint::hurt_unit(&mut fight, Hex::at(0, 3));
     let survivor = board(&FULL[2..], &[]);
     let mut p = BoardPipeline::default();
     assert_eq!(read(&mut p, &full, 1_000), Phase::Planning);
@@ -351,7 +354,7 @@ fn a_board_not_read_changes_nothing_remembered() {
     let mut p = BoardPipeline::default();
     unsure(&mut p);
     let mut fight = survivor.clone();
-    paint::hurt_unit(&mut fight, (1, 0));
+    paint::hurt_unit(&mut fight, Hex::at(1, 0));
     assert!(p.read_in(&fight, RoundKind::Pvp).phase().is_fight());
     assert_eq!(p.read_in(&survivor, RoundKind::Pvp).phase(), Phase::Held);
 }
@@ -362,8 +365,9 @@ fn the_towers_dummy_has_one_name_live_and_replayed() {
     let Some(sight) = buddy_cases::dir("sight") else {
         return;
     };
-    let mut cut = board(&[((0, 5), 1)], &[]);
-    let (x, feet) = (hexes::x((1, 2)), hexes::ROW_Y[1] - 160.0);
+    let mut cut = board(&[(Hex::at(0, 5), 1)], &[]);
+    let (x, feet) = Hex::at(1, 2).feet();
+    let feet = feet - 160.0;
     let bar = Px {
         x: (1720.0 + x - 71.0) as u32,
         y: (feet - bars::TO_FEET) as u32 - 2,
@@ -394,7 +398,7 @@ fn the_towers_dummy_has_one_name_live_and_replayed() {
         let on_board = state.board.value.iter().flat_map(|b| &b.units);
         let on_board: Vec<_> = on_board.map(|u| (u.spot, u.unit_id.clone())).collect();
         let followed: Vec<_> = state.followed().map(|u| (u.spot, u.name)).collect();
-        let dummy = (hexes::spot((1, 2)), Some(TOWER.to_owned()));
+        let dummy = (Hex::at(1, 2).spot(), Some(TOWER.to_owned()));
         assert!(on_board.contains(&dummy), "{on_board:?}");
         assert!(followed.contains(&dummy), "{followed:?}");
     }

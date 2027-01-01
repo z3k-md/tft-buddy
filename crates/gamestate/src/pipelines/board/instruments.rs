@@ -16,12 +16,10 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::hexes::{self, COLUMNS, ROWS};
+use super::hexes::Hex;
 use crate::cut::Cut;
 use crate::set;
 use crate::state::Spot;
-
-const HEXES: usize = ROWS * COLUMNS;
 
 /// Between the centres of two hexes side by side, and of two rows, in the game's own units.
 const PITCH: f32 = 214.0;
@@ -79,17 +77,15 @@ fn project([along, across, up]: [f32; 3]) -> (f32, f32) {
     (LENS * y / ahead, 720.0 - LENS * above / ahead)
 }
 
-/// The centre of a hex, its row counted from the middle of the board.
-fn centre(row: usize, column: usize) -> [f32; 3] {
-    let back = (ROWS - 1 - row) as f32;
-    let half = if row.is_multiple_of(2) { 0.5 } else { 0.0 };
-    let across = FIRST[1] + PITCH * (column as f32 - half);
-    [FIRST[0] + ROW * back, across, FIRST[2]]
+fn centre(hex: Hex) -> [f32; 3] {
+    let half = if hex.is_shifted() { 0.0 } else { 0.5 };
+    let across = FIRST[1] + PITCH * (hex.column() as f32 - half);
+    [FIRST[0] + ROW * hex.rows_up() as f32, across, FIRST[2]]
 }
 
 /// Points along a hex's rim, `out` of the way to its corners from its centre.
-fn rim(row: usize, column: usize, out: f32) -> impl Iterator<Item = (f32, f32)> {
-    let [x, y, z] = centre(row, column);
+fn rim(hex: Hex, out: f32) -> impl Iterator<Item = (f32, f32)> {
+    let [x, y, z] = centre(hex);
     let r = PITCH / 3f32.sqrt() * out;
     let corner = move |k: usize| {
         let (sin, cos) = (k as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
@@ -107,23 +103,23 @@ fn rim(row: usize, column: usize, out: f32) -> impl Iterator<Item = (f32, f32)> 
 /// The points of a hex's rim, each on its brightest line and in the pool inside.
 type Rim = Vec<[(f32, f32); 2]>;
 static RIMS: LazyLock<Vec<Rim>> = LazyLock::new(|| {
-    let points = |h: usize| {
-        let (r, c) = (h / COLUMNS, h % COLUMNS);
-        rim(r, c, RIM).zip(rim(r, c, POOL)).map(|(a, b)| [a, b])
-    };
-    (0..HEXES).map(|h| points(h).collect()).collect()
+    let points = |hex| rim(hex, RIM).zip(rim(hex, POOL)).map(|(a, b)| [a, b]);
+    Hex::all().map(|hex| points(hex).collect()).collect()
 });
 
 /// The hexes next to each.
-static AROUND_EACH: LazyLock<Vec<Vec<usize>>> = LazyLock::new(|| {
-    let at = |h: usize| centre(h / COLUMNS, h % COLUMNS);
-    let next = |a: usize, b: usize| {
-        let (a, b) = (at(a), at(b));
-        a != b && (a[0] - b[0]).hypot(a[1] - b[1]) < PITCH * 1.1
+static AROUND_EACH: LazyLock<Vec<Vec<Hex>>> = LazyLock::new(|| {
+    let next = |a: Hex, b: Hex| {
+        let ([ax, ay, _], [bx, by, _]) = (centre(a), centre(b));
+        a != b && (ax - bx).hypot(ay - by) < PITCH * 1.1
     };
-    let around = |h| (0..HEXES).filter(|&o| next(h, o)).collect();
-    (0..HEXES).map(around).collect()
+    let around = |hex| Hex::all().filter(|&other| next(hex, other)).collect();
+    Hex::all().map(around).collect()
 });
+
+fn around(hex: Hex) -> &'static [Hex] {
+    &AROUND_EACH[hex.index()]
+}
 
 /// The colour drawn at a point of the frame, if the cut has it.
 fn colour(cut: &Cut, point: (f32, f32)) -> Option<[i32; 3]> {
@@ -154,44 +150,43 @@ pub fn find(cut: &Cut) -> Option<Vec<Instrument>> {
     }
     let lit: Vec<f32> = RIMS.iter().map(|rim| lit(cut, rim)).collect();
     let found = solve(&lit)?;
-    let instrument = |h: usize| Instrument {
-        spot: hexes::spot((h / COLUMNS, h % COLUMNS)),
-        band: band(cut, h),
+    let instrument = |hex: Hex| Instrument {
+        spot: hex.spot(),
+        band: band(cut, hex),
     };
     Some(found.into_iter().map(instrument).collect())
 }
 
-/// The hexes with instruments on them, by how lit each hex is: up to three that explain the light
-/// best. `None` when they leave some of it unexplained.
-fn solve(lit: &[f32]) -> Option<Vec<usize>> {
+/// The hexes with instruments on them, by how lit each hex is, in order: up to three that explain the
+/// light best. `None` when they leave some of it unexplained.
+fn solve(lit: &[f32]) -> Option<Vec<Hex>> {
+    let lit_up = |hex: Hex| lit[hex.index()] >= LIT;
     let says = |l: &f32| ((l - NEITHER) / FULL).clamp(-1.0, 1.0);
     let says: Vec<f32> = lit.iter().map(says).collect();
-    let around = |h: usize| AROUND_EACH[h].iter().copied();
-    let may = |h: &usize| {
-        let on = around(*h).filter(|&n| lit[n] >= LIT).count();
-        lit[*h] <= UNLIT && on > 0
-    };
-    let may: Vec<usize> = (0..HEXES).filter(may).collect();
+    let may = |&hex: &Hex| lit[hex.index()] <= UNLIT && around(hex).iter().any(|&n| lit_up(n));
+    let may: Vec<Hex> = Hex::all().filter(may).collect();
     // What these explain, if each of them lights enough of the hexes about it.
-    let explain = |set: &[usize]| -> Option<f32> {
-        let mut by = [0u8; HEXES];
-        for &h in set {
-            around(h).for_each(|n| by[n] += 1);
+    let explain = |set: &[Hex]| -> Option<f32> {
+        let mut by = [0u8; Hex::COUNT];
+        for &hex in set {
+            around(hex).iter().for_each(|n| by[n.index()] += 1);
         }
-        set.iter().for_each(|&h| by[h] = 0);
-        for &h in set {
-            let near = || around(h).filter(|&n| by[n] > 0);
-            let on = near().filter(|&n| lit[n] >= LIT).count();
-            let alone: f32 = near().filter(|&n| by[n] == 1).map(|n| says[n]).sum();
+        set.iter().for_each(|hex| by[hex.index()] = 0);
+        for &hex in set {
+            let near = || around(hex).iter().filter(|n| by[n.index()] > 0);
+            let on = near().filter(|&&n| lit_up(n)).count();
+            let alone = near().filter(|n| by[n.index()] == 1);
+            let alone: f32 = alone.map(|n| says[n.index()]).sum();
             if (on as f32) < AROUND * near().count() as f32 || alone < ALONE {
                 return None;
             }
         }
-        let lights: f32 = (0..HEXES).filter(|&h| by[h] > 0).map(|h| says[h]).sum();
+        let lights = by.iter().zip(&says).filter(|(by, _)| **by > 0);
+        let lights: f32 = lights.map(|(_, says)| says).sum();
         Some(lights - EXPLAINS * set.len() as f32)
     };
-    let mut best: (f32, Vec<usize>) = (0.0, Vec::new());
-    let mut try_with = |set: &[usize]| {
+    let mut best: (f32, Vec<Hex>) = (0.0, Vec::new());
+    let mut try_with = |set: &[Hex]| {
         if let Some(explains) = explain(set)
             && explains > best.0
         {
@@ -206,18 +201,18 @@ fn solve(lit: &[f32]) -> Option<Vec<usize>> {
         }
     }
     let found = best.1;
-    let lights =
-        |h: usize| !found.contains(&h) && found.iter().any(|&f| AROUND_EACH[f].contains(&h));
-    let stray = (0..HEXES).filter(|&h| lit[h] > LIT && !lights(h)).count();
+    let lights = |hex| !found.contains(&hex) && found.iter().any(|&f| around(f).contains(&hex));
+    let stray = Hex::all().filter(|&hex| lit[hex.index()] > LIT && !lights(hex));
+    let stray = stray.count();
     (stray <= STRAY).then_some(found)
 }
 
 /// How much of a band of teal cloth lies across what stands on a hex, in percent: the share of the
 /// fullest strip, level or leaning a little, that is teal.
-fn band(cut: &Cut, h: usize) -> u8 {
+fn band(cut: &Cut, hex: Hex) -> u8 {
     const HALF: i32 = 62;
     const HIGH: i32 = 9;
-    let (x, y) = project(centre(h / COLUMNS, h % COLUMNS));
+    let (x, y) = project(centre(hex));
     let teal = |dx: i32, dy: i32| {
         let Some([r, g, b]) = colour(cut, (x + dx as f32, y + dy as f32)) else {
             return false;
@@ -248,12 +243,12 @@ mod tests {
     use crate::pipelines::board::paint;
 
     /// The board of a frame this size, with every hex about these lit.
-    fn board(size: (u32, u32), instruments: &[usize]) -> Cut {
+    fn board(size: (u32, u32), instruments: &[Hex]) -> Cut {
         let mut cut = paint::floor(size);
         for &i in instruments {
-            for &h in &AROUND_EACH[i] {
-                if !instruments.contains(&h) {
-                    light(&mut cut, h);
+            for &hex in around(i) {
+                if !instruments.contains(&hex) {
+                    light(&mut cut, hex);
                 }
             }
         }
@@ -261,10 +256,9 @@ mod tests {
     }
 
     /// Lights a hex: its rim bright, the pool inside it dark.
-    fn light(cut: &mut Cut, h: usize) {
-        let rim = |k: f32| rim(h / COLUMNS, h % COLUMNS, k).collect::<Vec<_>>();
+    fn light(cut: &mut Cut, hex: Hex) {
         for (k, colour) in [(POOL, [30, 60, 130, 255]), (RIM, [90, 220, 250, 255])] {
-            for point in rim(k) {
+            for point in rim(hex, k) {
                 let (x, y) = cut.at(point);
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                     let at = (x as u32 + dx, y as u32 + dy);
@@ -282,19 +276,12 @@ mod tests {
         Some(spots)
     }
 
-    fn spot_of(h: usize) -> Spot {
-        hexes::spot((h / COLUMNS, h % COLUMNS))
-    }
-
     #[test]
     fn an_instrument_is_found_on_every_hex_in_any_window() {
         for size in [(3440, 1440), (2560, 1440), (1920, 1080)] {
-            for h in 0..HEXES {
-                assert_eq!(
-                    spots(&board(size, &[h])),
-                    Some(vec![spot_of(h)]),
-                    "{size:?}"
-                );
+            for hex in Hex::all() {
+                let found = spots(&board(size, &[hex]));
+                assert_eq!(found, Some(vec![hex.spot()]), "{size:?}");
             }
         }
         assert_eq!(spots(&board((3440, 1440), &[])), Some(vec![]));
@@ -303,16 +290,17 @@ mod tests {
     #[test]
     fn two_are_found_wherever_they_stand() {
         // Unless one of them lights nothing that the other doesn't.
-        let alone = |a: usize, b: usize| {
-            let other = |n: &&usize| **n != b && !AROUND_EACH[b].contains(n);
-            AROUND_EACH[a].iter().filter(other).count() > 0
+        let alone = |a: Hex, b: Hex| {
+            let own = |n: &Hex| *n != b && !around(b).contains(n);
+            around(a).iter().any(own)
         };
         let mut missed = Vec::new();
-        for a in 0..HEXES {
-            for b in (a + 1..HEXES).filter(|&b| alone(a, b) && alone(b, a)) {
+        for a in Hex::all() {
+            let after = Hex::all().skip(a.index() + 1);
+            for b in after.filter(|&b| alone(a, b) && alone(b, a)) {
                 let got = spots(&board((3440, 1440), &[a, b]));
-                if got != Some(vec![spot_of(a), spot_of(b)]) {
-                    missed.push((spot_of(a).to_string(), spot_of(b).to_string(), got));
+                if got != Some(vec![a.spot(), b.spot()]) {
+                    missed.push((a.spot().to_string(), b.spot().to_string(), got));
                 }
             }
         }
@@ -321,9 +309,9 @@ mod tests {
 
     #[test]
     fn the_grid_of_a_unit_held_says_nothing() {
-        let mut cut = board((3440, 1440), &[9]);
-        for h in 14..HEXES {
-            light(&mut cut, h);
+        let mut cut = board((3440, 1440), &[Hex::at(1, 2)]);
+        for hex in Hex::all().filter(|hex| hex.row() >= 2) {
+            light(&mut cut, hex);
         }
         assert_eq!(find(&cut), None);
     }
