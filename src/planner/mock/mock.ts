@@ -1,11 +1,13 @@
 // The planner in a plain browser and in the UI's tests: the app's own (wasm.ts), on the fixtures and
 // in memory.
-import gamedata from '../../../data/gamedata.json';
+import bundledText from '../../../data/gamedata.json';
 import plansFixture from '../../../crates/planner/tests/fixtures/plans.json';
 import type { CollabStatus, Commands, Events, GameData, Plan } from '../../contract';
 import type { Answer, invoke, listen } from '../../ipc';
 import { plannerBridge, type PlannerBridge } from '../bridge';
 import { startPlanner } from './wasm';
+
+const BUNDLED = { pack: null, gamedata: bundledText };
 
 const NAMES: Record<string, string> = {
   ionic_spark: 'Ionic Spark Jinx',
@@ -16,13 +18,19 @@ const PLANS = (plansFixture as { name: string; value: Plan }[])
   .filter((c) => NAMES[c.name])
   .map((c) => ({ ...c.value, name: NAMES[c.name] }));
 
-/** On a set pack, or the bundled one. */
-export function createMockBridge(pack: unknown = null): PlannerBridge {
+/** A set pack and its game text. */
+interface SetData {
+  /** Null for the bundled one. */
+  pack: unknown;
+  gamedata: unknown;
+}
+
+export function createMockBridge({ pack, gamedata }: SetData = BUNDLED): PlannerBridge {
   const planner = startPlanner({ pack, plans: PLANS, fielded: PLANS[0].units });
 
   /** What none of it answers. */
   const others: Partial<Commands> = {
-    planner_gamedata: () => gamedata as unknown as GameData,
+    planner_gamedata: () => gamedata as GameData,
     planner_close: () => undefined,
   };
 

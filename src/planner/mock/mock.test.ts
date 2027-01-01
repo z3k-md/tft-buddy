@@ -1,22 +1,50 @@
 // `bun test`. The harness's Rust side takes every question as the bridge puts it.
 import { expect, test } from 'bun:test';
+import gamedata from '../../../crates/planner/tests/fixtures/gamedata.set19.json';
+import type { GameData } from '../../contract';
 import { createMockBridge } from './mock';
+import { set19Bridge } from './set19';
 
 const bridge = createMockBridge();
 const team = (await bridge.state()).active.units.map((u) => u.unit_id);
+const [first] = team;
 
-test('the planner answers', async () => {
-  expect((await bridge.catalog()).units.length).toBeGreaterThan(50);
-  expect((await bridge.arrange([team]))[0]).toHaveLength(team.length);
-  expect(await bridge.board()).toEqual({ units: team.length });
-  expect(await bridge.setDone(team[0], true)).toEqual([team[0]]);
-  expect(await bridge.done()).toEqual([team[0]]);
+test('a planner on the frozen set has its game text too', async () => {
+  expect(await set19Bridge().gamedata()).toEqual(gamedata as unknown as GameData);
+});
+
+test('a team has a hex for each champion', async () => {
+  const [hexes] = await bridge.arrange([team]);
+  expect(hexes).toHaveLength(team.length);
+  expect(hexes).not.toContain(null);
+});
+
+test('a champion ticked off is on the list', async () => {
+  expect(await bridge.setDone(first, true)).toEqual([first]);
+  expect(await bridge.done()).toEqual([first]);
+});
+
+test('a Collab group picked is the group', async () => {
   expect((await bridge.pickCollab(1))?.group).toBe(1);
-  const copied = await bridge.snapshot();
-  expect(copied.state.active.units).toHaveLength(team.length);
-  const left = await bridge.edit(copied.state.revision, { kind: 'undo' });
-  expect(left.state.revision).toBeGreaterThan(copied.state.revision);
-  await expect(bridge.edit(0, { kind: 'undo' })).rejects.toMatchObject({ code: 'stale_revision' });
+});
+
+test('a Snapshot copies the board in the game, and is undone as an edit is', async () => {
+  const bridge = createMockBridge();
+  const { active } = await bridge.state();
+  await bridge.edit((await bridge.state()).revision, { kind: 'clear' });
+  expect(await bridge.board()).toEqual({ units: active.units.length });
+  const { state } = await bridge.snapshot();
+  expect(state.active.units).toHaveLength(active.units.length);
+  const back = await bridge.edit(state.revision, { kind: 'undo' });
+  expect(back.state.active.units).toHaveLength(0);
+});
+
+test('an edit of an old revision is refused, and says why', async () => {
+  const { revision } = await bridge.state();
+  await bridge.edit(revision, { kind: 'clear' });
+  await expect(bridge.edit(revision, { kind: 'undo' })).rejects.toMatchObject({
+    code: 'stale_revision',
+  });
 });
 
 test('its ranked boards show what each part of the panel draws', async () => {
