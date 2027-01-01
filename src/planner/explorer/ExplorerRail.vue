@@ -49,14 +49,14 @@
     <SectionHead title="Final level" />
     <div class="levels">
       <button
-        v-for="(level, at) in LEVELS"
+        v-for="(level, column) in LEVELS"
         :key="level.label"
-        :aria-pressed="!!levels && covers(levels, at)"
+        :aria-pressed="!!levels && covers(levels, column)"
         :aria-label="`Level ${level.label}`"
-        :title="table ? `${fmtCount(table.levels[at].boards)} games` : undefined"
-        @click="pickLevel(at)"
+        :title="table ? `${fmtCount(table.levels[column].boards)} games` : undefined"
+        @click="pickLevel(column)"
       >
-        {{ level.label }}<Average :of="table?.levels[at].average ?? null" />
+        {{ level.label }}<Average :of="table?.levels[column].average ?? null" />
       </button>
     </div>
     <template v-if="team.length">

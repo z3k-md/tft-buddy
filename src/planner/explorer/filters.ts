@@ -89,11 +89,12 @@ export function useFilters(index: Readonly<Ref<CatalogIndex | null>>) {
       if (last?.items.length && !last.without) clearItem(at, last.items.length - 1);
       else if (last) drop(at);
     },
-    pickLevel: (at: number) => (levels.value = toggleLevel(levels.value, at)),
+    pickLevel: (column: number) => (levels.value = toggleLevel(levels.value, column)),
     /** What is searched for, in place of what's there. */
-    start(idx: CatalogIndex, terms: readonly Term[], at: Levels | null) {
-      levels.value = at;
-      change(cardsFor(idx, terms));
+    start(terms: readonly Term[], finalLevels: Levels | null) {
+      if (!index.value) return;
+      levels.value = finalLevels;
+      change(cardsFor(index.value, terms));
     },
     clear() {
       levels.value = null;

@@ -42,7 +42,7 @@ export type Explorer = ReturnType<typeof useExplorer>;
 export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   const open = ref(false);
   const filters = useFilters(index);
-  const { cards, levels } = filters;
+  const { cards } = filters;
 
   const boards = () => pack.value?.explorer_boards ?? null;
   const ranked = computed(() => !!boards());
@@ -52,7 +52,7 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
       from: boards(),
       table: await bridge.table(toFilters(q.cards), q.levels),
     }),
-    () => ({ cards: cards.value, levels: levels.value }),
+    () => ({ cards: cards.value, levels: filters.levels.value }),
     JSON.stringify,
     boards,
     computed(() => open.value && ranked.value)
@@ -123,21 +123,20 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
   /** The last search that came along. */
   let brought = '';
   /** Opens it, on what is searched for if that's new. */
-  function enter(terms: readonly Term[], at: Levels | null) {
+  function enter(terms: readonly Term[], levels: Levels | null) {
     open.value = true;
-    const key = JSON.stringify([terms, at]);
-    if (!index.value || (!terms.length && !at) || key === brought) return;
+    const key = JSON.stringify([terms, levels]);
+    if ((!terms.length && !levels) || key === brought) return;
     brought = key;
-    filters.start(index.value, terms, at);
+    filters.start(terms, levels);
   }
   /** Opens it on who an item among `terms` does most for. */
-  function seekHolders(terms: readonly Term[], at: Levels | null) {
-    if (!index.value) return;
+  function seekHolders(terms: readonly Term[], levels: Levels | null) {
     open.value = true;
     tab.value = 'champions';
     // What is searched for isn't what's here any more.
     brought = '';
-    filters.start(index.value, terms, at);
+    filters.start(terms, levels);
   }
 
   return {
@@ -154,8 +153,8 @@ export function useExplorer({ index, bridge, pack, search }: ExplorerOptions) {
     retry: answers.retry,
     tab,
     step: (by: 1 | -1) => {
-      const at = EXPLORER_TABS.indexOf(tab.value) + by + EXPLORER_TABS.length;
-      tab.value = EXPLORER_TABS[at % EXPLORER_TABS.length];
+      const next = EXPLORER_TABS.indexOf(tab.value) + by + EXPLORER_TABS.length;
+      tab.value = EXPLORER_TABS[next % EXPLORER_TABS.length];
     },
     split,
     kind,
