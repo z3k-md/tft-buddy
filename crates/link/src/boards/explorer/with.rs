@@ -9,6 +9,14 @@ use super::{Depths, MIN_BOARDS, Slam, WithTrait, WithUnit, rounded};
 
 /// Champions and traits listed. Every item that goes with the terms is.
 const LISTED: usize = 16;
+/// The most of the boards something is on to be listed: past this nearly all have it already.
+const MAX_SHARE: f64 = 0.985;
+
+/// Fewest of `n` boards for something to be listed: a twentieth, or of few boards about a seventh,
+/// where 40 are enough.
+fn fewest_of(n: f64) -> f64 {
+    (0.05 * n).max((0.15 * n).min(40.0)).max(5.0)
+}
 
 /// Best first, those of each kind.
 pub(super) struct GoesWith {
@@ -22,17 +30,16 @@ fn best_first<T>(rows: &mut [(T, Added)]) {
 }
 
 impl Boards {
-    /// What is on a twentieth of the set's boards, or with few boards a seventh. A trait is listed
-    /// once, at its best depth, unless all its depths are `shown`.
+    /// What is on enough of the set's boards, and not on nearly all. A trait is listed once, at its
+    /// best depth, unless all its depths are `shown`.
     pub(super) fn goes_with(&self, set: &Set, shown: &[Depths]) -> GoesWith {
         let n = set.len() as f64;
-        let floor = (0.05 * n).max((0.15 * n).min(40.0)).max(5.0);
-        // Nearly every board has it already.
-        let ceiling = 0.985 * n;
         let (mut units, mut items, mut steps) = (Vec::new(), Vec::new(), Vec::new());
         for (code, on) in set.with.iter().enumerate() {
             let thing = self.explorer.thing(code);
-            if !(floor..=ceiling).contains(&f64::from(on.n)) || is_typed(&set.atoms, thing) {
+            if !(fewest_of(n)..=MAX_SHARE * n).contains(&f64::from(on.n))
+                || is_typed(&set.atoms, thing)
+            {
                 continue;
             }
             let Some(added) = self.added(set, thing) else {

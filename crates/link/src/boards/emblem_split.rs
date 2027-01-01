@@ -4,11 +4,8 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::numbers::BoardNo;
-use super::{Boards, Comp};
+use super::{Boards, Comp, MIN_SHOWN};
 use crate::stats::StatsLineup;
-
-/// Fewest boards for a side's numbers to be shown.
-const MIN_BOARDS: u32 = 25;
 
 /// A comp's numbers over its boards with an emblem and over those without.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -43,7 +40,7 @@ impl Boards {
 
     fn slice(&self, boards: &[BoardNo]) -> Option<CompSlice> {
         let count = boards.len() as u32;
-        if count < MIN_BOARDS {
+        if count < MIN_SHOWN {
             return None;
         }
         let places = || boards.iter().map(|&b| self.finish(b).place);

@@ -15,11 +15,12 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::fit::{Change, MIN_BOARDS};
+use super::fit::Change;
+use super::items::SLOTS;
 use super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::tally::{Finish, Placed};
 use super::units::Units;
-use super::{Boards, LevelCell, Levels, UnitCopy};
+use super::{Boards, LevelCell, Levels, MIN_SHOWN, UnitCopy};
 use builds::Worn;
 
 /// Fewest boards for a level's usual board.
@@ -28,8 +29,6 @@ const MIN_USUAL: u32 = 10;
 const MIN_EMBLEM_BOARDS: usize = 200;
 /// Fewest champions for a board to be told from others: hardly a game ends on fewer.
 pub const MIN_TEAM: usize = 6;
-/// The items of a full build. Thief's Gloves fill every slot as one, and go on whoever is left.
-const FULL_BUILD: usize = 3;
 /// The largest team a champion joins.
 const LARGEST_TEAM: usize = 10;
 
@@ -154,12 +153,12 @@ impl Boards {
         let same = |g: &&Game| g.size == asked.len() && sorted(self.units_of(g.board)) == asked;
         let own = placed(pool.iter().copied().filter(same));
         let alike = |pool: &[&Game]| placed(pool.iter().copied().filter(|g| g.size == asked.len()));
-        if pool.len() < MIN_EMBLEM_BOARDS || alike(&pool).boards < MIN_BOARDS {
+        if pool.len() < MIN_EMBLEM_BOARDS || alike(&pool).boards < MIN_SHOWN {
             pool = near.iter().collect();
         }
-        let exact = own.boards >= MIN_BOARDS;
+        let exact = own.boards >= MIN_SHOWN;
         let shown = if exact { own } else { alike(&pool) };
-        let avg_place = shown.average().filter(|_| shown.boards >= MIN_BOARDS)?;
+        let avg_place = shown.average().filter(|_| shown.boards >= MIN_SHOWN)?;
 
         let holders = self.emblem_holders(&near);
         let worn = worn(&holders, &emblems, &units);
@@ -192,7 +191,8 @@ impl Boards {
         let found = self.breakdown(unit_ids, bonus_traits);
         let units = found.into_iter().flat_map(|b| b.units);
         units
-            .filter(|u| u.item_ids.len() >= FULL_BUILD)
+            // Thief's Gloves, one item, go on whoever is left.
+            .filter(|u| u.item_ids.len() >= SLOTS)
             .map(|u| u.unit_id)
             .collect()
     }

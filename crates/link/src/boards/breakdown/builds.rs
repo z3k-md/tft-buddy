@@ -3,11 +3,12 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
+use super::super::MIN_SHOWN;
 use super::super::items::SLOTS;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::{Finish, Tally};
 use super::super::{Boards, UnitCopy};
-use super::{ComponentUse, Game, MIN_BOARDS};
+use super::{ComponentUse, Game};
 
 /// How far a build usually moves a board's placement (a standard deviation).
 const SPREAD: f64 = 0.2;
@@ -43,7 +44,7 @@ impl Builds {
         let mut played: Vec<_> = self
             .each
             .iter()
-            .filter(|(_, t)| t.boards() >= MIN_BOARDS)
+            .filter(|(_, t)| t.boards() >= MIN_SHOWN)
             .collect();
         played.sort_by_key(|(_, t)| Reverse(t.boards()));
         played

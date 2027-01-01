@@ -17,6 +17,15 @@ const COMPARED: usize = 600;
 /// The share of the boards a champion carries on to be shown with items, and past the first two.
 const MIN_CARRYING: f64 = 0.12;
 const MIN_MORE: f64 = 0.25;
+/// The share of the boards that suit best for the shown one to be of them. One to three will do.
+const MIN_SUITED: f64 = 0.05;
+/// Meeting what was typed without an emblem is rare when fewer than one board in this many does.
+const RARE: f64 = 6.0;
+/// The share of the boards, and the fewest, that are the same team for it to be the usual one.
+const SAME_SHARE: f64 = 0.01;
+const MIN_SAME: f64 = 3.0;
+/// The share of the boards with a champion past which it makes one more like the others, not less.
+const COMMON: f64 = 0.3;
 
 /// Everyone on it who carries items, with what they usually hold, then the rest.
 pub(super) struct Picture {
@@ -176,11 +185,11 @@ impl Boards {
             suited.entry(suit).or_default().push(b);
         }
         let n = boards.len() as f64;
-        let few = (0.05 * n).clamp(1.0, 3.0);
+        let few = (MIN_SUITED * n).clamp(1.0, 3.0);
         let enough = |&(_, reach): &(u8, Reach)| {
             // What was typed is met without an emblem only where that isn't rare.
             let exact = reach == Reach::Exact && !asked.steps.is_empty();
-            if exact { few.max(n / 6.0) } else { few }
+            if exact { few.max(n / RARE) } else { few }
         };
         let mut best = suited.iter().rev();
         let best = best.find(|(suit, on)| on.len() as f64 >= enough(suit));
@@ -218,7 +227,7 @@ impl Boards {
                 (usual, times) = (b, *count);
             }
         }
-        if f64::from(times) >= (0.01 * boards.len() as f64).max(3.0) {
+        if f64::from(times) >= (SAME_SHARE * boards.len() as f64).max(MIN_SAME) {
             return usual;
         }
         let some = &boards[..boards.len().min(COMPARED)];
@@ -226,10 +235,9 @@ impl Boards {
         for unit in some.iter().flat_map(|&b| self.on(b).iter()) {
             on[usize::from(unit.0)] += 1;
         }
-        // A champion on less than a third of them makes a board less like the others.
         let alike = |b: BoardNo| -> f64 {
             let share = |u: UnitNo| f64::from(on[usize::from(u.0)]) / some.len() as f64;
-            self.on(b).iter().map(|u| share(u) - 0.3).sum()
+            self.on(b).iter().map(|u| share(u) - COMMON).sum()
         };
         let mut likest = (usual, f64::MIN);
         for &b in some {

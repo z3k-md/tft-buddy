@@ -11,7 +11,7 @@ use super::levels::Levels;
 use super::score::Sum;
 use super::sets::Set;
 use super::terms::Atoms;
-use super::{CompGroup, CompRow, MIN_WITH, TraitStep, rounded};
+use super::{CompGroup, CompRow, MIN_BOARDS, MIN_WITH, TraitStep, rounded};
 
 /// Rows of a search, of one with nothing typed, and of each group with a term less.
 const ROWS: usize = 12;
@@ -22,8 +22,6 @@ const ROWS_WITHOUT: usize = 2;
 const FEW_BOARDS: usize = 300;
 /// The most groups with as many terms less.
 const WAYS: usize = 2;
-/// Fewest boards of a comp at one depth to picture it.
-const MIN_BOARDS: u32 = 8;
 /// Fewer comps than this list each of their depths.
 const FEW_ROWS: usize = 3;
 /// Depths are below this.
@@ -61,6 +59,14 @@ struct Row {
     usual: bool,
     boards: Vec<BoardNo>,
     sum: Sum,
+}
+
+/// Fewest of `n` boards for a comp to be listed: a tenth of few, a hundredth of many. 40 are enough
+/// until they're less than that hundredth, and 300 always are.
+fn fewest_of(n: usize) -> f64 {
+    let n = n as f64;
+    let (few, many) = ((0.1 * n).min(40.0), (0.01 * n).min(300.0));
+    few.max(many).max(f64::from(MIN_BOARDS))
 }
 
 impl Boards {
@@ -144,8 +150,7 @@ impl Boards {
                 late[comp][depth] += u32::from(self.level(b) >= 8);
             }
         }
-        let n = set.len() as f64;
-        let floor = (0.1 * n).min(40.0).max((0.01 * n).min(300.0)).max(8.0);
+        let floor = fewest_of(set.len());
         let whole = set.atoms.is_empty();
         let mut rows: Vec<Row> = Vec::new();
         for (at, (all, late)) in all.iter().zip(&late).enumerate() {

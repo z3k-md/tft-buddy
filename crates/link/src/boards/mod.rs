@@ -34,6 +34,9 @@ use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;
 use tally::{Cell, Finish, Tally};
 
+/// Fewest boards for what they average to be shown, but in Explorer, which estimates on fewer.
+const MIN_SHOWN: u32 = 25;
+
 /// Every listed board. The queries are methods of it, each in a file of its own.
 #[derive(Debug)]
 pub struct Boards {

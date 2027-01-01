@@ -11,12 +11,10 @@ use ts_rs::TS;
 use super::numbers::UnitNo;
 use super::tally::Tally;
 use super::units::Units;
-use super::{Boards, Levels};
+use super::{Boards, Levels, MIN_SHOWN};
 
 /// How far one champion usually moves a board's placement (a standard deviation).
 const SPREAD: f64 = 0.4;
-/// Fewest boards for a change to be listed.
-pub(super) const MIN_BOARDS: u32 = 25;
 /// Fewest champions on a team for boards with it, or all but one of it, to be about that team.
 const MIN_FIT_TEAM: usize = 3;
 
@@ -48,7 +46,7 @@ impl Change {
         let games = with.boards();
         let delta = with.against(without).map(|d| d.shrunk(SPREAD));
         delta
-            .filter(|_| games >= MIN_BOARDS)
+            .filter(|_| games >= MIN_SHOWN)
             .map(|delta| Self { delta, games })
     }
 }
