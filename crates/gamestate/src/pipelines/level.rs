@@ -65,13 +65,12 @@ impl Pipeline for LevelPipeline {
     }
 }
 
-/// The level in a read: the last word after the "Lvl." label, read whole, so "S" counts as the 5
-/// it is.
+/// The level in a read: the last word after the "Lvl." label, which it may run into, read whole, so
+/// "S" counts as the 5 it is.
 fn level(raw: &str) -> Option<u32> {
-    let mut words = raw.split_whitespace();
-    let label = words.next()?.to_lowercase();
-    let level = numbers::number(words.last()?)?;
-    (label.starts_with("lv") && (1..=10).contains(&level)).then_some(level)
+    let (label, rest) = raw.split_once(['.', ' '])?;
+    let level = numbers::number(rest.split_whitespace().last()?)?;
+    (label.to_lowercase().starts_with("lv") && (1..=10).contains(&level)).then_some(level)
 }
 
 /// The cut with the bright ink that runs off its edges painted out: text drawn over the label
@@ -140,6 +139,8 @@ mod tests {
         for (raw, read) in [
             ("Lvl. 10", Some(10)),
             ("lvi. S", Some(5)),
+            ("Lvl.5", Some(5)),
+            ("Lvl.10", Some(10)),
             ("Lvl. 12", None),
             ("Lvl.", None),
             ("5", None),
