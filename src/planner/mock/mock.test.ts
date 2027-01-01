@@ -16,7 +16,7 @@ test('the planner answers', async () => {
   expect(copied.state.active.units).toHaveLength(team.length);
   const left = await bridge.edit(copied.state.revision, { kind: 'undo' });
   expect(left.state.revision).toBeGreaterThan(copied.state.revision);
-  expect(bridge.edit(0, { kind: 'undo' })).rejects.toMatchObject({ code: 'stale_revision' });
+  await expect(bridge.edit(0, { kind: 'undo' })).rejects.toMatchObject({ code: 'stale_revision' });
 });
 
 test('its ranked boards show what each part of the panel draws', async () => {
@@ -28,7 +28,8 @@ test('its ranked boards show what each part of the panel draws', async () => {
   expect((await bridge.emblemSplit()).length).toBeGreaterThan(20);
   const found = await bridge.explore([{ kind: 'trait', id: 'DA_Mosher19', count: 2 }], null);
   expect(found.boards).toBeGreaterThan(200);
-  await bridge.fit(team.slice(1), team[0], null);
+  const without = team.filter((id) => id !== 'DA_Lux19');
+  expect((await bridge.fit(without, 'DA_Lux19', null)).joins?.games).toBeGreaterThan(50);
   const opened = (await bridge.breakdown(team, []))!;
   expect([opened.units.length, opened.levels.length].every(Boolean)).toBe(true);
 });
