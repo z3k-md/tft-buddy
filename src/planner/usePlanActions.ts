@@ -88,8 +88,8 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
   /** An empty board: the one that's up, if it's one that was never used. */
   async function newPlan() {
     await edit((s) => {
-      const { units, bonus_traits, saved } = s.active;
-      const blank = !units.length && !bonus_traits.length && !saved && !s.can_undo;
+      const up = s.plans.find((p) => p.id === s.active.id);
+      const blank = up?.empty && !up.saved && !s.can_undo;
       return blank ? null : { kind: 'new', name: null };
     });
   }
