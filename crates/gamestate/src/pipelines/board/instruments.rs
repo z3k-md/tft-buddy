@@ -245,8 +245,10 @@ fn band(cut: &Cut, h: usize) -> u8 {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Instruments {
     held: Vec<Held>,
-    /// Since when fewer have been in sight than are held, Unix ms.
+    /// For how long fewer have been in sight than are held, ms, while they are.
     fewer_ms: Option<u64>,
+    /// When the last board was read, Unix ms.
+    board_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -259,19 +261,21 @@ struct Held {
 /// How long fewer instruments must be in sight before the others are gone: their light goes out as
 /// a fight starts, a moment before the board looks like a fight's.
 const GONE_MS: u64 = 1_500;
+/// The most that one board counts for, ms: a fight may lie between it and the one before.
+const LOOK_MS: u64 = 500;
 
 impl Instruments {
     /// Takes what a planning board read at `t_ms` shows of them. Says whether another read of the
     /// same board would say more.
     pub fn see(&mut self, read: Option<&[Instrument]>, t_ms: u64) -> bool {
+        let look_ms = t_ms.saturating_sub(self.board_ms).min(LOOK_MS);
+        self.board_ms = t_ms;
+        let fewer_ms = self.fewer_ms.take().map_or(0, |ms| ms + look_ms);
         let Some(read) = read else { return false };
-        if read.len() < self.held.len() {
-            let since = *self.fewer_ms.get_or_insert(t_ms);
-            if t_ms.saturating_sub(since) < GONE_MS {
-                return true;
-            }
+        if read.len() < self.held.len() && fewer_ms < GONE_MS {
+            self.fewer_ms = Some(fewer_ms);
+            return true;
         }
-        self.fewer_ms = None;
         let was = std::mem::take(&mut self.held);
         let held = |i: &Instrument| {
             let before = was.iter().find(|h| h.spot == i.spot);
@@ -410,8 +414,26 @@ mod tests {
         // Moved: at once. Gone: once it has been for a while.
         assert!(!i.see(Some(&[at(1, 1, 18), at(3, 5, 60)]), 3_500));
         assert_eq!(i.placed()[1], (FLUTE, hexes::spot((3, 5))));
-        assert!(i.see(Some(&[at(1, 1, 18)]), 5_000));
-        assert!(!i.see(Some(&[at(1, 1, 18)]), 5_000 + GONE_MS));
+        let mut one_at = |t_ms| i.see(Some(&[at(1, 1, 18)]), t_ms);
+        assert!((5_000..5_000 + GONE_MS).step_by(100).all(&mut one_at));
+        assert!(!one_at(5_000 + GONE_MS));
+        assert_eq!(i.placed().len(), 1);
+    }
+
+    #[test]
+    fn a_short_look_says_nothing_of_one_after_a_fight() {
+        let one = Instrument {
+            spot: hexes::spot((1, 1)),
+            band: 18,
+        };
+        let mut i = Instruments::default();
+        i.see(Some(&[one]), 1_000);
+        // The light goes out as a fight starts, and isn't up yet as the board is back.
+        assert!(i.see(Some(&[]), 2_000));
+        assert!(i.see(Some(&[]), 42_000));
+        // A unit picked up in between lights the whole grid.
+        assert!(!i.see(None, 42_500));
+        assert!(i.see(Some(&[]), 44_000));
         assert_eq!(i.placed().len(), 1);
     }
 }
