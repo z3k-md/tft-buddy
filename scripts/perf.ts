@@ -131,7 +131,9 @@ function oneOf<T extends string>(name: string, value: string | undefined, takes:
 
 function main(args: string[]) {
   const { values, positionals: named } = optionsOf(args);
-  const { all, json, scene, against, top } = values;
+  const { all, json, scene, against } = values;
+  const top = Number(values.top);
+  if (!(top > 0)) fail('--top takes a number of steps');
   const by = oneOf('by', values.by, BY);
   const panel = oneOf('panel', values.panel, PANEL);
   if (by && against) fail("--by has nowhere to put --against's numbers: give one or the other.");
@@ -159,7 +161,7 @@ function main(args: string[]) {
   console.log(
     paths.length > 3 ? `${paths.length} logs, ${paths[0]} to ${paths.at(-1)}` : paths.join('\n')
   );
-  console.log(render(now, Number(top), was));
+  console.log(render(now, top, was));
 }
 
 if (import.meta.main) main(process.argv.slice(2));

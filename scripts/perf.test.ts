@@ -254,6 +254,7 @@ test.each([
   [['--by', 'match', '--against', 'abc'], '--against'],
   [['--by', 'match', '--scene'], '--scene'],
   [['--panel', 'shut'], '--panel takes closed, open'],
+  [['--top', 'abc'], '--top takes a number'],
 ])('%p is refused, not half done', (args, why) => {
   const { exitCode, stderr } = perf(...args);
   expect(exitCode).toBe(1);
