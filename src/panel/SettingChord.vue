@@ -140,6 +140,6 @@
     font-size: var(--fs-caption);
   }
   .error {
-    color: var(--low);
+    color: var(--bad);
   }
 </style>

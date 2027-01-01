@@ -148,8 +148,8 @@
     touch-action: none;
   }
   .without {
-    border-color: color-mix(in srgb, var(--loss) 45%, transparent);
-    background: color-mix(in srgb, var(--loss) 9%, #0a0f16);
+    border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+    background: color-mix(in srgb, var(--bad) 9%, #0a0f16);
   }
   .term {
     display: flex;
@@ -190,18 +190,13 @@
     filter: grayscale(0.7) brightness(0.6);
   }
   .struck .face {
-    border-color: var(--loss);
+    border-color: var(--bad);
   }
   .struck::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      to top right,
-      transparent 46%,
-      var(--loss) 46% 54%,
-      transparent 54%
-    );
+    background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%);
     pointer-events: none;
   }
   .what {
@@ -217,7 +212,7 @@
     overflow-wrap: anywhere;
   }
   .without .name {
-    color: color-mix(in srgb, var(--loss) 55%, var(--text));
+    color: color-mix(in srgb, var(--bad) 55%, var(--text));
   }
   small,
   .count {
@@ -271,8 +266,8 @@
     text-transform: uppercase;
   }
   .not:hover {
-    border-color: var(--loss);
-    color: var(--loss);
+    border-color: var(--bad);
+    color: var(--bad);
   }
   .items {
     display: flex;

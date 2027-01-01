@@ -278,10 +278,6 @@
     opacity: 0.5;
   }
 
-  .bad {
-    color: var(--low);
-  }
-
   .dim {
     margin: 0;
     color: var(--faint);

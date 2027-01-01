@@ -85,7 +85,7 @@
     border: 1px solid rgba(251, 191, 36, 0.35);
     border-radius: 2px;
     background: rgba(251, 191, 36, 0.1);
-    color: var(--mid);
+    color: var(--warn);
     font-size: var(--fs-caption);
     font-weight: 600;
     white-space: nowrap;
@@ -98,7 +98,7 @@
     padding: 0 6px;
     border-radius: 2px;
     background: rgba(251, 191, 36, 0.13);
-    color: var(--mid);
+    color: var(--warn);
   }
 
   .banner {

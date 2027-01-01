@@ -342,7 +342,7 @@
     background: var(--faint);
   }
   .read.live::before {
-    background: var(--cost-2);
+    background: var(--good);
   }
   .strip {
     flex: none;
@@ -358,10 +358,10 @@
     line-height: 1.45;
   }
   .notice {
-    color: var(--mid);
+    color: var(--warn);
   }
   .error {
-    color: var(--low);
+    color: var(--bad);
   }
   footer {
     flex: none;
@@ -389,7 +389,7 @@
     color: var(--text);
   }
   .quit:hover:not(:disabled) {
-    border-color: var(--low);
-    color: var(--low);
+    border-color: var(--bad);
+    color: var(--bad);
   }
 </style>

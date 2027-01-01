@@ -44,20 +44,17 @@
   --hover: rgba(255, 255, 255, 0.05);
   /* The faint frame round an item's art or a small field. */
   --outline: rgba(255, 255, 255, 0.12);
-  --mid: #fbbf24;
-  --low: var(--worst);
   --radius: 2px;
   /* A champion the set locks until a condition is met in the match. */
   --unlock: #f0a35e;
-  /* A comp's numbers, from well below an average player's to well above (stats.ts `grade`). */
-  --worst: #f87171;
+  /* From wrong or well below average, through an average player's, to well above. */
+  --bad: #f87171;
   --worse: #fb9d5b;
   --par: #f3d25c;
   --better: #a8d65c;
-  --best: #3fca7c;
-  /* Placing better or worse than something (stats.ts `tone`). */
-  --gain: var(--best);
-  --loss: var(--worst);
+  --good: #3fca7c;
+  /* Something that needs a look. */
+  --warn: #fbbf24;
   /* Unit costs and trait tiers, the colours TFT players know them by. */
   --cost-1: #a3acb7;
   --cost-2: #3fca7c;
@@ -335,17 +332,10 @@ button.dismiss:hover {
   color: var(--gold-bright);
 }
 
-/* stats.ts `tone`. */
-.good {
-  color: var(--gain);
-}
-.bad {
-  color: var(--loss);
-}
-
-/* stats.ts `grade`. */
+/* How a number compares: `tone`'s two and `shadeOf`'s five (ui/colours.ts). */
+.bad,
 .worst {
-  color: var(--worst);
+  color: var(--bad);
 }
 .worse {
   color: var(--worse);
@@ -356,6 +346,7 @@ button.dismiss:hover {
 .better {
   color: var(--better);
 }
+.good,
 .best {
-  color: var(--best);
+  color: var(--good);
 }

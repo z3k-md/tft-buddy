@@ -53,7 +53,7 @@
   >
     <BuddyHex />
     <svg v-if="!marksOn" class="marks-off" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="7" fill="#f87171" stroke="#0f1720" stroke-width="1.5" />
+      <circle cx="8" cy="8" r="7" stroke="#0f1720" stroke-width="1.5" />
       <path d="M4.5 11.5l7-7" stroke="#0f1720" stroke-width="2" stroke-linecap="round" />
     </svg>
   </button>
@@ -86,6 +86,7 @@
     bottom: 2px;
     width: 38%;
     height: 38%;
+    fill: var(--bad);
   }
   .hex-button:hover {
     filter: drop-shadow(0 0 5px rgba(240, 213, 144, 0.55));

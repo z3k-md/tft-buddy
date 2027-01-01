@@ -73,7 +73,7 @@
     --gate: var(--either);
   }
   .gate.not {
-    --gate: var(--loss);
+    --gate: var(--bad);
   }
   .gate:hover {
     background: var(--gate);

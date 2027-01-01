@@ -359,7 +359,7 @@
     color: var(--gold-bright);
   }
   .does .no:is(:hover, :focus-visible):enabled {
-    color: var(--loss);
+    color: var(--bad);
   }
   .does .put {
     width: 40px;

@@ -172,7 +172,7 @@
   }
 
   .top .bar {
-    background: var(--best);
+    background: var(--good);
   }
 
   .table,

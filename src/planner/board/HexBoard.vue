@@ -301,7 +301,7 @@
   }
 
   .cell.bad {
-    background: var(--low);
+    background: var(--bad);
   }
 
   .cell.bad::after {

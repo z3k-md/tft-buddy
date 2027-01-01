@@ -89,7 +89,7 @@
   .against {
     flex: none;
     margin-left: auto;
-    color: var(--low);
+    color: var(--bad);
     font-size: var(--fs-micro);
   }
 </style>
