@@ -42,6 +42,9 @@ pub struct PlansFile {
 /// [`PlanStore::unsaved`] here, and tells the store how it went ([`PlanStore::written`]).
 pub struct Disk {
     path: PathBuf,
+    /// The `.bak` there at the start couldn't be read. It may be worth saving by hand, so it stays as
+    /// it is for the session.
+    bad_backup: bool,
     /// Held while a write runs, so they land one at a time.
     last: Mutex<Last>,
 }
@@ -59,33 +62,25 @@ impl Disk {
     /// `.damaged`, with nothing to open there is one empty plan, and [`crate::PlanState::error`] says
     /// what happened. Unless `path` was good, it's written at once.
     pub fn open(catalog: Arc<Catalog>, path: PathBuf, now_ms: u64) -> (PlanStore, Disk) {
-        let found = read(&path);
-        let good = matches!(found, Ok(Some(_)));
-        let (file, damage) = match found {
-            Ok(Some(file)) => (Some(file), None),
-            // A crash between the two renames leaves only the .bak.
-            Ok(None) => (backup(&path), None),
-            Err(damage) => {
-                let _ = fs::copy(&path, sibling(&path, ".damaged"));
-                (backup(&path), Some(damage))
-            }
-        };
-        let restored = file.is_some();
+        let Found {
+            file,
+            good,
+            bad_backup,
+            note,
+        } = find(&path);
         let mut store = PlanStore::new(catalog, file, now_ms);
-        if let Some(damage) = damage {
-            store.recovered(if restored {
-                format!("plans.json was damaged ({damage}); restored the last good copy")
-            } else {
-                format!(
-                    "plans.json was damaged ({damage}) and no good copy was found; started over (the damaged file is kept as plans.json.damaged)"
-                )
-            });
+        if let Some(note) = note {
+            store.recovered(note);
         }
         let last = Mutex::new(Last {
             revision: None,
             good,
         });
-        let disk = Disk { path, last };
+        let disk = Disk {
+            path,
+            bad_backup,
+            last,
+        };
         if !good {
             let file = store.file();
             store.written(file.revision, disk.write(&file));
@@ -109,7 +104,7 @@ impl Disk {
         writer.sync_all()?;
         // Windows doesn't rename an open file.
         drop(writer);
-        if last.good && self.path.exists() {
+        if last.good && !self.bad_backup && self.path.exists() {
             fs::rename(&self.path, sibling(&self.path, ".bak"))?;
         }
         fs::rename(&new, &self.path)?;
@@ -145,6 +140,55 @@ fn read(path: &Path) -> Result<Option<PlansFile>, String> {
     Ok(Some(file))
 }
 
-fn backup(path: &Path) -> Option<PlansFile> {
-    read(&sibling(path, ".bak")).ok().flatten()
+/// What there is to open.
+struct Found {
+    /// From `path`, or else the `.bak`.
+    file: Option<PlansFile>,
+    /// The one at `path` could be read.
+    good: bool,
+    /// The `.bak` was needed and couldn't be.
+    bad_backup: bool,
+    /// What the player is told of it.
+    note: Option<String>,
+}
+
+fn find(path: &Path) -> Found {
+    let damage = match read(path) {
+        Ok(Some(file)) => {
+            return Found {
+                file: Some(file),
+                good: true,
+                bad_backup: false,
+                note: None,
+            };
+        }
+        // A crash between the two renames leaves only the .bak.
+        Ok(None) => None,
+        Err(why) => {
+            let _ = fs::copy(path, sibling(path, ".damaged"));
+            Some(why)
+        }
+    };
+    let backup = read(&sibling(path, ".bak"));
+    let note = match (damage, &backup) {
+        (None, Ok(_)) => None,
+        (None, Err(bak)) => Some(format!(
+            "plans.json is missing and plans.json.bak was damaged ({bak}); started over (the damaged file is kept until the next start)"
+        )),
+        (Some(why), Ok(Some(_))) => Some(format!(
+            "plans.json was damaged ({why}); restored the last good copy"
+        )),
+        (Some(why), Ok(None)) => Some(format!(
+            "plans.json was damaged ({why}) and no good copy was found; started over (the damaged file is kept as plans.json.damaged)"
+        )),
+        (Some(why), Err(bak)) => Some(format!(
+            "plans.json was damaged ({why}) and plans.json.bak was damaged ({bak}); started over (they are kept as plans.json.damaged and, until the next start, plans.json.bak)"
+        )),
+    };
+    Found {
+        good: false,
+        bad_backup: backup.is_err(),
+        file: backup.ok().flatten(),
+        note,
+    }
 }

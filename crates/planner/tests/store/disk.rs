@@ -98,6 +98,40 @@ fn a_missing_file_with_a_backup_loads_the_backup() {
     assert_eq!(read(&dir, "plans.json").revision, 1);
 }
 
+/// Whatever it holds may be worth saving by hand, so nothing takes its place while the player is told.
+#[test]
+fn a_damaged_backup_is_told_of_and_left_as_it_is_all_session() {
+    for (plans, told) in [
+        (
+            None,
+            "plans.json is missing and plans.json.bak was damaged (",
+        ),
+        (Some("not json"), "plans.json was damaged ("),
+    ] {
+        let dir = TempDir::new("bad-backup");
+        fs::write(dir.join("plans.json.bak"), "{ \"form").unwrap();
+        if let Some(text) = plans {
+            fs::write(dir.join("plans.json"), text).unwrap();
+        }
+        let (mut s, disk) = open(&dir);
+        for unit_id in ["DA_Jinx19", "DA_Lux19"] {
+            made(&mut s, &disk, add(unit_id));
+        }
+        let error = s.state().error.expect("the damage is reported");
+        assert!(error.starts_with(told), "{error}");
+        assert!(error.contains("plans.json.bak was damaged ("), "{error}");
+        let kept = fs::read_to_string(dir.join("plans.json.bak")).unwrap();
+        assert_eq!(kept, "{ \"form");
+
+        // The next start has a good plans.json, whose edits are backed up again.
+        let (mut s, disk) = open(&dir);
+        assert_eq!((s.active().units.len(), s.state().error), (2, None));
+        let before = s.revision();
+        made(&mut s, &disk, add("DA_Braum19"));
+        assert_eq!(read(&dir, "plans.json.bak").revision, before);
+    }
+}
+
 #[test]
 fn one_line_says_what_was_damaged_and_what_was_dropped() {
     let dir = TempDir::new("notes");
