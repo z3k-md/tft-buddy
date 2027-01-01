@@ -125,10 +125,7 @@ fn stretch(image: &RgbaImage) -> (RgbaImage, Vec<bool>) {
     };
     // The text covers well under half the cut, and a stray bright pixel or two shouldn't set
     // the top.
-    let s = Stretch::new(
-        levels.median() as f32,
-        levels.from_top(levels.len() / 200) as f32,
-    );
+    let s = Stretch::new(levels.median() as f32, levels.top_past(200) as f32);
     let level: Vec<f32> = bright.iter().map(|&b| s.unit(b as f32)).collect();
     let out = RgbaImage::from_fn(image.width(), image.height(), |x, y| {
         let v = (255.0 * level[(y * image.width() + x) as usize]) as u8;

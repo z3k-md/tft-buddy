@@ -8,7 +8,7 @@ use image::{Rgba, RgbaImage};
 use crate::cut::{Cut, Region};
 use crate::mask::{Component, Connect, bounds, components, with_room};
 use crate::pipeline::Pipeline;
-use crate::pixel::{brightest, darkest};
+use crate::pixel::{Stretch, brightest, darkest};
 use crate::state::Reading;
 use crate::text;
 
@@ -79,11 +79,8 @@ fn digits(image: &RgbaImage) -> Option<(RgbaImage, usize)> {
     if peak < MIN_PEAK {
         return None;
     }
-    let (lo, hi) = (peak * 0.4, peak * 0.85);
-    let ink: Vec<u8> = image
-        .pixels()
-        .map(|p| ((grey(p) - lo) / (hi - lo) * 255.0).clamp(0.0, 255.0) as u8)
-        .collect();
+    let s = Stretch::new(peak * 0.4, peak * 0.85);
+    let ink: Vec<u8> = image.pixels().map(|p| s.channel(grey(p))).collect();
     let blobs = components(w, h, Connect::Eight, |i| ink[i] > INK);
 
     // The tall blobs clear of the edges; then the last of them whose columns overlap or nearly

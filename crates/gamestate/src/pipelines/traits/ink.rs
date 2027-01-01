@@ -41,7 +41,7 @@ impl Ink {
         let levels = Levels::new(first.copied())?;
         let lo = f32::from(levels.median());
         // The brightest few pixels: a digit's strokes are few, too.
-        let hi = f32::from(levels.from_top(levels.len() / 60));
+        let hi = f32::from(levels.top_past(60));
         let ink = Stretch::new(lo, hi);
         (hi - lo >= MIN_CONTRAST).then(|| Ink {
             w,

@@ -120,11 +120,8 @@ fn stretch(image: &RgbaImage) -> RgbaImage {
     let Some(levels) = Levels::new(image.pixels().map(luma_int)) else {
         return image.clone();
     };
-    let clip = levels.len() / CLIP;
-    let s = Stretch::new(
-        levels.from_bottom(clip) as f32,
-        levels.from_top(clip) as f32,
-    );
+    let (lo, hi) = (levels.bottom_past(CLIP), levels.top_past(CLIP));
+    let s = Stretch::new(lo as f32, hi as f32);
     let mut out = image.clone();
     for p in out.pixels_mut() {
         for c in &mut p.0[..3] {

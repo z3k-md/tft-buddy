@@ -27,7 +27,7 @@ use crate::cut::{Cut, Region};
 use crate::layout::Px;
 use crate::numbers;
 use crate::pipeline::Pipeline;
-use crate::pixel::darkest;
+use crate::pixel::{Stretch, darkest};
 use crate::state::{Reading, Stage};
 use crate::text;
 
@@ -200,9 +200,9 @@ fn cores(image: &RgbaImage) -> RgbaImage {
     let (lo, hi) = gray.pixels().fold((u8::MAX, u8::MIN), |(lo, hi), p| {
         (lo.min(p[0]), hi.max(p[0]))
     });
-    let span = u32::from(hi.saturating_sub(lo)).max(1);
+    let s = Stretch::new(f32::from(lo), f32::from(hi));
     text::draw_ink(gray.width(), gray.height(), |x, y| {
-        u32::from(gray.get_pixel(x, y)[0] - lo) * 255 / span > u32::from(CORE)
+        s.channel(f32::from(gray.get_pixel(x, y)[0])) > CORE
     })
 }
 

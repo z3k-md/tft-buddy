@@ -125,14 +125,6 @@ impl<T: Ord + Copy> Levels<T> {
         (!v.is_empty()).then_some(Self(v))
     }
 
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     /// The value at the middle index, `len / 2`.
     pub fn median(&self) -> T {
         self.0[self.0.len() / 2]
@@ -142,14 +134,14 @@ impl<T: Ord + Copy> Levels<T> {
         self.0[self.0.len() - 1]
     }
 
-    /// The `n`th value from the bottom, from 0.
-    pub fn from_bottom(&self, n: usize) -> T {
-        self.0[n]
+    /// The bottom once one value in `n` is passed over, and the top likewise: a few stray pixels
+    /// can't set them.
+    pub fn bottom_past(&self, n: usize) -> T {
+        self.0[self.0.len() / n]
     }
 
-    /// The `n`th value from the top, from 0: a top that a few stray pixels can't set.
-    pub fn from_top(&self, n: usize) -> T {
-        self.0[self.0.len() - 1 - n]
+    pub fn top_past(&self, n: usize) -> T {
+        self.0[self.0.len() - 1 - self.0.len() / n]
     }
 }
 
@@ -223,7 +215,7 @@ mod tests {
     fn levels_take_ranks_from_either_end() {
         let l = Levels::new([5u8, 1, 4, 2, 3, 9]).unwrap();
         assert_eq!(
-            (l.median(), l.max(), l.from_bottom(1), l.from_top(1)),
+            (l.median(), l.max(), l.bottom_past(6), l.top_past(6)),
             (4, 9, 2, 5)
         );
         assert!(Levels::<u8>::new([]).is_none());
