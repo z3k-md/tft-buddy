@@ -62,6 +62,9 @@ pub struct Icon {
     pub colour: Tier,
     /// The shortest name first: the plain version of an augment that has a stronger one.
     pub augments: Vec<Info>,
+    /// In its own file.
+    #[serde(skip)]
+    pub(crate) picture: Picture,
 }
 
 impl Icon {
@@ -109,8 +112,6 @@ pub fn colour<'a>(pixels: impl IntoIterator<Item = &'a Rgba<u8>>) -> Option<Tier
 /// Every icon there is.
 pub struct Pack {
     pub icons: Vec<Icon>,
-    /// Theirs, in the same order.
-    pub(crate) pictures: Vec<Picture>,
 }
 
 /// An augment to put in a [`Pack`].
@@ -137,7 +138,7 @@ impl Pack {
     }
 
     fn parse(list: &str, pictures: &[u8]) -> Result<Self, String> {
-        let icons: Vec<Icon> = serde_json::from_str(list).map_err(|e| e.to_string())?;
+        let mut icons: Vec<Icon> = serde_json::from_str(list).map_err(|e| e.to_string())?;
         let (pictures, rest) = pictures.as_chunks::<{ (SIDE * SIDE) as usize }>();
         if pictures.len() != icons.len() || !rest.is_empty() {
             return Err(format!(
@@ -149,13 +150,10 @@ impl Pack {
         if let Some(i) = icons.iter().position(|i| i.augments.is_empty()) {
             return Err(format!("icon {i} is no augment's"));
         }
-        let pictures = pictures.iter().map(|p| {
-            Picture::new(p.iter().map(|&l| f32::from(l))).ok_or("a picture of nothing".to_string())
-        });
-        Ok(Self {
-            pictures: pictures.collect::<Result<_, _>>()?,
-            icons,
-        })
+        for (icon, lumas) in icons.iter_mut().zip(pictures) {
+            icon.picture = picture(lumas).ok_or("a picture of nothing")?;
+        }
+        Ok(Self { icons })
     }
 
     /// The pack's two files: the list as JSON, an icon a line, and the pictures' brightness.
@@ -165,7 +163,7 @@ impl Pack {
             let key = |e: &Entry| (e.info.name.len(), e.info.id.clone());
             key(a).cmp(&key(b))
         });
-        let mut icons: Vec<(Icon, Picture, Vec<u8>)> = Vec::new();
+        let mut icons: Vec<(Icon, Vec<u8>)> = Vec::new();
         for Entry {
             info,
             art,
@@ -174,19 +172,22 @@ impl Pack {
         {
             let drawn = draw(&art);
             let lumas: Vec<u8> = drawn.pixels().map(|p| luma(p).round() as u8).collect();
-            let picture = Picture::new(lumas.iter().map(|&l| f32::from(l)));
-            let (Some(picture), Some(seen)) = (picture, colour(drawn.pixels())) else {
+            let (Some(picture), Some(seen)) = (picture(&lumas), colour(drawn.pixels())) else {
                 return Err(format!("{}'s icon shows nothing", info.id));
             };
             let colour = if recoloured { info.tier } else { seen };
             let same = icons
                 .iter_mut()
-                .find(|(i, p, _)| i.colour == colour && p.likeness(&picture) > SAME);
+                .find(|(i, _)| i.colour == colour && i.picture.likeness(&picture) > SAME);
             match same {
                 Some((icon, ..)) => icon.augments.push(info),
                 None => {
-                    let augments = vec![info];
-                    icons.push((Icon { colour, augments }, picture, lumas));
+                    let icon = Icon {
+                        colour,
+                        augments: vec![info],
+                        picture,
+                    };
+                    icons.push((icon, lumas));
                 }
             }
         }
@@ -199,6 +200,10 @@ impl Pack {
         let pictures = icons.into_iter().flat_map(|(.., lumas)| lumas).collect();
         Ok((format!("[\n{}\n]\n", lines.join(",\n")), pictures))
     }
+}
+
+fn picture(lumas: &[u8]) -> Option<Picture> {
+    Picture::new(lumas.iter().map(|&l| f32::from(l)))
 }
 
 /// The middle of an icon as the game draws it on its plate, [`SIDE`] pixels square.
@@ -233,6 +238,7 @@ mod tests {
                 info("a", "Tree", &[PICKS[0]]),
                 info("b", "Tree+", &[PICKS[1]]),
             ],
+            picture: Picture::default(),
         };
         let ids = |pick| -> Vec<&str> { icon.at(pick).iter().map(|a| a.id.as_str()).collect() };
         assert_eq!(ids(Some(PICKS[0])), ["a"]);
@@ -247,8 +253,8 @@ mod tests {
         let pack = Pack::bundled();
         assert!(pack.icons.len() > 200);
         for (i, a) in pack.icons.iter().enumerate() {
-            for (j, b) in pack.icons.iter().enumerate().skip(i + 1) {
-                let likeness = pack.pictures[i].likeness(&pack.pictures[j]);
+            for b in &pack.icons[i + 1..] {
+                let likeness = a.picture.likeness(&b.picture);
                 let apart = a.colour != b.colour || likeness <= SAME;
                 assert!(apart, "{} and {}: {likeness}", a.name(), b.name());
             }

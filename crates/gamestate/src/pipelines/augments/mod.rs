@@ -155,12 +155,12 @@ fn augment(image: &RgbaImage, x: u32, y: u32) -> Option<Augment> {
 
     let pack = Pack::bundled();
     let of_colour = (0..pack.icons.len()).filter(|&i| pack.icons[i].colour == colour);
-    let likeness = |i| (seen.likeness(&pack.pictures[i]), i);
+    let likeness = |i: usize| (seen.likeness(&pack.icons[i].picture), i);
     let mut icons: Vec<(f32, usize)> = of_colour.map(likeness).collect();
     let likest_first = |a: &(f32, usize), b: &(f32, usize)| b.0.total_cmp(&a.0);
     icons.sort_by(likest_first);
     icons.truncate(CLOSE);
-    let pictures: Vec<&Picture> = icons.iter().map(|&(_, i)| &pack.pictures[i]).collect();
+    let pictures: Vec<&Picture> = icons.iter().map(|&(_, i)| &pack.icons[i].picture).collect();
     let best = near::best(image, x, y, &pictures)?;
     for ((like, _), best) in icons.iter_mut().zip(best) {
         *like = best;

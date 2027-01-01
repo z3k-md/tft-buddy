@@ -5,7 +5,7 @@ use buddy_vision::wide;
 use image::RgbaImage;
 
 use crate::augments::SIDE;
-use crate::correlation::Picture;
+use crate::correlation::{FLAT, Picture};
 use crate::pixel::luma;
 
 /// How far from its place a picture is looked for, pixels, and how many places that is across.
@@ -13,7 +13,8 @@ const REACH: u32 = 3;
 const ACROSS: usize = 2 * REACH as usize + 1;
 /// One number for each picture of a [`Row`], and one to spare: the compiler works on four at a
 /// time.
-type Across = [f32; ACROSS + 1];
+const LANES: usize = ACROSS + 1;
+type Across = [f32; LANES];
 
 /// The best likeness to each of `pictures` of what's in `image` with its corner about `(x, y)`.
 /// `None` when that goes over the image's edge.
@@ -53,7 +54,7 @@ impl Row {
     #[inline(always)]
     fn at(image: &RgbaImage, x: u32, y: u32) -> Self {
         let side = SIDE as usize;
-        // The last of eight isn't a picture: it only fills up a register, and may be off the image.
+        // The last lane isn't a picture: it only fills up a register, and may be off the image.
         let wide = side + ACROSS;
         let mut lumas = Vec::with_capacity(side * wide);
         for y in y..y + SIDE {
@@ -62,23 +63,23 @@ impl Row {
         }
         let rows = lumas.chunks_exact(wide);
         let mut pixels: Vec<Across> = rows
-            .flat_map(|row| row.array_windows::<8>().take(side).copied())
+            .flat_map(|row| row.array_windows::<LANES>().take(side).copied())
             .collect();
         let mut mean = Across::default();
         for p in &pixels {
-            (0..8).for_each(|i| mean[i] += p[i]);
+            (0..LANES).for_each(|i| mean[i] += p[i]);
         }
         mean = mean.map(|sum| sum / pixels.len() as f32);
         let mut length = Across::default();
         for p in &mut pixels {
-            for i in 0..8 {
+            for i in 0..LANES {
                 p[i] -= mean[i];
                 length[i] += p[i] * p[i];
             }
         }
         length = length.map(f32::sqrt);
         for p in &mut pixels {
-            (0..8).for_each(|i| p[i] /= length[i]);
+            (0..LANES).for_each(|i| p[i] /= length[i]);
         }
         Self { pixels, length }
     }
@@ -92,12 +93,12 @@ impl Row {
         let (a, b, c, d) = (picture(0), picture(1), picture(2), picture(3));
         for (n, p) in self.pixels.iter().enumerate() {
             for (like, v) in like.iter_mut().zip([a[n], b[n], c[n], d[n]]) {
-                (0..8).for_each(|i| like[i] += p[i] * v);
+                (0..LANES).for_each(|i| like[i] += p[i] * v);
             }
         }
         for (best, like) in best.iter_mut().zip(like) {
             let pictures = like.iter().zip(&self.length).take(ACROSS);
-            let likes = pictures.filter(|(_, length)| **length > 1.0);
+            let likes = pictures.filter(|(_, length)| **length > FLAT);
             *best = likes.fold(*best, |best, (like, _)| best.max(*like));
         }
     }

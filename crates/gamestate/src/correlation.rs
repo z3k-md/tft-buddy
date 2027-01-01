@@ -27,9 +27,12 @@ impl Sums {
     }
 }
 
+/// The length of a picture's pixels, less their mean, that is all one shade but for noise.
+pub(crate) const FLAT: f32 = 1.0;
+
 /// A picture to lay against others of its size: its pixels less their mean and scaled to length 1,
 /// so that two pictures' product is their correlation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Picture(Vec<f32>);
 
 impl Picture {
@@ -39,7 +42,7 @@ impl Picture {
         let mean = v.iter().sum::<f32>() / v.len().max(1) as f32;
         v.iter_mut().for_each(|x| *x -= mean);
         let length = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-        (length > 1.0).then(|| Self(v.into_iter().map(|x| x / length).collect()))
+        (length > FLAT).then(|| Self(v.into_iter().map(|x| x / length).collect()))
     }
 
     pub fn pixels(&self) -> &[f32] {
