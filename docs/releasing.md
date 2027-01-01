@@ -28,7 +28,7 @@ The Windows installer has no code signature, so SmartScreen warns on the first d
 
 ## Uninstalling
 
-The uninstaller keeps settings and boards unless its box is ticked. Ticked, it deletes only the files the app writes, listed by name in `src-tauri/nsis/hooks.nsh`: add any new one there. Tauri's own version deletes the app's data folders whole, a dev build's recordings with them, so it stays off. `src-tauri/nsis/English.nsh` is Tauri's text file with that box reworded: compare it with Tauri's when updating the CLI.
+The uninstaller keeps settings and boards unless its box is ticked. Ticked, it deletes only the files the app writes, listed by name in `src-tauri/nsis/hooks.nsh`: add any new one there and to `scripts/uninstall.test.ts`, which holds the two together. Tauri's own version deletes the app's data folders whole, a dev build's recordings with them, so it stays off. `src-tauri/nsis/English.nsh` is Tauri's text file with that box reworded: compare it with Tauri's when updating the CLI.
 
 ## Site
 
