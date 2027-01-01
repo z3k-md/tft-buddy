@@ -41,7 +41,8 @@
 
   const dialog = ref<HTMLElement | null>(null);
   onMounted(async () => {
-    dialog.value?.focus();
+    // It's still off the panel's edge, about to slide in: scrolled to, it would jump there first.
+    dialog.value?.focus({ preventScroll: true });
     error.value = await load();
   });
 
