@@ -51,9 +51,7 @@ impl Sampler {
         };
         let sample = now.since(&self.last, cycles_per_ms, &names);
         self.last = now;
-        if let Ok(line) = serde_json::to_value(sample) {
-            super::warn_unwritten(buddy_perf::write("cpu", &line));
-        }
+        super::warn_unwritten(buddy_perf::write("cpu", &sample));
     }
 
     /// Learns what the processes that came since do.

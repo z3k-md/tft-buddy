@@ -41,7 +41,7 @@ const TICK: Duration = Duration::from_secs(1);
 /// CPU, GPU and memory are sampled as each window ends, so no sample is of two scenes: one takes
 /// some 20 ms of CPU, most of what logging costs.
 const WINDOW: Duration = Duration::from_secs(10);
-const LEAST_WINDOW_S: f64 = 3.0;
+const LEAST_WINDOW: Duration = Duration::from_secs(3);
 
 /// For [`saw`], while a log is open.
 static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
@@ -218,7 +218,7 @@ pub fn saw(state: &GameState) {
         scene: scene.and_then(|s| s.as_str().map(str::to_owned)),
         panel: crate::windows::panel::is_open(),
     };
-    let ended = buddy_perf::context(now, LEAST_WINDOW_S);
+    let ended = buddy_perf::context(now, LEAST_WINDOW);
     if matches!(ended, Ok(true)) {
         let _ = watch.ended.send(());
     }

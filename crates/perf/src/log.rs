@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -79,19 +79,23 @@ fn line(out: &mut Vec<u8>, value: &impl Serialize) -> io::Result<()> {
     Ok(())
 }
 
-/// One line: `first`, then the fields of `more`.
-fn line_with(mut first: Value, more: &Value) -> io::Result<Vec<u8>> {
-    if let (Some(first), Some(more)) = (first.as_object_mut(), more.as_object()) {
-        first.extend(more.clone());
+/// One line: the fields of `head`, then those of `more` it hasn't got.
+fn line_with(head: Value, more: &impl Serialize) -> io::Result<Vec<u8>> {
+    let (Value::Object(mut fields), Value::Object(more)) = (head, serde_json::to_value(more)?)
+    else {
+        return Err(io::Error::other("a log line is made of fields"));
+    };
+    for (name, value) in more {
+        fields.entry(name).or_insert(value);
     }
     let mut text = Vec::new();
-    line(&mut text, &first)?;
+    line(&mut text, &fields)?;
     Ok(text)
 }
 
 /// Opens a log named `name` in `dir`, keeping it and the newest others there, `keep` in all.
-/// `about` goes on its first line. A log already open is closed first.
-pub fn start(dir: &Path, name: &str, keep: usize, about: &Value) -> io::Result<PathBuf> {
+/// The fields of `about` go on its first line. A log already open is closed first.
+pub fn start(dir: &Path, name: &str, keep: usize, about: &impl Serialize) -> io::Result<PathBuf> {
     stop();
     fs::create_dir_all(dir)?;
     let path = dir.join(format!("{name}.jsonl"));
@@ -163,14 +167,14 @@ pub fn flush() -> io::Result<()> {
     log.flush(stats.unwrap_or_default())
 }
 
-/// What's on screen now. A change ends the window under way, unless it's shorter than `least`
-/// seconds: then the window goes on under the new one. Whether one ended.
-pub fn context(now: Context, least: f64) -> io::Result<bool> {
+/// What's on screen now. A change ends the window under way, unless it's shorter than
+/// `least`: then the window goes on under the new one. Whether one ended.
+pub fn context(now: Context, least: Duration) -> io::Result<bool> {
     if !on() {
         return Ok(false);
     }
     let long = match lock(&LOG).as_ref() {
-        Some(log) if log.context != now => log.now() - log.window >= least,
+        Some(log) if log.context != now => log.now() - log.window >= least.as_secs_f64(),
         _ => return Ok(false),
     };
     let ended = if long { flush() } else { Ok(()) };
@@ -181,7 +185,7 @@ pub fn context(now: Context, least: f64) -> io::Result<bool> {
 }
 
 /// Adds a line of its own: `k`, `t`, and the fields of `value`.
-pub fn write(kind: &str, value: &Value) -> io::Result<()> {
+pub fn write(kind: &str, value: &impl Serialize) -> io::Result<()> {
     let mut log = lock(&LOG);
     let Some(log) = log.as_mut() else {
         return Ok(());
@@ -202,94 +206,150 @@ pub fn stop() {
 mod tests {
     use super::*;
     use crate::{count, span_of, took, took_since};
-    use std::time::Duration;
 
-    /// The one test that opens a log: there is only one at a time.
-    #[test]
-    fn a_log_holds_its_session_windows_and_spans() {
-        let dir = std::env::temp_dir().join(format!("buddy-perf-{}", std::process::id()));
+    /// There is only one log at a time.
+    static ALONE: Mutex<()> = Mutex::new(());
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("buddy-perf-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn lines(log: &Path) -> Vec<Value> {
+        let text = fs::read_to_string(log).unwrap();
+        text.lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+
+    /// The lines of a log open while `run` ran.
+    fn logged(name: &str, run: impl FnOnce()) -> Vec<Value> {
+        let _alone = lock(&ALONE);
+        let dir = folder(name);
+        let path = start(&dir, "1", 1, &json!({ "commit": "abc" })).unwrap();
+        run();
+        stop();
+        let lines = lines(&path);
+        let _ = fs::remove_dir_all(&dir);
+        lines
+    }
+
+    fn of<'a>(lines: &'a [Value], kind: &str) -> Vec<&'a Value> {
+        lines.iter().filter(|l| l["k"] == kind).collect()
+    }
+
+    fn sum<'a>(lines: &'a [Value], span: &str) -> &'a Value {
+        let sums = of(lines, "sum");
+        sums.into_iter().find(|s| s["span"] == span).unwrap()
+    }
+
+    #[test]
+    fn only_what_starts_while_the_log_is_open_is_timed() {
+        let _alone = lock(&ALONE);
+        let dir = folder("open");
+        let early = span("early");
+        let path = start(&dir, "1", 1, &json!({})).unwrap();
+        drop(early);
+        stop();
+        drop(span("late"));
+        let kinds: Vec<Value> = lines(&path).iter().map(|l| l["k"].clone()).collect();
+        assert_eq!(kinds, ["session", "window"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_oldest_logs_make_room() {
+        let _alone = lock(&ALONE);
+        let dir = folder("room");
         for old in ["1", "2", "3"] {
             fs::write(dir.join(format!("{old}.jsonl")), "").unwrap();
         }
-
-        // Nothing is timed before the log opens, a span already running included.
-        let early = span("early");
-        let path = start(&dir, "4", 2, &json!({ "commit": "abc" })).unwrap();
-        drop(early);
-        {
-            let _outer = span("outer");
-            {
-                let _inner = span_of("inner", "gold").size((4, 3));
-                std::thread::sleep(Duration::from_millis(8));
-            }
-        }
-        took("wait", "gold", Duration::from_millis(3));
-        took_since("age", "gold", 0);
-        count("skipped", "gold");
-        // A span left open by a panic isn't its next sibling's parent.
-        let _ = std::panic::catch_unwind(|| {
-            let _outer = span("outer");
-            std::mem::forget(span("lost"));
-            std::panic::resume_unwind(Box::new(()));
-        });
-        let fight = Context {
-            round: Some("3-2".into()),
-            scene: Some("fight".into()),
-            panel: false,
-        };
-        assert!(context(fight.clone(), 0.0).unwrap());
-        assert!(!context(fight, 0.0).unwrap(), "nothing changed");
-        write("match", &json!({ "cause": "new" })).unwrap();
+        start(&dir, "4", 2, &json!({})).unwrap();
         stop();
-        drop(span("late"));
+        let kept = fs::read_dir(&dir).unwrap();
+        let mut kept: Vec<_> = kept.map(|e| e.unwrap().file_name()).collect();
+        kept.sort();
+        assert_eq!(kept, ["3.jsonl", "4.jsonl"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
-        let lines: Vec<Value> = fs::read_to_string(&path)
-            .unwrap()
-            .lines()
-            .map(|l| serde_json::from_str(l).unwrap())
-            .collect();
-        let of = |k: &str| lines.iter().filter(|l| l["k"] == k).collect::<Vec<_>>();
-        assert_eq!(lines[0]["k"], "session");
-        assert_eq!(lines[0]["commit"], "abc");
-        assert_eq!(
-            of("window").len(),
-            2,
-            "one per change of context, and the last"
-        );
-        assert_eq!(of("window")[1]["round"], "3-2");
-        assert_eq!(of("match").len(), 1);
-        assert_eq!(of("count")[0]["n"], 1);
-
-        let sums = of("sum");
-        let named = |n: &str| sums.iter().find(|s| s["span"] == n).copied();
-        assert!(named("early").is_none() && named("late").is_none());
-        let inner = named("inner").unwrap();
+    #[test]
+    fn a_span_inside_another_is_its_child() {
+        let lines = logged("child", || {
+            let _outer = span("outer");
+            let _inner = span_of("inner", "gold").size((4, 3));
+            std::thread::sleep(Duration::from_millis(8));
+        });
+        let (outer, inner) = (sum(&lines, "outer"), sum(&lines, "inner"));
+        assert!(outer["in"].is_null());
         assert_eq!(
             (&inner["in"], &inner["tag"]),
             (&json!("outer"), &json!("gold"))
         );
-        let outer = named("outer").unwrap();
-        assert_eq!(outer["n"], 2);
-        assert!(outer["in"].is_null());
         assert!(outer["wall_ms"].as_f64() >= inner["wall_ms"].as_f64());
         assert!(outer["self_ms"].as_f64() < outer["wall_ms"].as_f64());
-        assert!(named("wait").unwrap()["cpu_ms"].is_null());
-        // Since 1970.
-        assert!(named("age").unwrap()["max_ms"].as_f64() > Some(1.7e12));
-        let slow = of("slow");
-        assert!(
-            slow.iter()
-                .any(|s| s["span"] == "inner" && s["px"] == json!([4, 3]))
-        );
+        let slow = of(&lines, "slow");
+        let inner = slow.iter().find(|s| s["span"] == "inner").unwrap();
+        assert_eq!(inner["px"], json!([4, 3]));
+    }
 
-        let mut kept: Vec<_> = fs::read_dir(&dir)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        kept.sort();
-        assert_eq!(kept, ["3.jsonl", "4.jsonl"]);
-        let _ = fs::remove_dir_all(&dir);
+    #[test]
+    fn a_span_a_panic_left_open_is_no_parent_of_the_next() {
+        let lines = logged("panic", || {
+            let _ = std::panic::catch_unwind(|| {
+                let _outer = span("outer");
+                std::mem::forget(span("lost"));
+                std::panic::resume_unwind(Box::new(()));
+            });
+            drop(span("next"));
+        });
+        assert!(sum(&lines, "outer")["in"].is_null() && sum(&lines, "next")["in"].is_null());
+    }
+
+    #[test]
+    fn waits_and_counts_are_noted() {
+        let lines = logged("waits", || {
+            took("wait", "gold", Duration::from_millis(3));
+            took_since("age", "gold", 0);
+            count("skipped", "gold");
+        });
+        assert!(sum(&lines, "wait")["cpu_ms"].is_null());
+        // Since 1970.
+        assert!(sum(&lines, "age")["max_ms"].as_f64() > Some(1.7e12));
+        assert_eq!(of(&lines, "count")[0]["n"], 1);
+    }
+
+    #[test]
+    fn a_change_on_screen_ends_a_window_that_is_long_enough() {
+        let on_screen = |round: &str| Context {
+            round: Some(round.into()),
+            ..Context::default()
+        };
+        let lines = logged("context", || {
+            assert!(context(on_screen("3-1"), Duration::ZERO).unwrap());
+            assert!(
+                !context(on_screen("3-1"), Duration::ZERO).unwrap(),
+                "no change"
+            );
+            assert!(!context(on_screen("3-2"), Duration::from_secs(60)).unwrap());
+        });
+        let rounds: Vec<&Value> = of(&lines, "window").iter().map(|w| &w["round"]).collect();
+        assert_eq!(rounds, [&Value::Null, &json!("3-2")]);
+    }
+
+    #[test]
+    fn a_line_of_the_apps_own_keeps_its_kind_and_has_fields() {
+        let lines = logged("own", || {
+            write("match", &json!({ "k": "sum", "cause": "new" })).unwrap();
+            assert!(write("match", &json!("new")).is_err());
+        });
+        assert_eq!(
+            (&lines[0]["k"], &lines[0]["commit"]),
+            (&json!("session"), &json!("abc"))
+        );
+        let own = of(&lines, "match");
+        assert_eq!((own.len(), &own[0]["cause"]), (1, &json!("new")));
     }
 }
