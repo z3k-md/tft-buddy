@@ -1,8 +1,8 @@
 //! The game's tooltip text for the planner (trait and item effects, roles, unlocks), kept current with
 //! the live patch.
 //!
-//! At start it is the cached copy when there is one for the catalog's set, else the bundled
-//! `data/gamedata.json`, so tooltips work offline from the first frame. A background thread then
+//! At start it is the cached copy for the catalog's set or the bundled `data/gamedata.json`, whichever
+//! was downloaded later, so tooltips work offline from the first frame. A background thread then
 //! downloads [`METATFT`]'s current export at start and every few hours, with `If-None-Match` so an
 //! unchanged file costs a 304. A new one is trimmed, cached and put in use, and [`events::GAMEDATA`]
 //! tells the windows to ask again. Nothing waits on it: a failed download keeps what is in use.
@@ -49,40 +49,53 @@ impl Cached {
     }
 }
 
+/// The text in use.
+struct InUse {
+    text: Arc<GameData>,
+    /// What to ask for a newer one by; `None` for the bundle's.
+    etag: Option<String>,
+}
+
 pub struct GameDataStore {
     set: u32,
     cache_path: PathBuf,
-    current: RwLock<Option<Arc<GameData>>>,
+    current: RwLock<Option<InUse>>,
 }
 
 impl GameDataStore {
-    /// The cached text for `set`, else the bundled file's, else none (tooltips then show names only).
+    /// The cached or the bundled text for `set`, whichever is newer: an update can bring newer text
+    /// than the last download. Without either, tooltips show names only.
     pub fn load(set: u32, cache_dir: &Path, bundled: Option<&Path>) -> Arc<Self> {
         let cache_path = cache_dir.join(format!("gamedata-set{set}.json"));
-        let (data, origin) = match Cached::load(&cache_path, set) {
-            Some(cached) => (Some(cached.data), "the cache"),
-            None => {
-                let bundled = bundled.and_then(|p| read_json::<GameData>(p, "game text"));
-                (bundled.filter(|d| d.set == set), "the bundle")
+        let cached = Cached::load(&cache_path, set).map(|c| ("the cache", c.data, c.etag));
+        let bundled = bundled
+            .and_then(|path| read_json::<GameData>(path, "game text"))
+            .filter(|text| text.set == set)
+            .map(|text| ("the bundle", text, None));
+        // The last of equals: the cached one has an ETag.
+        let newest = bundled
+            .into_iter()
+            .chain(cached)
+            .max_by_key(|(_, text, _)| text.fetched_ms);
+        match &newest {
+            Some((origin, text, _)) => {
+                log::info!("game text: set {set} {} from {origin}", release(text));
             }
-        };
-        match &data {
-            Some(d) => log::info!(
-                "game text: set {} {} from {origin}",
-                d.set,
-                d.release.as_deref().unwrap_or("?"),
-            ),
             None => log::warn!("game text: none for set {set}; tooltips show names only"),
         }
+        let in_use = newest.map(|(_, text, etag)| InUse {
+            text: Arc::new(text),
+            etag,
+        });
         Arc::new(Self {
             set,
             cache_path,
-            current: RwLock::new(data.map(Arc::new)),
+            current: RwLock::new(in_use),
         })
     }
 
     pub fn current(&self) -> Option<Arc<GameData>> {
-        read(&self.current).clone()
+        Some(read(&self.current).as_ref()?.text.clone())
     }
 
     /// Checks for newer text now and then every few hours, on its own thread.
@@ -103,9 +116,9 @@ impl GameDataStore {
         });
     }
 
-    /// Asks `client`'s host for newer text than the cached copy. Whether any was put in use.
+    /// Asks `client`'s host for newer text than the one in use. Whether any was put in use.
     fn refresh(&self, client: &Client) -> Result<bool, String> {
-        let etag = Cached::load(&self.cache_path, self.set).and_then(|c| c.etag);
+        let etag = read(&self.current).as_ref().and_then(|c| c.etag.clone());
         let answer = client
             .file(&metatft_path(self.set), etag.as_deref(), TIMEOUT)
             .map_err(|e| e.to_string())?;
@@ -120,14 +133,22 @@ impl GameDataStore {
         if let Err(e) = write_json(&self.cache_path, &cached) {
             log::warn!("game text: couldn't cache: {e}");
         }
-        let data = cached.data;
-        if self.current().is_some_and(|cur| same_text(&cur, &data)) {
-            return Ok(false);
+        let before = self.current();
+        let is_news = !before.is_some_and(|before| same_text(&before, &cached.data));
+        if is_news {
+            log::info!("game text: now {}", release(&cached.data));
         }
-        log::info!("game text: now {}", data.release.as_deref().unwrap_or("?"));
-        *write(&self.current) = Some(Arc::new(data));
-        Ok(true)
+        *write(&self.current) = Some(InUse {
+            text: Arc::new(cached.data),
+            etag: cached.etag,
+        });
+        Ok(is_news)
     }
+}
+
+/// The game build it describes, for the log.
+fn release(text: &GameData) -> &str {
+    text.release.as_deref().unwrap_or("?")
 }
 
 /// The same text, whenever it was downloaded.
@@ -192,6 +213,23 @@ mod tests {
     }
 
     #[test]
+    fn a_bundle_newer_than_the_cache_is_used_and_the_caches_etag_isnt() {
+        let dir = TempDir::new("gamedata-newer-bundle");
+        let store = GameDataStore::load(19, &dir, None);
+        store.refresh(&host("cached", r#""1""#)).unwrap();
+        let mut update = data(19, "update");
+        update.fetched_ms = now_ms() + 1;
+        let bundled = dir.join(BUNDLED_FILE);
+        write_json(&bundled, &update).unwrap();
+        let store = GameDataStore::load(19, &dir, Some(&bundled));
+        let release = |s: &GameDataStore| s.current().and_then(|d| d.release.clone());
+        assert_eq!(release(&store).as_deref(), Some("update"));
+        // The live text, though the cache holds it already.
+        assert_eq!(store.refresh(&host("cached", r#""1""#)), Ok(true));
+        assert_eq!(release(&store).as_deref(), Some("cached"));
+    }
+
+    #[test]
     fn another_sets_text_is_not_used() {
         let dir = TempDir::new("gamedata-set");
         let bundled = dir.join(BUNDLED_FILE);
@@ -203,12 +241,16 @@ mod tests {
         );
     }
 
-    /// A host with an export of this release, which answers 304 to whoever has its ETag.
-    fn host(release: &str, etag: &'static str) -> Client {
-        let export = format!(
+    fn export(release: &str) -> String {
+        format!(
             r#"{{ "_metadata": {{ "set": "TFTSet19", "release": "{release}" }},
                  "traits": [{{ "apiName": "T" }}], "units": [{{ "apiName": "U" }}] }}"#
-        );
+        )
+    }
+
+    /// A host with an export of this release, which answers 304 to whoever has its ETag.
+    fn host(release: &str, etag: &'static str) -> Client {
+        let export = export(release);
         let url = serve(move |request| {
             let known = format!("if-none-match: {etag}");
             let (status, body) = if request.iter().any(|h| h.eq_ignore_ascii_case(&known)) {
