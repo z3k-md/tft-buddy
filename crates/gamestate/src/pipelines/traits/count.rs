@@ -46,14 +46,14 @@ pub fn boxed(image: &RgbaImage, y: i32) -> Option<u8> {
     BOXED.number(&Ink::of(image, COUNT_X, (y + COUNT_Y.0, y + COUNT_Y.1))?)
 }
 
-/// The count of a trait that's started: short of its first tier, so next to nothing to choose
-/// from.
+/// The count of a trait that's started: short of its first tier, so its first digit's width tells
+/// a 1 from a 2, where it can be no more than that.
 pub fn started(image: &RgbaImage, y: i32, first: u8) -> Option<u8> {
     let ink = Ink::of(image, STARTED_X, (y + STARTED_Y.0, y + STARTED_Y.1))?;
     let blob = ink.blobs().into_iter().find(|b| b.h() >= 9)?;
     match (first, blob.w()) {
         (_, ..=4) => Some(1),
-        (3.., 6..=11) => Some(2),
+        (3, 6..=11) => Some(2),
         _ => None,
     }
 }
@@ -143,6 +143,21 @@ fn shape(ink: &Ink, blob: &Component) -> Option<Picture> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::fill;
+
+    #[test]
+    fn a_started_count_is_read_only_where_its_width_settles_it() {
+        // A digit as wide as this, its row's middle at 30.
+        let started = |width: u32, first: u8| {
+            let mut image = RgbaImage::new(100, 60);
+            fill(&mut image, STARTED_X.0 as u32 + 2, 40, width, 12, [230; 3]);
+            started(&image, 30, first)
+        };
+        assert_eq!((started(3, 2), started(3, 4)), (Some(1), Some(1)));
+        assert_eq!(started(8, 3), Some(2));
+        // Short of 4, it's a 2 or a 3.
+        assert_eq!(started(8, 4), None);
+    }
 
     #[test]
     fn every_digit_reads_as_itself() {
