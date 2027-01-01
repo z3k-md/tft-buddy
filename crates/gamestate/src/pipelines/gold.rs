@@ -28,6 +28,10 @@ const COPIES: usize = 3;
 /// engine splits or drops runs of narrow digits ("11 11 11") at some spacings and not others.
 const GAPS: [f32; 3] = [1.0, 0.6, 1.5];
 
+/// How far apart the digits stand, in their heights: 17 pixels where they're 21 tall and up to 16
+/// wide. In a small window they may touch.
+const PITCH: f32 = 0.8;
+
 /// The digits are at least this bright, however dimmed the screen.
 const MIN_PEAK: u8 = 80;
 
@@ -112,7 +116,8 @@ fn digits(image: &RgbaImage) -> Option<Digits> {
         let (x, y) = (i as u32 % w, i as u32 / w);
         ink.put_pixel(x - at.x, y - at.y, Rgba([255; 4]));
     }
-    let count = number.len();
+    let digits = |b: &&Component| (b.at.w as f32 / (PITCH * b.at.h as f32)).round().max(1.0);
+    let count = number.iter().map(digits).sum::<f32>() as usize;
     Some(Digits { ink, count })
 }
 
@@ -173,17 +178,26 @@ mod tests {
         img
     }
 
+    fn read(image: RgbaImage, reads: &[&'static str]) -> Option<u32> {
+        let ocr = Arc::new(SaysEach::of(reads));
+        match (GoldPipeline { ocr }).read(&cut(Region::Gold, image)) {
+            Reading::Gold { gold } => gold.and_then(|g| g.value),
+            r => panic!("{r:?}"),
+        }
+    }
+
     #[test]
     fn a_read_of_fewer_digits_than_there_are_is_no_number() {
-        let read = |reads: &[&'static str]| {
-            let ocr = Arc::new(SaysEach::of(reads));
-            match (GoldPipeline { ocr }).read(&cut(Region::Gold, two_digits(17))) {
-                Reading::Gold { gold } => gold.and_then(|g| g.value),
-                r => panic!("{r:?}"),
-            }
-        };
-        assert_eq!(read(&["1 1 1"]), None);
-        assert_eq!(read(&["1 1 1", "11 11 11"]), Some(11));
+        assert_eq!(read(two_digits(17), &["1 1 1"]), None);
+        assert_eq!(read(two_digits(17), &["1 1 1", "11 11 11"]), Some(11));
+    }
+
+    #[test]
+    fn digits_that_touch_are_counted_apart() {
+        let mut touching = two_digits(17);
+        fill(&mut touching, 52, 20, 4, 3, [240, 235, 225]);
+        assert_eq!(read(touching.clone(), &["4 4 4"]), None);
+        assert_eq!(read(touching, &["40 40 40"]), Some(40));
     }
 
     #[test]
