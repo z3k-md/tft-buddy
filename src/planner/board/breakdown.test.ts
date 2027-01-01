@@ -1,6 +1,6 @@
 // `bun test`. When the board that's up is asked about, and what stays up meanwhile.
 import { expect, test } from 'bun:test';
-import { shallowRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import breakdowns from '../../../crates/link/tests/fixtures/breakdowns.json';
 import { mountSetup, pending, settled } from '../../testing';
 import { heldBy, useBreakdown } from './breakdown';
@@ -22,6 +22,7 @@ test('a board is asked about from six champions on, and once wherever they stand
   const pack = shallowRef<OverviewPack | null>(null);
   const { breakdown } = mountSetup(() =>
     useBreakdown({
+      visible: ref(true),
       plan,
       pack,
       bridge: {
