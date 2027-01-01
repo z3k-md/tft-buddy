@@ -3,10 +3,22 @@
 
 import { parseJsonl } from '../jsonl';
 
-/** What ran, and on what: the first line. */
-export type Session = { k: 'session' } & Record<string, unknown>;
-/** The settings that costs hang on, changed while the log was open. */
-type Changed = { k: 'changed'; t: number } & Record<string, unknown>;
+/** What the player can change while a log is open, and costs hang on. */
+interface Conditions {
+  frame?: [number, number];
+  shop_fps?: number;
+  read_extras?: boolean;
+  shop_marks?: boolean;
+  stats_window?: boolean;
+}
+/** What ran, and on what: the first line. What else is on it is only printed. */
+export interface Session extends Conditions {
+  k: 'session';
+  commit?: string | null;
+  cores?: number;
+  span_ns?: number;
+}
+type Changed = { k: 'changed'; t: number } & Conditions;
 export interface Window {
   k: 'window';
   t: number;

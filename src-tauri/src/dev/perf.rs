@@ -19,7 +19,8 @@ use std::time::{Duration, Instant};
 use buddy_capture::GameWindow;
 use buddy_gamestate::GameState;
 use buddy_gamestate::matches::Cause;
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::json;
 use tauri::AppHandle;
 
 use crate::events;
@@ -78,7 +79,7 @@ fn run(app: &AppHandle, shared: &Shared, dir: &Path, main_thread: u32) {
             last.close(app);
         }
         let Some(game) = game else { continue };
-        let conditions = conditions(&settings, &game);
+        let conditions = Conditions::of(&settings, &game);
         if let Some(log) = &mut log {
             log.tick(app, conditions, has_ended);
         } else if refused != pid {
@@ -107,7 +108,44 @@ struct Log {
     /// When the window under way began.
     window: Instant,
     sampler: Sampler,
-    conditions: Value,
+    conditions: Conditions,
+}
+
+/// What the log is of: its first line.
+#[derive(Serialize)]
+struct About<'a> {
+    started: String,
+    version: &'static str,
+    commit: &'a Option<String>,
+    network: String,
+    cores: usize,
+    cpu: Option<String>,
+    reader_fps: f64,
+    reader_fight_fps: f64,
+    #[serde(flatten)]
+    conditions: &'a Conditions,
+}
+
+/// What the player can change while a log is open, and costs hang on.
+#[derive(PartialEq, Serialize)]
+struct Conditions {
+    frame: (u32, u32),
+    shop_fps: f64,
+    read_extras: bool,
+    shop_marks: bool,
+    stats_window: bool,
+}
+
+impl Conditions {
+    fn of(settings: &Settings, game: &GameWindow) -> Self {
+        Self {
+            frame: (game.client.width, game.client.height),
+            shop_fps: settings.shop_fps,
+            read_extras: settings.read_extras,
+            shop_marks: settings.shop_marks,
+            stats_window: settings.show_stats_window,
+        }
+    }
 }
 
 impl Log {
@@ -115,24 +153,22 @@ impl Log {
         app: &AppHandle,
         dir: &Path,
         pid: u32,
-        conditions: Value,
+        conditions: Conditions,
         commit: &Option<String>,
         main_thread: u32,
     ) -> io::Result<Self> {
         let mut now = flexi_logger::DeferredNow::new();
-        let mut about = json!({
-            "started": now.format("%Y-%m-%d %H:%M:%S").to_string(),
-            "version": env!("CARGO_PKG_VERSION"),
-            "commit": commit,
-            "network": buddy_gamestate::sight::Sight::shipped(),
-            "cores": std::thread::available_parallelism().map_or(1, usize::from),
-            "cpu": std::env::var("PROCESSOR_IDENTIFIER").ok(),
-            "reader_fps": screen_reader::FPS,
-            "reader_fight_fps": screen_reader::FIGHT_FPS,
-        });
-        if let (Some(about), Some(conditions)) = (about.as_object_mut(), conditions.as_object()) {
-            about.extend(conditions.clone());
-        }
+        let about = About {
+            started: now.format("%Y-%m-%d %H:%M:%S").to_string(),
+            version: env!("CARGO_PKG_VERSION"),
+            commit,
+            network: buddy_gamestate::sight::Sight::shipped(),
+            cores: std::thread::available_parallelism().map_or(1, usize::from),
+            cpu: std::env::var("PROCESSOR_IDENTIFIER").ok(),
+            reader_fps: screen_reader::FPS,
+            reader_fight_fps: screen_reader::FIGHT_FPS,
+            conditions: &conditions,
+        };
         let name = now.format("%Y-%m-%dT%H-%M-%S").to_string();
         let path = buddy_perf::start(dir, &name, KEEP, &about)?;
         log::info!("logging performance to {}", path.display());
@@ -146,7 +182,7 @@ impl Log {
     }
 
     /// Ends the window under way when it's time, or if a change on screen `ended` it already.
-    fn tick(&mut self, app: &AppHandle, conditions: Value, ended: bool) {
+    fn tick(&mut self, app: &AppHandle, conditions: Conditions, ended: bool) {
         let changed = conditions != self.conditions;
         if !changed && !ended && self.window.elapsed() < WINDOW {
             return;
@@ -177,17 +213,6 @@ fn warn_unwritten(written: io::Result<()>) {
     if let Err(e) = written {
         log::warn!("couldn't write the performance log: {e}");
     }
-}
-
-/// What the player can change while a log is open, and costs hang on.
-fn conditions(settings: &Settings, game: &GameWindow) -> Value {
-    json!({
-        "frame": (game.client.width, game.client.height),
-        "shop_fps": settings.shop_fps,
-        "read_extras": settings.read_extras,
-        "shop_marks": settings.shop_marks,
-        "stats_window": settings.show_stats_window,
-    })
 }
 
 /// The commit the source is at, `+` when it has changes.

@@ -147,7 +147,7 @@ function mainNumbers(t: Tally) {
   const paceOf = (n: number) => (n && awake >= 1 ? n / awake : null);
 
   const shop = t.calls('shop');
-  const rates = new Set(t.sessions.map((s) => Number(s.shop_fps)));
+  const rates = new Set(t.sessions.map((s) => s.shop_fps ?? NaN));
   const rate = rates.size === 1 && !t.changed.has('shop_fps') ? [...rates][0] : NaN;
   const overtaken = t.count('shop.overtaken');
   const look = t.calls('capture.look');

@@ -186,8 +186,8 @@ export function tallyMatches(lines: Line[], only: Only = {}): Map<number, Tally>
     .filter((l) => l.k === 'epoch')
     .filter((l) => l.new_match)
     .map((l) => l.t - (l.late_s ?? 0));
-  const cores = Number(session?.cores ?? 0);
-  const spanMs = Number(session?.span_ns ?? 0) / 1e6;
+  const cores = session?.cores ?? 0;
+  const spanMs = (session?.span_ns ?? 0) / 1e6;
 
   const tallies = new Map<number, Tally>();
   const tallyOf = (w: Window | undefined): Tally | undefined => {
@@ -226,10 +226,11 @@ export function tallyMatches(lines: Line[], only: Only = {}): Map<number, Tally>
         }
     }
 
+  const opened = new Map<string, unknown>(Object.entries(session ?? {}));
   const changed = lines
     .filter((l) => l.k === 'changed')
     .flatMap(({ k: _, t: __, ...now }) => Object.entries(now))
-    .filter(([name, v]) => JSON.stringify(v) !== JSON.stringify(session?.[name]))
+    .filter(([name, v]) => JSON.stringify(v) !== JSON.stringify(opened.get(name)))
     .map(([name]) => name);
   for (const tally of tallies.values()) {
     if (session) tally.sessions.push(session);

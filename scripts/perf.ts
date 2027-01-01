@@ -54,8 +54,7 @@ function fail(why: string): never {
 }
 
 function commitOf(lines: Line[]): string {
-  const commit = lines.find((l) => l.k === 'session')?.commit;
-  return typeof commit === 'string' ? commit : 'unknown';
+  return lines.find((l) => l.k === 'session')?.commit ?? 'unknown';
 }
 
 /** The commit a log is of, from its first line: the rest is megabytes. */
