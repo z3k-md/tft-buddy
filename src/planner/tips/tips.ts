@@ -52,7 +52,11 @@ export const tips = {
    * across the new anchor (an item's tooltip, crossing its champion's portrait). With
    * `beside`, it opens clear of that element's sides, level with the anchor.
    */
-  enter(target: TipTarget, anchor: Element | null, grace = false, beside?: Element | null) {
+  enter(
+    target: TipTarget,
+    anchor: Element | null,
+    { grace = false, beside }: { grace?: boolean; beside?: Element | null } = {}
+  ) {
     if (!anchor) return;
     clearTimers();
     const show = () => (open.value = { target, rect: besideRect(anchor, beside) });

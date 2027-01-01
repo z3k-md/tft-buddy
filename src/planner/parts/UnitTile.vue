@@ -52,7 +52,7 @@
   function tip(e: PointerEvent) {
     const tile = e.currentTarget as Element;
     const target = { kind: 'unit', id: props.unit.id, build: true } as const;
-    if (!rosterDrag.state.value) tips.enter(target, tile, false, tile.closest('.roster'));
+    if (!rosterDrag.state.value) tips.enter(target, tile, { beside: tile.closest('.roster') });
   }
 </script>
 

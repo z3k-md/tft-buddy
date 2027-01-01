@@ -44,7 +44,7 @@
   function itemLeave(e: PointerEvent) {
     const hex = (e.currentTarget as Element).closest('.unit');
     const back = e.relatedTarget instanceof Node && hex?.contains(e.relatedTarget);
-    if (back && !props.dragging) tips.enter(target.value, hex, true);
+    if (back && !props.dragging) tips.enter(target.value, hex, { grace: true });
   }
 </script>
 
