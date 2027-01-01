@@ -3,7 +3,7 @@
   // completes it. Ctrl+Shift+S turns it into the field for a copy's name.
   import { ref } from 'vue';
   import NameField from './NameField.vue';
-  import { looksLikeTeamCode } from './search';
+  import { looksLikeTeamCode } from './teamCode';
 
   const text = defineModel<string>({ required: true });
   defineProps<{

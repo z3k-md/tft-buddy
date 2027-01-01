@@ -4,34 +4,10 @@
 // breakpoint ("6 slayer"), or start a ranked comp's name ("jazz jinx"). "@" finds emblems alone.
 // Precomputed per catalog; runs per keystroke.
 import { nameKey, type CatalogIndex } from '../catalog';
-import { initials, nicknames, words } from '../parts/search';
+import { nicknames } from './nicknames';
 import type { ItemKind, StatsComp, Term } from '../../contract';
 import { isStart, typoFit, wordFit, wordsFit, type NameKeys } from './nameFit';
 import { itemTerm, stepTo, termKey, termName, unitsOf, unitTerm } from '../terms';
-
-/** Item names players shorten to something other than their initials, or whose initials
- * another shares. */
-const ITEM_NICKNAMES: Readonly<Record<string, readonly string[]>> = {
-  Bloodthirster: ['bt'],
-  Deathblade: ['db'],
-  "Dragon's Claw": ['dclaw'],
-  'Giant Slayer': ['gs'],
-  "Guinsoo's Rageblade": ['grb', 'rageblade'],
-  'Jeweled Gauntlet': ['jeweled', 'jewelled'],
-  Quicksilver: ['qss'],
-  "Rabadon's Deathcap": ['dcap', 'rab'],
-  'Spear of Shojin': ['sos'],
-  'B.F. Sword': ['sword', 'bf'],
-  'Recurve Bow': ['bow'],
-  'Needlessly Large Rod': ['rod', 'nlr'],
-  'Tear Of The Goddess': ['tear'],
-  'Chain Vest': ['vest', 'armor'],
-  'Negatron Cloak': ['cloak', 'negatron'],
-  "Giant's Belt": ['belt'],
-  'Sparring Gloves': ['glove', 'gloves'],
-  Spatula: ['spat'],
-  'Frying Pan': ['pan'],
-};
 
 /** What a match says an item is. */
 const ITEM_NAMES: Record<ItemKind, string> = {
@@ -79,6 +55,13 @@ const COUNT = /^\d{1,2}$/;
 const STAR = /^([1-3])(?:[★*]|-?stars?)\+?$/i;
 const isNumber = (word: string) => COUNT.test(word) || STAR.test(word);
 
+/** A name's words, folded. */
+const words = (name: string) =>
+  name
+    .split(/[\s\-/&]+/)
+    .map(nameKey)
+    .filter(Boolean);
+
 export class TermSearch {
   private entries: Entry[];
   private comps: { hit: TermHit; key: string }[];
@@ -105,8 +88,8 @@ export class TermSearch {
         key: nameKey(name),
         // "Slayer spat".
         words: kind === 'Emblem' ? [...words(name), 'spatula'] : words(name),
-        nicks: kind === 'Champion' ? nicknames(name) : (ITEM_NICKNAMES[name] ?? []),
-        initials: short ? initials(plain) : '',
+        nicks: nicknames(name),
+        initials: short ? plain.map((w) => w[0]).join('') : '',
       };
     };
     this.entries = [

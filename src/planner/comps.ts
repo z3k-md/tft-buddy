@@ -2,7 +2,7 @@
 // what finds it and what the ranked ones sort by.
 import type { PlanSummary, StatsComp, StatsLineup } from '../contract';
 import { byCostThenName, nameKey, type CatalogIndex } from './catalog';
-import { nicknames } from './parts/search';
+import { nicknames } from './search/nicknames';
 
 /** The comp's most played board at level 8 or above (else the highest there is). */
 export function pickLineup(comp: StatsComp): StatsLineup | null {
