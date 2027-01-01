@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use buddy_vision::Frame;
 use buddy_vision::ocr::TextReader;
 
-use self::lane::{Put, REREAD_AFTER, Slot};
+use self::lane::{LastRead, Put, Slot};
 use self::live::{Live, Taken};
 use crate::collector::Collector;
 use crate::cut::{Region, Seen};
@@ -202,18 +202,18 @@ impl Hub {
             return;
         }
         let last = live.shop_read.as_ref();
-        let recent = last.filter(|(_, at)| at.elapsed() < REREAD_AFTER);
         // The same cards again are a still shop's, as when a lane finds its cut unchanged.
-        if recent.is_some_and(|(last, _)| cards.as_ref() == Some(last)) {
+        if last.is_some_and(|(last, read)| cards.as_ref() == Some(last) && read.stands(t_ms)) {
             live.unchanged(Region::Shop, t_ms);
             return;
         }
-        let moved = recent.is_some();
+        let moved = last.is_some_and(|(_, read)| read.saw_it_move(t_ms));
         let shop = cards.clone();
         let fresh = Fresh::new(Reading::Shop { shop }, t_ms, ms, &mut live.watch);
         let taken = live.take(fresh);
         taken.log(moved);
-        live.shop_read = cards.filter(|_| !taken.doubt).map(|c| (c, Instant::now()));
+        let doubt = taken.doubt;
+        live.shop_read = cards.map(|cards| (cards, LastRead { t_ms, doubt }));
     }
 
     /// Logs how long ago each region on screen was last seen as the state has it: what whoever
@@ -971,7 +971,7 @@ mod tests {
         submit_and_wait(&hub, 60, 2_033);
         assert_eq!(level().2, 2);
         assert_eq!(hub.state().level.sight, Visibility::Doubted);
-        // The same picture is read again soon after, not in REREAD_AFTER, and settles it.
+        // The same picture is read again soon after, not in REREAD_AFTER_MS, and settles it.
         submit_and_wait(&hub, 60, 2_100);
         assert_eq!(level(), (Some(7), 2_100, 3, 2));
         // Settled, the lane skips again.

@@ -3,10 +3,8 @@
 //! It holds only the newest cut: a pipeline still busy with the last one finds the newest waiting when
 //! it's done, never a backlog, so a slow pipeline costs only its own freshness.
 //!
-//! What looks the same as the last cut it read ([`similar`]) isn't read again, except every
-//! [`REREAD_AFTER`] in case the difference was too small to see, and after [`SECOND_AFTER_MS`] while the
-//! last read left a field in doubt ([`crate::GameState::apply`]): the second read that settles it must
-//! not wait on the picture changing.
+//! What looks the same as the last cut it read ([`similar`]) isn't read again while that read stands
+//! for it ([`LastRead`]).
 //!
 //! A read that panics is caught: the lane says so ([`crate::state::Lane`]), makes its pipeline anew and
 //! carries on; after [`MAX_FAILURES`] in a row it stops reading until the next capture restart.
@@ -14,17 +12,18 @@
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{MakePipeline, Shared, lock};
 use crate::cut::{Cut, Region, similar};
 use crate::matches::Generation;
 use crate::pipeline::Pipeline;
 
-/// How long a lane trusts a cut that hasn't changed before it reads it again.
-pub(super) const REREAD_AFTER: Duration = Duration::from_secs(3);
-/// How long after a cut that left a field in doubt one that looks the same is read again, by when they
-/// were captured: sooner, it would hardly be a second look. Frames looked at whole are further apart.
+/// How long what hasn't changed goes unread: the difference may be too small to see.
+const REREAD_AFTER_MS: u64 = 3_000;
+/// How long while a field is in doubt ([`crate::GameState::apply`]): the second read that settles it must
+/// not wait on the picture changing, but sooner it would hardly be a second look. Frames looked at whole
+/// are further apart.
 const SECOND_AFTER_MS: u64 = 80;
 /// Reads in a row that may panic before a lane stops reading.
 const MAX_FAILURES: u32 = 3;
@@ -62,19 +61,42 @@ pub(super) struct Put {
 struct Last {
     print: Vec<u8>,
     generation: Generation,
-    at: Instant,
-    /// When the cut was captured, Unix ms, if reading it left a field in doubt.
-    doubt_ms: Option<u64>,
+    read: LastRead,
 }
 
 impl Last {
     /// Whether a cut captured at `t_ms`, with this print, needn't be read.
     fn stands_for(&self, region: Region, print: &[u8], generation: Generation, t_ms: u64) -> bool {
-        let fresh = match self.doubt_ms {
-            Some(doubt_ms) => t_ms.saturating_sub(doubt_ms) < SECOND_AFTER_MS,
-            None => self.at.elapsed() < REREAD_AFTER,
+        self.generation == generation
+            && self.read.stands(t_ms)
+            && similar(region, &self.print, print)
+    }
+}
+
+/// The last read of a region, whoever made it.
+#[derive(Clone, Copy)]
+pub(super) struct LastRead {
+    /// When what it read was captured, Unix ms.
+    pub t_ms: u64,
+    /// It left a field in doubt.
+    pub doubt: bool,
+}
+
+impl LastRead {
+    /// Whether it goes for what looks the same at `t_ms`. Not for a time before it: the clock was set
+    /// back.
+    pub fn stands(self, t_ms: u64) -> bool {
+        let for_ms = if self.doubt {
+            SECOND_AFTER_MS
+        } else {
+            REREAD_AFTER_MS
         };
-        self.generation == generation && similar(region, &self.print, print) && fresh
+        t_ms.checked_sub(self.t_ms).is_some_and(|ms| ms < for_ms)
+    }
+
+    /// Whether another read at `t_ms` is for a change in the picture, as no other was due.
+    pub fn saw_it_move(self, t_ms: u64) -> bool {
+        !self.doubt && self.stands(t_ms)
     }
 }
 
@@ -204,8 +226,7 @@ impl Worker {
             shared.unchanged(put.generation, region, t_ms);
             return last;
         }
-        // The last read needed no second look yet, so this one is for what has changed in the picture.
-        let moved = last.is_some_and(|l| l.doubt_ms.is_none() && l.at.elapsed() < REREAD_AFTER);
+        let moved = last.is_some_and(|l| l.read.saw_it_move(t_ms));
 
         let pipeline = self.pipeline.get_or_insert_with(|| (self.make)(region));
         shared.show_state(put.generation, pipeline.as_mut());
@@ -229,8 +250,10 @@ impl Worker {
         Some(Last {
             print: put.print.clone(),
             generation: put.generation,
-            at: Instant::now(),
-            doubt_ms: taken.is_some_and(|t| t.doubt).then_some(t_ms),
+            read: LastRead {
+                t_ms,
+                doubt: taken.is_some_and(|t| t.doubt),
+            },
         })
     }
 
@@ -286,6 +309,17 @@ mod tests {
     use crate::testing::meta;
     use image::RgbaImage;
 
+    #[test]
+    fn a_read_stands_for_a_while_and_for_less_while_in_doubt() {
+        let stands = |doubt| {
+            let read = LastRead { t_ms: 9_000, doubt };
+            [8_000, 9_050, 9_100, 11_900, 12_000].map(|t_ms| read.stands(t_ms))
+        };
+        // The first is from before: the clock was set back.
+        assert_eq!(stands(false), [false, true, true, true, false]);
+        assert_eq!(stands(true), [false, true, false, false, false]);
+    }
+
     /// While a lane reads, what looks like its last read is still handed to it: the state will be
     /// of the cut it's reading now.
     #[test]
@@ -305,12 +339,14 @@ mod tests {
             Some(Last {
                 print: print.clone(),
                 generation: Generation(3),
-                at: Instant::now(),
-                doubt_ms: None,
+                read: LastRead {
+                    t_ms: 1_000,
+                    doubt: false,
+                },
             })
         };
         let read = |print: &[u8], generation| {
-            slot.has_read(Region::Gold, print, Generation(generation), 0)
+            slot.has_read(Region::Gold, print, Generation(generation), 1_100)
         };
         slot.put(put());
         let (first, _) = slot.next().expect("a cut");

@@ -1,5 +1,6 @@
-//! A recording read again as the hub reads the live game: each frame through the gate, and what it
-//! lets through read by the pipelines that say which units the player has ([`REGIONS`]).
+//! A recording read again through the gate, as the hub reads the live game: what it lets through of
+//! each frame is read by the pipelines that say which units the player has ([`REGIONS`]). Unlike the
+//! hub's lanes, they read what hasn't changed too.
 //!
 //! What was read at each [`Moment`] can be saved, the units' pictures too. Then another way to name
 //! or follow units, or another network, is tried on it in seconds, without the frames.

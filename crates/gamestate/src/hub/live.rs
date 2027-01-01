@@ -6,6 +6,7 @@
 use std::sync::{Arc, Condvar};
 use std::time::{Duration, Instant};
 
+use super::lane::LastRead;
 use crate::cut::Region;
 use crate::gate::{Scene, Verdict};
 use crate::known::Outcome;
@@ -27,8 +28,8 @@ pub(super) struct Live {
     pub fight_ms: Option<u64>,
     /// The newest frame let the shop through: a read of it from outside counts.
     pub shop_open: bool,
-    /// The last such read taken, until the shop is out of sight, and when.
-    pub shop_read: Option<(Vec<ShopSlot>, Instant)>,
+    /// The last such read taken, until the shop is out of sight.
+    pub shop_read: Option<(Vec<ShopSlot>, LastRead)>,
 }
 
 /// How often the state has come to say something else of the match than it did, and who waits for
