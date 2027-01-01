@@ -234,8 +234,7 @@ impl Stats {
                 self.answered(&source, |inner| {
                     inner.status = StatsStatus::Ready;
                     match &mut inner.shown {
-                        // The boards of the pack before stay until its own are here.
-                        Some(shown) => shown.pack = Arc::new(pack),
+                        Some(shown) => shown.take(pack),
                         None => inner.shown = Some(Shown::new(pack)),
                     }
                 });

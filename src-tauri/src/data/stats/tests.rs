@@ -432,6 +432,36 @@ fn ranked_boards_that_cant_be_fetched_say_so_until_they_are() {
 }
 
 #[test]
+fn newer_boards_arent_called_failed_for_those_before_them() {
+    let (go, wait) = mpsc::channel::<()>();
+    let packs = Cell::new(0);
+    let settings = serve(move |path| {
+        if path == "/api/pack" {
+            packs.set(packs.get() + 1);
+            let pack = pack_with_boards(&packs.get().to_string());
+            return Some(serde_json::to_vec(&pack).unwrap());
+        }
+        if path.contains("-1.bin") {
+            return None;
+        }
+        let _ = wait.recv();
+        Some(board_file(path, 3))
+    });
+    let dir = cache_dir("boards-failed-before", None);
+    let (stats, changes) = start(&dir, &settings);
+    next(&changes);
+    next(&changes);
+    assert!(matches!(boards_status(&stats), StatsStatus::Error { .. }));
+    stats.wake.send(()).unwrap();
+    next(&changes);
+    assert_eq!(shown(&stats).1.as_deref(), Some("2"));
+    assert_eq!(boards_status(&stats), StatsStatus::Loading);
+    drop(go);
+    next(&changes);
+    assert_eq!(asked_of(&stats), Ok(3));
+}
+
+#[test]
 fn a_server_not_reached_at_start_is_asked_again_soon() {
     let up = Cell::new(0);
     // Both the pack and then its boards fail once.

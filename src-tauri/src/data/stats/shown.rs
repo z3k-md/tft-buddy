@@ -64,7 +64,7 @@ pub struct Shown {
     pub pack: Arc<Pack>,
     /// The boards the pack names, or while they download those of the pack before it.
     pub boards: Option<Arc<Loaded>>,
-    /// Why the last ones couldn't be fetched, until some are.
+    /// Why the pack's couldn't be fetched, until they are.
     pub boards_error: Option<String>,
 }
 
@@ -75,6 +75,14 @@ impl Shown {
             boards: None,
             boards_error: None,
         }
+    }
+
+    /// Shows a newer pack. The boards of the one before stay until its own are here.
+    pub fn take(&mut self, pack: Pack) {
+        if pack.cached.pack.explorer != self.pack.cached.pack.explorer {
+            self.boards_error = None;
+        }
+        self.pack = Arc::new(pack);
     }
 
     /// The files of the pack's boards, unless those are the ones in memory.
