@@ -822,26 +822,23 @@ mod tests {
     fn drops_old_unlabelled_match_folders_only() {
         let root = TempDir::new();
         let game = |i: usize| format!("2026-12-01-p{i:02}");
-        let asked = root.join(game(3)).join("gold").join("6.json");
+        let cut = |i: usize| root.join(game(i)).join(format!("gold/{i}.json"));
         for i in 0..UNLABELLED_KEPT + 7 {
-            fs::create_dir_all(root.join(game(i))).unwrap();
+            fs::create_dir_all(root.join(game(i)).join("gold")).unwrap();
+            fs::write(cut(i), "{}").unwrap();
             // Marked labelled; holding a vote with no mark; holding an unreadable JSON; holding a
             // cut out to be labelled; marked to be kept; held out.
-            let cut = match i {
-                0 => Some((root.join(game(0)).join(LABELLED_MARK), "")),
-                1 => Some((root.join(game(1)).join("gold/5.json"), r#"{"label":{}}"#)),
-                2 => Some((root.join(game(2)).join("gold/5.json"), "{")),
-                3 => Some((asked.clone(), "{}")),
-                4 => Some((root.join(game(4)).join(KEEP_MARK), "")),
-                5 => Some((root.join(game(5)).join(HELD_OUT_MARK), "")),
-                _ => None,
+            let (path, text) = match i {
+                0 => (root.join(game(0)).join(LABELLED_MARK), ""),
+                1 => (cut(1), r#"{"label":{}}"#),
+                2 => (cut(2), "{"),
+                4 => (root.join(game(4)).join(KEEP_MARK), ""),
+                5 => (root.join(game(5)).join(HELD_OUT_MARK), ""),
+                _ => continue,
             };
-            if let Some((path, text)) = cut {
-                fs::create_dir_all(path.parent().unwrap()).unwrap();
-                fs::write(path, text).unwrap();
-            }
+            fs::write(path, text).unwrap();
         }
-        ask(&root, &[asked]);
+        ask(&root, &[cut(3)]);
         fs::create_dir_all(root.join("notes")).unwrap();
         Collector::new(root.to_path_buf()).run_on(1, 99, LATE);
         eventually(|| names(&root).len() == 6 + 2 + UNLABELLED_KEPT - 1);

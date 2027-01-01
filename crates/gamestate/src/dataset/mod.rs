@@ -19,6 +19,7 @@ pub(crate) use self::games::{first_match, last_hurt, later_match, newest_match, 
 pub use self::labels::{HELD_OUT_MARK, being_labelled, is_held_out};
 #[cfg(test)]
 pub(crate) use self::{
+    bursts::MATCHES_KEPT,
     games::UNLABELLED_KEPT,
     labels::{KEEP_MARK, LABELLED_MARK},
 };

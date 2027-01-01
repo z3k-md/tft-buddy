@@ -4,7 +4,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use super::cuts::{reading_in, times_in};
 use super::labels::{being_labelled, holds_protected, is_spared};
@@ -85,13 +84,20 @@ fn is_match_folder(name: &str) -> bool {
     date_ok && pid_ok
 }
 
-/// Deletes the oldest unlabelled games past [`UNLABELLED_KEPT`]: only match folders, never `current`,
-/// one that [`is_spared`], or one with a protected cut.
+/// When the newest cut in a game's folder was captured; `None` when it has none. The folder's own
+/// time says nothing: it changes when its bursts are dropped or a mark is put in it.
+fn newest_cut(game: &Path) -> Option<u64> {
+    let regions = fs::read_dir(game).into_iter().flatten().flatten();
+    regions.filter_map(|r| times_in(&r.path()).pop()).max()
+}
+
+/// Deletes the oldest unlabelled games past [`UNLABELLED_KEPT`], by their newest cuts: only match
+/// folders, never `current`, one that [`is_spared`], or one with a protected cut.
 pub fn prune_games(root: &Path, current: &str) {
     let Ok(entries) = fs::read_dir(root) else {
         return;
     };
-    let mut games: Vec<(SystemTime, PathBuf)> = entries
+    let mut games: Vec<(Option<u64>, PathBuf)> = entries
         .filter_map(|e| e.ok())
         .filter(|e| e.path().is_dir())
         .filter(|e| {
@@ -99,8 +105,9 @@ pub fn prune_games(root: &Path, current: &str) {
             let name = name.to_string_lossy();
             name != current && is_match_folder(&name)
         })
-        .filter(|e| !is_spared(&e.path()))
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .map(|e| e.path())
+        .filter(|game| !is_spared(game))
+        .map(|game| (newest_cut(&game), game))
         .collect();
     games.sort();
     let asked = being_labelled(root);
@@ -133,7 +140,34 @@ fn civil_date(days: u64) -> (i64, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{Burst, MATCHES_KEPT, Why, prune_bursts};
     use super::*;
+    use crate::testing::TempDir;
+
+    #[test]
+    fn the_matches_longest_over_go_first_whatever_was_last_done_in_their_folders() {
+        let root = TempDir::new();
+        let game = |i: usize| root.join(format!("2026-12-{:02}-p7", i + 1));
+        let games = UNLABELLED_KEPT + 1;
+        // The newest is written first, as one is that was brought in before the rest.
+        for i in (0..games).rev() {
+            let t_ms = i as u64 * DAY_MS;
+            fs::create_dir_all(game(i).join("gold")).unwrap();
+            fs::write(game(i).join(format!("gold/{t_ms}.json")), "{}").unwrap();
+            // Only some have bursts: the oldest lose theirs, which changes their folders.
+            if i < MATCHES_KEPT + 2 {
+                let burst = Burst {
+                    t_ms,
+                    why: Why::Held,
+                };
+                fs::create_dir_all(burst.folder(&game(i))).unwrap();
+            }
+        }
+        prune_bursts(&root);
+        prune_games(&root, "2026-12-31-p8");
+        let gone: Vec<usize> = (0..games).filter(|i| !game(*i).exists()).collect();
+        assert_eq!(gone, [0, 1]);
+    }
 
     #[test]
     fn names_a_game_by_its_day_and_process() {
