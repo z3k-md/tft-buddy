@@ -16,7 +16,6 @@ use image::RgbaImage;
 
 pub use self::files::{frames_in, images_in};
 pub use self::moment::{Moment, Read};
-use crate::bench;
 use crate::cut::{Cut, Region, Seen};
 use crate::dataset;
 use crate::engine::InTurn;
@@ -120,7 +119,7 @@ impl Replay {
     ) -> Result<usize, String> {
         self.stages = files
             .iter()
-            .filter_map(|(_, path)| bench::stage_in(path))
+            .filter_map(|(_, path)| dataset::stage_in(path))
             .collect();
         let mut unread = 0;
         std::thread::scope(|s| {
@@ -195,7 +194,7 @@ impl Replay {
         let Some(stage) = self.state.stage.value else {
             return;
         };
-        if RoundKind::of(stage) == bench::round_at(&self.stages, t_ms)
+        if RoundKind::of(stage) == dataset::round_at(&self.stages, t_ms)
             && let Some(lane) = self.state.lanes.get_mut(Region::Stage.name())
         {
             lane.seen_ms = t_ms;

@@ -15,10 +15,8 @@
 
 mod compare;
 mod reader;
-mod rounds;
 mod runs;
 
 pub use compare::{COVERED, Compare, NAMES, compare, label_key, scores};
 pub use reader::{CutRead, CutReader};
-pub use rounds::{round_at, stage_in};
 pub use runs::{Changes, CutResult, changes};

@@ -9,6 +9,8 @@ mod bursts;
 mod cuts;
 mod games;
 mod labels;
+mod rounds;
+mod spacing;
 
 use std::path::{Path, PathBuf};
 
@@ -17,11 +19,14 @@ pub use self::cuts::{cut_id, cuts_in, game_of, move_cut};
 pub(crate) use self::cuts::{drop_cuts, move_cuts_after, reading_in, save_cut};
 pub(crate) use self::games::{first_match, last_hurt, later_match, newest_match, prune_games};
 pub use self::labels::{HELD_OUT_MARK, being_labelled, is_held_out};
+pub use self::rounds::{round_at, stage_in};
+pub(crate) use self::spacing::{PER_GAME, gap_for};
 #[cfg(test)]
 pub(crate) use self::{
     bursts::MATCHES_KEPT,
     games::UNLABELLED_KEPT,
     labels::{KEEP_MARK, LABELLED_MARK},
+    spacing::MIN_GAP_MS,
 };
 
 /// Where dev builds keep what they collect. It isn't in the app's own folders, so nothing that clears

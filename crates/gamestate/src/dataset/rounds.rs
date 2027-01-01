@@ -1,12 +1,13 @@
-//! The kind of round a board cut was read in, for one kept before cuts saved it.
+//! The kind of round on at a moment of a collected match, as far as its stage cuts tell: for a board cut
+//! kept before they saved it, and for the time between two cuts when a match is replayed.
 
 use std::iter::successors;
 use std::path::Path;
 
 use serde_json::Value;
 
-use crate::collector::gap_for;
-use crate::dataset::cut_id;
+use super::cuts::cut_id;
+use super::spacing::gap_for;
 use crate::pipelines::board::{ROUND_FRESH_MS, RoundKind};
 use crate::state::{RoundSeen, Stage};
 

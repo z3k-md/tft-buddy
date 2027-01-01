@@ -1,7 +1,7 @@
 //! What a region has kept of the current match, and what else it wants of it.
 //!
 //! A cut is wanted when its *pixels* are new, whatever its pipeline read: a pipeline stuck on a wrong
-//! answer still gets the cuts it fails on. A region keeps at most one every [`MIN_GAP_MS`], and never
+//! answer still gets the cuts it fails on. A region keeps at most one every `MIN_GAP_MS`, and never
 //! one that looks like another it kept ([`DUPLICATE_BELOW`]), so a long stretch of the same screen
 //! costs one cut. Once it has [`PER_GAME`] it drops every other one and doubles its gap, so they span
 //! the whole game however long it runs. Those that can't be dropped, for labelling, stay beside it.
@@ -14,13 +14,9 @@ use std::fs;
 use std::path::Path;
 
 use crate::cut::{Cut, difference};
-use crate::dataset::reading_in;
+use crate::dataset::{PER_GAME, gap_for, reading_in};
 use crate::state::Reading;
 
-/// The least time between two kept cuts of a region at the start of a game.
-pub const MIN_GAP_MS: u64 = 25_000;
-/// The most cuts a region keeps from one game; reaching it thins them out.
-pub(super) const PER_GAME: usize = 80;
 /// A cut no cell of which is this far from one already kept is the same picture.
 const DUPLICATE_BELOW: u8 = 12;
 
@@ -45,7 +41,7 @@ pub(super) fn rejected_reason(reading: &Reading) -> Option<&'static str> {
 pub(super) struct RegionLog {
     /// Oldest first.
     kept: Vec<Kept>,
-    /// The least time between two cuts of its own sample now: [`MIN_GAP_MS`], doubled at each thinning
+    /// The least time between two cuts of its own sample now: `MIN_GAP_MS`, doubled at each thinning
     /// that dropped any.
     gap: u64,
 }
@@ -159,38 +155,5 @@ impl RegionLog {
         kept.retain(|k| k.t_ms > since_ms);
         kept.iter_mut().for_each(|k| k.thinned = false);
         *self = Self::of(kept);
-    }
-}
-
-/// The gap at which cuts captured at `times` were kept: [`MIN_GAP_MS`] doubled as often as their mean
-/// spacing allows, so a restart mid-game carries on as before. Only a thinned region's gap was
-/// ever doubled, and thinning leaves half of [`PER_GAME`]: fewer cuts than that are far apart
-/// because the screen was still, or some came over from the match before.
-pub fn gap_for(times: &[u64]) -> u64 {
-    let mut gap = MIN_GAP_MS;
-    if times.len() < PER_GAME / 2 {
-        return gap;
-    }
-    if let [first, .., last] = times {
-        let mean = (last - first) / (times.len() as u64 - 1);
-        while gap * 2 <= mean {
-            gap *= 2;
-        }
-    }
-    gap
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_thinned_region_carries_on_at_a_wider_gap() {
-        let kept = |n: u64, gap: u64| (0..n).map(|i| i * gap).collect::<Vec<_>>();
-        let thinned = PER_GAME as u64 / 2;
-        assert_eq!(gap_for(&kept(thinned, MIN_GAP_MS * 2)), MIN_GAP_MS * 2);
-        assert_eq!(gap_for(&kept(thinned, MIN_GAP_MS)), MIN_GAP_MS);
-        // A cut from the end of the match before, and the new match's first.
-        assert_eq!(gap_for(&kept(2, 900_000)), MIN_GAP_MS);
     }
 }

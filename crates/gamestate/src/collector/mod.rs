@@ -33,12 +33,10 @@ use crate::dataset::{self, Burst};
 use crate::matches::NewMatch;
 use crate::state::{BoardRead, Reading};
 
-pub(crate) use self::log::gap_for;
-
 /// How long after a value was last read off the HUD cuts are still kept.
 const HUD_GONE_MS: u64 = 5_000;
 /// The jobs that may wait with a cut still being taken. It leaves the regions' cuts room beside a burst's
-/// ([`burst::WAITING`]), and with each region's [`MIN_GAP_MS`] apart, only a disk that does nothing for
+/// ([`burst::WAITING`]), and a region's cuts come so far apart that only a disk that does nothing for
 /// half a minute fills it. A cut it has no room for isn't kept, so the region's next is wanted.
 const WAITING: usize = 40;
 
@@ -323,9 +321,10 @@ impl Collector {
 
 #[cfg(test)]
 mod tests {
-    use super::log::{MIN_GAP_MS, PER_GAME};
     use super::*;
-    use crate::dataset::{HELD_OUT_MARK, KEEP_MARK, LABELLED_MARK, UNLABELLED_KEPT};
+    use crate::dataset::{
+        HELD_OUT_MARK, KEEP_MARK, LABELLED_MARK, MIN_GAP_MS, PER_GAME, UNLABELLED_KEPT,
+    };
     use crate::pipelines::board::{NotPlanning, Phase, RoundKind};
     use crate::state::Field;
     use crate::testing::{TempDir, meta};
