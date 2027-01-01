@@ -15,6 +15,7 @@
   import { fmtCount } from '../../ui/numbers';
   import { statsLine } from '../sample';
   import { useNow } from '../../ui/ago';
+  import { useRowWindow } from './useRowWindow';
   import type { StatsOverview } from '../../contract';
   import { tips } from '../tips/tips';
   import type { PlanActions } from '../usePlanActions';
@@ -65,11 +66,10 @@
   });
 
   const body = ref<HTMLElement | null>(null);
-  const scrolled = ref(0);
+  const view = useRowWindow(rows, body);
   watch([tab, split, kind, on, sort, cards, levels], () => {
     tips.close();
-    if (body.value) body.value.scrollTop = 0;
-    scrolled.value = 0;
+    view.toTop();
   });
 </script>
 
@@ -84,12 +84,7 @@
         <Tabs v-model="tab" :tabs="EXPLORER_TABS" :labels="LABELS" />
         <ExplorerOptions :index="index" :explorer="explorer" />
       </div>
-      <div
-        ref="body"
-        class="rows"
-        :aria-busy="busy && !!table"
-        @scroll="scrolled = body?.scrollTop ?? 0"
-      >
+      <div ref="body" class="rows" :aria-busy="busy && !!table" @scroll="view.onScroll">
         <p v-if="missing">{{ missing }}</p>
         <p v-else-if="error" role="alert">
           <b>{{ error }}</b> <button @click="retry">Retry</button>
@@ -105,7 +100,7 @@
           v-else-if="table"
           :index="index"
           :explorer="explorer"
-          :scrolled="scrolled"
+          :view="view"
           :pack="pack"
           :plan="plan"
           :actions="actions"

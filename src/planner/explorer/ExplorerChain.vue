@@ -6,7 +6,7 @@
   import type { CatalogIndex } from '../catalog';
   import { brackets } from './cards';
   import ExplorerCard from './ExplorerCard.vue';
-    import ExplorerWire from './ExplorerWire.vue';
+  import ExplorerWire from './ExplorerWire.vue';
   import type { Filters } from './filters';
   import { useCardDrag } from './useCardDrag';
 

@@ -13,14 +13,15 @@
   import { tone } from '../../ui/colours';
   import type { OverviewPack } from '../../contract';
   import { tips } from '../tips/tips';
+  import { ROW, type RowWindow } from './useRowWindow';
   import TraitHex from '../parts/TraitHex.vue';
   import type { PlanActions } from '../usePlanActions';
 
   const props = defineProps<{
     index: CatalogIndex;
     explorer: Explorer;
-    /** How far the list is scrolled, in its own pixels. */
-    scrolled: number;
+    /** The rows that are in sight. */
+    view: RowWindow<ExplorerRow>;
     pack: OverviewPack | null;
     plan: PlanView;
     actions: PlanActions;
@@ -32,20 +33,8 @@
   const { rows, tab, split, holding, sort, sortBy, on, held } = props.explorer;
   const { add, canAdd, giveTo, canGive } = props.explorer.filters;
 
-  /** A row's height, in the page's pixels. */
-  const ROW = 37;
-  /** Champions star by star are hundreds of rows, slow to lay out: only those in sight are there,
-   * with some to scroll to on either side. They change so many at a time. */
-  const STEP = 10;
-  const SHOWN = 5 * STEP;
-  const first = computed(() => {
-    const from = Math.floor(props.scrolled / ROW / STEP) * STEP - STEP;
-    return Math.max(0, Math.min(from, rows.value.length - SHOWN));
-  });
-  const shown = computed(() =>
-    rows.value.slice(first.value, first.value + SHOWN).map((row) => ({ row, put: placing(row) }))
-  );
-  const after = computed(() => rows.value.length - first.value - shown.value.length);
+  const { first, after } = props.view;
+  const shown = computed(() => props.view.shown.value.map((row) => ({ row, put: placing(row) })));
 
   const NAMES = { champions: 'Champion', items: 'Item', traits: 'Trait', comps: 'Comp' } as const;
   const heading = computed(() => {
