@@ -115,6 +115,10 @@ for i in "${!pids[@]}"; do
 done
 
 echo
+# As crates/cases looks for them.
+if [ -z "${TFT_BUDDY_CASES+set}" ] && [ ! -d ../tft-buddy-lab ]; then
+  echo "The locked screenshot cases were skipped: they aren't on this machine."
+fi
 if [ ${#failed[@]} -gt 0 ]; then
   printf 'Failed: %s\n' "${failed[@]}" >&2
   exit 1

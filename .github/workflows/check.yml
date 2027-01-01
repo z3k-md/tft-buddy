@@ -1,5 +1,5 @@
 name: Check
-# Every check in scripts/check.sh, on each push to develop.
+# Every check in scripts/check.sh, on each push to develop and each pull request.
 on:
   push:
     branches: [develop]
