@@ -6,6 +6,7 @@ use std::cmp::Reverse;
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
+use crate::layout::Px;
 use crate::mask::{Connect, components};
 use crate::text::{self, Word};
 
@@ -32,7 +33,7 @@ pub fn read(ocr: &dyn TextReader, image: &RgbaImage, scale: f32, size: f32) -> O
 fn plausible(name: &str, letters: &[Letter], size: f32) -> bool {
     let known = |c: char| c.is_alphanumeric() || " _-.'".contains(c);
     let latin = name.chars().all(|c| c.is_ascii() || LATIN.contains(&c));
-    let tall = |l: &&Letter| l.body.h() >= TALL * size;
+    let tall = |l: &&Letter| l.body.h as f32 >= TALL * size;
     name.chars().all(known) && !(latin && letters.iter().filter(tall).count() * 4 > letters.len())
 }
 
@@ -52,7 +53,7 @@ fn settle(name: &str, image: &RgbaImage, letters: &[Letter], size: f32) -> Strin
     for (i, (&c, l)) in chars.iter().zip(letters).enumerate() {
         let gap = i
             .checked_sub(1)
-            .map_or(0, |p| l.body.x0.saturating_sub(letters[p].body.x1));
+            .map_or(0, |p| l.body.x.saturating_sub(letters[p].body.right()));
         // Digits are all as wide as each other, so a "1" has room beside it.
         let after_one = i > 0 && chars[i - 1] == '1';
         let space = if after_one { SPACE_AFTER_ONE } else { SPACE };
@@ -71,7 +72,7 @@ const CAPITAL: f32 = 0.86;
 
 fn settled(c: char, image: &RgbaImage, l: &Letter, size: f32) -> char {
     let small = c.to_ascii_lowercase();
-    let height = l.body.h();
+    let height = l.body.h as f32;
     if SAME_SHAPE.contains(small) {
         return if height >= CAPITAL * size {
             c.to_ascii_uppercase()
@@ -102,12 +103,12 @@ fn settled(c: char, image: &RgbaImage, l: &Letter, size: f32) -> char {
 const ACCENT: f32 = 0.3;
 
 /// The slope of the ink in a box: how far down it goes for each pixel to the right.
-fn slope(image: &RgbaImage, Bounds { x0, x1, y0, y1 }: Bounds) -> f32 {
+fn slope(image: &RgbaImage, at: Px) -> f32 {
     let (mut n, mut sx, mut sy, mut sxx, mut sxy) = (0.0f32, 0.0, 0.0, 0.0, 0.0);
-    for y in y0..y1 {
-        for x in x0..x1 {
+    for y in at.y..at.bottom() {
+        for x in at.x..at.right() {
             let v = f32::from(image.get_pixel(x, y)[0]);
-            let (x, y) = ((x - x0) as f32, (y - y0) as f32);
+            let (x, y) = ((x - at.x) as f32, (y - at.y) as f32);
             n += v;
             sx += v * x;
             sy += v * y;
@@ -124,13 +125,12 @@ fn slope(image: &RgbaImage, Bounds { x0, x1, y0, y1 }: Bounds) -> f32 {
 
 /// Which upright stroke a letter is. All three stand on a foot; "1" has a flag hanging left of
 /// its stem, "I" a serif level across its top, and "l" a slanted tip.
-fn stroke(image: &RgbaImage, letter: Bounds) -> char {
-    let Bounds { x0, x1, y0, .. } = letter;
+fn stroke(image: &RgbaImage, letter: Px) -> char {
     let left = |at: f32| {
-        let y = y0 + (at * letter.h()) as u32;
-        (x0..x1)
+        let y = letter.y + (at * letter.h as f32) as u32;
+        (letter.x..letter.right())
             .find(|&x| image.get_pixel(x, y)[0] > INK)
-            .unwrap_or(x1)
+            .unwrap_or(letter.right())
     };
     let stem = left(0.6);
     if [0.2, 0.25, 0.3].iter().any(|&at| left(at) + 2 <= stem) {
@@ -167,38 +167,18 @@ const SPACE_AFTER_ONE: f32 = 0.4;
 /// One letter's ink.
 struct Letter {
     /// Its largest connected piece.
-    body: Bounds,
+    body: Px,
     /// The dot or accent over that.
-    over: Option<Bounds>,
+    over: Option<Px>,
 }
 
-/// A box of pixels, the last column and row not in it.
-#[derive(Clone, Copy)]
-struct Bounds {
-    x0: u32,
-    x1: u32,
-    y0: u32,
-    y1: u32,
-}
-
-impl Bounds {
-    fn h(self) -> f32 {
-        (self.y1 - self.y0) as f32
-    }
-
-    fn is_over(self, body: Bounds) -> bool {
-        let shared = self.x1.min(body.x1).saturating_sub(self.x0.max(body.x0));
-        self.y1 <= body.y0 && shared * 2 >= self.x1 - self.x0
-    }
-
-    fn with(self, other: Bounds) -> Self {
-        Self {
-            x0: self.x0.min(other.x0),
-            x1: self.x1.max(other.x1),
-            y0: self.y0.min(other.y0),
-            y1: self.y1.max(other.y1),
-        }
-    }
+/// Whether a piece of a letter is over its body.
+fn is_over(piece: Px, body: Px) -> bool {
+    let shared = piece
+        .right()
+        .min(body.right())
+        .saturating_sub(piece.x.max(body.x));
+    piece.bottom() <= body.y && shared * 2 >= piece.w
 }
 
 /// The letters in a clean picture of a name, left to right.
@@ -210,21 +190,16 @@ fn letters(image: &RgbaImage) -> Vec<Letter> {
     pieces.sort_by_key(|c| Reverse(c.pixels.len()));
     let mut letters: Vec<Letter> = Vec::new();
     for c in pieces {
-        let piece = Bounds {
-            x0: c.x0,
-            x1: c.x1 + 1,
-            y0: c.y0,
-            y1: c.y1 + 1,
-        };
-        match letters.iter_mut().find(|l| piece.is_over(l.body)) {
-            Some(l) => l.over = Some(l.over.map_or(piece, |over| over.with(piece))),
+        let piece = c.at;
+        match letters.iter_mut().find(|l| is_over(piece, l.body)) {
+            Some(l) => l.over = Some(l.over.map_or(piece, |over| over.union(piece))),
             None => letters.push(Letter {
                 body: piece,
                 over: None,
             }),
         }
     }
-    letters.sort_by_key(|l| l.body.x0);
+    letters.sort_by_key(|l| l.body.x);
     letters
 }
 

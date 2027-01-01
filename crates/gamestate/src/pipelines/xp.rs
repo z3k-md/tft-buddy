@@ -148,14 +148,14 @@ struct Line {
 /// Whether a glyph in a mask `w` wide is a slash: as tall as the text, a thin stroke on every row,
 /// leaning right as it rises.
 fn is_slash(c: &Component, w: u32, text_h: u32) -> bool {
-    if c.h() < 4 || c.h() * 4 < text_h * 3 {
+    if c.at.h < 4 || c.at.h * 4 < text_h * 3 {
         return false;
     }
     // Each row's leftmost and rightmost ink: being connected, it has some on every row.
-    let mut rows = vec![(u32::MAX, 0); c.h() as usize];
+    let mut rows = vec![(u32::MAX, 0); c.at.h as usize];
     for &i in &c.pixels {
         let (x, y) = (i as u32 % w, i as u32 / w);
-        let (l, r) = &mut rows[(y - c.y0) as usize];
+        let (l, r) = &mut rows[(y - c.at.y) as usize];
         (*l, *r) = ((*l).min(x), (*r).max(x));
     }
     let thin = (text_h / 4).max(2);
@@ -164,7 +164,7 @@ fn is_slash(c: &Component, w: u32, text_h: u32) -> bool {
     }
     // The stroke's centre against its row: a slash's centre moves left going down.
     let n = rows.len() as f32;
-    let pts: Vec<(f32, f32)> = (c.y0..)
+    let pts: Vec<(f32, f32)> = (c.at.y..)
         .zip(&rows)
         .map(|(y, &(l, r))| (y as f32, (l + r) as f32 / 2.0))
         .collect();
@@ -182,25 +182,25 @@ impl Line {
     fn find(ink: &[bool], w: u32, h: u32) -> Option<Line> {
         let mut blobs = components(w, h, Connect::Eight, |i| ink[i]);
         blobs.retain(|b| !b.edge);
-        let text_h = blobs.iter().map(Component::h).max()?;
+        let text_h = blobs.iter().map(|b| b.at.h).max()?;
         // Specks and the odd broken stroke aren't glyphs.
-        let glyphs: Vec<&Component> = blobs.iter().filter(|b| b.h() * 2 >= text_h).collect();
+        let glyphs: Vec<&Component> = blobs.iter().filter(|b| b.at.h * 2 >= text_h).collect();
         let mut slashes = glyphs.iter().filter(|b| is_slash(b, w, text_h));
         let slash = slashes.next()?;
         if slashes.next().is_some() {
             return None;
         }
-        let slack = (slash.h() / 4).max(1);
+        let slack = (slash.at.h / 4).max(1);
         let line: Vec<&Component> = glyphs
             .iter()
             .copied()
-            .filter(|b| b.y1.abs_diff(slash.y1) <= slack)
+            .filter(|b| b.at.bottom().abs_diff(slash.at.bottom()) <= slack)
             .collect();
         // Twice where a glyph's middle is.
-        let middle = |b: &Component| b.x0 + b.x1;
+        let middle = |b: &Component| b.at.x + b.at.right();
         let before = line.iter().filter(|b| middle(b) < middle(slash)).count();
         let after = line.iter().filter(|b| middle(b) > middle(slash)).count();
-        let at = with_room(bounds(line)?, slash.h() / 4, w, h);
+        let at = with_room(bounds(line)?, slash.at.h / 4, w, h);
         (before > 0 && after > 0).then_some(Line { before, after, at })
     }
 }

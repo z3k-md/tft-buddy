@@ -86,13 +86,13 @@ fn digits(image: &RgbaImage) -> Option<(RgbaImage, usize)> {
     // The tall blobs clear of the edges; then the last of them whose columns overlap or nearly
     // touch.
     let clear = blobs.iter().filter(|b| !b.edge);
-    let tallest = clear.clone().map(Component::h).max()?;
-    let mut tall: Vec<&Component> = clear.filter(|b| b.h() * 5 >= tallest * 3).collect();
-    tall.sort_by_key(|b| b.x0);
+    let tallest = clear.clone().map(|b| b.at.h).max()?;
+    let mut tall: Vec<&Component> = clear.filter(|b| b.at.h * 5 >= tallest * 3).collect();
+    tall.sort_by_key(|b| b.at.x);
     let gap = (tallest / 3).max(2);
     let mut number: Vec<&Component> = Vec::new();
     for b in tall {
-        if number.iter().all(|n| b.x0 > n.x1 + gap) {
+        if number.iter().all(|n| b.at.x >= n.at.right() + gap) {
             number.clear();
         }
         number.push(b);

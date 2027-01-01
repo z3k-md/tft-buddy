@@ -8,7 +8,7 @@ use super::ink::Ink;
 use super::name::NAME_Y;
 use crate::correlation::Picture;
 use crate::digits;
-use crate::mask::Component;
+use crate::layout::Px;
 use crate::panel;
 
 // Reference units: x from the cut's left edge, y from the row's middle.
@@ -50,8 +50,8 @@ pub fn boxed(image: &RgbaImage, y: i32) -> Option<u8> {
 /// a 1 from a 2, where it can be no more than that.
 pub fn started(image: &RgbaImage, y: i32, first: u8) -> Option<u8> {
     let ink = Ink::of(image, STARTED_X, (y + STARTED_Y.0, y + STARTED_Y.1))?;
-    let blob = ink.blobs().into_iter().find(|b| b.h() >= 9)?;
-    match (first, blob.w()) {
+    let blob = ink.blobs().into_iter().find(|b| b.at.h >= 9)?;
+    match (first, blob.at.w) {
         (_, ..=4) => Some(1),
         (3, 6..=11) => Some(2),
         _ => None,
@@ -99,13 +99,13 @@ impl Font {
     /// The number the ink's blobs spell, all of them digits.
     fn number(&self, ink: &Ink) -> Option<u8> {
         let mut blobs = ink.blobs();
-        blobs.retain(|b| b.h() >= MIN_DIGIT_H);
+        blobs.retain(|b| b.at.h >= MIN_DIGIT_H);
         if blobs.is_empty() || blobs.len() > 2 {
             return None;
         }
         blobs
             .iter()
-            .try_fold(0, |n, b| Some(n * 10 + self.digit(&shape(ink, b)?)?))
+            .try_fold(0, |n, b| Some(n * 10 + self.digit(&shape(ink, b.at)?)?))
     }
 
     fn digit(&self, shape: &Picture) -> Option<u8> {
@@ -123,14 +123,14 @@ impl Font {
 }
 
 /// A blob's ink as a font's pictures have it.
-fn shape(ink: &Ink, blob: &Component) -> Option<Picture> {
+fn shape(ink: &Ink, blob: Px) -> Option<Picture> {
     let (w, h) = SHAPE;
-    let step = blob.h() as f32 / h as f32;
-    let left = (blob.x0 + blob.x1 + 1) as f32 / 2.0 - w as f32 / 2.0 * step;
+    let step = blob.h as f32 / h as f32;
+    let left = (blob.x + blob.right()) as f32 / 2.0 - w as f32 / 2.0 * step;
     Picture::new((0..w * h).map(|i| {
         let (x, y) = (
             left + ((i % w) as f32 + 0.5) * step - 0.5,
-            blob.y0 as f32 + ((i / w) as f32 + 0.5) * step - 0.5,
+            blob.y as f32 + ((i / w) as f32 + 0.5) * step - 0.5,
         );
         let (fx, fy) = (x.floor(), y.floor());
         let (dx, dy) = (x - fx, y - fy);

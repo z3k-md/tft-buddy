@@ -22,7 +22,7 @@ use std::sync::Arc;
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
-use super::glyph::{self, Glyph, Shades, Size};
+use super::glyph::{self, Shades, Size};
 use crate::cut::{Cut, Region};
 use crate::layout::Px;
 use crate::numbers;
@@ -149,15 +149,14 @@ fn find_label(image: &RgbaImage, scale: f32) -> Option<Label> {
         // just below it in the same columns stays a dash.
         let (l, r) =
             digit_dash_digit(&glyphs, scale).or_else(|| digit_dash_digit(&blobs, scale))?;
-        let (label, pad) = (l.union(&r), px(PAD));
-        let x = label.x0.saturating_sub(pad);
+        let (label, pad) = (l.union(r), px(PAD));
         Some(Label {
-            at: Px {
-                x,
-                y: 0,
-                w: (label.x1 + pad).min(image.width()) - x,
-                h: image.height(),
-            },
+            at: Px::span(
+                label.x.saturating_sub(pad),
+                0,
+                (label.right() + pad).min(image.width()),
+                image.height(),
+            ),
             ink: white.ink(label, level, px(INK_PAD)),
             digits: [l, r].map(|d| white.ink(d, level, px(INK_PAD))),
         })
@@ -167,28 +166,28 @@ fn find_label(image: &RgbaImage, scale: f32) -> Option<Label> {
 /// The two digits of the first digit-dash-digit group among `glyphs` (left to right): a short
 /// dash at mid height with a digit of about the same size close on each side. Whatever else shows
 /// in their columns, above or below the label, is the scene behind a see-through bar.
-fn digit_dash_digit(glyphs: &[Glyph], scale: f32) -> Option<(Glyph, Glyph)> {
+fn digit_dash_digit(glyphs: &[Px], scale: f32) -> Option<(Px, Px)> {
     let px = |u: f32| u * scale;
     let near = |gap: u32| gap as f32 <= px(GAP);
     glyphs.iter().filter(|d| DASH.fits(d, scale)).find_map(|d| {
         // The dash sits between a third and four fifths of the way down the digits.
-        let mid = (d.y0 + d.y1) as f32 / 2.0;
-        let beside = |g: &&Glyph| {
-            let (top, h) = (g.y0 as f32, g.h() as f32);
+        let mid = (d.y + d.bottom()) as f32 / 2.0;
+        let beside = |g: &&Px| {
+            let (top, h) = (g.y as f32, g.h as f32);
             DIGIT.fits(g, scale) && mid >= top + h / 3.0 && mid <= top + h * 0.8
         };
         let l = glyphs
             .iter()
-            .filter(|g| g.x1 <= d.x0 && near(d.x0 - g.x1))
+            .filter(|g| g.right() <= d.x && near(d.x - g.right()))
             .filter(beside)
-            .max_by_key(|g| g.x1)?;
+            .max_by_key(|g| g.right())?;
         let r = glyphs
             .iter()
-            .filter(|g| g.x0 >= d.x1 && near(g.x0 - d.x1))
+            .filter(|g| g.x >= d.right() && near(g.x - d.right()))
             .filter(beside)
-            .min_by_key(|g| g.x0)?;
-        let alike = l.h().abs_diff(r.h()) as f32 <= 0.25 * l.h().max(r.h()) as f32
-            && l.y0.abs_diff(r.y0) as f32 <= px(3.0);
+            .min_by_key(|g| g.x)?;
+        let alike = l.h.abs_diff(r.h) as f32 <= 0.25 * l.h.max(r.h) as f32
+            && l.y.abs_diff(r.y) as f32 <= px(3.0);
         alike.then_some((*l, *r))
     })
 }

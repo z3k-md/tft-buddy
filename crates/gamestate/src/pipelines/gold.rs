@@ -97,10 +97,10 @@ fn digits(image: &RgbaImage) -> Option<Digits> {
         components(w, h, Connect::Eight, |i| inked[i])
             .into_iter()
             .partition(|b| {
-                let share = b.h() as f32 / h as f32;
-                (0.3..=0.75).contains(&share) && b.w() <= 3 * b.h()
+                let share = b.at.h as f32 / h as f32;
+                (0.3..=0.75).contains(&share) && b.at.w <= 3 * b.at.h
             });
-    glyphs.sort_by_key(|b| b.x0);
+    glyphs.sort_by_key(|b| b.at.x);
 
     let number = number(image, &glyphs, peak)?;
     let at = bounds(number.iter().copied())?;
@@ -121,13 +121,16 @@ fn digits(image: &RgbaImage) -> Option<Digits> {
 fn number<'a>(image: &RgbaImage, glyphs: &'a [Component], peak: u8) -> Option<Vec<&'a Component>> {
     let mut glyphs = glyphs
         .iter()
-        .skip_while(|b| !coin_left_of(image, b.x0, b.h(), peak));
+        .skip_while(|b| !coin_left_of(image, b.at.x, b.at.h, peak));
     let lead = glyphs.next()?;
     let mut number = vec![lead];
     for b in glyphs {
-        let near = b.x0 <= number[number.len() - 1].x1 + lead.h();
-        let shared = (b.y1.min(lead.y1) + 1).saturating_sub(b.y0.max(lead.y0));
-        if !near || (shared as f32) < 0.6 * b.h().max(lead.h()) as f32 {
+        let near = b.at.x < number[number.len() - 1].at.right() + lead.at.h;
+        let shared =
+            b.at.bottom()
+                .min(lead.at.bottom())
+                .saturating_sub(b.at.y.max(lead.at.y));
+        if !near || (shared as f32) < 0.6 * b.at.h.max(lead.at.h) as f32 {
             break;
         }
         number.push(b);
@@ -138,10 +141,11 @@ fn number<'a>(image: &RgbaImage, glyphs: &'a [Component], peak: u8) -> Option<Ve
 /// What's left of a digit clipped from above: a blob standing on the number's line, right beside
 /// it. `number` is where the digits read are, and `lead` one of them.
 fn is_stump(b: &Component, number: Px, lead: &Component) -> bool {
-    let near = lead.h() / 3;
-    let end = number.x + number.w;
-    let beside = (b.x1 < number.x && number.x - b.x1 <= near) || (b.x0 >= end && b.x0 - end < near);
-    beside && b.h() * 4 >= lead.h() && b.y1.abs_diff(lead.y1) <= lead.h() / 6
+    let (b, lead) = (b.at, lead.at);
+    let near = lead.h / 3;
+    let beside = (b.right() <= number.x && number.x - b.right() < near)
+        || (b.x >= number.right() && b.x - number.right() < near);
+    beside && b.h * 4 >= lead.h && b.bottom().abs_diff(lead.bottom()) <= lead.h / 6
 }
 
 /// The coin fills a good part of the stretch, about a glyph and a half wide, left of `x`.

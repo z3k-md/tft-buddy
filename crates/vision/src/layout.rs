@@ -57,7 +57,7 @@ pub struct Px {
 
 impl Px {
     /// The rectangle from `(x0, y0)` to `(x1, y1)`, empty when they're the wrong way round.
-    fn span(x0: u32, y0: u32, x1: u32, y1: u32) -> Px {
+    pub fn span(x0: u32, y0: u32, x1: u32, y1: u32) -> Px {
         Px {
             x: x0,
             y: y0,
@@ -68,6 +68,25 @@ impl Px {
 
     pub fn is_empty(&self) -> bool {
         self.w == 0 || self.h == 0
+    }
+
+    /// The column just past its last, and the row.
+    pub fn right(&self) -> u32 {
+        self.x + self.w
+    }
+
+    pub fn bottom(&self) -> u32 {
+        self.y + self.h
+    }
+
+    /// The rectangle around both.
+    pub fn union(self, o: Px) -> Px {
+        Px::span(
+            self.x.min(o.x),
+            self.y.min(o.y),
+            self.right().max(o.right()),
+            self.bottom().max(o.bottom()),
+        )
     }
 }
 

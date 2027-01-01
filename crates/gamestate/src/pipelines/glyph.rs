@@ -8,37 +8,9 @@
 
 use image::{Rgba, RgbaImage};
 
+use crate::layout::Px;
 use crate::mask::{Connect, components};
 use crate::text;
-
-/// A glyph's box in a cut: its ink's columns `x0..x1` and rows `y0..y1`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Glyph {
-    pub x0: u32,
-    pub x1: u32,
-    pub y0: u32,
-    pub y1: u32,
-}
-
-impl Glyph {
-    pub fn w(&self) -> u32 {
-        self.x1 - self.x0
-    }
-
-    pub fn h(&self) -> u32 {
-        self.y1 - self.y0
-    }
-
-    /// The box holding both.
-    pub fn union(&self, o: &Glyph) -> Glyph {
-        Glyph {
-            x0: self.x0.min(o.x0),
-            x1: self.x1.max(o.x1),
-            y0: self.y0.min(o.y0),
-            y1: self.y1.max(o.y1),
-        }
-    }
-}
 
 /// The sizes of one kind of glyph, least and most, in reference units.
 pub struct Size {
@@ -48,11 +20,11 @@ pub struct Size {
 
 impl Size {
     /// Whether a glyph is one of these, in a frame of `scale` pixels to the reference unit.
-    pub fn fits(&self, g: &Glyph, scale: f32) -> bool {
+    pub fn fits(&self, g: &Px, scale: f32) -> bool {
         let within = |v: u32, (least, most): (f32, f32)| {
             (least * scale..=most * scale).contains(&(v as f32))
         };
-        within(g.w(), self.w) && within(g.h(), self.h)
+        within(g.w, self.w) && within(g.h, self.h)
     }
 }
 
@@ -89,17 +61,17 @@ impl Shades {
     }
 
     /// The blobs lighter than `level`, left to right ([`blobs`]).
-    pub fn blobs(&self, level: f32) -> Vec<Glyph> {
+    pub fn blobs(&self, level: f32) -> Vec<Px> {
         blobs(self.w, self.h, |i| f32::from(self.v[i]) > level)
     }
 
     /// The pixels lighter than `level` inside `b`, as white ink on black with a black margin of
     /// `m` pixels all round.
-    pub fn ink(&self, b: Glyph, level: f32, m: u32) -> RgbaImage {
-        text::draw_ink(b.w() + 2 * m, b.h() + 2 * m, |x, y| {
-            let inside = x >= m && y >= m && x < m + b.w() && y < m + b.h();
+    pub fn ink(&self, b: Px, level: f32, m: u32) -> RgbaImage {
+        text::draw_ink(b.w + 2 * m, b.h + 2 * m, |x, y| {
+            let inside = x >= m && y >= m && x < m + b.w && y < m + b.h;
             inside && {
-                let (x, y) = (b.x0 + x - m, b.y0 + y - m);
+                let (x, y) = (b.x + x - m, b.y + y - m);
                 f32::from(self.v[(y * self.w + x) as usize]) > level
             }
         })
@@ -109,18 +81,10 @@ impl Shades {
 /// The connected blobs of `ink` (a `w`×`h` grid, row by row) that stand clear of the grid's
 /// edges, left to right. Art that runs off the cut's edge (the bar's rim, the scene beside the
 /// bar) is left out.
-fn blobs(w: u32, h: u32, ink: impl Fn(usize) -> bool) -> Vec<Glyph> {
-    let mut out: Vec<Glyph> = components(w, h, Connect::Four, ink)
-        .into_iter()
-        .filter(|c| !c.edge)
-        .map(|c| Glyph {
-            x0: c.x0,
-            x1: c.x1 + 1,
-            y0: c.y0,
-            y1: c.y1 + 1,
-        })
-        .collect();
-    out.sort_by_key(|g| g.x0);
+fn blobs(w: u32, h: u32, ink: impl Fn(usize) -> bool) -> Vec<Px> {
+    let clear = components(w, h, Connect::Four, ink).into_iter();
+    let mut out: Vec<Px> = clear.filter(|c| !c.edge).map(|c| c.at).collect();
+    out.sort_by_key(|g| g.x);
     out
 }
 
@@ -128,24 +92,22 @@ fn blobs(w: u32, h: u32, ink: impl Fn(usize) -> bool) -> Vec<Glyph> {
 /// merged, again and again, unless the merge would be taller than `max_h`, the tallest a glyph
 /// can be. So a digit broken by its glow comes back whole, while scene art just above or below
 /// the bar stays apart from it.
-pub fn merge(blobs: &[Glyph], max_h: u32) -> Vec<Glyph> {
+pub fn merge(blobs: &[Px], max_h: u32) -> Vec<Px> {
     let mut merged = blobs.to_vec();
-    let joinable = |a: &Glyph, b: &Glyph| {
-        a.x0 < b.x1 && b.x0 < a.x1 && a.y1.max(b.y1) - a.y0.min(b.y0) <= max_h
-    };
+    let joinable = |a: Px, b: Px| a.x < b.right() && b.x < a.right() && a.union(b).h <= max_h;
     'again: loop {
         for i in 0..merged.len() {
             for j in i + 1..merged.len() {
-                if joinable(&merged[i], &merged[j]) {
+                if joinable(merged[i], merged[j]) {
                     let b = merged.remove(j);
-                    merged[i] = merged[i].union(&b);
+                    merged[i] = merged[i].union(b);
                     continue 'again;
                 }
             }
         }
         break;
     }
-    merged.sort_by_key(|g| g.x0);
+    merged.sort_by_key(|g| g.x);
     merged
 }
 
@@ -167,8 +129,8 @@ mod tests {
     use super::*;
     use crate::testing::grid;
 
-    fn g(x0: u32, x1: u32, y0: u32, y1: u32) -> Glyph {
-        Glyph { x0, x1, y0, y1 }
+    fn g(x0: u32, x1: u32, y0: u32, y1: u32) -> Px {
+        Px::span(x0, y0, x1, y1)
     }
 
     #[test]

@@ -20,8 +20,9 @@ use std::sync::Arc;
 use buddy_vision::ocr::TextReader;
 use image::RgbaImage;
 
-use super::glyph::{self, Glyph, Shades, Size};
+use super::glyph::{self, Shades, Size};
 use crate::cut::{Cut, Region};
+use crate::layout::Px;
 use crate::pipeline::Pipeline;
 use crate::pixel::{darkest, luma, luma_fast};
 use crate::state::Reading;
@@ -115,7 +116,7 @@ fn whole(raw: &str, digits: usize) -> Option<u32> {
 struct Number {
     /// How many digits it has, and their box in the cut.
     digits: usize,
-    at: Glyph,
+    at: Px,
     /// The digits as white ink on black, trimmed to the box.
     ink: RgbaImage,
 }
@@ -143,7 +144,7 @@ fn find_number(image: &RgbaImage, scale: f32) -> Option<Number> {
 
 /// The rightmost run of one to three digits among `glyphs` (left to right) that has the chevron
 /// close on its right: how many, and their box.
-fn number(glyphs: &[Glyph], scale: f32) -> Option<(usize, Glyph)> {
+fn number(glyphs: &[Px], scale: f32) -> Option<(usize, Px)> {
     let (mut best, mut rest) = (None, glyphs);
     while let [_, after @ ..] = rest {
         // A run's own digits don't start runs of their own.
@@ -160,21 +161,21 @@ fn number(glyphs: &[Glyph], scale: f32) -> Option<(usize, Glyph)> {
 
 /// The digits these glyphs begin with, how many and their box, and the glyphs from the chevron on,
 /// when they are a whole number with the chevron after it.
-fn run(glyphs: &[Glyph], scale: f32) -> Option<((usize, Glyph), &[Glyph])> {
+fn run(glyphs: &[Px], scale: f32) -> Option<((usize, Px), &[Px])> {
     let px = |u: f32| u * scale;
-    let is_digit = |g: &Glyph| DIGIT.fits(g, scale) && g.h() as f32 >= g.w() as f32 * DIGIT_ASPECT;
+    let is_digit = |g: &Px| DIGIT.fits(g, scale) && g.h as f32 >= g.w as f32 * DIGIT_ASPECT;
     let (first, after) = glyphs.split_first().filter(|(g, _)| is_digit(g))?;
     let (mut digits, mut last, mut n) = (*first, first, 1);
     for (i, g) in after.iter().enumerate() {
-        let is_chevron = CHEVRON.fits(g, scale) && g.w() > g.h();
-        if is_chevron && g.x0 >= digits.x1 && (g.x0 - digits.x1) as f32 <= px(CHEVRON_GAP) {
+        let is_chevron = CHEVRON.fits(g, scale) && g.w > g.h;
+        if is_chevron && g.x >= digits.right() && (g.x - digits.right()) as f32 <= px(CHEVRON_GAP) {
             // Its middle is among the digits' rows, and it starts where it does after a whole
             // number.
-            let mid = (g.y0 + g.y1) / 2;
-            let from_middle = g.x0 as f32 - (digits.x0 + digits.x1) as f32 / 2.0;
+            let mid = (g.y + g.bottom()) / 2;
+            let from_middle = g.x as f32 - (digits.x + digits.right()) as f32 / 2.0;
             let (least, most) = CHEVRON_FROM_MIDDLE;
-            let ends = mid > digits.y0
-                && mid < digits.y1
+            let ends = mid > digits.y
+                && mid < digits.bottom()
                 && from_middle >= px(least)
                 && from_middle <= px(most);
             return ends.then_some(((n, digits), &after[i..]));
@@ -182,14 +183,14 @@ fn run(glyphs: &[Glyph], scale: f32) -> Option<((usize, Glyph), &[Glyph])> {
         // Another digit: close after the last and about the same size.
         let goes_on = n < 3
             && is_digit(g)
-            && g.x0 >= last.x1
-            && (g.x0 - last.x1) as f32 <= px(DIGIT_GAP)
-            && g.h().abs_diff(last.h()) as f32 <= 0.12 * g.h().max(last.h()) as f32
-            && g.y0.abs_diff(digits.y0) as f32 <= px(3.0);
+            && g.x >= last.right()
+            && (g.x - last.right()) as f32 <= px(DIGIT_GAP)
+            && g.h.abs_diff(last.h) as f32 <= 0.12 * g.h.max(last.h) as f32
+            && g.y.abs_diff(digits.y) as f32 <= px(3.0);
         // Specks of glow between the digits, or past the last one, are passed over.
-        let speck = (g.w() as f32) < px(DIGIT.w.0) && (g.h() as f32) < px(CHEVRON.h.0);
+        let speck = (g.w as f32) < px(DIGIT.w.0) && (g.h as f32) < px(CHEVRON.h.0);
         if goes_on {
-            (digits, last, n) = (digits.union(g), g, n + 1);
+            (digits, last, n) = (digits.union(*g), g, n + 1);
         } else if !speck {
             return None;
         }
@@ -199,14 +200,14 @@ fn run(glyphs: &[Glyph], scale: f32) -> Option<((usize, Glyph), &[Glyph])> {
 
 /// The pixels of box `b` of `image` split into the brighter and the darker by Otsu's method on
 /// their brightness, the brighter white on black.
-fn split(image: &RgbaImage, b: Glyph) -> RgbaImage {
+fn split(image: &RgbaImage, b: Px) -> RgbaImage {
     let bright = |x: u32, y: u32| luma(image.get_pixel(x, y));
-    let values: Vec<f32> = (b.y0..b.y1)
-        .flat_map(|y| (b.x0..b.x1).map(move |x| (x, y)))
+    let values: Vec<f32> = (b.y..b.bottom())
+        .flat_map(|y| (b.x..b.right()).map(move |x| (x, y)))
         .map(|(x, y)| bright(x, y))
         .collect();
     let cut = otsu(&values).unwrap_or(128.0);
-    text::draw_ink(b.w(), b.h(), |x, y| bright(b.x0 + x, b.y0 + y) > cut)
+    text::draw_ink(b.w, b.h, |x, y| bright(b.x + x, b.y + y) > cut)
 }
 
 /// The brightness that best splits `values` into two groups (Otsu's method): the top of the
@@ -296,7 +297,10 @@ mod tests {
         let img = two_digits();
         let number = find_number(&img, 1.0).expect("a number");
         // The two digits alone.
-        assert_eq!((number.digits, number.at.x0, number.at.x1), (2, 118, 146));
+        assert_eq!(
+            (number.digits, number.at.x, number.at.right()),
+            (2, 118, 146)
+        );
         assert_eq!(number.ink.dimensions(), (28, 20));
         assert_eq!(number.ink.get_pixel(0, 0)[0], 255);
         assert_eq!(number.ink.get_pixel(13, 0)[0], 0);
@@ -308,7 +312,7 @@ mod tests {
         fill(&mut img, 50, 11, 12, 20);
         fill(&mut img, 77, 16, 14, 8);
         let number = find_number(&img, 1.0).expect("a number");
-        assert_eq!((number.at.x0, number.at.x1), (50, 62));
+        assert_eq!((number.at.x, number.at.right()), (50, 62));
     }
 
     #[test]

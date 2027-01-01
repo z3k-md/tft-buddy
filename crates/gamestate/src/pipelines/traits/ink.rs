@@ -66,7 +66,7 @@ impl Ink {
     pub fn blobs(&self) -> Vec<Component> {
         let is_ink = |i: usize| self.v[i] > 0.5;
         let mut blobs = components(self.w as u32, self.h as u32, Connect::Eight, is_ink);
-        blobs.sort_by_key(|b| b.x0);
+        blobs.sort_by_key(|b| b.at.x);
         blobs
     }
 }
