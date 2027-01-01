@@ -8,9 +8,8 @@ use buddy_match::MatchState;
 use buddy_planner::{FlagColor, Holding, Plan, PlanStrip};
 
 use super::Planner;
-use crate::events;
+use super::news::News;
 use crate::locks::lock;
-use crate::windows;
 
 /// How often an unchanged strip is sent again, so an overlay page that loaded late catches up.
 const REFRESH_MS: u64 = 2_000;
@@ -67,8 +66,7 @@ impl Planner {
         if !strip.needs_send(&next, now) {
             return;
         }
-        events::PLANNER_STRIP.send_to(&self.app, windows::strip::LABEL, &next);
-        windows::strip::shows(&next);
+        (self.tell)(News::Strip(&next));
         strip.sent = next;
         strip.sent_ms = now;
     }

@@ -11,11 +11,10 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::Planner;
-use crate::events;
+use super::news::News;
 use crate::live::shop_worker::FrameInfo;
 use crate::locks::lock;
 use crate::threads;
-use crate::windows::{overlay, ticks};
 
 /// Refresh unchanged marks well within their 250 ms lifetime without waking the webview on
 /// every capture. Changes always go out immediately.
@@ -136,7 +135,7 @@ impl Planner {
             marks: &next,
             timing: captured_at.and_then(|at| timing(marks.sent.as_ref(), &next, at)),
         };
-        events::PLANNER_MARKS.send_to(&self.app, overlay::LABEL, &sent);
+        (self.tell)(News::Marks(&sent));
         if let (Some(at), Some(timing)) = (captured_at, &sent.timing) {
             let since = |at: SystemTime| at.elapsed().unwrap_or_default();
             buddy_perf::took("marks.capture_to_sent", timing.what, since(at));
@@ -146,7 +145,7 @@ impl Planner {
                 buddy_perf::took("marks.change_to_shown", "", since(began));
             }
         }
-        ticks::marks(&self.app, &next);
+        (self.tell)(News::Boxes(&next));
         marks.sent = (!next.marks.is_empty()).then_some(next);
     }
 

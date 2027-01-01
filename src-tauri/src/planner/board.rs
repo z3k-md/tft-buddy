@@ -9,7 +9,7 @@ use buddy_match::MatchState;
 use buddy_planner::{BoardSeen, EditError, EditErrorCode, LastBoard, SnapshotOutcome, ToCopy};
 
 use super::Planner;
-use crate::events;
+use super::news::News;
 use crate::locks::{lock, wait};
 
 /// How long Snapshot waits for a board that's changing to stand still.
@@ -52,14 +52,14 @@ impl Planner {
     /// The match is over, and so is the board Snapshot copies: none seen before `t_ms` is this one's.
     pub(super) fn forget_board(&self, t_ms: u64) {
         if lock(&self.board.last).forget(t_ms) {
-            events::PLANNER_BOARD.send(&self.app, &BoardSeen::default());
+            (self.tell)(News::Board(BoardSeen::default()));
         }
     }
 
     /// Keeps the board Snapshot copies up to date, and tells the windows when its size changes.
     pub(super) fn sync_board(&self, state: &MatchState) {
         if let Some(seen) = self.board.see(state) {
-            events::PLANNER_BOARD.send(&self.app, &seen);
+            (self.tell)(News::Board(seen));
         }
     }
 

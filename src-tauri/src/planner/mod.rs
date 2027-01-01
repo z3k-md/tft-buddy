@@ -6,6 +6,7 @@
 mod board;
 pub mod commands;
 mod marks;
+mod news;
 mod shop_feed;
 mod strip;
 mod this_match;
@@ -23,18 +24,18 @@ use tauri::AppHandle;
 
 use crate::data::stats::Stats;
 use crate::dev::star_log::StarLog;
-use crate::events;
 use crate::locks::lock;
 use board::Board;
 use marks::Marks;
 pub use marks::SentMarks;
+use news::{News, Tell};
 pub use shop_feed::ShopFeed;
 use strip::Strip;
 use this_match::{MATCH_FILE, ThisMatch};
 
 /// Its locks are taken in the order they're listed: none while a later one is held.
 pub struct Planner {
-    app: AppHandle,
+    tell: Tell,
     catalog: Arc<Catalog>,
     /// Whole teams are placed by who holds items on its ranked boards.
     stats: Arc<Stats>,
@@ -59,6 +60,19 @@ impl Planner {
         dir: &Path,
         star_log: Option<PathBuf>,
     ) -> Arc<Self> {
+        let tell = news::to_windows(app, catalog.clone());
+        let planner = Arc::new(Self::new(tell, catalog, stats, dir, star_log));
+        planner.start_watchdog();
+        planner
+    }
+
+    fn new(
+        tell: Tell,
+        catalog: Arc<Catalog>,
+        stats: Arc<Stats>,
+        dir: &Path,
+        star_log: Option<PathBuf>,
+    ) -> Self {
         let match_path = dir.join(MATCH_FILE);
         let this_match = ThisMatch::resume(catalog.clone(), &match_path);
         let (store, disk) = Disk::open(catalog.clone(), dir.join(PLANS_FILE), now_ms());
@@ -77,8 +91,8 @@ impl Planner {
         if this_match.known.collab().is_none() {
             log::info!("planner: no Collab groups for set {}", catalog.set);
         }
-        let planner = Arc::new(Self {
-            app,
+        Self {
+            tell,
             catalog,
             stats,
             match_path,
@@ -89,9 +103,7 @@ impl Planner {
             strip: Mutex::default(),
             board: Board::default(),
             star_log: star_log.map(|path| Mutex::new(StarLog::new(path, now_ms()))),
-        });
-        planner.start_watchdog();
-        planner
+        }
     }
 
     pub fn catalog(&self) -> &Arc<Catalog> {
@@ -157,7 +169,7 @@ impl Planner {
             Some(written) if written.revision == state.revision => written,
             _ => state,
         };
-        events::PLANNER_STATE.send(&self.app, &state);
+        (self.tell)(News::State(&state));
         Ok((made, state))
     }
 

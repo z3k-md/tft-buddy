@@ -19,7 +19,7 @@ use buddy_planner::{
 use buddy_set::Catalog;
 
 use super::Planner;
-use crate::events;
+use super::news::News;
 use crate::locks::lock;
 use crate::windows::{collab_badge, panel};
 
@@ -188,7 +188,7 @@ impl Planner {
     /// lock held, as [`Planner::sync_collab`] is.
     fn send_done(&self, this_match: &Match) -> Vec<String> {
         let done: Vec<String> = this_match.done().iter().cloned().collect();
-        events::PLANNER_DONE.send(&self.app, &done);
+        (self.tell)(News::Done(&done));
         self.tick_strip(this_match.done());
         done
     }
@@ -286,8 +286,7 @@ impl Planner {
             status.ruled_out
         );
         this_match.collab_sent = Some(status.clone());
-        events::PLANNER_COLLAB.send(&self.app, &status);
-        collab_badge::group(&self.app, &status, &self.catalog);
+        (self.tell)(News::Collab(&status));
         Some(status)
     }
 }
