@@ -1,6 +1,7 @@
 //! Background work where only the newest request matters: one job runs at a time, and of those that
 //! come meanwhile the last runs next.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use crate::locks::lock;
@@ -35,7 +36,8 @@ impl<T: Send + 'static> Latest<T> {
         let latest = self.clone();
         let started = threads::spawn(name, name, move || {
             while let Some(job) = latest.take() {
-                work(job);
+                // One that panics, which the log has, is over too: the next still runs.
+                let _ = catch_unwind(AssertUnwindSafe(|| work(job)));
             }
         });
         if !started {
@@ -80,5 +82,22 @@ mod tests {
         let (done, dones) = mpsc::channel();
         latest.run("test", 4, move |job| done.send(job).unwrap());
         assert_eq!(dones.recv(), Ok(4));
+    }
+
+    #[test]
+    fn a_job_that_panics_leaves_the_next_to_run() {
+        let latest = Arc::new(Latest::default());
+        let (started, starts) = mpsc::channel();
+        let (go, wait) = mpsc::channel::<()>();
+        let work = move |job: u32| {
+            started.send(job).unwrap();
+            let _ = wait.recv();
+            assert_ne!(job, 1);
+        };
+        latest.run("test", 1, work);
+        assert_eq!(starts.recv(), Ok(1));
+        latest.run("test", 2, |_| panic!("the thread running does it"));
+        go.send(()).unwrap();
+        assert_eq!(starts.recv(), Ok(2));
     }
 }
