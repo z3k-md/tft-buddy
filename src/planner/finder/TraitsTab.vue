@@ -8,7 +8,7 @@
   import Delta from '../parts/Delta.vue';
   import type { Finder } from './finder';
   import type { PlanView } from '../planView';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import { fmtCount, fmtShare } from '../../ui/numbers';
   import TraitHex from '../parts/TraitHex.vue';

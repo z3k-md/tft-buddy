@@ -9,7 +9,7 @@
   import type { TraitTally } from '../tally';
   import { styleVar } from '../../ui/colours';
   import { tips } from '../tips/tips';
-  import { useMoreBelow } from '../../ui/useMoreBelow';
+  import { useMoreBelow } from './useMoreBelow';
 
   const props = defineProps<{
     tallies: readonly TraitTally[];

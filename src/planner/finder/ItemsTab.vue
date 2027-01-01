@@ -11,7 +11,7 @@
   import ItemGrid from './ItemGrid.vue';
   import ItemKindSwitch from './ItemKindSwitch.vue';
   import type { PlanView } from '../planView';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import { itemsOf } from '../terms';
   import type { Levels, OverviewPack, Term } from '../../contract';

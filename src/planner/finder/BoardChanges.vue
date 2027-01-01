@@ -8,7 +8,7 @@
   import type { Finder } from './finder';
   import { useFit, type BoardChange } from './fit';
   import type { PlanView } from '../planView';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import { fmtCount } from '../../ui/numbers';
   import type { OverviewPack } from '../../contract';

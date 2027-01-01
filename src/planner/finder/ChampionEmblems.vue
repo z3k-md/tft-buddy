@@ -6,7 +6,7 @@
   import DeltaCell from './DeltaCell.vue';
   import Face from '../parts/Face.vue';
   import type { Finder } from './finder';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import type { OverviewPack } from '../../contract';
   import { itemTerm, onlyUnit } from '../terms';

@@ -5,7 +5,7 @@
   import type { Finder } from './finder';
   import type { PlanView } from '../planView';
   import RosterGrid from './RosterGrid.vue';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import type { PlanActions } from '../usePlanActions';
 

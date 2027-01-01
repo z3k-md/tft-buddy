@@ -9,7 +9,7 @@
   import { columnOf } from '../levels';
   import { fmtCount, fmtDelta, fmtShare, plural } from '../../ui/numbers';
   import type { PlanView } from '../planView';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import { tone } from '../../ui/colours';
   import type { Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';

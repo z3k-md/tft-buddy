@@ -7,7 +7,7 @@
   import type { CatalogIndex } from '../catalog';
   import { costVar } from '../../ui/colours';
   import Face from '../parts/Face.vue';
-  import Lock from '../../ui/Lock.vue';
+  import Lock from '../parts/Lock.vue';
   import { tips } from '../tips/tips';
   import { useIcons } from '../../art';
 

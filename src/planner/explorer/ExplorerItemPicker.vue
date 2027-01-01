@@ -3,7 +3,7 @@
   // hold most first.
   import { computed, onMounted, ref } from 'vue';
   import { useAway } from '../../ui/away';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import { clientRect, cssZoom } from '../../ui/zoom';
   import type { CatalogIndex } from '../catalog';
   import type { Table } from '../../contract';

@@ -11,7 +11,7 @@
   import Face from '../parts/Face.vue';
   import { covers, LEVELS } from '../levels';
   import type { PlanView } from '../planView';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import { fmtCount } from '../../ui/numbers';
 
   const props = defineProps<{

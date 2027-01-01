@@ -6,7 +6,7 @@
   import ChampionRow from './ChampionRow.vue';
   import type { Finder } from './finder';
   import type { PlanView } from '../planView';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import type { HeldItem, ItemHolder, WithUnit } from '../../contract';
   import { nextSteps } from '../tally';

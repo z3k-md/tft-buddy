@@ -6,7 +6,7 @@
   import Art from '../../ui/Art.vue';
   import type { CatalogIndex } from '../catalog';
   import { costVar } from '../../ui/colours';
-  import Lock from '../../ui/Lock.vue';
+  import Lock from './Lock.vue';
   import { rosterDrag } from './rosterDrag';
   import { tips } from '../tips/tips';
   import { MAX_COPIES, type CatalogUnit, type Hex } from '../../contract';

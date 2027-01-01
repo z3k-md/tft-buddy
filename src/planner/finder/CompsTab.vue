@@ -6,10 +6,10 @@
   import { firstRows, headingOf, type CompList } from './compList';
   import type { EmblemFilter } from './emblemSplit';
   import type { ListedComp } from './listedComp';
-  import { useGradual } from '../../ui/gradual';
+  import { useGradual } from './gradual';
   import RankedComp from './RankedComp.vue';
   import SavedComp from './SavedComp.vue';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import { statsLine } from '../sample';
   import { useNow } from '../../ui/ago';

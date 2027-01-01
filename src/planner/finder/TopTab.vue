@@ -21,7 +21,7 @@
   import type { PlanView } from '../planView';
   import RankedComp from './RankedComp.vue';
   import SavedComp from './SavedComp.vue';
-  import SectionHead from '../../ui/SectionHead.vue';
+  import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
   import type { FinderTab } from './tabs';
   import type { Levels, OverviewPack, StatsOverview, Term } from '../../contract';
