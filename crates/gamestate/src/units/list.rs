@@ -4,7 +4,7 @@
 use buddy_set::is_dummy;
 
 use super::naming::is_summon;
-use super::{Fitted, Tracked, Units};
+use super::{Fitted, Number, Tracked, Units};
 use crate::lineup::{self, Answer, Lineup, Member};
 use crate::sight::Sight;
 use crate::state::{BoardRead, Spot, TraitsRead};
@@ -34,16 +34,16 @@ pub struct Beside<'a> {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Fielded {
     /// Their numbers, in order, and since when it's been them, Unix ms.
-    ids: Vec<u32>,
+    ids: Vec<Number>,
     since_ms: u64,
     /// Who stood there when the list last counted that board, and when that list was new.
-    agreed: Option<(Vec<u32>, u64)>,
+    agreed: Option<(Vec<Number>, u64)>,
     /// When the list was last looked at, Unix ms.
     looked_ms: u64,
 }
 
 impl Fielded {
-    fn stand(&mut self, mut ids: Vec<u32>, t_ms: u64) {
+    fn stand(&mut self, mut ids: Vec<Number>, t_ms: u64) {
         ids.sort_unstable();
         if ids != self.ids {
             (self.ids, self.since_ms, self.looked_ms) = (ids, t_ms, 0);
@@ -53,7 +53,7 @@ impl Fielded {
     /// Whether a list that has been as it is since `changed_ms` counts them: it's as it was when a
     /// unit was last put down.
     fn are_counted(&self, changed_ms: u64, t_ms: u64) -> bool {
-        let agreed = |(ids, ms): &(Vec<u32>, u64)| *ids == self.ids && *ms == changed_ms;
+        let agreed = |(ids, ms): &(Vec<Number>, u64)| *ids == self.ids && *ms == changed_ms;
         changed_ms + EARLY_MS >= self.since_ms
             || t_ms.saturating_sub(self.since_ms) >= DRAG_MS
             || self.agreed.as_ref().is_some_and(agreed)

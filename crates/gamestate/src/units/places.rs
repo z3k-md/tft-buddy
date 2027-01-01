@@ -12,7 +12,7 @@
 use std::cmp::Reverse;
 
 use super::follow::hides;
-use super::{MAX_GAP_MS, Tracked, Units, only};
+use super::{MAX_GAP_MS, Tracked, TrackedAt, Units, only};
 use crate::state::{BoardRead, BoardUnit, Spot};
 
 /// How long after one is let go its bar may hide that of the one it changes places with, ms.
@@ -24,8 +24,8 @@ impl Units {
     pub(super) fn settle_places(
         &mut self,
         board: &BoardRead,
-        who: &[usize],
-        lifted: Option<usize>,
+        who: &[TrackedAt],
+        lifted: Option<TrackedAt>,
     ) {
         let t_ms = board.t_ms;
         if !self.read_within(MAX_GAP_MS, t_ms) {
@@ -44,9 +44,11 @@ impl Units {
         self.cover(board, who);
         // Of two bars over one spot the lower is that of the one that stands there, unless either may
         // be the one in the hand.
-        let either = |h: usize| board.dragging && has.is_none() && self.tracked[h].home.is_none();
-        let is_down = |&h: &usize| Some(h) != has && !(either(h) && self.shares_its_spot(h, who));
-        let mut down: Vec<usize> = who.iter().copied().filter(is_down).collect();
+        let either =
+            |h: TrackedAt| board.dragging && has.is_none() && self.tracked[h].home.is_none();
+        let is_down =
+            |&h: &TrackedAt| Some(h) != has && !(either(h) && self.shares_its_spot(h, who));
+        let mut down: Vec<TrackedAt> = who.iter().copied().filter(is_down).collect();
         down.sort_by_key(|&h| Reverse(self.tracked[h].bar.y));
         for h in down {
             let tracked = &self.tracked[h];
@@ -59,39 +61,45 @@ impl Units {
     /// Which of those tracked is in the hand, `had` being the one that last was: the only one whose bar
     /// has moved, or else the one it was, or the one over another that was there before. `None` while
     /// that isn't sure: of two never seen apart, neither has moved yet.
-    fn moved_by_hand(&self, had: Option<usize>, t_ms: u64, who: &[usize]) -> Option<usize> {
+    fn moved_by_hand(
+        &self,
+        had: Option<TrackedAt>,
+        t_ms: u64,
+        who: &[TrackedAt],
+    ) -> Option<TrackedAt> {
         let lately = self.read_within(MAX_GAP_MS, t_ms);
-        let moved = |h: &usize| {
+        let moved = |h: &TrackedAt| {
             let tracked = &self.tracked[*h];
             lately
                 && tracked.moved_ms == t_ms
                 && (tracked.home.is_some() || tracked.came.t_ms < t_ms)
         };
-        let moving: Vec<usize> = who.iter().copied().filter(moved).collect();
+        let moving: Vec<TrackedAt> = who.iter().copied().filter(moved).collect();
         if let [h] = moving[..] {
             return Some(h);
         }
         if moving.is_empty() && had.is_some() {
             return had;
         }
-        let stands = |h: usize| self.tracked[h].home == Some(self.tracked[h].spot);
+        let stands = |h: TrackedAt| self.tracked[h].home == Some(self.tracked[h].spot);
         let over = who.iter().copied();
         only(over.filter(|&h| !stands(h) && self.shares_its_spot(h, who)))
     }
 
     /// Whether the bar of another is over the same spot as that of the one tracked at `h`.
-    fn shares_its_spot(&self, h: usize, who: &[usize]) -> bool {
-        let same = |&o: &usize| o != h && self.tracked[o].spot == self.tracked[h].spot;
+    fn shares_its_spot(&self, h: TrackedAt, who: &[TrackedAt]) -> bool {
+        let same = |&o: &TrackedAt| o != h && self.tracked[o].spot == self.tracked[h].spot;
         who.iter().any(same)
     }
 
     /// The one tracked at `h` stands where its bar is. One that stood there has changed places with it.
-    fn put_down(&mut self, h: usize, who: &[usize]) {
+    fn put_down(&mut self, h: TrackedAt, who: &[TrackedAt]) {
         let (spot, from) = (self.tracked[h].spot, self.tracked[h].home);
         if from == Some(spot) {
             return;
         }
-        let there = (0..self.tracked.len()).find(|&o| o != h && self.tracked[o].home == Some(spot));
+        let mut all = self.all_tracked();
+        let there = all.find(|&o| o != h && self.tracked[o].home == Some(spot));
         if let Some(o) = there {
             let other = &self.tracked[o];
             let stays = self.in_hand() == Some(o)
@@ -106,9 +114,9 @@ impl Units {
     }
 
     /// Marks those whose bar isn't seen because that of one in the hand, or just let go, lies over it.
-    fn cover(&mut self, board: &BoardRead, who: &[usize]) {
+    fn cover(&mut self, board: &BoardRead, who: &[TrackedAt]) {
         let (t_ms, in_hand) = (board.t_ms, self.in_hand());
-        let lately_up = |h: usize| {
+        let lately_up = |h: TrackedAt| {
             let tracked = &self.tracked[h];
             in_hand == Some(h)
                 || tracked.home.is_some() && t_ms.saturating_sub(tracked.moved_ms) <= PARTING_MS
@@ -118,7 +126,8 @@ impl Units {
             .filter(|&&h| lately_up(h))
             .map(|&h| self.tracked[h].bar)
             .collect();
-        for (h, tracked) in self.tracked.iter_mut().enumerate() {
+        for h in self.all_tracked() {
+            let tracked = &mut self.tracked[h];
             let stood = tracked.gone_ms.is_none_or(|t| t == t_ms) && in_hand != Some(h);
             tracked.covered = stood
                 && !who.contains(&h)
@@ -132,11 +141,11 @@ impl Units {
 
     /// The units of a board as they stand, one to a spot: those of `board` in its order, then those out
     /// of sight. Notes each one's place among them.
-    pub(super) fn as_they_stand(&mut self, board: &BoardRead, who: &[usize]) -> Vec<BoardUnit> {
+    pub(super) fn as_they_stand(&mut self, board: &BoardRead, who: &[TrackedAt]) -> Vec<BoardUnit> {
         let in_hand = self.in_hand();
         let mut standing = Vec::with_capacity(self.tracked.len());
         let seen = who.iter().copied().zip(board.units.iter().map(Some));
-        let unseen = (0..self.tracked.len()).filter(|h| !who.contains(h));
+        let unseen = self.all_tracked().filter(|h| !who.contains(h));
         for (h, unit) in seen.chain(unseen.map(|h| (h, None))) {
             let tracked = &mut self.tracked[h];
             let there = unit.is_some() || tracked.covered || in_hand == Some(h);

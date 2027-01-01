@@ -2,7 +2,7 @@
 
 use buddy_match::{Buy, SHOP_SLOTS, ShopSlot as Card, StarUp, StarWatch};
 
-use super::{ALIKE, Came, MAX_GAP_MS, Tracked, Units, has_one_more, only, shown};
+use super::{ALIKE, Came, MAX_GAP_MS, Tracked, TrackedAt, Units, has_one_more, only, shown};
 use crate::set;
 use crate::state::{BoardRead, BoardUnit, ShopSlot};
 
@@ -74,7 +74,7 @@ impl Units {
 
     /// Who the shop said a starred-up unit's copies were: units a star lower that look like it
     /// and have just left the board. `None` when no one said, or they were said to differ.
-    pub(super) fn starred_up(&self, unit: &BoardUnit, left: &[usize]) -> Option<String> {
+    pub(super) fn starred_up(&self, unit: &BoardUnit, left: &[TrackedAt]) -> Option<String> {
         let look = shown(unit)?;
         let is_copy = |h: &&Tracked| {
             has_one_more(h.star, unit.star)

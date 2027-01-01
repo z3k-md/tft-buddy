@@ -28,6 +28,8 @@ mod looks;
 mod naming;
 mod places;
 
+use std::ops::{Index, IndexMut};
+
 use crate::layout::Px;
 use crate::sight::{Look, Says, Sight, Sign};
 use crate::state::{BoardRead, BoardUnit, Spot};
@@ -52,11 +54,33 @@ pub struct Units {
     /// How many were met so far: each has its number.
     met: u32,
     /// The number of the one in the player's hand.
-    in_hand: Option<u32>,
+    in_hand: Option<Number>,
     /// When the last board was read, Unix ms.
     board_ms: Option<u64>,
     buys: Buys,
     fielded: Fielded,
+}
+
+/// A unit's own number, for as long as it's tracked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Number(u32);
+
+/// A unit's place among those tracked, until the next board: not its place among the board's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TrackedAt(usize);
+
+impl Index<TrackedAt> for Vec<Tracked> {
+    type Output = Tracked;
+
+    fn index(&self, h: TrackedAt) -> &Tracked {
+        &self[h.0]
+    }
+}
+
+impl IndexMut<TrackedAt> for Vec<Tracked> {
+    fn index_mut(&mut self, h: TrackedAt) -> &mut Tracked {
+        &mut self[h.0]
+    }
 }
 
 /// A unit of the last board, and what each way of naming it says so far: more than its name does
@@ -79,7 +103,7 @@ pub struct Followed {
 /// One unit.
 #[derive(Debug, Clone, PartialEq)]
 struct Tracked {
-    id: u32,
+    id: Number,
     /// Its place in the last board's units, if it's one of them.
     at: Option<usize>,
     /// The spot its health bar was over.
@@ -188,9 +212,14 @@ impl Units {
         self.tracked.iter().any(Tracked::unsettled) || self.buys.any_due()
     }
 
-    /// The place of the one in the player's hand among those tracked.
-    fn in_hand(&self) -> Option<usize> {
-        self.tracked.iter().position(|t| Some(t.id) == self.in_hand)
+    fn all_tracked(&self) -> impl Iterator<Item = TrackedAt> + use<> {
+        (0..self.tracked.len()).map(TrackedAt)
+    }
+
+    /// The one in the player's hand.
+    fn in_hand(&self) -> Option<TrackedAt> {
+        let is_it = |h: &TrackedAt| Some(self.tracked[*h].id) == self.in_hand;
+        self.all_tracked().find(is_it)
     }
 
     /// Whether the last board was read no more than this long before `t_ms`.
