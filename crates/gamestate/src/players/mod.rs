@@ -53,8 +53,7 @@ struct Opponent {
     id: u32,
     picture: NamePicture,
     votes: NameVotes,
-    /// Which of [`Opponents::cards`] is theirs, once that's clear: it has the last word on their
-    /// name.
+    /// Which of [`Opponents::cards`] is theirs, once that's clear.
     card: Option<usize>,
     sightings: u32,
     last_read: u32,
@@ -63,6 +62,11 @@ struct Opponent {
 impl Opponent {
     fn is_proven(&self) -> bool {
         self.sightings >= PROVEN
+    }
+
+    /// Their name off the loading screen: the last word on it, if it could be read there.
+    fn on_card<'a>(&self, cards: &'a [Option<String>]) -> Option<&'a str> {
+        cards[self.card?].as_deref()
     }
 }
 
@@ -224,7 +228,8 @@ impl Opponents {
 
     /// Reads the names of `ids` that aren't settled yet, off their pictures.
     pub fn read_names(&mut self, ids: &[Option<u32>], ocr: &dyn TextReader) {
-        let unread = |o: &&mut Opponent| ids.contains(&Some(o.id)) && o.card.is_none();
+        let cards = &self.cards;
+        let unread = |o: &&mut Opponent| ids.contains(&Some(o.id)) && o.on_card(cards).is_none();
         for who in self.met.iter_mut().filter(unread) {
             let shown = who.picture.extent();
             if !who.votes.wants(shown) {
@@ -241,16 +246,14 @@ impl Opponents {
     /// A player's name, as far as is known.
     pub fn name(&self, id: u32) -> Option<&str> {
         let who = self.met.iter().find(|o| o.id == id)?;
-        match who.card {
-            Some(card) => self.cards[card].as_deref(),
-            None => who.votes.text(),
-        }
+        who.on_card(&self.cards).or_else(|| who.votes.text())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Says;
 
     const W: usize = Glimpse::W;
 
@@ -400,6 +403,30 @@ mod tests {
         // Told the same again, nothing is reopened.
         o.expect(cards);
         assert!(o.met.iter().all(|o| o.card.is_some()));
+    }
+
+    #[test]
+    fn a_card_that_couldnt_be_read_says_nothing_of_its_player() {
+        let (mut o, ids) = full();
+        let on_cards = [
+            "Moonpie",
+            "Iron Lynx",
+            "Sir Quack",
+            "Vexing",
+            "Hazelnut",
+            "Boldone",
+        ];
+        let mut cards: Vec<_> = on_cards.iter().map(|n| Some(n.to_string())).collect();
+        cards.push(None);
+        for (id, text) in ids.iter().flatten().zip(on_cards) {
+            vote(&mut o, *id, Extent::Whole, text);
+        }
+        o.expect(cards);
+        o.pair();
+        assert_eq!(o.met[6].card, Some(6));
+        // Their name is still read off the list, and kept.
+        o.read_names(&ids, &Says("Tidepool"));
+        assert_eq!(names(&o, &ids)[6], Some("Tidepool"));
     }
 
     #[test]
