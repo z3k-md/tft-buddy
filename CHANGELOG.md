@@ -3,6 +3,16 @@
 What players see in each release: a few short lines, newest first. The app's Settings and the
 release page both show the top section.
 
+## 0.3.2
+
+- Explorer shows everything on the ranked boards in one table to sort, with filters joined by AND, OR, and NOT
+- Items lists artifacts, radiants, and emblems too, and says who each does most for
+- Ranked comps open in a tab of their own with one click, and any board shows how it places
+- Point at an item for the game's tooltip, and who holds it most
+- A comp opened between matches is kept for the next one
+- The shop's highlights work on Windows 10 and on Windows 11 before 24H2
+- A damaged plans or settings file is set aside, never written over
+
 ## 0.3.1
 
 - Search opens on a new Top tab, with the best comps, items, and champions for what you typed
