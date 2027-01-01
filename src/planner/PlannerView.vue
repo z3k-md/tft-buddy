@@ -37,7 +37,7 @@
     bridge: PlannerBridge;
     /** The stats pack, from the window that holds the planner: its other screens show it too. */
     stats: Stats;
-    /** Something is open over the planner (Settings): its keys are left alone. */
+    /** Something is open over the planner (Settings): it has the keyboard. */
     paused?: boolean;
     /** The highlights switch: off trumps every board's flag. */
     highlights: MarksSwitch;
@@ -197,7 +197,7 @@
 </script>
 
 <template>
-  <div class="planner" @mousedown="keepFocus">
+  <div class="planner" :inert="paused" @mousedown="keepFocus">
     <PlannerHeader
       :state="state"
       :marks-notice="marksNotice"

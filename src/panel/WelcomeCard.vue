@@ -1,15 +1,19 @@
 <script setup lang="ts">
   // A new install's first look: how to open the planner, and what the shop marks need.
+  import { onMounted, ref } from 'vue';
   import { chordLabel } from '../chord';
   import { MAC } from '../platform';
 
   defineProps<{ hotkey: string }>();
   defineEmits<{ done: [] }>();
+
+  const dialog = ref<HTMLElement | null>(null);
+  onMounted(() => dialog.value?.focus());
 </script>
 
 <template>
   <div class="backdrop">
-    <div class="card" role="dialog" aria-label="Welcome to TFT Buddy">
+    <div ref="dialog" class="card" role="dialog" tabindex="-1" aria-label="Welcome to TFT Buddy">
       <h2>Welcome to TFT Buddy</h2>
       <p>
         Click the gold hex<template v-if="hotkey">

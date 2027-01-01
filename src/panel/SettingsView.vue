@@ -39,7 +39,11 @@
   const serverText = computed(() => statsText(props.stats, clock.value));
   const read = computed(() => readText(props.status));
 
-  onMounted(async () => (error.value = await load()));
+  const dialog = ref<HTMLElement | null>(null);
+  onMounted(async () => {
+    dialog.value?.focus();
+    error.value = await load();
+  });
 
   async function save(patch: Patch) {
     error.value = await change(patch);
@@ -53,7 +57,7 @@
 </script>
 
 <template>
-  <div class="settings" role="dialog" aria-label="Settings">
+  <div ref="dialog" class="settings" role="dialog" tabindex="-1" aria-label="Settings">
     <header>
       <h2>Settings</h2>
       <button

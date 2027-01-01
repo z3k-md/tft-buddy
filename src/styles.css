@@ -149,6 +149,10 @@ button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* It has the keyboard as it opens, for what's in it. */
+[role='dialog']:focus-visible {
+  outline: none;
+}
 
 h2 {
   font-family: var(--display);
