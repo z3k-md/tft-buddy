@@ -74,7 +74,8 @@ pub struct Session {
 
 impl Session {
     /// Captures `hwnd` on a thread called `name`, handing `on_frame` frames no closer than
-    /// `min_interval`. Each says how far apart they come from then on, or breaks to end it.
+    /// `min_interval` where Windows can space them. Each says how far apart they're to come from
+    /// then on, or breaks to end it.
     /// Returns once the capture is running, or couldn't start.
     pub fn start(
         name: String,
@@ -175,19 +176,19 @@ impl Capture {
 
         let session = pool.CreateCaptureSession(&item)?;
         session.SetIsCursorCaptureEnabled(false)?;
-        // Windows 11 lets an unpackaged app skip the yellow capture border.
-        session.SetIsBorderRequired(false)?;
-        session.SetMinUpdateInterval(min_interval.into())?;
-        let capture = Self {
+        // Windows 10 can't leave out the yellow capture border.
+        let _ = session.SetIsBorderRequired(false);
+        let mut capture = Self {
             device,
             copier: Copier::new(d3d, context),
             pool,
             session,
-            min_interval,
+            min_interval: Duration::ZERO,
             hwnd,
             size,
             arrived,
         };
+        capture.space(min_interval);
         capture.session.StartCapture()?;
         Ok(capture)
     }
@@ -225,19 +226,19 @@ impl Capture {
                 copier: &mut self.copier,
             };
             match on_frame(gpu)? {
-                ControlFlow::Continue(apart) => self.space(apart)?,
+                ControlFlow::Continue(apart) => self.space(apart),
                 ControlFlow::Break(()) => return Ok(()),
             }
         }
     }
 
-    /// Has Windows send frames no closer than `apart`: those it doesn't send cost nothing.
-    fn space(&mut self, apart: Duration) -> Result<()> {
+    /// Has Windows send frames no closer than `apart`: those it doesn't send cost nothing. Before
+    /// Windows 11 24H2 it can't, and sends each one drawn, of which only those due are copied.
+    fn space(&mut self, apart: Duration) {
         if apart != self.min_interval {
-            self.session.SetMinUpdateInterval(apart.into())?;
+            let _ = self.session.SetMinUpdateInterval(apart.into());
             self.min_interval = apart;
         }
-        Ok(())
     }
 
     /// The frame's picture; `None` when the window has changed size. The frame still has the

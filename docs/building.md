@@ -2,7 +2,7 @@
 
 ## Windows
 
-You need Windows 10 1903 or later and:
+You need Windows 10 2004 or later and:
 
 - the MSVC C++ build tools
 - [rustup](https://rustup.rs) (`rust-toolchain.toml` picks the version)
