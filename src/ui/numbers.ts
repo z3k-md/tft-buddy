@@ -9,6 +9,9 @@ export function fmtCount(n: number, short = false): string {
   return n.toLocaleString('en-US');
 }
 
+/** "1 game", "16,882 games", or "16.9k games" when short. */
+export const fmtGames = (n: number, short = false) => `${fmtCount(n, short)} ${plural(n, 'game')}`;
+
 /** "70%", "0.7%" under one, and "<0.1%" for next to none. */
 export function fmtShare(share: number): string {
   const percent = share * 100;

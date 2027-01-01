@@ -12,7 +12,7 @@
   import { covers, LEVELS } from '../levels';
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
-  import { fmtCount } from '../../ui/numbers';
+  import { fmtGames } from '../../ui/numbers';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -53,7 +53,7 @@
         :key="level.label"
         :aria-pressed="!!levels && covers(levels, column)"
         :aria-label="`Level ${level.label}`"
-        :title="table ? `${fmtCount(table.levels[column].boards)} games` : undefined"
+        :title="table ? fmtGames(table.levels[column].boards) : undefined"
         @click="pickLevel(column)"
       >
         {{ level.label }}<Average :of="table?.levels[column].average ?? null" />

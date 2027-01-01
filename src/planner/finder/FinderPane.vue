@@ -15,7 +15,7 @@
   import LevelGrid from '../parts/LevelGrid.vue';
   import Tabs from '../parts/Tabs.vue';
   import { covers, LEVELS, levelsText } from '../levels';
-  import { fmtCount, plural } from '../../ui/numbers';
+  import { fmtGames } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import { whileShown } from './shown';
   import type { FinderTab } from './tabs';
@@ -148,9 +148,7 @@
       <b v-if="about.what" class="what" :title="about.what">{{ about.what }}</b>
       <b v-if="about.at" class="at">{{ about.at }}</b>
       <Average :of="answer.explored.average" />
-      <span class="muted"
-        >{{ fmtCount(answer.explored.boards) }} {{ plural(answer.explored.boards, 'game') }}</span
-      >
+      <span class="muted">{{ fmtGames(answer.explored.boards) }}</span>
     </div>
     <div v-if="error" class="message" role="alert">
       <b>{{ error }}</b>

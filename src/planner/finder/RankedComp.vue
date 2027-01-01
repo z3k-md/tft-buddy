@@ -4,7 +4,7 @@
   import type { CatalogIndex } from '../catalog';
   import type { ListedComp } from './listedComp';
   import CompRow from './CompRow.vue';
-  import { fmtAvg, fmtCount } from '../../ui/numbers';
+  import { fmtAvg, fmtCount, fmtGames } from '../../ui/numbers';
   import { grade } from '../grade';
   import type { CompSort } from '../comps';
   import type { StatsOverview } from '../../contract';
@@ -48,7 +48,7 @@
     :searched="searched"
     :in-plan="inPlan"
     :note="open ? 'Open' : fmtCount(comp.count, true)"
-    :title="`${fmtCount(comp.count)} games`"
+    :title="fmtGames(comp.count)"
     :class="{ thin: comp.thin }"
     @open="emit('open')"
   >

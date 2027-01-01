@@ -7,7 +7,7 @@
   import Face from '../parts/Face.vue';
   import LevelGrid from '../parts/LevelGrid.vue';
   import { columnOf } from '../levels';
-  import { fmtCount, fmtDelta, fmtShare, plural } from '../../ui/numbers';
+  import { fmtDelta, fmtGames, fmtShare } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
   import { tone } from '../../ui/colours';
@@ -45,8 +45,7 @@
       return trait ? [{ ...e, trait, on: !!props.plan.byTrait.get(trait)?.bonus }] : [];
     })
   );
-  const about = (id: string, games: number) =>
-    `${props.index.nameOf(id)} · ${fmtCount(games)} ${plural(games, 'game')}`;
+  const about = (id: string, games: number) => `${props.index.nameOf(id)} · ${fmtGames(games)}`;
 </script>
 
 <template>

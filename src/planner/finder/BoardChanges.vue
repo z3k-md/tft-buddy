@@ -10,7 +10,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtCount } from '../../ui/numbers';
+  import { fmtGames } from '../../ui/numbers';
   import type { OverviewPack } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
@@ -46,7 +46,7 @@
         :key="c.out ?? ''"
         :delta="c.delta"
         :games="c.games"
-        :title="`${label(c)} · ${fmtCount(c.games)} games`"
+        :title="`${label(c)} · ${fmtGames(c.games)}`"
         :aria-label="label(c)"
         @click="make(c)"
       >

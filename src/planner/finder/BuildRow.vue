@@ -4,7 +4,7 @@
   import type { CatalogIndex } from '../catalog';
   import type { ListedBuild } from './itemList';
   import ItemRow from '../parts/ItemRow.vue';
-  import { fmtCount, fmtDelta } from '../../ui/numbers';
+  import { fmtDelta, fmtGames } from '../../ui/numbers';
   import { tone } from '../../ui/colours';
 
   defineProps<{
@@ -19,7 +19,7 @@
   <div class="row build" :class="{ thin: build.games < THIN_COPIES }">
     <ItemRow :index="index" :items="build.item_ids" :own="own" />
     <b :class="tone(build.delta)">{{ fmtDelta(build.delta) }}</b>
-    <span class="games">{{ fmtCount(build.games) }} games</span>
+    <span class="games">{{ fmtGames(build.games) }}</span>
   </div>
 </template>
 

@@ -10,7 +10,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../parts/SectionHead.vue';
   import type { Shown } from './shown';
-  import { fmtCount, fmtShare } from '../../ui/numbers';
+  import { fmtGames, fmtShare } from '../../ui/numbers';
   import TraitHex from '../parts/TraitHex.vue';
   import TraitList from './TraitList.vue';
   import type { CollabStatus } from '../../contract';
@@ -56,7 +56,7 @@
           :key="s.count"
           class="depth"
           :aria-pressed="s.count === d.picked"
-          :title="`${fmtCount(s.boards)} games`"
+          :title="fmtGames(s.boards)"
           @click="search(d.trait_id, s.count)"
         >
           <TraitHex :id="d.trait_id" :index="index" :count="s.count" />
@@ -69,7 +69,7 @@
       v-for="t in explored.traits"
       :key="`${t.trait_id} ${t.count}`"
       class="row"
-      :title="`${fmtCount(t.boards)} games`"
+      :title="fmtGames(t.boards)"
       @click="search(t.trait_id, t.count)"
     >
       <TraitHex :id="t.trait_id" :index="index" :count="t.count" />

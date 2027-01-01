@@ -4,7 +4,7 @@
   import { computed } from 'vue';
   import Average from '../parts/Average.vue';
   import Glyph from '../../ui/Glyph.vue';
-  import { fmtCount, plural } from '../../ui/numbers';
+  import { fmtGames } from '../../ui/numbers';
   import type { PlanView } from '../planView';
   import type { BoardSeen, Breakdown } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
@@ -37,8 +37,7 @@
       "
     >
       <Average :of="breakdown.avg_place" />
-      {{ breakdown.exact ? '' : '≈ ' }}{{ fmtCount(breakdown.games, true) }}
-      {{ plural(breakdown.games, 'game') }}
+      {{ breakdown.exact ? '' : '≈ ' }}{{ fmtGames(breakdown.games, true) }}
     </span>
     <button
       v-if="board"

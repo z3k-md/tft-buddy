@@ -7,7 +7,7 @@
   import type { CatalogIndex } from '../catalog';
   import { costVar, tone } from '../../ui/colours';
   import type { GameText } from './gamedata';
-  import { fmtCount, fmtDelta, plural } from '../../ui/numbers';
+  import { fmtDelta, fmtGames } from '../../ui/numbers';
   import StatIcon from './StatIcon.vue';
   import type { CatalogItem, HeldBy } from '../../contract';
   import TipText from './TipText.vue';
@@ -83,7 +83,7 @@
     <div class="rule" />
     <div class="between">
       <span class="label">{{ holders.length ? listed : '' }}</span>
-      <span v-if="games" class="games">{{ fmtCount(games) }} {{ plural(games, 'game') }}</span>
+      <span v-if="games" class="games">{{ fmtGames(games) }}</span>
     </div>
     <div v-if="holders.length" class="holders">
       <span
