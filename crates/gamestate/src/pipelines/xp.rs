@@ -233,14 +233,8 @@ fn twice(image: &RgbaImage, ink: &[bool]) -> (RgbaImage, Px) {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
-    use buddy_vision::VisionError;
-    use buddy_vision::ocr::OcrLine;
-
     use super::*;
-    use crate::cut::CutMeta;
-    use crate::testing::{grid, one_word};
+    use crate::testing::{SaysEach, cut, grid};
 
     fn xp(current: u32, needed: u32) -> Option<Xp> {
         Some(Xp { current, needed })
@@ -334,16 +328,6 @@ mod tests {
         assert_eq!(around(Line::find(&ink, w, h)), Some((1, 1)));
     }
 
-    /// An engine that reads one text after another, and says no more.
-    struct Reads(Mutex<Vec<&'static str>>);
-
-    impl TextReader for Reads {
-        fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
-            let next = self.0.lock().unwrap().pop().unwrap_or_default();
-            Ok(one_word(next, image))
-        }
-    }
-
     #[test]
     fn a_slash_put_back_waits_for_another_read_to_agree() {
         let (ink, w, h) = mask(&[
@@ -361,19 +345,8 @@ mod tests {
             Rgba([v, v, v, 255])
         });
         let read = |reads: &[&'static str]| {
-            let reads = reads.iter().rev().copied().collect();
-            let ocr = Arc::new(Reads(Mutex::new(reads)));
-            let meta = CutMeta {
-                region: Region::Xp,
-                t_ms: 0,
-                frame_width: 3440,
-                frame_height: 1440,
-                hud_dx: 0.0,
-                x: 0,
-                y: 0,
-            };
-            let image = image.clone();
-            match (XpPipeline { ocr }).read(&Cut { image, meta }) {
+            let ocr = Arc::new(SaysEach::of(reads));
+            match (XpPipeline { ocr }).read(&cut(Region::Xp, image.clone())) {
                 Reading::Xp { xp } => xp.and_then(|f| f.value),
                 other => panic!("{other:?}"),
             }

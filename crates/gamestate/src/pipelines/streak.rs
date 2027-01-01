@@ -7,7 +7,6 @@ use image::{Rgba, RgbaImage};
 
 use crate::cut::{Cut, Region};
 use crate::mask::{Component, Connect, bounds, components, with_room};
-use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{brightest, darkest};
 use crate::state::Reading;
@@ -28,14 +27,14 @@ impl Pipeline for StreakPipeline {
     }
 
     fn read(&mut self, cut: &Cut) -> Reading {
-        let Some(digits) = digits(&cut.image) else {
+        let Some((digits, count)) = digits(&cut.image) else {
             return Reading::Streak { streak: None };
         };
         let reads = TRIES.iter().map(|&(n, scale)| {
             // A word's gap apart.
             let row = text::tile(&digits, n as u32, 0.75);
             let raw = text::read_text(self.ocr.as_ref(), &row, scale);
-            let value = agreed(&raw, n).filter(|v| *v < 30);
+            let value = text::agreed(&raw, n, count).filter(|v| *v < 30);
             (raw, value)
         });
         Reading::Streak {
@@ -74,7 +73,7 @@ const MAX_BETWEEN: u32 = 48;
 /// number sits clear of the cut's edges, so blobs of ink that touch an edge (the grey plate's
 /// point at the right, a sliver of the flame) are dropped. Of what's left, the number is the
 /// rightmost cluster of tall blobs: the flame's white core sits to its left.
-fn digits(image: &RgbaImage) -> Option<RgbaImage> {
+fn digits(image: &RgbaImage) -> Option<(RgbaImage, usize)> {
     let (w, h) = image.dimensions();
     let peak = image.pixels().map(grey).fold(0.0, f32::max);
     if peak < MIN_PEAK {
@@ -121,43 +120,17 @@ fn digits(image: &RgbaImage) -> Option<RgbaImage> {
         .flat_map(|b| &b.pixels)
         .for_each(|&i| own[i] = true);
     let at = with_room(at, 2, w, h);
-    Some(RgbaImage::from_fn(at.w, at.h, |x, y| {
+    let alone = RgbaImage::from_fn(at.w, at.h, |x, y| {
         let i = ((at.y + y) * w + at.x + x) as usize;
         let v = if own[i] || ink[i] <= INK { ink[i] } else { 0 };
         Rgba([v, v, v, 255])
-    }))
-}
-
-/// The number a read of `n` copies agrees on: `n` words that read the same, or one run that is
-/// the same digits `n` times over (the gaps read as nothing).
-fn agreed(raw: &str, n: usize) -> Option<u32> {
-    let words: Vec<String> = raw.split_whitespace().map(String::from).collect();
-    let copies = if words.len() == n {
-        words
-    } else {
-        text::copies(raw, n)?
-    };
-    let mut numbers = copies.iter().map(|c| numbers::number(c));
-    let first = numbers.next()??;
-    numbers.all(|n| n == Some(first)).then_some(first)
+    });
+    Some((alone, number.len()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn copies_must_agree() {
-        assert_eq!(agreed("4 4 4", 3), Some(4));
-        assert_eq!(agreed("444", 3), Some(4));
-        assert_eq!(agreed("10 10 10", 3), Some(10));
-        assert_eq!(agreed("101010", 3), Some(10));
-        assert_eq!(agreed("O O O", 3), Some(0));
-        assert_eq!(agreed("4 4", 3), None);
-        assert_eq!(agreed("4 9 4", 3), None);
-        assert_eq!(agreed("4444", 3), None);
-        assert_eq!(agreed("", 3), None);
-    }
 
     /// A 70 by 48 cut: a dark plate, a cream bar for a digit in the middle, an orange flame at
     /// the left and the plate's grey point touching the right edge, all lit to `light`.
@@ -173,7 +146,8 @@ mod tests {
 
     #[test]
     fn the_number_is_cut_clear_of_flame_and_plate() {
-        let d = digits(&plate(1.0)).unwrap();
+        let (d, count) = digits(&plate(1.0)).unwrap();
+        assert_eq!(count, 1);
         assert_eq!(d.dimensions(), (8 + 4, 21 + 4));
         assert!(d.get_pixel(0, 0).0[0] < 20);
         assert!(d.get_pixel(5, 10).0[0] > 200);

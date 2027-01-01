@@ -1,13 +1,16 @@
-//! What several modules' tests share: a painter, and an engine that reads what it's told to.
+//! What several modules' tests share: painters, and engines that read what they're told to.
 
+use std::collections::VecDeque;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use buddy_vision::VisionError;
 use buddy_vision::ocr::{OcrLine, OcrWord, TextReader};
 use image::{Rgba, RgbaImage};
 
-use crate::layout::Px;
+use crate::cut::{Cut, CutMeta, Region};
+use crate::layout::{Px, Screen};
 use crate::state::{BoardUnit, Spot};
 
 /// Fills a box of an image with one colour.
@@ -68,6 +71,38 @@ impl TextReader for Says {
     fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
         Ok(one_word(self.0, image))
     }
+}
+
+/// An engine that reads one text after another, and then nothing.
+pub struct SaysEach(Mutex<VecDeque<&'static str>>);
+
+impl SaysEach {
+    pub fn of(reads: &[&'static str]) -> Self {
+        Self(Mutex::new(reads.iter().copied().collect()))
+    }
+}
+
+impl TextReader for SaysEach {
+    fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
+        let next = self.0.lock().unwrap().pop_front();
+        Ok(one_word(next.unwrap_or_default(), image))
+    }
+}
+
+/// An image as the cut of a region, in a window 3440 by 1440 pixels.
+pub fn cut(region: Region, image: RgbaImage) -> Cut {
+    let (frame_width, frame_height) = (3440, 1440);
+    let at = region.px(&Screen::new(frame_width, frame_height));
+    let meta = CutMeta {
+        region,
+        t_ms: 1,
+        frame_width,
+        frame_height,
+        hud_dx: 0.0,
+        x: at.x,
+        y: at.y,
+    };
+    Cut { image, meta }
 }
 
 /// A fresh folder with a cut in it, `<dir>/g/gold/1.png` and `.json`.

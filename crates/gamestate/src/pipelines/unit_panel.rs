@@ -108,8 +108,8 @@ mod tests {
     use buddy_vision::ocr::OcrLine;
 
     use super::*;
-    use crate::cut::CutMeta;
     use crate::layout::Screen;
+    use crate::testing::cut;
 
     /// An engine that finds these words, each on a line of the panel.
     struct Lines(Vec<(f32, &'static str)>);
@@ -134,18 +134,7 @@ mod tests {
     fn read(lines: &[(f32, &'static str)]) -> Option<PanelUnit> {
         let region = Region::UnitPanel;
         let at = region.px(&Screen::new(3440, 1440));
-        let cut = Cut {
-            image: RgbaImage::new(at.w, at.h),
-            meta: CutMeta {
-                region,
-                t_ms: 1,
-                frame_width: 3440,
-                frame_height: 1440,
-                hud_dx: 0.0,
-                x: at.x,
-                y: at.y,
-            },
-        };
+        let cut = cut(region, RgbaImage::new(at.w, at.h));
         let ocr = Arc::new(Lines(lines.to_vec()));
         match (UnitPanelPipeline { ocr }).read(&cut) {
             Reading::UnitPanel { unit } => unit,

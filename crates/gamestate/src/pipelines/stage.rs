@@ -114,12 +114,11 @@ impl StagePipeline {
     }
 
     /// The digit drawn in `ink`, read as a row of copies which must all agree.
-    fn digit(&self, ink: &RgbaImage) -> Option<String> {
+    fn digit(&self, ink: &RgbaImage) -> Option<u32> {
         let row = text::tile(ink, DIGIT_COPIES as u32, 0.5);
         INK_SCALES.iter().find_map(|&scale| {
             let raw = text::read_text(self.ocr.as_ref(), &row, scale);
-            let digit = text::same_copies(&raw, DIGIT_COPIES)?;
-            matches!(digit.as_bytes(), [b'1'..=b'9']).then_some(digit)
+            text::agreed(&raw, DIGIT_COPIES, 1).filter(|digit| (1..=9).contains(digit))
         })
     }
 }

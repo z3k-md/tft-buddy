@@ -4,6 +4,7 @@ use buddy_vision::ocr::{TextReader, prepare};
 use image::RgbaImage;
 
 use crate::layout::Px;
+use crate::numbers::number;
 use crate::state::Field;
 
 /// A recognized word, in the pixels of the image it was read from (as [`read`] returns it).
@@ -79,7 +80,7 @@ pub fn first_seen(raws: Vec<String>) -> Option<String> {
 }
 
 /// `n` copies of `image` side by side on black, `gap` times its height apart. The OS engine reads
-/// a lone glyph ("4") as nothing but reads a row of them, which each region then checks agree.
+/// a lone glyph ("4") as nothing but reads a row of them ([`agreed`]).
 pub fn tile(image: &RgbaImage, n: u32, gap: f32) -> RgbaImage {
     let (w, h) = image.dimensions();
     let gap = ((h as f32 * gap) as u32).max(2);
@@ -90,23 +91,16 @@ pub fn tile(image: &RgbaImage, n: u32, gap: f32) -> RgbaImage {
     out
 }
 
-/// A read of [`tile`]d copies cut back into its `n` parts, whitespace dropped: the engine runs
-/// copies together ("17 1717") as it likes. `None` when it doesn't split evenly or is empty.
-pub fn copies(read: &str, n: usize) -> Option<Vec<String>> {
+/// The number that `n` [`tile`]d copies read as, each so many `digits` long, when all of them are
+/// there and the same. The engine runs copies together as it likes ("17 1717").
+pub fn agreed(read: &str, n: usize, digits: usize) -> Option<u32> {
     let chars: Vec<char> = read.chars().filter(|c| !c.is_whitespace()).collect();
-    if chars.is_empty() || !chars.len().is_multiple_of(n) {
+    if chars.len() != n * digits {
         return None;
     }
-    let parts = chars.chunks(chars.len() / n);
-    Some(parts.map(|c| c.iter().collect()).collect())
-}
-
-/// What a read of `n` [`copies`] says when they all came back the same.
-pub fn same_copies(read: &str, n: usize) -> Option<String> {
-    let mut copies = copies(read, n)?;
-    copies.dedup();
-    let one = copies.pop()?;
-    copies.is_empty().then_some(one)
+    let mut copies = chars.chunks(digits).map(|c| number(&String::from_iter(c)));
+    let first = copies.next()??;
+    copies.all(|copy| copy == Some(first)).then_some(first)
 }
 
 /// A `w`×`h` image of white ink on black, inked where `ink(x, y)`: glyphs redrawn clean of the
@@ -194,12 +188,20 @@ mod tests {
     }
 
     #[test]
-    fn a_read_of_copies_splits_evenly_or_not_at_all() {
-        assert_eq!(copies("17 1717", 3).unwrap(), ["17", "17", "17"]);
-        assert_eq!(copies("5 6", 2).unwrap(), ["5", "6"]);
-        assert_eq!(copies("1717", 3), None);
-        assert_eq!(copies(" ", 3), None);
-        assert_eq!(same_copies("17 1717", 3).as_deref(), Some("17"));
-        assert_eq!(same_copies("171718", 3), None);
+    fn copies_agree_when_all_are_there_whole_and_the_same() {
+        for (read, n, digits, number) in [
+            ("5 5 5", 3, 1, Some(5)),
+            ("50 SO 50", 3, 2, Some(50)),
+            ("17 1717", 3, 2, Some(17)),
+            ("1 1 11 11", 3, 2, Some(11)),
+            ("4 9 4", 3, 1, None),
+            ("2122", 2, 2, None),
+            ("", 3, 1, None),
+            // A copy short, and digits short.
+            ("16 16", 3, 2, None),
+            ("1 1 1", 3, 2, None),
+        ] {
+            assert_eq!(agreed(read, n, digits), number, "{read}");
+        }
     }
 }

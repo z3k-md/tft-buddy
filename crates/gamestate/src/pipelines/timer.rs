@@ -12,7 +12,8 @@
 //! scene art or text behind the bar has no chevron after it. Only the digits are read, as white
 //! ink on black. The engine often reads a lone digit as nothing, so when that read isn't a clean
 //! number the digits are read again set twice, then three times, side by side ("5" as "55",
-//! "555"), which the engine reads; such a read counts only if its parts agree.
+//! "555"), which the engine reads; such a read counts only if its copies agree. Neither counts when
+//! it isn't as many digits long as were found.
 
 use std::sync::Arc;
 
@@ -21,7 +22,6 @@ use image::RgbaImage;
 
 use super::glyph::{self, Glyph, Shades, Size};
 use crate::cut::{Cut, Region};
-use crate::numbers;
 use crate::pipeline::Pipeline;
 use crate::pixel::{darkest, luma, luma_fast};
 use crate::state::Reading;
@@ -85,7 +85,7 @@ impl Pipeline for TimerPipeline {
         let ocr = self.ocr.as_ref();
         let plain = looks.iter().map(|digits| {
             let raw = text::read_text(ocr, digits, SCALE);
-            let n = whole(&raw);
+            let n = whole(&raw, number.digits);
             (raw, n)
         });
         let repeated = looks.iter().flat_map(|digits| {
@@ -93,7 +93,7 @@ impl Pipeline for TimerPipeline {
                 // About a digit's gap apart.
                 let row = text::tile(digits, n as u32, 0.25);
                 let raw = text::read_text(ocr, &row, SCALE);
-                let v = parts(&raw, n);
+                let v = text::agreed(&raw, n, number.digits).filter(|s| *s <= MAX_SECONDS);
                 (raw, v)
             })
         });
@@ -103,23 +103,18 @@ impl Pipeline for TimerPipeline {
     }
 }
 
-/// A read that is one number and nothing else, in range.
-fn whole(raw: &str) -> Option<u32> {
-    let digits: String = raw.split_whitespace().collect();
-    let clean = digits.bytes().all(|b| b.is_ascii_digit());
-    let seconds = digits.parse().ok().filter(|_| clean);
+/// A read that is one number so many digits long and nothing else, in range.
+fn whole(raw: &str, digits: usize) -> Option<u32> {
+    let read: String = raw.split_whitespace().collect();
+    let clean = read.len() == digits && read.bytes().all(|b| b.is_ascii_digit());
+    let seconds = read.parse().ok().filter(|_| clean);
     seconds.filter(|n| *n <= MAX_SECONDS)
-}
-
-/// The number in a read of the digits set `n` times: the read cut in `n` equal parts, all the
-/// same number. A part may hold a letter the engine mistakes for a digit ("ooo" is three 0s).
-fn parts(raw: &str, n: usize) -> Option<u32> {
-    numbers::number(&text::same_copies(raw, n)?).filter(|v| *v <= MAX_SECONDS)
 }
 
 /// The number found in a cut.
 struct Number {
-    /// Its digits' box in the cut.
+    /// How many digits it has, and their box in the cut.
+    digits: usize,
     at: Glyph,
     /// The digits as white ink on black, trimmed to the box.
     ink: RgbaImage,
@@ -133,9 +128,9 @@ fn find_number(image: &RgbaImage, scale: f32) -> Option<Number> {
         INK.iter().find_map(|&share| {
             let level = shades.level(share);
             let glyphs = glyph::merge(&shades.blobs(level), tallest);
-            let at = number(&glyphs, scale)?;
+            let (digits, at) = number(&glyphs, scale)?;
             let ink = shades.ink(at, level, 0);
-            Some(Number { at, ink })
+            Some(Number { digits, at, ink })
         })
     };
     // By whiteness, which leaves out coloured art. Then by brightness, which tells the number
@@ -146,9 +141,9 @@ fn find_number(image: &RgbaImage, scale: f32) -> Option<Number> {
         .or_else(|| Shades::of(image, |p| luma_fast(p) as u8).and_then(find))
 }
 
-/// The box of the rightmost run of one to three digits among `glyphs` (left to right) that has
-/// the chevron close on its right.
-fn number(glyphs: &[Glyph], scale: f32) -> Option<Glyph> {
+/// The rightmost run of one to three digits among `glyphs` (left to right) that has the chevron
+/// close on its right: how many, and their box.
+fn number(glyphs: &[Glyph], scale: f32) -> Option<(usize, Glyph)> {
     let (mut best, mut rest) = (None, glyphs);
     while let [_, after @ ..] = rest {
         // A run's own digits don't start runs of their own.
@@ -163,9 +158,9 @@ fn number(glyphs: &[Glyph], scale: f32) -> Option<Glyph> {
     best
 }
 
-/// The box of the digits these glyphs begin with, and the glyphs from the chevron on, when they
-/// are a whole number with the chevron after it.
-fn run(glyphs: &[Glyph], scale: f32) -> Option<(Glyph, &[Glyph])> {
+/// The digits these glyphs begin with, how many and their box, and the glyphs from the chevron on,
+/// when they are a whole number with the chevron after it.
+fn run(glyphs: &[Glyph], scale: f32) -> Option<((usize, Glyph), &[Glyph])> {
     let px = |u: f32| u * scale;
     let is_digit = |g: &Glyph| DIGIT.fits(g, scale) && g.h() as f32 >= g.w() as f32 * DIGIT_ASPECT;
     let (first, after) = glyphs.split_first().filter(|(g, _)| is_digit(g))?;
@@ -182,7 +177,7 @@ fn run(glyphs: &[Glyph], scale: f32) -> Option<(Glyph, &[Glyph])> {
                 && mid < digits.y1
                 && from_middle >= px(least)
                 && from_middle <= px(most);
-            return ends.then_some((digits, &after[i..]));
+            return ends.then_some(((n, digits), &after[i..]));
         }
         // Another digit: close after the last and about the same size.
         let goes_on = n < 3
@@ -248,28 +243,16 @@ fn otsu(values: &[f32]) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing;
+    use crate::testing::{self, SaysEach, cut};
     use image::Rgba;
 
     #[test]
     fn a_first_read_counts_only_as_a_clean_number() {
-        assert_eq!(whole("27"), Some(27));
-        assert_eq!(whole(" 3 0 "), Some(30));
-        assert_eq!(whole("27 •A"), None);
-        assert_eq!(whole("999"), None);
-        assert_eq!(whole(""), None);
-    }
-
-    #[test]
-    fn a_repeated_read_counts_only_when_its_parts_agree() {
-        assert_eq!(parts("55", 2), Some(5));
-        assert_eq!(parts("111", 3), Some(1));
-        assert_eq!(parts("ooo", 3), Some(0));
-        assert_eq!(parts("2121", 2), Some(21));
-        assert_eq!(parts("1 1 1", 3), Some(1));
-        assert_eq!(parts("111", 2), None);
-        assert_eq!(parts("2122", 2), None);
-        assert_eq!(parts("", 2), None);
+        assert_eq!(whole("27", 2), Some(27));
+        assert_eq!(whole(" 3 0 ", 2), Some(30));
+        assert_eq!(whole("27 •A", 2), None);
+        assert_eq!(whole("999", 3), None);
+        assert_eq!(whole("", 1), None);
     }
 
     /// Fills a box of a cut with cream.
@@ -282,17 +265,38 @@ mod tests {
         RgbaImage::from_pixel(185, 42, Rgba([25, 40, 45, 255]))
     }
 
-    #[test]
-    fn the_number_is_the_digits_before_the_chevron() {
+    /// A clock as wide as it's tall, then two digits and the chevron.
+    fn two_digits() -> RgbaImage {
         let mut img = bar();
-        // A clock as wide as it's tall, then "27" and the chevron.
         fill(&mut img, 98, 14, 14, 14);
         fill(&mut img, 118, 11, 13, 20);
         fill(&mut img, 133, 11, 13, 20);
         fill(&mut img, 152, 16, 14, 8);
+        img
+    }
+
+    #[test]
+    fn a_read_of_fewer_digits_than_there_are_is_no_number() {
+        let read = |reads: &[&'static str]| {
+            let ocr = Arc::new(SaysEach::of(reads));
+            match (TimerPipeline { ocr }).read(&cut(Region::Timer, two_digits())) {
+                Reading::Timer { timer } => timer.and_then(|t| t.value),
+                r => panic!("{r:?}"),
+            }
+        };
+        assert_eq!(read(&["11"]), Some(11));
+        assert_eq!(read(&["1", "1"]), None, "read plainly");
+        // The third read is the first of copies, two of them.
+        assert_eq!(read(&["", "", "11"]), None);
+        assert_eq!(read(&["", "", "11", "111111"]), Some(11));
+    }
+
+    #[test]
+    fn the_number_is_the_digits_before_the_chevron() {
+        let img = two_digits();
         let number = find_number(&img, 1.0).expect("a number");
         // The two digits alone.
-        assert_eq!((number.at.x0, number.at.x1), (118, 146));
+        assert_eq!((number.digits, number.at.x0, number.at.x1), (2, 118, 146));
         assert_eq!(number.ink.dimensions(), (28, 20));
         assert_eq!(number.ink.get_pixel(0, 0)[0], 255);
         assert_eq!(number.ink.get_pixel(13, 0)[0], 0);
