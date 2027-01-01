@@ -119,7 +119,7 @@ impl Cut {
     ///
     /// Both are written under temporary names first and renamed into place, the PNG then the
     /// JSON, so a reader never finds half a file, and a JSON (what every reader starts from)
-    /// always has its PNG. A failure leaves neither behind.
+    /// always has its PNG. A failure leaves what was there before.
     pub fn save(&self, path: &Path, extra: serde_json::Value) -> Result<(), String> {
         let mut json = serde_json::json!({ "meta": self.meta });
         if let (Some(obj), serde_json::Value::Object(more)) = (json.as_object_mut(), extra) {
@@ -130,9 +130,13 @@ impl Cut {
         let write = || -> Result<(), Box<dyn Error>> {
             self.image.save_with_format(&png_tmp, ImageFormat::Png)?;
             fs::write(&json_tmp, serde_json::to_string_pretty(&json)?)?;
+            let before = fs::read(&png).ok();
             fs::rename(&png_tmp, &png)?;
             fs::rename(&json_tmp, &json_file).inspect_err(|_| {
-                let _ = fs::remove_file(&png);
+                let _ = match &before {
+                    Some(before) => fs::write(&png, before),
+                    None => fs::remove_file(&png),
+                };
             })?;
             Ok(())
         };
@@ -204,6 +208,7 @@ impl Seen<'_> {
 #[cfg(test)]
 mod tests {
     use image::Rgba;
+    use serde_json::json;
 
     use super::*;
     use crate::layout;
@@ -252,8 +257,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let c = cut(Region::Gold, 10, 20, 8, 6);
-        c.save(&dir.join("5"), serde_json::json!({ "extra": 1 }))
-            .expect("save");
+        c.save(&dir.join("5"), json!({ "extra": 1 })).expect("save");
         let (back, json) = Cut::load(&dir.join("5.png")).expect("load");
         assert_eq!(back.meta, c.meta);
         assert_eq!(json["extra"], 1);
@@ -263,6 +267,28 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["5.json", "5.png"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_cut_that_cant_be_saved_leaves_what_was_there() {
+        let dir = std::env::temp_dir().join(format!("buddy-cut-unsaved-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        // Folders in the way of its JSON.
+        fs::create_dir_all(dir.join("5.json")).unwrap();
+        fs::create_dir_all(dir.join("6.json")).unwrap();
+        fs::write(dir.join("5.png"), "the old picture").unwrap();
+        for name in ["5", "6"] {
+            let saved = cut(Region::Gold, 10, 20, 8, 6).save(&dir.join(name), json!({}));
+            assert!(saved.is_err());
+        }
+        assert_eq!(fs::read(dir.join("5.png")).unwrap(), b"the old picture");
+        let mut names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["5.json", "5.png", "6.json"]);
         let _ = fs::remove_dir_all(&dir);
     }
 
