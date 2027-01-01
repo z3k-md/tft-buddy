@@ -218,7 +218,6 @@ mod tests {
         let unit = |spot: Spot, looked: bool| {
             let look = looked.then(|| Sight::shared().look_at(&portrait));
             BoardUnit {
-                place: spot.place(),
                 spot,
                 star: Some(2),
                 unit_id: look.as_ref().and_then(|l| l.champion()).map(str::to_owned),

@@ -136,7 +136,7 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
 
 /// Board first, then bench; each top to bottom, left to right.
 fn in_order(units: &mut [BoardUnit]) {
-    units.sort_by_key(|u| (u.place, u.bar.y / 8, u.bar.x));
+    units.sort_by_key(|u| (u.spot.place(), u.bar.y / 8, u.bar.x));
 }
 
 /// One of the player's units, by its bar.
@@ -167,7 +167,6 @@ impl Unit {
 
     fn read(&self, cut: &Cut) -> BoardUnit {
         BoardUnit {
-            place: self.spot.place(),
             spot: self.spot,
             star: bars::read_star(&cut.image, &self.fill, cut.screen().scale),
             unit_id: None,

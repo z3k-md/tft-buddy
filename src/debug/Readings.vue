@@ -3,11 +3,11 @@
   // or off screen is dimmed; what was read there and isn't trusted stands beside it in red
   // (./known.ts).
   import { computed } from 'vue';
-  import type { Augment, BoardRead, Known, Scene, StatePayload } from '../contract';
+  import type { Augment, BoardRead, BoardUnit, Known, Scene, StatePayload } from '../contract';
   import CollabLine from './CollabLine.vue';
   import { round, type CollabView } from './collab';
   import { seen, show } from './known';
-  import { unitLines, type NameOf } from './units';
+  import { benched, unitLines, type NameOf } from './units';
 
   const props = defineProps<{ payload: StatePayload; collab: CollabView; nameOf: NameOf }>();
   const state = computed(() => props.payload.state);
@@ -25,8 +25,8 @@
     home: 'Planning',
   };
 
-  const unitsOn = (place: 'board' | 'bench') => (board: BoardRead) =>
-    `${board.units.filter((u) => u.place === place).length}`;
+  const count = (units: (unit: BoardUnit) => boolean) => (board: BoardRead) =>
+    `${board.units.filter(units).length}`;
 
   const fields = computed(() => {
     const { scene, stage, timer, level, xp, gold, streak, odds, board } = state.value;
@@ -40,8 +40,14 @@
       ['Streak', say(streak)],
       // Worked out from the level, so as good as it is.
       ['Odds', { text: odds?.join(' · ') ?? '—', dim: !onScreen(level), bad: '' }],
-      ['Board', say(board, unitsOn('board'))],
-      ['Bench', say(board, unitsOn('bench'))],
+      [
+        'Board',
+        say(
+          board,
+          count((u) => !benched(u))
+        ),
+      ],
+      ['Bench', say(board, count(benched))],
     ] as const;
   });
 

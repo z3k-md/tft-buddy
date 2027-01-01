@@ -45,7 +45,6 @@ pub fn grid(rows: &[&str]) -> (Vec<bool>, u32, u32) {
 /// A unit of the player's as a board shows it, with no picture to know it by.
 pub fn unit(spot: Spot, star: u8) -> BoardUnit {
     BoardUnit {
-        place: spot.place(),
         spot,
         star: Some(star),
         unit_id: None,

@@ -4,6 +4,9 @@ import type { BoardUnit } from '../contract';
 /** A champion's or a summon's name, by its id. */
 export type NameOf = (id: string) => string;
 
+/** On the bench, not the board. */
+export const benched = ({ spot }: BoardUnit) => spot.startsWith('bench');
+
 export interface UnitLine {
   /** "A4", or "b3" for the bench's third slot. */
   spot: string;

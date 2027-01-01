@@ -1,7 +1,7 @@
 //! The player's units as read off a planning board, and which boards the state believes.
 
 use buddy_match::{Place, Spot, Stars};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
 use super::{Field, GameState};
@@ -38,6 +38,7 @@ pub struct BoardRead {
     #[serde(default)]
     pub in_hand: Option<usize>,
     /// Board first, then bench; each top to bottom, left to right.
+    #[serde(serialize_with = "with_places")]
     pub units: Vec<BoardUnit>,
     /// The instruments on it, which have no bar; `None` when they couldn't be told.
     #[serde(default)]
@@ -54,7 +55,6 @@ impl BoardRead {
 /// One of the player's units, found by its health bar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct BoardUnit {
-    pub place: Place,
     #[ts(type = "string")]
     pub spot: Spot,
     /// 1 to 3, or `None` when the bar's emblem couldn't be read.
@@ -81,12 +81,26 @@ fn usual_size() -> u16 {
     USUAL_SIZE
 }
 
+/// A saved unit has its place written out beside its spot, which says it already.
+fn with_places<S: Serializer>(units: &[BoardUnit], s: S) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    struct Placed<'a> {
+        place: Place,
+        #[serde(flatten)]
+        unit: &'a BoardUnit,
+    }
+    s.collect_seq(units.iter().map(|unit| Placed {
+        place: unit.spot.place(),
+        unit,
+    }))
+}
+
 /// A board's units without their pixels, sorted, so two reads of the same units match however
 /// they stand.
 pub(crate) fn units_shown(b: &BoardRead) -> Vec<(Place, Option<u8>, Option<&str>)> {
     let units = b.units.iter();
     let mut shown: Vec<_> = units
-        .map(|u| (u.place, u.star, u.unit_id.as_deref()))
+        .map(|u| (u.spot.place(), u.star, u.unit_id.as_deref()))
         .collect();
     shown.sort();
     shown
@@ -126,7 +140,8 @@ impl GameState {
         let Some(held) = &self.board.value else {
             return false;
         };
-        let count = |b: &BoardRead, place| b.units.iter().filter(|u| u.place == place).count();
+        let count =
+            |b: &BoardRead, place| b.units.iter().filter(|u| u.spot.place() == place).count();
         let away = count(read, Place::Board) == 0
             && count(held, Place::Board) > 0
             && count(read, Place::Bench) <= count(held, Place::Bench);

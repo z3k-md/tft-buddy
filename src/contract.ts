@@ -280,7 +280,6 @@ export type BoardSeen = {
 
 /** One of the player's units, found by its health bar. */
 export type BoardUnit = {
-  place: Place;
   spot: string;
   /** 1 to 3, or `None` when the bar's emblem couldn't be read. */
   star: number | null;
@@ -1102,9 +1101,6 @@ export type Part = { without: boolean } & (
   | { kind: 'trait'; id: string; count: number }
   | { kind: 'component'; id: string }
 );
-
-/** Where one of the player's units stands. */
-export type Place = 'board' | 'bench';
 
 /** A comp: units on hexes, and the traits the player's emblems add to. */
 export type Plan = {

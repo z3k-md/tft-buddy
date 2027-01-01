@@ -16,7 +16,6 @@ const LUX: &str = "DA_Lux19";
 /// A unit read: what it looks like, by a number, and what its picture says.
 fn unit(spot: Spot, star: u8, looks: usize, says: Says) -> BoardUnit {
     BoardUnit {
-        place: spot.place(),
         spot,
         star: Some(star),
         unit_id: None,
@@ -718,7 +717,6 @@ fn the_trait_list_names_a_unit_no_one_else_could() {
     // It keeps the name on the bench, where the list says nothing of it.
     let mut benched = units.clone();
     benched[1].spot = BENCH;
-    benched[1].place = BENCH.place();
     assert_eq!(names(&mut u, 1_600, 1_800, &benched), both);
 }
 

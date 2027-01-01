@@ -146,7 +146,6 @@ impl Units {
             };
             tracked.at = Some(standing.len());
             standing.push(BoardUnit {
-                place: spot.place(),
                 spot,
                 star: unit.and_then(|u| u.star).or(tracked.star),
                 unit_id: None,

@@ -72,7 +72,10 @@ impl BoardPipeline {
         }
         let hidden = self.last.hidden(cut, observed.units());
         let there = [observed.units(), &hidden].concat();
-        let fielded = there.iter().filter(|u| u.place == Place::Board).count();
+        let fielded = there
+            .iter()
+            .filter(|u| u.spot.place() == Place::Board)
+            .count();
         if self.fight.may_have_left(fielded, t_ms) {
             return (None, Phase::Held);
         }
