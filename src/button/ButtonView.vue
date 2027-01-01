@@ -47,7 +47,6 @@
     @pointerdown.left="down"
     @pointermove="press.move"
     @pointerup.left="press.up"
-    @pointerleave="pressed = false"
     @pointercancel="press.cancel"
     @contextmenu.prevent="toggleMarks"
   >

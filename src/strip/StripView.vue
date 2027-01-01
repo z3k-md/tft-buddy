@@ -25,15 +25,9 @@
     () => void getCurrentWindow().startDragging()
   );
 
-  function down(e: PointerEvent, unit: StripUnit | null) {
-    // Held, so a quick drag is still heard once the pointer has left the strip.
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    press.down(e, unit);
-  }
-
   function downOn(e: PointerEvent, unit: StripUnit) {
     e.stopPropagation();
-    down(e, unit);
+    press.down(e, unit);
   }
 
   /** The pointer on screen (the window itself moves and grows) and the window's size, as the grip
@@ -56,7 +50,7 @@
 <template>
   <div
     class="window"
-    @pointerdown.left="down($event, null)"
+    @pointerdown.left="press.down($event, null)"
     @pointermove="press.move"
     @pointerup.left="press.up"
     @pointercancel="press.cancel"

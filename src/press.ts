@@ -4,10 +4,11 @@
 const DRAG_AFTER = 4;
 
 type At = Pick<PointerEvent, 'screenX' | 'screenY'>;
+type Down = At & Pick<PointerEvent, 'currentTarget' | 'pointerId'>;
 
 export interface Press<T> {
   /** The left button went down on `on`. */
-  down(e: At, on: T): void;
+  down(e: Down, on: T): void;
   move(e: At & Pick<PointerEvent, 'buttons'>): void;
   up(): void;
   cancel(): void;
@@ -31,11 +32,13 @@ export function createPress<T>(
 
   return {
     down(e, on) {
+      // Held, so a quick drag is still heard once the pointer has left the window.
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
       start = { x: e.screenX, y: e.screenY, on };
     },
     move(e) {
       if (!start) return;
-      // Released outside the window: that press is over, and a later hover mustn't drag.
+      // Released unheard: that press is over, and a later hover mustn't drag.
       if (!(e.buttons & 1)) end();
       else if (Math.hypot(e.screenX - start.x, e.screenY - start.y) >= DRAG_AFTER) {
         end();
