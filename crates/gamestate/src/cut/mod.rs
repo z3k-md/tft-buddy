@@ -10,11 +10,14 @@ use std::path::{Path, PathBuf};
 
 use buddy_vision::Frame;
 use image::{ImageFormat, RgbaImage, imageops};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 pub use self::fingerprint::{difference, similar};
 pub use self::region::Region;
 use crate::layout::{Px, Screen, Spot};
+use crate::pipelines::board::RoundKind;
+use crate::state::Reading;
 
 /// Where a cut came from: enough to place spots in it, and to save and reload it as a case.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -58,6 +61,60 @@ impl CutMeta {
             return bad("a HUD offset that isn't a number".into());
         }
         Ok(())
+    }
+}
+
+/// A cut's JSON.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CutFile {
+    pub meta: CutMeta,
+    #[serde(flatten)]
+    pub notes: CutNotes,
+}
+
+/// What a cut's JSON may say besides its meta. A note that's there but null isn't the same as none.
+/// They stay as they were written: an old one may not have today's shape.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CutNotes {
+    /// What its pipeline read, and the values alone ([`Reading::values`]).
+    #[serde(deserialize_with = "there", skip_serializing_if = "Option::is_none")]
+    pub reading: Option<Value>,
+    #[serde(deserialize_with = "there", skip_serializing_if = "Option::is_none")]
+    pub values: Option<Value>,
+    /// The board as its units were named live, of a cut in a burst; null for one that showed none.
+    #[serde(deserialize_with = "there", skip_serializing_if = "Option::is_none")]
+    pub live: Option<Value>,
+    /// The votes on what it shows, and the answer: the values it must read as.
+    #[serde(deserialize_with = "there", skip_serializing_if = "Option::is_none")]
+    pub label: Option<Value>,
+    #[serde(deserialize_with = "there", skip_serializing_if = "Option::is_none")]
+    pub expect: Option<Value>,
+    /// It's a case that must read right.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
+}
+
+/// A note that's in the file, null or not.
+fn there<'de, D: Deserializer<'de>>(note: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(note).map(Some)
+}
+
+impl CutNotes {
+    /// The notes in a cut's JSON, whatever its meta.
+    pub fn load(json: &Path) -> Result<Self, String> {
+        let text = fs::read_to_string(json).map_err(|e| e.to_string())?;
+        serde_json::from_str(&text).map_err(|e| e.to_string())
+    }
+
+    /// The reading, if it has today's shape.
+    pub fn reading(&self) -> Option<Reading> {
+        Reading::deserialize(self.reading.as_ref()?).ok()
+    }
+
+    /// The kind of round a board was read in: old cuts didn't save it.
+    pub fn round(&self) -> Option<RoundKind> {
+        RoundKind::deserialize(&self.reading.as_ref()?["round"]).ok()
     }
 }
 
@@ -134,17 +191,15 @@ impl Cut {
         fingerprint::fingerprint(self.region(), (&self.image).into())
     }
 
-    /// Saves the crop as `<path>.png` and its meta beside it as `<path>.json`, with `extra`
-    /// fields (a case's expected reading, a collected cut's reading) merged into the JSON.
+    /// Saves the crop as `<path>.png` and its [`CutFile`] beside it as `<path>.json`.
     ///
     /// Both are written under temporary names first and renamed into place, the PNG then the
     /// JSON, so a reader never finds half a file, and a JSON (what every reader starts from)
     /// always has its PNG. A failure leaves what was there before.
-    pub fn save(&self, path: &Path, extra: serde_json::Value) -> Result<(), String> {
-        let mut json = serde_json::json!({ "meta": self.meta });
-        if let (Some(obj), serde_json::Value::Object(more)) = (json.as_object_mut(), extra) {
-            obj.extend(more);
-        }
+    pub fn save(&self, path: &Path, notes: CutNotes) -> Result<(), String> {
+        let meta = self.meta;
+        // By way of a value, which puts its keys in order.
+        let json = serde_json::to_value(CutFile { meta, notes }).map_err(|e| e.to_string())?;
         let (png, json_file) = (path.with_extension("png"), path.with_extension("json"));
         let (png_tmp, json_tmp) = (temp_name(&png), temp_name(&json_file));
         let write = || -> Result<(), Box<dyn Error>> {
@@ -167,18 +222,16 @@ impl Cut {
         })
     }
 
-    /// Loads a cut saved by [`Cut::save`], with the JSON beside it. A cut whose meta doesn't fit
+    /// Loads a cut saved by [`Cut::save`], with the notes beside it. A cut whose meta doesn't fit
     /// its crop ([`CutMeta::check`]) is an error.
-    pub fn load(path: &Path) -> Result<(Cut, serde_json::Value), String> {
+    pub fn load(path: &Path) -> Result<(Cut, CutNotes), String> {
         let image = image::open(path.with_extension("png"))
             .map_err(|e| e.to_string())?
             .to_rgba8();
         let text = fs::read_to_string(path.with_extension("json")).map_err(|e| e.to_string())?;
-        let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-        let meta: CutMeta =
-            serde_json::from_value(json["meta"].clone()).map_err(|e| e.to_string())?;
+        let CutFile { meta, notes } = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         meta.check(image.dimensions())?;
-        Ok((Cut { image, meta }, json))
+        Ok((Cut { image, meta }, notes))
     }
 }
 
@@ -283,10 +336,27 @@ mod tests {
     fn a_saved_cut_loads_back_and_leaves_no_temporary_files() {
         let dir = TempDir::new();
         let c = cut(Region::Gold, 10, 20, 8, 6);
-        c.save(&dir.join("5"), json!({ "extra": 1 })).expect("save");
-        let (back, json) = Cut::load(&dir.join("5.png")).expect("load");
-        assert_eq!(back.meta, c.meta);
-        assert_eq!(json["extra"], 1);
+        let notes = CutNotes {
+            live: Some(Value::Null),
+            expect: Some(json!({ "gold": 3 })),
+            locked: true,
+            ..CutNotes::default()
+        };
+        c.save(&dir.join("5"), notes.clone()).expect("save");
+        let (back, loaded) = Cut::load(&dir.join("5.png")).expect("load");
+        assert_eq!((back.meta, loaded), (c.meta, notes));
+        // As every cut already on disk has it.
+        let json = json!({
+            "expect": { "gold": 3 },
+            "live": null,
+            "locked": true,
+            "meta": {
+                "region": "gold", "t_ms": 0, "frame_width": 3440, "frame_height": 1440,
+                "hud_dx": 0.0, "x": 10, "y": 20,
+            },
+        });
+        let saved = fs::read_to_string(dir.join("5.json")).unwrap();
+        assert_eq!(saved, serde_json::to_string_pretty(&json).unwrap());
         let mut names: Vec<String> = fs::read_dir(&*dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -303,7 +373,7 @@ mod tests {
         fs::create_dir_all(dir.join("6.json")).unwrap();
         fs::write(dir.join("5.png"), "the old picture").unwrap();
         for name in ["5", "6"] {
-            let saved = cut(Region::Gold, 10, 20, 8, 6).save(&dir.join(name), json!({}));
+            let saved = cut(Region::Gold, 10, 20, 8, 6).save(&dir.join(name), CutNotes::default());
             assert!(saved.is_err());
         }
         assert_eq!(fs::read(dir.join("5.png")).unwrap(), b"the old picture");

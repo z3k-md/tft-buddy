@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::writer::Writer;
-use crate::cut::Cut;
+use crate::cut::{Cut, CutNotes};
 use crate::dataset::{Burst, Why, save_cut};
 use crate::matches::Generation;
 use crate::state::{BoardRead, BoardUnit};
@@ -139,7 +139,11 @@ impl Bursts {
             }
             let dir = dir.clone();
             self.writer.give(move || {
-                save_cut(&cut, &dir, serde_json::json!({ "live": live.as_deref() }));
+                let notes = CutNotes {
+                    live: Some(serde_json::json!(live.as_deref())),
+                    ..CutNotes::default()
+                };
+                save_cut(&cut, &dir, notes);
             });
         }
     }
@@ -346,9 +350,8 @@ mod tests {
         let kept: Vec<u64> = (10..40).map(|i| T + i * 100).collect();
         assert_eq!(times, kept);
         let json = burst.join(format!("board/{}.json", T + 2_000));
-        let json = fs::read_to_string(json).expect("kept");
-        let json: serde_json::Value = serde_json::from_str(&json).expect("json");
-        assert_eq!(json["live"]["units"][0]["unit_id"], "y");
+        let live = CutNotes::load(&json).expect("kept").live.expect("named");
+        assert_eq!(live["units"][0]["unit_id"], "y");
 
         // The same again too soon, then once more, then the match has had its two.
         for (at, kept) in [(60_000, 1), (AGAIN_MS + 5_000, 2), (3 * AGAIN_MS, 2)] {
@@ -361,11 +364,8 @@ mod tests {
         // The match's own cuts don't show them, and a cut in both is read once.
         let own = cut(T + 2_000);
         fs::create_dir_all(game.join("board")).unwrap();
-        own.save(
-            &game.join(format!("board/{}", T + 2_000)),
-            serde_json::json!({}),
-        )
-        .unwrap();
+        let own_path = game.join(format!("board/{}", T + 2_000));
+        own.save(&own_path, CutNotes::default()).unwrap();
         assert_eq!(Replay::files(&game).unwrap().len(), 1);
         let all = Replay::files_with_bursts(&game).unwrap();
         let first: Vec<u64> = all.iter().map(|f| f.t_ms).take(30).collect();

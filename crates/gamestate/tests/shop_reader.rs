@@ -97,9 +97,10 @@ fn a_still_shops_cards_are_confirmed_and_their_trait_lines_read() {
             continue;
         }
         let case = png.file_stem().unwrap_or_default().to_string_lossy();
-        let (cut, json) = Cut::load(&png).expect("load a case");
+        let (cut, notes) = Cut::load(&png).expect("load a case");
+        let expect = notes.expect.expect("what it must read as");
         for (slot, card) in read(&cut).iter().enumerate() {
-            let Some(name) = json["expect"]["shop"][slot]["name"].as_str() else {
+            let Some(name) = expect["shop"][slot]["name"].as_str() else {
                 continue;
             };
             seen += 1;

@@ -5,8 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::cuts::{reading_in, times_in};
+use super::cuts::times_in;
 use super::labels::{being_labelled, holds_protected, is_spared};
+use crate::cut::CutNotes;
 use crate::matches::shows_hurt;
 use crate::state::Reading;
 
@@ -52,8 +53,8 @@ pub fn newest_match(root: &Path, base: &str) -> String {
 /// when none did. A partial list, or one at full HP, says nothing about the match before it.
 pub fn last_hurt(dir: &Path) -> Option<u64> {
     let hurt = |t_ms: &u64| {
-        let text = fs::read_to_string(dir.join(format!("{t_ms}.json"))).ok()?;
-        match reading_in(&serde_json::from_str(&text).ok()?)? {
+        let notes = CutNotes::load(&dir.join(format!("{t_ms}.json"))).ok()?;
+        match notes.reading()? {
             Reading::Players { players } => Some(shows_hurt(players?.iter().map(|p| p.hp))),
             _ => None,
         }

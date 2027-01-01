@@ -14,7 +14,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::cut::{Cut, difference};
-use crate::dataset::{PER_GAME, gap_for, reading_in};
+use crate::dataset::{PER_GAME, gap_for};
 use crate::state::Reading;
 
 /// A cut no cell of which is this far from one already kept is the same picture.
@@ -85,10 +85,10 @@ impl RegionLog {
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|x| x == "png"))
             .filter_map(|p| Cut::load(&p).ok())
-            .map(|(cut, json)| Kept {
+            .map(|(cut, notes)| Kept {
                 t_ms: cut.meta.t_ms,
                 print: cut.fingerprint(),
-                rejected: reading_in(&json).as_ref().and_then(rejected_reason),
+                rejected: notes.reading().as_ref().and_then(rejected_reason),
                 thinned: false,
             });
         Self::of(kept.collect())

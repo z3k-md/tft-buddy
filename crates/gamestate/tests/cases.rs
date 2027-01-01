@@ -15,9 +15,8 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use buddy_gamestate::cut::{CutMeta, Region};
+use buddy_gamestate::cut::{CutFile, Region};
 use buddy_gamestate::layout::Screen;
-use serde_json::Value;
 
 /// The region folders, sorted.
 fn region_dirs(root: &Path) -> Vec<PathBuf> {
@@ -43,7 +42,7 @@ fn name(part: Option<&OsStr>) -> String {
     part.unwrap_or_default().to_string_lossy().into_owned()
 }
 
-fn json_of(dir: &Path, stem: &str) -> Value {
+fn file_of(dir: &Path, stem: &str) -> CutFile {
     let text = std::fs::read_to_string(dir.join(format!("{stem}.json"))).expect("a case");
     serde_json::from_str(&text).expect("a case's json")
 }
@@ -65,7 +64,7 @@ fn every_locked_case_is_whole_and_listed_and_every_region_has_one() {
             problems.push(format!("{region}/{s}.json has no .png"));
         }
         for s in &jsons {
-            if json_of(&dir, s)["locked"] == true {
+            if file_of(&dir, s).notes.locked {
                 locked_here.insert(format!("{region}/{s}"));
             }
         }
@@ -109,8 +108,7 @@ fn every_case_lies_inside_its_region() {
     for dir in region_dirs(&root) {
         for stem in stems(&dir, "png") {
             let png = dir.join(format!("{stem}.png"));
-            let meta = json_of(&dir, &stem)["meta"].take();
-            let meta: CutMeta = serde_json::from_value(meta).expect("its meta");
+            let meta = file_of(&dir, &stem).meta;
             let (w, h) = image::image_dimensions(&png).expect("its size");
             let screen = Screen::new(meta.frame_width, meta.frame_height).with_hud(meta.hud_dx);
             let r = meta.region.px(&screen);
@@ -151,13 +149,13 @@ fn read_cases<'a>(pngs: impl Iterator<Item = (usize, &'a PathBuf)>) -> Vec<(usiz
     // The cases are of many matches, so one's stage cuts say nothing of another's round.
     let reader = bench::CutReader::new(ocr, &[]);
     let read = |(i, png): (usize, &PathBuf)| {
-        let (cut, json) = Cut::load(png).expect("load a case");
-        let got = reader.read(png, &cut, &json).reading.values();
-        let expect = &json["expect"];
+        let (cut, notes) = Cut::load(png).expect("load a case");
+        let got = reader.read(png, &cut, &notes).reading.values();
+        let expect = notes.expect.expect("what it must read as");
         let outcome = Outcome {
             region: cut.region().name(),
-            right: bench::compare(cut.region(), expect, &got).exact,
-            locked: json["locked"] == true,
+            right: bench::compare(cut.region(), &expect, &got).exact,
+            locked: notes.locked,
             misread: format!("{}: expected {expect}, read {got}", png.display()),
         };
         (i, outcome)

@@ -4,10 +4,11 @@
 use std::iter::successors;
 use std::path::Path;
 
-use serde_json::Value;
+use serde::Deserialize;
 
 use super::cuts::cut_id;
 use super::spacing::gap_for;
+use crate::cut::CutNotes;
 use crate::pipelines::board::{ROUND_FRESH_MS, RoundKind};
 use crate::state::{RoundSeen, Stage};
 
@@ -15,14 +16,10 @@ use crate::state::{RoundSeen, Stage};
 /// anything else.
 pub fn stage_in(png: &Path) -> Option<RoundSeen> {
     let t_ms = cut_id(png).strip_prefix("stage/")?.parse().ok()?;
-    let json = std::fs::read_to_string(png.with_extension("json")).ok()?;
-    let json: Value = serde_json::from_str(&json).ok()?;
-    let value = json.get("expect").unwrap_or(&json["values"]);
-    let stage = serde_json::from_value(value["stage"].clone());
-    Some(RoundSeen {
-        stage: stage.ok().flatten(),
-        t_ms,
-    })
+    let notes = CutNotes::load(&png.with_extension("json")).ok()?;
+    let values = notes.expect.or(notes.values);
+    let stage = values.and_then(|values| Stage::deserialize(&values["stage"]).ok());
+    Some(RoundSeen { stage, t_ms })
 }
 
 /// The kind of round on at `t_ms` in a match, by its stage cuts ([`stage_in`]). A round seen within

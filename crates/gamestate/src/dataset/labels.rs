@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::cuts::{cut_id, game_folder};
+use crate::cut::CutNotes;
 
 /// The file labelling leaves in a game's folder once any of its cuts is labelled.
 pub const LABELLED_MARK: &str = ".labelled";
@@ -55,12 +56,10 @@ pub fn protected(json: &Path, asked: &BTreeSet<String>) -> bool {
 
 /// Whether a cut's JSON holds a label or a vote, or can't be read (and so might).
 pub fn holds_label(json: &Path) -> bool {
-    let Ok(text) = fs::read_to_string(json) else {
-        return json.exists();
-    };
-    serde_json::from_str::<Value>(&text).map_or(true, |j| {
-        j.get("expect").is_some() || j.get("label").is_some()
-    })
+    match CutNotes::load(json) {
+        Ok(notes) => notes.expect.is_some() || notes.label.is_some(),
+        Err(_) => json.exists(),
+    }
 }
 
 /// Whether any cut in a game's folder is [`protected`]; a folder that can't be read counts as one with

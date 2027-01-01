@@ -3,12 +3,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
-use serde_json::Value;
-
 use super::labels::{LABELLED_MARK, being_labelled, holds_label, protected};
-use crate::cut::{Cut, Region};
-use crate::state::Reading;
+use crate::cut::{Cut, CutNotes, Region};
 
 /// The cuts (`.png` with a `.json` beside it) under `dir`, sorted. Dot folders are skipped:
 /// `.jobs` holds label packets and `.culled` cuts set aside. So are the folders of
@@ -60,22 +56,17 @@ fn name_of(folder: Option<&Path>) -> String {
     name.to_string_lossy().into_owned()
 }
 
-/// Saves a cut in a folder, made if need be, with `extra` in its JSON. Says whether it could.
-pub fn save_cut(cut: &Cut, dir: &Path, extra: Value) -> bool {
+/// Saves a cut in a folder, made if need be. Says whether it could.
+pub fn save_cut(cut: &Cut, dir: &Path, notes: CutNotes) -> bool {
     let region = cut.region().name();
     let _span = buddy_perf::span_of("collect.save", region);
     let saved = fs::create_dir_all(dir)
         .map_err(|e| e.to_string())
-        .and_then(|()| cut.save(&dir.join(cut.meta.t_ms.to_string()), extra));
+        .and_then(|()| cut.save(&dir.join(cut.meta.t_ms.to_string()), notes));
     if let Err(e) = &saved {
         eprintln!("couldn't keep a {region} cut: {e}");
     }
     saved.is_ok()
-}
-
-/// What a cut's pipeline read, by its JSON.
-pub fn reading_in(json: &Value) -> Option<Reading> {
-    Reading::deserialize(&json["reading"]).ok()
 }
 
 /// When the cuts in a region's folder were captured, oldest first.

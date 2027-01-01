@@ -5,9 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use buddy_vision::ocr::TextReader;
-use serde_json::Value;
 
-use crate::cut::{Cut, Region};
+use crate::cut::{Cut, CutNotes, Region};
 use crate::dataset::{game_of, round_at, stage_in};
 use crate::panel;
 use crate::pipelines;
@@ -46,8 +45,8 @@ impl CutReader {
         Self { ocr, stages }
     }
 
-    /// Reads one cut, with the JSON saved beside it.
-    pub fn read(&self, png: &Path, cut: &Cut, json: &Value) -> CutRead {
+    /// Reads one cut, with the notes saved beside it.
+    pub fn read(&self, png: &Path, cut: &Cut, notes: &CutNotes) -> CutRead {
         if cut.region() != Region::Board {
             return CutRead {
                 reading: pipelines::make(cut.region(), self.ocr.clone()).read(cut),
@@ -55,8 +54,7 @@ impl CutReader {
                 covered: false,
             };
         }
-        let saved: Option<RoundKind> =
-            serde_json::from_value(json["reading"]["round"].clone()).ok();
+        let saved = notes.round();
         let round = saved.unwrap_or_else(|| {
             self.stages
                 .get(&game_of(png))

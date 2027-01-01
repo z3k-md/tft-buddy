@@ -25,10 +25,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use serde_json::json;
+
 use self::burst::Bursts;
 use self::log::{RegionLog, rejected_reason};
 use self::writer::Writer;
-use crate::cut::{Cut, Region};
+use crate::cut::{Cut, CutNotes, Region};
 use crate::dataset::{self, Burst};
 use crate::matches::{Generation, NewMatch};
 use crate::state::{BoardRead, Reading};
@@ -270,8 +272,12 @@ impl Collector {
         log.add(t_ms, print, rejected);
         let (cut, reading, store) = (cut.clone(), reading.clone(), self.store.clone());
         self.writer.give(move || {
-            let extra = serde_json::json!({ "reading": reading, "values": reading.values() });
-            if !dataset::save_cut(&cut, &dir, extra)
+            let notes = CutNotes {
+                reading: Some(json!(reading)),
+                values: Some(reading.values()),
+                ..CutNotes::default()
+            };
+            if !dataset::save_cut(&cut, &dir, notes)
                 && let Some(log) = locked(&store).logs.get_mut(&region)
             {
                 log.forget(t_ms);
@@ -358,7 +364,7 @@ mod tests {
     fn ask(root: &Path, cuts: &[PathBuf]) {
         let packet = root.join(".jobs").join("round-1");
         fs::create_dir_all(&packet).unwrap();
-        let batch = serde_json::json!({ "seat": "one", "region": "gold", "cuts": cuts });
+        let batch = json!({ "seat": "one", "region": "gold", "cuts": cuts });
         fs::write(packet.join("01.json"), batch.to_string()).unwrap();
     }
 
@@ -431,7 +437,7 @@ mod tests {
 
     fn write_players(dir: &Path, t: u64, hps: &[Option<u32>]) {
         fs::create_dir_all(dir).unwrap();
-        let json = serde_json::json!({ "reading": players(hps) });
+        let json = json!({ "reading": players(hps) });
         fs::write(dir.join(format!("{t}.json")), json.to_string()).unwrap();
     }
 
@@ -668,11 +674,9 @@ mod tests {
         assert!(!offer(Phase::Not(NoUnits), 300, 200));
         assert!(offer(Phase::Unsure, 360, 220));
         let dir = root.join(collector.game().expect("a game")).join("board");
-        let json: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(dir.join(format!("{}.json", LATE + 180_000))).expect("kept"),
-        )
-        .expect("json");
-        assert_eq!(json["reading"]["phase"]["not"], "dark");
+        let notes = CutNotes::load(&dir.join(format!("{}.json", LATE + 180_000)));
+        let reading = notes.expect("kept").reading();
+        assert_eq!(reading, Some(board_reading(Phase::Not(Dark))));
     }
 
     #[test]

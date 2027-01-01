@@ -46,7 +46,7 @@ mod testing;
 pub mod text;
 pub mod units;
 
-pub use cut::{Cut, CutMeta, Region};
+pub use cut::{Cut, CutFile, CutMeta, CutNotes, Region};
 pub use engine::Engine;
 pub use hub::{GameProcess, Hub, Lanes};
 pub use ingress::Ingress;

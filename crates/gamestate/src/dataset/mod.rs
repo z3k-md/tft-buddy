@@ -2,7 +2,7 @@
 //! `<root>/<game>/<region>/<t_ms>.png` and `.json`, the cut's meta and what its pipeline read.
 //!
 //! A game is one match ([`games`]). Labelling adds votes (`label`) and the true answer (`expect`) to
-//! each cut's JSON, and marks the game ([`labels`]). The moments that are hardest to follow are kept
+//! each cut's JSON ([`crate::cut::CutNotes`]), and marks the game ([`labels`]). The moments that are hardest to follow are kept
 //! frame by frame beside the rest ([`bursts`]).
 
 mod bursts;
@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 pub(crate) use self::bursts::{Burst, Why, bursts_in, move_bursts_after, prune_bursts};
 pub use self::cuts::{cut_id, cuts_in, game_of, move_cut};
-pub(crate) use self::cuts::{drop_cuts, move_cuts_after, reading_in, save_cut};
+pub(crate) use self::cuts::{drop_cuts, move_cuts_after, save_cut};
 pub(crate) use self::games::{first_match, last_hurt, later_match, newest_match, prune_games};
 pub use self::labels::{HELD_OUT_MARK, being_labelled, is_held_out};
 pub use self::rounds::{round_at, stage_in};

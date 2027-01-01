@@ -217,6 +217,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::cut::CutNotes;
     use crate::ingress::Ingress;
     use crate::testing::{Says, TempDir, with_round};
 
@@ -244,10 +245,11 @@ mod tests {
         let cut = cuts.iter().find(|cut| cut.region() == region);
         let dir = game.join(region.name());
         std::fs::create_dir_all(&dir).unwrap();
-        let values = json!({ "values": { "stage": { "stage": 2, "round": round } } });
-        let saved = cut
-            .expect("a cut")
-            .save(&dir.join(t_ms.to_string()), values);
+        let notes = CutNotes {
+            values: Some(json!({ "stage": { "stage": 2, "round": round } })),
+            ..CutNotes::default()
+        };
+        let saved = cut.expect("a cut").save(&dir.join(t_ms.to_string()), notes);
         saved.expect("saved");
     }
 

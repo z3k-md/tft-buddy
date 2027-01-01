@@ -367,7 +367,7 @@ fn the_towers_dummy_has_one_name_live_and_replayed() {
     let dir = std::env::temp_dir().join(format!("buddy-tower-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    cut.save(&dir.join("1000"), serde_json::json!({})).unwrap();
+    cut.save(&dir.join("1000"), Default::default()).unwrap();
     let (mut lines, mut pictures, mut live) = (Vec::new(), Vec::new(), Vec::new());
     let ocr: Arc<dyn TextReader> = Arc::new(Says(""));
     let files = Replay::files(&dir).unwrap();
