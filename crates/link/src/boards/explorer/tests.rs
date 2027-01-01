@@ -513,6 +513,15 @@ fn comps_without_the_components_name_each_of_them() {
     assert_eq!(without, [&[0, 2][..], &[1]]);
 }
 
+#[test]
+fn the_average_without_a_term_is_none_on_too_few_boards() {
+    let mut b = MadeUp::default();
+    rock(&mut b, 5, ALL, &[("carry", &["edge"])]);
+    rock(&mut b, 20, ALL, &[("tank", &["edge"])]);
+    let without = explore(&b.boards(), &[unit("carry", 2), item("edge")]).without;
+    assert!(without[0].is_some() && without[1].is_none(), "{without:?}");
+}
+
 /// With a term left out too: the champion who wears it is pictured with it.
 #[test]
 fn components_that_only_make_one_item_are_that_item() {

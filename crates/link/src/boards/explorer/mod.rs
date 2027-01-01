@@ -259,7 +259,7 @@ impl Boards {
         let (units, items) = (atoms.units(), atoms.items());
         let without = |&at: &usize| {
             let less = self.set(levels, &atoms.without(&[at]));
-            less.average().map(rounded)
+            less.shown_average()
         };
         let mut explored = Explored {
             boards: set.sum.n,

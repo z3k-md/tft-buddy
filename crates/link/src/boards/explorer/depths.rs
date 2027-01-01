@@ -77,7 +77,7 @@ impl Boards {
         Depths {
             trait_id: self.trait_id(of).to_owned(),
             picked: picked.map(u32::from),
-            without: set.average().map(rounded),
+            without: set.shown_average(),
             steps: steps.collect(),
         }
     }

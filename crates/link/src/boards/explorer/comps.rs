@@ -92,7 +92,7 @@ impl Boards {
         if !rows.is_empty() {
             groups.push(CompGroup {
                 without: vec![],
-                average: set.average().map(rounded),
+                average: set.shown_average(),
                 rows,
             });
         }
@@ -134,7 +134,7 @@ impl Boards {
                     .filter(|(_, at)| gone.contains(at))
                     .map(|(term, _)| term)
                     .collect(),
-                average: set.average().map(rounded),
+                average: set.shown_average(),
                 rows: self.best_rows(set, rows, &asked, ROWS_WITHOUT),
             }
         });
