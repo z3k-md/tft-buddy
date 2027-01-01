@@ -84,12 +84,15 @@ fn a_unit_in_the_hand_is_no_survivor_of_a_fight() {
         (beyond_the_middle, NotPlanning::Fighting),
     ] {
         let mut cut = with_monster(board(&[((0, 5), 1)], &[(0, 1)]));
-        unit(&mut cut, (hexes::x((1, 3)) + 40.0, feet), 1);
+        let held_at = hexes::x((1, 3)) + 40.0;
+        unit(&mut cut, (held_at, feet), 1);
         assert_eq!(phase_in(&cut, RoundKind::Pve), Phase::Not(without_a_hand));
         paint::outlined_hexes(&mut cut);
         let read = inspect(&cut, RoundKind::Pve).expect("a planning board");
         assert!(read.dragging);
-        assert_eq!((read.units.len(), read.in_hand), (3, None));
+        assert_eq!(read.units.len(), 3);
+        let in_hand = &read.units[read.in_hand.expect("the one off its hex")];
+        assert!(in_hand.bar.x.abs_diff((1720.0 + held_at) as u32 - 71) <= 1);
         // There's one hand.
         unit(&mut cut, (hexes::x((1, 1)) + 40.0, feet), 1);
         assert_eq!(phase_in(&cut, RoundKind::Pve), Phase::Not(without_a_hand));

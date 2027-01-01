@@ -49,6 +49,8 @@ pub struct Observed {
     not_planning: Option<NotPlanning>,
     /// Where the benched units' bars are across, reference units.
     pub benched: Vec<f32>,
+    /// The bar of the one unit held off every hex.
+    in_hand: Option<Px>,
 }
 
 impl Observed {
@@ -84,7 +86,9 @@ impl Observed {
         self.board.units.extend(hidden);
         in_order(&mut self.board.units);
         if self.board.dragging {
-            self.board.in_hand = held_over(cut, &self.board.units);
+            let units = &self.board.units;
+            let off_its_hex = self.in_hand.and_then(|bar| units.iter().position(|u| u.bar == bar));
+            self.board.in_hand = off_its_hex.or_else(|| held_over(cut, units));
         }
         self.board.instruments = instruments::find(cut);
         self.board
@@ -106,6 +110,7 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
             board,
             not_planning: Some(NotPlanning::Dark),
             benched: Vec::new(),
+            in_hand: None,
         };
     }
     let s = cut.screen().scale;
@@ -122,6 +127,8 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
     let not_planning = not_planning(cut, &enemies, &ours, bench);
     let benched = ours.iter().filter(|u| u.spot.place() == Place::Bench);
     let benched = benched.map(|u| u.feet.0).collect();
+    let in_hand = ours.iter().find(|u| u.stands == Stands::InHand);
+    let in_hand = in_hand.map(|u| u.bar);
     board.units = ours.iter().map(|u| u.read(cut)).collect();
     board.covered = !board.units.is_empty() && {
         let _span = buddy_perf::span("board.covers");
@@ -131,6 +138,7 @@ pub fn observe(cut: &Cut, finder: &mut FillFinder, bench: &Bench) -> Observed {
         board,
         not_planning,
         benched,
+        in_hand,
     }
 }
 

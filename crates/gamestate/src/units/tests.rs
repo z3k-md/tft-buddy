@@ -390,6 +390,22 @@ fn of_two_never_seen_apart_neither_is_named_till_one_moves() {
 }
 
 #[test]
+fn one_held_over_an_empty_hex_as_the_board_comes_into_sight_isnt_put_down_there() {
+    let mut u = Units::default();
+    let hex = |row, column| Spot::Hex { row, column };
+    let at = |spot, x| [jinx_at(HEX, JINXS), lux_at(spot, bar(x, 500))];
+    let mut read = board(100, &at(hex(1, 1), 300));
+    (read.dragging, read.in_hand) = (true, Some(1));
+    u.board(&mut read);
+    assert!(read.units.iter().map(|u| u.spot).eq([HEX]));
+    // Nor where it's carried past, until it's let go.
+    let jinx = [(HEX, JINX.to_owned())];
+    assert_eq!(told(&mut u, 200, true, &at(hex(1, 2), 460)), jinx);
+    let there = stand([(HEX, JINX), (hex(1, 3), LUX)]);
+    assert_eq!(told(&mut u, 300, false, &at(hex(1, 3), 620)), there);
+}
+
+#[test]
 fn whatever_is_over_a_unit_that_hasnt_moved_it_keeps_its_name() {
     let mut u = Units::default();
     let jinx = [jinx_at(HEX, JINXS)];
