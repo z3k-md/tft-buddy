@@ -1,12 +1,11 @@
 // `bun test`. Explorer's filters as cards, over the frozen Set 19 set pack.
 import { describe, expect, test } from 'bun:test';
-import { MAX_FILTERS, type Table, type Term } from '../../contract';
+import { MAX_FILTERS, type Term } from '../../contract';
 import {
   anyStar,
   brackets,
   dropCard,
   givenTo,
-  itemsFor,
   joinCard,
   moveCard,
   room,
@@ -35,10 +34,10 @@ describe('adding', () => {
 
   test('a trait changes its breakpoint, and an item on anyone twice is two of it', () => {
     const { id, breakpoints } = index.traits.find((t) => t.breakpoints.length > 1)!;
-    const at = (n: number): Term => ({ kind: 'trait', id, count: breakpoints[n] });
-    expect(put(put([], at(0)), at(1))).toEqual([wants(at(1))]);
+    const step = (n: number): Term => ({ kind: 'trait', id, count: breakpoints[n] });
+    expect(put(put([], step(0)), step(1))).toEqual([wants(step(1))]);
     // Being at one and not at another can both be asked.
-    expect(put(put([], at(0), true), at(1))).toHaveLength(2);
+    expect(put(put([], step(0), true), step(1))).toHaveLength(2);
     expect(put([wants(item(BLADE))], item(BLADE))).toHaveLength(2);
     expect(put(put([], item(BLADE), true), item(BLADE), true)).toHaveLength(1);
   });
@@ -96,14 +95,6 @@ describe('items', () => {
     expect(room([held(BLADE), held(EDGE, true)])).toBe(1);
     expect(room([held(BLADE, true), held(BLADE, true), held(EDGE, true)])).toBe(1);
     expect(room([held(BLADE), held(BLADE), held(EDGE)])).toBe(0);
-  });
-
-  test('those to pick from are by kind, what the champion holds most first', () => {
-    const rows = [EDGE, BLADE].map((id, i) => ({ id, boards: 10 + i }));
-    const table = { held: [{ unit_id: KAYLE, rows }], items: [] } as unknown as Table;
-    const [crafted] = itemsFor(index, table, KAYLE);
-    expect([crafted.kind, ...crafted.ids.slice(0, 2)]).toEqual(['completed', BLADE, EDGE]);
-    expect(itemsFor(index, null, KAYLE)[0].ids).toHaveLength(crafted.ids.length);
   });
 });
 

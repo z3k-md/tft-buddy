@@ -1,14 +1,11 @@
 // Explorer's filters as cards in a chain: each is something the games have, or don't, joined to the
 // one before by "and" or "or". "or" binds first, so a run of it is one choice among the rest.
-import type { CatalogIndex } from '../catalog';
-import { MAX_FILTERS, type Filter, type Part, type Table, type Term } from '../../contract';
+import { MAX_FILTERS, type Filter, type Part, type Term } from '../../contract';
 import { MAX_HELD } from '../items';
 import { termKey } from '../terms';
 
 /** How many items a card can name, held or not. */
 const MAX_ITEMS = 12;
-/** The kinds an item can be picked from, in order. */
-const PICKED = ['completed', 'emblem', 'artifact', 'radiant'] as const;
 
 /** An item a champion holds, or doesn't. One that isn't on the card can be either. */
 export interface CardItem {
@@ -98,25 +95,14 @@ export function withItem(
   const rest = !without && items.some((i) => i.id === id && !i.without) ? items : others;
   const full = !without && rest.filter((i) => !i.without).length >= MAX_HELD;
   if (full || rest.length >= MAX_ITEMS) return null;
-  const at = rest === others ? items.findIndex((i) => i.id === id) : -1;
-  return rest.toSpliced(at < 0 ? rest.length : at, 0, { id, without });
+  const nth = rest === others ? items.findIndex((i) => i.id === id) : -1;
+  return rest.toSpliced(nth < 0 ? rest.length : nth, 0, { id, without });
 }
 
 /** The boxes a card has for more of them: three with those there, and one while there's room. */
 export function room(items: readonly CardItem[]): number {
   const more = items.length < MAX_ITEMS && items.filter((i) => !i.without).length < MAX_HELD;
   return Math.max(MAX_HELD - items.length, Number(more));
-}
-/** Every item by its kind, those a champion holds most first. */
-export function itemsFor(index: CatalogIndex, table: Table | null, unitId: string) {
-  const rows = table?.held.find((h) => h.unit_id === unitId)?.rows ?? table?.items ?? [];
-  const boards = new Map(rows.map((r) => [r.id, r.boards]));
-  const by = (id: string) => boards.get(id) ?? 0;
-  const items = [...index.catalog.items].sort((a, b) => by(b.id) - by(a.id));
-  return PICKED.map((kind) => ({
-    kind,
-    ids: items.filter((i) => i.kind === kind).map((i) => i.id),
-  })).filter((s) => s.ids.length);
 }
 
 function onUnit(cards: readonly Card[], unitId: string, id: string, without: boolean) {
@@ -187,30 +173,4 @@ export function moveCard(cards: readonly Card[], from: number, to: number): Card
   if (to === from) return [...cards];
   const rest = dropCard(cards, from);
   return rest.toSpliced(to, 0, { ...cards[from], or: !!rest[to]?.or });
-}
-
-/** The ranked boards don't say whose Collab it was. */
-export const isCounted = (index: CatalogIndex, term: Term) =>
-  term.kind !== 'trait' || !index.trait(term.id)?.lobby_dependent;
-
-/** A search as cards. Its components are of one item, so they come as what they make. */
-export function cardsFor(index: CatalogIndex, searched: readonly Term[]): Card[] {
-  const terms = searched
-    .filter((t) => isCounted(index, t))
-    // A search for any star doesn't say which.
-    .map((t) => (isAnyStar(t) ? twoStars(t.id) : t.kind === 'unit' ? { ...t, exact: true } : t));
-  const parts = terms.flatMap((t) => (t.kind === 'component' ? [t.id] : []));
-  const spare = (id: string, but: string) => {
-    const at = parts.indexOf(but);
-    return parts.some((part, i) => part === id && i !== at);
-  };
-  const made = index.catalog.items.flatMap(({ id, components }): Term[] => {
-    const [a, b] = components ?? [];
-    return a && b && parts.includes(a) && spare(b, a) ? [{ kind: 'item', id, on: null }] : [];
-  });
-  const rest = made.length ? terms.filter((t) => t.kind !== 'component') : terms;
-  const each = rest.reduce<Card[]>((all, term) => withTerm(all, term) ?? all, []);
-  // One that's asked for by name is already an item they make.
-  const there = made.some((m) => rest.some((t) => t.kind === 'item' && t.id === m.id));
-  return there ? each : [...each, ...made.map((term, i) => ({ ...wants(term), or: i > 0 }))];
 }

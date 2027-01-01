@@ -8,7 +8,7 @@
   import type { CatalogIndex } from '../catalog';
   import type { Table } from '../../contract';
   import Face from '../parts/Face.vue';
-  import { itemsFor } from './cards';
+  import { itemsFor } from './itemPicker';
   import { ITEM_LABELS } from './rows';
 
   const props = defineProps<{

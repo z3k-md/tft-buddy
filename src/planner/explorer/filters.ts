@@ -6,7 +6,6 @@ import type { CatalogIndex } from '../catalog';
 import { toggleLevel } from '../levels';
 import {
   cardOf,
-  cardsFor,
   dropCard,
   givenTo,
   joinCard,
@@ -18,6 +17,7 @@ import {
   withTerms,
   type Card,
 } from './cards';
+import { cardsFor } from './fromSearch';
 
 export type Filters = ReturnType<typeof useFilters>;
 

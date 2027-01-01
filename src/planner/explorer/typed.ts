@@ -4,8 +4,9 @@ import { MAX_FILTERS, type Term } from '../../contract';
 import type { CatalogIndex } from '../catalog';
 import type { TermHit, TermSearch } from '../search/termSearch';
 import { MAX_HELD } from '../items';
-import { cardOf, isCounted, termsAlone, twoStars, withTerms, type Card } from './cards';
+import { cardOf, termsAlone, twoStars, withTerms, type Card } from './cards';
 import type { Filters } from './filters';
+import { isCounted } from './fromSearch';
 
 export interface Match {
   term: Term;
