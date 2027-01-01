@@ -56,13 +56,17 @@ mod tests {
     use super::*;
     use crate::plan::Hex;
 
-    fn units(ids: &[&str]) -> Vec<FieldedUnit> {
-        let on = |(col, id): (u8, &&str)| FieldedUnit {
-            unit_id: Some((*id).to_owned()),
-            star: Some(1),
-            hex: Hex { row: 0, col },
-        };
-        (0..).zip(ids).map(on).collect()
+    const JINX: &str = "DA_Jinx19";
+    const LUX: &str = "DA_Lux19";
+    const AHRI: &str = "DA_19_Ahri";
+
+    /// A unit at a star level, or at one that wasn't read.
+    fn unit(id: &str, star: impl Into<Option<u8>>) -> FieldedUnit {
+        FieldedUnit {
+            unit_id: Some(id.to_owned()),
+            star: star.into(),
+            hex: Hex { row: 0, col: 0 },
+        }
     }
 
     fn on_list(trait_id: &str, count: u8) -> TraitCount {
@@ -73,60 +77,73 @@ mod tests {
         }
     }
 
-    const JINX: &str = "DA_Jinx19";
-    const LUX: &str = "DA_Lux19";
+    /// The game's list for one of each of these champions, without an emblem.
+    fn list_of(ids: &[&str]) -> Vec<TraitCount> {
+        let catalog = Catalog::bundled();
+        let mut listed: Vec<TraitCount> = Vec::new();
+        for t in ids.iter().flat_map(|id| &catalog.unit(id).unwrap().traits) {
+            match listed.iter_mut().find(|on| on.trait_id == *t) {
+                Some(on) => on.count += 1,
+                None => listed.push(on_list(t, 1)),
+            }
+        }
+        listed
+    }
+
+    fn found(units: &[FieldedUnit], listed: &[TraitCount]) -> Option<Vec<String>> {
+        emblems(&Catalog::bundled(), units, listed)
+    }
+
+    #[test]
+    fn champions_alone_have_no_emblem_and_a_copy_counts_for_nothing() {
+        let units = [unit(JINX, 1), unit(LUX, 1), unit(LUX, 1)];
+        assert_eq!(found(&units, &list_of(&[JINX, LUX])), Some(vec![]));
+    }
 
     #[test]
     fn emblems_are_what_the_list_counts_past_the_champions() {
         let catalog = Catalog::bundled();
-        let of = |id: &str| catalog.unit(id).unwrap().traits.clone();
-        let mut fielded = units(&[JINX, LUX, LUX]);
-        // The game's list for one of each, a copy counting for nothing.
-        let mut listed: Vec<TraitCount> = Vec::new();
-        for t in of(JINX).into_iter().chain(of(LUX)) {
-            match listed.iter_mut().find(|on| on.trait_id == t) {
-                Some(on) => on.count += 1,
-                None => listed.push(on_list(&t, 1)),
-            }
-        }
-        let find =
-            |fielded: &[FieldedUnit], listed: &[TraitCount]| emblems(&catalog, fielded, listed);
-        assert_eq!(find(&fielded, &listed), Some(vec![]));
-
-        // Two on others, and a trait no emblem gives.
-        let other = catalog.traits.iter().find(|t| {
-            catalog.has_emblem(&t.id)
-                && t.id != STAR_COUNTED
-                && listed.iter().all(|on| on.trait_id != t.id)
+        let mut listed = list_of(&[JINX]);
+        let other = catalog.traits.iter().map(|t| &t.id).find(|id| {
+            let on = listed.iter().any(|on| on.trait_id == **id);
+            catalog.has_emblem(id) && *id != STAR_COUNTED && !on
         });
-        let other = other.unwrap().id.clone();
-        let mut with = listed.clone();
-        with.push(on_list(&other, 2));
-        with.push(on_list("DA_Collab19", 1));
-        assert_eq!(find(&fielded, &with), Some(vec![other.clone(), other]));
+        let other = other.unwrap();
+        listed.push(on_list(other, 2));
+        let two = Some(vec![other.clone(), other.clone()]);
+        assert_eq!(found(&[unit(JINX, 1)], &listed), two);
 
-        // K/DA counts stars, and says nothing of emblems while one isn't known.
-        let ahri = "DA_19_Ahri";
-        let mut kda: Vec<_> = of(ahri).iter().map(|t| on_list(t, 1)).collect();
-        let stars = kda.iter_mut().find(|on| on.trait_id == STAR_COUNTED);
-        stars.unwrap().count = 3;
-        let mut two_star = units(&[ahri]);
-        two_star[0].star = Some(2);
-        assert_eq!(find(&two_star, &kda), Some(vec![STAR_COUNTED.into()]));
-        two_star[0].star = None;
-        assert_eq!(find(&two_star, &kda), Some(vec![]));
-        // Nor while another copy's is.
-        let mut copies = units(&[ahri, ahri]);
-        copies[0].star = None;
-        assert_eq!(find(&copies, &kda), Some(vec![]));
+        // No emblem gives Collab.
+        listed.push(on_list("DA_Collab19", 1));
+        assert_eq!(found(&[unit(JINX, 1)], &listed), two);
+    }
 
-        // A list of another board, one that lacks a trait, and a unit without a name.
-        assert_eq!(find(&fielded, &with[1..]), None);
-        with[0].count = 0;
-        assert_eq!(find(&fielded, &with), None);
-        with[0].count = 1;
-        assert_eq!(find(&fielded, &[]), None);
-        fielded[2].unit_id = None;
-        assert_eq!(find(&fielded, &with), None);
+    #[test]
+    fn kda_counts_stars_and_tells_of_no_emblem_while_one_is_unread() {
+        let mut listed = list_of(&[AHRI]);
+        let kda = listed.iter_mut().find(|on| on.trait_id == STAR_COUNTED);
+        kda.unwrap().count = 3;
+        let one = Some(vec![STAR_COUNTED.to_owned()]);
+        assert_eq!(found(&[unit(AHRI, 2)], &listed), one);
+        assert_eq!(found(&[unit(AHRI, None)], &listed), Some(vec![]));
+        let copies = [unit(AHRI, None), unit(AHRI, 1)];
+        assert_eq!(found(&copies, &listed), Some(vec![]));
+    }
+
+    #[test]
+    fn a_list_that_does_not_fit_the_units_tells_nothing() {
+        let units = [unit(JINX, 1), unit(LUX, 1)];
+        let mut listed = list_of(&[JINX, LUX]);
+        assert_eq!(found(&units, &[]), None);
+        assert_eq!(found(&units, &listed[1..]), None, "one trait isn't on it");
+        listed[0].count -= 1;
+        assert_eq!(found(&units, &listed), None, "one counts too few");
+    }
+
+    #[test]
+    fn a_unit_without_a_name_tells_nothing() {
+        let mut units = [unit(JINX, 1), unit(LUX, 1)];
+        units[1].unit_id = None;
+        assert_eq!(found(&units, &list_of(&[JINX, LUX])), None);
     }
 }
