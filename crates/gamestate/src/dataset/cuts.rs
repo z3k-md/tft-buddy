@@ -191,41 +191,38 @@ mod tests {
 
     #[test]
     fn a_retired_regions_folder_is_skipped() {
-        let (dir, png) = scratch("retired");
+        let (dir, png) = scratch();
         let old = dir.join("g").join("odds");
         fs::create_dir_all(&old).unwrap();
         for ext in ["png", "json"] {
             fs::write(old.join("1").with_extension(ext), "").unwrap();
         }
         assert_eq!(cuts_in(&dir), [png]);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_cut_moves_as_a_pair() {
-        let (dir, png) = scratch("pair");
+        let (dir, png) = scratch();
         let dest = dir.join(".culled/g/gold/1.png");
         move_cut(&png, &dest).unwrap();
         assert!(!png.exists() && !png.with_extension("json").exists());
         assert!(dest.exists() && dest.with_extension("json").exists());
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_cut_whose_json_has_a_file_in_the_way_does_not_move() {
-        let (dir, png) = scratch("blocked");
+        let (dir, png) = scratch();
         let dest = dir.join(".culled/g/gold/1.png");
         fs::create_dir_all(dest.parent().unwrap()).unwrap();
         fs::write(dest.with_extension("json"), b"other").unwrap();
         assert!(move_cut(&png, &dest).is_err());
         assert!(png.exists() && png.with_extension("json").exists());
         assert!(!dest.exists());
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_png_moved_without_its_json_goes_back() {
-        let (dir, png) = scratch("rollback");
+        let (dir, png) = scratch();
         let dest = dir.join(".culled/g/gold/1.png");
         let mut calls = 0;
         let err = move_cut_with(&png, &dest, |from, to| {
@@ -251,6 +248,5 @@ mod tests {
         })
         .unwrap_err();
         assert!(err.contains("split"), "{err}");
-        let _ = fs::remove_dir_all(dir);
     }
 }

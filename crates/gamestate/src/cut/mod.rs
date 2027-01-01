@@ -231,18 +231,15 @@ mod tests {
 
     use super::*;
     use crate::layout;
+    use crate::testing::{self, TempDir};
 
     fn cut(region: Region, x: u32, y: u32, w: u32, h: u32) -> Cut {
         Cut {
             image: RgbaImage::new(w, h),
             meta: CutMeta {
-                region,
-                t_ms: 0,
-                frame_width: 3440,
-                frame_height: 1440,
-                hud_dx: 0.0,
                 x,
                 y,
+                ..testing::meta(region, 0)
             },
         }
     }
@@ -272,27 +269,23 @@ mod tests {
 
     #[test]
     fn a_saved_cut_loads_back_and_leaves_no_temporary_files() {
-        let dir = std::env::temp_dir().join(format!("buddy-cut-save-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let dir = TempDir::new();
         let c = cut(Region::Gold, 10, 20, 8, 6);
         c.save(&dir.join("5"), json!({ "extra": 1 })).expect("save");
         let (back, json) = Cut::load(&dir.join("5.png")).expect("load");
         assert_eq!(back.meta, c.meta);
         assert_eq!(json["extra"], 1);
-        let mut names: Vec<String> = fs::read_dir(&dir)
+        let mut names: Vec<String> = fs::read_dir(&*dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         names.sort();
         assert_eq!(names, ["5.json", "5.png"]);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_cut_that_cant_be_saved_leaves_what_was_there() {
-        let dir = std::env::temp_dir().join(format!("buddy-cut-unsaved-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = TempDir::new();
         // Folders in the way of its JSON.
         fs::create_dir_all(dir.join("5.json")).unwrap();
         fs::create_dir_all(dir.join("6.json")).unwrap();
@@ -302,13 +295,12 @@ mod tests {
             assert!(saved.is_err());
         }
         assert_eq!(fs::read(dir.join("5.png")).unwrap(), b"the old picture");
-        let mut names: Vec<_> = fs::read_dir(&dir)
+        let mut names: Vec<_> = fs::read_dir(&*dir)
             .unwrap()
             .map(|e| e.unwrap().file_name())
             .collect();
         names.sort();
         assert_eq!(names, ["5.json", "5.png", "6.json"]);
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

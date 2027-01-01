@@ -2,8 +2,10 @@
 
 use std::collections::VecDeque;
 use std::fs;
-use std::path::PathBuf;
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use buddy_vision::VisionError;
 use buddy_vision::ocr::{OcrLine, OcrWord, TextReader};
@@ -93,30 +95,62 @@ impl TextReader for SaysEach {
 
 /// An image as the cut of a region, in a window 3440 by 1440 pixels.
 pub fn cut(region: Region, image: RgbaImage) -> Cut {
-    let (frame_width, frame_height) = (3440, 1440);
-    let at = region.px(&Screen::new(frame_width, frame_height));
+    let meta = meta(region, 1);
+    let at = region.px(&Screen::new(meta.frame_width, meta.frame_height));
     let meta = CutMeta {
-        region,
-        t_ms: 1,
-        frame_width,
-        frame_height,
-        hud_dx: 0.0,
         x: at.x,
         y: at.y,
+        ..meta
     };
     Cut { image, meta }
 }
 
-/// A fresh folder with a cut in it, `<dir>/g/gold/1.png` and `.json`.
-pub fn scratch(name: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!(
-        "buddy-dataset-{name}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    ));
+/// The meta of a cut from the corner of such a window.
+pub fn meta(region: Region, t_ms: u64) -> CutMeta {
+    CutMeta {
+        region,
+        t_ms,
+        frame_width: 3440,
+        frame_height: 1440,
+        hud_dx: 0.0,
+        x: 0,
+        y: 0,
+    }
+}
+
+/// An empty folder of a test's own, which goes when the test ends, passed or failed.
+pub struct TempDir(PathBuf);
+
+impl TempDir {
+    pub fn new() -> Self {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let n = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("buddy-gamestate-{}-{n}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
+        // One that an earlier process of the same id left.
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("a folder");
+        Self(dir)
+    }
+}
+
+impl Deref for TempDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A folder with a cut in it, `<dir>/g/gold/1.png` and `.json`.
+pub fn scratch() -> (TempDir, PathBuf) {
+    let dir = TempDir::new();
     let png = dir.join("g/gold/1.png");
     fs::create_dir_all(png.parent().unwrap()).unwrap();
     fs::write(&png, b"png").unwrap();

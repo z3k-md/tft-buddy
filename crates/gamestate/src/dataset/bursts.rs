@@ -105,11 +105,11 @@ pub fn move_bursts_after(from: &Path, to: &Path, t_ms: u64) -> std::io::Result<(
 mod tests {
     use super::super::labels::KEEP_MARK;
     use super::*;
+    use crate::testing::TempDir;
 
     #[test]
     fn only_the_newest_matches_and_the_marked_keep_theirs() {
-        let root = std::env::temp_dir().join(format!("buddy-bursts-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = TempDir::new();
         let game = |i: usize| root.join(format!("2026-12-01-p{i:02}"));
         for i in 0..MATCHES_KEPT + 3 {
             fs::create_dir_all(game(i).join(FOLDER).join(format!("{i}00-held"))).unwrap();
@@ -120,6 +120,5 @@ mod tests {
         let has = |i: usize| !bursts_in(&game(i)).is_empty();
         assert!(has(0) && !has(1) && !has(2) && game(1).exists());
         assert!((3..MATCHES_KEPT + 3).all(has));
-        let _ = fs::remove_dir_all(&root);
     }
 }

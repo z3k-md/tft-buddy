@@ -264,7 +264,7 @@ fn panic_message(panic: &(dyn Any + Send)) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cut::CutMeta;
+    use crate::testing::meta;
     use image::RgbaImage;
 
     /// While a lane reads, what looks like its last read is still handed to it: the state will be
@@ -276,15 +276,7 @@ mod tests {
         let put = || Put {
             cut: Arc::new(Cut {
                 image: RgbaImage::new(1, 1),
-                meta: CutMeta {
-                    region: Region::Gold,
-                    t_ms: 0,
-                    frame_width: 3440,
-                    frame_height: 1440,
-                    hud_dx: 0.0,
-                    x: 0,
-                    y: 0,
-                },
+                meta: meta(Region::Gold, 0),
             }),
             print: print.clone(),
             generation: 3,

@@ -220,7 +220,7 @@ mod tests {
 
     use super::*;
     use crate::ingress::Ingress;
-    use crate::testing::{Says, with_round};
+    use crate::testing::{Says, TempDir, with_round};
 
     /// What a recording's boards were read as being in, in order.
     fn rounds(dir: &Path, video: bool) -> Vec<RoundKind> {
@@ -240,13 +240,6 @@ mod tests {
         rounds
     }
 
-    fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("buddy-replay-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     /// Keeps a region of a frame captured at `t_ms`, as the collector does.
     fn keep(game: &Path, region: Region, t_ms: u64, round: u8) {
         let cuts = Ingress::new().cut(&with_round(), t_ms);
@@ -262,16 +255,15 @@ mod tests {
 
     #[test]
     fn of_the_cuts_of_one_frame_the_board_is_read_last() {
-        let game = temp("order");
+        let game = TempDir::new();
         keep(&game, Region::Board, 1_000, 1);
         keep(&game, Region::Stage, 1_000, 1);
         assert_eq!(rounds(&game, false), [RoundKind::Pvp]);
-        let _ = std::fs::remove_dir_all(game);
     }
 
     #[test]
     fn a_cut_that_wont_load_is_counted_and_the_rest_of_its_frame_read() {
-        let game = temp("corrupt");
+        let game = TempDir::new();
         keep(&game, Region::Board, 1_000, 1);
         keep(&game, Region::Stage, 1_000, 1);
         std::fs::write(game.join("stage/1000.png"), "half a pict").unwrap();
@@ -282,27 +274,24 @@ mod tests {
             Ok(())
         });
         assert_eq!((unread, read), (Ok(1), vec![Region::Board]));
-        let _ = std::fs::remove_dir_all(game);
     }
 
     #[test]
     fn a_round_is_still_on_until_a_stage_cut_says_otherwise() {
-        let game = temp("round");
+        let game = TempDir::new();
         keep(&game, Region::Stage, 0, 1);
         keep(&game, Region::Board, 30_000, 1);
         keep(&game, Region::Stage, 60_000, 3);
         // No later one says how long this one lasted.
         keep(&game, Region::Board, 90_000, 1);
         assert_eq!(rounds(&game, false), [RoundKind::Pvp, RoundKind::Unknown]);
-        let _ = std::fs::remove_dir_all(game);
     }
 
     #[test]
     fn a_videos_board_is_read_though_the_player_list_cant_be_found() {
-        let video = temp("video");
+        let video = TempDir::new();
         with_round().save(video.join("1000.png")).unwrap();
         assert_eq!(rounds(&video, false), []);
         assert_eq!(rounds(&video, true), [RoundKind::Pvp]);
-        let _ = std::fs::remove_dir_all(video);
     }
 }

@@ -245,11 +245,12 @@ mod tests {
 
     use super::*;
     use crate::collector::Collector;
-    use crate::cut::{CutMeta, Region};
+    use crate::cut::Region;
     use crate::dataset::bursts_in;
     use crate::layout::Px;
     use crate::matches::NewMatch;
     use crate::replay::Replay;
+    use crate::testing::{self, TempDir, meta};
     use image::RgbaImage;
 
     const T: u64 = 1_797_983_940_000;
@@ -261,50 +262,27 @@ mod tests {
             w: 116,
             h: 9,
         };
-        let spot: crate::state::Spot = spot.parse().expect("a spot");
         BoardUnit {
-            place: spot.place(),
-            spot,
-            star: Some(1),
             unit_id: (!id.is_empty()).then(|| id.into()),
-            size: crate::sight::USUAL_SIZE,
-            look: None,
             bar,
             body: bar,
+            ..testing::unit(spot.parse().expect("a spot"), 1)
         }
     }
 
     fn cut(t_ms: u64) -> Arc<Cut> {
         Arc::new(Cut {
             image: RgbaImage::new(8, 4),
-            meta: CutMeta {
-                region: Region::Board,
-                t_ms,
-                frame_width: 3440,
-                frame_height: 1440,
-                hud_dx: 0.0,
-                x: 0,
-                y: 0,
-            },
+            meta: meta(Region::Board, t_ms),
         })
     }
 
     fn board(t_ms: u64, units: Vec<BoardUnit>) -> BoardRead {
         BoardRead {
             t_ms,
-            enemies: false,
-            covered: false,
-            dragging: false,
-            in_hand: None,
             units,
-            instruments: None,
+            ..BoardRead::default()
         }
-    }
-
-    fn temp_root(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("buddy-burst-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        dir
     }
 
     /// The only burst of the match being collected, and when its cuts were.
@@ -338,8 +316,8 @@ mod tests {
 
     #[test]
     fn a_burst_holds_what_came_before_and_after_and_replays_with_its_match() {
-        let root = temp_root("keep");
-        let collector = Collector::new(root.clone());
+        let root = TempDir::new();
+        let collector = Collector::new(root.to_path_buf());
         collector.run_on(1, 7, T);
         let game = root.join(collector.game().expect("a game"));
         let see = |t: u64, id: &str| {
@@ -387,13 +365,12 @@ mod tests {
         let all = Replay::files_with_bursts(&game).unwrap();
         let first: Vec<u64> = all.iter().map(|(t, _)| *t).take(30).collect();
         assert_eq!(first, times);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn a_board_back_after_a_fight_is_kept_with_the_end_of_the_fight() {
-        let root = temp_root("back");
-        let collector = Collector::new(root.clone());
+        let root = TempDir::new();
+        let collector = Collector::new(root.to_path_buf());
         collector.run_on(1, 7, T);
         let units = || vec![unit("A1", "x", 10)];
         collector.saw_board(1, &cut(T), Some(board(T, units())));
@@ -421,13 +398,12 @@ mod tests {
         collector.flush();
         assert!(bursts_in(&game).is_empty());
         assert_eq!(collector.bursts_taken(), [back]);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn of_thirty_boards_a_second_ten_are_kept_and_the_moment_itself() {
-        let root = temp_root("rate");
-        let collector = Collector::new(root.clone());
+        let root = TempDir::new();
+        let collector = Collector::new(root.to_path_buf());
         collector.run_on(1, 7, T);
         for i in 0..20 {
             let live = board(
@@ -440,6 +416,5 @@ mod tests {
         let (_, times) = written(&collector, &game);
         let kept = [0, 3, 6, 9, 12, 15, 16, 19];
         assert_eq!(times, kept.map(|i| T + i * 33));
-        let _ = fs::remove_dir_all(&root);
     }
 }

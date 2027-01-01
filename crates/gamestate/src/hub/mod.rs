@@ -412,11 +412,10 @@ mod tests {
     use crate::known::Sight;
     use crate::matches::{Cause, NewMatch};
     use crate::state::{BoardRead, Player, Spot};
-    use crate::testing::{unit, with_round};
+    use crate::testing::{TempDir, unit, with_round};
     use buddy_vision::VisionError;
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
     use image::RgbaImage;
-    use std::path::PathBuf;
     use std::sync::Condvar;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -432,12 +431,6 @@ mod tests {
             assert!(Instant::now() < deadline, "timed out waiting for {what}");
             std::thread::sleep(Duration::from_millis(5));
         }
-    }
-
-    fn temp_root(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("buddy-hub-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
     }
 
     #[test]
@@ -595,12 +588,12 @@ mod tests {
 
     #[test]
     fn a_read_that_runs_across_a_restart_is_dropped() {
-        let root = temp_root("across-restart");
+        let root = TempDir::new();
         let gate = Arc::new(Gate::default());
         let ocr_gate = gate.clone();
         let make: MakeOcr =
             Arc::new(move || Arc::new(GatedOcr(ocr_gate.clone())) as Arc<dyn TextReader>);
-        let collector = Arc::new(Collector::new(root.clone()));
+        let collector = Arc::new(Collector::new(root.to_path_buf()));
         let hub = Hub::start(make, Some(collector.clone())).expect("start");
         hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
         let old_game = collector.game().expect("a game");
@@ -631,7 +624,6 @@ mod tests {
         assert!(!stage(&new_game, 1_000).exists());
         assert!(stage(&new_game, 2_000).exists());
         drop(hub);
-        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
@@ -808,8 +800,8 @@ mod tests {
 
     #[test]
     fn a_new_match_starts_a_new_epoch_for_the_state_every_pipeline_and_the_dataset() {
-        let root = temp_root("new-match");
-        let collector = Arc::new(Collector::new(root.clone()));
+        let root = TempDir::new();
+        let collector = Arc::new(Collector::new(root.to_path_buf()));
         let (hub, log) = fake_hub(Some(collector.clone()));
         hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
         let base = collector.game().expect("a game");
@@ -845,13 +837,12 @@ mod tests {
         want.sort();
         assert_eq!(calls, want);
         drop(hub);
-        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
     fn the_collector_sees_each_board_as_it_was_named() {
-        let root = temp_root("bursts");
-        let collector = Arc::new(Collector::new(root.clone()));
+        let root = TempDir::new();
+        let collector = Arc::new(Collector::new(root.to_path_buf()));
         let (hub, _) = fake_hub_reading(Some(collector.clone()), |region, t_ms| {
             let mut reading = fake_reading(region, t_ms.min(2_000));
             if let Reading::Board { board: Some(b), .. } = &mut reading {
@@ -872,7 +863,6 @@ mod tests {
         };
         wait_for("the burst", || collector.bursts_taken() == [held]);
         drop(hub);
-        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

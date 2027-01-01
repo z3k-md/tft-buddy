@@ -98,18 +98,17 @@ mod tests {
 
     #[test]
     fn a_marked_match_is_held_out_whole() {
-        let (dir, png) = scratch("held");
+        let (dir, png) = scratch();
         assert!(!is_held_out(&png));
         fs::write(dir.join("g").join(HELD_OUT_MARK), b"").unwrap();
         assert!(is_held_out(&png));
         assert!(is_held_out(&dir.join("g/timer/2.png")));
         assert!(!is_held_out(&dir.join("other/gold/1.png")));
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn cuts_out_to_be_labelled_are_known_by_id() {
-        let (dir, png) = scratch("jobs");
+        let (dir, png) = scratch();
         assert!(being_labelled(&dir).is_empty(), "no packets");
         let packet = dir.join(".jobs/round-1");
         fs::create_dir_all(&packet).unwrap();
@@ -129,6 +128,5 @@ mod tests {
         write(packet.join("01.md"), "Read these".into());
         let ids = ["gold/1", "stage/3", "timer/2"].map(String::from);
         assert_eq!(being_labelled(&dir), BTreeSet::from(ids));
-        let _ = fs::remove_dir_all(dir);
     }
 }
