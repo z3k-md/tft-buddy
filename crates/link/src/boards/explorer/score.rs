@@ -8,10 +8,9 @@ use std::sync::Arc;
 
 use super::super::numbers::BoardNo;
 use super::super::tally::{Cell, Finish, Placed};
-use super::super::{Boards, UnitCopy};
+use super::super::{Boards, Levels, UnitCopy};
 use super::index::UnitInfo;
 use super::kept::Kept;
-use super::levels::Levels;
 
 /// Every board's placement, on average, where there are none to ask.
 const AVERAGE: f64 = 4.5;

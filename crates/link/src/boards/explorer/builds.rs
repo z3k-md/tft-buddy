@@ -11,10 +11,9 @@ use std::sync::Arc;
 
 use super::super::items::{SLOTS, distinct};
 use super::super::numbers::{ItemNo, UnitNo};
-use super::super::{Boards, UnitCopy};
+use super::super::{Boards, Levels, UnitCopy};
 use super::atom::{Atom, Starred};
 use super::estimate::{PART, pulled};
-use super::levels::Levels;
 use super::score::{Score, Sum};
 use super::sets::Set;
 use super::{Build, ItemOn, UnitBuilds, rounded};

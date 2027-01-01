@@ -1003,6 +1003,7 @@ export type LevelBoard = {
   boards: number;
 };
 
+/** How boards placed at some final levels. */
 export type LevelCell = {
   /** `None` on too few boards. */
   average: number | null;

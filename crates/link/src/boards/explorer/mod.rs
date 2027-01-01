@@ -2,7 +2,7 @@
 //! player asked for have in common.
 //!
 //! The player stacks terms: champions at a star, items, components, a trait at one of its
-//! breakpoints, and may ask about some final levels only ([`levels`]). Every number is about the
+//! breakpoints, and may ask about some final levels only ([`Levels`]). Every number is about the
 //! boards that have all of them ([`sets`]), and a delta is always one of these averages less
 //! another, both as they are shown.
 
@@ -15,7 +15,7 @@ mod gains;
 mod holders;
 mod index;
 mod kept;
-mod levels;
+mod level_grid;
 mod mask;
 mod picture;
 mod score;
@@ -31,19 +31,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use ts_rs::TS;
 
-use super::Boards;
 use super::numbers::ItemNo;
+use super::{Boards, Levels, MIN_BOARDS, rounded};
 pub use gains::HolderRow;
 pub(super) use index::Index;
-pub use levels::{LevelCell, LevelGrid, Levels, StarRow};
+pub use level_grid::{LevelGrid, StarRow};
 pub use table::{
     Choice, Filter, Finishes, HeldRows, MAX_FILTERS, Part, Table, TableRow, TooManyFilters,
 };
 
 /// The most terms at once.
 pub const MAX_TERMS: usize = 6;
-/// Fewest boards for an average to say anything, and for what goes with the terms.
-const MIN_BOARDS: u32 = 8;
+/// Fewest boards for what goes with the terms.
 const MIN_WITH: usize = 30;
 
 /// One thing the player typed.
@@ -242,11 +241,6 @@ pub struct WithTrait {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("A search takes at most {MAX_TERMS} terms.")]
 pub struct TooMany;
-
-/// As shown: a delta is the difference of two of these.
-fn rounded(average: f64) -> f64 {
-    (average * 100.0).round() / 100.0
-}
 
 impl Boards {
     /// Everything about the boards with all of `terms` that ended at `levels`; with no terms, about

@@ -10,11 +10,10 @@ use std::thread::{self, Builder};
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::super::Boards;
 use super::super::numbers::{ItemNo, UnitNo};
+use super::super::{Boards, Levels};
 use super::atom::{Atom, Starred};
 use super::builds::{Fitted, ITEM_SHARE, Portion, has_all};
-use super::levels::Levels;
 use super::sets::Set;
 use super::table::{Choice, Filter, Part, TooManyFilters, without_needless};
 use super::{MIN_BOARDS, Term};

@@ -4,12 +4,11 @@ use buddy_set::{Catalog, Role, STAR_COUNTED, TraitKind};
 
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::super::units::Units;
-use super::super::{Boards, Comp, items, run};
+use super::super::{Boards, Comp, Levels, items, run};
 use super::UnitSpecial;
 use super::atom::{Atom, Starred};
 use super::gains::Held;
 use super::kept::Kept;
-use super::levels::Levels;
 use super::mask::Mask;
 use super::score::Scores;
 use super::sets::Set;

@@ -3,11 +3,10 @@
 use std::cmp::Reverse;
 use std::sync::Arc;
 
-use super::super::Boards;
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
+use super::super::{Boards, Levels};
 use super::atom::Atom;
 use super::index::{Step, TraitNo, most};
-use super::levels::Levels;
 use super::score::Sum;
 use super::sets::Set;
 use super::terms::Atoms;

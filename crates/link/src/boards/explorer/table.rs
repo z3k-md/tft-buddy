@@ -11,14 +11,13 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use ts_rs::TS;
 
-use super::super::Boards;
 use super::super::items::distinct;
 use super::super::numbers::{ItemNo, UnitNo};
 use super::super::tally::Placed;
+use super::super::{Boards, LevelCell, Levels};
 use super::atom::{Atom, Starred};
 use super::gains::HolderRow;
 use super::index::{STARS, starred};
-use super::levels::{LevelCell, Levels};
 use super::score::{Score, Sum};
 use super::sets::{More, Set};
 use super::{MIN_BOARDS, Term, rounded};

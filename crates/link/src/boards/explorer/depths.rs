@@ -1,9 +1,8 @@
 //! A trait's breakpoints side by side.
 
-use super::super::Boards;
+use super::super::{Boards, Levels};
 use super::atom::{Atom, Starred};
 use super::index::{Step, Thing, TraitNo};
-use super::levels::Levels;
 use super::sets::Set;
 use super::{Depth, Depths, MIN_BOARDS, rounded};
 

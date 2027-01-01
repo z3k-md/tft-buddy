@@ -281,6 +281,7 @@ impl Boards {
                 .filter(|&(_, n)| n >= MIN_USUAL);
             let on = most.map(|(units, _)| units).unwrap_or_default();
             LevelBoard {
+                // Averaged from MIN_BOARDS, not MIN_SHOWN as the rest is.
                 cell: placed(at.copied()).into(),
                 unit_ids: on.iter().map(|u| self.unit_id(u).to_owned()).collect(),
             }

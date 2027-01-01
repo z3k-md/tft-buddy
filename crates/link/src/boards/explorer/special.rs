@@ -6,12 +6,11 @@
 
 use std::sync::Arc;
 
-use super::super::Boards;
 use super::super::items::ItemFacts;
 use super::super::numbers::{ItemNo, UnitNo};
+use super::super::{Boards, Levels};
 use super::atom::{Atom, Starred};
 use super::holders::{BUILDS_FROM, thin};
-use super::levels::Levels;
 use super::sets::Set;
 use super::{HeldItem, ItemHolder, ItemOn, ItemsOn, UnitSpecial};
 use crate::held_by::{HeldBy, Holders, MOST};

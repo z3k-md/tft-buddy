@@ -1,5 +1,6 @@
 use buddy_set::STAR_COUNTED;
 
+use super::super::LevelCell;
 use super::super::testing::{Fielded, MadeUp};
 use super::*;
 use crate::held_by::{HeldBy, Holders};

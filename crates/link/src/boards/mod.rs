@@ -7,6 +7,7 @@ mod explorer;
 mod file;
 mod fit;
 mod items;
+mod levels;
 mod lineup;
 mod numbers;
 mod store;
@@ -23,19 +24,23 @@ use buddy_set::Catalog;
 pub use emblem_split::EmblemSplit;
 use explorer::Index;
 pub use explorer::{
-    Choice, Explored, Filter, Finishes, HeldRows, HolderRow, LevelCell, LevelGrid, Levels,
-    MAX_FILTERS, MAX_TERMS, Part, StarRow, Table, TableRow, Term, TooMany, TooManyFilters,
+    Choice, Explored, Filter, Finishes, HeldRows, HolderRow, LevelGrid, MAX_FILTERS, MAX_TERMS,
+    Part, StarRow, Table, TableRow, Term, TooMany, TooManyFilters,
 };
 use file::{Columns, CompName};
 pub use fit::{Change, Fit, Replaced};
 use items::ItemFacts;
 pub(crate) use items::THIEFS_GLOVES;
+pub use levels::{LevelCell, Levels};
 use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;
 use tally::{Cell, Finish, Tally};
 
-/// Fewest boards for what they average to be shown, but in Explorer, which estimates on fewer.
+/// Fewest boards for what they average to be shown.
 const MIN_SHOWN: u32 = 25;
+/// Fewest in Explorer, which estimates on fewer, and at a final level ([`LevelCell`]), which the
+/// panel dims when it's on few.
+const MIN_BOARDS: u32 = 8;
 
 /// Every listed board. The queries are methods of it, each in a file of its own.
 #[derive(Debug)]
@@ -68,6 +73,11 @@ struct Comp {
     name: CompName,
     boards: Vec<BoardNo>,
     tally: Tally,
+}
+
+/// As shown: a delta is the difference of two of these.
+fn rounded(average: f64) -> f64 {
+    (average * 100.0).round() / 100.0
 }
 
 impl Boards {

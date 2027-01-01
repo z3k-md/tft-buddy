@@ -3,12 +3,11 @@
 
 use std::sync::{Arc, OnceLock};
 
-use super::super::Boards;
 use super::super::numbers::{BoardNo, UnitNo};
+use super::super::{Boards, Levels};
 use super::atom::Atom;
 use super::estimate::{Effect, Estimate, PART};
 use super::index::Thing;
-use super::levels::Levels;
 use super::mask::Mask;
 use super::score::{Baseline, Score, Sum};
 use super::{MIN_BOARDS, rounded};
