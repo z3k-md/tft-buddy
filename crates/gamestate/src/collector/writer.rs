@@ -31,7 +31,7 @@ impl Writer {
         };
         let thread = std::thread::Builder::new().name("collector".into());
         if let Err(e) = thread.spawn(work) {
-            eprintln!("no cuts are kept: {e}");
+            log::error!("no cuts are kept: {e}");
         }
         Self { jobs, waiting }
     }

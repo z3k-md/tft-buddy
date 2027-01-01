@@ -260,12 +260,14 @@ impl Worker {
         self.pipeline = None;
         self.failures += 1;
         let name = self.region.name();
+        // The log isn't told why: a panic may quote what was read.
         let why = if self.failures >= MAX_FAILURES {
+            log::error!("the {name} lane stopped after {MAX_FAILURES} failed reads in a row");
             format!("stopped after {MAX_FAILURES} failed reads in a row: {why}")
         } else {
+            log::warn!("a read of the {name} lane failed");
             why
         };
-        eprintln!("the {name} lane failed: {why}");
         shared.failed(self.generation, self.region, t_ms, why);
     }
 }

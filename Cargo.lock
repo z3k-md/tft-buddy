@@ -359,6 +359,7 @@ dependencies = [
  "buddy-set",
  "buddy-vision",
  "image",
+ "log",
  "serde",
  "serde_json",
  "ts-rs",

@@ -64,7 +64,7 @@ pub fn save_cut(cut: &Cut, dir: &Path, notes: CutNotes) -> bool {
         .map_err(|e| e.to_string())
         .and_then(|()| cut.save(&dir.join(cut.meta.t_ms.to_string()), notes));
     if let Err(e) = &saved {
-        eprintln!("couldn't keep a {region} cut: {e}");
+        log::warn!("couldn't keep a {region} cut: {e}");
     }
     saved.is_ok()
 }

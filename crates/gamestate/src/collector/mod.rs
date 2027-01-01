@@ -184,7 +184,7 @@ impl Collector {
             let bursts = dataset::move_bursts_after(&old, &new, m.since_ms);
             let bursts = bursts.map_err(|e| e.to_string());
             if let Err(e) = dataset::move_cuts_after(&old, &new, m.since_ms).and(bursts) {
-                eprintln!("new match: {e}");
+                ::log::warn!("new match: {e}");
             }
         });
         self.catch_up(store);
@@ -215,7 +215,7 @@ impl Collector {
         self.writer.give(move || {
             let thread = std::thread::Builder::new().name("collector-load".into());
             if let Err(e) = thread.spawn(work) {
-                eprintln!("no old games are dropped, nor cuts kept beside those of before: {e}");
+                ::log::warn!("no old games are dropped, nor cuts kept beside those of before: {e}");
             }
         });
     }
