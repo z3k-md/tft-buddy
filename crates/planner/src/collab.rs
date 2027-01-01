@@ -285,8 +285,7 @@ mod tests {
 
     impl Game {
         fn new() -> Game {
-            let pack = include_str!("../tests/fixtures/setpack.set19.json");
-            let catalog = Catalog::from_setpack(&serde_json::from_str(pack).unwrap());
+            let catalog = buddy_set::testing::set19();
             Game {
                 groups: CollabGroups::for_catalog(&catalog).unwrap(),
                 catalog,

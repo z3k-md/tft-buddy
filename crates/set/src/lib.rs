@@ -11,8 +11,8 @@ mod collab;
 mod names;
 mod pack;
 mod set19;
-#[cfg(test)]
-mod testing;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 pub use catalog::{
     Catalog, CatalogItem, CatalogSummon, CatalogTrait, CatalogUnit, ItemKind, Role, TraitKind,

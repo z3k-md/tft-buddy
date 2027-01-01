@@ -7,7 +7,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use buddy_planner::{Disk, PlanStore, ShopFrame, ShopMarks};
-use buddy_set::{Catalog, SetPack};
 use serde::{Deserialize, Serialize};
 
 /// A fresh, empty folder under the system temp dir, removed when dropped.
@@ -44,17 +43,6 @@ pub fn save(s: &mut PlanStore, disk: &Disk) -> bool {
         s.written(file.revision, disk.write(&file));
     }
     s.unsaved().is_none()
-}
-
-/// The frozen Set 19 set pack (`tests/fixtures/setpack.set19.json`), a copy of the bundled
-/// one: the logic tests run on it, so refreshing `data/setpack.json` changes none of them.
-pub fn set19_pack() -> SetPack {
-    serde_json::from_str(include_str!("../fixtures/setpack.set19.json")).unwrap()
-}
-
-/// The catalog of [`set19_pack`].
-pub fn set19() -> Catalog {
-    Catalog::from_setpack(&set19_pack())
 }
 
 // The shapes of the shared JSON fixtures in `tests/fixtures/`.

@@ -142,16 +142,10 @@ fn frame(names: &ShopNames, read: &ShopRead, (epoch, seq): (u64, u64), t_ms: u64
 
 #[cfg(test)]
 mod tests {
-    use buddy_set::Catalog;
+    use buddy_set::testing::set19;
 
     use super::*;
     use crate::live::handoff::Run;
-
-    /// The frozen Set 19 catalog, a copy of the bundled one (crates/planner/tests/fixtures).
-    fn catalog() -> Catalog {
-        let pack = include_str!("../../../crates/planner/tests/fixtures/setpack.set19.json");
-        Catalog::from_setpack(&serde_json::from_str(pack).unwrap())
-    }
 
     fn card(name: &str) -> CardRead {
         CardRead {
@@ -166,7 +160,7 @@ mod tests {
 
     #[test]
     fn a_slot_is_what_its_name_stands_for() {
-        let names = ShopNames::new(&catalog());
+        let names = ShopNames::new(&set19());
         let akalis = ["DA_AkaliKDA19", "DA_Akali_TrueDamage19"];
         for (name, occupied, kind, ids) in [
             ("JINX", true, SlotKind::Resolved, &["DA_Jinx19"][..]),
@@ -192,7 +186,7 @@ mod tests {
 
     #[test]
     fn a_hidden_shops_cards_are_unknown() {
-        let names = ShopNames::new(&catalog());
+        let names = ShopNames::new(&set19());
         let read = |visible| ShopRead {
             visible,
             cards: std::array::from_fn(|i| CardRead {

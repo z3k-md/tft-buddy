@@ -2,13 +2,9 @@
 
 use std::collections::HashSet;
 
+use buddy_set::testing::{set19, set19_pack};
 use buddy_set::*;
 use serde_json::Value;
-
-fn set19() -> Catalog {
-    let pack = include_str!("../../planner/tests/fixtures/setpack.set19.json");
-    Catalog::from_setpack(&serde_json::from_str(pack).unwrap())
-}
 
 /// The bundled pack is refreshed from the live patch, so this has no counts or names. It must read
 /// without losing a field and build a catalog as sound as [`Catalog`] says, with what the board and

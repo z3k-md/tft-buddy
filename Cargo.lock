@@ -421,6 +421,7 @@ dependencies = [
 name = "buddy-set"
 version = "0.3.1"
 dependencies = [
+ "buddy-set",
  "serde",
  "serde_json",
  "ts-rs",

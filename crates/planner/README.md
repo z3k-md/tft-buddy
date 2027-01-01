@@ -50,12 +50,13 @@ strings; `None` is `null`.
 
 ## Fixtures
 
-The logic tests, Rust and TS, run on `tests/fixtures/`. `setpack.set19.json` and
-`gamedata.set19.json` are frozen copies of the bundled `data/` files, so refreshing `data/` for a
-patch changes no test; the bundled files themselves get one structural test each
-(`crates/set/tests/catalog.rs`, `crates/link/tests/setpack.rs`). `catalog.json` is a slice of the
-frozen set pack, and `tests/store/catalog.rs` checks it against that pack. `team_codes.json` holds the
-team-code vectors from docs/team-codes.md, read by `tests/store/team_codes.rs`. The rest are what
-Rust sends the UI in cases its tests and its browser mock use, held to the types by
-`tests/fixtures.rs`; the marks in `shop_scenarios.json` are checked against the real `ShopMarker` in
-`tests/store/marks.rs`. `neighbours.json` holds the UI's hex neighbours to Rust's.
+The logic tests, Rust and TS, run on `tests/fixtures/` and on `setpack.set19.json`, which is
+`crates/set`'s and which Rust's tests read with `buddy_set::testing`. It and `gamedata.set19.json`
+are frozen copies of the bundled `data/` files, so refreshing `data/` for a patch changes no test;
+the bundled files themselves get one structural test each (`crates/set/tests/catalog.rs`,
+`crates/link/tests/setpack.rs`). `catalog.json` is a slice of the frozen set pack, and
+`tests/store/catalog.rs` checks it against that pack. `team_codes.json` holds the team-code vectors
+from docs/team-codes.md, read by `tests/store/team_codes.rs`. The rest are what Rust sends the UI in
+cases its tests and its browser mock use, held to the types by `tests/fixtures.rs`; the marks in
+`shop_scenarios.json` are checked against the real `ShopMarker` in `tests/store/marks.rs`.
+`neighbours.json` holds the UI's hex neighbours to Rust's.

@@ -1,7 +1,14 @@
-use crate::Catalog;
+//! For tests, this crate's and others': Set 19 as it was frozen, so a refresh of
+//! `data/setpack.json` changes none of them.
 
-/// The frozen Set 19 catalog: a refresh of `data/setpack.json` changes no test.
+use crate::{Catalog, SetPack};
+
+/// `tests/fixtures/setpack.set19.json`, a copy of the bundled pack.
+pub fn set19_pack() -> SetPack {
+    serde_json::from_str(include_str!("../tests/fixtures/setpack.set19.json")).unwrap()
+}
+
+/// The catalog of [`set19_pack`].
 pub fn set19() -> Catalog {
-    let pack = include_str!("../../planner/tests/fixtures/setpack.set19.json");
-    Catalog::from_setpack(&serde_json::from_str(pack).unwrap())
+    Catalog::from_setpack(&set19_pack())
 }

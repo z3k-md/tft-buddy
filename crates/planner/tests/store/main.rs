@@ -9,13 +9,14 @@ use std::sync::{Arc, LazyLock};
 
 use buddy_planner::team_code;
 use buddy_planner::*;
+use buddy_set::testing::set19;
 use buddy_set::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 #[path = "../common/mod.rs"]
 mod common;
-use common::{Case, ShopScenario, TempDir, save, set19};
+use common::{Case, ShopScenario, TempDir, save};
 
 const T0: u64 = 1_797_000_000_000;
 
