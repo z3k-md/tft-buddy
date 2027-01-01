@@ -61,7 +61,7 @@ impl StarLog {
     pub fn new(path: PathBuf, now_ms: u64) -> StarLog {
         let mut log = StarLog {
             path,
-            watch: StarWatch::new(),
+            watch: StarWatch::default(),
             warned: false,
         };
         log.write(now_ms, Event::Start);
@@ -69,7 +69,7 @@ impl StarLog {
     }
 
     pub fn new_match(&mut self, t_ms: u64) {
-        self.watch = StarWatch::new();
+        self.watch = StarWatch::default();
         self.write(t_ms, Event::Match);
     }
 

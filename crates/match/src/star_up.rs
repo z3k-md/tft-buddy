@@ -49,7 +49,8 @@ impl Stars {
             match star? {
                 1 => stars.one += 1,
                 2 => stars.two += 1,
-                _ => stars.three += 1,
+                3 => stars.three += 1,
+                _ => return None,
             }
         }
         Some(stars)
@@ -114,10 +115,6 @@ struct Run {
 }
 
 impl StarWatch {
-    pub fn new() -> StarWatch {
-        StarWatch::default()
-    }
-
     /// Takes the open shop as seen at `t_ms`, and returns the cards bought since the last time.
     /// `changed`: the slots that don't look as they did just before.
     pub fn shop(
@@ -302,7 +299,7 @@ mod tests {
 
     /// A match with a settled board of `s` and a full shop, at 1000.
     fn started(s: Stars) -> StarWatch {
-        let mut w = StarWatch::new();
+        let mut w = StarWatch::default();
         assert_eq!(boards(&mut w, s, 0, 1000), None);
         assert!(w.still(1000, FULL).is_empty());
         w
