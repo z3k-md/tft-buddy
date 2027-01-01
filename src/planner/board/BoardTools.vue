@@ -17,6 +17,8 @@
     board: BoardSeen | null;
     /** Null while there's nothing to say of it. */
     breakdown: Breakdown | null;
+    /** It's still the last board's. */
+    busy: boolean;
     actions: PlanActions;
   }>();
   const emit = defineEmits<{
@@ -31,6 +33,7 @@
     <span
       v-if="breakdown"
       class="placed"
+      :aria-busy="busy"
       v-on="
         tips.label(
           breakdown.exact
@@ -42,17 +45,18 @@
       <Average :of="breakdown.avg_place" />
       {{ breakdown.exact ? '' : '≈ ' }}{{ fmtGames(breakdown.games, true) }}
     </span>
-    <button
+    <!-- The tooltip isn't the button's own: it says why that's off. -->
+    <span
       v-if="board"
-      class="tool"
-      :disabled="!board.units || reading"
+      class="why"
       v-on="
         tips.label(board.units ? 'Copy your board in the game' : 'No board seen yet this match')
       "
-      @click="emit('snapshot')"
     >
-      <Glyph name="snapshot" /><span>{{ reading ? 'Reading…' : 'Snapshot' }}</span>
-    </button>
+      <button class="tool" :disabled="!board.units || reading" @click="emit('snapshot')">
+        <Glyph name="snapshot" /><span>{{ reading ? 'Reading…' : 'Snapshot' }}</span>
+      </button>
+    </span>
     <button
       class="tool"
       :disabled="!plan.canUndo"
@@ -88,13 +92,28 @@
     white-space: nowrap;
   }
 
+  /* As what's under the board (BoardStats.vue): only a slow one dims it. */
+  .placed[aria-busy='true'] {
+    opacity: 0.5;
+    transition: opacity 0s 0.25s;
+  }
+
   .placed .average {
     font-size: 22px;
+  }
+
+  .why {
+    display: flex;
   }
 
   .tool {
     width: auto;
     gap: 8px;
     padding: 0 12px 0 10px;
+  }
+
+  .tool:disabled {
+    /* A press on it is the page's, which leaves the keyboard in the search. */
+    pointer-events: none;
   }
 </style>

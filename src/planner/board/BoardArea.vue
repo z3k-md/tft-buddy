@@ -135,6 +135,7 @@
           :plan="plan"
           :board="board"
           :breakdown="placed"
+          :busy="busy"
           :actions="actions"
           @snapshot="emit('snapshot')"
         />
