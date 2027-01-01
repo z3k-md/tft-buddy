@@ -6,7 +6,7 @@ import type { MarksSwitch } from '../marks';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith, type CompBoard } from './plans';
-import type { Hex, PlanState, TeamCodeExport } from '../contract';
+import type { Hex, PlanSummary, TeamCodeExport } from '../contract';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
@@ -38,8 +38,8 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
   /** One champion in for another; undone as one change. */
   function replaceUnit(out: string, unit_id: string) {
     void edit((s) => {
-      const index = s.active.units.findIndex((u) => u.unit_id === out);
-      return index < 0 ? null : { kind: 'replace', index, unit_id };
+      const at = s.active.units.findIndex((u) => u.unit_id === out);
+      return at < 0 ? null : { kind: 'replace', index: at, unit_id };
     });
   }
   function removeLast() {
@@ -94,20 +94,19 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
     const name = called.trim() || null;
-    const same = (s: PlanState) => planWith(s.plans, known, bonus_traits, s.active.id);
+    const found: { plan?: PlanSummary; up?: boolean } = {};
     const out = await edit((s) => {
-      const plan = same(s);
+      const plan = planWith(s.plans, known, bonus_traits, s.active.id);
+      found.plan = plan;
+      found.up = plan?.id === s.active.id;
       if (!plan) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
-      return plan.id === s.active.id ? null : { kind: 'load', plan_id: plan.id };
+      return found.up ? null : { kind: 'load', plan_id: plan.id };
     });
-    if (out?.report?.kind === 'add_comp') {
-      const { skipped } = out.report;
-      if (skipped.length) toast(`Added ${called} · ${skipped.length} not in this set`, 'info');
-      return true;
-    }
-    const plan = state.value && same(state.value);
-    if (!plan || plan.id !== state.value?.active.id) return false;
-    if (plan.name !== name) toast(`Opened “${plan.name}”, which has the same board`, 'info');
+    if (!out && !found.up) return false;
+    if (found.plan && found.plan.name !== name)
+      toast(`Opened “${found.plan.name}”, which has the same board`, 'info');
+    const skipped = out?.report?.kind === 'add_comp' ? out.report.skipped.length : 0;
+    if (skipped) toast(`Added ${called} · ${skipped} not in this set`, 'info');
     return true;
   }
 
@@ -125,17 +124,16 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
   }
 
   /** A way to an unlock as a board of its own. The shop marks it and the board it's from. */
-  async function holdRoute(name: string, board: CompBoard): Promise<boolean> {
+  async function holdRoute(name: string, board: CompBoard) {
     const from = state.value?.active.id;
-    if (!(await openBoard(name, board, false))) return false;
+    if (!(await openBoard(name, board, false))) return;
     const to = state.value?.active.id;
     // One with no champions has nothing to mark, and may have gone as it was left.
     const marks = state.value?.plans.some((p) => p.id === from && p.unit_ids.length);
-    if (!from || !to || from === to) return true;
+    if (!from || !to || from === to) return;
     // The first one lit is the one that's up, so lighting the other can't put it out.
     await edit({ kind: 'light', plan_id: to, on: true });
     if (marks) await edit({ kind: 'light', plan_id: from, on: true });
-    return true;
   }
 
   async function importCode(code: string): Promise<boolean> {
@@ -145,10 +143,8 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     return true;
   }
 
-  async function saveAs(name: string): Promise<boolean> {
-    if (!(await edit({ kind: 'save_as', name }))) return false;
-    toast(`Saved as “${name}”`, 'ok');
-    return true;
+  async function saveAs(name: string) {
+    if (await edit({ kind: 'save_as', name })) toast(`Saved as “${name}”`, 'ok');
   }
 
   async function copyCode(code: TeamCodeExport) {

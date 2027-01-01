@@ -11,7 +11,7 @@ export type PlannerBridge = ReturnType<typeof plannerBridge>;
 /** A refusal of an edit as an EditError, whatever shape it arrived in. */
 export function asEditError(e: unknown): EditError {
   if (e && typeof e === 'object' && 'code' in e && 'message' in e) return e as EditError;
-  return { code: 'bad_index', message: errorText(e) };
+  return { code: 'broke', message: errorText(e) };
 }
 
 function refused(e: unknown): never {

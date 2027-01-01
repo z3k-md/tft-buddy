@@ -189,9 +189,7 @@ describe('usePlanActions', () => {
   test('a route held opens beside the board it is from, and the shop marks both', async () => {
     const { planner, actions } = await setup();
     const from = planner.state.value!.active.id;
-    expect(await actions.holdRoute('Smeech', { unit_ids: [JINX, LUX], bonus_traits: [] })).toBe(
-      true
-    );
+    await actions.holdRoute('Smeech', { unit_ids: [JINX, LUX], bonus_traits: [] });
     const { active, tabs } = planner.state.value!;
     expect(active.name).toBe('Smeech');
     expect(
@@ -230,7 +228,7 @@ describe('usePlanActions', () => {
     await actions.browseComp('Other', { unit_ids: [JINX], bonus_traits: [] });
     const other = planner.state.value!.active.id;
     await actions.newPlan();
-    expect(await actions.holdRoute('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] })).toBe(true);
+    await actions.holdRoute('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] });
     const { active, tabs } = planner.state.value!;
     expect(active.name).toBe('Sona');
     expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([other, active.id]);
