@@ -9,7 +9,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::numbers::UnitNo;
-use super::tally::{Finish, Tally};
+use super::tally::{Ended, Tally};
 use super::units::Units;
 use super::{Boards, Levels, MIN_SHOWN};
 
@@ -63,7 +63,7 @@ pub(super) struct Close {
 
 impl Close {
     /// A board without `missing` of the team and with `others` beside it.
-    pub fn add(&mut self, missing: Units, others: Units, finish: Finish) {
+    pub fn add(&mut self, missing: Units, others: Units, finish: Ended) {
         if missing == Units::default() {
             self.whole.add(finish);
             for unit in others.iter() {

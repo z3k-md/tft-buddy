@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::super::MIN_SHOWN;
 use super::super::items::SLOTS;
 use super::super::numbers::{ItemNo, UnitNo};
-use super::super::tally::{Finish, Tally};
+use super::super::tally::{Ended, Tally};
 use super::super::{Boards, UnitCopy};
 use super::{ComponentUse, Game};
 
@@ -22,7 +22,7 @@ const MIN_COMPONENTS: f64 = 0.5;
 
 /// An emblem of the board and the champion it goes on.
 #[derive(Clone, Copy)]
-pub(super) struct Worn {
+pub(super) struct WornEmblem {
     pub emblem: ItemNo,
     pub by: UnitNo,
 }
@@ -35,7 +35,7 @@ struct Builds {
 }
 
 impl Builds {
-    fn add(&mut self, items: Vec<ItemNo>, finish: Finish) {
+    fn add(&mut self, items: Vec<ItemNo>, finish: Ended) {
         self.all.add(finish);
         self.each.entry(items).or_default().add(finish);
     }
@@ -110,7 +110,7 @@ impl Boards {
         &self,
         near: &[Game],
         board: &[UnitNo],
-        worn: &[Worn],
+        worn: &[WornEmblem],
     ) -> Vec<Vec<ItemNo>> {
         let held = self.held(near, board, worn);
         let build = |(at, unit): (usize, &UnitNo)| {
@@ -123,7 +123,7 @@ impl Boards {
         board.iter().enumerate().map(build).collect()
     }
 
-    fn held(&self, near: &[Game], board: &[UnitNo], worn: &[Worn]) -> BTreeMap<UnitNo, Held> {
+    fn held(&self, near: &[Game], board: &[UnitNo], worn: &[WornEmblem]) -> BTreeMap<UnitNo, Held> {
         let mut held: BTreeMap<_, _> = board.iter().map(|&u| (u, Held::default())).collect();
         for g in near {
             for UnitCopy { unit, items, .. } in self.copies_of(g.board) {

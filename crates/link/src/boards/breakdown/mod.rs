@@ -18,10 +18,10 @@ use ts_rs::TS;
 use super::fit::Change;
 use super::items::SLOTS;
 use super::numbers::{BoardNo, ItemNo, UnitNo};
-use super::tally::{Finish, Placed};
+use super::tally::{Ended, Placed};
 use super::units::Units;
 use super::{Boards, LevelCell, Levels, MIN_SHOWN, UnitCopy};
-use builds::Worn;
+use builds::WornEmblem;
 
 /// Fewest boards for a level's usual board.
 const MIN_USUAL: u32 = 10;
@@ -98,14 +98,14 @@ pub struct ComponentUse {
 }
 
 /// The board asked about.
-struct Asked {
+struct AskedBoard {
     units: Vec<UnitNo>,
     team: Units,
     /// `None` for one on none of these boards.
     emblems: Vec<Option<ItemNo>>,
 }
 
-impl Asked {
+impl AskedBoard {
     /// `None` when it's hardly begun, or has a champion these boards don't know.
     fn of(boards: &Boards, unit_ids: &[String], bonus_traits: &[String]) -> Option<Self> {
         let units = unit_ids.iter().map(|id| boards.unit(id));
@@ -132,7 +132,7 @@ struct Found<'a> {
 /// A ranked board close to the one asked about.
 struct Game {
     board: BoardNo,
-    finish: Finish,
+    finish: Ended,
     /// Champions on it, copies too.
     size: usize,
     units: Units,
@@ -163,7 +163,7 @@ impl Boards {
     /// The board with these champions, and an emblem for each of `bonus_traits`. `None` when it's
     /// hardly begun, has a champion these boards don't know, or too few are close to it.
     pub fn breakdown(&self, unit_ids: &[String], bonus_traits: &[String]) -> Option<Breakdown> {
-        let asked = Asked::of(self, unit_ids, bonus_traits)?;
+        let asked = AskedBoard::of(self, unit_ids, bonus_traits)?;
         let near = self.near(asked.team);
         let found = self.found(&asked, &near)?;
         let holders = self.emblem_holders(&near);
@@ -194,7 +194,7 @@ impl Boards {
     /// [`Self::breakdown`].
     pub fn full_builds(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<String> {
         let builds = || {
-            let asked = Asked::of(self, unit_ids, bonus_traits)?;
+            let asked = AskedBoard::of(self, unit_ids, bonus_traits)?;
             let near = self.near(asked.team);
             self.found(&asked, &near)?;
             Some(self.builds_on(&asked, &near, &self.emblem_holders(&near)))
@@ -209,7 +209,7 @@ impl Boards {
     }
 
     /// What `near`, the boards close to the one asked about, say of it; `None` when they're too few.
-    fn found<'a>(&self, asked: &Asked, near: &'a [Game]) -> Option<Found<'a>> {
+    fn found<'a>(&self, asked: &AskedBoard, near: &'a [Game]) -> Option<Found<'a>> {
         // No board has an emblem these don't know.
         let emblems: Option<Vec<ItemNo>> = asked.emblems.iter().copied().collect();
         let with = |g: &&Game| emblems.as_ref().is_some_and(|e| self.holds_all(g.board, e));
@@ -233,7 +233,12 @@ impl Boards {
     }
 
     /// The best build on each champion of the board, its emblems on whoever usually holds them.
-    fn builds_on(&self, asked: &Asked, near: &[Game], holders: &EmblemHolders) -> Vec<Vec<ItemNo>> {
+    fn builds_on(
+        &self,
+        asked: &AskedBoard,
+        near: &[Game],
+        holders: &EmblemHolders,
+    ) -> Vec<Vec<ItemNo>> {
         let emblems: Vec<ItemNo> = asked.emblems.iter().flatten().copied().collect();
         let worn = worn(holders, &emblems, &asked.units);
         self.best_builds(near, &asked.units, &worn)
@@ -301,13 +306,13 @@ impl Boards {
 }
 
 /// Who on the board holds each of its emblems: whoever does most, one each.
-fn worn(holders: &EmblemHolders, emblems: &[ItemNo], board: &[UnitNo]) -> Vec<Worn> {
-    let mut worn: Vec<Worn> = Vec::new();
+fn worn(holders: &EmblemHolders, emblems: &[ItemNo], board: &[UnitNo]) -> Vec<WornEmblem> {
+    let mut worn: Vec<WornEmblem> = Vec::new();
     for &emblem in emblems {
         let free = board.iter().copied();
         let free = free.filter(|&u| worn.iter().all(|w| w.by != u));
         if let Some(by) = usual_holder(holders, emblem, free) {
-            worn.push(Worn { emblem, by });
+            worn.push(WornEmblem { emblem, by });
         }
     }
     worn

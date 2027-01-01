@@ -34,7 +34,7 @@ pub(crate) use items::THIEFS_GLOVES;
 pub use levels::{LevelCell, Levels};
 use numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 pub use store::BoardStore;
-use tally::{Cell, Finish, Tally};
+use tally::{Cell, Ended, Tally};
 
 /// Fewest boards for what they average to be shown.
 const MIN_SHOWN: u32 = 25;
@@ -182,8 +182,8 @@ impl Boards {
         self.columns.level[b.0 as usize]
     }
 
-    fn finish(&self, b: BoardNo) -> Finish {
-        Finish {
+    fn finish(&self, b: BoardNo) -> Ended {
+        Ended {
             cell: self.cells[b.0 as usize],
             place: self.columns.place[b.0 as usize],
         }

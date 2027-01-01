@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::super::numbers::BoardNo;
-use super::super::tally::{Cell, Finish, Placed};
+use super::super::tally::{Cell, Ended, Placed};
 use super::super::{Boards, Levels, UnitCopy};
 use super::index::UnitInfo;
 use super::kept::Kept;
@@ -71,13 +71,13 @@ impl Scores {
         let mut cells = vec![[Placed::default(); Cell::COUNT]; count];
         let mut placed = vec![[Placed::default(); LEVELS]; count];
         for (b, &group) in boards.all().zip(&groups) {
-            let Finish { cell, place } = boards.finish(b);
+            let Ended { cell, place } = boards.finish(b);
             let level = usize::from(boards.level(b)).min(LEVELS - 1);
             cells[usize::from(group)][cell.index()].add(place);
             placed[usize::from(group)][level].add(place);
         }
         let own = boards.all().zip(&groups).map(|(b, &group)| {
-            let Finish { cell, place } = boards.finish(b);
+            let Ended { cell, place } = boards.finish(b);
             let alike = cells[usize::from(group)][cell.index()].average();
             (f64::from(place) - alike.unwrap_or(AVERAGE)) as f32
         });

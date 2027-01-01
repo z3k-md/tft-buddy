@@ -27,7 +27,7 @@ impl Cell {
 
 /// How a board ended: the boards it compares with, and its placement.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Finish {
+pub(super) struct Ended {
     pub cell: Cell,
     pub place: u8,
 }
@@ -73,8 +73,8 @@ impl Default for Tally {
     }
 }
 
-impl FromIterator<Finish> for Tally {
-    fn from_iter<I: IntoIterator<Item = Finish>>(finishes: I) -> Self {
+impl FromIterator<Ended> for Tally {
+    fn from_iter<I: IntoIterator<Item = Ended>>(finishes: I) -> Self {
         let mut tally = Self::default();
         finishes.into_iter().for_each(|f| tally.add(f));
         tally
@@ -82,7 +82,7 @@ impl FromIterator<Finish> for Tally {
 }
 
 impl Tally {
-    pub fn add(&mut self, finish: Finish) {
+    pub fn add(&mut self, finish: Ended) {
         self.0[usize::from(finish.cell.0)].add(finish.place);
     }
 
@@ -156,7 +156,7 @@ mod tests {
     /// `n` boards at a level with six items, all placed the same.
     fn placed(n: usize, level: u8, place: u8) -> Tally {
         let cell = Cell::of(level, 6);
-        std::iter::repeat_n(Finish { cell, place }, n).collect()
+        std::iter::repeat_n(Ended { cell, place }, n).collect()
     }
 
     /// The difference before it's shrunk.

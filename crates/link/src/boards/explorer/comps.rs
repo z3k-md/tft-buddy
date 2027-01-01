@@ -27,31 +27,31 @@ const FEW_ROWS: usize = 3;
 const DEPTHS: usize = 1 << u8::BITS;
 
 /// What the player asked for, as a comp's picture must show it.
-pub(super) struct Asked {
+pub(super) struct Typed {
     pub steps: Vec<Step>,
-    pub items: Vec<AskedItem>,
+    pub items: Vec<TypedItem>,
     pub units: Vec<UnitNo>,
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct AskedItem {
+pub(super) struct TypedItem {
     pub item: ItemNo,
     /// `None` for whoever holds it.
     pub on: Option<UnitNo>,
 }
 
-impl Asked {
+impl Typed {
     /// `atoms` may be fewer than were typed. The champions typed are `units`, all of them.
     fn of(atoms: &[Atom], units: &[UnitNo]) -> Self {
         let item = |a: &Atom| {
             let on = a.holder();
-            a.item().map(|item| AskedItem { item, on })
+            a.item().map(|item| TypedItem { item, on })
         };
-        let mut items: Vec<AskedItem> = atoms.iter().filter_map(item).collect();
+        let mut items: Vec<TypedItem> = atoms.iter().filter_map(item).collect();
         // Components that can only make one item are as good as that item.
         let made = atoms.iter().find_map(Atom::made);
         if let (Some(&[item]), true) = (made, items.is_empty()) {
-            items.push(AskedItem { item, on: None });
+            items.push(TypedItem { item, on: None });
         }
         Self {
             steps: atoms.iter().filter_map(Atom::step).collect(),
@@ -83,7 +83,7 @@ impl Boards {
     /// The comps with all of the terms, and when those are hardly any, with fewer of them.
     pub(super) fn comp_groups(&self, set: &Set, atoms: &Atoms) -> Vec<CompGroup> {
         let units: Vec<UnitNo> = atoms.units().iter().map(|u| u.unit).collect();
-        let asked = Asked::of(&atoms.all, &units);
+        let asked = Typed::of(&atoms.all, &units);
         let typed = atoms.all.len();
         let mut groups = Vec::new();
         let rows = self.comp_rows(set, &asked, if typed == 0 { ALL_ROWS } else { ROWS });
@@ -124,7 +124,7 @@ impl Boards {
         ways.sort_by_key(|(_, set)| Reverse(set.len()));
         ways.truncate(WAYS);
         let groups = ways.iter().map(|(gone, set)| {
-            let asked = Asked::of(&set.atoms, units);
+            let asked = Typed::of(&set.atoms, units);
             let terms = (0..).zip(&atoms.of);
             let mut rows = self.depth_rows(set);
             rows.retain(|r| r.usual);
@@ -141,7 +141,7 @@ impl Boards {
     }
 
     /// The comps on the set's boards, best first, at most `top`.
-    fn comp_rows(&self, set: &Set, asked: &Asked, top: usize) -> Vec<CompRow> {
+    fn comp_rows(&self, set: &Set, asked: &Typed, top: usize) -> Vec<CompRow> {
         let mut rows = self.depth_rows(set);
         if rows.iter().filter(|r| r.usual).count() >= FEW_ROWS {
             rows.retain(|r| r.usual);
@@ -199,7 +199,7 @@ impl Boards {
         rows
     }
 
-    fn best_rows(&self, set: &Set, rows: Vec<Row>, asked: &Asked, top: usize) -> Vec<CompRow> {
+    fn best_rows(&self, set: &Set, rows: Vec<Row>, asked: &Typed, top: usize) -> Vec<CompRow> {
         let average = |row: Row| (set.average_of(row.sum), row);
         let mut rows: Vec<(f64, Row)> = rows.into_iter().map(average).collect();
         rows.sort_by(|(a, _), (b, _)| a.total_cmp(b));

@@ -50,7 +50,7 @@ fn sought(filter: &Filter) -> Option<&str> {
 
 /// A champion's finished builds, all of them and those with each item by its number.
 #[derive(Debug)]
-pub(super) struct Held {
+pub(super) struct ByItem {
     all: Portion,
     with: Vec<Portion>,
 }
@@ -109,7 +109,7 @@ impl Boards {
             &[item] if anywhere => {
                 let held = self.explorer.held.get(asked, |&asked| {
                     let fitted = self.fitted_beside(levels, others, asked)?;
-                    Some(Held {
+                    Some(ByItem {
                         all: fitted.some(|_| true),
                         with: fitted.by_item(),
                     })

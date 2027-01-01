@@ -7,7 +7,7 @@ use super::super::Boards;
 use super::super::numbers::{BoardNo, ItemNo, UnitNo};
 use super::super::units::Units;
 use super::CompCarrier;
-use super::comps::{Asked, AskedItem};
+use super::comps::{Typed, TypedItem};
 use super::holders::thin;
 use super::index::Step;
 
@@ -82,7 +82,7 @@ impl Carrying {
 
 /// An item typed and, when it isn't asked of one champion, how often each wears it on some boards.
 struct Worn {
-    asked: AskedItem,
+    asked: TypedItem,
     by: Vec<u32>,
 }
 
@@ -95,7 +95,7 @@ impl Worn {
 }
 
 impl Boards {
-    pub(super) fn picture(&self, boards: &[BoardNo], asked: &Asked, steps: &[Step]) -> Picture {
+    pub(super) fn picture(&self, boards: &[BoardNo], asked: &Typed, steps: &[Step]) -> Picture {
         let boards = thin(boards, READ);
         let mut carrying = Carrying {
             on: vec![0; self.columns.units.len()],
@@ -151,9 +151,9 @@ impl Boards {
         Units::of(self.units_of(b))
     }
 
-    fn worn(&self, boards: &[BoardNo], items: &[AskedItem]) -> Vec<Worn> {
+    fn worn(&self, boards: &[BoardNo], items: &[TypedItem]) -> Vec<Worn> {
         let by = vec![0; self.columns.units.len()];
-        let none = |&asked: &AskedItem| Worn {
+        let none = |&asked: &TypedItem| Worn {
             asked,
             by: by.clone(),
         };
@@ -176,7 +176,7 @@ impl Boards {
     fn shown_board(
         &self,
         boards: &[BoardNo],
-        asked: &Asked,
+        asked: &Typed,
         steps: &[Step],
         wearers: Units,
     ) -> BoardNo {
@@ -201,7 +201,7 @@ impl Boards {
         self.usual_board(if worn.is_empty() { suiting } else { &worn })
     }
 
-    fn reach(&self, b: BoardNo, asked: &Asked, steps: &[Step]) -> Reach {
+    fn reach(&self, b: BoardNo, asked: &Typed, steps: &[Step]) -> Reach {
         let units = self.on(b);
         let reach = |step: &Step| {
             let info = self.explorer.trait_info(step.of);

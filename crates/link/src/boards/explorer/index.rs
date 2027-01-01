@@ -7,7 +7,7 @@ use super::super::units::Units;
 use super::super::{Boards, Comp, Levels, items, run};
 use super::UnitSpecial;
 use super::atom::{Atom, Starred};
-use super::gains::Held;
+use super::gains::ByItem;
 use super::kept::Kept;
 use super::mask::Mask;
 use super::score::Scores;
@@ -130,7 +130,7 @@ pub(in super::super) struct Index {
     /// The artifacts and radiants on a champion, over all the boards.
     pub(super) special: Kept<Starred, UnitSpecial>,
     /// A champion's builds by what they hold, over all the boards.
-    pub(super) held: Kept<Starred, Option<Held>>,
+    pub(super) held: Kept<Starred, Option<ByItem>>,
 }
 
 /// What is on the boards.
