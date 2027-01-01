@@ -62,9 +62,15 @@ fn placement(estimate: f64) -> f64 {
 }
 
 impl Set {
-    /// In bytes, all but what's only worked out once asked.
+    /// In bytes, all but what's only worked out once asked. What its terms' own sets have counts here
+    /// too, as it may outlast them.
     pub fn size(&self) -> usize {
-        size_of_val(&self.boards[..]) + size_of_val(&self.with[..])
+        let counts = match &self.each[..] {
+            // The set's own.
+            [_] => 1,
+            each => 1 + each.len(),
+        };
+        size_of_val(&self.boards[..]) + counts * size_of_val(&self.with[..])
     }
 
     pub fn len(&self) -> usize {
