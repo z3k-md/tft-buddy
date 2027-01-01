@@ -26,15 +26,15 @@
     light: [traitId: string | null];
     pickCollab: [group: number | null];
   }>();
-  const { question, answer, ranked, toggle, traitTerm } = props.finder;
+  const { question, answer, ranked, pick, traitTerm } = props.finder;
 
   const explored = computed(() => answer.value?.explored);
   const pinned = computed(() => question.value.findLast((t) => t.kind === 'trait')?.id ?? null);
-  function pick(id: string) {
+  function pickTrait(id: string) {
     const term = traitTerm(id, props.plan.byTrait.get(id)?.count ?? 0);
-    if (term) toggle(term);
+    if (term) pick(term);
   }
-  const search = (id: string, count: number) => toggle({ kind: 'trait', id, count });
+  const search = (id: string, count: number) => pick({ kind: 'trait', id, count });
 </script>
 
 <template>
@@ -45,7 +45,7 @@
       :tallies="plan.tallies"
       :pinned="pinned"
       @hover="(id) => emit('light', id)"
-      @pin="pick"
+      @pin="pickTrait"
     />
   </div>
   <div v-else-if="explored">

@@ -94,7 +94,7 @@ export function letGo(terms: readonly Term[]): Term[] {
 
 /** A term clicked on the page. The trait at the breakpoint it's at comes off again, and an item
  * takes the place of the components that made it. */
-export function toggleTerm(index: CatalogIndex, terms: readonly Term[], term: Term): Term[] {
+export function pickTerm(index: CatalogIndex, terms: readonly Term[], term: Term): Term[] {
   const key = termKey(term);
   if (term.kind === 'trait' && terms.some((t) => termKey(t) === key))
     return terms.filter((t) => termKey(t) !== key);

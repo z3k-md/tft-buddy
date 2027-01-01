@@ -20,7 +20,7 @@
     actions: PlanActions;
   }>();
   const emit = defineEmits<{ light: [traitId: string | null] }>();
-  const { question, hit, toggle } = props.finder;
+  const { question, hit, pick } = props.finder;
 
   const SHOWN = 3;
   const emblems = computed(() => {
@@ -49,7 +49,7 @@
         @pointerenter="emit('light', e.trait)"
         @click="
           $event.ctrlKey || $event.metaKey
-            ? toggle(itemTerm(index, e.id))
+            ? pick(itemTerm(index, e.id))
             : actions.adjustEmblem(e.trait, true)
         "
         @contextmenu.prevent="actions.adjustEmblem(e.trait, false)"

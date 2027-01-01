@@ -75,7 +75,7 @@ export function useItemList(opts: {
   /** Only the craftable items there are numbers for, and enough of them. */
   sure?: boolean;
 }) {
-  const { question, levels, answer, itemKind, tab, ask, toggle, dropLast } = opts.finder;
+  const { question, levels, answer, itemKind, tab, ask, dropLast } = opts.finder;
   const crafted = computed(() => new Set(opts.pack.value?.items));
   const holding = computed(() => holdingOf(opts.index(), opts.finder, crafted.value));
 
@@ -216,7 +216,7 @@ export function useItemList(opts: {
       return opts.seek([...more, term], question.value.length ? levels.value : null);
     }
     if (held(id) && !holding.value) return dropLast(term);
-    if (opts.index().item(id)?.kind === 'emblem') return toggle(term);
+    if (opts.index().item(id)?.kind === 'emblem') return opts.finder.pick(term);
     const holds = (t: Term) => t.kind === 'item' && t.on === on;
     const rest = question.value.filter((t) => !holds(t) && t.kind !== 'component');
     const items = holdItem(itemsOf(question.value.filter(holds)), id);

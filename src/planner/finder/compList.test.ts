@@ -60,7 +60,7 @@ describe('useCompList', () => {
   test('a search lists the saved boards with it, and the comps the ranked boards play', async () => {
     const { finder, comps, names, saved } = setup();
     comps.sortBy('win_rate');
-    finder.toggle(kayle);
+    finder.pick(kayle);
     await settled();
     expect(saved()).toEqual(['Late']);
     const found = explored.comps.flatMap((g) => g.rows.map((r) => r.name));
@@ -95,7 +95,7 @@ describe('useCompList', () => {
     const jinx = { ...explored.comps[0].rows[0], key: 'jinx', name: 'Renegade', carriers: [] };
     const rows = [...explored.comps[0].rows, { ...jinx, unit_ids: [idOf('Jinx')] }];
     const { finder, names } = setup(pack, { ...explored, comps: [{ ...explored.comps[0], rows }] });
-    finder.toggle(kayle);
+    finder.pick(kayle);
     finder.text.value = 'nx';
     await settled();
     expect(finder.hits.value).toEqual([]);
@@ -106,7 +106,7 @@ describe('useCompList', () => {
 
   test('until the ranked boards are here, the pack answers', () => {
     const { finder, names } = setup({ ...pack, explorer_boards: null });
-    finder.toggle(kayle);
+    finder.pick(kayle);
     expect(names().sort()).toEqual(
       packCompsWith(pack, [kayle])
         .map((c) => c.name)

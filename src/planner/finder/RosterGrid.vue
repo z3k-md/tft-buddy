@@ -21,7 +21,7 @@
     /** Just these, in this order; every one by cost without them. */
     units?: readonly CatalogUnit[];
   }>();
-  const { toggle } = props.finder;
+  const { pick } = props.finder;
   const { addUnit, removeCopy } = props.actions;
 
   const roster = ref<HTMLElement | null>(null);
@@ -58,7 +58,7 @@
           :beside="beside"
           @add="(hex) => addUnit(u.id, hex)"
           @remove="removeCopy(u.id)"
-          @ask="toggle(unitTerm(index, u.id))"
+          @ask="pick(unitTerm(index, u.id))"
         />
       </div>
     </section>

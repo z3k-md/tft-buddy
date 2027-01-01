@@ -8,7 +8,7 @@ import type { PlannerBridge } from '../bridge';
 import type { CatalogIndex } from '../catalog';
 import { averageAt, LEVELS, toggleLevel } from '../levels';
 import type { Explored, ItemKind, LevelCell, Levels, OverviewPack, Term } from '../../contract';
-import { joinTerms, letGo, stepTo, toggleTerm } from '../terms';
+import { joinTerms, letGo, stepTo, pickTerm } from '../terms';
 import { useMatches } from './matches';
 import { useTabs, type FinderTab } from './tabs';
 import type { TermHit } from '../search/termSearch';
@@ -95,8 +95,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   function take(h: TermHit | undefined) {
     if (h) change(withHit(h));
   }
-  const toggle = (term: Term) =>
-    index.value && change(toggleTerm(index.value, question.value, term));
+  /** A term clicked on the page. */
+  const pick = (term: Term) => index.value && change(pickTerm(index.value, question.value, term));
   /** Takes a term off; what's typed after it stays. */
   const drop = (at: number) => (terms.value = letGo(terms.value.toSpliced(at, 1)));
   /** Takes the last term like this one off. */
@@ -116,14 +116,12 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     if (again) change([]);
     else ask([term], to);
   }
-  /** One star of a champion's; `again`, its usual one or better. */
-  function setStar(id: string, star: number, again: boolean) {
-    const all = question.value;
-    if (index.value)
-      change(again ? atUsualStar(index.value, all, id) : atStar(all, id, star, true));
-  }
+  const onlyStar = (id: string, star: number) => change(atStar(question.value, id, star, true));
+  const usualStar = (id: string) =>
+    index.value && change(atUsualStar(index.value, question.value, id));
+  /** One star of a champion's, or its usual one or better again. */
   const pickStar = (id: string, star: number) =>
-    setStar(id, star, isAtStar(question.value, id, star));
+    isAtStar(question.value, id, star) ? usualStar(id) : onlyStar(id, star);
   /** One of `LEVELS`, clicked. */
   const pickLevel = (at: number) => (levels.value = toggleLevel(levels.value, at));
   /** One star at one level, or neither again. */
@@ -132,7 +130,8 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     const there = levels.value?.from === from && levels.value.to === to;
     const again = there && isAtStar(question.value, id, star);
     levels.value = again ? null : { from, to };
-    setStar(id, star, again);
+    if (again) usualStar(id);
+    else onlyStar(id, star);
   }
 
   /** A term turned to its next one; what's typed after it stays. */
@@ -189,7 +188,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     busy: answers.busy,
     retry: answers.retry,
     take,
-    toggle,
+    pick,
     drop,
     dropLast,
     ask,

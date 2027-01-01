@@ -21,7 +21,7 @@
     /** Only the first few holders and carries. */
     brief?: boolean;
   }>();
-  const { answer, toggle } = props.finder;
+  const { answer, pick } = props.finder;
   const { addUnit, removeCopy } = props.actions;
 
   const BRIEF = 4;
@@ -75,7 +75,7 @@
       :own="l.own"
       @add="addUnit(r.unit_id)"
       @remove="removeCopy(r.unit_id)"
-      @ask="toggle(unitTerm(index, r.unit_id))"
+      @ask="pick(unitTerm(index, r.unit_id))"
     />
   </template>
 </template>

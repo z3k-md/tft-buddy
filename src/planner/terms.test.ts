@@ -11,7 +11,7 @@ import {
   stepTo,
   termName,
   termText,
-  toggleTerm,
+  pickTerm,
   unitTerm,
 } from './terms';
 
@@ -43,14 +43,14 @@ test('a champion or trait is there once; items can be there twice, six terms in 
 
 test('a click on a trait’s own breakpoint takes it off, on another moves it there', () => {
   const three = trait(3, 'Pentakill');
-  expect(toggleTerm(index, [three], three)).toEqual([]);
-  expect(names(toggleTerm(index, [three], trait(5, 'Pentakill')))).toEqual(['5 Pentakill']);
+  expect(pickTerm(index, [three], three)).toEqual([]);
+  expect(names(pickTerm(index, [three], trait(5, 'Pentakill')))).toEqual(['5 Pentakill']);
 });
 
 test('an item clicked takes the place of the components', () => {
   const held = [unit('Kayle'), item('B.F. Sword'), item('Sparring Gloves')];
   expect(held[1].kind).toBe('component');
-  expect(names(toggleTerm(index, held, item('Infinity Edge')))).toEqual(['Kayle', 'Infinity Edge']);
+  expect(names(pickTerm(index, held, item('Infinity Edge')))).toEqual(['Kayle', 'Infinity Edge']);
 });
 
 test('an item goes on the last champion, and the first champion takes the items before it', () => {

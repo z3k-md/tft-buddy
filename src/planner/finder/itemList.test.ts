@@ -59,7 +59,7 @@ describe('useItemList', () => {
 
   test("a champion has the pack's builds, and its items best first", async () => {
     const { finder, list } = setup();
-    finder.toggle(unit);
+    finder.pick(unit);
     await settled();
     expect(list.builds.value[0].rows).toHaveLength(all.builds.length);
     const deltas = list.items.value.flatMap((i) => i.delta ?? []);
@@ -70,7 +70,7 @@ describe('useItemList', () => {
 
   test('an item clicked is one it holds, up to three, and a right-click lets go', async () => {
     const { finder, list, asked, held } = setup();
-    finder.toggle(unit);
+    finder.pick(unit);
     const [a, b, c, d] = crafted;
     for (const id of [a, a, b]) list.pick(id);
     await settled();
@@ -97,8 +97,8 @@ describe('useItemList', () => {
       index.traits.find((t) => !t.unique && !t.lobby_dependent)!.id,
       2
     )!;
-    finder.toggle(jazz);
-    finder.toggle(itemTerm(index, crafted[1]));
+    finder.pick(jazz);
+    finder.pick(itemTerm(index, crafted[1]));
     list.pick(term.id);
     expect(sought.at(-1)).toEqual([[jazz, term], { from: 8, to: 8 }]);
     expect(finder.terms.value).toHaveLength(2);
@@ -111,14 +111,14 @@ describe('useItemList', () => {
     expect(plain.length).toBeGreaterThan(30);
     expect(plain).toEqual(list.items.value.map((i) => i.id).filter((id) => plain.includes(id)));
     expect(artifacts.length).toBeGreaterThan(0);
-    finder.toggle(unit);
+    finder.pick(unit);
     expect(list.others.value).toBeNull();
   });
 
   test('components show what they make, and who holds it', async () => {
     const { finder, list } = setup();
     const sword = index.catalog.items.find((i) => i.name === 'B.F. Sword')!;
-    finder.toggle(itemTerm(index, sword.id));
+    finder.pick(itemTerm(index, sword.id));
     await settled();
     const ids = slams.slams.map((s) => s.item_id).sort();
     expect(list.slams.value.map((s) => s.id).sort()).toEqual(ids);
@@ -137,7 +137,7 @@ describe('useItemList', () => {
       radiants: { average: 4.1, items: [on(other, 3.9), on(of, 4)] },
     };
     const { finder, list } = setup({ ...slams, special: its });
-    finder.toggle(unit);
+    finder.pick(unit);
     await settled();
     const listed = () => list.items.value.map((i) => [i.id, i.delta]);
     expect(list.kinds.value.map((k) => k.none)).toEqual([false, false, false]);
@@ -175,7 +175,7 @@ describe('useItemList', () => {
       radiants: { average: 4, items: [] },
     };
     const { finder, list } = setup({ ...slams, special: its });
-    finder.toggle(unit);
+    finder.pick(unit);
     finder.showItems('artifact');
     await settled();
     expect([list.kinds.value, list.kind.value]).toEqual([[], 'completed']);
@@ -189,7 +189,7 @@ describe('useItemList', () => {
     };
     const none = { ...slams, slams: [], items: [], builds: [], special: its };
     const { finder, list } = setup(none, true);
-    finder.toggle({ ...unit, star: 3 } as typeof unit);
+    finder.pick({ ...unit, star: 3 } as typeof unit);
     await settled();
     expect(list.kinds.value.map((k) => k.none)).toEqual([true, false, true]);
     expect(list.items.value.map((i) => i.id)).toEqual(['some']);
@@ -203,7 +203,7 @@ describe('useItemList', () => {
     };
     const { finder, list } = setup({ ...slams, special: its });
     expect(list.kinds.value).toEqual([]);
-    finder.toggle(unit);
+    finder.pick(unit);
     await settled();
     finder.showItems('radiant');
     expect(list.kinds.value.filter((k) => k.none).map((k) => k.kind)).toEqual(['radiant']);
@@ -211,7 +211,7 @@ describe('useItemList', () => {
     finder.showItems('artifact');
     expect(list.kind.value).toBe('artifact');
     finder.back();
-    finder.toggle(unit);
+    finder.pick(unit);
     await settled();
     expect(list.kinds.value).toHaveLength(3);
     expect(list.kind.value).toBe('completed');
@@ -219,19 +219,19 @@ describe('useItemList', () => {
 
   test('a champion at another star is a question for the ranked boards', async () => {
     const { finder, asked } = setup();
-    finder.toggle({ ...unit, star: 3 } as typeof unit);
+    finder.pick({ ...unit, star: 3 } as typeof unit);
     await settled();
     expect(asked).toEqual([]);
   });
 
   test('so is one at some final levels, or with an item on anyone', async () => {
     const { finder, asked } = setup();
-    finder.toggle(unit);
+    finder.pick(unit);
     finder.pickLevel(1);
     await settled();
     expect(asked).toEqual([]);
     finder.pickLevel(1);
-    finder.toggle(itemTerm(index, crafted[0]));
+    finder.pick(itemTerm(index, crafted[0]));
     finder.turn(1);
     await settled();
     expect(asked).toEqual([]);

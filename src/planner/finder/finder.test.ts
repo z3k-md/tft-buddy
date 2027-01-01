@@ -81,7 +81,7 @@ describe('useFinder', () => {
     // From Champions to Items.
     finder.step(1);
     finder.step(1);
-    finder.toggle({ kind: 'item', id: 'DA_InfinityEdge', on: null });
+    finder.pick({ kind: 'item', id: 'DA_InfinityEdge', on: null });
     expect(finder.tab.value).toBe('items');
     finder.step(-1);
     finder.step(-1);
@@ -134,7 +134,7 @@ describe('useFinder', () => {
 
   test('Esc clears the text, then the terms, then has nothing left', () => {
     const { finder, terms } = setup();
-    finder.toggle(unitTerm(index, idOf('Kayle')));
+    finder.pick(unitTerm(index, idOf('Kayle')));
     finder.text.value = 'ie';
     expect(finder.back()).toBe(true);
     expect([finder.text.value, terms()]).toEqual(['', 'Kayle']);
@@ -241,7 +241,7 @@ describe('useFinder', () => {
   test('a cell is one star at one level, and clicked again neither', () => {
     const { finder } = setup();
     const kayle = unitTerm(index, idOf('Kayle'));
-    finder.toggle(kayle);
+    finder.pick(kayle);
     finder.pickCell(kayle.id, 2, 2);
     expect(finder.terms.value).toEqual([{ ...kayle, exact: true } as Term]);
     expect(finder.levels.value).toEqual({ from: 9, to: 9 });
@@ -262,7 +262,7 @@ describe('useFinder', () => {
     const { finder } = setup();
     const [kayle, jinx] = [idOf('Kayle'), idOf('Jinx')];
     finder.ask([unitTerm(index, kayle), unitTerm(index, jinx)], 'items');
-    finder.toggle({ kind: 'item', id: 'DA_InfinityEdge', on: null });
+    finder.pick({ kind: 'item', id: 'DA_InfinityEdge', on: null });
     const on = () => finder.terms.value.map((t) => (t.kind === 'item' ? t.on : '')).at(-1);
     const round = [0, 1, 2].map(() => (finder.turn(2), on()));
     expect(round).toEqual([null, kayle, jinx]);
