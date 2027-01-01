@@ -35,7 +35,6 @@ use observe::observe;
 use phase::{Fight, Rounds};
 use plate::LastBoard;
 
-pub use bench::use_bench;
 pub use phase::{NotPlanning, Phase, ROUND_FRESH_MS, RoundKind, Shown};
 
 #[derive(Default)]
@@ -49,6 +48,15 @@ pub struct BoardPipeline {
 }
 
 impl BoardPipeline {
+    /// One for recordings made before a patch moved the bench: its first slot was at `x` in most
+    /// arenas, in reference units from the window's centre.
+    pub fn with_bench(x: f32) -> Self {
+        Self {
+            bench: Bench::usually_at(x),
+            ..Self::default()
+        }
+    }
+
     /// What a cut shows: as [`inspect`], but holding back what a fight leaves behind too. Only a
     /// planning board changes what's remembered of the units.
     pub fn read_in(&mut self, cut: &Cut, round: RoundKind) -> Shown {
@@ -98,7 +106,10 @@ impl Pipeline for BoardPipeline {
     }
 
     fn reset(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            bench: self.bench.of_another_arena(),
+            ..Self::default()
+        };
     }
 }
 

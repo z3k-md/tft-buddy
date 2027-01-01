@@ -8,8 +8,6 @@
 //! so how far they all are past the usual middles is how far the bench is moved, and as no arena moves
 //! it as much as three quarters of a slot, one unit is enough to tell which slot it's on.
 
-use std::sync::OnceLock;
-
 use image::RgbaImage;
 
 use super::bars;
@@ -61,23 +59,16 @@ const AGREE: f32 = 0.8;
 /// How far a bar over a unit that stands still may seem to move, reference units.
 const STILL: f32 = 2.0;
 
-static USUAL_X: OnceLock<f32> = OnceLock::new();
-
-/// Reads every board from here on with the first bench slot at `x`, in reference units from the
-/// window's centre: for a recording made before a patch moved the bench. Call it before anything is
-/// read. Says whether it was in time.
-pub fn use_bench(x: f32) -> bool {
-    USUAL_X.set(x).is_ok()
-}
-
 /// x of slot `k` (0 to 8, left to right) in most arenas.
+#[cfg(test)]
 pub fn usual_x(k: usize) -> f32 {
-    USUAL_X.get_or_init(|| FIRST_X) + PITCH * k as f32
+    FIRST_X + PITCH * k as f32
 }
 
 /// Where the bench of this match's arena is, as far as the bars over it have said.
 pub struct Bench {
-    /// The x of its first slot, reference units from the window's centre.
+    /// The x of its first slot in most arenas, reference units from the window's centre, and in this one.
+    usual_x0: f32,
     x0: f32,
     /// The bars' places in their slots, as directions around a circle one slot long, each counted by
     /// how long it stood there, and all those times together, ms.
@@ -90,17 +81,28 @@ pub struct Bench {
 
 impl Default for Bench {
     fn default() -> Self {
+        Self::usually_at(FIRST_X)
+    }
+}
+
+impl Bench {
+    /// A bench whose first slot is at `x` in most arenas.
+    pub fn usually_at(x: f32) -> Self {
         Self {
-            x0: usual_x(0),
+            usual_x0: x,
+            x0: x,
             toward: (0.0, 0.0),
             stood: 0.0,
             last: Vec::new(),
             last_ms: 0,
         }
     }
-}
 
-impl Bench {
+    /// The bench of an arena nothing has been seen of.
+    pub fn of_another_arena(&self) -> Self {
+        Self::usually_at(self.usual_x0)
+    }
+
     fn x(&self, k: usize) -> f32 {
         self.x0 + PITCH * k as f32
     }
@@ -117,7 +119,7 @@ impl Bench {
         let look_ms = t_ms.saturating_sub(self.last_ms).min(LOOK_MS) as f32;
         let stands = |x: &&f32| self.last.iter().any(|was| (was - **x).abs() <= STILL);
         for x in bars.iter().filter(stands) {
-            let (sin, cos) = ((x - usual_x(0)) / PITCH * std::f32::consts::TAU).sin_cos();
+            let (sin, cos) = ((x - self.usual_x0) / PITCH * std::f32::consts::TAU).sin_cos();
             self.toward.0 += cos * look_ms;
             self.toward.1 += sin * look_ms;
             self.stood += look_ms;
@@ -135,7 +137,7 @@ impl Bench {
             return false;
         }
         let slots = sin.atan2(cos) / std::f32::consts::TAU;
-        let x0 = usual_x(0) + PITCH * ((slots - FROM).rem_euclid(1.0) + FROM);
+        let x0 = self.usual_x0 + PITCH * ((slots - FROM).rem_euclid(1.0) + FROM);
         let elsewhere = (x0 - self.x0).abs() > ELSEWHERE * PITCH;
         if elsewhere {
             self.x0 = x0;

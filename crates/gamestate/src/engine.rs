@@ -64,6 +64,14 @@ impl InTurn {
         }
     }
 
+    /// Reads that pipeline's region with it from here on, if it's read here at all.
+    pub fn replace(&mut self, pipeline: Box<dyn Pipeline>) {
+        let mut pipelines = self.pipelines.iter_mut();
+        if let Some(own) = pipelines.find(|p| p.region() == pipeline.region()) {
+            *own = pipeline;
+        }
+    }
+
     /// Reads a cut, if its region has a pipeline here. `state` is as it stands, and is still to take
     /// in what was read. The pipelines know of a new match already.
     pub fn read(&mut self, cut: &Cut, state: &GameState) -> Option<Fresh> {

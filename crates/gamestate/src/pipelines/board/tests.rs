@@ -9,7 +9,7 @@ use super::paint::{self, board, unit, with_monster};
 use super::*;
 use crate::layout::Px;
 use crate::replay::{Moment, Replay};
-use crate::state::{BoardRead, Stage};
+use crate::state::{BoardRead, Spot, Stage};
 use crate::testing::Says;
 
 const FULL: [(Hex, u8); 3] = [(Hex::at(0, 3), 2), (Hex::at(1, 0), 1), (Hex::at(3, 6), 3)];
@@ -257,6 +257,21 @@ fn plated(mut cut: Cut, hex: Hex) -> Cut {
     let (x, y) = cut.at((x, feet - bars::TO_FEET));
     paint::plate(&mut cut.image, x as u32 - 80, y as u32 - 12, 1.0);
     cut
+}
+
+#[test]
+fn a_bench_said_to_be_elsewhere_stays_there_through_a_reset() {
+    let mut cut = paint::floor((3440, 1440));
+    unit(&mut cut, (-645.0, bench::FEET_Y), 1);
+    let slot = |p: &mut BoardPipeline| {
+        let read = planning_board(p.read_in(&cut, RoundKind::Pvp));
+        read.units[0].spot
+    };
+    assert_eq!(slot(&mut BoardPipeline::default()), Spot::Bench(1));
+    let mut p = BoardPipeline::with_bench(-645.0);
+    assert_eq!(slot(&mut p), Spot::Bench(0));
+    p.reset();
+    assert_eq!(slot(&mut p), Spot::Bench(0));
 }
 
 #[test]

@@ -22,7 +22,7 @@ use crate::dataset;
 use crate::engine::InTurn;
 use crate::gate::Scene;
 use crate::ingress::Ingress;
-use crate::pipelines::board::RoundKind;
+use crate::pipelines::board::{BoardPipeline, RoundKind};
 use crate::state::{GameState, Reading, RoundSeen};
 
 /// The regions read, in the order they are: the board comes last, as it's named by what the others
@@ -81,6 +81,13 @@ impl Replay {
             stages: Vec::new(),
             video: false,
         }
+    }
+
+    /// Reads the boards by [`BoardPipeline::with_bench`].
+    pub fn with_bench(mut self, x: f32) -> Self {
+        let board = BoardPipeline::with_bench(x);
+        self.pipelines.replace(Box::new(board));
+        self
     }
 
     /// What there is to read in a recording, in order: its frames ([`frames_in`]) or, of a match of
