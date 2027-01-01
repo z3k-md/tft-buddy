@@ -114,8 +114,8 @@ impl FromStr for LastGame {
     }
 }
 
-/// `planner_done`'s arguments: the player ticks a champion off (they have the stars they want, so
-/// its marks stop for the rest of the match), or takes the tick back.
+/// `planner_set_done`'s arguments: the player ticks a champion off (they have the stars they want,
+/// so its marks stop for the rest of the match), or takes the tick back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct DoneArgs {
     /// A [`buddy_set::CatalogUnit`] id.

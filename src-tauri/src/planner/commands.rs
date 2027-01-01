@@ -43,13 +43,13 @@ pub fn planner_collab_pick(
 
 /// The unit ids ticked off this match, sorted: the shop has stopped marking them.
 #[tauri::command(rename_all = "snake_case")]
-pub fn planner_done_list(planner: State<'_, Arc<Planner>>) -> Vec<String> {
+pub fn planner_done(planner: State<'_, Arc<Planner>>) -> Vec<String> {
     planner.done()
 }
 
 /// Ticks a champion off, or takes the tick back; the same list after it.
 #[tauri::command(rename_all = "snake_case")]
-pub fn planner_done(planner: State<'_, Arc<Planner>>, args: DoneArgs) -> Vec<String> {
+pub fn planner_set_done(planner: State<'_, Arc<Planner>>, args: DoneArgs) -> Vec<String> {
     planner.set_done(args)
 }
 

@@ -46,8 +46,9 @@ export function plannerBridge(ask = invoke, hear = listen) {
     /** Null goes back to what the game shows. */
     pickCollab: (group: number | null) => ask('planner_collab_pick', { args: { group } }),
     onCollab: (cb: Hear<'planner://collab'>) => hear('planner://collab', cb),
-    done: () => ask('planner_done_list'),
-    setDone: (unit_id: string, done: boolean) => ask('planner_done', { args: { unit_id, done } }),
+    done: () => ask('planner_done'),
+    setDone: (unit_id: string, done: boolean) =>
+      ask('planner_set_done', { args: { unit_id, done } }),
     onDone: (cb: Hear<'planner://done'>) => hear('planner://done', cb),
 
     stats: () => ask('stats_overview'),

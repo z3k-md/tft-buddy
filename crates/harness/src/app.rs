@@ -34,8 +34,8 @@ enum Command {
     PlannerCollabPick {
         args: CollabPickArgs,
     },
-    PlannerDoneList,
-    PlannerDone {
+    PlannerDone,
+    PlannerSetDone {
         args: DoneArgs,
     },
     StatsOverview,
@@ -147,8 +147,8 @@ impl App {
                 self.this_match.say(Said::Collab(args.group));
                 written(&self.this_match.collab())
             }
-            Command::PlannerDoneList => written(self.this_match.done()),
-            Command::PlannerDone { args } => {
+            Command::PlannerDone => written(self.this_match.done()),
+            Command::PlannerSetDone { args } => {
                 if self.catalog.unit(&args.unit_id).is_some() {
                     self.this_match.say(Said::Done(args));
                 }

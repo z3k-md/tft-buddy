@@ -36,15 +36,15 @@ export interface Commands {
   planner_collab(): CollabStatus | null;
   /** The status after the pick. */
   planner_collab_pick(args: { args: CollabPickArgs }): CollabStatus | null;
-  /** Ticks a champion off, or takes the tick back; the same list after it. */
-  planner_done(args: { args: DoneArgs }): Array<string>;
   /** The unit ids ticked off this match, sorted: the shop has stopped marking them. */
-  planner_done_list(): Array<string>;
+  planner_done(): Array<string>;
   /** Rejects with an [`EditError`]; nothing changed then. */
   planner_edit(args: { args: PlannerEditArgs }): EditOutcome;
   planner_gamedata(): GameData | null;
   /** A double-click on the panel's header: forget where it was dragged and put it back over the board. */
   planner_reset_spot(): void;
+  /** Ticks a champion off, or takes the tick back; the same list after it. */
+  planner_set_done(args: { args: DoneArgs }): Array<string>;
   /**
    * Copies the board over the active plan, or into a new one when that's saved. Rejects with an
    * [`EditError`].
@@ -580,8 +580,8 @@ export type Depths = {
 };
 
 /**
- * `planner_done`'s arguments: the player ticks a champion off (they have the stars they want, so
- * its marks stop for the rest of the match), or takes the tick back.
+ * `planner_set_done`'s arguments: the player ticks a champion off (they have the stars they want,
+ * so its marks stop for the rest of the match), or takes the tick back.
  */
 export type DoneArgs = {
   /** A [`buddy_set::CatalogUnit`] id. */

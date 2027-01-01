@@ -24,7 +24,7 @@
   function tick({ unit_id, done: drawn }: StripUnit) {
     const done = !(sent.get(unit_id) ?? drawn);
     sent.set(unit_id, done);
-    void invoke('planner_done', { args: { unit_id, done } });
+    void invoke('planner_set_done', { args: { unit_id, done } });
   }
 
   const press = createPress(

@@ -51,7 +51,7 @@ export function createMockBridge({ pack, gamedata }: SetData = BUNDLED): Planner
     // As the app does, before it answers.
     if (command === 'planner_edit' || command === 'planner_snapshot')
       say('planner://state', (answer as Answer<'planner_edit'>).state);
-    if (command === 'planner_done') say('planner://done', answer as string[]);
+    if (command === 'planner_set_done') say('planner://done', answer as string[]);
     if (command === 'planner_collab_pick') say('planner://collab', answer as CollabStatus);
     return answer;
   };

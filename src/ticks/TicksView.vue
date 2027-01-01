@@ -20,7 +20,7 @@
   // by the time the button comes up.
   function press(e: PointerEvent, box: TickBox) {
     if (e.button !== 0 || !aim.meant(box.index, performance.now())) return;
-    void invoke('planner_done', { args: { unit_id: box.unit_id, done: true } });
+    void invoke('planner_set_done', { args: { unit_id: box.unit_id, done: true } });
   }
 
   const pct = (n: number) => `${n * 100}%`;

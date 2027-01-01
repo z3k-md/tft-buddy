@@ -3,5 +3,5 @@
   "identifier": "ticks",
   "description": "The tick boxes on marked shop cards: a click ticks a champion off, and it does nothing else.",
   "windows": ["ticks"],
-  "permissions": ["core:event:default", "allow-perf-ui", "allow-planner-done"]
+  "permissions": ["core:event:default", "allow-perf-ui", "allow-planner-set-done"]
 }
