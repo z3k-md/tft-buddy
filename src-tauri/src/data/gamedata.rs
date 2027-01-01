@@ -4,8 +4,8 @@
 //! At start it is the cached copy for the catalog's set or the bundled `data/gamedata.json`, whichever
 //! was downloaded later, so tooltips work offline from the first frame. A background thread then
 //! downloads [`METATFT`]'s current export at start and every few hours, with `If-None-Match` so an
-//! unchanged file costs a 304. A new one is trimmed, cached and put in use, and [`events::GAMEDATA`]
-//! tells the windows to ask again. Nothing waits on it: a failed download keeps what is in use.
+//! unchanged file costs a 304. A new one is trimmed, cached and put in use, and the windows are told to
+//! ask again. Nothing waits on it: a failed download keeps what is in use.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -16,15 +16,14 @@ use buddy_link::client::Fetched;
 use buddy_link::gamedata::{GameData, METATFT, metatft_path};
 use buddy_system::{now_ms, read_json, write_json};
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
 
-use crate::events;
+use crate::data::pace::Pace;
 use crate::locks::{read, write};
 use crate::threads;
 
 pub const BUNDLED_FILE: &str = "gamedata.json";
 /// How often the export is checked while the app runs.
-const REFRESH_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const PACE: Pace = Pace::every(Duration::from_secs(6 * 60 * 60));
 /// For a download: the export is about 1.3 MB.
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -98,22 +97,26 @@ impl GameDataStore {
         Some(read(&self.current).as_ref()?.text.clone())
     }
 
-    /// Checks for newer text now and then every few hours, on its own thread.
-    pub fn refresh_in_background(self: &Arc<Self>, app: AppHandle) {
+    /// Checks for newer text now and then every few hours, on its own thread. `on_change` runs when
+    /// some was put in use.
+    pub fn refresh_in_background(self: &Arc<Self>, on_change: impl Fn() + Send + 'static) {
         let store = self.clone();
         threads::spawn("buddy-gamedata", "the game text refresh", move || {
             let client = Client::new(METATFT).expect("METATFT is a server's URL");
-            loop {
-                match store.refresh(&client) {
-                    Ok(true) => {
-                        events::GAMEDATA.send(&app, &());
-                    }
-                    Ok(false) => {}
-                    Err(e) => log::warn!("game text: couldn't refresh: {e}"),
-                }
-                std::thread::sleep(REFRESH_EVERY);
-            }
+            store.keep_current(&client, PACE, on_change);
         });
+    }
+
+    fn keep_current(&self, client: &Client, mut pace: Pace, on_change: impl Fn()) -> ! {
+        loop {
+            let asked = self.refresh(client);
+            match &asked {
+                Ok(true) => on_change(),
+                Ok(false) => {}
+                Err(e) => log::warn!("game text: couldn't refresh: {e}"),
+            }
+            std::thread::sleep(pace.next(asked.is_ok()));
+        }
     }
 
     /// Asks `client`'s host for newer text than the one in use. Whether any was put in use.
@@ -227,6 +230,24 @@ mod tests {
         // The live text, though the cache holds it already.
         assert_eq!(store.refresh(&host("cached", r#""1""#)), Ok(true));
         assert_eq!(release(&store).as_deref(), Some("cached"));
+    }
+
+    #[test]
+    fn a_host_not_reached_at_start_is_asked_again_soon() {
+        let dir = TempDir::new("gamedata-retry");
+        let store = GameDataStore::load(19, &dir, None);
+        let asks = std::cell::Cell::new(0);
+        let url = serve(move |_| match asks.replace(asks.get() + 1) {
+            0 => answer("500 Internal Server Error", "", b""),
+            _ => answer("200 OK", "", export("live").as_bytes()),
+        });
+        let soon = PACE.retrying_after(Duration::from_millis(5));
+        let (changed, changes) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let client = Client::new(&url).unwrap();
+            store.keep_current(&client, soon, move || changed.send(()).unwrap());
+        });
+        assert!(changes.recv_timeout(Duration::from_secs(10)).is_ok());
     }
 
     #[test]

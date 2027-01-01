@@ -3,6 +3,7 @@
 
 pub mod art;
 pub mod gamedata;
+mod pace;
 pub mod setpack;
 pub mod stats;
 #[cfg(test)]

@@ -137,7 +137,10 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             .map(|data| data.join(gamedata::BUNDLED_FILE))
             .as_deref(),
     );
-    gamedata.refresh_in_background(app.clone());
+    let gamedata_app = app.clone();
+    gamedata.refresh_in_background(move || {
+        events::GAMEDATA.send(&gamedata_app, &());
+    });
     app.manage(gamedata.clone());
 
     // The stats pack, from the same server: the cache now, the server's in the background.

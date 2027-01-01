@@ -432,6 +432,30 @@ fn ranked_boards_that_cant_be_fetched_say_so_until_they_are() {
 }
 
 #[test]
+fn a_server_not_reached_at_start_is_asked_again_soon() {
+    let up = Cell::new(0);
+    // Both the pack and then its boards fail once.
+    let settings = serve(move |path| {
+        let is_pack = path == "/api/pack";
+        let asked = up.replace(up.get() + u32::from(is_pack));
+        match is_pack {
+            true => (asked > 0).then(|| serde_json::to_vec(&pack_with_boards("1")).unwrap()),
+            false => (asked > 2).then(|| board_file(path, 3)),
+        }
+    });
+    let soon = PACE.retrying_after(Duration::from_millis(5));
+    let (tx, changes) = mpsc::channel();
+    let on_change = move || tx.send(()).unwrap();
+    let mut catalog = Catalog::bundled();
+    catalog.set = SET;
+    let dir = cache_dir("retry", None);
+    let stats = Stats::start_at(soon, on_change, &dir, catalog.into(), &settings);
+    while asked_of(&stats) != Ok(3) {
+        next(&changes);
+    }
+}
+
+#[test]
 fn a_failed_refresh_keeps_the_pack_and_turning_stats_off_clears_it() {
     let broken = server(|| None);
     let dir = cache_dir("failed", Some((&broken, pack(SET, "cached"))));

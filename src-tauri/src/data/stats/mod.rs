@@ -27,13 +27,14 @@ use buddy_link::{
 };
 use buddy_set::Catalog;
 
+use crate::data::pace::Pace;
 use crate::locks::lock;
 use crate::settings::ServerSettings;
 use crate::threads;
 use shown::{Loaded, Pack, Shown};
 
 /// How often the server is asked for a newer pack while one is set.
-const REFRESH_EVERY: Duration = Duration::from_secs(60 * 60);
+const PACE: Pace = Pace::every(Duration::from_secs(60 * 60));
 
 /// Who is asked, and for whose games.
 struct Source {
@@ -69,6 +70,16 @@ impl Stats {
         catalog: Arc<Catalog>,
         settings: &ServerSettings,
     ) -> Arc<Self> {
+        Self::start_at(PACE, on_change, cache_dir, catalog, settings)
+    }
+
+    fn start_at(
+        mut pace: Pace,
+        on_change: impl Fn() + Send + Sync + 'static,
+        cache_dir: &Path,
+        catalog: Arc<Catalog>,
+        settings: &ServerSettings,
+    ) -> Arc<Self> {
         let (wake, woken) = mpsc::channel();
         let stats = Arc::new(Self {
             on_change: Box::new(on_change),
@@ -86,9 +97,10 @@ impl Stats {
         let worker = stats.clone();
         threads::spawn("buddy-stats", "the stats refresh", move || {
             loop {
-                worker.refresh();
-                match woken.recv_timeout(REFRESH_EVERY) {
-                    Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+                let wait = pace.next(worker.refresh());
+                match woken.recv_timeout(wait) {
+                    Ok(()) => pace.start_over(),
+                    Err(RecvTimeoutError::Timeout) => {}
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
@@ -96,7 +108,8 @@ impl Stats {
         stats
     }
 
-    /// Settings were saved: a new server, or for other players' games, is asked at once.
+    /// Settings were saved: a new server, or for other players' games, is asked as soon as the one
+    /// before has answered.
     pub fn settings_changed(&self, old: &ServerSettings, new: &ServerSettings) {
         if old == new {
             return;
@@ -144,32 +157,35 @@ impl Stats {
 
     /// Asks the server for a newer pack and its boards. Blocks on the network; runs on the refresh
     /// thread. The cached pack's boards come first, so comps open before any answer, or offline.
-    fn refresh(&self) {
+    /// Returns whether it has all the server names.
+    fn refresh(&self) -> bool {
         self.refresh_boards(|_, files, sample| {
             let _span = buddy_perf::span("stats.load_boards");
             Ok(self.store.load(files, sample))
         });
-        self.refresh_pack();
-        self.refresh_boards(|client, files, sample| {
+        let has_pack = self.refresh_pack();
+        let has_boards = self.refresh_boards(|client, files, sample| {
             self.store.sync(client, files, sample).map(Some)
         });
+        has_pack && has_boards
     }
 
-    /// Swaps in the boards `get` finds for the pack shown, unless they are already in memory.
+    /// Swaps in the boards `get` finds for the pack shown, unless they are already in memory. False
+    /// when it failed to.
     fn refresh_boards(
         &self,
         get: impl Fn(&Client, &ExplorerFiles, &Sample) -> Result<Option<Boards>, LinkError>,
-    ) {
+    ) -> bool {
         let (source, files) = {
             let inner = lock(&self.inner);
             let files = inner.shown.as_ref().and_then(Shown::files_wanted);
             let (Some(source), Some(files)) = (&inner.source, files) else {
-                return;
+                return true;
             };
             (source.clone(), files.clone())
         };
         let found = match get(&source.client, &files, &source.sample) {
-            Ok(None) => return,
+            Ok(None) => return true,
             Ok(Some(boards)) => {
                 log::info!("ranked boards: {} loaded", boards.len());
                 Ok(Loaded::new(files, source.sample.clone(), boards))
@@ -179,6 +195,7 @@ impl Stats {
                 Err(e.to_string())
             }
         };
+        let has_them = found.is_ok();
         self.answered(&source, |inner| {
             let Some(shown) = &mut inner.shown else {
                 return;
@@ -192,11 +209,13 @@ impl Stats {
                 Err(e) => shown.boards_error = Some(e),
             }
         });
+        has_them
     }
 
-    fn refresh_pack(&self) {
+    /// False when the server couldn't say.
+    fn refresh_pack(&self) -> bool {
         let Some(source) = lock(&self.inner).source.clone() else {
-            return;
+            return true;
         };
         let route = StatsPack::route(&source.sample);
         match self.cache.refresh_at(&source.client, &route) {
@@ -245,8 +264,10 @@ impl Stats {
                 self.answered(&source, |inner| {
                     inner.status = StatsStatus::Error { message };
                 });
+                return false;
             }
         }
+        true
     }
 
     /// Takes in an answer from `source`, unless another has been picked while it was asked.
