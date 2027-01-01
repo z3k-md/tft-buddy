@@ -97,12 +97,6 @@ impl Store {
         }
         current
     }
-
-    fn forget(&mut self, region: Region, times: &[u64]) {
-        if let Some(log) = self.logs.get_mut(&region) {
-            log.forget(times);
-        }
-    }
 }
 
 fn locked(store: &Mutex<Store>) -> MutexGuard<'_, Store> {
@@ -267,8 +261,10 @@ impl Collector {
         let (cut, reading, store) = (cut.clone(), reading.clone(), self.store.clone());
         self.writer.give(move || {
             let extra = serde_json::json!({ "reading": reading, "values": reading.values() });
-            if !dataset::save_cut(&cut, &dir, extra) {
-                locked(&store).forget(region, &[t_ms]);
+            if !dataset::save_cut(&cut, &dir, extra)
+                && let Some(log) = locked(&store).logs.get_mut(&region)
+            {
+                log.forget(t_ms);
             }
         });
         true
@@ -283,7 +279,9 @@ impl Collector {
         let (root, dir, store) = (self.root.clone(), dir.to_path_buf(), self.store.clone());
         self.writer.give(move || {
             let dropped = dataset::drop_cuts(&root, &dir, times);
-            locked(&store).forget(region, &dropped);
+            if let Some(log) = locked(&store).logs.get_mut(&region) {
+                log.thinned(&dropped);
+            }
         });
     }
 
@@ -353,11 +351,11 @@ mod tests {
     /// The folder of a game with process id 7 that began [`LATE`].
     const GAME: &str = "2026-12-22-p7";
 
-    /// Puts a cut out to be labelled, as the labelling tool does.
-    fn ask(root: &Path, json: &Path) {
+    /// Puts cuts out to be labelled, as the labelling tool does.
+    fn ask(root: &Path, cuts: &[PathBuf]) {
         let packet = root.join(".jobs").join("round-1");
         fs::create_dir_all(&packet).unwrap();
-        let batch = serde_json::json!({ "seat": "one", "region": "gold", "cuts": [json] });
+        let batch = serde_json::json!({ "seat": "one", "region": "gold", "cuts": cuts });
         fs::write(packet.join("01.json"), batch.to_string()).unwrap();
     }
 
@@ -816,7 +814,7 @@ mod tests {
         fs::write(json(3), r#"{"label":{"status":"disputed"}}"#).unwrap();
         // Half written by the labeller as the collector looks.
         fs::write(json(5), r#"{"meta":"#).unwrap();
-        ask(&root, &json(9));
+        ask(&root, &[json(9)]);
         assert!(offer(
             &collector,
             1,
@@ -826,6 +824,26 @@ mod tests {
         assert!(!json(7).exists() && !json(7).with_extension("png").exists());
         let pngs = names(&dir).iter().filter(|n| n.ends_with(".png")).count();
         assert_eq!(pngs, PER_GAME / 2 + 4 + 1);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn cuts_that_cant_be_dropped_neither_widen_the_gap_nor_fill_the_sample() {
+        let root = temp_root("thin-asked");
+        let collector = Collector::new(root.clone());
+        collector.run_on(1, 7, LATE);
+        let offer = |i: usize| offer(&collector, 1, two_tone(i as u64 * MIN_GAP_MS, i));
+        assert!((0..PER_GAME).all(offer));
+        let dir = root.join(GAME).join("gold");
+        let json = |i: usize| dir.join(format!("{}.json", i as u64 * MIN_GAP_MS));
+        ask(&root, &(0..PER_GAME).map(json).collect::<Vec<_>>());
+        // Half of them no longer count: there's room for as many again, no further apart.
+        let full = PER_GAME + PER_GAME / 2;
+        assert!((PER_GAME..=full).all(offer));
+        assert!((0..PER_GAME).all(|i| json(i).exists()));
+        // Then the new ones thin out as ever.
+        assert!(!json(full - 1).exists() && json(full).exists());
+        assert!(!offer(full + 1) && offer(full + 2));
         let _ = fs::remove_dir_all(root);
     }
 
@@ -852,7 +870,7 @@ mod tests {
                 fs::write(path, text).unwrap();
             }
         }
-        ask(&root, &asked);
+        ask(&root, &[asked]);
         fs::create_dir_all(root.join("notes")).unwrap();
         Collector::new(root.clone()).run_on(1, 99, LATE);
         eventually(|| names(&root).len() == 6 + 2 + UNLABELLED_KEPT - 1);

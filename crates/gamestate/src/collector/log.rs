@@ -4,7 +4,7 @@
 //! answer still gets the cuts it fails on. A region keeps at most one every [`MIN_GAP_MS`], and never
 //! one that looks like another it kept ([`DUPLICATE_BELOW`]), so a long stretch of the same screen
 //! costs one cut. Once it has [`PER_GAME`] it drops every other one and doubles its gap, so they span
-//! the whole game however long it runs.
+//! the whole game however long it runs. Those that can't be dropped, for labelling, stay beside it.
 //!
 //! A board cut is wanted only when it was read as a planning board: fights and scouting move too fast
 //! to label and show other players' units, and the board is the largest cut. So that its misses still
@@ -45,7 +45,8 @@ pub(super) fn rejected_reason(reading: &Reading) -> Option<&'static str> {
 pub(super) struct RegionLog {
     /// Oldest first.
     kept: Vec<Kept>,
-    /// The least time between two cuts of its own sample now: [`MIN_GAP_MS`], doubled at each thinning.
+    /// The least time between two cuts of its own sample now: [`MIN_GAP_MS`], doubled at each thinning
+    /// that dropped any.
     gap: u64,
 }
 
@@ -54,6 +55,8 @@ struct Kept {
     print: Vec<u8>,
     /// The [`rejected_reason`] of one in that sample.
     rejected: Option<&'static str>,
+    /// Picked to be dropped: it's going, or it has to stay. Either way it has left the sample.
+    thinned: bool,
 }
 
 impl Kept {
@@ -90,6 +93,7 @@ impl RegionLog {
                 t_ms: cut.meta.t_ms,
                 print: cut.fingerprint(),
                 rejected: reading_in(&json).as_ref().and_then(rejected_reason),
+                thinned: false,
             });
         Self::of(kept.collect())
     }
@@ -113,29 +117,47 @@ impl RegionLog {
             t_ms,
             print: print.to_vec(),
             rejected,
+            thinned: false,
         });
     }
 
-    /// If the region's own sample is full, doubles its gap and gives the cuts to drop: every other one.
+    /// If the region's own sample is full, gives the cuts to drop: every other one. What became of them
+    /// is for [`Self::thinned`].
     pub fn thin(&mut self) -> Vec<u64> {
-        let own = self.kept.iter().filter(|k| k.rejected.is_none());
-        let times: Vec<u64> = own.map(|k| k.t_ms).collect();
-        if times.len() < PER_GAME {
+        let of_sample = |k: &&mut Kept| k.rejected.is_none() && !k.thinned;
+        let sample: Vec<&mut Kept> = self.kept.iter_mut().filter(of_sample).collect();
+        if sample.len() < PER_GAME {
             return Vec::new();
         }
-        self.gap *= 2;
-        times.into_iter().skip(1).step_by(2).collect()
+        let every_other = sample.into_iter().skip(1).step_by(2);
+        let pick = |k: &mut Kept| {
+            k.thinned = true;
+            k.t_ms
+        };
+        every_other.map(pick).collect()
     }
 
-    /// Forgets the cuts captured at `times`: they aren't in the folder after all.
-    pub fn forget(&mut self, times: &[u64]) {
-        self.kept.retain(|k| !times.contains(&k.t_ms));
+    /// The cuts captured at these times were `dropped` to thin out the sample.
+    pub fn thinned(&mut self, dropped: &[u64]) {
+        let before = self.kept.len();
+        // A match that began meanwhile has a sample of its own.
+        self.kept
+            .retain(|k| !(k.thinned && dropped.contains(&k.t_ms)));
+        if self.kept.len() < before {
+            self.gap *= 2;
+        }
+    }
+
+    /// Forgets the cut captured at `t_ms`: it couldn't be written.
+    pub fn forget(&mut self, t_ms: u64) {
+        self.kept.retain(|k| k.t_ms != t_ms);
     }
 
     /// Goes on with the next match, which has only what was captured after `since_ms`.
     pub fn turn_to_match(&mut self, since_ms: u64) {
         let mut kept = std::mem::take(&mut self.kept);
         kept.retain(|k| k.t_ms > since_ms);
+        kept.iter_mut().for_each(|k| k.thinned = false);
         *self = Self::of(kept);
     }
 }
