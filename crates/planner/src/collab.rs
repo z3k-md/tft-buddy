@@ -267,227 +267,228 @@ impl Collab {
 
 #[cfg(test)]
 mod tests {
+    use std::slice::from_ref;
+
     use super::*;
-    use crate::shop::NormRect;
+    use crate::testing::{bought, card, shop};
 
-    fn set19() -> Catalog {
-        let pack = include_str!("../tests/fixtures/setpack.set19.json");
-        Catalog::from_setpack(&serde_json::from_str(pack).unwrap())
+    const KATARINA: &str = "DA_Katarina19";
+    const NASUS: &str = "DA_Nasus19";
+
+    /// A game of Set 19, and what its shops and panels have shown.
+    #[derive(Clone)]
+    struct Game {
+        catalog: Catalog,
+        groups: CollabGroups,
+        collab: Collab,
     }
 
-    fn lines(s: &str) -> Vec<String> {
-        s.split(" / ").map(str::to_owned).collect()
+    impl Game {
+        fn new() -> Game {
+            let pack = include_str!("../tests/fixtures/setpack.set19.json");
+            let catalog = Catalog::from_setpack(&serde_json::from_str(pack).unwrap());
+            Game {
+                groups: CollabGroups::for_catalog(&catalog).unwrap(),
+                catalog,
+                collab: Collab::default(),
+            }
+        }
+
+        /// A card of a champion whose own traits all read, and Collab if it `has` it.
+        fn card(&self, id: &str, has: bool) -> ShopSlot {
+            let traits = &self.catalog.unit(id).unwrap().traits;
+            let own = traits.iter().filter(|t| **t != self.groups.trait_id);
+            let names = own.map(|t| self.catalog.trait_(t).unwrap().name.clone());
+            let collab = has.then(|| "Collab".to_owned());
+            ShopSlot {
+                traits: Some(names.chain(collab).collect()),
+                confirmed: true,
+                ..card(&[id])
+            }
+        }
+
+        fn frame(&mut self, frame: &ShopFrame) -> bool {
+            self.collab.note_shop(&self.groups, &self.catalog, frame)
+        }
+
+        /// A read of these cards, the rest of the shop bought: whether it was news.
+        fn read(&mut self, cards: &[ShopSlot]) -> bool {
+            let slot = |i| cards.get(i).cloned().unwrap_or_else(bought);
+            self.frame(&shop(0, std::array::from_fn(slot)))
+        }
+
+        fn panel(&mut self, id: &str, has: bool) -> bool {
+            self.collab.note_panel(&self.groups, id, has)
+        }
+
+        fn status(&self) -> CollabStatus {
+            self.collab.status(&self.groups, &self.catalog)
+        }
+
+        /// How many times the only champion shown was with Collab, and without it: what's against a
+        /// group of others, and against one of its own.
+        fn times(&self, id: &str) -> (u32, u32) {
+            let against = |its_own: bool| {
+                let mut groups = self.groups.groups.iter();
+                let group = groups.position(|g| g.iter().any(|unit| unit == id) == its_own);
+                let mut picked = self.clone();
+                picked.collab.pick(group);
+                picked.status().against
+            };
+            (against(false) / COLLAB_WEIGHT, against(true))
+        }
     }
 
-    fn slot(id: &str, traits: Option<&str>) -> ShopSlot {
+    /// A card as the reader gave it, its lines split by " / ".
+    fn as_read(id: &str, lines: &str) -> ShopSlot {
         ShopSlot {
-            kind: SlotKind::Resolved,
-            candidate_ids: vec![id.to_owned()],
-            changed: false,
-            rect: NormRect {
-                x: 0.3,
-                y: 0.85,
-                w: 0.07,
-                h: 0.14,
-            },
-            traits: traits.map(lines),
+            traits: Some(lines.split(" / ").map(str::to_owned).collect()),
             confirmed: true,
+            ..card(&[id])
         }
-    }
-
-    fn empty() -> ShopSlot {
-        ShopSlot {
-            kind: SlotKind::Empty,
-            candidate_ids: vec![],
-            traits: None,
-            ..slot("x", None)
-        }
-    }
-
-    fn shop(slots: Vec<ShopSlot>) -> ShopFrame {
-        let mut slots = slots.into_iter();
-        ShopFrame {
-            epoch: 1,
-            seq: 0,
-            t_ms: 0,
-            visible: true,
-            slots: std::array::from_fn(|_| slots.next().unwrap_or_else(empty)),
-        }
-    }
-
-    /// How many times a champion was shown with Collab, and without it.
-    fn times(collab: &Collab, id: &str) -> (u32, u32) {
-        let shown = collab.shown.get(id);
-        shown.map_or((0, 0), |s| (s.times(true), s.times(false)))
     }
 
     /// The last recorded game's shops (group 2: Gnar, Camille, Nasus, Yuumi, Shyvana), as read.
     #[test]
     fn the_recorded_games_shops_settle_on_its_group() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        let shops = [
-            vec![
-                slot("DA_Zoe19", Some("& Arcanist")),
-                slot("DA_Kayn19", Some("Heartstee / Slayer,")),
-                slot("DA_Olaf19", Some("Pentakill / Rock / Juggernau")),
-            ],
-            vec![
-                slot("DA_Katarina19", Some("Classical / Slayer")),
-                slot("DA_Varus19", Some("Rock / Encore")),
-                slot("DA_Qiyana19", Some("TruSam gers / Renegade")),
-            ],
-            vec![
-                slot("DA_Nasus19", Some("Classical / Bodyguar* / Q Collab")),
-                slot("DA_Galio19", Some("Jazz / Frontman")),
-            ],
-            vec![
-                slot("DA_Camille19", Some("Rock / Slayer / Q Collab")),
-                slot("DA_Amumu19", Some("Emo")),
-                slot("DA_Braum19", Some("Illbeats / Juggernaut")),
-            ],
-        ];
-        for (n, s) in shops.into_iter().enumerate() {
-            collab.note_shop(&g, &c, &shop(s));
-            let status = collab.status(&g, &c);
-            if n == 3 {
-                assert_eq!(status.group, Some(1), "{status:?}");
-                assert_eq!(status.left, [1]);
-            }
-        }
-        let status = collab.status(&g, &c);
-        assert_eq!(status.seen, ["DA_Camille19", "DA_Nasus19"]);
-        assert!(status.ruled_out.contains(&"DA_Katarina19".to_owned()));
+        let mut game = Game::new();
+        game.read(&[
+            as_read("DA_Zoe19", "& Arcanist"),
+            as_read("DA_Kayn19", "Heartstee / Slayer,"),
+            as_read("DA_Olaf19", "Pentakill / Rock / Juggernau"),
+        ]);
+        game.read(&[
+            as_read(KATARINA, "Classical / Slayer"),
+            as_read("DA_Varus19", "Rock / Encore"),
+            as_read("DA_Qiyana19", "TruSam gers / Renegade"),
+        ]);
+        game.read(&[
+            as_read(NASUS, "Classical / Bodyguar* / Q Collab"),
+            as_read("DA_Galio19", "Jazz / Frontman"),
+        ]);
+        game.read(&[
+            as_read("DA_Camille19", "Rock / Slayer / Q Collab"),
+            as_read("DA_Amumu19", "Emo"),
+            as_read("DA_Braum19", "Illbeats / Juggernaut"),
+        ]);
+        let status = game.status();
+        assert_eq!((status.group, &status.left[..]), (Some(1), &[1][..]));
+        assert_eq!(status.seen, ["DA_Camille19", NASUS]);
+        assert!(status.ruled_out.contains(&KATARINA.to_owned()));
     }
 
     #[test]
-    fn a_card_counts_once_and_unread_moving_or_hidden_cards_not_at_all() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        let kat = || slot("DA_Katarina19", Some("Classical / Slayer"));
-        for _ in 0..5 {
-            collab.note_shop(&g, &c, &shop(vec![kat()]));
+    fn a_card_counts_once_however_often_it_is_read() {
+        let mut game = Game::new();
+        let katarina = game.card(KATARINA, false);
+        assert!(game.read(from_ref(&katarina)));
+        for _ in 0..4 {
+            assert!(!game.read(from_ref(&katarina)));
         }
-        assert_eq!(times(&collab, "DA_Katarina19"), (0, 1));
-        // Another champion in the slot, then Katarina again: a new card.
-        collab.note_shop(
-            &g,
-            &c,
-            &shop(vec![slot("DA_Varus19", Some("Rock / Encore"))]),
-        );
-        collab.note_shop(&g, &c, &shop(vec![kat()]));
-        assert_eq!(times(&collab, "DA_Katarina19"), (0, 2));
-
-        let mut moving = slot("DA_Lillia19", Some("KIDA / Bodyguar"));
-        moving.changed = true;
-        let unread = slot("DA_Lillia19", None);
-        let sona = slot("DA_Sona19", Some("Producer / Q Collab"));
-        let outside = slot("DA_Jax19", Some("EDM / Bodyguard / Swiftstriker"));
-        let mut hidden = shop(vec![slot("DA_Lillia19", Some("KIDA / Bodyguar"))]);
-        hidden.visible = false;
-        let mut unconfirmed = slot("DA_Lillia19", Some("KIDA / Bodyguar"));
-        unconfirmed.confirmed = false;
-        assert!(!collab.note_shop(&g, &c, &shop(vec![empty(), moving, unread, sona, outside])));
-        assert!(!collab.note_shop(&g, &c, &hidden));
-        assert!(!collab.note_shop(&g, &c, &shop(vec![unconfirmed])));
-        assert_eq!(times(&collab, "DA_Lillia19"), (0, 0));
+        assert_eq!(game.times(KATARINA), (0, 1));
     }
 
-    /// A slot's card ends when the slot shows something else, even something that says nothing:
-    /// Katarina, bought, Sona, then Katarina again is two Katarina cards.
+    #[test]
+    fn a_card_hidden_moving_unread_or_of_a_champion_in_no_group_says_nothing() {
+        let mut game = Game::new();
+        let lillia = game.card("DA_Lillia19", false);
+        let moving = ShopSlot {
+            changed: true,
+            ..lillia.clone()
+        };
+        let unread = ShopSlot {
+            traits: None,
+            ..lillia.clone()
+        };
+        let unconfirmed = ShopSlot {
+            confirmed: false,
+            ..lillia.clone()
+        };
+        let (sona, jax) = (game.card("DA_Sona19", true), game.card("DA_Jax19", false));
+        assert!(!game.read(&[moving, unread, unconfirmed, sona, jax]));
+        let mut hidden = shop(0, std::array::from_fn(|_| lillia.clone()));
+        hidden.visible = false;
+        assert!(!game.frame(&hidden));
+        assert!(game.read(&[lillia]), "or else it does");
+    }
+
+    /// Katarina, bought, Sona, then Katarina again is two Katarina cards, even when what came between
+    /// says nothing itself.
     #[test]
     fn a_slots_card_ends_when_it_shows_anything_else() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let kat = || slot("DA_Katarina19", Some("Classical / Slayer"));
+        let game = Game::new();
+        let katarina = [game.card(KATARINA, false)];
+        let akali = card(&["DA_AkaliKDA19", "DA_Akali_TrueDamage19"]);
         for between in [
-            vec![empty()],
-            vec![slot("DA_Sona19", Some("Producer / Q Collab"))],
-            vec![slot("DA_Jax19", None)],
-            vec![ShopSlot {
-                kind: SlotKind::Ambiguous,
-                candidate_ids: vec!["DA_AkaliKDA19".into(), "DA_Akali_TrueDamage19".into()],
-                ..slot("x", None)
-            }],
+            bought(),
+            game.card("DA_Sona19", true),
+            card(&["DA_Jax19"]),
+            akali,
         ] {
-            let mut collab = Collab::default();
-            assert!(collab.note_shop(&g, &c, &shop(vec![kat()])));
-            collab.note_shop(&g, &c, &shop(between.clone()));
-            assert!(collab.note_shop(&g, &c, &shop(vec![kat()])), "{between:?}");
-            assert_eq!(times(&collab, "DA_Katarina19"), (0, 2));
+            let mut game = game.clone();
+            game.read(&katarina);
+            game.read(&[between]);
+            assert!(game.read(&katarina));
+            assert_eq!(game.times(KATARINA), (0, 2));
         }
-        // Hidden, moving or unread between: the same card.
-        let mut collab = Collab::default();
-        collab.note_shop(&g, &c, &shop(vec![kat()]));
-        let mut hidden = shop(vec![kat()]);
+    }
+
+    #[test]
+    fn a_slot_hidden_moving_or_unread_keeps_its_card_until_a_reroll() {
+        let mut game = Game::new();
+        let katarina = [game.card(KATARINA, false)];
+        let mut hidden = shop(0, std::array::from_fn(|_| katarina[0].clone()));
         hidden.visible = false;
-        collab.note_shop(&g, &c, &hidden);
-        let mut moving = slot("DA_Vi19", None);
-        moving.changed = true;
-        collab.note_shop(&g, &c, &shop(vec![moving]));
-        collab.note_shop(
-            &g,
-            &c,
-            &shop(vec![ShopSlot {
-                kind: SlotKind::Unknown,
-                candidate_ids: vec![],
-                ..slot("x", None)
-            }]),
-        );
-        assert!(!collab.note_shop(&g, &c, &shop(vec![kat()])));
-        assert_eq!(times(&collab, "DA_Katarina19"), (0, 1));
-        // A reroll that offers Katarina in the same slot again: a new card.
-        let mut rerolled = shop(vec![kat()]);
-        rerolled.slots.iter_mut().for_each(|s| s.changed = true);
-        collab.note_shop(&g, &c, &rerolled);
-        assert!(collab.note_shop(&g, &c, &shop(vec![kat()])));
-        assert_eq!(times(&collab, "DA_Katarina19"), (0, 2));
+        let moving = ShopSlot {
+            changed: true,
+            ..card(&["DA_Vi19"])
+        };
+        game.read(&katarina);
+        game.frame(&hidden);
+        game.read(from_ref(&moving));
+        game.read(&[card(&[])]);
+        assert!(!game.read(&katarina), "the same card");
+
+        // A reroll that offers her in the same slot again.
+        game.frame(&shop(0, std::array::from_fn(|_| moving.clone())));
+        assert!(game.read(&katarina));
+        assert_eq!(game.times(KATARINA), (0, 2));
     }
 
     #[test]
     fn a_card_read_with_collab_keeps_it() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        let with = || slot("DA_Nasus19", Some("Classical / Bodyguard / Collab"));
-        let without = || slot("DA_Nasus19", Some("Classical / Bodyguard"));
+        let mut game = Game::new();
+        let (with, without) = (game.card(NASUS, true), game.card(NASUS, false));
         // Read with Collab, then the line dropped: still Collab, counted once.
-        collab.note_shop(&g, &c, &shop(vec![with()]));
-        collab.note_shop(&g, &c, &shop(vec![without()]));
-        collab.note_shop(&g, &c, &shop(vec![with()]));
-        assert_eq!(times(&collab, "DA_Nasus19"), (1, 0));
+        game.read(from_ref(&with));
+        game.read(from_ref(&without));
+        game.read(from_ref(&with));
+        assert_eq!(game.times(NASUS), (1, 0));
         // Another slot read without it first, then with it: the count moves over.
-        collab.note_shop(&g, &c, &shop(vec![empty(), without()]));
-        collab.note_shop(&g, &c, &shop(vec![empty(), with()]));
-        assert_eq!(times(&collab, "DA_Nasus19"), (2, 0));
-        assert_eq!(collab.status(&g, &c).against, 0);
+        game.read(&[bought(), without]);
+        assert_eq!(game.times(NASUS), (1, 1));
+        game.read(&[bought(), with]);
+        assert_eq!(game.times(NASUS), (2, 0));
     }
 
     /// One card's say settles nothing for good, however few groups it leaves; the tooltip does.
     #[test]
     fn the_group_is_settled_once_no_misread_could_change_it() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        assert!(!collab.settled());
-        let members = &g.groups[1];
+        let mut game = Game::new();
+        assert!(!game.collab.settled());
+        let members = game.groups.groups[1].clone();
         let mut settled_after = None;
         for (n, id) in members.iter().enumerate() {
-            assert!(collab.note_panel(&g, id, true));
-            if collab.settled() {
-                settled_after.get_or_insert(n + 1);
-                for other in g.everyone() {
-                    let mut wrong = collab.clone();
-                    let misread = wrong.shown.entry(other.to_owned()).or_default();
-                    if members.iter().any(|id| id == other) {
-                        misread.without += 1;
-                    } else {
-                        misread.with += 1;
-                    }
-                    assert_eq!(wrong.status(&g, &c).group, Some(1));
-                }
+            assert!(game.panel(id, true));
+            if !game.collab.settled() {
+                continue;
+            }
+            settled_after.get_or_insert(n + 1);
+            for other in game.groups.everyone() {
+                let mut wrong = game.clone();
+                let has = !members.iter().any(|id| id == other);
+                wrong.read(&[game.card(other, has)]);
+                assert_eq!(wrong.status().group, Some(1), "{other}");
             }
         }
         assert!(settled_after.is_some_and(|n| n > 1), "{settled_after:?}");
@@ -497,83 +498,61 @@ mod tests {
 
     #[test]
     fn a_misread_that_rules_out_the_true_group_is_outvoted() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
+        let mut game = Game::new();
         // Group 2's Gnar misread once as not Collab, then the shop shows the group plainly.
-        let wrong = shop(vec![slot("DA_Gnar19", Some("Pentakill / Trickshot"))]);
-        collab.note_shop(&g, &c, &wrong);
-        for s in [
-            slot("DA_Nasus19", Some("Classical / Bodyguard / Collab")),
-            slot("DA_Camille19", Some("Rock / Slayer / Collab")),
-            slot("DA_Yuumi19", Some("Illbeats / Encore / Collab")),
-        ] {
-            collab.note_shop(&g, &c, &shop(vec![empty(), s]));
+        game.read(&[game.card("DA_Gnar19", false)]);
+        for id in [NASUS, "DA_Camille19", "DA_Yuumi19"] {
+            game.read(&[bought(), game.card(id, true)]);
         }
-        let s = collab.status(&g, &c);
+        let s = game.status();
         assert_eq!(s.group, Some(1));
         assert_eq!(s.against, 1, "the misread still stands against it");
     }
 
     #[test]
     fn the_tooltip_settles_the_group_over_what_the_shop_says() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        // Group 1's Nasus misread without Collab.
-        let wrong = shop(vec![slot("DA_Nasus19", Some("Classical / Bodyguard"))]);
-        collab.note_shop(&g, &c, &wrong);
-        assert!(collab.note_tooltip(1));
-        assert!(!collab.note_tooltip(1), "seen again");
-        let s = collab.status(&g, &c);
+        let mut game = Game::new();
+        // Group 2's Nasus misread without Collab.
+        game.read(&[game.card(NASUS, false)]);
+        assert!(game.collab.note_tooltip(1));
+        assert!(!game.collab.note_tooltip(1), "seen again");
+        let s = game.status();
         assert_eq!((s.group, s.told, s.against), (Some(1), Some(1), 1));
-        collab.pick(Some(7));
-        assert_eq!(collab.status(&g, &c).group, Some(7), "the player's word");
+        game.collab.pick(Some(7));
+        assert_eq!(game.status().group, Some(7), "the player's word");
     }
 
     #[test]
     fn a_panel_counts_once_a_game_and_keeps_collab_once_read_with_it() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        let mut note = |id: &str, has| collab.note_panel(&g, id, has);
-        assert!(note("DA_Nasus19", false));
-        assert!(!note("DA_Nasus19", false));
-        assert!(note("DA_Nasus19", true), "its last line was missed before");
-        assert!(!note("DA_Nasus19", false));
-        assert!(!note("DA_Sona19", true), "she always has it");
-        assert!(!note("DA_Jax19", false), "in no group");
-        assert!(note("DA_Katarina19", false));
-        let s = collab.status(&g, &c);
-        assert_eq!(s.seen, ["DA_Nasus19"]);
-        assert_eq!(s.ruled_out, ["DA_Katarina19"]);
-        assert!(s.left.iter().all(|&i| g.groups[i].contains(&s.seen[0])));
+        let mut game = Game::new();
+        assert!(game.panel(NASUS, false));
+        assert!(!game.panel(NASUS, false));
+        assert!(game.panel(NASUS, true), "its last line was missed before");
+        assert!(!game.panel(NASUS, false));
+        assert!(!game.panel("DA_Sona19", true), "she always has it");
+        assert!(!game.panel("DA_Jax19", false), "in no group");
+        assert!(game.panel(KATARINA, false));
+        let s = game.status();
+        assert_eq!(s.seen, [NASUS]);
+        assert_eq!(s.ruled_out, [KATARINA]);
+        let has_nasus = |&at: &usize| game.groups.groups[at].contains(&s.seen[0]);
+        assert!(s.left.iter().all(has_nasus));
     }
 
     #[test]
     fn the_players_pick_wins() {
-        let c = set19();
-        let g = CollabGroups::for_catalog(&c).unwrap();
-        let mut collab = Collab::default();
-        let fresh = collab.status(&g, &c);
-        assert_eq!(fresh.left.len(), 40);
-        assert_eq!(fresh.group, None);
-        collab.note_shop(
-            &g,
-            &c,
-            &shop(vec![slot(
-                "DA_Nasus19",
-                Some("Classical / Bodyguard / Collab"),
-            )]),
-        );
-        collab.pick(Some(7));
-        let s = collab.status(&g, &c);
+        let mut game = Game::new();
+        let fresh = game.status();
+        assert_eq!((fresh.left.len(), fresh.group), (40, None));
+        game.read(&[game.card(NASUS, true)]);
+        game.collab.pick(Some(7));
+        let s = game.status();
         assert_eq!((s.group, s.picked), (Some(7), Some(7)));
         assert!(
             !s.left.contains(&7),
             "the shop says otherwise, the pick still wins"
         );
-        collab.pick(Some(99));
-        assert_eq!(collab.status(&g, &c).picked, None, "no such group");
+        game.collab.pick(Some(99));
+        assert_eq!(game.status().picked, None, "no such group");
     }
 }
