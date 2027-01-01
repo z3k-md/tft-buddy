@@ -68,6 +68,100 @@ fn a_damaged_file_falls_back_to_the_last_good_copy() {
     assert!(s.state().error.is_some(), "it's told all session");
 }
 
+/// Plans called `names`, each saved and in a tab, as `plans.json` has them.
+fn file_of(names: &[&str]) -> Value {
+    let mut s = new_store();
+    for name in names {
+        let name = Some(name.to_string());
+        ok(&mut s, PlanEdit::New { name });
+        ok(&mut s, add("DA_Jinx19"));
+    }
+    saved(&s)
+}
+
+/// Has a plan say something no version this old can read.
+fn spoil(file: &mut Value, plan: usize) {
+    file["plans"][plan]["source"] = "a friend".into();
+}
+
+fn names(s: &PlanStore) -> Vec<&str> {
+    s.plans().iter().map(|p| p.name.as_str()).collect()
+}
+
+#[test]
+fn a_plan_that_cant_be_read_costs_no_other() {
+    let mut damaged = file_of(&["A", "B", "C"]);
+    spoil(&mut damaged, 1);
+    damaged["tabs"][0]["color"] = "teal".into();
+    for (backup, plans, done) in [
+        (None, vec!["A", "C"], "opened the others"),
+        (
+            Some(file_of(&["A", "B"])),
+            vec!["A", "C", "B"],
+            "opened the others, and restored 1 from the last good copy",
+        ),
+    ] {
+        let dir = TempDir::new("one-bad");
+        fs::write(dir.join("plans.json"), damaged.to_string()).unwrap();
+        if let Some(backup) = &backup {
+            fs::write(dir.join("plans.json.bak"), backup.to_string()).unwrap();
+        }
+        let (mut s, disk) = open(&dir);
+        assert_eq!((names(&s), &*s.active().name), (plans, "C"));
+        let error = s.state().error.unwrap();
+        let told = format!(
+            "plans.json was damaged (1 of its plans can't be read); {done}. \
+             The old file is kept as plans.json.damaged"
+        );
+        assert_eq!(error, told);
+
+        // The file is kept before it's written anew, and the .bak until there's an edit.
+        let there = |file| -> Value {
+            serde_json::from_str(&fs::read_to_string(dir.join(file)).unwrap()).unwrap()
+        };
+        assert_eq!(there("plans.json.damaged"), damaged);
+        assert_eq!(read(&dir, "plans.json").plans, s.plans());
+        if let Some(backup) = backup {
+            assert_eq!(there("plans.json.bak"), backup);
+        }
+        made(&mut s, &disk, add("DA_Lux19"));
+        let again = open(&dir).0;
+        assert_eq!((again.plans(), again.state().error), (s.plans(), None));
+    }
+}
+
+/// A tab is nothing to warn of: its plan is there.
+#[test]
+fn a_tab_that_cant_be_read_is_closed() {
+    let dir = TempDir::new("bad-tab");
+    let mut file = file_of(&["A", "B"]);
+    file["tabs"][0]["color"] = "teal".into();
+    fs::write(dir.join("plans.json"), file.to_string()).unwrap();
+    let s = open(&dir).0;
+    let st = s.state();
+    assert_eq!(
+        (names(&s), st.tabs.len(), st.error),
+        (vec!["A", "B"], 1, None)
+    );
+}
+
+#[test]
+fn a_backup_with_a_plan_that_cant_be_read_gives_the_others_and_is_left_as_it_is() {
+    let dir = TempDir::new("one-bad-backup");
+    let mut file = file_of(&["A", "B"]);
+    spoil(&mut file, 0);
+    fs::write(dir.join("plans.json.bak"), file.to_string()).unwrap();
+    let (mut s, disk) = open(&dir);
+    assert_eq!(names(&s), ["B"]);
+    let told = "plans.json is missing and plans.json.bak was damaged (1 of its plans can't be \
+                read); restored the others. plans.json.bak is left as it is until the next start";
+    assert_eq!(s.state().error.unwrap(), told);
+    made(&mut s, &disk, add("DA_Lux19"));
+    made(&mut s, &disk, add("DA_Ashe19"));
+    let kept = fs::read_to_string(dir.join("plans.json.bak")).unwrap();
+    assert_eq!(kept, file.to_string());
+}
+
 #[test]
 fn without_a_good_copy_it_starts_over() {
     let newer = r#"{"format":99,"revision":1,"next_id":0,"active_id":"x","plans":[]}"#;

@@ -11,7 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::plan::Plan;
 use crate::store::PlanStore;
@@ -44,6 +46,18 @@ pub struct PlansFile {
     pub plans: Vec<Plan>,
 }
 
+/// A [`PlansFile`] whose tabs and plans are still to be read, so one that can't be costs no other.
+#[derive(Deserialize)]
+struct Unread {
+    format: u32,
+    revision: u64,
+    next_id: u64,
+    active_id: String,
+    #[serde(default)]
+    tabs: Vec<Value>,
+    plans: Vec<Value>,
+}
+
 /// Where the plans are kept. Whoever holds the [`PlanStore`] writes what is
 /// [`PlanStore::unsaved`] here, and tells the store how it went ([`PlanStore::written`]).
 pub struct Disk {
@@ -74,8 +88,8 @@ enum There {
 }
 
 impl Disk {
-    /// Opens the plans in `path`, or the `.bak` beside it. Never fails: a damaged file is kept as
-    /// `.damaged`, with nothing to open there is one empty plan, and [`crate::PlanState::error`] says
+    /// Opens the plans in `path`, and those that can't be read there from the `.bak` beside it. Never
+    /// fails: a damaged file is kept as `.damaged`, with nothing to open there is one empty plan, and [`crate::PlanState::error`] says
     /// what happened. What was restored is written at once. With a file left that may hold more, only
     /// an edit is, so the next start tries that file again.
     pub fn open(catalog: Arc<Catalog>, path: PathBuf, now_ms: u64) -> (PlanStore, Disk) {
@@ -159,27 +173,45 @@ fn keep(path: &Path, ext: &str) -> io::Result<()> {
     }
 }
 
-/// Why a file that's there gives no plans.
+/// Why a file that's there doesn't give all its plans.
 enum Bad {
     /// It couldn't be read, as when another program holds it: it may well be good.
     Unread(io::Error),
-    /// It was read, and holds no plans, or a newer version's.
-    Damaged(String),
+    /// It was read, and isn't the plans, or is a newer version's, or some of them make no sense.
+    Damaged {
+        why: String,
+        /// The file without the plans that couldn't be read, when the others could.
+        rest: Option<PlansFile>,
+    },
 }
 
 impl Bad {
+    fn damaged(why: impl ToString) -> Bad {
+        Bad::Damaged {
+            why: why.to_string(),
+            rest: None,
+        }
+    }
+
+    fn rest(self) -> Option<PlansFile> {
+        match self {
+            Bad::Unread(_) => None,
+            Bad::Damaged { rest, .. } => rest,
+        }
+    }
+
     /// What its name ends in once it's kept.
     fn ext(&self) -> &'static str {
         match self {
             Bad::Unread(_) => ".unread",
-            Bad::Damaged(_) => ".damaged",
+            Bad::Damaged { .. } => ".damaged",
         }
     }
 
     fn told_of(&self, file: &str) -> String {
         match self {
             Bad::Unread(why) => format!("{file} couldn't be read ({why})"),
-            Bad::Damaged(why) => format!("{file} was damaged ({why})"),
+            Bad::Damaged { why, .. } => format!("{file} was damaged ({why})"),
         }
     }
 }
@@ -196,27 +228,49 @@ fn read(path: &Path) -> Result<Option<PlansFile>, Bad> {
             }
             // It isn't text.
             Err(e) if e.kind() == ErrorKind::InvalidData => {
-                return Err(Bad::Damaged(e.to_string()));
+                return Err(Bad::damaged(e));
             }
             Err(e) if retries.next().is_none() => return Err(Bad::Unread(e)),
             Err(_) => thread::sleep(RETRY_AFTER),
         }
     };
-    let file: PlansFile = serde_json::from_str(&text).map_err(|e| Bad::Damaged(e.to_string()))?;
+    let file: Unread = serde_json::from_str(&text).map_err(Bad::damaged)?;
     if file.format > PLANS_FORMAT {
         let why = format!("format {} is from a newer TFT Buddy", file.format);
-        return Err(Bad::Damaged(why));
+        return Err(Bad::damaged(why));
     }
-    Ok(Some(file))
+    let there = file.plans.len();
+    let file = PlansFile {
+        format: file.format,
+        revision: file.revision,
+        next_id: file.next_id,
+        active_id: file.active_id,
+        // A plan is as good without its tab.
+        tabs: readable(file.tabs),
+        plans: readable(file.plans),
+    };
+    match there - file.plans.len() {
+        0 => Ok(Some(file)),
+        lost => Err(Bad::Damaged {
+            why: format!("{lost} of its plans can't be read"),
+            rest: Some(file),
+        }),
+    }
+}
+
+/// Those of `values` that are what they should be.
+fn readable<T: DeserializeOwned>(values: Vec<Value>) -> Vec<T> {
+    let read = values.into_iter().map(serde_json::from_value);
+    read.filter_map(Result::ok).collect()
 }
 
 /// What there is to open.
 struct Found {
-    /// From `path`, or else the `.bak`.
+    /// From `path`, and what that lacks from the `.bak`.
     file: Option<PlansFile>,
     /// What's at `path`.
     there: There,
-    /// The `.bak` was needed and couldn't be read.
+    /// The `.bak` was needed and couldn't be read, or not all of it.
     bad_backup: bool,
     /// What the player is told of it.
     note: Option<String>,
@@ -238,7 +292,7 @@ fn find(path: &Path) -> Found {
     };
     let (there, kept) = match &bad {
         None => (There::Spare, String::new()),
-        Some(bad @ Bad::Damaged(_)) if keep(path, bad.ext()).is_ok() => {
+        Some(bad @ Bad::Damaged { .. }) if keep(path, bad.ext()).is_ok() => {
             let kept = format!(". The old file is kept as plans.json{}", bad.ext());
             (There::Spare, kept)
         }
@@ -256,22 +310,53 @@ fn find(path: &Path) -> Found {
         Some(bad) => bad.told_of("plans.json"),
     };
     let backup = read(&sibling(path, ".bak"));
-    let note = match &backup {
-        Ok(_) if bad.is_none() => None,
-        Ok(Some(_)) => Some(format!("{plans}; restored the last good copy{kept}")),
-        Ok(None) => Some(format!(
-            "{plans} and no good copy was found; started over{kept}"
-        )),
-        Err(bak) => Some(format!(
-            "{plans} and {}; started over{kept}. \
-             plans.json.bak is left as it is until the next start",
-            bak.told_of("plans.json.bak")
-        )),
+    let bad_backup = backup.as_ref().err();
+    let bad_backup = bad_backup.map(|bak| bak.told_of("plans.json.bak"));
+    let good = bad.is_none() && bad_backup.is_none();
+    let (file, done) = put_together(
+        bad.and_then(Bad::rest),
+        backup.unwrap_or_else(Bad::rest),
+        bad_backup.is_none(),
+    );
+    let and = match &bad_backup {
+        Some(told) => format!(" and {told}"),
+        None if file.is_none() => " and no good copy was found".to_owned(),
+        None => String::new(),
+    };
+    let left = match &bad_backup {
+        Some(_) => ". plans.json.bak is left as it is until the next start",
+        None => "",
     };
     Found {
+        file,
         there,
-        bad_backup: backup.is_err(),
-        file: backup.ok().flatten(),
-        note,
+        bad_backup: bad_backup.is_some(),
+        note: (!good).then(|| format!("{plans}{and}; {done}{kept}{left}")),
     }
+}
+
+/// The plans to open, and what the player is told was done: what could be read of a damaged
+/// `plans.json`, with the plans only the `.bak` has. One of those may have been deleted just before, as
+/// with the whole of it restored: better back than lost.
+fn put_together(
+    rest: Option<PlansFile>,
+    backup: Option<PlansFile>,
+    whole_backup: bool,
+) -> (Option<PlansFile>, String) {
+    let Some(mut file) = rest else {
+        let done = match &backup {
+            Some(_) if whole_backup => "restored the last good copy",
+            Some(_) => "restored the others",
+            None => "started over",
+        };
+        return (backup, done.to_owned());
+    };
+    let mut lacked = backup.map(|backup| backup.plans).unwrap_or_default();
+    lacked.retain(|plan| file.plans.iter().all(|there| there.id != plan.id));
+    let done = match lacked.len() {
+        0 => "opened the others".to_owned(),
+        n => format!("opened the others, and restored {n} from the last good copy"),
+    };
+    file.plans.extend(lacked);
+    (Some(file), done)
 }
