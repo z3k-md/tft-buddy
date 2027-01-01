@@ -24,8 +24,8 @@ const FEW_BOARDS: usize = 300;
 const WAYS: usize = 2;
 /// Fewer comps than this list each of their depths.
 const FEW_ROWS: usize = 3;
-/// Depths are below this.
-const DEPTHS: usize = 32;
+/// As many as a depth can be: the breakpoints are the server's.
+const DEPTHS: usize = 1 << u8::BITS;
 
 /// What the player asked for, as a comp's picture must show it.
 pub(super) struct Asked {
