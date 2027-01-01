@@ -132,13 +132,18 @@ fn colour(cut: &Cut, point: (f32, f32)) -> Option<[i32; 3]> {
     Some([p[0], p[1], p[2]].map(i32::from))
 }
 
+/// Whether a point of a rim is lit, by its colour and the green of the pool inside it.
+fn is_lit([r, g, b]: [i32; 3], pool: i32) -> bool {
+    g - r > 25 && b - r > 55 && b > 120 && g - pool > 20
+}
+
 /// The share of a hex's rim that is lit.
 fn lit(cut: &Cut, rim: &Rim) -> f32 {
     let on = |at: &&[(f32, f32); 2]| {
         let (Some([r, g, b]), Some([_, pool, _])) = (colour(cut, at[0]), colour(cut, at[1])) else {
             return false;
         };
-        g - r > 25 && b - r > 55 && b > 120 && g - pool > 20
+        is_lit([r, g, b], pool)
     };
     rim.iter().filter(on).count() as f32 / rim.len() as f32
 }
@@ -240,7 +245,7 @@ mod tests {
     use image::Rgba;
 
     use super::*;
-    use crate::pipelines::board::paint;
+    use crate::pipelines::board::{grid, paint};
 
     /// The board of a frame this size, with every hex about these lit.
     fn board(size: (u32, u32), instruments: &[Hex]) -> Cut {
@@ -274,6 +279,46 @@ mod tests {
         let mut spots: Vec<Spot> = find(cut)?.iter().map(|i| i.spot).collect();
         spots.sort();
         Some(spots)
+    }
+
+    /// The edges [`grid`] looks at were measured apart from the camera.
+    #[test]
+    fn the_camera_sees_the_edges_between_hexes_where_they_were_measured() {
+        let hexes: Vec<Hex> = Hex::all().collect();
+        let beside = hexes
+            .windows(2)
+            .filter(|pair| pair[0].row() == pair[1].row());
+        let between = beside.map(|pair| {
+            let ([x, a, z], [_, b, _]) = (centre(pair[0]), centre(pair[1]));
+            project([x, (a + b) / 2.0, z])
+        });
+        for ((x, y), (edge_x, edge_y)) in between.zip(grid::edges()) {
+            // It's upright, and looked at anywhere along it.
+            let on_it = (x - edge_x).abs() < 7.0 && (y - edge_y).abs() < 30.0;
+            assert!(on_it, "{x},{y} and {edge_x},{edge_y}");
+        }
+    }
+
+    /// As measured on the rims of a recorded board: each point, and the green of the pool inside it.
+    #[test]
+    fn a_lit_rim_is_told_from_the_floor_of_a_real_arena() {
+        for (rim, pool) in [
+            ([108, 188, 214], 89),
+            ([62, 198, 230], 129),
+            ([56, 132, 212], 105),
+            ([82, 137, 170], 101),
+            ([142, 255, 253], 224),
+        ] {
+            assert!(is_lit(rim, pool), "{rim:?}");
+        }
+        for (floor, inside) in [
+            ([189, 145, 70], 150),
+            ([75, 72, 31], 72),
+            ([225, 239, 214], 172),
+            ([115, 95, 47], 145),
+        ] {
+            assert!(!is_lit(floor, inside), "{floor:?}");
+        }
     }
 
     #[test]

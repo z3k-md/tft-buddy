@@ -148,3 +148,28 @@ fn mean(img: &RgbaImage, [from, to]: [(f32, f32); 2]) -> Option<[f32; 3]> {
     let n = ((x1 - x0) * (y1 - y0)) as f32;
     Some(sum.map(|c| c / n))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As measured at edges of recorded boards, one arena a row: what's seen, and the floor beside it.
+    #[test]
+    fn the_paint_is_told_from_the_floor_of_real_arenas() {
+        let painted = [
+            ([50.0, 108.0, 117.0], [107.0, 145.0, 145.0]),
+            ([19.0, 108.0, 110.0], [23.0, 177.0, 121.0]),
+            ([43.0, 109.0, 119.0], [83.0, 108.0, 77.0]),
+            ([41.0, 110.0, 127.0], [115.0, 63.0, 59.0]),
+            ([30.0, 111.0, 130.0], [89.0, 64.0, 66.0]),
+            ([53.0, 80.0, 84.0], [152.0, 111.0, 60.0]),
+        ];
+        for (seen, floor) in painted {
+            assert!(is_paint(seen, floor), "{seen:?} on {floor:?}");
+            assert!(!is_paint(floor, floor), "{floor:?}");
+        }
+        // A unit before the edge, and light on it.
+        assert!(!is_paint([3.0, 41.0, 29.0], [139.0, 171.0, 167.0]));
+        assert!(!is_paint([154.0, 179.0, 180.0], [51.0, 48.0, 59.0]));
+    }
+}
