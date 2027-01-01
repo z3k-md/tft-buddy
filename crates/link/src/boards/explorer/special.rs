@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
+use super::super::Boards;
 use super::super::items::ItemFacts;
 use super::super::numbers::{ItemNo, UnitNo};
-use super::super::{Boards, UnitCopy};
 use super::atom::{Atom, Starred};
 use super::holders::{BUILDS_FROM, thin};
 use super::levels::Levels;
@@ -18,7 +18,7 @@ use crate::held_by::{HeldBy, Holders, MOST};
 
 /// Fewest builds with one to list it. On fewer, how they rank in one region's games says little
 /// about another's.
-const MIN_BUILDS: f64 = 50.0;
+const MIN_SPECIAL: u32 = 50;
 
 impl Boards {
     /// What they do on the champion among `atoms`, when there's just one.
@@ -46,7 +46,9 @@ impl Boards {
             let those = |listed: fn(ItemFacts) -> bool| {
                 fitted.as_ref().map_or_else(ItemsOn::default, |f| ItemsOn {
                     average: Some(f.average()),
-                    items: self.items_on(f, |i, n| listed(self.about(i)) && n >= MIN_BUILDS),
+                    items: self.items_on(f, |i, n| {
+                        listed(self.about(i)) && n >= f64::from(MIN_SPECIAL)
+                    }),
                 })
             };
             UnitSpecial {
@@ -84,20 +86,12 @@ impl Boards {
     }
 
     fn best_with(&self, set: &Set, item: ItemNo, top: usize) -> Vec<ItemHolder> {
-        let mut builds = vec![0u32; self.columns.units.len()];
-        for &b in &set.boards {
-            for UnitCopy { unit, star, items } in self.copies_of(b) {
-                if items.contains(&item) && self.usual(unit).fits(star) && self.finished(items) {
-                    builds[usize::from(unit.0)] += 1;
-                }
-            }
-        }
-        let enough = (0u8..).map(UnitNo).zip(builds);
-        let enough = enough.filter(|&(_, n)| f64::from(n) >= MIN_BUILDS);
+        let holders = self.holding_all(set, &[item], MIN_SPECIAL);
         let others = set.atoms.iter().filter(|a| a.item() != Some(item));
         let others: Vec<Atom> = others.cloned().collect();
-        let mut best: Vec<(UnitNo, ItemHolder)> = enough
-            .filter_map(|(unit, _)| {
+        let mut best: Vec<(UnitNo, ItemHolder)> = holders
+            .into_iter()
+            .filter_map(|unit| {
                 let asked = self.usual(unit);
                 let atoms = [&others[..], &[Atom::Unit(asked)]].concat();
                 let special = self.special_of(set.levels, &atoms, asked);

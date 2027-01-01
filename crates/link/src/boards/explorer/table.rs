@@ -233,7 +233,7 @@ impl Boards {
             stars: stars.map(Atom::Unit).filter_map(row).collect(),
             items: items.collect(),
             held: held.collect(),
-            holders: self.gains(filters, &set),
+            holders: self.gains(filters, &set)?,
             traits: steps.map(|s| Atom::Step(*s)).filter_map(row).collect(),
             comps: self.comps_placed(&set),
             ..table

@@ -10,13 +10,13 @@ use std::thread::{self, Builder};
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::super::Boards;
 use super::super::numbers::{ItemNo, UnitNo};
-use super::super::{Boards, UnitCopy};
 use super::atom::{Atom, Starred};
-use super::builds::{Fitted, MIN_ITEM, Portion};
+use super::builds::{Fitted, ITEM_SHARE, Portion, has_all};
 use super::levels::Levels;
 use super::sets::Set;
-use super::table::{Choice, Filter, Part, without_needless};
+use super::table::{Choice, Filter, Part, TooManyFilters, without_needless};
 use super::{MIN_BOARDS, Term};
 
 const THREADS: usize = 4;
@@ -59,19 +59,21 @@ pub(super) struct Held {
 impl Boards {
     /// Everyone who holds all the items `filters` ask for on anyone, on the boards of `set`, which
     /// is what they leave. None when they ask for no such item.
-    pub(super) fn gains(&self, filters: &[Filter], set: &Set) -> Vec<HolderRow> {
+    pub(super) fn gains(
+        &self,
+        filters: &[Filter],
+        set: &Set,
+    ) -> Result<Vec<HolderRow>, TooManyFilters> {
         let ids = filters.iter().filter_map(sought);
         let items = ids.map(|id| self.item(id)).collect::<Option<Vec<_>>>();
         let Some(mut items) = items.filter(|items| !items.is_empty()) else {
-            return vec![];
+            return Ok(vec![]);
         };
         items.sort_unstable();
         let others = filters.iter().filter(|f| sought(f).is_none());
         let others: Vec<Filter> = others.cloned().collect();
-        let Ok(others) = self.filter_atoms(&others) else {
-            return vec![];
-        };
-        let holders = self.holding_all(set, &items);
+        let others = self.filter_atoms(&others)?;
+        let holders = self.holding_all(set, &items, MIN_BOARDS);
         // Each looks at every board with the champion, so the first time is slow one by one.
         let next = AtomicUsize::new(0);
         let some = || {
@@ -90,28 +92,8 @@ impl Boards {
                 rows.extend(thread.join().expect("a holder's builds are counted"));
             }
             rows.sort_by(|a, b| a.unit_id.cmp(&b.unit_id));
-            rows
+            Ok(rows)
         })
-    }
-
-    /// The champions with enough finished builds that have all of `items`.
-    fn holding_all(&self, set: &Set, items: &[ItemNo]) -> Vec<UnitNo> {
-        let mut builds = vec![0u32; self.columns.units.len()];
-        for &b in &set.boards {
-            for UnitCopy {
-                unit,
-                star,
-                items: on,
-            } in self.copies_of(b)
-            {
-                if has_all(on, items) && self.finished(on) && self.usual(unit).fits(star) {
-                    builds[usize::from(unit.0)] += 1;
-                }
-            }
-        }
-        let units = (0u8..).map(UnitNo).zip(builds);
-        let enough = units.filter(|&(_, n)| n >= MIN_BOARDS);
-        enough.map(|(unit, _)| unit).collect()
     }
 
     /// `None` with too few builds on either side.
@@ -145,7 +127,7 @@ impl Boards {
         let without = with.rest_of(all);
         // One that hardly anybody crafts for them is there by luck. The rest aren't made to choice.
         let least = match items {
-            &[item] if self.about(item).completed => MIN_ITEM * all.n,
+            &[item] if self.about(item).completed => ITEM_SHARE * all.n,
             _ => 0.0,
         };
         let enough = |some: Portion, least: f64| some.n >= least.max(f64::from(MIN_BOARDS));
@@ -167,12 +149,4 @@ impl Boards {
         );
         self.fitted(&set, asked)
     }
-}
-
-/// Whether `on` has every one of `items`, which are in order: one that's there twice, twice.
-fn has_all(on: &[ItemNo], items: &[ItemNo]) -> bool {
-    items.chunk_by(|a, b| a == b).all(|same| {
-        let times = on.iter().filter(|i| **i == same[0]).count();
-        times >= same.len()
-    })
 }

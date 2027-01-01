@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::super::items::{SLOTS, distinct};
-use super::super::numbers::ItemNo;
+use super::super::numbers::{ItemNo, UnitNo};
 use super::super::{Boards, UnitCopy};
 use super::atom::{Atom, Starred};
 use super::estimate::{PART, pulled};
@@ -31,11 +31,15 @@ const CUTS: usize = 16;
 const LISTED: usize = 5;
 /// Fewest builds to say anything of a champion's, and to list an item or Thief's Gloves.
 const MIN_BUILDS: f64 = 8.0;
-const MIN_WITH: f64 = 20.0;
+const MIN_LISTED: f64 = 20.0;
+/// As many of one build list it, however small a share of them all that is.
+const MANY_ALIKE: f64 = 60.0;
 /// The share of the builds a build, an item and Thief's Gloves need to be listed.
-const MIN_BUILD: f64 = 0.015;
-pub(super) const MIN_ITEM: f64 = 0.04;
-const MIN_GLOVES: f64 = 0.05;
+const BUILD_SHARE: f64 = 0.015;
+pub(super) const ITEM_SHARE: f64 = 0.04;
+const GLOVES_SHARE: f64 = 0.05;
+/// The share of the boards that hold an item typed on a champion for its builds to need it.
+const USUAL_SHARE: f64 = 0.25;
 
 /// Boards with a build, their scores added up, and how many at each star and level.
 #[derive(Default)]
@@ -171,6 +175,14 @@ fn cut_effects(cuts: &[Sum; CUTS]) -> [Score; CUTS] {
     })
 }
 
+/// Whether `on` has every one of `items`, which are in order: one that's there twice, twice.
+pub(super) fn has_all(on: &[ItemNo], items: &[ItemNo]) -> bool {
+    items.chunk_by(|a, b| a == b).all(|same| {
+        let times = on.iter().filter(|i| **i == same[0]).count();
+        times >= same.len()
+    })
+}
+
 /// What each item adds to these builds, each moved towards `from`.
 fn worth(each: &[Made], usual: f64, from: &[f64]) -> Vec<f64> {
     let mut worth = from.to_vec();
@@ -202,6 +214,20 @@ fn worth(each: &[Made], usual: f64, from: &[f64]) -> Vec<f64> {
 }
 
 impl Boards {
+    /// The champions with at least `least` finished builds there that have all of `items`.
+    pub(super) fn holding_all(&self, set: &Set, items: &[ItemNo], least: u32) -> Vec<UnitNo> {
+        let mut builds = vec![0u32; self.columns.units.len()];
+        for copy in set.boards.iter().flat_map(|&b| self.copies_of(b)) {
+            let fits = self.usual(copy.unit).fits(copy.star);
+            if has_all(copy.items, items) && self.finished(copy.items) && fits {
+                builds[usize::from(copy.unit.0)] += 1;
+            }
+        }
+        let units = (0u8..).map(UnitNo).zip(builds);
+        let enough = units.filter(|&(_, n)| n >= least);
+        enough.map(|(unit, _)| unit).collect()
+    }
+
     /// `None` without a finished build.
     pub(super) fn fitted(&self, set: &Set, asked: Starred) -> Option<Fitted> {
         // What the items there are weighed from: how each does on the champion anywhere.
@@ -284,7 +310,7 @@ impl Boards {
         }
         let usually_held = |item: &ItemNo| {
             let with = fitted.each.iter().filter(|m| m.items.contains(item));
-            with.map(|m| m.n).sum::<f64>() >= set.len() as f64 / 4.0
+            with.map(|m| m.n).sum::<f64>() >= USUAL_SHARE * set.len() as f64
         };
         let must: Vec<ItemNo> = with.iter().copied().filter(usually_held).collect();
         let completed = |item: ItemNo| self.about(item).completed;
@@ -300,7 +326,7 @@ impl Boards {
             });
         };
 
-        let floor = (MIN_BUILD * built).clamp(MIN_BUILDS, 60.0);
+        let floor = (BUILD_SHARE * built).clamp(MIN_BUILDS, MANY_ALIKE);
         let listed = |m: &&Made| {
             let items = &m.items;
             m.n >= floor
@@ -310,7 +336,7 @@ impl Boards {
         let mut builds: Vec<Build> = fitted.each.iter().filter(listed).map(shown).collect();
         best_first(&mut builds);
         // Thief's Gloves have a place whenever they're played enough.
-        let floor = (MIN_GLOVES * all).max(MIN_WITH);
+        let floor = (GLOVES_SHARE * all).max(MIN_LISTED);
         let gloves = fitted.gloves.iter().find(|g| completed(g.items[0]));
         if let Some(gloves) = gloves.filter(|g| must.is_empty() && g.n >= floor) {
             builds.truncate(LISTED - 1);
@@ -322,7 +348,7 @@ impl Boards {
             return None;
         }
 
-        let floor = (MIN_ITEM * built).max(MIN_WITH);
+        let floor = (ITEM_SHARE * built).max(MIN_LISTED);
         let items = self.items_on(&fitted, |i, n| {
             completed(i) && !self.about(i).thiefs_gloves && !with.contains(&i) && n >= floor
         });
