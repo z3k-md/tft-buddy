@@ -24,7 +24,7 @@ pub const BUNDLED_FILE: &str = "gamedata.json";
 /// How often the export is checked while the app runs.
 const PACE: Pace = Pace::every(Duration::from_secs(6 * 60 * 60));
 /// For a download: the export is about 1.3 MB.
-const LIMITS: Limits = Limits::within(Duration::from_secs(20));
+const LIMITS: Limits = Limits::within(Duration::from_secs(60));
 
 /// The trimmed form's version. A cache in an older one is ignored, and its ETag with it, so the
 /// next download fills the fields it lacks instead of being answered 304.
