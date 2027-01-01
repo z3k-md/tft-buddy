@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use buddy_capture::GameWindow;
 use buddy_gamestate::{GameState, Hub};
-use buddy_match::{MatchSource, Sight};
+use buddy_match::{MatchSource, MatchUpdate};
 use buddy_system::now_ms;
 use tauri::{AppHandle, Manager};
 
@@ -62,11 +62,11 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
 
 /// Hands the planner everything `source` says of the match.
 fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
-    source.follow(&mut |sight| {
+    source.follow(&mut |update| {
         let settings = shared.settings.get();
         // The switch that turns the shop marks off hides the strip too.
         let show_strip = settings.shop_marks && settings.plan_strip;
-        planner.sight(sight, show_strip);
+        planner.match_update(update, show_strip);
     });
 }
 
@@ -79,7 +79,7 @@ struct ScreenSource {
 }
 
 impl MatchSource for ScreenSource {
-    fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
+    fn follow(&mut self, update: &mut dyn FnMut(MatchUpdate<'_>)) {
         let mut news = 0;
         loop {
             if self.look(update) {
@@ -93,11 +93,11 @@ impl MatchSource for ScreenSource {
 
 impl ScreenSource {
     /// Tells of what the reader has now. Returns whether there's a game to read.
-    fn look(&mut self, update: &mut dyn FnMut(Sight<'_>)) -> bool {
+    fn look(&mut self, update: &mut dyn FnMut(MatchUpdate<'_>)) -> bool {
         let watched = self.reader.watched();
         let Some(game) = &watched.game else {
             self.dev.no_game();
-            update(Sight::Nothing);
+            update(MatchUpdate::Nothing);
             return false;
         };
         let _span = buddy_perf::span("reader.publish");
@@ -111,9 +111,9 @@ impl ScreenSource {
         let playing = (on == On::Match).then_some(game);
         self.dev
             .around(&self.reader.hub, &state, playing, || match on {
-                On::Match => update(Sight::Match(&state.match_state())),
-                On::Loading => update(Sight::Loading),
-                On::Nothing => update(Sight::Nothing),
+                On::Match => update(MatchUpdate::Match(&state.match_state())),
+                On::Loading => update(MatchUpdate::Loading),
+                On::Nothing => update(MatchUpdate::Nothing),
             });
         true
     }

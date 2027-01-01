@@ -25,9 +25,9 @@ pub use state::{
     TraitCount, Unit, Xp,
 };
 
-/// What a source sees of the game now.
+/// What a source says of the match now.
 #[derive(Debug, Clone, Copy)]
-pub enum Sight<'a> {
+pub enum MatchUpdate<'a> {
     /// No match to follow: none is on, or the game is gone.
     Nothing,
     /// The loading screen of a match about to start.
@@ -42,8 +42,8 @@ pub trait MatchSource {
     ///
     /// - with the whole state, several times a second for as long as a match is on, changed or not:
     ///   a feature may count on it to see time pass;
-    /// - with [`Sight::Loading`] while a match loads, if it can tell;
-    /// - with [`Sight::Nothing`] when there is no match to follow. Once is enough, but again does no
+    /// - with [`MatchUpdate::Loading`] while a match loads, if it can tell;
+    /// - with [`MatchUpdate::Nothing`] when there is no match to follow. Once is enough, but again does no
     ///   harm.
-    fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>));
+    fn follow(&mut self, update: &mut dyn FnMut(MatchUpdate<'_>));
 }

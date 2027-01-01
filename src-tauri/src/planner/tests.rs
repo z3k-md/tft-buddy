@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
-use buddy_match::{Latest, MatchState, ShopSlot, Sight, Spot, Unit};
+use buddy_match::{Latest, MatchState, MatchUpdate, ShopSlot, Spot, Unit};
 use buddy_planner::{CollabPickArgs, DoneArgs, NormRect, PlanEdit, ShopFrame, SlotRead};
 
 use super::*;
@@ -109,7 +109,7 @@ impl Told {
         told.planner.pick_collab(CollabPickArgs { group: Some(2) });
         told.shop_ms = now_ms();
         let board = one_jinx(told.shop_ms);
-        told.planner.sight(Sight::Match(&board), false);
+        told.planner.match_update(MatchUpdate::Match(&board), false);
         told.shop(told.shop_ms, true);
         told.heard();
         told
@@ -189,9 +189,9 @@ fn a_new_game_clears_the_last_ones_ticks_board_and_plan_once() {
 #[test]
 fn a_loading_screen_clears_the_last_match_once() {
     let told = Told::playing("planner-loading");
-    told.planner.sight(Sight::Loading, true);
+    told.planner.match_update(MatchUpdate::Loading, true);
     assert_eq!(told.heard(), RESET);
-    told.planner.sight(Sight::Loading, true);
+    told.planner.match_update(MatchUpdate::Loading, true);
     assert!(told.heard().is_empty());
 }
 
@@ -200,7 +200,7 @@ fn a_loading_screen_clears_the_last_match_once() {
 fn a_comp_built_in_the_queue_outlives_a_loading_screen() {
     let told = Told::playing("planner-queue-loading");
     told.built_in_the_queue();
-    told.planner.sight(Sight::Loading, true);
+    told.planner.match_update(MatchUpdate::Loading, true);
     assert_eq!(told.heard(), ["collab", "done 0", "board 0", "\"Next\""]);
     assert_eq!(told.planner.state().plans.len(), 1);
 }
@@ -290,7 +290,7 @@ fn a_release_build_logs_nothing_of_a_match() {
     told.planner.snapshot().unwrap();
     told.tick("DA_Lux19");
     told.shop(start + 80_000, false);
-    told.planner.sight(Sight::Loading, true);
+    told.planner.match_update(MatchUpdate::Loading, true);
     told.planner.note_game(Some(2));
     assert!(told.heard().len() > RESET.len());
     assert_eq!(LOGGED.take(), [""; 0]);

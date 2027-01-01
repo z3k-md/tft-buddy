@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use buddy_match::Sight;
+use buddy_match::MatchUpdate;
 use buddy_planner::{
     Change, CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
 };
@@ -204,15 +204,15 @@ impl Planner {
 
     /// What's seen of the live match, for the plan strip, Snapshot, the Collab badge and the star
     /// log. `show_strip`: the strip may show now.
-    pub fn sight(&self, sight: Sight<'_>, show_strip: bool) {
-        (self.tell)(News::InMatch(matches!(sight, Sight::Match(_))));
-        let state = match sight {
-            Sight::Match(state) => state,
-            Sight::Loading => {
+    pub fn match_update(&self, update: MatchUpdate<'_>, show_strip: bool) {
+        (self.tell)(News::InMatch(matches!(update, MatchUpdate::Match(_))));
+        let state = match update {
+            MatchUpdate::Match(state) => state,
+            MatchUpdate::Loading => {
                 self.loading();
                 return self.hide_strip();
             }
-            Sight::Nothing => return self.hide_strip(),
+            MatchUpdate::Nothing => return self.hide_strip(),
         };
         if let Some(level) = &state.level {
             (self.tell)(News::Dock(level.as_of_ms));
