@@ -37,9 +37,8 @@ pub fn glimpse(list: &List, row: &Row) -> Option<Glimpse> {
         |x: usize| light(x, UP + PLATE_Y).is_none_or(|l| l <= PLATE_MAX_LUMA * cream / CREAM);
     let start = (0..Glimpse::W).rfind(|&x| !plate(x)).map_or(0, |x| x + 1);
     let ink = |l: f32| ((l / cream - 0.5) / 0.4 * 255.0).clamp(0.0, 255.0) as u8;
-    // At 1440 pixels tall each point is a pixel, so its ink goes by its luma alone.
-    let inks: Option<[u8; 256]> =
-        (u == 1.0).then(|| std::array::from_fn(|l| ink(l as f32 / 255.0 * 255.0)));
+    // At 1440 pixels tall each point is a pixel, so its ink goes by its luma alone: quicker.
+    let inks: Option<[u8; 256]> = (u == 1.0).then(|| std::array::from_fn(|l| ink(l as f32)));
     let glimpse = Glimpse::new(|x, y| {
         let y = y as f32;
         let ink = if let Some(inks) = &inks {

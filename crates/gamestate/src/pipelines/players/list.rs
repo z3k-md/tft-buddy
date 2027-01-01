@@ -27,6 +27,11 @@ pub(super) const HP_LAYOUT: Layout = [195; 3];
 /// The local player's big number, set in the middle.
 const BIG_Y: f32 = -11.0;
 pub(super) const BIG_LAYOUT: Layout = [140, 151, 158];
+/// The columns either number's digits may take, the big one's set further left, and rows through
+/// both.
+const HP_X: (f32, f32) = (178.0, 204.0);
+const BIG_X: (f32, f32) = (140.0, 168.0);
+const DIGITS_Y: (f32, f32) = (-5.0, 6.0);
 /// How well a number must fit to be read, and how much better than any other.
 const HP_FIT: f32 = 0.8;
 const HP_LEAD: f32 = 0.02;
@@ -83,14 +88,29 @@ impl<'a> List<'a> {
         for dx in [0.0, WATCHED_DX] {
             for y in self.framed(BOX_X + dx, BOX_H) {
                 let (hp, fit) = self.small_hp(y, dx);
-                let you = false;
-                found.push((Row { y, dx, you, hp }, fit));
+                found.push((
+                    Row {
+                        y,
+                        dx,
+                        you: false,
+                        hp,
+                    },
+                    fit,
+                ));
             }
         }
         for y in self.framed(FRAME_X, FRAME_H) {
             let (hp, fit) = self.big_hp(y);
-            let (dx, you) = (0.0, true);
-            found.push((Row { y, dx, you, hp }, fit));
+            let dx = 0.0;
+            found.push((
+                Row {
+                    y,
+                    dx,
+                    you: true,
+                    hp,
+                },
+                fit,
+            ));
         }
         // Of two found in one place, and of two frames, the one whose number reads better is real.
         found.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -185,15 +205,10 @@ impl<'a> List<'a> {
         let (image, u) = (self.image, self.u);
         let x = |x: f32| (self.x(x + row.dx).round().max(0.0) as u32).min(image.width());
         let y = |y: f32| ((row.y + y * u).round().max(0.0) as u32).min(image.height());
-        // The local player's number is set further left.
-        let (from, to) = if row.you {
-            (140.0, 168.0)
-        } else {
-            (178.0, 204.0)
-        };
+        let digits = if row.you { BIG_X } else { HP_X };
         let mut top = 0;
-        for y in y(-5.0)..y(6.0) {
-            for x in x(from)..x(to) {
+        for y in y(DIGITS_Y.0)..y(DIGITS_Y.1) {
+            for x in x(digits.0)..x(digits.1) {
                 if !self.is_art(x, y) {
                     top = top.max(luma_fast(image.get_pixel(x, y)));
                 }
