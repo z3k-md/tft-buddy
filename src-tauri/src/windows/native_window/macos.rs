@@ -332,7 +332,8 @@ pub fn move_to(planner: &WebviewWindow, to: Rect) {
 }
 
 /// Shows the window here, over the game, without the keyboard. The one it's to go beneath is the
-/// planner, whose level keeps it above every popup.
+/// planner, whose level keeps it above every popup over the game. On the desk its level is below
+/// theirs, and they cover it.
 pub fn place(raw: isize, rect: Rect, above: Option<isize>) {
     if let Some(window) = window(raw) {
         window.setFrame_display(frame(rect), true);

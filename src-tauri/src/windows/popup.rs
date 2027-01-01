@@ -12,7 +12,7 @@ use crate::locks::lock;
 use crate::settings::Settings;
 use crate::status::Shared;
 use crate::windows::native_window::{self, Rect};
-use crate::windows::panel;
+use crate::windows::panel::{self, Surface};
 use crate::windows::spot::{self, Keep};
 
 /// How often a shown control is raised while nothing moved: a fallback for a topmost window (a game
@@ -47,7 +47,7 @@ pub enum Change {
 
 impl Popup {
     /// Shows things: every click goes through it. It's never raised, so it stays beneath a panel that
-    /// opens after it.
+    /// opens over the game after it, and it goes beneath one open on the desk.
     pub const fn display(label: &'static str, title: &'static str) -> Self {
         Self {
             label,
@@ -135,11 +135,17 @@ impl Popup {
         let Some(rect) = self.shown() else {
             return native_window::hide(raw);
         };
-        let above = panel::open_handle().filter(|_| self.control);
+        let panel = panel::opened().filter(|panel| self.goes_beneath(panel.on));
+        let above = panel.and_then(|_| panel::open_handle());
         match change {
             Change::Raise => native_window::raise(raw, above),
             Change::Move | Change::Hide => native_window::place(raw, rect, above),
         }
+    }
+
+    /// Whether it's kept beneath a panel open there.
+    fn goes_beneath(&self, panel: Surface) -> bool {
+        self.control || panel == Surface::Desk
     }
 
     fn moved(&self, shared: &Shared, to: (i32, i32)) {
@@ -242,6 +248,15 @@ mod tests {
         assert_eq!(at(2050, None), Some(Change::Hide));
         assert_eq!(at(2100, None), None);
         assert_eq!(at(2150, Some(B)), Some(Change::Move));
+    }
+
+    /// Nothing the app draws covers a planner open on the desk; over the game the marks may.
+    #[test]
+    fn only_a_display_over_the_game_may_cover_the_panel() {
+        let (display, control) = (Popup::display("d", ""), Popup::control("c", ""));
+        assert!(!display.goes_beneath(Surface::Game));
+        assert!(display.goes_beneath(Surface::Desk));
+        assert!(control.goes_beneath(Surface::Game) && control.goes_beneath(Surface::Desk));
     }
 
     /// Windows tells of a popup's own move too, maybe once it's wanted elsewhere.
