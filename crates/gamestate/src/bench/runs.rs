@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// One cut's result in a run, as a saved run keeps it by [`cut_id`].
+/// One cut's result in a run, as a saved run keeps it by [`cut_id`](crate::dataset::cut_id).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CutResult {
     /// The label it was scored against: a cut relabelled since is no longer the same case.
@@ -13,7 +13,7 @@ pub struct CutResult {
     pub exact: bool,
     pub fields_right: u32,
     pub fields_total: u32,
-    /// Whether its match is held out ([`is_held_out`]).
+    /// Whether its match is held out ([`is_held_out`](crate::dataset::is_held_out)).
     #[serde(default)]
     pub held_out: bool,
 }

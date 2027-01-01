@@ -426,6 +426,7 @@ impl Shared {
 mod tests {
     use super::*;
     use crate::cut::Cut;
+    use crate::dataset::{Burst, Why};
     use crate::known::Sight;
     use crate::matches::Cause;
     use crate::state::{BoardRead, Field, Player};
@@ -884,9 +885,11 @@ mod tests {
         assert!(collector.bursts_taken().is_empty());
         // It's picked up.
         submit_and_wait(&hub, 60, 2_000);
-        wait_for("the burst", || {
-            collector.bursts_taken() == [(2_000, crate::collector::burst::Why::Held)]
-        });
+        let held = Burst {
+            t_ms: 2_000,
+            why: Why::Held,
+        };
+        wait_for("the burst", || collector.bursts_taken() == [held]);
         drop(hub);
         let _ = std::fs::remove_dir_all(root);
     }

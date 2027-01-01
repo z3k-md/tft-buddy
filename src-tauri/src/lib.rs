@@ -29,7 +29,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use buddy_gamestate::bench;
+use buddy_gamestate::dataset;
 use buddy_set::{Catalog, SetPack};
 use tauri::{AppHandle, Manager, RunEvent};
 
@@ -153,7 +153,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     );
     app.manage(stats.clone());
 
-    let star_log = DEV.then(|| bench::collected().join(star_log::FILE));
+    let star_log = DEV.then(|| dataset::collected().join(star_log::FILE));
     let planner = Planner::start(app.clone(), catalog, stats, &config_dir, star_log);
     app.manage(planner.clone());
 
@@ -165,7 +165,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         Box::new(move || planner.match_on())
     };
     let catalog = planner.catalog().clone();
-    let reader = ScreenReader::start(shared.clone(), catalog, bench::dataset(), match_on)
+    let reader = ScreenReader::start(shared.clone(), catalog, dataset::root(), match_on)
         .map(Arc::new)
         .inspect_err(|e| shared.error(format!("couldn't start the game-state reader: {e}")))
         .ok();

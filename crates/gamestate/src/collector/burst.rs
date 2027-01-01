@@ -5,25 +5,20 @@
 //!
 //! The last [`BEFORE_MS`] of cuts are always at hand. When such a moment comes, they and those of
 //! the next [`AFTER_MS`] are kept, each as it was read, fewer while nothing moves. A match costs up to
-//! about 350 MB, and the [`MATCHES_KEPT`] that keep theirs 3 GB.
+//! about 350 MB, and the few that keep theirs ([`crate::dataset`]) 3 GB.
 //!
-//! A burst is `<root>/<game>/.bursts/<t_ms>-<why>/board/<t_ms>.png` and `.json`: the cut's meta, and
-//! the units as they were named at the time (`live`). It can be replayed by itself or with its match
-//! ([`crate::replay::Replay::files_with_bursts`]). What goes through a match's cuts skips it, as the
-//! folder's name starts with a dot.
+//! Each cut's JSON has the units as they were named at the time (`live`). A burst ([`Burst::folder`])
+//! can be replayed by itself or with its match ([`crate::replay::Replay::files_with_bursts`]).
 
 use std::collections::VecDeque;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use super::folders::{is_spared, save_cut};
 use super::writer::Writer;
 use crate::cut::Cut;
+use crate::dataset::{Burst, Why, bursts_in, save_cut};
 use crate::state::{BoardRead, BoardUnit};
 
-/// The folder in a match's that holds its bursts.
-const FOLDER: &str = ".bursts";
 /// How much of what came before the moment a burst keeps, and of what came after.
 pub const BEFORE_MS: u64 = 1_000;
 pub const AFTER_MS: u64 = 2_000;
@@ -34,7 +29,6 @@ pub const CUTS: usize = 32;
 /// The least time between two bursts for the same reason, and between any two.
 pub const AGAIN_MS: u64 = 4 * 60_000;
 const APART_MS: u64 = 20_000;
-pub const MATCHES_KEPT: usize = 8;
 
 /// How long the player's board is gone in a fight, at least.
 const FIGHT_MS: u64 = 10_000;
@@ -47,39 +41,6 @@ const STILL_PX: f32 = 6.0;
 const AT_HAND: usize = 12;
 /// The jobs that may wait to be written with a cut still being taken.
 pub(super) const WAITING: usize = 20;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Why {
-    /// A unit was picked up, moved or put down.
-    Held,
-    /// A unit that stands still got another name.
-    Renamed,
-    /// A unit that stands still lost its name.
-    Lost,
-    /// The board came back after a fight.
-    Back,
-}
-
-impl Why {
-    const ALL: [Why; 4] = [Why::Held, Why::Renamed, Why::Lost, Why::Back];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Why::Held => "held",
-            Why::Renamed => "renamed",
-            Why::Lost => "lost",
-            Why::Back => "back",
-        }
-    }
-
-    /// The most bursts of it a match keeps.
-    pub fn most(self) -> usize {
-        match self {
-            Why::Held => 3,
-            Why::Renamed | Why::Lost | Why::Back => 2,
-        }
-    }
-}
 
 pub(super) struct Bursts {
     writer: Arc<Writer>,
@@ -95,10 +56,10 @@ struct Watch {
     at_hand: VecDeque<Shot>,
     /// The last planning board.
     last: Option<Arc<BoardRead>>,
-    /// The match's bursts: when, and why.
-    taken: Vec<(u64, Why)>,
-    /// The burst being kept.
-    now: Option<Burst>,
+    /// The match's bursts.
+    taken: Vec<Burst>,
+    /// The one being kept.
+    now: Option<Now>,
 }
 
 /// A cut as it was read. The picture is the lane's own, not a copy.
@@ -108,7 +69,7 @@ struct Shot {
     live: Option<Arc<BoardRead>>,
 }
 
-struct Burst {
+struct Now {
     folder: PathBuf,
     until_ms: u64,
     left: usize,
@@ -132,7 +93,7 @@ impl Bursts {
         let taken = match watch.take() {
             // They may not all be written yet.
             Some(last) if last.game == game => last.taken,
-            _ => bursts_of(game).map(|(t, why, _)| (t, why)).collect(),
+            _ => bursts_in(game),
         };
         *watch = Some(Watch::of(generation, game, taken));
     }
@@ -141,12 +102,12 @@ impl Bursts {
     pub fn new_match(&self, generation: u64, game: &Path, since_ms: u64) {
         let mut watch = self.watch();
         let mut taken = watch.take().map(|last| last.taken).unwrap_or_default();
-        taken.retain(|(t, _)| *t > since_ms);
+        taken.retain(|burst| burst.t_ms > since_ms);
         *watch = Some(Watch::of(generation, game, taken));
     }
 
     #[cfg(test)]
-    pub fn taken(&self) -> Vec<(u64, Why)> {
+    pub fn taken(&self) -> Vec<Burst> {
         let watch = self.watch();
         watch.as_ref().map_or_else(Vec::new, |w| w.taken.clone())
     }
@@ -178,7 +139,7 @@ impl Bursts {
 }
 
 impl Watch {
-    fn of(generation: u64, game: &Path, taken: Vec<(u64, Why)>) -> Self {
+    fn of(generation: u64, game: &Path, taken: Vec<Burst>) -> Self {
         Self {
             generation,
             game: game.to_path_buf(),
@@ -229,16 +190,18 @@ impl Watch {
 
     /// Whether the match has room for a burst for `why` at `t`.
     fn wants(&self, t: u64, why: Why) -> bool {
-        let of_kind = self.taken.iter().filter(|(_, w)| *w == why).count();
-        let soon = |(at, w): &(u64, Why)| t < at + if *w == why { AGAIN_MS } else { APART_MS };
+        let of_kind = self.taken.iter().filter(|b| b.why == why).count();
+        let apart = |b: &Burst| if b.why == why { AGAIN_MS } else { APART_MS };
+        let soon = |b: &Burst| t < b.t_ms + apart(b);
         of_kind < why.most() && !self.taken.iter().any(soon)
     }
 
     fn begin(&mut self, t: u64, why: Why) -> Vec<Shot> {
         let shots: Vec<Shot> = self.at_hand.iter().cloned().collect();
-        self.taken.push((t, why));
-        self.now = Some(Burst {
-            folder: self.game.join(FOLDER).join(format!("{t}-{}", why.name())),
+        let burst = Burst { t_ms: t, why };
+        self.taken.push(burst);
+        self.now = Some(Now {
+            folder: burst.folder(&self.game),
             until_ms: t + AFTER_MS,
             left: CUTS.saturating_sub(shots.len()),
         });
@@ -276,55 +239,12 @@ fn changed(before: &[BoardUnit], now: &[BoardUnit], still_px: f32) -> Option<Why
     whys.next()
 }
 
-/// Deletes the bursts of all but the newest [`MATCHES_KEPT`] matches that have any. A match that is
-/// to be kept ([`is_spared`]) keeps its own, and isn't counted.
-pub(super) fn prune(root: &Path) {
-    let games = fs::read_dir(root).into_iter().flatten().flatten();
-    let mut games: Vec<(u64, PathBuf)> = games
-        .map(|e| e.path())
-        .filter(|game| !is_spared(game))
-        .filter_map(|game| Some((bursts_of(&game).map(|(t, ..)| t).max()?, game)))
-        .collect();
-    games.sort();
-    let old = games.len().saturating_sub(MATCHES_KEPT);
-    for (_, game) in &games[..old] {
-        let _ = fs::remove_dir_all(game.join(FOLDER));
-    }
-}
-
-/// The bursts of the match in the folder `game`: when each was, why, and its folder.
-fn bursts_of(game: &Path) -> impl Iterator<Item = (u64, Why, PathBuf)> + use<> {
-    let bursts = fs::read_dir(game.join(FOLDER)).into_iter().flatten();
-    bursts.flatten().filter_map(|e| {
-        let name = e.file_name().into_string().ok()?;
-        let (t, why) = name.split_once('-')?;
-        let why = Why::ALL.into_iter().find(|w| w.name() == why)?;
-        Some((t.parse().ok()?, why, e.path()))
-    })
-}
-
-/// The folders of a match's bursts, oldest first. Each is a recording.
-pub fn bursts_in(game: &Path) -> Vec<PathBuf> {
-    let mut bursts: Vec<_> = bursts_of(game).map(|(t, _, path)| (t, path)).collect();
-    bursts.sort();
-    bursts.into_iter().map(|(_, path)| path).collect()
-}
-
-/// Moves the bursts taken after `t_ms` from one match's folder to another's.
-pub(super) fn move_after(from: &Path, to: &Path, t_ms: u64) -> std::io::Result<()> {
-    for (_, _, burst) in bursts_of(from).filter(|(t, ..)| *t > t_ms) {
-        let folder = to.join(FOLDER);
-        fs::create_dir_all(&folder)?;
-        fs::rename(&burst, folder.join(burst.file_name().unwrap_or_default()))?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::collector::Collector;
-    use crate::collector::folders::KEEP_MARK;
     use crate::cut::{CutMeta, Region};
     use crate::layout::Px;
     use crate::matches::NewMatch;
@@ -391,8 +311,9 @@ mod tests {
         let [burst] = &*bursts_in(game) else {
             panic!("not one burst");
         };
-        let files = Replay::files(burst).expect("cuts");
-        (burst.clone(), files.into_iter().map(|(t, _)| t).collect())
+        let burst = burst.folder(game);
+        let files = Replay::files(&burst).expect("cuts");
+        (burst, files.into_iter().map(|(t, _)| t).collect())
     }
 
     #[test]
@@ -449,7 +370,7 @@ mod tests {
             }
             see(at + 100, "b");
             let taken = collector.bursts_taken().into_iter();
-            assert_eq!(taken.filter(|(_, why)| *why == Why::Renamed).count(), kept);
+            assert_eq!(taken.filter(|b| b.why == Why::Renamed).count(), kept);
         }
 
         // The match's own cuts don't show them, and a cut in both is read once.
@@ -480,7 +401,11 @@ mod tests {
         // Read in an epoch that's over.
         collector.saw_board(0, &cut(T + 29_950), Some(board(T + 29_950, units())));
         collector.saw_board(1, &cut(T + 30_000), Some(board(T + 30_000, units())));
-        assert_eq!(collector.bursts_taken(), [(T + 30_000, Why::Back)]);
+        let back = Burst {
+            t_ms: T + 30_000,
+            why: Why::Back,
+        };
+        assert_eq!(collector.bursts_taken(), [back]);
         let game = root.join(collector.game().expect("a game"));
         let (_, times) = written(&collector, &game);
         assert_eq!(times, [29_800, 29_900, 30_000].map(|t| T + t));
@@ -493,7 +418,7 @@ mod tests {
         collector.new_match(2, m);
         collector.flush();
         assert!(bursts_in(&game).is_empty());
-        assert_eq!(collector.bursts_taken(), [(T + 30_000, Why::Back)]);
+        assert_eq!(collector.bursts_taken(), [back]);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -513,22 +438,6 @@ mod tests {
         let (_, times) = written(&collector, &game);
         let kept = [0, 3, 6, 9, 12, 15, 16, 19];
         assert_eq!(times, kept.map(|i| T + i * 33));
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn only_the_newest_matches_and_the_marked_keep_theirs() {
-        let root = temp_root("prune");
-        let game = |i: usize| root.join(format!("2026-12-01-p{i:02}"));
-        for i in 0..MATCHES_KEPT + 3 {
-            fs::create_dir_all(game(i).join(FOLDER).join(format!("{i}00-held"))).unwrap();
-        }
-        fs::write(game(0).join(KEEP_MARK), "").unwrap();
-        fs::create_dir_all(root.join("notes")).unwrap();
-        prune(&root);
-        let has = |i: usize| !bursts_in(&game(i)).is_empty();
-        assert!(has(0) && !has(1) && !has(2) && game(1).exists());
-        assert!((3..MATCHES_KEPT + 3).all(has));
         let _ = fs::remove_dir_all(&root);
     }
 }

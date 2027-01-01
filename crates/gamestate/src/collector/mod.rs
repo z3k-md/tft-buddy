@@ -5,18 +5,17 @@
 //! pipeline reading a value off the HUD ([`Reading::shows_match`]). Between matches the same spots
 //! of the window show the lobby, the results, the friends list and chats.
 //!
-//! Each match has a folder ([`folders`]). The hub says when a new one begins ([`crate::matches`]); what
-//! was collected after the old match was last seen under way (the lobby, the new match's first
-//! rounds) moves to the new one's. A restart of the app or of the capture mid-match keeps filling the
-//! newest folder. Each cut is kept only in the hub's epoch it was captured in
+//! Each match has a folder ([`crate::dataset`]). The hub says when a new one begins
+//! ([`crate::matches`]); what was collected after the old match was last seen under way (the lobby, the
+//! new match's first rounds) moves to the new one's. A restart of the app or of the capture mid-match
+//! keeps filling the newest folder. Each cut is kept only in the hub's epoch it was captured in
 //! ([`crate::matches::Epoch`]): a read that finishes after a restart or a new match keeps nothing.
 //!
 //! Every lane offers its cuts here, and the hub turns to a new match with its state locked, so all
 //! that's done on the spot is to decide, by what is in memory. The files are written, moved and thinned
 //! out behind that, in the same order ([`writer`]).
 
-pub(crate) mod burst;
-mod folders;
+mod burst;
 mod log;
 mod writer;
 
@@ -29,6 +28,7 @@ use self::burst::Bursts;
 use self::log::{RegionLog, rejected_reason};
 use self::writer::Writer;
 use crate::cut::{Cut, Region};
+use crate::dataset::{self, Burst};
 use crate::matches::NewMatch;
 use crate::state::{BoardRead, Reading};
 
@@ -123,8 +123,8 @@ impl Collector {
             // The same process after a gap goes on with its match, and what that kept is known.
             Some(game) if game.pid == pid => game.folder.clone(),
             _ => {
-                let first = folders::first_match(&self.root, pid, t_ms);
-                let folder = folders::newest_match(&self.root, &first);
+                let first = dataset::first_match(&self.root, pid, t_ms);
+                let folder = dataset::newest_match(&self.root, &first);
                 *store = Store {
                     loading: regions_in(&self.root.join(&folder)),
                     game: Some(Game {
@@ -141,7 +141,7 @@ impl Collector {
         let game = self.root.join(folder);
         self.bursts.start_run(generation, &game);
         self.catch_up(store);
-        folders::last_hurt(&game.join(Region::Players.name()))
+        dataset::last_hurt(&game.join(Region::Players.name()))
     }
 
     /// A new match began in the same game process, as the hub's epoch `generation`: collects into
@@ -153,7 +153,7 @@ impl Collector {
         let Some(game) = &mut store.game else {
             return;
         };
-        let folder = format!("{}-m{}", game.first, m.at_ms / 1000);
+        let folder = dataset::later_match(&game.first, m.at_ms);
         let old = self.root.join(&game.folder);
         let new = self.root.join(&folder);
         game.folder = folder;
@@ -163,8 +163,9 @@ impl Collector {
         }
         self.bursts.new_match(generation, &new, m.since_ms);
         self.writer.give(move || {
-            let bursts = burst::move_after(&old, &new, m.since_ms).map_err(|e| e.to_string());
-            if let Err(e) = folders::move_cuts_after(&old, &new, m.since_ms).and(bursts) {
+            let bursts = dataset::move_bursts_after(&old, &new, m.since_ms);
+            let bursts = bursts.map_err(|e| e.to_string());
+            if let Err(e) = dataset::move_cuts_after(&old, &new, m.since_ms).and(bursts) {
                 eprintln!("new match: {e}");
             }
         });
@@ -190,8 +191,8 @@ impl Collector {
                 }
             }
             let _span = buddy_perf::span("collect.prune");
-            burst::prune(&root);
-            folders::prune_games(&root, &current);
+            dataset::prune_bursts(&root);
+            dataset::prune_games(&root, &current);
         };
         self.writer.give(move || {
             let thread = std::thread::Builder::new().name("collector-load".into());
@@ -242,7 +243,7 @@ impl Collector {
         let (cut, reading, store) = (cut.clone(), reading.clone(), self.store.clone());
         self.writer.give(move || {
             let extra = serde_json::json!({ "reading": reading, "values": reading.values() });
-            if !folders::save_cut(&cut, &dir, extra) {
+            if !dataset::save_cut(&cut, &dir, extra) {
                 locked(&store).forget(region, &[t_ms]);
             }
         });
@@ -257,7 +258,7 @@ impl Collector {
         }
         let (root, dir, store) = (self.root.clone(), dir.to_path_buf(), self.store.clone());
         self.writer.give(move || {
-            let dropped = folders::drop_cuts(&root, &dir, times);
+            let dropped = dataset::drop_cuts(&root, &dir, times);
             locked(&store).forget(region, &dropped);
         });
     }
@@ -283,18 +284,17 @@ impl Collector {
         self.store().game.as_ref().map(|game| game.folder.clone())
     }
 
-    pub(crate) fn bursts_taken(&self) -> Vec<(u64, burst::Why)> {
+    pub(crate) fn bursts_taken(&self) -> Vec<Burst> {
         self.bursts.taken()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::folders::{KEEP_MARK, LABELLED_MARK, UNLABELLED_KEPT};
     use super::log::PER_GAME;
     use super::*;
-    use crate::bench::HELD_OUT_MARK;
     use crate::cut::{CutMeta, Region};
+    use crate::dataset::{HELD_OUT_MARK, KEEP_MARK, LABELLED_MARK, UNLABELLED_KEPT};
     use crate::pipelines::board::{NotPlanning, Phase, RoundKind};
     use crate::state::Field;
     use image::RgbaImage;

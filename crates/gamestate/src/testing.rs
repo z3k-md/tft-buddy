@@ -1,5 +1,8 @@
 //! What several modules' tests share: a painter, and an engine that reads what it's told to.
 
+use std::fs;
+use std::path::PathBuf;
+
 use buddy_vision::VisionError;
 use buddy_vision::ocr::{OcrLine, OcrWord, TextReader};
 use image::{Rgba, RgbaImage};
@@ -54,4 +57,21 @@ impl TextReader for Says {
     fn read(&self, image: &RgbaImage) -> Result<Vec<OcrLine>, VisionError> {
         Ok(one_word(self.0, image))
     }
+}
+
+/// A fresh folder with a cut in it, `<dir>/g/gold/1.png` and `.json`.
+pub fn scratch(name: &str) -> (PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!(
+        "buddy-dataset-{name}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let png = dir.join("g/gold/1.png");
+    fs::create_dir_all(png.parent().unwrap()).unwrap();
+    fs::write(&png, b"png").unwrap();
+    fs::write(png.with_extension("json"), b"{}").unwrap();
+    (dir, png)
 }

@@ -16,6 +16,7 @@ pub mod bench;
 pub mod collector;
 mod correlation;
 pub mod cut;
+pub mod dataset;
 pub mod digits;
 pub mod engine;
 pub mod faces;
