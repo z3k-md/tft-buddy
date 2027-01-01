@@ -118,8 +118,9 @@ static KNOWN: Mutex<Known> = Mutex::new(Known {
     badge: None,
     pointed: None,
 });
-/// The screen reader sees no match: the lobby, the queue or a loading screen. False without a reader.
-static NO_MATCH: AtomicBool = AtomicBool::new(false);
+/// Whether the screen reader sees a match, not the lobby, the queue or a loading screen. Without a
+/// reader nothing says otherwise.
+static MATCH_ON: AtomicBool = AtomicBool::new(true);
 /// When the player's dock was last on the screen, Unix ms.
 static DOCK_SEEN_MS: AtomicU64 = AtomicU64::new(0);
 
@@ -136,7 +137,7 @@ pub fn group(app: &AppHandle, status: &CollabStatus, catalog: &Arc<Catalog>) {
 
 /// Whether a match is on the screen: the badge shows over nothing else.
 pub fn match_on(on: bool) {
-    NO_MATCH.store(!on, Ordering::Relaxed);
+    MATCH_ON.store(on, Ordering::Relaxed);
 }
 
 /// The player's dock was on the screen at `t_ms`.
@@ -229,7 +230,7 @@ impl Group {
 
 /// Shows the badge over this client area while there is one and the dock is up, or hides it.
 pub fn follow(app: &AppHandle, client: Option<Rect>) {
-    let playing = !NO_MATCH.load(Ordering::Relaxed)
+    let playing = MATCH_ON.load(Ordering::Relaxed)
         && dock_there(DOCK_SEEN_MS.load(Ordering::Relaxed), now_ms());
     let badge = lock(&KNOWN).badge.as_ref().map(|b| b.late.is_none());
     let bare = badge.filter(|_| playing);
