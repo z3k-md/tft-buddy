@@ -90,9 +90,6 @@
 
 <style scoped src="./setting.css"></style>
 <style scoped>
-  .chord:enabled:hover {
-    border-color: var(--gold-dark);
-  }
   .chord.recording {
     border-color: var(--accent);
     color: var(--accent);
