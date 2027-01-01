@@ -2,8 +2,8 @@
 //! Collab group.
 //!
 //! Ticks and Collab are forgotten when the match is over (`buddy_planner::this_match`), the units
-//! held when the next one starts, and an empty plan becomes active when the last one is over and
-//! when a new game process opens. No read of an ended capture arrives (`crate::live::handoff`), so
+//! held when the next one starts, and the plans when the last one is over and when a new game process
+//! opens, but for those touched since it was played. No read of an ended capture arrives (`crate::live::handoff`), so
 //! the last game's can't land in the next one's.
 //!
 //! What is sent of it is sent under its lock, so the windows get it in the order it was decided. What is
@@ -133,7 +133,7 @@ impl Planner {
         self.sync_collab(&mut this_match, Notify::IfChanged);
         self.send_done(&this_match.known);
         self.forget_board(t_ms);
-        if change.began() {
+        if change.began {
             lock(&self.strip).holding.clear();
             if let Some(log) = &self.star_log {
                 lock(log).new_match(t_ms);
@@ -143,7 +143,7 @@ impl Planner {
     }
 
     /// What may wait on the disk after the match was noted, called with no lock held: its file is
-    /// brought in step, and an empty plan becomes active if the last one was over.
+    /// brought in step, and its plans go if it was over.
     pub(super) fn settle(&self, change: Option<Change>) {
         {
             let mut file = lock(&self.match_file);
@@ -152,8 +152,8 @@ impl Planner {
                 file.keep(game, Instant::now());
             }
         }
-        if change.is_some_and(Change::ended)
-            && let Some(state) = self.change_if(|store| store.start_empty(now_ms()))
+        if let Some(played_until) = change.and_then(|change| change.played_until)
+            && let Some(state) = self.change_if(|store| store.end_match(played_until, now_ms()))
         {
             log::debug!(
                 "planner: a match is over or a new game opened; \"{}\" is active",

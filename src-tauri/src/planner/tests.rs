@@ -59,6 +59,8 @@ fn one_jinx(t_ms: u64) -> MatchState {
 struct Told {
     planner: Planner,
     news: Arc<Mutex<Vec<String>>>,
+    /// When the shop was last shown, Unix ms.
+    shop_ms: u64,
     /// The planner's files, for as long as it lives.
     _dir: TempDir,
 }
@@ -91,33 +93,49 @@ impl Told {
         Told {
             planner,
             news,
+            shop_ms: 0,
             _dir: dir,
         }
     }
 
-    /// In a match of game process 1 whose shop was last shown at `t_ms`, with a comp up, a champion
-    /// ticked off, a Collab group picked and a board seen.
-    fn playing(name: &str, t_ms: u64) -> Told {
-        let told = Told::new(name);
+    /// In a match of game process 1, with a comp up, a champion ticked off, a Collab group picked, a
+    /// board seen, and then the shop.
+    fn playing(name: &str) -> Told {
+        let mut told = Told::new(name);
         told.planner.note_game(Some(1));
-        told.shop(t_ms, true);
+        told.shop(now_ms(), true);
+        told.comp("Comp");
+        told.tick(JINX);
+        told.planner.pick_collab(CollabPickArgs { group: Some(2) });
+        told.shop_ms = now_ms();
+        let board = one_jinx(told.shop_ms);
+        told.planner.sight(Sight::Match(&board), false);
+        told.shop(told.shop_ms, true);
+        told.heard();
+        told
+    }
+
+    /// Opens a comp's board.
+    fn comp(&self, name: &str) {
         let edit = PlanEdit::AddComp {
-            name: Some("Comp".into()),
+            name: Some(name.into()),
             unit_ids: vec![JINX.into()],
             bonus_traits: vec![],
             browsed: false,
         };
-        let expected_revision = told.planner.state().revision;
+        let expected_revision = self.planner.state().revision;
         let args = PlannerEditArgs {
             expected_revision,
             edit,
         };
-        told.planner.edit(args).unwrap();
-        told.tick(JINX);
-        told.planner.pick_collab(CollabPickArgs { group: Some(2) });
-        told.planner.sight(Sight::Match(&one_jinx(t_ms)), false);
-        told.heard();
-        told
+        self.planner.edit(args).unwrap();
+    }
+
+    /// The comp the player builds once the match is played: a moment later, by the clock.
+    fn built_in_the_queue(&self) {
+        std::thread::sleep(Duration::from_millis(5));
+        self.comp("Next");
+        self.heard();
     }
 
     /// What was told since this was last asked.
@@ -159,7 +177,7 @@ const RESET: [&str; 4] = ["collab", "done 0", "board 0", "\"New board\""];
 
 #[test]
 fn a_new_game_clears_the_last_ones_ticks_board_and_plan_once() {
-    let told = Told::playing("planner-game", now_ms());
+    let told = Told::playing("planner-game");
     told.planner.note_game(Some(1));
     assert!(told.heard().is_empty(), "the same one");
     told.planner.note_game(Some(2));
@@ -170,18 +188,46 @@ fn a_new_game_clears_the_last_ones_ticks_board_and_plan_once() {
 
 #[test]
 fn a_loading_screen_clears_the_last_match_once() {
-    let told = Told::playing("planner-loading", now_ms());
+    let told = Told::playing("planner-loading");
     told.planner.sight(Sight::Loading, true);
     assert_eq!(told.heard(), RESET);
     told.planner.sight(Sight::Loading, true);
     assert!(told.heard().is_empty());
 }
 
-/// In the lobby, so a comp built in the queue stays.
+/// A quick queue: the last match isn't known to be over until the loading screen of the next.
+#[test]
+fn a_comp_built_in_the_queue_outlives_a_loading_screen() {
+    let told = Told::playing("planner-queue-loading");
+    told.built_in_the_queue();
+    told.planner.sight(Sight::Loading, true);
+    assert_eq!(told.heard(), ["collab", "done 0", "board 0", "\"Next\""]);
+    assert_eq!(told.planner.state().plans.len(), 1);
+}
+
+#[test]
+fn a_comp_built_in_the_queue_outlives_the_wait_that_ends_the_match() {
+    let told = Told::playing("planner-queue-wait");
+    told.shop(told.shop_ms + 3_000, false);
+    told.built_in_the_queue();
+    told.shop(told.shop_ms + 80_000, false);
+    assert_eq!(told.heard(), ["collab", "done 0", "board 0", "\"Next\""]);
+    assert_eq!(told.planner.state().plans.len(), 1);
+}
+
+/// Every plan not saved goes, so a comp built with TFT closed does.
+#[test]
+fn a_new_game_keeps_no_comp_built_before_it() {
+    let told = Told::playing("planner-queue-game");
+    told.built_in_the_queue();
+    told.planner.note_game(Some(2));
+    assert_eq!(told.heard(), RESET);
+}
+
 #[test]
 fn a_match_is_over_once_its_shop_has_been_away_a_while() {
-    let start = now_ms();
-    let told = Told::playing("planner-lobby", start);
+    let told = Told::playing("planner-lobby");
+    let start = told.shop_ms;
     for s in (1..=70).step_by(3) {
         told.shop(start + s * 1000, false);
     }
@@ -202,8 +248,8 @@ fn a_tick_goes_out_with_the_rest_unless_the_set_has_no_such_champion() {
 
 #[test]
 fn a_planned_champions_cards_are_marked_until_its_ticked_off() {
-    let start = now_ms();
-    let told = Told::playing("planner-marks", start);
+    let told = Told::playing("planner-marks");
+    let start = told.shop_ms;
     told.set_done(JINX, false);
     told.heard();
     told.read_shop(start + 20, true, true);
@@ -238,8 +284,8 @@ impl log::Log for Heard {
 fn a_release_build_logs_nothing_of_a_match() {
     log::set_logger(&Heard).unwrap();
     log::set_max_level(log::LevelFilter::Info);
-    let start = now_ms();
-    let told = Told::playing("planner-log", start);
+    let told = Told::playing("planner-log");
+    let start = told.shop_ms;
     LOGGED.take();
     told.planner.snapshot().unwrap();
     told.tick("DA_Lux19");
@@ -253,8 +299,8 @@ fn a_release_build_logs_nothing_of_a_match() {
 /// One thread sees the board as another finds the match over.
 #[test]
 fn a_board_is_told_of_before_it_is_forgotten() {
-    let start = now_ms();
-    let mut told = Told::playing("planner-board-order", start);
+    let mut told = Told::playing("planner-board-order");
+    let start = told.shop_ms;
     told.planner.forget_board(start + 1);
     told.heard();
     let (telling, is_telling) = std::sync::mpsc::channel();

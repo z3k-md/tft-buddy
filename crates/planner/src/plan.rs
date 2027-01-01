@@ -4,7 +4,7 @@
 //!
 //! Every plan is stored, and every edit is written as it happens: there is no working copy to lose
 //! when you switch plans mid-game. But only a plan the player named is theirs to keep
-//! ([`Plan::saved`]): the others go when the match is over ([`crate::PlanStore::start_empty`]).
+//! ([`Plan::saved`]): the others go with the match they were for ([`crate::PlanStore::end_match`]).
 //! Exactly one plan is active, the one edits change. Those open in tabs, and which of them the shop
 //! marks, are in [`crate::tabs`]. There is always at least one plan.
 //!

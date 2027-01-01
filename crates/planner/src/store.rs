@@ -18,7 +18,7 @@ use crate::plan::{
 };
 use crate::repair::{Dropped, repair, sentences};
 use crate::snapshot::Copied;
-use crate::tabs::{Lit, MAX_TABS, Tabs};
+use crate::tabs::{Lit, MAX_LIT, MAX_TABS, Tabs};
 use crate::team_code;
 use buddy_set::Catalog;
 
@@ -37,6 +37,8 @@ pub struct PlanStore {
     next_id: u64,
     /// By plan id: its board before each undoable edit, newest last.
     undo: BTreeMap<String, VecDeque<Board>>,
+    /// By plan id: when the player opened its tab this session, Unix ms.
+    opened_ms: BTreeMap<String, u64>,
     /// Some change isn't on disk.
     dirty: bool,
     /// The newest revision a write reported on ([`PlanStore::written`]).
@@ -59,6 +61,7 @@ impl PlanStore {
             revision: file.revision,
             next_id: file.next_id,
             undo: BTreeMap::new(),
+            opened_ms: BTreeMap::new(),
             dirty: false,
             reported: file.revision,
             load_note: None,
@@ -213,23 +216,45 @@ impl PlanStore {
         Ok(report)
     }
 
-    /// Makes a blank "New board" active, for a new match or game, and drops every plan the player
-    /// didn't save ([`Plan::saved`]). Every other tab closes. Counts as an edit; returns whether
-    /// anything changed (not when a blank board is already active and the only one open).
-    pub fn start_empty(&mut self, now_ms: u64) -> bool {
+    /// The match played until `played_until`, Unix ms, is over: every tab the player hasn't touched
+    /// since closes, and its plan goes unless it's [`Plan::saved`]. What they built or opened since is
+    /// for the next match, and stays as it is. When the active plan's tab closes, the last of those
+    /// left takes over, or else a blank "New board". Counts as an edit; returns whether anything
+    /// changed.
+    pub fn end_match(&mut self, played_until: u64, now_ms: u64) -> bool {
+        let tabs = self.tabs.list().iter().map(|tab| tab.plan_id.clone());
+        let (stay, go): (Vec<_>, Vec<_>) = tabs.partition(|id| self.touched_ms(id) > played_until);
         let fresh = self.unused() && self.active().name == NEW_PLAN;
-        if fresh && self.tabs.list().len() == 1 {
+        if go.is_empty() || (fresh && go.len() == 1 && stay.is_empty()) {
             return false;
         }
-        if !fresh {
-            let blank = self.blank(now_ms);
-            self.push_active(blank);
+        let all_flags = self.tabs.lit().count() == MAX_LIT;
+        for plan_id in &go {
+            self.tabs.close(plan_id);
         }
-        self.keep(|p| p.saved && !p.units.is_empty());
-        self.tabs = Tabs::default();
-        self.undo.clear();
+        if !self.tabs.has(&self.active().id) {
+            if let Some(i) = stay.last().and_then(|id| self.position(id)) {
+                self.active = i;
+            } else if !fresh {
+                let blank = self.blank(now_ms);
+                self.push_active(blank);
+            }
+        }
+        self.keep(|p| p.saved || !go.contains(&p.id));
+        self.settle();
+        // Two lit in the last match left no flag for what was built for the next.
+        if all_flags && self.tabs.lit().next().is_none() {
+            self.tabs.light_only(&self.plans[self.active].id);
+        }
         self.changed();
         true
+    }
+
+    /// When the player last changed this plan or opened its tab, Unix ms.
+    fn touched_ms(&self, plan_id: &str) -> u64 {
+        let changed = self.plan(plan_id).map(|plan| plan.updated_ms);
+        let opened = self.opened_ms.get(plan_id).copied();
+        changed.max(opened).unwrap_or(0)
     }
 
     /// Closes the active board when it was never used and another is open, whose board takes over: a
@@ -360,6 +385,7 @@ impl PlanStore {
                 let i = self.find(&plan_id)?;
                 if !self.tabs.has(&plan_id) {
                     self.room()?;
+                    self.opened_ms.insert(plan_id, now_ms);
                 }
                 self.active = i;
             }
@@ -565,6 +591,7 @@ impl PlanStore {
         self.keep(|p| !p.units.is_empty() || (p.saved && tabs.has(&p.id)));
         self.tabs.settle(&self.plans, &self.plans[self.active].id);
         self.undo.retain(|id, _| self.tabs.has(id));
+        self.opened_ms.retain(|id, _| self.tabs.has(id));
     }
 
     /// Drops every plan `f` is false for but the active one.

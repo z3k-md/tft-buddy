@@ -7,7 +7,7 @@
 //! `adjust_bonus`, `fill`, `clear`) and a snapshot ([`crate::PlanStore::snapshot`]) can be undone,
 //! newest first, [`crate::UNDO_DEPTH`] deep. Undo restores the units, summons and +1 traits, not the
 //! name, and is itself an edit. Each open plan has a history of its own, which goes when its tab
-//! closes, the match ends or the app does. An edit that changes nothing (`clear` on an empty plan) is
+//! closes or the app does. An edit that changes nothing (`clear` on an empty plan) is
 //! applied and bumps the revision, but leaves no undo step.
 
 use serde::{Deserialize, Serialize};

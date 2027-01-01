@@ -20,6 +20,8 @@ mod common;
 use common::{Case, ShopScenario, TempDir, save};
 
 const T0: u64 = 1_797_000_000_000;
+/// After every edit a test makes.
+const LATER: u64 = T0 + 1_000_000;
 
 fn fixture<T: serde::de::DeserializeOwned>(file: &str) -> T {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -341,16 +341,75 @@ fn a_new_match_closes_every_tab() {
     ok(&mut s, keep);
     comp(&mut s, "B", &["DA_Lux19"]);
     ok(&mut s, light(&a, true));
-    assert!(s.start_empty(T0));
+    assert!(s.end_match(LATER, LATER));
     assert_eq!(tabs(&s.state()), ["New board*"]);
     assert_eq!(s.plans().len(), 2);
-    assert!(!s.start_empty(T0));
+    assert!(!s.end_match(LATER, LATER));
 
     // A blank board beside a saved one that's open isn't a fresh start.
     ok(&mut s, load(&a));
     ok(&mut s, PlanEdit::New { name: None });
-    assert!(s.start_empty(T0));
+    assert!(s.end_match(LATER, LATER));
     assert_eq!(tabs(&s.state()), ["New board*"]);
+}
+
+/// The match is found to be over only a while after its last shop, and by then the player may have
+/// built a comp for the next one.
+#[test]
+fn what_was_built_since_the_last_match_was_played_stays() {
+    let keep = |id: &str| PlanEdit::Rename {
+        plan_id: id.into(),
+        name: "Kept".into(),
+    };
+    let mut s = new_store();
+    let saved_one = comp(&mut s, "Saved", &["DA_Zoe19"]);
+    ok(&mut s, keep(&saved_one));
+    ok(&mut s, close(&saved_one));
+    comp(&mut s, "A", &["DA_Jinx19"]);
+    let played = comp(&mut s, "B", &["DA_Lux19"]);
+    let played_until = s.active().updated_ms;
+
+    // Built since: it stays as it is, undo and all, but for the flag the two left it none of.
+    let built = comp(&mut s, "C", &["DA_Ashe19"]);
+    ok(&mut s, add("DA_Elise19"));
+    assert_eq!(tabs(&s.state()), ["A*", "B*", "C"]);
+    assert!(s.end_match(played_until, LATER));
+    let st = s.state();
+    assert_eq!(tabs(&st), ["C*"]);
+    assert_eq!((st.active.units.len(), st.can_undo), (2, true));
+    assert!(!s.end_match(played_until, LATER), "nothing left of it");
+
+    // With one of the last match's up, what was built since takes over, and a saved one opened since
+    // is as good.
+    let played = comp(&mut s, &played, &["DA_Lux19"]);
+    let played_until = s.active().updated_ms;
+    ok(&mut s, load(&saved_one));
+    ok(&mut s, load(&built));
+    ok(&mut s, add("DA_Olaf19"));
+    ok(&mut s, load(&played));
+    assert!(s.end_match(played_until, LATER));
+    assert_eq!(s.active().id, saved_one);
+    assert_eq!(tabs(&s.state()), ["C*", "Kept"]);
+
+    // Only looked at since, a board is still the last match's.
+    let played = comp(&mut s, "D", &["DA_Lux19"]);
+    let played_until = s.active().updated_ms;
+    ok(&mut s, load(&built));
+    ok(&mut s, load(&played));
+    assert!(s.end_match(played_until, LATER));
+    assert_eq!(tabs(&s.state()), ["New board*"]);
+}
+
+/// A flag put out by hand stays out.
+#[test]
+fn the_last_matchs_end_lights_no_board_the_player_put_out() {
+    let mut s = new_store();
+    comp(&mut s, "A", &["DA_Jinx19"]);
+    let played_until = s.active().updated_ms;
+    let built = comp(&mut s, "B", &["DA_Lux19"]);
+    ok(&mut s, light(&built, false));
+    assert!(s.end_match(played_until, LATER));
+    assert_eq!(tabs(&s.state()), ["B"]);
 }
 
 #[test]

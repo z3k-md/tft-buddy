@@ -404,7 +404,7 @@ fn a_new_match_starts_on_an_empty_plan() {
     let mut s = new_store();
     // Already empty: nothing to do.
     let revision = s.revision();
-    assert!(!s.start_empty(T0));
+    assert!(!s.end_match(LATER, LATER));
     assert_eq!(s.revision(), revision);
 
     // Of the boards of the match just played, only those the player named stay, whole; the undo
@@ -432,7 +432,7 @@ fn a_new_match_starts_on_an_empty_plan() {
     ok(&mut s, comp);
     assert_eq!(s.plans().len(), 4);
     let revision = s.revision();
-    assert!(s.start_empty(T0));
+    assert!(s.end_match(LATER, LATER));
     assert_eq!(s.revision(), revision + 1);
     let state = s.state();
     assert_eq!(state.active.name, "New board");
@@ -442,18 +442,18 @@ fn a_new_match_starts_on_an_empty_plan() {
 
     // Emblems alone go too, and the plan they were on with them.
     ok(&mut s, bonus("DA_Arcanist19", true));
-    assert!(s.start_empty(T0));
+    assert!(s.end_match(LATER, LATER));
     assert!(s.active().bonus_traits.is_empty());
     assert_eq!(s.plans().len(), 2);
 
     // A blank one stays, but not the unsaved ones beside it, nor what undo could bring back to it.
     ok(&mut s, add("DA_Jinx19"));
     let blank = ok(&mut s, PlanEdit::New { name: None }).active.id;
-    assert!(s.start_empty(T0));
+    assert!(s.end_match(LATER, LATER));
     assert_eq!((&s.active().id, s.plans().len()), (&blank, 2));
     ok(&mut s, add("DA_Jinx19"));
     ok(&mut s, PlanEdit::Clear);
-    assert!(s.start_empty(T0));
+    assert!(s.end_match(LATER, LATER));
     assert!(!s.state().can_undo && s.plans().len() == 2);
 }
 
