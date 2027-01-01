@@ -24,7 +24,7 @@ mod sys {
         DXGK_ENGINE_TYPE_COPY, DXGK_ENGINE_TYPE_VIDEO_DECODE, DXGK_ENGINE_TYPE_VIDEO_ENCODE,
         KMTQAITYPE_NODEMETADATA,
     };
-    use windows::Win32::Foundation::{HANDLE, LUID};
+    use windows::Win32::Foundation::{HANDLE, LUID, STATUS_INVALID_PARAMETER};
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION};
     use windows::core::Owned;
 
@@ -58,25 +58,25 @@ mod sys {
             (!engines.is_empty()).then_some(Self(engines))
         }
 
-        /// What everything on the machine has kept them busy with.
-        pub fn all(&self) -> Busy {
+        /// What everything on the machine has kept them busy with. `None` when one doesn't say.
+        pub fn all(&self) -> Option<Busy> {
             self.sum(None)
         }
 
-        /// What one process has, only for the app's own. `None` once it's gone.
+        /// What one process has, only for the app's own. `None` also once it's gone.
         pub fn process(&self, pid: u32) -> Option<Busy> {
             // SAFETY: closed by `Owned`.
             let process =
                 unsafe { Owned::new(OpenProcess(PROCESS_QUERY_INFORMATION, false, pid).ok()?) };
-            Some(self.sum(Some(*process)))
+            self.sum(Some(*process))
         }
 
-        fn sum(&self, process: Option<HANDLE>) -> Busy {
+        fn sum(&self, process: Option<HANDLE>) -> Option<Busy> {
             let mut busy = Busy::new();
             for e in &self.0 {
-                *busy.entry(e.kind.clone()).or_default() += e.ran(process).unwrap_or(0);
+                *busy.entry(e.kind.clone()).or_default() += e.ran(process)?;
             }
-            busy
+            Some(busy)
         }
     }
 
@@ -96,7 +96,12 @@ mod sys {
             // SAFETY: the answer goes into `ask`, which is ours, and its kind says which part of
             // the union holds it.
             let ran = unsafe {
-                D3DKMTQueryStatistics(&raw mut ask).ok().ok()?;
+                let asked = D3DKMTQueryStatistics(&raw mut ask);
+                // It has never used this GPU.
+                if process.is_some() && asked == STATUS_INVALID_PARAMETER {
+                    return Some(0);
+                }
+                asked.ok().ok()?;
                 match process {
                     Some(_) => ask.QueryResult.ProcessNodeInformation.RunningTime,
                     None => {
@@ -127,7 +132,8 @@ mod sys {
         }
     }
 
-    /// The engines of the GPU found after `before` others.
+    /// The engines of the GPU found after `before` others. One that's off, or has no working driver,
+    /// answers for none of them, and would leave every sum unknown.
     fn engines_of(adapter: &D3DKMT_ADAPTERINFO, before: u32) -> Vec<Engine> {
         let gpu = adapter.AdapterLuid;
         let mut ask = D3DKMT_QUERYSTATISTICS {
@@ -154,6 +160,7 @@ mod sys {
                 let kind = kind(node)?;
                 Some(Engine { gpu, node, kind })
             })
+            .filter(|engine| engine.ran(None).is_some())
             .collect()
     }
 
@@ -179,6 +186,33 @@ mod sys {
             _ => "other",
         })
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_process_has_no_more_than_the_whole_gpu() {
+            // A machine without one has nothing to say.
+            let Some(gpus) = Gpus::find() else {
+                return;
+            };
+            let own = gpus.process(std::process::id()).expect("this process");
+            let all = gpus.all().expect("the GPUs' engines");
+            assert!(own.keys().eq(all.keys()), "{own:?} of {all:?}");
+            assert!(own.iter().all(|(engine, busy)| *busy <= all[engine]));
+            assert!(gpus.process(0).is_none(), "one that can't be opened");
+        }
+
+        #[test]
+        fn an_engine_that_doesnt_answer_isnt_idle() {
+            let Some(mut gpus) = Gpus::find() else {
+                return;
+            };
+            gpus.0[0].node = u32::MAX;
+            assert_eq!(gpus.all(), None);
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -192,30 +226,12 @@ mod sys {
             None
         }
 
-        pub fn all(&self) -> Busy {
-            Busy::new()
+        pub fn all(&self) -> Option<Busy> {
+            None
         }
 
         pub fn process(&self, _pid: u32) -> Option<Busy> {
             None
         }
-    }
-}
-
-#[cfg(all(test, windows))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_process_has_no_more_than_the_whole_gpu() {
-        // A machine without one has nothing to say.
-        let Some(gpus) = Gpus::find() else {
-            return;
-        };
-        let own = gpus.process(std::process::id()).expect("this process");
-        let all = gpus.all();
-        assert!(own.keys().eq(all.keys()), "{own:?} of {all:?}");
-        assert!(own.iter().all(|(engine, busy)| *busy <= all[engine]));
-        assert!(gpus.process(0).is_none(), "one that can't be opened");
     }
 }

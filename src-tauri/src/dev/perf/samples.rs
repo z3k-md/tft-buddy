@@ -84,14 +84,14 @@ struct Counters {
     threads: HashMap<u32, ThreadCpu>,
     /// All the cores' busy time, and all their time.
     machine: Option<(u64, u64)>,
-    /// The whole machine's, with a GPU to ask.
+    /// The whole machine's, when the GPU says.
     gpu: Option<Busy>,
 }
 
 /// One process's.
 struct Spent {
     cycles: u64,
-    gpu: Busy,
+    gpu: Option<Busy>,
     /// Bytes, now.
     memory: u64,
 }
@@ -134,7 +134,7 @@ impl Counters {
         let processes = readings.iter().filter_map(|(&process, reading)| {
             let spent = Spent {
                 cycles: buddy_perf::process_cycles(process.id)?,
-                gpu: gpus.and_then(|g| g.process(process.id)).unwrap_or_default(),
+                gpu: gpus.and_then(|g| g.process(process.id)),
                 memory: reading.memory,
             };
             Some((process, spent))
@@ -144,7 +144,7 @@ impl Counters {
             processes: processes.collect(),
             threads: threads.collect(),
             machine: buddy_perf::machine_times(),
-            gpu: gpus.map(Gpus::all),
+            gpu: gpus.and_then(Gpus::all),
             at: Instant::now(),
         }
     }
@@ -163,7 +163,11 @@ impl Counters {
                 false => (names.webview(process), &mut webview_gpu),
             };
             let before = before.processes.get(process);
-            add_gpu(gpu, before.map(|b| &b.gpu), &now.gpu, s);
+            let none_yet = Some(Busy::new());
+            let gpu_before = before.map_or(&none_yet, |b| &b.gpu);
+            if let (Some(before), Some(now)) = (gpu_before, &now.gpu) {
+                add_gpu(gpu, before, now, s);
+            }
             *memory_mb.entry(name.clone()).or_default() += now.memory as f64 / 1_048_576.0;
             let spent = spent(before.map(|b| b.cycles), now.cycles);
             *processes.entry(name).or_default() += core_pct(spent);
@@ -182,9 +186,10 @@ impl Counters {
             let all = now.1.saturating_sub(before.1).max(1);
             now.0.saturating_sub(before.0) as f64 / all as f64 * 100.0
         });
-        let gpu = self.gpu.as_ref().map(|now| {
+        let both = before.gpu.as_ref().zip(self.gpu.as_ref());
+        let gpu = both.map(|(before, now)| {
             let mut machine = Shares::new();
-            add_gpu(&mut machine, before.gpu.as_ref(), now, s);
+            add_gpu(&mut machine, before, now, s);
             GpuSample {
                 machine: rounded(machine),
                 app: rounded(app_gpu),
@@ -204,9 +209,9 @@ impl Counters {
 }
 
 /// Adds what each engine was busy with in the `s` seconds since `before`.
-fn add_gpu(to: &mut Shares, before: Option<&Busy>, now: &Busy, s: f64) {
+fn add_gpu(to: &mut Shares, before: &Busy, now: &Busy, s: f64) {
     for (engine, &busy) in now {
-        let spent = spent(before.and_then(|b| b.get(engine)).copied(), busy);
+        let spent = spent(before.get(engine).copied(), busy);
         *to.entry(engine.clone()).or_default() += spent as f64 / (s * 1e7) * 100.0;
     }
 }
@@ -328,7 +333,7 @@ mod tests {
     fn process(id: u32, created: u64, cycles: u64, mb: u64, gpu: Busy) -> (Process, Spent) {
         let spent = Spent {
             cycles,
-            gpu,
+            gpu: Some(gpu),
             memory: mb * 1_048_576,
         };
         (Process { id, created }, spent)
@@ -408,5 +413,33 @@ mod tests {
                 },
             })
         );
+    }
+    /// What a GPU has done since it came on isn't the work of the stretch after it didn't answer.
+    #[test]
+    fn a_gpu_that_didnt_answer_has_no_share() {
+        let counters = |s, app, webview, all| {
+            let spent = |id, gpu| {
+                let (process, spent) = process(id, 1, 0, 0, Busy::new());
+                (process, Spent { gpu, ..spent })
+            };
+            Counters {
+                at: Instant::now() + Duration::from_secs(s),
+                processes: HashMap::from([spent(APP_PID, app), spent(2, webview)]),
+                threads: HashMap::new(),
+                machine: None,
+                gpu: all,
+            }
+        };
+        let some = |busy_for| Some(busy(&[("3d", busy_for)]));
+        let names = Names {
+            app: APP_PID,
+            main_thread: MAIN,
+            kinds: &HashMap::new(),
+        };
+        let now = counters(2, some(900_000), some(900_000), some(9_000_000));
+        let since = |before: Counters| now.since(&before, 1_000.0, &names).gpu;
+        let told = since(counters(0, None, some(0), some(0))).expect("the machine's");
+        assert!(told.app.is_empty() && !told.webview.is_empty() && !told.machine.is_empty());
+        assert_eq!(since(counters(0, some(0), some(0), None)), None);
     }
 }
