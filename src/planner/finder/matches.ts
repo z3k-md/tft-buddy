@@ -1,6 +1,7 @@
 // What the text in the search box can mean, over the terms already there, and which of it is lit.
 import { computed, ref, type Ref } from 'vue';
 import { nameKey, type CatalogIndex } from '../catalog';
+import { pickLineup } from '../comps';
 import type { OverviewPack, StatsComp, Term } from '../../contract';
 import { NOTHING, TermSearch, type NameHit, type TermHit } from '../search/termSearch';
 
@@ -8,7 +9,7 @@ import { NOTHING, TermSearch, type NameHit, type TermHit } from '../search/termS
 function playedUnits(comps: readonly StatsComp[]): Map<string, number> {
   const played = new Map<string, number>();
   for (const c of comps)
-    for (const id of c.lineups.at(-1)?.unit_ids ?? c.core)
+    for (const id of pickLineup(c)?.unit_ids ?? c.core)
       played.set(id, (played.get(id) ?? 0) + c.count);
   return played;
 }
