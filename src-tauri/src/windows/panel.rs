@@ -160,20 +160,24 @@ pub fn open(app: &AppHandle) {
     events::PLANNER_OPENED.send_to(app, LABEL, &());
 }
 
-/// Closes the panel and leaves the keyboard where it is. Returns whether it was open.
-pub fn close(app: &AppHandle) -> bool {
-    if lock(&OPEN).take().is_none() {
-        return false;
-    }
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.hide();
-    }
-    true
+/// Closes the panel and leaves the keyboard where it is. Returns what it was open over, if it was.
+pub fn close(app: &AppHandle) -> Option<Surface> {
+    let closed = lock(&OPEN).take()?;
+    let closing = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        // A chord handled there meanwhile has it open again.
+        if !is_open()
+            && let Some(window) = closing.get_webview_window(LABEL)
+        {
+            let _ = window.hide();
+        }
+    });
+    Some(closed.on)
 }
 
-/// Closes the panel and gives TFT the keyboard back.
+/// Closes the panel and, if it was over the game, gives TFT the keyboard back.
 pub fn close_and_refocus(app: &AppHandle) {
-    if close(app)
+    if close(app) == Some(Surface::Game)
         && let Some(game) = shared(app).and_then(|s| s.window())
     {
         native_window::focus(&game);

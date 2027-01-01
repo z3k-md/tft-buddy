@@ -14,9 +14,9 @@
 //!
 //! The [`panel`] is the planner. A chord ([`hotkey`]) opens it on the plan as it is, another with the
 //! player's board in the game copied in. It takes the keyboard while open; `Esc`, either chord, or a
-//! click on the game closes it, and closing gives TFT the keyboard back (`SetForegroundWindow`:
-//! window management, never input). With no game it opens on the desk, and stays open until the
-//! player closes it.
+//! click on the game closes it, and TFT has the keyboard back (`SetForegroundWindow`: window
+//! management, never input). With no game it opens on the desk, and stays open until the player
+//! closes it.
 
 pub mod button;
 pub mod collab_badge;
