@@ -221,9 +221,15 @@ impl Collector {
     }
 
     /// Takes note of a board cut read in the hub's epoch `generation`, its units named as in `live`,
-    /// for the bursts.
-    pub fn saw_board(&self, generation: u64, cut: &Arc<Cut>, live: Option<BoardRead>) {
-        self.bursts.saw(generation, cut, live);
+    /// for the bursts. A fight was last on screen at `fight_ms`.
+    pub fn saw_board(
+        &self,
+        generation: u64,
+        cut: &Arc<Cut>,
+        live: Option<BoardRead>,
+        fight_ms: Option<u64>,
+    ) {
+        self.bursts.saw(generation, cut, live, fight_ms);
     }
 
     /// Keeps the cut, read as `reading` in the hub's epoch `generation`, if it's new enough;

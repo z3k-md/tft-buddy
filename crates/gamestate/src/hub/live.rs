@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar};
 use std::time::{Duration, Instant};
 
 use crate::cut::Region;
-use crate::gate::Verdict;
+use crate::gate::{Scene, Verdict};
 use crate::known::Outcome;
 use crate::matches::{Cause, Epoch, MatchWatch};
 use crate::state::{Fresh, GameState, ShopSlot};
@@ -23,6 +23,8 @@ pub(super) struct Live {
     pub pid: Option<u32>,
     /// When the gate last closed each region in this run, Unix ms, by `region as usize`.
     closed_ms: [Option<u64>; Region::ALL.len()],
+    /// When the newest frame of a fight was captured in this run, Unix ms.
+    pub fight_ms: Option<u64>,
     /// The newest frame let the shop through: a read of it from outside counts.
     pub shop_open: bool,
     /// The last such read taken, until the shop is out of sight, and when.
@@ -79,6 +81,9 @@ impl Live {
             self.news.raise();
         }
         (self.state.scene, self.state.scene_ms) = (verdict.scene, t_ms);
+        if verdict.scene == Scene::Fight {
+            self.fight_ms = Some(t_ms);
+        }
         self.shop_open = verdict.opens(Region::Shop);
         if !self.shop_open {
             self.shop_read = None;

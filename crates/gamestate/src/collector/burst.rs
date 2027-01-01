@@ -113,8 +113,14 @@ impl Bursts {
     }
 
     /// Takes note of a board cut read in the hub's epoch `generation`. `live` is the board as it was
-    /// named, or `None` when it didn't show a planning board.
-    pub fn saw(&self, generation: u64, cut: &Arc<Cut>, live: Option<BoardRead>) {
+    /// named, or `None` when it didn't show a planning board. A fight was last on screen at `fight_ms`.
+    pub fn saw(
+        &self,
+        generation: u64,
+        cut: &Arc<Cut>,
+        live: Option<BoardRead>,
+        fight_ms: Option<u64>,
+    ) {
         let mut watch = self.watch();
         let Some(watch) = watch.as_mut().filter(|w| w.generation == generation) else {
             return;
@@ -123,7 +129,7 @@ impl Bursts {
             cut: cut.clone(),
             live: live.map(Arc::new),
         };
-        let shots = watch.take(shot);
+        let shots = watch.take(shot, fight_ms);
         let Some(burst) = &watch.now else { return };
         let dir = burst.folder.join(cut.region().name());
         for Shot { cut, live } in shots {
@@ -151,13 +157,14 @@ impl Watch {
     }
 
     /// Takes in the newest cut, and gives those to write into the folder of the burst being kept.
-    fn take(&mut self, shot: Shot) -> Vec<Shot> {
+    fn take(&mut self, shot: Shot, fight_ms: Option<u64>) -> Vec<Shot> {
         let t = shot.cut.meta.t_ms;
         let why = shot.live.as_ref().and_then(|board| {
             let still_px = STILL_PX * shot.cut.meta.frame_height as f32 / 1440.0;
             let last = self.last.replace(board.clone())?;
+            let fought = fight_ms.is_some_and(|fight| (last.t_ms..t).contains(&fight));
             match t.saturating_sub(last.t_ms) {
-                FIGHT_MS.. => Some(Why::Back),
+                FIGHT_MS.. if fought => Some(Why::Back),
                 ..=COMPARED_MS if board.dragging && !last.dragging => Some(Why::Held),
                 ..=COMPARED_MS => changed(&last.units, &board.units, still_px),
                 _ => None,
@@ -322,7 +329,7 @@ mod tests {
         let game = root.join(collector.game().expect("a game"));
         let see = |t: u64, id: &str| {
             let live = board(T + t, vec![unit("A1", id, 10)]);
-            collector.saw_board(1, &cut(T + t), Some(live));
+            collector.saw_board(1, &cut(T + t), Some(live), None);
         };
         for i in 0..20 {
             see(i * 100, "x");
@@ -344,10 +351,7 @@ mod tests {
 
         // The same again too soon, then once more, then the match has had its two.
         for (at, kept) in [(60_000, 1), (AGAIN_MS + 5_000, 2), (3 * AGAIN_MS, 2)] {
-            // The board is back from a fight 25 s before.
-            for before in [25_000, 20_000, 15_000, 10_000, 5_000, 0] {
-                see(at - before, "a");
-            }
+            see(at, "a");
             see(at + 100, "b");
             let taken = collector.bursts_taken().into_iter();
             assert_eq!(taken.filter(|b| b.why == Why::Renamed).count(), kept);
@@ -372,14 +376,16 @@ mod tests {
         let root = TempDir::new();
         let collector = Collector::new(root.to_path_buf());
         collector.run_on(1, 7, T);
-        let units = || vec![unit("A1", "x", 10)];
-        collector.saw_board(1, &cut(T), Some(board(T, units())));
-        for t in [29_800, 29_900] {
-            collector.saw_board(1, &cut(T + t), None);
-        }
+        let see = |generation: u64, t: u64, planning: bool, fight: Option<u64>| {
+            let live = planning.then(|| board(T + t, vec![unit("A1", "x", 10)]));
+            collector.saw_board(generation, &cut(T + t), live, fight.map(|t| T + t));
+        };
+        see(1, 0, true, None);
+        see(1, 29_800, false, Some(29_700));
+        see(1, 29_900, false, Some(29_700));
         // Read in an epoch that's over.
-        collector.saw_board(0, &cut(T + 29_950), Some(board(T + 29_950, units())));
-        collector.saw_board(1, &cut(T + 30_000), Some(board(T + 30_000, units())));
+        see(0, 29_950, true, Some(29_700));
+        see(1, 30_000, true, Some(29_700));
         let back = Burst {
             t_ms: T + 30_000,
             why: Why::Back,
@@ -401,6 +407,23 @@ mod tests {
     }
 
     #[test]
+    fn a_board_back_from_anything_but_a_fight_is_nothing_to_keep() {
+        let root = TempDir::new();
+        let collector = Collector::new(root.to_path_buf());
+        collector.run_on(1, 7, T);
+        let see = |t: u64, fight: Option<u64>| {
+            let live = board(T + t, vec![unit("A1", "x", 10)]);
+            collector.saw_board(1, &cut(T + t), Some(live), fight.map(|t| T + t));
+        };
+        see(0, None);
+        see(30_000, None);
+        // The last fight was before the board was last seen, or has begun since it was captured.
+        see(60_000, Some(20_000));
+        see(90_000, Some(90_010));
+        assert_eq!(collector.bursts_taken(), []);
+    }
+
+    #[test]
     fn of_thirty_boards_a_second_ten_are_kept_and_the_moment_itself() {
         let root = TempDir::new();
         let collector = Collector::new(root.to_path_buf());
@@ -410,7 +433,7 @@ mod tests {
                 T + i * 33,
                 vec![unit("A1", if i < 16 { "x" } else { "y" }, 10)],
             );
-            collector.saw_board(1, &cut(T + i * 33), Some(live));
+            collector.saw_board(1, &cut(T + i * 33), Some(live), None);
         }
         let game = root.join(collector.game().expect("a game"));
         let (_, times) = written(&collector, &game);

@@ -375,9 +375,12 @@ impl Shared {
             return;
         };
         let _span = buddy_perf::span("lane.burst");
-        let named = lock(&self.live).state.board.value.clone();
+        let (named, fight_ms) = {
+            let live = lock(&self.live);
+            (live.state.board.value.clone(), live.fight_ms)
+        };
         let named = named.filter(|board| board.t_ms == put.cut.meta.t_ms);
-        collector.saw_board(put.generation, &put.cut, named);
+        collector.saw_board(put.generation, &put.cut, named, fight_ms);
     }
 
     fn unchanged(&self, generation: u64, region: Region, t_ms: u64) {
@@ -863,6 +866,32 @@ mod tests {
         };
         wait_for("the burst", || collector.bursts_taken() == [held]);
         drop(hub);
+    }
+
+    #[test]
+    fn the_collector_hears_of_the_fight_a_board_is_back_from() {
+        let root = TempDir::new();
+        let collector = Arc::new(Collector::new(root.to_path_buf()));
+        let (hub, _) = fake_hub_reading(Some(collector.clone()), |region, t_ms| {
+            let mut reading = fake_reading(region, 0);
+            if let Reading::Board { board: Some(b), .. } = &mut reading {
+                b.t_ms = t_ms;
+            }
+            reading
+        });
+        hub.restart(Some(GameProcess { pid: 1, t_ms: 0 }));
+        submit_and_wait(&hub, 10, 1_000);
+        let fight = Verdict {
+            scene: Scene::Fight,
+            board: false,
+        };
+        hub.shared.judged(fight, Lanes::ALL, 20_000);
+        submit_and_wait(&hub, 60, 31_000);
+        let back = Burst {
+            t_ms: 31_000,
+            why: Why::Back,
+        };
+        wait_for("the burst", || collector.bursts_taken() == [back]);
     }
 
     #[test]
