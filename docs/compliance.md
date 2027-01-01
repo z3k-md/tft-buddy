@@ -26,13 +26,13 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 
 ## What it shows
 
-- **Shop highlights.** A frame around each shop card whose champion is in the player's plan. The player can highlight two plans at once, told apart by colour. They follow the shop as it changes. The player picks the champions, before or during the match. The highlights rank nothing and suggest nothing, and the app never buys.
-- **2★ boxes.** Clicking one stops the highlights for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
+- **Shop marks**, called Highlights in the app. A frame around each shop card whose champion is in the player's plan. The player can have two plans marked at once, told apart by colour. They follow the shop as it changes. The player picks the champions, before or during the match. The marks rank nothing and suggest nothing, and the app never buys.
+- **2★ boxes.** Clicking one stops the marks for that champion for the rest of the match. The click goes to TFT Buddy, not the game, and buys nothing.
 - **Collab.** The planner works out the match's Collab group from the traits on the player's shop cards, and from the Collab tooltip and unit panels the player opens.
 - **Collab badge.** Once the group is known, a badge over the game shows how boards that ran it placed in finished ranked games, and pointing at it shows the group's champions and the boards that did best with Sona, those with the group's champions first. The group is the same for the whole lobby, and the numbers are the same for everyone in it: nothing of the player's own board, shop or gold goes into them. It can be turned off in Settings.
 - **The planner.** It takes the keyboard while it's open, and gives it back when it closes.
 - **Stats.** Comps, builds and emblems from finished ranked games, the same for every player and prepared on a server. The player can pick the ranks and regions they come from in Settings or Explorer. They show for what the player opens, searches for or has on the planner's board. Nothing read off the screen picks them by itself, except the match's Collab group: on the Collab badge, and in the list of boards with Sona.
-- **Plan strip.** A checklist of the champions the player planned, on up to two boards, lit once they're on the player's own board or bench, with their stars. Clicking one stops the highlights for that champion or brings them back, as its 2★ box does. It can be turned off in Settings.
+- **Plan strip.** A checklist of the champions the player planned, on up to two boards, lit once they're on the player's own board or bench, with their stars. Clicking one stops the marks for that champion or brings them back, as its 2★ box does. It can be turned off in Settings.
 - **Snapshot.** A button and a shortcut that copy the champions on the player's own board into the planner, as the game's own planner does. It also brings the emblems on it, worked out from the counts in the game's trait list, and notes who's on their bench, and everyone's stars, for the routes to Smeech.
 - **Routes to Smeech.** A button in the planner that works out which champions would bring the planner's board to the 9 traits that unlock Smeech, as team builders on the web do. It starts from the board in the planner, typed or copied with Snapshot, and the bench of that Snapshot. It answers a press of the button or a change the player makes in the planner, never the game: nothing is read for it, and nothing in it follows the board, the shop or gold as the match goes on. The one thing it takes from the match is the Collab group, once that's known. The player decides what to buy.
 - **Boards with Sona.** A button in the planner that lists the boards players most often end on with Sona, from finished ranked games. The match's Collab group, the same for the whole lobby, decides their order; the player's own board, shop and gold don't. The list answers a press of the button, and marks the champions the player had at their last Snapshot.
@@ -42,7 +42,7 @@ Units are named by a custom convolutional net, bundled with the app and run on t
 
 In dev builds, a **debug panel** shows what the screen reader read, including the player's own augments when reading them is on.
 
-The windows over the game are ordinary windows, not drawn inside it. The highlights, the Collab badge's card, and the card that counts down to an update, let every click through. The hex, the boxes, the strip and the Collab badge take clicks but never the keyboard.
+The windows over the game are ordinary windows, not drawn inside it. The shop marks, the Collab badge's card, and the card that counts down to an update, let every click through. The hex, the boxes, the strip and the Collab badge take clicks but never the keyboard.
 
 The planner's shortcuts are registered with the operating system, and only while the game or the planner is in front.
 

@@ -3,8 +3,8 @@
   // plan. With two plans lit, the frame has the colour of the plan that wants the card, or half of
   // each's. It sits in the gap round the card, so two cards side by side each show their
   // own, and nothing on the card is covered but by its 2★ box (ticks/TicksView.vue).
-  // Rust holds marks through shaky reads (planner::shop, MarkHold), so a mark only appears and
-  // disappears when the card does.
+  // Rust holds marks through shaky reads (`ShopMarker`, crates/planner/src/marks.rs), so a mark
+  // only appears and disappears when the card does.
   //
   // Mount it in a container covering the game window's client area: rects are fractions of it.
   import type { SentMarks, ShopMark } from '../contract';

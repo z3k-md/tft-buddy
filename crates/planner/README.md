@@ -43,8 +43,8 @@ if let Some(marks) = marker.read(&wanted, &frame, now_ms) {
 events (`src-tauri/src/events.rs`) and a few constants. To change the contract, change the Rust and
 run `BLESS=1 cargo test -p tft-buddy contract`; without `BLESS` that test fails while the file is out
 of date, and the typecheck finds what the change breaks in the UI. A type only a command names is
-listed in `src-tauri/src/contract.rs`. Bump `PLANS_FORMAT` if `plans.json` can't be read the old way: an older app then keeps
-it aside as damaged.
+listed in `src-tauri/src/contract.rs`. Bump `PLANS_FORMAT` if `plans.json` can't be read the old way:
+an older app then keeps it aside as damaged.
 
 snake_case fields; enums with data are internally tagged with `kind`; plain enums are snake_case
 strings; `None` is `null`.

@@ -18,7 +18,7 @@ bun run vite     # the planner alone in a browser, on fixtures: http://localhost
 
 Run `check` from Git Bash. In PowerShell, `bash` is WSL's, which can't check the Windows code.
 
-Without TFT running, open the planner from the tray. The shop highlights need the game.
+Without TFT running, open the planner from the tray. The shop marks need the game.
 
 ## Mac
 

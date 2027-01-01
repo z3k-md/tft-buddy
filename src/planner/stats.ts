@@ -1,6 +1,6 @@
-// The stats pack on screen (src-tauri/src/data/stats.rs): the overview Rust sends, kept current by its
-// `stats` event. Nothing here is keyed to a match: the panel shows it for what the player picks
-// (docs/compliance.md).
+// The stats pack on screen (src-tauri/src/data/stats/mod.rs): the overview Rust sends, kept
+// current by its `stats` event. Nothing here is keyed to a match: the panel shows it for what the
+// player picks (docs/compliance.md).
 import { computed, onMounted, shallowRef } from 'vue';
 import type { StatsOverview } from '../contract';
 import { useSubscriptions } from '../lifecycle';

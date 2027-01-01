@@ -22,7 +22,7 @@
     held: HeldSettings;
     /** The app's status, once a second; null until the first. */
     status: Status | null;
-    /** How the stats pack from the same server stands (src-tauri/src/data/stats.rs). */
+    /** How the stats pack from the same server stands (src-tauri/src/data/stats/mod.rs). */
     stats: StatsOverview | null;
   }>();
   defineEmits<{ close: [] }>();

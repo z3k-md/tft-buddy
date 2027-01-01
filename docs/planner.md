@@ -1,11 +1,11 @@
 # The planner
 
-How the planner and the highlights behave. The code is `src/planner` and `crates/planner`.
+How the planner and the shop marks behave. The code is `src/planner` and `crates/planner`.
 
 **Principles**
 
 - Works offline, and plans stay on the computer.
-- A wrong highlight is worse than a missing one.
+- A wrong mark is worse than a missing one.
 - Planning never depends on reading the screen.
 - Opens in under 100 ms and answers a key press in under 16 ms.
 
@@ -81,7 +81,7 @@ One box searches for everything, and the tabs under it show what's known of it: 
 - New units are placed by role: melee in front, ranged at the back.
 - A whole team, from a comp or a team code, is placed together: the main tanks at the ends of the front row, the best melee carry in the second and the ranged carries in the back corners. Who matters most goes by the items ranked boards give them, or by cost without those.
 - Drag to move or swap. Right-click removes.
-- `Ctrl+Z` undoes, as far back as you like.
+- `Ctrl+Z` undoes, up to 100 changes back.
 - Plans hold no items and no star levels. The items on the board are what its champions do best with.
 - An emblem adds one to its trait. Copies add up.
 - Each champion counts once toward a trait, as in the game's planner. K/DA counts its champions' stars, once a Snapshot has read them.
@@ -107,7 +107,7 @@ From six champions on, the planner says how the board that's up did in ranked ga
 - **Snapshot**, or `Ctrl+S` from the game, replaces it with your board in the game; undo brings it back. It brings your emblems, worked out from the game's trait list, and says so when they couldn't be read. It notes who's on your bench too, for the [routes to Smeech](#smeech). A saved plan is left as it is, and the board goes into a new one.
 - A right-click on a tab, or the `▾` on the one that's up once it has a champion or an emblem, saves or renames its board, duplicates it, or copies its team code.
 - `Ctrl+Shift+S` saves a copy.
-- Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others last until the match is over.
+- Naming a plan saves it: **Save** under its tab's `▾`, or a double-click on the tab. The others go when the match is over, and whenever TFT is started again.
 - Each match starts on one empty board, the other tabs closed. A comp built or opened in the queue is kept for it, from the last match's last shop on, and a blank board left up beside it closes as the match loads, unless the planner is open.
 - Plans are in `%APPDATA%\md.zee.tftbuddy\plans.json`, with a backup of the last good copy.
 - [Team codes](team-codes.md) can be pasted in and copied out.
@@ -122,7 +122,7 @@ Smeech unlocks at level 9 with 9 active traits, unique ones aside. His button un
 - Buy everyone before the "and", then one of those joined by "or": they fill the same place.
 - Point at a route to see it on the board. Click a champion who'd sit out to keep them on, such as one who wears an emblem: the planner doesn't know who does.
 - **Team** adds the slots an augment or item gives you. A Snapshot of a bigger team sets it.
-- **Hold** opens the route in a tab of its own and highlights both it and the board you came from.
+- **Hold** opens the route in a tab of its own and lights both it and the board you came from.
 - Champions who have to be unlocked themselves are never among the buys. Collab counts once its group is known, and a line says when it isn't.
 
 ## Sona
@@ -132,23 +132,25 @@ Sona unlocks at level 10 once Collab has inspired its champions 20 times, so Col
 - The same few boards win in every match, whatever the Collab group. Those with two of this match's Collab champions come first, then those with one, each by how often they came first or second.
 - This match's Collab champions are ringed. The ones you had at the last Snapshot are underlined, or without one, those on the board that's up.
 - **Until Sona** is how many more Collab champions to play beside that board until she's unlocked, and who they can be.
-- Point at a board to see it above. **Hold** opens it in a tab of its own and highlights both it and the board you came from.
+- Point at a board to see it above. **Hold** opens it in a tab of its own and lights both it and the board you came from.
 - A board counts games that ended on it, or on one that shares at least seven champions with it besides Sona. The server lists those with at least 40.
 
-## Highlights
+## Shop marks
 
-- A tab's flag says whether its plan is highlighted, whichever tab is up. Click it to change it. At most two are lit: a third takes the place of one that isn't up. None may be.
-- A new tab's flag starts lit, unless two are already.
-- Each tab's flag has a colour of its own, which it keeps until it closes: green, blue, red, purple and orange, the first one free. It's filled while the plan is highlighted.
+A mark is the frame around a shop card whose champion is in a lit plan. The planner's switch for them is called **Highlights**.
+
+- A tab's flag says whether its plan is lit, whichever tab is up. Click it to change it. At most two are lit: a third takes the place of one that isn't up. None may be.
+- A new tab starts lit, unless two are already.
+- Each tab's flag has a colour of its own, which it keeps until it closes: green, blue, red, purple and orange, the first one free. It's filled while the plan is lit.
 - With two, a card's frame and 2★ box have the colour of the plan that wants it. One both want is framed half in each. The plan strip has a row for each, in its colour, with how many of its champions you have.
-- A card is framed when its name reads exactly as a champion in the plan, duplicates included, on the first reading that says so.
-- A changed card loses its frame before its new name is read. An unchanged one keeps it through missed readings for up to 600 ms.
+- A card is marked when its name reads exactly as a champion in the plan, duplicates included, on the first reading that says so.
+- A changed card loses its mark before its new name is read. An unchanged one keeps it through missed readings for up to 600 ms.
 - A hidden shop clears after 50 ms. If readings stop, everything clears after 250 ms.
 - An "Akali" card's 2★ box has a `?` when only one of the two Akalis is planned.
-- The 2★ box stops a champion's highlights until the next match. Its tick on the board brings them back.
+- A click on the 2★ box ticks its champion off: the shop stops marking it until the next match. A click on its tick on the board takes that back.
 - On the plan strip a champion ticked off is behind a check. A click on one there ticks it off or takes the tick back, to go for 3★ say. A press that moves drags the strip instead.
 - A click on a box within 250 ms of its card changing is ignored, so a reroll under the cursor ticks nothing.
-- Right-click the hex, or use Highlights in the planner, to turn them all off, the plan strip too. Turned on again, the flags are as they were; if none was lit, the plan that's up is.
+- Right-click the hex, or use **Highlights** in the planner, to turn the marks off, the plan strip too. Turned on again, the same plans are lit; if none was lit, the plan that's up is.
 - While they're off, a click on a flag turns them on for that plan alone.
 
 ## Collab

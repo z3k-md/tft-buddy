@@ -4,16 +4,15 @@ Terms as TFT Buddy's code uses them.
 
 ## The app
 
-- **Button**: the small round button floating over the game. A click opens the planner panel without taking the keyboard from TFT; a right-click turns shop marks on or off.
+- **Button**: the small gold hex floating over the game. A click opens the planner panel without taking the keyboard from TFT; a right-click turns the shop marks on or off.
 - **Panel**: the planner over the game: search, its tabs and the hex board.
 - **Chord**: a hotkey that opens or closes the panel: `Ctrl+H` by default, or `Ctrl+S` to open it with a snapshot. They are registered only while TFT or the panel is in front.
 - **Overlay**: the click-through window over the game that draws the shop marks.
 - **Stats pack**: what the catalog server knows from this patch's ranked games, in one file the app keeps on disk (`GET /api/pack`): comps with their boards by level, every champion's finished item builds, and how each emblem placed. Shown only for what the player picks, and not at all with the server off.
-- **Tabs**: the four lists beside the board, each about whatever is searched: **Champions**, **Comps** (the saved boards, then the ranked comps), **Items** and **Traits**. The open plans over the board are tabs too: **board tabs**.
+- **Tabs**: the four lists beside the board, each about whatever is searched: **Champions**, **Comps** (the saved boards, then the ranked comps), **Items** and **Traits**. While something is searched, **Top** comes before them with the best of each. The open plans over the board are tabs too: **board tabs**.
 - **Breakdown**: what the ranked boards say of the board that's up, whoever built it: its average, the best items on each champion, its usual board at each final level, the components it uses, and what would change it: emblems (against boards with none), swaps and who joins (against the board as it is). It counts the boards close to it, with at most two of its champions missing (`crates/link/src/boards/breakdown`).
-- **Browsed**: a ranked comp opened and not yet changed, saved or flagged. The next one browsed takes its tab (`crates/planner/src/tabs.rs`).
-- **Explorer**: what answers a search: what the ranked boards with all of the player's **terms** have in common. That's their average placement, the comps they are, the champions, items and traits that go with them, and the best builds. It searches the ranked boards the app downloads with the stats pack, on this PC (`crates/link/src/boards/explorer`).
-- **Table**: Explorer's own screen in the panel: everything on the ranked boards the player's **filters** leave, with how it really placed beside the estimate a search shows (`crates/link/src/boards/explorer/table.rs`, `src/planner/explorer/explorer.ts`). Each filter is a term, or **NOT** one, joined to the next by **AND** or **OR**.
+- **Browsed**: a ranked comp that was opened to look at: it hasn't been changed or saved, nor its flag clicked. The next one browsed takes its tab (`crates/planner/src/tabs.rs`).
+- **Explorer**: the panel's other screen: a table of everything on the ranked boards the player's **filters** leave, with how it really placed beside the estimate a search shows (`src/planner/explorer`). Each filter is a term, or **NOT** one, joined to the next by **AND** or **OR**. Its engine (`crates/link/src/boards/explorer`) runs on this PC, on the ranked boards the app downloads with the stats pack. It answers the search too: how the boards with all of the player's **terms** placed, and the comps, champions, items, traits and builds on them.
 - **Term**: one thing in the search box: a champion at a star, or at it or better; an item, on one champion or anyone; a component; or a trait at a breakpoint. Always typed or clicked by the player.
 - **Final level**: the level a board ended at. Boards that win live longer and level more, so later levels place better whatever they play: a comp at some levels is held against other boards at the same ones (`crates/link/src/boards/explorer/levels.rs`).
 - **Depth**: one of a trait's breakpoints, set beside the others in the Traits tab. A board counts for the one it reached, not for those under it.
@@ -31,6 +30,7 @@ Terms as TFT Buddy's code uses them.
 - **Set pack**: the set data with Riot's ids, names, costs, traits, ranges and icons. It is bundled as `data/setpack.json`, and the catalog server can send a newer one.
 - **Game text**: the game's own tooltip text for the set: trait descriptions and tier effects, champion roles and unlock conditions, and what each item gives and does. Bundled as `data/gamedata.json` and refreshed from the live patch.
 - **Plan**: a board you are aiming for: units on hexes, plus **+1 traits** for emblems you hold. Plans hold no items. One plan is **active** at a time; when a match is over, those not saved go, but for what was built since its last shop, and an empty one becomes active if none is left; when TFT opens, every one not saved goes. A plan is **saved** once the player names it.
+- **Lit**: a plan whose champions the shop marks. The **flag** on its tab is filled. At most two are lit at once.
 - **Origin** and **class**: the two kinds of shared trait. An origin is a band or genre (K/DA, Rock); a class is a fighting role (Bodyguard, Slayer). Every unit has an origin or a trait of its own, and most a class. The set pack doesn't say which is which, so the catalog reads the set's lists (`ORIGINS`, `CLASSES`).
 - **Emblem**: an item that adds one to its trait. A plan counts the emblems you hold as **+1 traits**.
 - **Summon**: a unit a trait puts on the board by itself, such as the Infernal Idol at three Rock. It never counts as a unit.
@@ -42,10 +42,10 @@ Terms as TFT Buddy's code uses them.
 
 ## The shop
 
-- **Shop marks**: the frame on each shop card whose champion is in a highlighted plan, up to two at once, read up to 60 times a second. A card is marked only on an exact name read.
+- **Shop marks**: the frame on each shop card whose champion is in a lit plan. The shop is read up to 60 times a second, and a card is marked only when its name reads exactly. The app's own text calls them **Highlights**.
 - **Plan strip**: a checklist of each lit plan, left of the shop until it's dragged elsewhere, beneath the planner when they overlap: each planned champion once, by cost then name, with the stars of the player's best copy on the board or bench, and dark while they have none. One **ticked off** is behind a check, and a click ticks it off or takes the tick back. With two plans lit it has a row for each in its flag's colour, counting the champions the player has. The game-state reader says who that is.
-- **Marks switch**: the shop marks on or off, all at once (the floating button's right-click or the switch in the panel header). Every planned champion not **ticked off** is marked while it's on.
-- **Tick box**: the "☐ 2★" in a marked card's top-right corner. A click **ticks off** its champion: the shop stops marking it until the next match, or until its tick on the planner's board is clicked.
+- **Marks switch**: the shop marks on or off, all at once (the floating button's right-click, or **Highlights** in the panel's header). Every planned champion not **ticked off** is marked while it's on.
+- **Tick box**: the "☐ 2★" in a marked card's top-right corner. A click **ticks off** its champion (`done` in the code): the shop stops marking it until the next match, or until its tick on the planner's board is clicked.
 - **Match state**: what is known of the match being played, each value with when it was last seen so. It's all a feature gets, whichever **source** found it out: today the game-state reader, the only one.
 - **Opponents**: the other players in a match as the game-state reader knows them, each by the picture of their name in the player list, so a row is theirs wherever it moves. What the name says is a separate question, and may stay unknown.
 - **Scene**: what a captured frame shows, by the game's own signs: planning on your own board, scouting, a fight, a carousel, or a match dimmed by a menu or a choice.

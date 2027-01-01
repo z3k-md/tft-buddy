@@ -1,4 +1,4 @@
-//! The button: a small round one over the game that opens the planner (src/button/). It goes while
+//! The button: a small gold hex over the game that opens the planner (src/button/). It goes while
 //! the panel is open, which it would only sit over.
 
 use tauri::AppHandle;

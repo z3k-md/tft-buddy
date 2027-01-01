@@ -1,4 +1,5 @@
-//! Explorer: what the ranked boards with everything the player searched for have in common.
+//! Explorer's engine, which answers the search too: what the ranked boards with everything the
+//! player asked for have in common.
 //!
 //! The player stacks terms: champions at a star, items, components, a trait at one of its
 //! breakpoints, and may ask about some final levels only ([`levels`]). Every number is about the
