@@ -4,10 +4,13 @@
 //! - [`plan`]: plans, the hex board and the state the UI renders;
 //! - [`edit`]: every change the UI can ask for, and why one is refused;
 //! - [`store`]: [`PlanStore`], the plans and the only place they change;
+//! - [`tabs`]: the open plans, and which are lit;
+//! - [`arrange`](fn@arrange): where a whole team stands;
 //! - [`disk`]: what `plans.json` holds, and [`Disk`], which keeps it;
 //! - [`shop`]: what the shop reader sees;
 //! - [`marks`]: which planned champions the shop marks, and the marks drawn over it;
 //! - [`this_match`]: what's known of the match being played, and when the next one starts;
+//! - [`collab`]: which champions have the Collab trait in it;
 //! - [`holding`]: the champions the player has;
 //! - [`strip`]: the plan strip, the lit plans' champions beside them;
 //! - [`snapshot`]: the player's board copied into a plan, [`last_board`]: which one that is, and

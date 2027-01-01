@@ -1616,7 +1616,7 @@ export type TableRow = {
   win: number;
 };
 
-/** The active plan as a team code: its units in plan order, each once. */
+/** An open plan as a team code: its units in plan order, each once. */
 export type TeamCodeExport =
   | { kind: 'ok'; code: string }
   | {

@@ -11,7 +11,7 @@ use crate::edit::{EditError, EditErrorCode};
 /// The most champions a code holds.
 pub const CODE_SLOTS: usize = 10;
 
-/// The active plan as a team code: its units in plan order, each once.
+/// An open plan as a team code: its units in plan order, each once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TeamCodeExport {
