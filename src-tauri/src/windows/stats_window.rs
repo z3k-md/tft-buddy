@@ -34,6 +34,8 @@ const COLLAPSED: (f64, f64) = (110.0, HEADER);
 /// Its header's height, the part that takes clicks (src/debug/DebugView.vue).
 const HEADER: f64 = 24.0;
 const MARGIN: f64 = 10.0;
+/// How often the page gets a state, at most.
+const UPDATE_EVERY: Duration = Duration::from_millis(200);
 /// How often the app's own CPU and memory use is sampled; CPU is the average between samples.
 const USAGE_EVERY: Duration = Duration::from_secs(2);
 
@@ -68,6 +70,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 /// What the reader shows its states with.
 pub struct StatsWindow {
     app: AppHandle,
+    due: Instant,
     usage: Meter,
     asked: Instant,
 }
@@ -76,14 +79,20 @@ impl StatsWindow {
     pub fn new(app: AppHandle) -> Self {
         Self {
             app,
+            due: Instant::now(),
             usage: Meter::start(),
             asked: Instant::now(),
         }
     }
 
     /// Sends the window the reader's state, and shows it over `game` while a match is on there;
-    /// with none (`None`) it only hides.
+    /// with none (`None`) it only hides. Called with every state: most are too soon to send.
     pub fn update(&mut self, state: &GameState, game: Option<&GameWindow>) {
+        let now = Instant::now();
+        if now < self.due {
+            return;
+        }
+        self.due = now + UPDATE_EVERY;
         let Some(game) = game else {
             return self.hide();
         };

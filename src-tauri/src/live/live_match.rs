@@ -14,12 +14,13 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use buddy_gamestate::GameState;
 use buddy_link::now_ms;
 use buddy_match::{MatchSource, Sight};
 use tauri::{AppHandle, Manager};
 
 use crate::DEV;
-use crate::live::gamestate::ScreenReader;
+use crate::live::gamestate::{ScreenReader, Watched};
 use crate::planner::Planner;
 use crate::status::Shared;
 use crate::threads;
@@ -44,6 +45,8 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
     let shared = app.state::<Arc<Shared>>().inner().clone();
     let source = ScreenSource {
         reader,
+        presence: Presence::default(),
+        told: crate::dev::perf::News::default(),
         stats: DEV.then(|| StatsWindow::new(app.clone())),
         shared: shared.clone(),
     };
@@ -65,90 +68,119 @@ fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
 /// The match a [`ScreenReader`] sees.
 struct ScreenSource {
     reader: Arc<ScreenReader>,
+    presence: Presence,
     stats: Option<StatsWindow>,
+    told: crate::dev::perf::News,
     shared: Arc<Shared>,
 }
 
 impl MatchSource for ScreenSource {
     fn follow(&mut self, update: &mut dyn FnMut(Sight<'_>)) {
-        let mut run = 0;
-        let mut presence = Presence::default();
-        let mut told = crate::dev::perf::News::default();
         let mut news = 0;
-        let mut stats_due = Instant::now();
         loop {
-            let watched = self.reader.watched();
-            if watched.run != run {
-                run = watched.run;
-                presence = Presence::default();
-            }
-            let Some(game) = watched.game else {
-                if let Some(stats) = &self.stats {
-                    stats.hide();
-                }
-                update(Sight::Nothing);
+            if self.look(update) {
+                news = self.reader.hub.wait(news, UPDATE_EVERY);
+            } else {
                 std::thread::sleep(POLL);
-                continue;
-            };
-            presence.last_frame = watched.last_frame;
-            {
-                let _span = buddy_perf::span("reader.publish");
-                let state = self.reader.hub.state();
-                crate::dev::perf::saw(&state);
-                let (now, now_ms) = (Instant::now(), now_ms());
-                let in_match = presence.in_match(state.in_match(now_ms, FRESH_MS), now);
-                let loading = presence.live(now) && state.loading_shown(now_ms, FRESH_MS);
-                // A still lobby sends no frames: what was last seen stands.
-                if presence.live(now) {
-                    self.shared.saw_game(game.pid, in_match || loading);
-                }
-                if in_match {
-                    self.reader.hub.log_ages();
-                    update(Sight::Match(&state.match_state()));
-                    told.told(&state);
-                } else if loading {
-                    update(Sight::Loading);
-                } else {
-                    update(Sight::Nothing);
-                }
-                if let Some(stats) = &mut self.stats
-                    && now >= stats_due
-                {
-                    stats_due = now + UPDATE_EVERY;
-                    stats.update(&state, in_match.then_some(&game));
-                }
             }
-            news = self.reader.hub.wait(news, UPDATE_EVERY);
         }
     }
 }
 
-/// Whether a match is on, from the frames that come and what they show.
+impl ScreenSource {
+    /// Tells of what the reader has now. Returns whether there's a game to read.
+    fn look(&mut self, update: &mut dyn FnMut(Sight<'_>)) -> bool {
+        let watched = self.reader.watched();
+        let Some(game) = &watched.game else {
+            if let Some(stats) = &self.stats {
+                stats.hide();
+            }
+            update(Sight::Nothing);
+            return false;
+        };
+        let _span = buddy_perf::span("reader.publish");
+        let state = self.reader.hub.state();
+        crate::dev::perf::saw(&state);
+        let now = Instant::now();
+        let on = self.presence.of(&watched, On::screen(&state), now);
+        // A still lobby sends no frames: what was last seen stands.
+        if live(&watched, now) {
+            self.shared.saw_game(game.pid, on != On::Nothing);
+        }
+        self.tell(&state, on, update);
+        if let Some(stats) = &mut self.stats {
+            stats.update(&state, (on == On::Match).then_some(game));
+        }
+        true
+    }
+
+    fn tell(&mut self, state: &GameState, on: On, update: &mut dyn FnMut(Sight<'_>)) {
+        match on {
+            On::Match => {
+                self.reader.hub.log_ages();
+                update(Sight::Match(&state.match_state()));
+                self.told.told(state);
+            }
+            On::Loading => update(Sight::Loading),
+            On::Nothing => update(Sight::Nothing),
+        }
+    }
+}
+
+/// What the game's window is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum On {
+    Match,
+    Loading,
+    Nothing,
+}
+
+impl On {
+    /// What the screen showed in the last [`FRESH_MS`].
+    fn screen(state: &GameState) -> On {
+        let now_ms = now_ms();
+        if state.in_match(now_ms, FRESH_MS) {
+            On::Match
+        } else if state.loading_shown(now_ms, FRESH_MS) {
+            On::Loading
+        } else {
+            On::Nothing
+        }
+    }
+}
+
+/// Whether frames are coming.
+fn live(watched: &Watched, now: Instant) -> bool {
+    let last = watched.last_frame;
+    last.is_some_and(|t| now.duration_since(t) < STALL)
+}
+
+/// Keeps a match on through a missed read.
 #[derive(Default)]
 struct Presence {
-    last_frame: Option<Instant>,
+    /// The [`Watched::run`] it's of.
+    run: u64,
     /// When a frame last showed a match.
     seen_match: Option<Instant>,
 }
 
 impl Presence {
-    /// Whether frames are coming.
-    fn live(&self, now: Instant) -> bool {
-        self.last_frame
-            .is_some_and(|t| now.duration_since(t) < STALL)
-    }
-
-    /// Whether a match is on; `shown` says whether the reader sees one now. Without frames what it
-    /// sees is old, and counts for nothing.
-    fn in_match(&mut self, shown: bool, now: Instant) -> bool {
-        if !self.live(now) {
-            return false;
+    /// What the window is at, when its `screen` shows this. Without frames what that shows is old,
+    /// and counts for nothing.
+    fn of(&mut self, watched: &Watched, screen: On, now: Instant) -> On {
+        if watched.run != self.run {
+            (self.run, self.seen_match) = (watched.run, None);
         }
-        if shown {
+        if !live(watched, now) {
+            return On::Nothing;
+        }
+        if screen == On::Match {
             self.seen_match = Some(now);
         }
-        self.seen_match
-            .is_some_and(|t| now.duration_since(t) < MATCH_HOLD)
+        let held = self
+            .seen_match
+            .is_some_and(|t| now.duration_since(t) < MATCH_HOLD);
+        if held { On::Match } else { screen }
     }
 }
 
@@ -156,42 +188,51 @@ impl Presence {
 mod tests {
     use super::*;
 
-    /// A frame every 100 ms up to `last_frame`, and whether a match is on at `at`, when it was
-    /// last shown at `shown`.
-    fn on(shown: Option<u64>, last_frame: u64, at: u64) -> bool {
+    /// What's on at `at`, with a frame every 100 ms up to `last_frame` that shows a match up to
+    /// `shown` and `after` it from then on.
+    fn on(shown: u64, after: On, last_frame: u64, at: u64) -> On {
         let start = Instant::now();
-        let mut presence = Presence::default();
-        let mut on = false;
+        let (mut presence, mut watched) = (Presence::default(), Watched::default());
+        let mut on = On::Nothing;
         for ms in (0..=at).step_by(100) {
             let now = start + Duration::from_millis(ms);
             if ms <= last_frame {
-                presence.last_frame = Some(now);
+                watched.last_frame = Some(now);
             }
-            on = presence.in_match(shown.is_some_and(|until| ms <= until), now);
+            let screen = if ms <= shown { On::Match } else { after };
+            on = presence.of(&watched, screen, now);
         }
         on
     }
 
     #[test]
-    fn the_lobby_has_no_match() {
-        assert!(!on(None, 10_000, 10_000));
-        assert!(
-            !Presence::default().in_match(true, Instant::now()),
-            "no frame yet"
-        );
-    }
-
-    #[test]
     fn a_missed_read_doesnt_end_the_match_until_the_hold_is_over() {
-        assert!(on(Some(1_000), 10_000, 1_000));
-        assert!(on(Some(1_000), 10_000, 5_900));
-        assert!(!on(Some(1_000), 10_000, 6_000));
+        for after in [On::Nothing, On::Loading] {
+            assert_eq!(on(1_000, after, 10_000, 1_000), On::Match);
+            assert_eq!(on(1_000, after, 10_000, 5_900), On::Match);
+            assert_eq!(on(1_000, after, 10_000, 6_000), after);
+        }
     }
 
     /// However recently a match was shown, and whatever the reader still holds.
     #[test]
     fn a_stalled_capture_ends_the_match_at_once() {
-        assert!(on(Some(9_000), 1_000, 3_900));
-        assert!(!on(Some(9_000), 1_000, 4_000));
+        assert_eq!(on(9_000, On::Nothing, 1_000, 3_900), On::Match);
+        assert_eq!(on(9_000, On::Nothing, 1_000, 4_000), On::Nothing);
+    }
+
+    #[test]
+    fn a_window_that_comes_back_has_no_match_until_it_shows_one() {
+        let now = Instant::now();
+        let (mut presence, mut watched) = (Presence::default(), Watched::default());
+        assert_eq!(
+            presence.of(&watched, On::Match, now),
+            On::Nothing,
+            "no frame yet"
+        );
+        watched.last_frame = Some(now);
+        assert_eq!(presence.of(&watched, On::Match, now), On::Match);
+        watched.run += 1;
+        assert_eq!(presence.of(&watched, On::Nothing, now), On::Nothing);
     }
 }
