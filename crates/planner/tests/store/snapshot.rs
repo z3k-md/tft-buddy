@@ -51,11 +51,44 @@ fn a_snapshot_takes_the_plan_over_in_one_step() {
     assert_eq!(st.active.summons[0].hex, hex(2, 2));
     assert_eq!(opened(saved(&s)).state().active, st.active);
 
+    // Undone, it's the comp again, by its name.
     let undone = ok(&mut s, PlanEdit::Undo).active;
     assert_eq!(
         (undone.units, undone.summons, undone.bonus_traits),
         (before.units, before.summons, before.bonus_traits)
     );
+    assert_eq!(undone.name, "Jinx");
+}
+
+/// A snapshot that changes nothing leaves nothing to undo, so the comp's name stays.
+#[test]
+fn a_snapshot_of_the_comps_own_board_leaves_its_name() {
+    let mut s = new_store();
+    let comp = PlanEdit::AddComp {
+        name: Some("Jinx".into()),
+        unit_ids: vec!["DA_Jinx19".into()],
+        bonus_traits: vec![],
+        browsed: false,
+    };
+    let Hex { row, col } = ok(&mut s, comp).active.units[0].hex.unwrap();
+    s.snapshot(&[on(Some("DA_Jinx19"), row, col)], vec![], T0)
+        .unwrap();
+    assert_eq!(
+        (s.active().name.as_str(), s.state().can_undo),
+        ("Jinx", false)
+    );
+}
+
+/// The comp's name comes back only while the player has given the plan none.
+#[test]
+fn undoing_a_snapshot_leaves_a_name_given_since() {
+    let mut s = new_store();
+    ok(&mut s, add("DA_Jinx19"));
+    s.snapshot(&[on(Some("DA_Olaf19"), 0, 3)], vec![], T0)
+        .unwrap();
+    let name = "Mine".into();
+    ok(&mut s, PlanEdit::SaveAs { name });
+    assert_eq!(ok(&mut s, PlanEdit::Undo).active.name, "Mine");
 }
 
 #[test]

@@ -5,10 +5,10 @@
 //!
 //! The edits of the active plan's board (`add`, `remove`, `replace`, `place`, `swap`, `place_summon`,
 //! `adjust_bonus`, `fill`, `clear`) and a snapshot ([`crate::PlanStore::snapshot`]) can be undone,
-//! newest first, [`crate::UNDO_DEPTH`] deep. Undo restores the units, summons and +1 traits, not the
-//! name, and is itself an edit. Each open plan has a history of its own, which goes when its tab
-//! closes or the app does. An edit that changes nothing (`clear` on an empty plan) is
-//! applied and bumps the revision, but leaves no undo step.
+//! newest first, [`crate::UNDO_DEPTH`] deep. Undo restores the units, summons and +1 traits, and the
+//! name a snapshot took from a plan that isn't saved. It is itself an edit. Each open plan has a
+//! history of its own, which goes when its tab closes or the app does. An edit that changes nothing
+//! (`clear` on an empty plan) is applied and bumps the revision, but leaves no undo step.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

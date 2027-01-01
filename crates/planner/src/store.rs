@@ -25,6 +25,13 @@ use buddy_set::Catalog;
 /// How many edits [`PlanEdit::Undo`] can take back.
 pub const UNDO_DEPTH: usize = 100;
 
+/// What undo brings back: a plan as it was before an edit of its board.
+struct Step {
+    board: Board,
+    /// A snapshot takes an unsaved plan's.
+    name: String,
+}
+
 /// When the player last touched a plan, while its [`Plan::updated_ms`] is as it was: an edit
 /// since is the last touch.
 struct Touched {
@@ -42,8 +49,8 @@ pub struct PlanStore {
     tabs: Tabs,
     revision: u64,
     next_id: u64,
-    /// By plan id: its board before each undoable edit, newest last.
-    undo: BTreeMap<String, VecDeque<Board>>,
+    /// By plan id, newest last.
+    undo: BTreeMap<String, VecDeque<Step>>,
     /// By plan id, where [`Plan::updated_ms`] isn't when the player last touched it.
     touched: BTreeMap<String, Touched>,
     /// Some change isn't on disk.
@@ -318,9 +325,6 @@ impl PlanStore {
         if self.active().saved {
             let blank = self.blank(now_ms);
             self.open_new(blank)?;
-        } else {
-            // It may have been a comp's.
-            self.plans[self.active].name = NEW_PLAN.to_owned();
         }
         // A blank board holds nothing of the player's.
         let touched_ms = if self.unused() {
@@ -328,10 +332,16 @@ impl PlanStore {
         } else {
             self.touched_ms(&self.active().id)
         };
+        let before = Board::of(self.active());
         self.edit_board(now_ms, |_, b| {
             *b = seen;
             Ok(())
         })?;
+        let plan = &mut self.plans[self.active];
+        if Board::of(plan) != before {
+            // It may have been a comp's.
+            plan.name = NEW_PLAN.to_owned();
+        }
         self.touch_active(touched_ms);
         self.changed();
         Ok(copied)
@@ -373,13 +383,16 @@ impl PlanStore {
             })?,
             PlanEdit::Undo => {
                 let plan = &mut self.plans[self.active];
-                let Some(board) = self.undo.get_mut(&plan.id).and_then(VecDeque::pop_back) else {
+                let Some(step) = self.undo.get_mut(&plan.id).and_then(VecDeque::pop_back) else {
                     return Err(EditError::new(
                         EditErrorCode::NothingToUndo,
                         "Nothing to undo",
                     ));
                 };
-                board.put(plan);
+                step.board.put(plan);
+                if !plan.saved {
+                    plan.name = step.name;
+                }
                 plan.updated_ms = now_ms;
             }
             PlanEdit::New { name } => {
@@ -504,7 +517,10 @@ impl PlanStore {
             if undo.len() == UNDO_DEPTH {
                 undo.pop_front();
             }
-            undo.push_back(before);
+            undo.push_back(Step {
+                board: before,
+                name: plan.name.clone(),
+            });
             self.tabs.set_browsed(&plan.id, false);
         }
         Ok(())
@@ -546,7 +562,7 @@ impl PlanStore {
     /// The active plan has something to undo.
     fn can_undo(&self) -> bool {
         let undo = self.undo.get(&self.active().id);
-        undo.is_some_and(|boards| !boards.is_empty())
+        undo.is_some_and(|steps| !steps.is_empty())
     }
 
     /// Refuses another tab once [`MAX_TABS`] are open. An empty board that's up gives its own up,
