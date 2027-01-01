@@ -4,8 +4,9 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use buddy_capture::unix_ms;
 use buddy_match::SHOP_SLOTS;
-use buddy_planner::{ShopFrame, ShopMarker, ShopMarks, Wanted};
+use buddy_planner::{Change, ShopFrame, ShopMarker, ShopMarks, Wanted};
 use buddy_system::now_ms;
 use serde::Serialize;
 use ts_rs::TS;
@@ -93,35 +94,34 @@ impl Marks {
 }
 
 impl Planner {
-    /// Marks one shop frame's cards on the overlay, once the match has heard of it.
-    pub(super) fn shop_frame(&self, frame: &ShopFrame, marks_on: bool, info: FrameInfo) {
+    /// Marks one shop frame's cards on the overlay, once the match has heard of it. Returns what it
+    /// did to the match, for [`Planner::settle`].
+    pub(super) fn shop_frame(
+        &self,
+        frame: &ShopFrame,
+        marks_on: bool,
+        info: FrameInfo,
+    ) -> Option<Change> {
         // Even a read overtaken by a newer frame counts here.
         let change = self.note_shop(frame, info.run.pid);
         let wanted = self.wanted();
-        {
-            let mut marks = lock(&self.marks);
-            let next = marks.for_frame(frame, &wanted, marks_on, info.superseded, now_ms());
-            if let Some(next) = next {
-                self.send_marks(&mut marks, next, Some(info.captured_at));
-                // Still, and answered: the next change is another.
-                if !frame.slots.iter().any(|s| s.changed) {
-                    marks.changing = None;
-                }
+        let mut marks = lock(&self.marks);
+        let next = marks.for_frame(frame, &wanted, marks_on, info.superseded, now_ms());
+        if let Some(next) = next {
+            self.send_marks(&mut marks, next, Some(info.captured_at));
+            // Still, and answered: the next change is another.
+            if !frame.slots.iter().any(|s| s.changed) {
+                marks.changing = None;
             }
         }
-        self.settle(change);
+        change
     }
 
     /// Takes down the marks of cards that changed, before their new names are read.
-    pub(super) fn cards_changed(
-        &self,
-        changed: [bool; SHOP_SLOTS],
-        t_ms: u64,
-        captured_at: SystemTime,
-    ) {
+    pub(super) fn cards_changed(&self, changed: [bool; SHOP_SLOTS], captured_at: SystemTime) {
         let mut marks = lock(&self.marks);
         marks.changing.get_or_insert(captured_at);
-        if let Some(next) = marks.marker.cards_changed(changed, t_ms) {
+        if let Some(next) = marks.marker.cards_changed(changed, unix_ms(captured_at)) {
             self.send_marks(&mut marks, next, Some(captured_at));
         }
     }

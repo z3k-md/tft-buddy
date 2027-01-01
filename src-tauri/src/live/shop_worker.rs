@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
-use buddy_capture::CapturedFrame;
+use buddy_capture::{CapturedFrame, unix_ms};
 use buddy_vision::VisionError;
 use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::shop::{ShopRead, ShopReader};
@@ -21,9 +21,12 @@ use crate::status::Shared;
 pub trait ShopSink: Send + 'static {
     /// Slots whose old marks must come down before the new names are read, in a frame
     /// captured at `captured_at`.
-    fn changed(&mut self, changed: [bool; SHOP_SLOTS], t_ms: u64, captured_at: SystemTime);
-    /// One read of a frame, and where it came from.
+    fn changed(&mut self, changed: [bool; SHOP_SLOTS], captured_at: SystemTime);
+    /// One read of a frame, and where it came from. Its run can't end meanwhile, so nothing here may
+    /// wait on the disk.
     fn read(&mut self, read: &ShopRead, frame: FrameInfo);
+    /// After each read, when its run may end again: what waits on the disk.
+    fn settle(&mut self);
     /// Whether the cards' trait lines are of use now.
     fn wants_traits(&self) -> bool;
     /// Capture stopped or restarted: the next read starts a new run of frames.
@@ -34,14 +37,18 @@ pub trait ShopSink: Send + 'static {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FrameInfo {
     pub run: Run,
-    /// When the frame was captured, Unix ms.
-    pub t_ms: u64,
-    /// The same, whole.
     pub captured_at: SystemTime,
     /// The client area's width and height.
     pub size: (u32, u32),
     /// A newer frame was already waiting when this read finished.
     pub superseded: bool,
+}
+
+impl FrameInfo {
+    /// As [`CapturedFrame::t_ms`].
+    pub fn t_ms(&self) -> u64 {
+        unix_ms(self.captured_at)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,11 +144,11 @@ impl<S: ShopSink> Worker<S> {
         run: Run,
     ) -> Option<Result<ShopRead, VisionError>> {
         let _span = buddy_perf::span("shop.read").size(frame.image.dimensions());
-        let (t_ms, captured_at) = (frame.t_ms(), frame.captured_at);
+        let captured_at = frame.captured_at;
         let (handoff, sink) = (&self.handoff, &mut self.sink);
         let tell = |changed| {
             handoff.if_current(run, || {
-                sink.call(|sink| sink.changed(changed, t_ms, captured_at));
+                sink.call(|sink| sink.changed(changed, captured_at));
             });
         };
         self.reader.call(|reader| {
@@ -154,20 +161,19 @@ impl<S: ShopSink> Worker<S> {
     fn hand_on(&mut self, read: &ShopRead, frame: &CapturedFrame, run: Run) {
         self.shared.frame_read(read.ms);
         self.turnover.log(read, frame.captured_at);
-        let t_ms = frame.t_ms();
         self.handoff.if_current(run, || {
             let info = FrameInfo {
                 run,
-                t_ms,
                 captured_at: frame.captured_at,
                 size: (frame.image.width(), frame.full_height),
                 superseded: self.handoff.has_frame(),
             };
             self.sink.call(|sink| sink.read(read, info));
             if let Some(screen) = &mut self.screen {
-                screen.call(|screen| screen.shop(read, t_ms));
+                screen.call(|screen| screen.shop(read, frame.t_ms()));
             }
         });
+        self.sink.call(ShopSink::settle);
         let traits = self.sink.call(|sink| sink.wants_traits()).unwrap_or(true);
         self.reader.call(|reader| reader.set_traits(traits));
     }
@@ -218,10 +224,11 @@ mod tests {
     struct Sink(Arc<Mutex<Vec<FrameInfo>>>);
 
     impl ShopSink for Sink {
-        fn changed(&mut self, _: [bool; SHOP_SLOTS], _: u64, _: SystemTime) {}
+        fn changed(&mut self, _: [bool; SHOP_SLOTS], _: SystemTime) {}
         fn read(&mut self, _: &ShopRead, frame: FrameInfo) {
             lock(&self.0).push(frame);
         }
+        fn settle(&mut self) {}
         fn wants_traits(&self) -> bool {
             true
         }
@@ -278,7 +285,7 @@ mod tests {
         // Whether the worker came to the old frame or it was replaced first.
         assert_eq!(reads.len(), 1, "{reads:?}");
         assert_eq!(reads[0].run, current);
-        assert_eq!((reads[0].t_ms, reads[0].size), (5, (64, 100)));
+        assert_eq!((reads[0].t_ms(), reads[0].size), (5, (64, 100)));
     }
 
     /// There was no room for a wake-up of its own behind the word that the last run ended.

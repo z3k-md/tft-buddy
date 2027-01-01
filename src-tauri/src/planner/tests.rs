@@ -79,9 +79,11 @@ impl Told {
         let heard = news.clone();
         let tell: Tell = Box::new(move |news| {
             lock(&heard).push(match news {
+                // Said with every look.
+                News::InMatch(_) | News::Dock(_) => return,
                 News::State(state) => format!("{:?}", state.active.name),
                 News::Marks(_) => "marks".into(),
-                News::Boxes(_) => "boxes".into(),
+                News::Boxes(marks) => format!("boxes {}", marks.marks.len()),
                 News::Collab(_) => "collab".into(),
                 News::Done(done) => format!("done {}", done.len()),
                 News::Board(seen) => format!("board {}", seen.units),
@@ -127,25 +129,31 @@ impl Told {
     }
 
     fn tick(&self, unit_id: &str) -> Vec<String> {
-        self.planner.set_done(DoneArgs {
-            unit_id: unit_id.into(),
-            done: true,
-        })
+        self.set_done(unit_id, true)
+    }
+
+    fn set_done(&self, unit_id: &str, done: bool) -> Vec<String> {
+        let unit_id = unit_id.into();
+        self.planner.set_done(DoneArgs { unit_id, done })
     }
 
     fn shop(&self, t_ms: u64, visible: bool) {
+        self.read_shop(t_ms, visible, false);
+    }
+
+    fn read_shop(&self, t_ms: u64, visible: bool, marks_on: bool) {
         let frame = jinx_shop(t_ms, visible);
         let info = FrameInfo {
             run: Run {
                 generation: 1,
                 pid: 1,
             },
-            t_ms,
             captured_at: SystemTime::now(),
             size: (3440, 1440),
             superseded: false,
         };
-        self.planner.shop_frame(&frame, false, info);
+        let change = self.planner.shop_frame(&frame, marks_on, info);
+        self.planner.settle(change);
     }
 }
 
@@ -193,6 +201,20 @@ fn a_tick_goes_out_with_the_rest_unless_the_set_has_no_such_champion() {
     assert_eq!(told.tick(JINX), [JINX]);
     assert_eq!(told.tick("DA_Nobody"), [JINX]);
     assert_eq!(told.heard(), ["done 1", "done 1"]);
+}
+
+#[test]
+fn a_planned_champions_cards_are_marked_until_its_ticked_off() {
+    let start = now_ms();
+    let told = Told::playing("planner-marks", start);
+    told.set_done(JINX, false);
+    told.heard();
+    told.read_shop(start + 20, true, true);
+    assert_eq!(told.heard(), ["marks", "boxes 5"]);
+    told.tick(JINX);
+    told.heard();
+    told.read_shop(start + 40, true, true);
+    assert_eq!(told.heard(), ["marks", "boxes 0"]);
 }
 
 thread_local! {

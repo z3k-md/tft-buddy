@@ -5,14 +5,14 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use buddy_match::SHOP_SLOTS;
-use buddy_planner::{NormRect, ShopFrame, ShopSlot, SlotKind};
+use buddy_planner::{Change, NormRect, ShopFrame, ShopSlot, SlotKind};
 use buddy_set::{ShopNames, name_key};
 use buddy_vision::shop::{CardRead, ShopRead};
 
 use super::Planner;
 use crate::live::shop_worker::{FrameInfo, ShopSink};
 use crate::status::Shared;
-use crate::windows::{collab_badge, panel};
+use crate::windows::panel;
 
 /// Where the planner takes the shop worker's reads.
 pub struct ShopFeed {
@@ -20,6 +20,8 @@ pub struct ShopFeed {
     shared: Arc<Shared>,
     names: ShopNames,
     keys: FrameKeys,
+    /// What the last read did to the match, until it's settled.
+    unsettled: Option<Change>,
 }
 
 /// The `(epoch, seq)` of each frame the feed sends: each run of capture, and each client size
@@ -61,13 +63,14 @@ impl ShopFeed {
             shared,
             names,
             keys: FrameKeys::default(),
+            unsettled: None,
         }
     }
 }
 
 impl ShopSink for ShopFeed {
-    fn changed(&mut self, changed: [bool; SHOP_SLOTS], t_ms: u64, captured_at: SystemTime) {
-        self.planner.cards_changed(changed, t_ms, captured_at);
+    fn changed(&mut self, changed: [bool; SHOP_SLOTS], captured_at: SystemTime) {
+        self.planner.cards_changed(changed, captured_at);
     }
 
     fn read(&mut self, read: &ShopRead, info: FrameInfo) {
@@ -75,19 +78,20 @@ impl ShopSink for ShopFeed {
         let key = self.keys.next(&info);
         let frame = {
             let _span = buddy_perf::span("marks.names");
-            frame(&self.names, read, key, info.t_ms)
+            frame(&self.names, read, key, info.t_ms())
         };
-        if frame.visible {
-            collab_badge::dock_seen(frame.t_ms);
-        }
         let settings = self.shared.settings.get();
         // Marks while the game is in front or the planner panel is open over it; none while
         // alt-tabbed. The window as it is now; the game the frame came from, as it was then.
         let game_seen = self.shared.window().is_some_and(|g| {
             g.pid == info.run.pid && !g.minimized && (g.foreground || panel::is_over_game())
         });
-        self.planner
-            .shop_frame(&frame, settings.shop_marks && game_seen, info);
+        let marks_on = settings.shop_marks && game_seen;
+        self.unsettled = self.planner.shop_frame(&frame, marks_on, info);
+    }
+
+    fn settle(&mut self) {
+        self.planner.settle(self.unsettled.take());
     }
 
     fn wants_traits(&self) -> bool {
@@ -221,7 +225,6 @@ mod tests {
         let mut keys = FrameKeys::default();
         let info = |generation: u64, size: (u32, u32)| FrameInfo {
             run: Run { generation, pid: 7 },
-            t_ms: 0,
             captured_at: SystemTime::UNIX_EPOCH,
             size,
             superseded: false,

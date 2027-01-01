@@ -23,7 +23,7 @@ use buddy_system::{now_ms, write_atomic};
 use super::Planner;
 use super::news::News;
 use crate::locks::lock;
-use crate::windows::{collab_badge, panel};
+use crate::windows::panel;
 
 /// Where the planner keeps the last game process seen and whether a match is under way in it
 /// ([`LastGame`]), for the app's next start.
@@ -101,6 +101,9 @@ impl Planner {
     /// Takes in a read of the shop, in frames of the game process `pid`. Returns what it did to the
     /// match, for [`Planner::settle`].
     pub(super) fn note_shop(&self, frame: &ShopFrame, pid: u32) -> Option<Change> {
+        if frame.visible {
+            (self.tell)(News::Dock(frame.t_ms));
+        }
         let change = self.note_match(frame.t_ms, |known| known.shop_read(pid, frame));
         // After the cleared status, so the windows see the new match start empty.
         self.note_collab(|known| known.note_cards(frame));
@@ -200,7 +203,7 @@ impl Planner {
     /// What's seen of the live match, for the plan strip, Snapshot, the Collab badge and the star
     /// log. `show_strip`: the strip may show now.
     pub fn sight(&self, sight: Sight<'_>, show_strip: bool) {
-        collab_badge::match_on(matches!(sight, Sight::Match(_)));
+        (self.tell)(News::InMatch(matches!(sight, Sight::Match(_))));
         let state = match sight {
             Sight::Match(state) => state,
             Sight::Loading => {
@@ -210,7 +213,7 @@ impl Planner {
             Sight::Nothing => return self.hide_strip(),
         };
         if let Some(level) = &state.level {
-            collab_badge::dock_seen(level.as_of_ms);
+            (self.tell)(News::Dock(level.as_of_ms));
         }
         self.sync_strip(state, show_strip);
         self.sync_board(state);

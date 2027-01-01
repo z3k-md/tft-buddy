@@ -79,7 +79,8 @@ impl CapturedFrame {
     }
 }
 
-fn unix_ms(at: SystemTime) -> u64 {
+/// A frame's time in Unix ms.
+pub fn unix_ms(at: SystemTime) -> u64 {
     at.duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
 }

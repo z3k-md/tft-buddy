@@ -21,10 +21,14 @@ pub(super) enum News<'a> {
     Done(&'a Vec<String>),
     Board(BoardSeen),
     Strip(&'a PlanStrip),
+    /// Whether a match is on the screen.
+    InMatch(bool),
+    /// The player's dock, the bar with their level and the shop, was on the screen then, Unix ms.
+    Dock(u64),
 }
 
 /// Called under the lock of what the news is about, so the windows get it in the order it was decided:
-/// all but the plans' state, which has its revision.
+/// all but the plans' state, which has its revision, and what's only on the screen now.
 pub(super) type Tell = Box<dyn Fn(News<'_>) + Send + Sync>;
 
 pub(super) fn to_windows(app: AppHandle, catalog: Arc<Catalog>) -> Tell {
@@ -42,5 +46,7 @@ pub(super) fn to_windows(app: AppHandle, catalog: Arc<Catalog>) -> Tell {
             events::PLANNER_STRIP.send_to(&app, strip::LABEL, plans);
             strip::shows(plans);
         }
+        News::InMatch(on) => collab_badge::match_on(on),
+        News::Dock(t_ms) => collab_badge::dock_seen(t_ms),
     })
 }
