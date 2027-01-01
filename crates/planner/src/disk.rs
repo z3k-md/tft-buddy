@@ -8,6 +8,8 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +20,10 @@ use buddy_set::Catalog;
 
 /// The plans file's name, in the app's data folder.
 pub const PLANS_FILE: &str = "plans.json";
+/// How often a file that can't be read is tried again at the start, as another program may hold it for
+/// a moment, and how long apart.
+const RETRIES: usize = 4;
+const RETRY_AFTER: Duration = Duration::from_millis(200);
 /// The version of [`PlansFile`]. A file with a higher one is treated as damaged.
 pub const PLANS_FORMAT: u32 = 1;
 
@@ -70,7 +76,8 @@ enum There {
 impl Disk {
     /// Opens the plans in `path`, or the `.bak` beside it. Never fails: a damaged file is kept as
     /// `.damaged`, with nothing to open there is one empty plan, and [`crate::PlanState::error`] says
-    /// what happened. Unless `path` was good, it's written at once, but never over a file not kept.
+    /// what happened. What was restored is written at once. With a file left that may hold more, only
+    /// an edit is, so the next start tries that file again.
     pub fn open(catalog: Arc<Catalog>, path: PathBuf, now_ms: u64) -> (PlanStore, Disk) {
         let Found {
             file,
@@ -91,7 +98,7 @@ impl Disk {
             bad_backup,
             last,
         };
-        if there == There::Spare {
+        if there == There::Spare && !bad_backup {
             let file = store.file();
             store.written(file.revision, disk.write(&file));
         }
@@ -152,19 +159,53 @@ fn keep(path: &Path, ext: &str) -> io::Result<()> {
     }
 }
 
-/// `Ok(None)` when there's no such file.
-fn read(path: &Path) -> Result<Option<PlansFile>, String> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        // Unix says apart that a file stands where the folder goes.
-        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            return Ok(None);
+/// Why a file that's there gives no plans.
+enum Bad {
+    /// It couldn't be read, as when another program holds it: it may well be good.
+    Unread(io::Error),
+    /// It was read, and holds no plans, or a newer version's.
+    Damaged(String),
+}
+
+impl Bad {
+    /// What its name ends in once it's kept.
+    fn ext(&self) -> &'static str {
+        match self {
+            Bad::Unread(_) => ".unread",
+            Bad::Damaged(_) => ".damaged",
         }
-        Err(e) => return Err(e.to_string()),
+    }
+
+    fn told_of(&self, file: &str) -> String {
+        match self {
+            Bad::Unread(why) => format!("{file} couldn't be read ({why})"),
+            Bad::Damaged(why) => format!("{file} was damaged ({why})"),
+        }
+    }
+}
+
+/// `Ok(None)` when there's no such file.
+fn read(path: &Path) -> Result<Option<PlansFile>, Bad> {
+    let mut retries = 0..RETRIES;
+    let text = loop {
+        match fs::read_to_string(path) {
+            Ok(text) => break text,
+            // Unix says apart that a file stands where the folder goes.
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+                return Ok(None);
+            }
+            // It isn't text.
+            Err(e) if e.kind() == ErrorKind::InvalidData => {
+                return Err(Bad::Damaged(e.to_string()));
+            }
+            Err(e) if retries.next().is_none() => return Err(Bad::Unread(e)),
+            Err(_) => thread::sleep(RETRY_AFTER),
+        }
     };
-    let file: PlansFile = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let file: PlansFile = serde_json::from_str(&text).map_err(|e| Bad::Damaged(e.to_string()))?;
     if file.format > PLANS_FORMAT {
-        return Err(format!("format {} is from a newer TFT Buddy", file.format));
+        let why = format!("format {} is from a newer TFT Buddy", file.format);
+        return Err(Bad::Damaged(why));
     }
     Ok(Some(file))
 }
@@ -182,7 +223,7 @@ struct Found {
 }
 
 fn find(path: &Path) -> Found {
-    let damage = match read(path) {
+    let bad = match read(path) {
         Ok(Some(file)) => {
             return Found {
                 file: Some(file),
@@ -193,32 +234,38 @@ fn find(path: &Path) -> Found {
         }
         // A crash between the two renames leaves only the .bak.
         Ok(None) => None,
-        Err(why) => Some(why),
+        Err(bad) => Some(bad),
     };
-    let (there, kept) = match damage {
-        None => (There::Spare, ""),
-        Some(_) if keep(path, ".damaged").is_ok() => {
-            (There::Spare, ". The old file is kept as plans.json.damaged")
+    let (there, kept) = match &bad {
+        None => (There::Spare, String::new()),
+        Some(bad @ Bad::Damaged(_)) if keep(path, bad.ext()).is_ok() => {
+            let kept = format!(". The old file is kept as plans.json{}", bad.ext());
+            (There::Spare, kept)
         }
-        Some(_) => (
-            There::ToKeep(".damaged"),
-            ". Nothing is saved until the old file can be kept as plans.json.damaged",
-        ),
+        // One not read may be whole: it's moved only once there's an edit to save.
+        Some(bad) => {
+            let kept = format!(
+                ". Nothing is saved until the old file can be kept as plans.json{}",
+                bad.ext()
+            );
+            (There::ToKeep(bad.ext()), kept)
+        }
     };
-    let plans = match &damage {
+    let plans = match &bad {
         None => "plans.json is missing".to_owned(),
-        Some(why) => format!("plans.json was damaged ({why})"),
+        Some(bad) => bad.told_of("plans.json"),
     };
     let backup = read(&sibling(path, ".bak"));
     let note = match &backup {
-        Ok(_) if damage.is_none() => None,
+        Ok(_) if bad.is_none() => None,
         Ok(Some(_)) => Some(format!("{plans}; restored the last good copy{kept}")),
         Ok(None) => Some(format!(
             "{plans} and no good copy was found; started over{kept}"
         )),
-        Err(why) => Some(format!(
-            "{plans} and plans.json.bak was damaged ({why}); started over{kept}. \
-             plans.json.bak is left as it is until the next start"
+        Err(bak) => Some(format!(
+            "{plans} and {}; started over{kept}. \
+             plans.json.bak is left as it is until the next start",
+            bak.told_of("plans.json.bak")
         )),
     };
     Found {

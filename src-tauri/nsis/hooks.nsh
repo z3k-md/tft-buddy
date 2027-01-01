@@ -25,6 +25,7 @@ Var DeleteSaved
     Delete "$APPDATA\${BUNDLEID}\plans.json.bak"
     Delete "$APPDATA\${BUNDLEID}\plans.json.tmp"
     Delete "$APPDATA\${BUNDLEID}\plans.json.damaged"
+    Delete "$APPDATA\${BUNDLEID}\plans.json.unread"
     Delete "$APPDATA\${BUNDLEID}\match-in-play"
     RMDir "$APPDATA\${BUNDLEID}"
 

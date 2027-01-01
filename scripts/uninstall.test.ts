@@ -35,8 +35,8 @@ test('with the box ticked, it deletes every file the app writes', () => {
   const named = shipped().matchAll(/FILE: &str = "(.+?)"|format!\("([\w{}-]+\.\w+)"/g);
   const files = new Set([...named].map(([, constant, format]) => constant ?? format));
   // What's put after another file's name, to keep a copy beside it.
-  const endings = [...shipped().matchAll(/(?:push\(|sibling\(.*)"(\.\w+)"/g)].map((m) => m[1]);
-  expect(new Set(endings)).toEqual(new Set(['.tmp', '.damaged', '.bak']));
+  const endings = [...shipped().matchAll(/(?:push\(|sibling\(.*|=> )"(\.\w+)"/g)].map((m) => m[1]);
+  expect(new Set(endings)).toEqual(new Set(['.tmp', '.damaged', '.unread', '.bak']));
   for (const ending of ['.tmp', '.damaged']) files.add(`settings.json${ending}`);
   for (const ending of endings) files.add(`plans.json${ending}`);
   const [, log] = shipped().match(/\.basename\("(.+?)"\)/)!;

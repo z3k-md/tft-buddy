@@ -116,6 +116,8 @@ fn a_damaged_file_is_never_written_over_before_it_is_kept() {
 #[cfg(windows)]
 mod locked {
     use std::os::windows::fs::OpenOptionsExt;
+    use std::thread;
+    use std::time::{Duration, Instant};
 
     use super::*;
 
@@ -133,6 +135,62 @@ mod locked {
         let mut options = fs::File::options();
         let options = options.read(true).share_mode(share);
         options.open(dir.join(file)).unwrap()
+    }
+
+    #[test]
+    fn plans_locked_for_a_moment_are_waited_for() {
+        let dir = two_edits("locked-briefly");
+        let held = hold(&dir, "plans.json", 0);
+        let other = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(held);
+        });
+        let st = open(&dir).0.state();
+        other.join().unwrap();
+        assert_eq!((st.active.units.len(), st.error), (2, None));
+    }
+
+    #[test]
+    fn plans_locked_for_longer_are_not_called_damaged_nor_written_over() {
+        let dir = two_edits("locked");
+        let held = hold(&dir, "plans.json", 0);
+        let began = Instant::now();
+        let (mut s, disk) = open(&dir);
+        assert!(began.elapsed() < Duration::from_secs(2));
+        assert_eq!(s.active().units.len(), 1, "the .bak");
+        let error = s.state().error.unwrap();
+        assert!(
+            error.starts_with("plans.json couldn't be read ("),
+            "{error}"
+        );
+        let told = "Nothing is saved until the old file can be kept as plans.json.unread";
+        assert!(error.ends_with(told), "{error}");
+        assert!(!error.contains("damaged"), "{error}");
+        ok(&mut s, add("DA_Ashe19"));
+        assert!(!save(&mut s, &disk));
+        drop(held);
+
+        // What was locked is the newest there is: with nothing changed since, the next start has it.
+        let was = read(&dir, "plans.json");
+        assert_eq!(open(&dir).0.active().units.len(), 2);
+        assert!(save(&mut s, &disk));
+        assert_eq!(read(&dir, "plans.json.unread"), was);
+        assert_eq!(read(&dir, "plans.json").plans, s.plans());
+    }
+
+    #[test]
+    fn a_locked_backup_is_not_called_damaged() {
+        let dir = two_edits("locked-backup");
+        fs::remove_file(dir.join("plans.json")).unwrap();
+        let held = hold(&dir, "plans.json.bak", 0);
+        let error = open(&dir).0.state().error.unwrap();
+        let told = "plans.json is missing and plans.json.bak couldn't be read (";
+        assert!(error.starts_with(told), "{error}");
+        assert!(!error.contains("damaged"), "{error}");
+        // Nothing was written in the meantime, so the next start has it.
+        drop(held);
+        let st = open(&dir).0.state();
+        assert_eq!((st.active.units.len(), st.error), (1, None));
     }
 
     #[test]
