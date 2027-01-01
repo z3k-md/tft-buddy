@@ -11,7 +11,6 @@ mod contract;
 mod data;
 mod dev;
 mod events;
-mod latest;
 mod live;
 mod locks;
 mod logger;
@@ -116,18 +115,17 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     updates::start(app.clone(), shared.clone(), &cache_dir);
     startup::first_run(app, &shared.settings);
 
-    // The set pack and its icons: the bundled catalog or the cache at once, then the server's
-    // newer pack when it can be reached.
+    // The set pack and its icons: the bundled catalog or the cache at once. The server's newer one
+    // is for the next start.
     let art_app = app.clone();
-    let art = Arc::new(ArtCache::new(cache_dir.join("art"), move || {
+    let art = ArtCache::new(cache_dir.join("art"), move || {
         events::ART.send(&art_app, &());
-    }));
+    });
     let setpacks = SetPacks::load(&cache_dir, SetPack::bundled(), art);
     app.manage(setpacks.clone());
-    setpacks.refresh_from(&shared.settings.get().server);
+    setpacks.ask(&shared.settings.get().server);
 
-    // The planner: its catalog is the pack in use at start (a newer one applies next start).
-    let catalog = Arc::new(Catalog::from_setpack(&setpacks.pack()));
+    let catalog = Arc::new(Catalog::from_setpack(setpacks.pack()));
     // The game's tooltip text for the catalog's set: cached or bundled now, the live patch's
     // when it downloads.
     let gamedata = gamedata::GameDataStore::load(

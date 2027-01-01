@@ -1,16 +1,16 @@
 //! Game art: the set pack's unit, trait, emblem, component and completed item icons, kept on disk so
 //! every screen and the overlay show them instantly and without the internet.
 //!
-//! The set pack names each icon by its Data Dragon URL. When a pack is put to use, the icons not
-//! yet on disk are downloaded on background threads into `<app cache>/art/<version>/<kind>/<file>`,
-//! and once all are here the folders it keeps none in are removed. The windows draw the file when it
-//! is here (through Tauri's asset protocol), the one of the version before until then, and the URL
-//! without either; [`crate::events::ART`] tells them to ask again after each round.
+//! The set pack names each icon by its Data Dragon URL. Those of the packs kept that aren't on disk
+//! are downloaded on background threads into `<app cache>/art/<version>/<kind>/<file>`, again until
+//! all are here, and then the folders with none of them are removed. The windows draw the file when it
+//! is here (through Tauri's asset protocol), the one of another version until then, and the URL
+//! without either; [`crate::events::ART`] tells them to ask again once some have come.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use buddy_link::{Client, Limits};
@@ -19,7 +19,8 @@ use buddy_system::write_atomic;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::latest::Latest;
+use crate::data::refresh::{Pace, Refresher};
+use crate::locks::lock;
 
 const DDRAGON_CDN: &str = "https://ddragon.leagueoflegends.com/cdn";
 /// Data Dragon's icons are a few kilobytes; anything far bigger isn't an icon.
@@ -92,20 +93,45 @@ type OnReady = Box<dyn Fn() + Send + Sync>;
 
 pub struct ArtCache {
     root: PathBuf,
-    /// The download rounds, by the pack each fetches.
-    fetching: Arc<Latest<Arc<SetPack>>>,
+    /// [`DDRAGON_CDN`].
+    server: Client,
+    /// Whose icons are kept.
+    packs: Mutex<Vec<Arc<SetPack>>>,
+    refresher: Refresher,
     on_ready: OnReady,
 }
 
 impl ArtCache {
-    /// Icons go under `root`; `on_ready` runs after each round (each pack put to use), once its
-    /// downloads are done.
-    pub fn new(root: impl Into<PathBuf>, on_ready: impl Fn() + Send + Sync + 'static) -> Self {
-        Self {
+    /// Icons go under `root`; `on_ready` runs after each round of downloads that brought any.
+    pub fn new(root: impl Into<PathBuf>, on_ready: impl Fn() + Send + Sync + 'static) -> Arc<Self> {
+        let server = Client::new(DDRAGON_CDN).expect("DDRAGON_CDN is a server's URL");
+        Self::start(server, Pace::ONCE, root, on_ready)
+    }
+
+    pub(super) fn start(
+        server: Client,
+        pace: Pace,
+        root: impl Into<PathBuf>,
+        on_ready: impl Fn() + Send + Sync + 'static,
+    ) -> Arc<Self> {
+        let art = Arc::new(Self {
             root: root.into(),
-            fetching: Arc::default(),
+            server,
+            packs: Mutex::default(),
+            refresher: Refresher::default(),
             on_ready: Box::new(on_ready),
-        }
+        });
+        let worker = art.clone();
+        let fetch = move || worker.fetch_missing();
+        art.refresher
+            .start("buddy-art", "the icon downloads", pace, fetch);
+        art
+    }
+
+    /// Keeps the icons of these packs and no others, downloading the missing ones in the background.
+    pub fn keep(&self, packs: Vec<Arc<SetPack>>) {
+        *lock(&self.packs) = packs;
+        self.refresher.wake();
     }
 
     pub fn manifest(&self, pack: &SetPack) -> ArtManifest {
@@ -146,54 +172,46 @@ impl ArtCache {
         entries.map(|e| e.file_name().into()).collect()
     }
 
-    /// Downloads the pack's missing icons on background threads and clears out other
-    /// versions' folders. A pack that arrives mid-round is fetched when the round ends.
-    pub fn fetch_in_background(self: &Arc<Self>, pack: Arc<SetPack>) {
-        let art = self.clone();
-        let fetch = move |pack: Arc<SetPack>| {
-            let server = Client::new(DDRAGON_CDN).expect("DDRAGON_CDN is a server's URL");
-            art.fetch_round(&server, &pack);
-        };
-        self.fetching.run("buddy-art", pack, fetch);
-    }
-
-    fn fetch_round(&self, server: &Client, pack: &SetPack) {
-        let icons = icons(pack);
+    /// Downloads the icons kept that aren't here, and with all of them here clears out the rest. Blocks
+    /// on the network; runs on the refresh thread. False when some are still missing.
+    fn fetch_missing(&self) -> bool {
+        let packs = lock(&self.packs).clone();
+        let icons: BTreeMap<&str, PathBuf> = packs.iter().flat_map(|pack| icons(pack)).collect();
         let missing: Vec<(&str, &Path)> = icons
             .iter()
             .map(|(&from, path)| (from, path.as_path()))
             .filter(|(_, path)| !self.root.join(path).is_file())
             .collect();
-        let failed = if missing.is_empty() {
-            Vec::new()
-        } else {
-            let (n, version) = (missing.len(), &pack.version);
-            log::info!("art: downloading {n} icons for Data Dragon {version}");
-            let failed = self.fetch_all(server, &missing);
-            let fetched = n - failed.len();
-            match failed.first() {
-                None => log::info!("art: {fetched} icons downloaded"),
-                Some(first) => log::warn!(
-                    "art: {fetched} icons downloaded, {} failed (the version before's or the \
-                     network's show until the next try), first: {first}",
-                    failed.len()
-                ),
-            }
-            failed
-        };
-        // Until all are here, the version before has those that aren't.
-        if failed.is_empty() {
+        if missing.is_empty() {
             self.prune(&icons);
+            return true;
         }
-        // Also after a round with nothing to fetch: the pack itself may be new to the windows.
-        (self.on_ready)();
+        log::info!("art: downloading {} icons", missing.len());
+        let failed = self.fetch_all(&missing);
+        let fetched = missing.len() - failed.len();
+        match failed.first() {
+            None => {
+                log::info!("art: {fetched} icons downloaded");
+                self.prune(&icons);
+            }
+            // Nothing is cleared out yet: another version has those that aren't here.
+            Some(first) => log::warn!(
+                "art: {fetched} icons downloaded, {} failed (another version's or the network's \
+                 show until they're here), first: {first}",
+                failed.len()
+            ),
+        }
+        if fetched > 0 {
+            (self.on_ready)();
+        }
+        failed.is_empty()
     }
 
     /// Why each that failed did. Without TLS (on Linux) every one does, and the icons stay on their
     /// URLs.
-    fn fetch_all(&self, server: &Client, icons: &[(&str, &Path)]) -> Vec<String> {
+    fn fetch_all(&self, icons: &[(&str, &Path)]) -> Vec<String> {
         let fetch = |&(from, path): &(&str, &Path)| {
-            let problem = self.fetch(server, from, path).err()?;
+            let problem = self.fetch(from, path).err()?;
             Some(format!("{from}: {problem}"))
         };
         let share = icons.len().div_ceil(DOWNLOAD_THREADS);
@@ -207,8 +225,8 @@ impl ArtCache {
         })
     }
 
-    fn fetch(&self, server: &Client, from: &str, path: &Path) -> Result<(), String> {
-        let bytes = server.file(from, LIMITS).map_err(|e| e.to_string())?;
+    fn fetch(&self, from: &str, path: &Path) -> Result<(), String> {
+        let bytes = self.server.file(from, LIMITS).map_err(|e| e.to_string())?;
         if !bytes.starts_with(PNG_MAGIC) {
             return Err("not a PNG".into());
         }
@@ -249,7 +267,8 @@ fn prune_dirs(dir: &Path, keep: impl Fn(&Path) -> bool) {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::cell::Cell;
+    use std::sync::mpsc::{self, Receiver};
 
     use super::*;
     use crate::data::testing::{TempDir, answer, serve};
@@ -373,13 +392,14 @@ mod tests {
             _ => answer("200 OK", "", b"<html>"),
         });
         let root = TempDir::new("art-fetch");
-        let art = ArtCache::new(&*root, || ());
+        let server = Client::new(&url).unwrap();
+        let art = ArtCache::start(server, Pace::ONCE, &*root, || ());
         let icons = [
             ("/icon", Path::new("1/unit/icon.png")),
             ("/page", Path::new("1/unit/page.png")),
             ("/huge", Path::new("1/unit/huge.png")),
         ];
-        let failed = art.fetch_all(&Client::new(&url).unwrap(), &icons);
+        let failed = art.fetch_all(&icons);
         let problems = [
             "/page: not a PNG",
             "/huge: the server sent something unexpected: the answer is larger than 1048576 bytes",
@@ -389,49 +409,67 @@ mod tests {
         assert!(!root.join(icons[1].1).exists() && !root.join(icons[2].1).exists());
     }
 
-    #[test]
-    fn the_last_versions_icons_show_until_all_the_new_ones_are_here() {
-        let up = Arc::new(AtomicBool::new(false));
-        let is_up = up.clone();
-        // The new version's item icon comes at once; its champion's only once the server is up.
-        let url = serve(move |request| {
-            if request[0].contains("tft-item") || is_up.load(Ordering::SeqCst) {
-                answer("200 OK", "", PNG_MAGIC)
-            } else {
-                answer("503 Service Unavailable", "", b"")
-            }
-        });
-        let server = Client::new(&url).unwrap();
-        let root = TempDir::new("art-failed-round");
-        let art = ArtCache::new(&*root, || ());
-        let old = root.join("16.22.1/tft-champion/DA_Ashe19.png");
-        write_atomic(&old, PNG_MAGIC).unwrap();
-        let shown = || PathBuf::from(art.manifest(&pack()).units[0].icon.clone().unwrap());
+    /// An icon cache whose server is at `url`, and a word for each round that brought some.
+    fn start(root: &Path, url: &str) -> (Arc<ArtCache>, Receiver<()>) {
+        let (ready, rounds) = mpsc::channel();
+        let soon = Pace::ONCE.retrying_after(Duration::ZERO);
+        let on_ready = move || ready.send(()).unwrap();
+        let art = ArtCache::start(Client::new(url).unwrap(), soon, root, on_ready);
+        (art, rounds)
+    }
 
-        art.fetch_round(&server, &pack());
-        assert_eq!(shown(), old);
-        assert!(root.join(relative_path(BOW).unwrap()).is_file());
-        up.store(true, Ordering::SeqCst);
-        art.fetch_round(&server, &pack());
-        assert_eq!(shown(), root.join(relative_path(ASHE).unwrap()));
-        assert!(!root.join("16.22.1").exists());
+    fn next(signals: &Receiver<()>) {
+        signals.recv_timeout(Duration::from_secs(10)).unwrap();
     }
 
     #[test]
-    fn a_round_removes_other_versions_and_item_icons_and_tells_the_windows() {
+    fn icons_that_failed_are_tried_again_and_the_last_versions_show_until_then() {
+        let (asked, asks) = mpsc::channel();
+        let (go, goes) = mpsc::channel::<()>();
+        // The new version's item icon comes at once; its champion's fails, then waits to be told.
+        let failures = Cell::new(1);
+        let url = serve(move |request| {
+            if request[0].contains("tft-item") {
+                return answer("200 OK", "", PNG_MAGIC);
+            }
+            if failures.replace(0) > 0 {
+                return answer("503 Service Unavailable", "", b"");
+            }
+            asked.send(()).unwrap();
+            let _ = goes.recv();
+            answer("200 OK", "", PNG_MAGIC)
+        });
+        let root = TempDir::new("art-failed-round");
+        let old = root.join("16.22.1/tft-champion/DA_Ashe19.png");
+        write_atomic(&old, PNG_MAGIC).unwrap();
+        let (art, rounds) = start(&root, &url);
+        let shown = || PathBuf::from(art.manifest(&pack()).units[0].icon.clone().unwrap());
+
+        art.keep(vec![Arc::new(pack())]);
+        next(&rounds);
+        next(&asks);
+        assert_eq!(shown(), old);
+        assert!(root.join(relative_path(BOW).unwrap()).is_file());
+        go.send(()).unwrap();
+        next(&rounds);
+        assert_eq!(shown(), root.join(relative_path(ASHE).unwrap()));
+        assert!(!root.join("16.22.1").exists());
+        assert!(asks.try_recv().is_err() && rounds.try_recv().is_err());
+    }
+
+    #[test]
+    fn versions_and_kinds_of_icon_not_kept_are_removed() {
         let root = TempDir::new("art-round");
-        let (ready, rounds) = std::sync::mpsc::channel();
-        let art = ArtCache::new(&*root, move || ready.send(()).unwrap());
         write_atomic(&root.join("16.22.1/tft-item/x.png"), PNG_MAGIC).unwrap();
         write_atomic(&root.join("16.23.1/tft-item/x.png"), PNG_MAGIC).unwrap();
-        write_atomic(&root.join(relative_path(ASHE).unwrap()), PNG_MAGIC).unwrap();
-        // Nothing in this pack has an item icon, and the rest are here.
+        // Nothing in this pack has an item icon.
         let mut pack = pack();
         pack.items.clear();
-        art.fetch_round(&Client::new(DDRAGON_CDN).unwrap(), &pack);
+        let (art, rounds) = start(&root, &serve(|_| answer("200 OK", "", PNG_MAGIC)));
+        art.keep(vec![Arc::new(pack)]);
+        next(&rounds);
         assert!(!root.join("16.22.1").exists());
         assert!(root.join("16.23.1/tft-champion").exists());
         assert!(!root.join("16.23.1/tft-item").exists());
-        assert_eq!(rounds.try_iter().count(), 1);
     }
 }

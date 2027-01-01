@@ -1,33 +1,38 @@
 //! The set pack in use: every unit, trait and item with its Riot id, name and icon.
 //!
-//! At startup the pack comes from the newer of the cache (the newest pack a server sent, if any)
-//! and the bundled `data/setpack.json`, compiled into the app
-//! ([`SetPack::bundled`]). The server is then asked for a newer one, and when it can't be reached
-//! the app keeps what it has. Each pack put to use has its icons fetched into the [`ArtCache`].
+//! It is picked at startup and stays until the app closes, as the catalog is built from it: the newer
+//! of the cache (the newest pack a server sent, if any) and the bundled `data/setpack.json`, compiled
+//! into the app ([`SetPack::bundled`]). The server is then asked for a newer one until it answers, and
+//! that is for the next start, with its icons in the [`ArtCache`] by then.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use buddy_link::{Cache, Cached, Client, LinkError};
+use buddy_link::{Cache, Cached, Client};
 use buddy_set::SetPack;
 
 use crate::data::art::{ArtCache, ArtManifest};
-use crate::latest::Latest;
+use crate::data::refresh::{Pace, Refresher};
 use crate::locks::lock;
 use crate::settings::ServerSettings;
 
 pub struct SetPacks {
     cache: Cache<SetPack>,
     art: Arc<ArtCache>,
-    current: Mutex<Arc<SetPack>>,
-    /// The background refresh, by the server it asks.
-    refreshing: Arc<Latest<Client>>,
+    in_use: Arc<SetPack>,
+    /// Who is asked for a newer one; `None` when the server is off, or its URL can't be one.
+    server: Mutex<Option<Client>>,
+    refresher: Refresher,
 }
 
 impl SetPacks {
     /// Puts the best pack to use: the cached one in `cache_dir` or the `bundled` one, whichever is
-    /// newer.
+    /// newer. No server is asked before [`Self::ask`].
     pub fn load(cache_dir: &Path, bundled: SetPack, art: Arc<ArtCache>) -> Arc<Self> {
+        Self::load_at(Pace::ONCE, cache_dir, bundled, art)
+    }
+
+    fn load_at(pace: Pace, cache_dir: &Path, bundled: SetPack, art: Arc<ArtCache>) -> Arc<Self> {
         let cache = Cache::new(cache_dir);
         let best = pick(cache.load(), bundled);
         log::info!(
@@ -37,70 +42,67 @@ impl SetPacks {
             best.pack.units.len(),
             best.origin
         );
-        let pack = Arc::new(best.pack);
-        art.fetch_in_background(pack.clone());
-        Arc::new(Self {
+        let in_use = Arc::new(best.pack);
+        art.keep(vec![in_use.clone()]);
+        let packs = Arc::new(Self {
             cache,
             art,
-            current: Mutex::new(pack),
-            refreshing: Arc::default(),
-        })
+            in_use,
+            server: Mutex::default(),
+            refresher: Refresher::default(),
+        });
+        let worker = packs.clone();
+        let refresh = move || worker.refresh();
+        let refresher = &packs.refresher;
+        refresher.start("buddy-setpack", "the set pack refresh", pace, refresh);
+        packs
     }
 
-    pub fn pack(&self) -> Arc<SetPack> {
-        lock(&self.current).clone()
+    /// The one in use.
+    pub fn pack(&self) -> &SetPack {
+        &self.in_use
     }
 
-    /// Asks the server for a newer pack than the cached one and puts it to use when it is
-    /// newer than the pack in use. Blocks on the network.
-    fn refresh(&self, client: &Client) -> Result<(), LinkError> {
-        let (cached, updated) = self.cache.refresh(client)?;
-        let current = self.pack();
-        if cached.pack.newer_than(&current) {
-            log::info!(
-                "set pack {} ({}), {} units, from the server",
-                cached.pack.set,
-                cached.pack.version,
-                cached.pack.units.len()
-            );
-            let pack = Arc::new(cached.pack);
-            self.art.fetch_in_background(pack.clone());
-            *lock(&self.current) = pack;
-        } else if updated {
-            log::info!("the server's set pack is no newer than the one in use; keeping it");
-        }
-        Ok(())
-    }
-
-    /// Asks the server in `settings` for a newer pack, on a thread of its own; one named while another
-    /// is asked is asked after it. With the server off, or not to be reached, the pack in use stays.
-    pub fn refresh_from(self: &Arc<Self>, settings: &ServerSettings) {
-        let Some(url) = settings.url() else {
-            log::info!("set pack: the server is off; keeping ours");
-            return;
+    /// Asks the server for a newer pack than the cached one. Blocks on the network; runs on the
+    /// refresh thread. False when it couldn't say.
+    fn refresh(&self) -> bool {
+        let Some(server) = lock(&self.server).clone() else {
+            return true;
         };
-        let client = match Client::new(url) {
-            Ok(client) => client,
+        match self.cache.refresh(&server) {
+            Ok((Cached { pack, .. }, _)) => {
+                if pack.newer_than(&self.in_use) {
+                    let (set, version, units) = (pack.set, &pack.version, pack.units.len());
+                    log::info!("set pack {set} ({version}), {units} units, for the next start");
+                    self.art.keep(vec![self.in_use.clone(), Arc::new(pack)]);
+                }
+                true
+            }
             Err(e) => {
-                log::warn!("set pack: no server to ask: {e}");
-                return;
+                if e.is_unreachable() {
+                    log::info!("set pack: the server isn't reachable ({e}); keeping ours");
+                } else {
+                    log::warn!("set pack: {e}");
+                }
+                false
             }
-        };
-        let packs = self.clone();
-        let refresh = move |client| match packs.refresh(&client) {
-            Ok(()) => {}
-            Err(e) if e.is_unreachable() => {
-                log::info!("set pack: the server isn't reachable ({e}); keeping ours");
-            }
-            Err(e) => log::warn!("set pack: {e}"),
-        };
-        self.refreshing.run("buddy-setpack", client, refresh);
+        }
+    }
+
+    /// Asks the server in `settings` for a newer pack, in the background, and no other from here on.
+    pub fn ask(&self, settings: &ServerSettings) {
+        let server = settings.url().map(Client::new).transpose();
+        *lock(&self.server) = server.unwrap_or_else(|e| {
+            log::warn!("set pack: no server to ask: {e}");
+            None
+        });
+        self.refresher.wake();
     }
 
     /// Settings were saved: a new server is asked for its pack.
-    pub fn settings_changed(self: &Arc<Self>, old: &ServerSettings, new: &ServerSettings) {
+    pub fn settings_changed(&self, old: &ServerSettings, new: &ServerSettings) {
         if old.server_url != new.server_url {
-            self.refresh_from(new);
+            self.ask(new);
         }
     }
 }
@@ -108,7 +110,7 @@ impl SetPacks {
 /// The icon of each unit, trait and item of the set pack in use (a cached file or its URL). Asked again after each `art` event.
 #[tauri::command]
 pub fn art_manifest(packs: tauri::State<'_, Arc<SetPacks>>) -> ArtManifest {
-    packs.art.manifest(&packs.pack())
+    packs.art.manifest(packs.pack())
 }
 
 /// A pack to put to use, and where it came from.
@@ -133,6 +135,11 @@ fn pick(cached: Option<Cached<SetPack>>, bundled: SetPack) -> Picked {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+    use std::path::PathBuf;
+    use std::sync::mpsc::{self, Receiver};
+    use std::time::Duration;
+
     use super::*;
     use crate::data::testing::{TempDir, answer, serve};
 
@@ -156,10 +163,35 @@ mod tests {
         pack
     }
 
-    /// A server with this pack.
-    fn sending(pack: &SetPack) -> Client {
-        let body = serde_json::to_vec(pack).unwrap();
-        Client::new(&serve(move |_| answer("200 OK", "", &body))).unwrap()
+    /// The catalog server at `url`.
+    fn at(url: String) -> ServerSettings {
+        ServerSettings {
+            server_url: url,
+            ..ServerSettings::default()
+        }
+    }
+
+    /// A server with this pack, or that's down, and a word each time it's asked.
+    fn server(pack: Option<&SetPack>) -> (ServerSettings, Receiver<()>) {
+        let (asked, asks) = mpsc::channel();
+        let body = pack.map(|pack| serde_json::to_vec(pack).unwrap());
+        let url = serve(move |_| {
+            let _ = asked.send(());
+            match &body {
+                Some(body) => answer("200 OK", "", body),
+                None => answer("503 Service Unavailable", "", b""),
+            }
+        });
+        (at(url), asks)
+    }
+
+    fn next(signals: &Receiver<()>) {
+        signals.recv_timeout(Duration::from_secs(10)).unwrap();
+    }
+
+    /// Without a wait after a failure.
+    fn soon() -> Pace {
+        Pace::ONCE.retrying_after(Duration::ZERO)
     }
 
     fn cached(pack: SetPack) -> Cached<SetPack> {
@@ -201,26 +233,81 @@ mod tests {
     #[test]
     fn a_server_with_an_older_pack_doesnt_take_the_newer_one_from_the_next_start() {
         let dir = TempDir::new("setpacks-older");
-        let start = || {
-            let art = Arc::new(ArtCache::new(dir.join("art"), || ()));
-            SetPacks::load(&dir, bare(10), art)
-        };
+        let start = || SetPacks::load(&dir, bare(10), ArtCache::new(dir.join("art"), || ()));
         Cache::new(&dir).store(&cached(bare(20))).unwrap();
         let packs = start();
-        packs.refresh(&sending(&bare(5))).unwrap();
+        let (older, older_asks) = server(Some(&bare(5)));
+        packs.ask(&older);
+        next(&older_asks);
+        // The next is asked only once the last one's answer is dealt with.
+        let (other, other_asks) = server(None);
+        packs.ask(&other);
+        next(&other_asks);
         assert_eq!(packs.pack().generated_ms, 20);
         assert_eq!(start().pack().generated_ms, 20);
     }
 
     #[test]
-    fn the_servers_pack_is_put_to_use_when_newer_than_the_bundled_one() {
-        for (sent, used) in [(6, 7), (8, 8)] {
-            let dir = TempDir::new("setpacks");
-            let art = Arc::new(ArtCache::new(dir.join("art"), || ()));
-            let packs = SetPacks::load(&dir, bare(7), art);
-            assert_eq!(packs.pack().generated_ms, 7);
-            packs.refresh(&sending(&bare(sent))).unwrap();
-            assert_eq!(packs.pack().generated_ms, used);
-        }
+    fn a_newer_pack_is_for_the_next_start_and_the_one_in_use_keeps_its_icons() {
+        let dir = TempDir::new("setpacks-newer");
+        let root = dir.join("art");
+        let icon = |set: u32| {
+            let cdn = "https://ddragon.leagueoflegends.com/cdn";
+            format!("{cdn}/{set}.1/img/tft-champion/{set}.png")
+        };
+        let with_icon = |set| {
+            let mut pack = SetPack { set, ..bare(1) };
+            pack.units.truncate(1);
+            pack.units[0].icon = Some(icon(set));
+            pack
+        };
+        let (icon_came, icons) = mpsc::channel();
+        let cdn = serve(|_| answer("200 OK", "", b"\x89PNG\r\n\x1a\n"));
+        let on_ready = move || icon_came.send(()).unwrap();
+        let art = ArtCache::start(Client::new(&cdn).unwrap(), soon(), &root, on_ready);
+        let packs = SetPacks::load_at(soon(), &dir, with_icon(19), art);
+        next(&icons);
+        // The server fails twice, then has the next set.
+        let body = serde_json::to_vec(&with_icon(20)).unwrap();
+        let asks = Cell::new(0);
+        packs.ask(&at(serve(move |_| match asks.replace(asks.get() + 1) {
+            0 | 1 => answer("503 Service Unavailable", "", b""),
+            _ => answer("200 OK", "", &body),
+        })));
+        next(&icons);
+
+        let shown = |packs: &SetPacks| {
+            let manifest = packs.art.manifest(packs.pack());
+            PathBuf::from(manifest.units[0].icon.clone().unwrap())
+        };
+        assert_eq!(packs.pack().set, 19);
+        assert_eq!(shown(&packs), root.join("19.1/tft-champion/19.png"));
+        assert!(shown(&packs).is_file());
+        // The next start needs no network for it.
+        let (_, nobody) = (drop(packs), Client::new("http://127.0.0.1:1").unwrap());
+        let art = ArtCache::start(nobody, Pace::ONCE, &root, || ());
+        let packs = SetPacks::load(&dir, with_icon(19), art);
+        assert_eq!(packs.pack().set, 20);
+        assert_eq!(shown(&packs), root.join("20.1/tft-champion/20.png"));
+    }
+
+    #[test]
+    fn another_server_is_asked_at_once_and_one_turned_off_no_more() {
+        let dir = TempDir::new("setpacks-server");
+        let art = ArtCache::new(dir.join("art"), || ());
+        // At its usual pace, so none is asked twice within the test unless it's told to.
+        let packs = SetPacks::load(&dir, bare(7), art);
+        let (first, first_asks) = server(None);
+        let (second, second_asks) = server(None);
+        let off = at(ServerSettings::OFF.into());
+        packs.ask(&first);
+        next(&first_asks);
+        packs.settings_changed(&first, &second);
+        next(&second_asks);
+        packs.settings_changed(&second, &off);
+        assert!(packs.refresh(), "nobody is asked, so nothing failed");
+        packs.settings_changed(&off, &first);
+        next(&first_asks);
+        assert!(second_asks.try_recv().is_err());
     }
 }
