@@ -1,5 +1,6 @@
 //! What the windows hear, and in which order, as the match and the plans change.
 
+use std::cell::RefCell;
 use std::time::SystemTime;
 
 use buddy_match::{Latest, MatchState, Sight, Spot, Unit};
@@ -38,6 +39,22 @@ pub(super) fn jinx_shop(t_ms: u64, visible: bool) -> ShopFrame {
         t_ms,
         visible,
         slots: std::array::from_fn(slot),
+    }
+}
+
+/// A board of one Jinx, seen at `t_ms`.
+fn one_jinx(t_ms: u64) -> MatchState {
+    let jinx = Unit {
+        unit_id: Some(JINX.into()),
+        star: Some(1),
+        spot: Spot::Hex { row: 3, column: 6 },
+    };
+    MatchState {
+        units: Some(Latest {
+            value: vec![jinx],
+            as_of_ms: t_ms,
+        }),
+        ..MatchState::default()
     }
 }
 
@@ -99,19 +116,7 @@ impl Told {
         told.planner.edit(args).unwrap();
         told.tick(JINX);
         told.planner.pick_collab(CollabPickArgs { group: Some(2) });
-        let units = vec![Unit {
-            unit_id: Some(JINX.into()),
-            star: Some(1),
-            spot: Spot::Hex { row: 3, column: 6 },
-        }];
-        let state = MatchState {
-            units: Some(Latest {
-                value: units,
-                as_of_ms: t_ms,
-            }),
-            ..MatchState::default()
-        };
-        told.planner.sight(Sight::Match(&state), false);
+        told.planner.sight(Sight::Match(&one_jinx(t_ms)), false);
         told.heard();
         told
     }
@@ -188,4 +193,40 @@ fn a_tick_goes_out_with_the_rest_unless_the_set_has_no_such_champion() {
     assert_eq!(told.tick(JINX), [JINX]);
     assert_eq!(told.tick("DA_Nobody"), [JINX]);
     assert_eq!(told.heard(), ["done 1", "done 1"]);
+}
+
+thread_local! {
+    /// What this thread logged at the level a release build writes down.
+    static LOGGED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+struct Heard;
+
+impl log::Log for Heard {
+    fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn log(&self, line: &log::Record<'_>) {
+        LOGGED.with_borrow_mut(|logged| logged.push(line.args().to_string()));
+    }
+
+    fn flush(&self) {}
+}
+
+/// docs/compliance.md promises it.
+#[test]
+fn a_release_build_logs_nothing_of_a_match() {
+    log::set_logger(&Heard).unwrap();
+    log::set_max_level(log::LevelFilter::Info);
+    let start = now_ms();
+    let told = Told::playing("planner-log", start);
+    LOGGED.take();
+    told.planner.snapshot().unwrap();
+    told.tick("DA_Lux19");
+    told.shop(start + 80_000, false);
+    told.planner.sight(Sight::Loading, true);
+    told.planner.note_game(Some(2));
+    assert!(told.heard().len() > RESET.len());
+    assert_eq!(LOGGED.take(), [""; 0]);
 }

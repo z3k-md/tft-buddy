@@ -6,7 +6,8 @@
 //! when a new game process opens. No read of an ended capture arrives (`crate::live::handoff`), so
 //! the last game's can't land in the next one's.
 //!
-//! What is sent of it is sent under its lock, so the windows get it in the order it was decided.
+//! What is sent of it is sent under its lock, so the windows get it in the order it was decided. What is
+//! logged of it is at debug: a release build writes down nothing it read (docs/compliance.md).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -125,7 +126,7 @@ impl Planner {
     ) -> Option<Change> {
         let mut this_match = lock(&self.this_match);
         let change = note(&mut this_match.known)?;
-        log::info!("planner: match change: {change:?}");
+        log::debug!("planner: match change: {change:?}");
         self.sync_collab(&mut this_match, Notify::IfChanged);
         self.send_done(&this_match.known);
         self.forget_board(t_ms);
@@ -151,7 +152,7 @@ impl Planner {
         if change.is_some_and(Change::ended)
             && let Some(state) = self.change_if(|store| store.start_empty(now_ms()))
         {
-            log::info!(
+            log::debug!(
                 "planner: a match is over or a new game opened; \"{}\" is active",
                 state.active.name
             );
@@ -174,7 +175,7 @@ impl Planner {
         let this_match = &mut lock(&self.this_match).known;
         let known = self.catalog.unit(&args.unit_id).is_some();
         if known && this_match.done().contains(&args.unit_id) != args.done {
-            log::info!(
+            log::debug!(
                 "planner: {} ticked {}",
                 args.unit_id,
                 if args.done { "off" } else { "back on" }
@@ -234,7 +235,7 @@ impl Planner {
             return;
         }
         if let Some(state) = self.change_if(PlanStore::leave_unused) {
-            log::info!(
+            log::debug!(
                 "planner: an unused board closed; \"{}\" is active",
                 state.active.name
             );
@@ -276,7 +277,7 @@ impl Planner {
             return Some(status);
         }
         // What the game has shown, each time it changes: the log says why a group was settled.
-        log::info!(
+        log::debug!(
             "planner: Collab group {:?}, told {:?} ({} left, {} against); with {:?}; without {:?}",
             status.group,
             status.told,

@@ -90,7 +90,7 @@ impl Planner {
             store.snapshot(&units, emblems.clone().unwrap_or_default(), now_ms())
         })?;
         let held = lock(&self.strip).holding.champions(&self.catalog);
-        log::info!(
+        log::debug!(
             "planner: snapshot of {}{}: {copied:?}, emblems {emblems:?}",
             round.as_deref().unwrap_or("?"),
             if changing { ", still changing" } else { "" }
