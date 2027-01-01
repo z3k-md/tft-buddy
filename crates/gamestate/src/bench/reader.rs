@@ -29,7 +29,7 @@ pub struct CutRead {
     /// stage lane would have told it.
     pub fair: bool,
     /// Whether it's a board with a panel over it, which the gate keeps from the reader
-    /// ([`COVERED`]).
+    /// ([`super::COVERED`]).
     pub covered: bool,
 }
 
