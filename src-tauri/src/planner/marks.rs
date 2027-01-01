@@ -188,7 +188,7 @@ mod tests {
             unit_ids: vec!["DA_Jinx19".into()],
             flag: None,
         };
-        Wanted::lit(vec![plan], 1)
+        Wanted::lit(vec![plan])
     }
 
     /// The newer frame waiting verifies the names first.

@@ -74,8 +74,6 @@ pub struct Case<T> {
 pub struct ShopScenario {
     /// The name of the case in `plans.json` that is the active plan.
     pub plan: String,
-    /// The plan revision to match against.
-    pub plan_revision: u64,
     pub steps: Vec<ShopStep>,
 }
 

@@ -408,7 +408,7 @@ fn a_card_flies_the_flag_of_each_lit_board_that_wants_it() {
     );
     let shop = |s: &PlanStore, ids: &[&str]| -> Option<Vec<FlagColor>> {
         let card = marks::slot(ids, 0.1);
-        let wanted = Wanted::lit(s.lit(), s.revision());
+        let wanted = Wanted::lit(s.lit());
         let read = ShopMarker::default().read(&wanted, &marks::with_first(0, T0, card), T0)?;
         let first = read.marks.into_iter().find(|m| m.index == 0)?;
         Some(first.flags)

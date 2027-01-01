@@ -22,7 +22,7 @@ if let Some(file) = store.unsaved() {
 
 // The shop thread: one marker, fed every frame of the reader.
 // `done`: the champions ticked off this match.
-let wanted = Wanted::lit(store.lit(), store.revision()).without(done);
+let wanted = Wanted::lit(store.lit()).without(done);
 if let Some(marks) = marker.read(&wanted, &frame, now_ms) {
     // emit to the overlay
 }

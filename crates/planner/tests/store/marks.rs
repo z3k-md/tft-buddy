@@ -16,7 +16,7 @@ impl Shop {
     fn planning(units: &[&str]) -> Shop {
         Shop {
             marker: ShopMarker::default(),
-            wanted: wanted(units, 0),
+            wanted: wanted(units),
         }
     }
 
@@ -31,12 +31,12 @@ impl Shop {
     }
 }
 
-fn wanted(units: &[&str], revision: u64) -> Wanted {
+fn wanted(units: &[&str]) -> Wanted {
     let plan = Lit {
         unit_ids: units.iter().map(|id| id.to_string()).collect(),
         flag: None,
     };
-    Wanted::lit(vec![plan], revision)
+    Wanted::lit(vec![plan])
 }
 
 pub(super) fn slot(ids: &[&str], x: f32) -> ShopSlot {
@@ -119,7 +119,7 @@ fn shop_scenarios_give_the_expected_marks() {
     for Case { name, value, .. } in fixture::<Vec<Case<ShopScenario>>>("shop_scenarios.json") {
         let units = plans[&value.plan].units.iter();
         let ids: Vec<&str> = units.map(|u| u.unit_id.as_str()).collect();
-        let wanted = wanted(&ids, value.plan_revision);
+        let wanted = wanted(&ids);
         let mut marker = ShopMarker::default();
         for (n, step) in value.steps.iter().enumerate() {
             let got = marker.read(&wanted, &step.frame, step.now_ms);
@@ -207,10 +207,10 @@ fn a_mark_drops_once_a_read_contradicts_it() {
 }
 
 #[test]
-fn nothing_is_held_for_a_plan_that_changed_or_a_champion_ticked_off() {
+fn nothing_is_held_once_a_champion_leaves_the_plan_or_is_ticked_off() {
     let done = BTreeSet::from([JINX.to_owned()]);
-    let ticked = wanted(&[JINX, KDA], 0).without(&done);
-    for changed in [ticked, wanted(&[JINX, KDA], 1)] {
+    let ticked = wanted(&[JINX, KDA]).without(&done);
+    for changed in [ticked, wanted(&[KDA])] {
         let mut shop = Shop::planning(&[JINX, KDA]);
         shop.read(&frame(0, 1000));
         shop.wanted = changed;
@@ -218,6 +218,21 @@ fn nothing_is_held_for_a_plan_that_changed_or_a_champion_ticked_off() {
         let marks = shop.read(&with_first(1, 1100, unread()));
         assert_eq!(marked(&marks), AKALI);
     }
+}
+
+#[test]
+fn marks_are_held_through_an_edit_that_leaves_the_champions_as_they_are() {
+    let mut s = new_store();
+    ok(&mut s, add_at(JINX, 0, 0));
+    let mut marker = ShopMarker::default();
+    let mut read = |s: &PlanStore, frame| {
+        let wanted = Wanted::lit(s.lit());
+        marked(&marker.read(&wanted, &frame, frame.t_ms).unwrap())
+    };
+    assert_eq!(read(&s, frame(0, 1000)), [(0, false)]);
+    let hex = Hex { row: 1, col: 1 };
+    ok(&mut s, PlanEdit::Place { index: 0, hex });
+    assert_eq!(read(&s, with_first(1, 1100, unread())), [(0, false)]);
 }
 
 /// A later frame that only keeps a mark doesn't push its expiry out.

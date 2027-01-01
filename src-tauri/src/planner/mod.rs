@@ -116,11 +116,8 @@ impl Planner {
 
     /// The champions to mark: the lit plans', less those ticked off this match.
     fn wanted(&self) -> Wanted {
-        let lit = {
-            let store = lock(&self.store);
-            Wanted::lit(store.lit(), store.revision())
-        };
-        lit.without(lock(&self.this_match).known.done())
+        let lit = lock(&self.store).lit();
+        Wanted::lit(lit).without(lock(&self.this_match).known.done())
     }
 
     /// Applies an edit, writes plans.json, then sends the state to every window.

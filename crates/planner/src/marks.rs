@@ -57,20 +57,18 @@ impl ShopMarks {
     }
 }
 
-/// The champions whose shop cards are marked, for one plan revision: every champion in the lit
-/// plans, as the game's own planner highlights its picks, less those the player ticked off this
-/// match. A plan has no star levels, so a champion stays marked until then however many copies the
-/// player holds.
+/// The champions whose shop cards are marked: every champion in the lit plans, as the game's own
+/// planner highlights its picks, less those the player ticked off this match. A plan has no star
+/// levels, so a champion stays marked until then however many copies the player holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {
-    plan_revision: u64,
     /// By unit id, the flags its marks fly ([`ShopMark::flags`]).
     ids: BTreeMap<String, Vec<FlagColor>>,
 }
 
 impl Wanted {
     /// Every champion in the lit plans ([`crate::PlanStore::lit`]).
-    pub fn lit(plans: Vec<Lit>, plan_revision: u64) -> Wanted {
+    pub fn lit(plans: Vec<Lit>) -> Wanted {
         let mut ids: BTreeMap<String, Vec<FlagColor>> = BTreeMap::new();
         for plan in plans {
             for unit_id in plan.unit_ids {
@@ -82,7 +80,7 @@ impl Wanted {
                 }
             }
         }
-        Wanted { plan_revision, ids }
+        Wanted { ids }
     }
 
     /// Less the champions the player is done with this match.
