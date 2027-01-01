@@ -147,4 +147,14 @@ describe('the chain', () => {
     expect(said(moveCard(all, 0, 2))).toEqual(['Smeech 2', 'Yorick 2', 'Kayle 2']);
     expect(moveCard(all, 1, 1)).toEqual(all);
   });
+
+  test('of two that an "or" joins, one moved past the other is joined by "and"', () => {
+    const all = joinCard([K, S], 1);
+    expect(said(all)).toEqual(['Kayle 2', 'or Smeech 2']);
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ])
+      expect(said(moveCard(all, from, to))).toEqual(['Smeech 2', 'Kayle 2']);
+  });
 });
