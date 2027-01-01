@@ -102,40 +102,17 @@ fn corner(frame: &ShopFrame) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shop::{NormRect, SlotKind};
+    use crate::testing::{card, hidden, shop_of};
 
     #[test]
     fn a_fast_glimpse_of_an_unread_shop_is_still_a_blip() {
-        let read = |t_ms, visible, ids: &[&str]| ShopFrame {
-            epoch: 1,
-            seq: 0,
-            t_ms,
-            visible,
-            slots: std::array::from_fn(|_| ShopSlot {
-                kind: if ids.is_empty() {
-                    SlotKind::Unknown
-                } else {
-                    SlotKind::Resolved
-                },
-                candidate_ids: ids.iter().map(|id| id.to_string()).collect(),
-                changed: false,
-                rect: NormRect {
-                    x: 0.25,
-                    y: 0.86,
-                    w: 0.09,
-                    h: 0.12,
-                },
-                traits: None,
-                confirmed: false,
-            }),
-        };
         let mut shop = ShopAway::default();
-        shop.read(&read(0, true, &["DA_Jinx19"]));
+        shop.read(&shop_of(0, &card(&["DA_Jinx19"])));
         assert!(shop.shown());
-        shop.read(&read(50, false, &[]));
+        shop.read(&hidden(50));
         assert!(!shop.shown());
         for t in [100, 117, 134, 199, 200] {
-            shop.read(&read(t, true, &[]));
+            shop.read(&shop_of(t, &card(&[])));
             assert_eq!(shop.shown(), t >= 200, "{t}");
         }
     }

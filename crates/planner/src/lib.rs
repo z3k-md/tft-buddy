@@ -42,6 +42,8 @@ pub mod store;
 pub mod strip;
 pub mod tabs;
 pub mod team_code;
+#[cfg(test)]
+mod testing;
 pub mod this_match;
 
 pub use arrange::{Team, arrange};
@@ -65,4 +67,4 @@ pub use store::{PlanStore, UNDO_DEPTH};
 pub use strip::{PlanStrip, StripRow, StripUnit};
 pub use tabs::{FlagColor, Lit, MAX_LIT, MAX_TABS, Tab};
 pub use team_code::{CODE_SLOTS, ExportRefusal, ImportReport, TeamCodeExport};
-pub use this_match::{DoneArgs, LastGame, Match, Said};
+pub use this_match::{Change, DoneArgs, LastGame, Match, Said};

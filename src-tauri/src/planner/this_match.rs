@@ -13,9 +13,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use buddy_link::now_ms;
-use buddy_match::{CollabSign, Latest, Sight};
+use buddy_match::Sight;
 use buddy_planner::{
-    CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
+    Change, CollabPickArgs, CollabStatus, DoneArgs, LastGame, Match, PlanStore, Said, ShopFrame,
 };
 use buddy_set::Catalog;
 
@@ -89,76 +89,58 @@ impl Planner {
     /// match at once, whether or not the shop is being read, so nothing the player set last game
     /// carries over and nothing set early in this one is forgotten at its first read.
     pub fn note_game(&self, game: Option<u32>) {
-        let ended = {
-            let mut this_match = lock(&self.this_match);
-            let now = now_ms();
-            let began = match game {
-                None => {
-                    this_match.known.no_game(now);
-                    false
-                }
-                Some(pid) => this_match.known.game(pid, now),
-            };
-            self.tell_reset(&mut this_match, began, now)
-        };
-        self.settle(ended);
+        let now = now_ms();
+        let change = self.note_match(now, |known| match game {
+            None => known.no_game(now),
+            Some(pid) => known.game(pid, now),
+        });
+        self.settle(change);
     }
 
-    /// Takes in a read of the shop, in frames of the game process `pid`. Returns whether a match was
-    /// over with it, for [`Planner::settle`].
-    pub(super) fn note_shop(&self, frame: &ShopFrame, pid: u32) -> bool {
-        let ended = {
-            let mut this_match = lock(&self.this_match);
-            let new_game = this_match.known.game(pid, frame.t_ms);
-            let away_ms = this_match.known.shop_read(frame);
-            if let Some(ms) = away_ms {
-                log::info!("planner: a new match (the shop was away {}s)", ms / 1000);
-            }
-            // The cleared status first, so the windows see the new match start empty.
-            let began = new_game || away_ms.is_some();
-            let ended = self.tell_reset(&mut this_match, began, frame.t_ms);
-            // The status is worked out again only when the evidence changed.
-            if this_match.known.note_cards(frame) {
-                self.sync_collab(&mut this_match, Notify::IfChanged);
-            }
-            ended
-        };
+    /// Takes in a read of the shop, in frames of the game process `pid`. Returns what it did to the
+    /// match, for [`Planner::settle`].
+    pub(super) fn note_shop(&self, frame: &ShopFrame, pid: u32) -> Option<Change> {
+        let change = self.note_match(frame.t_ms, |known| known.shop_read(pid, frame));
+        // After the cleared status, so the windows see the new match start empty.
+        self.note_collab(|known| known.note_cards(frame));
         if let Some(log) = &self.star_log {
             let _span = buddy_perf::span("star_log.shop");
             lock(log).shop(frame);
         }
-        ended
+        change
     }
 
     /// Whether a match is under way: from its first shop until that has been gone a while.
     pub fn match_on(&self) -> bool {
-        let last = lock(&self.this_match).known.last_game();
-        last.is_some_and(|game| game.in_play)
+        lock(&self.this_match).known.in_play()
     }
 
-    /// Called after each input to the match, under its lock: `began` when a new one did with it, at
-    /// `t_ms`. When that or the end of one has just made it forget the last, the windows hear so, and
-    /// so does the board Snapshot copies; the strip and the star log start over with the new one.
-    /// Returns whether one was over.
-    fn tell_reset(&self, this_match: &mut ThisMatch, began: bool, t_ms: u64) -> bool {
-        let ended = this_match.known.take_ended();
-        if began || ended {
-            self.sync_collab(this_match, Notify::IfChanged);
-            self.send_done(&this_match.known);
-            self.forget_board(t_ms);
-        }
-        if began {
+    /// Takes in what was seen of the game at `t_ms`. When that made it forget the last match, the
+    /// windows hear so, and so does the board Snapshot copies; the strip and the star log start over
+    /// with a new one. Returns what it did, for [`Planner::settle`].
+    fn note_match(
+        &self,
+        t_ms: u64,
+        note: impl FnOnce(&mut Match) -> Option<Change>,
+    ) -> Option<Change> {
+        let mut this_match = lock(&self.this_match);
+        let change = note(&mut this_match.known)?;
+        log::info!("planner: match change: {change:?}");
+        self.sync_collab(&mut this_match, Notify::IfChanged);
+        self.send_done(&this_match.known);
+        self.forget_board(t_ms);
+        if change.began() {
             lock(&self.strip).holding.clear();
             if let Some(log) = &self.star_log {
                 lock(log).new_match(t_ms);
             }
         }
-        ended
+        Some(change)
     }
 
-    /// What may wait on the disk after an input to the match, called with no lock held: its file is
-    /// brought in step, and an empty plan becomes active if a match was over or a new game opened.
-    pub(super) fn settle(&self, ended: bool) {
+    /// What may wait on the disk after the match was noted, called with no lock held: its file is
+    /// brought in step, and an empty plan becomes active if the last one was over.
+    pub(super) fn settle(&self, change: Option<Change>) {
         {
             let mut file = lock(&self.match_file);
             let last = lock(&self.this_match).known.last_game();
@@ -166,7 +148,9 @@ impl Planner {
                 file.keep(game, Instant::now());
             }
         }
-        if ended && let Some(state) = self.change_if(|store| store.start_empty(now_ms())) {
+        if change.is_some_and(Change::ended)
+            && let Some(state) = self.change_if(|store| store.start_empty(now_ms()))
+        {
             log::info!(
                 "planner: a match is over or a new game opened; \"{}\" is active",
                 state.active.name
@@ -229,7 +213,7 @@ impl Planner {
         }
         self.sync_strip(state, show_strip);
         self.sync_board(state);
-        self.note_collab(&state.collab);
+        self.note_collab(|known| known.note_signs(&state.collab));
         let Some(log) = &self.star_log else { return };
         let _span = buddy_perf::span("star_log.state");
         let wanted = self.wanted();
@@ -239,16 +223,12 @@ impl Planner {
     /// A match's loading screen is up: everything of the last one goes now, not at the first shop,
     /// and so does a blank board left up beside a comp.
     fn loading(&self) {
-        let ended = {
-            let mut this_match = lock(&self.this_match);
-            let now = now_ms();
-            if !this_match.known.loading(now) {
-                return;
-            }
-            log::info!("planner: a new match is loading");
-            self.tell_reset(&mut this_match, true, now)
-        };
-        self.settle(ended);
+        let now = now_ms();
+        let change = self.note_match(now, |known| known.loading(now));
+        if change.is_none() {
+            return;
+        }
+        self.settle(change);
         // With the planner open, the player may be about to fill it.
         if panel::is_open() {
             return;
@@ -261,10 +241,11 @@ impl Planner {
         }
     }
 
-    /// Takes what the game's own panels have told of Collab.
-    fn note_collab(&self, signs: &[Latest<CollabSign>]) {
+    /// Takes in what the shop's cards or the game's own panels tell of Collab. `note` says whether
+    /// that's news: only then is the status worked out again.
+    fn note_collab(&self, note: impl FnOnce(&mut Match) -> bool) {
         let mut this_match = lock(&self.this_match);
-        if this_match.known.note_signs(signs) {
+        if note(&mut this_match.known) {
             self.sync_collab(&mut this_match, Notify::IfChanged);
         }
     }

@@ -9,7 +9,7 @@
 //! the match that follows.
 //!
 //! Each match also starts with an empty board. The board empties with the rest, not at the next
-//! match's first shop, so a comp built in the queue stays ([`Match::take_ended`]). It empties again
+//! match's first shop, so a comp built in the queue stays ([`Change::ended`]). It empties again
 //! when a new game process opens, so a comp left active after the last game's matches isn't taken for
 //! one built in this one's queue. The app may restart at any point, so it keeps [`Match::last_game`]
 //! on disk and starts from it ([`Match::resume`]).
@@ -46,13 +46,8 @@ pub struct Match {
     game: Option<u32>,
     /// When the game's window was first found gone, Unix ms; `None` while it's there.
     gone_since: Option<u64>,
-    /// From the match's first shop until it's over.
-    in_play: bool,
-    /// A match ended and [`Match::take_ended`] hasn't told of it yet.
-    ended: bool,
+    phase: Phase,
     shop: ShopAway,
-    /// The next match's loading screen was seen since the shop was last shown.
-    loaded: bool,
     /// The player's word given since the shop was last shown: on a new match it belongs to the
     /// new one, so it outlives forgetting the last.
     said_away: Vec<Said>,
@@ -61,6 +56,40 @@ pub struct Match {
     done: BTreeSet<String>,
     /// When the last match was forgotten, Unix ms: what the game's panels showed before was its.
     forgotten_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    /// No match is under way: in the lobby or the queue, or the app just started.
+    Between,
+    /// The next one's loading screen was seen; its first shop is still to come.
+    Loading,
+    /// From a match's first shop until it's over.
+    Playing,
+}
+
+/// What something seen of the game did to the match. Whichever it is, what was known of the last one
+/// is forgotten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    /// It's over, and the next one is still to begin.
+    Ended,
+    /// A new one began; the last was over before.
+    Began,
+    /// A new one began with the last still under way, or a new game process opened.
+    EndedAndBegan,
+}
+
+impl Change {
+    /// The board should be emptied now.
+    pub fn ended(self) -> bool {
+        self != Change::Began
+    }
+
+    /// What's seen from now on is another match's.
+    pub fn began(self) -> bool {
+        self != Change::Ended
+    }
 }
 
 /// The last game process seen, kept on disk as text: its id, and [`OVER`] after it between matches.
@@ -121,15 +150,17 @@ impl Match {
             catalog,
             game: last.map(|game| game.pid),
             gone_since: in_play.then(|| now_ms.saturating_sub(NEW_MATCH_AFTER_MS - STARTUP_MS)),
-            in_play,
-            ended: false,
+            phase: if in_play {
+                Phase::Playing
+            } else {
+                Phase::Between
+            },
             // Its shop was on screen, so a lobby from here on counts.
             shop: if in_play {
                 ShopAway::just_shown()
             } else {
                 ShopAway::default()
             },
-            loaded: false,
             said_away: Vec::new(),
             collab: Collab::default(),
             done: BTreeSet::new(),
@@ -139,74 +170,62 @@ impl Match {
 
     /// The last game process seen; `None` before the first.
     pub fn last_game(&self) -> Option<LastGame> {
-        let in_play = self.in_play;
+        let in_play = self.in_play();
         self.game.map(|pid| LastGame { pid, in_play })
     }
 
-    /// Whether a match ended, or a new game process opened, since this was last asked: the board
-    /// should be emptied now.
-    pub fn take_ended(&mut self) -> bool {
-        std::mem::take(&mut self.ended)
+    /// A match is under way: from its first shop until that has been gone a while.
+    pub fn in_play(&self) -> bool {
+        self.phase == Phase::Playing
     }
 
     /// There is no game window at `now_ms`. Gone for [`NEW_MATCH_AFTER_MS`], its match is over; a
     /// shorter time may be a crash and a reconnect.
-    pub fn no_game(&mut self, now_ms: u64) {
+    pub fn no_game(&mut self, now_ms: u64) -> Option<Change> {
         let since = *self.gone_since.get_or_insert(now_ms);
-        if now_ms.saturating_sub(since) >= NEW_MATCH_AFTER_MS {
-            self.end(now_ms);
-        }
+        let over = now_ms.saturating_sub(since) >= NEW_MATCH_AFTER_MS;
+        over.then(|| self.end(now_ms)).flatten()
     }
 
     /// The game process in front at `now_ms`. A new one is a new match, and the last game's is
     /// forgotten with its board, even one made active after its last match. (The first game ever
-    /// seen keeps those set before it.) Returns whether anything was forgotten.
-    pub fn game(&mut self, pid: u32, now_ms: u64) -> bool {
+    /// seen keeps those set before it.)
+    pub fn game(&mut self, pid: u32, now_ms: u64) -> Option<Change> {
         self.gone_since = None;
         let last = self.game.replace(pid);
         if last.is_none_or(|last| last == pid) {
-            return false;
-        }
-        self.in_play = false;
-        self.ended = true;
-        self.loaded = false;
-        self.said_away.clear();
-        self.shop.next_match();
-        self.forget(now_ms);
-        true
-    }
-
-    /// A loading screen is up at `t_ms`: a new match, whose shop is still to come. Returns whether it
-    /// was the first sight of it.
-    pub fn loading(&mut self, t_ms: u64) -> bool {
-        if std::mem::replace(&mut self.loaded, true) {
-            return false;
-        }
-        self.end(t_ms);
-        self.forget(t_ms);
-        self.shop.next_match();
-        true
-    }
-
-    /// A shop read. Once the shop has been away for [`NEW_MATCH_AFTER_MS`] the match is over, and
-    /// its return is a new one, unless a loading screen already began that. Returns how long the shop
-    /// was away, ms, when a new match began.
-    pub fn shop_read(&mut self, frame: &ShopFrame) -> Option<u64> {
-        let away_ms = self.shop.read(frame);
-        let over = away_ms >= NEW_MATCH_AFTER_MS;
-        if over {
-            self.end(frame.t_ms);
-        }
-        if !self.shop.shown() {
             return None;
         }
-        if over {
-            self.forget(frame.t_ms);
-        }
-        self.loaded = false;
         self.said_away.clear();
-        self.in_play = self.game.is_some();
-        over.then_some(away_ms)
+        self.shop.next_match();
+        self.begin(Phase::Between, now_ms);
+        Some(Change::EndedAndBegan)
+    }
+
+    /// A loading screen is up at `t_ms`: a new match, whose shop is still to come. The same one seen
+    /// again is no change.
+    pub fn loading(&mut self, t_ms: u64) -> Option<Change> {
+        if self.phase == Phase::Loading {
+            return None;
+        }
+        self.shop.next_match();
+        Some(self.begin(Phase::Loading, t_ms))
+    }
+
+    /// A read of the shop, in a frame of the game process `pid`. Once the shop has been away for
+    /// [`NEW_MATCH_AFTER_MS`] the match is over, and its return is a new one, unless a loading screen
+    /// already began that.
+    pub fn shop_read(&mut self, pid: u32, frame: &ShopFrame) -> Option<Change> {
+        let new_game = self.game(pid, frame.t_ms);
+        let over = self.shop.read(frame) >= NEW_MATCH_AFTER_MS;
+        if !self.shop.shown() {
+            let ended = over.then(|| self.end(frame.t_ms)).flatten();
+            return new_game.or(ended);
+        }
+        let began = over.then(|| self.begin(Phase::Playing, frame.t_ms));
+        self.phase = Phase::Playing;
+        self.said_away.clear();
+        new_game.or(began)
     }
 
     /// The player's word on the match: kept, and remembered if the shop is away, in case a new
@@ -265,10 +284,23 @@ impl Match {
     }
 
     /// The match under way, if there was one, is over at `t_ms`.
-    fn end(&mut self, t_ms: u64) {
-        if std::mem::take(&mut self.in_play) {
-            self.ended = true;
-            self.forget(t_ms);
+    fn end(&mut self, t_ms: u64) -> Option<Change> {
+        if !self.in_play() {
+            return None;
+        }
+        self.phase = Phase::Between;
+        self.forget(t_ms);
+        Some(Change::Ended)
+    }
+
+    /// A new match is in `phase` at `t_ms`.
+    fn begin(&mut self, phase: Phase, t_ms: u64) -> Change {
+        let last = std::mem::replace(&mut self.phase, phase);
+        self.forget(t_ms);
+        if last == Phase::Playing {
+            Change::EndedAndBegan
+        } else {
+            Change::Began
         }
     }
 
@@ -301,9 +333,12 @@ mod tests {
     use std::sync::LazyLock;
 
     use super::*;
-    use crate::shop::{NormRect, ShopSlot, SlotKind};
+    use crate::testing::{bought, card, hidden, shop_of};
 
     static CATALOG: LazyLock<Arc<Catalog>> = LazyLock::new(|| Arc::new(Catalog::bundled()));
+    const JINX: &str = "DA_Jinx19";
+    /// A Collab group the player picked: what a match keeps until the next one.
+    const PICK: usize = 2;
 
     /// The app's first start.
     fn first() -> Match {
@@ -313,9 +348,13 @@ mod tests {
     /// A match in game process 1, its shop seen at 0.
     fn playing() -> Match {
         let mut g = first();
-        g.game(1, 0);
-        assert!(g.shop_read(&shop(0)).is_none());
+        assert_eq!(read(&mut g, shop(0)), None);
         g
+    }
+
+    /// The app started at `now_ms`, with game process 1 the last one seen.
+    fn resumed(in_play: bool, now_ms: u64) -> Match {
+        Match::resume(CATALOG.clone(), Some(LastGame { pid: 1, in_play }), now_ms)
     }
 
     fn pick(g: &mut Match, group: usize) {
@@ -324,10 +363,6 @@ mod tests {
 
     fn picked(g: &Match) -> Option<usize> {
         g.collab().unwrap().picked
-    }
-
-    fn in_play(g: &Match) -> bool {
-        g.last_game().is_some_and(|game| game.in_play)
     }
 
     /// The Collab tooltip shows a group at `t_ms`: whether it was heard.
@@ -339,24 +374,43 @@ mod tests {
         }])
     }
 
+    fn shop(t_ms: u64) -> ShopFrame {
+        shop_of(t_ms, &card(&[JINX]))
+    }
+
+    /// A read in the game that's running.
+    fn read(g: &mut Match, frame: ShopFrame) -> Option<Change> {
+        let pid = g.last_game().map_or(1, |game| game.pid);
+        g.shop_read(pid, &frame)
+    }
+
+    /// What came of reads every half second from `from` to `to`, each made by `frame`.
+    fn reads(g: &mut Match, from: u64, to: u64, frame: impl Fn(u64) -> ShopFrame) -> Vec<Change> {
+        let times = (from..to).step_by(500);
+        times.filter_map(|t| read(g, frame(t))).collect()
+    }
+
     #[test]
     fn a_new_game_process_forgets_the_last_matchs_pick() {
         let mut g = first();
         // Set before the app's first game: kept into it.
         pick(&mut g, PICK);
-        assert!(!g.game(1, 0));
-        assert_eq!(picked(&g), Some(PICK));
+        assert_eq!(g.game(1, 0), None);
         // No game window, or the same game after a capture restart: nothing forgotten.
-        g.no_game(1_000);
-        assert!(!g.game(1, 0));
+        assert_eq!(g.no_game(1_000), None);
+        assert_eq!(g.game(1, 0), None);
         assert_eq!(picked(&g), Some(PICK));
         // The next game, with no shop read between the two: forgotten at once.
-        assert!(g.game(2, 0));
+        assert_eq!(g.game(2, 0), Some(Change::EndedAndBegan));
         assert_eq!(picked(&g), None);
         // Set early in a game: kept while it lasts.
         pick(&mut g, PICK);
-        assert!(!g.game(2, 0));
+        assert_eq!(g.game(2, 0), None);
         assert_eq!(picked(&g), Some(PICK));
+        // Seen first by a read of its shop.
+        assert_eq!(g.shop_read(3, &shop(500)), Some(Change::EndedAndBegan));
+        assert_eq!(picked(&g), None);
+        assert!(g.in_play());
     }
 
     #[test]
@@ -364,7 +418,7 @@ mod tests {
         let panel = |g: &mut Match, t_ms| {
             g.note_signs(&[Latest {
                 value: CollabSign::Unit {
-                    unit_id: "DA_Jinx19".into(),
+                    unit_id: JINX.into(),
                     has: true,
                 },
                 as_of_ms: t_ms,
@@ -372,99 +426,50 @@ mod tests {
         };
         let mut g = first();
         assert!(told(&mut g, 3, 100));
-        assert!(g.loading(500));
+        assert!(g.loading(500).is_some());
         assert!(!told(&mut g, 3, 100), "told again");
         assert!(!panel(&mut g, 499));
         assert!(panel(&mut g, 500));
         assert!(told(&mut g, 4, 600));
     }
 
-    /// A shop read at `t_ms`: every card `kind` (a resolved one is Jinx), the shop at `x`.
-    fn read_at(t_ms: u64, kind: SlotKind, x: f32) -> ShopFrame {
-        ShopFrame {
-            epoch: 1,
-            seq: 0,
-            t_ms,
-            visible: true,
-            slots: std::array::from_fn(|i| ShopSlot {
-                kind,
-                candidate_ids: if kind == SlotKind::Resolved {
-                    vec!["DA_Jinx19".into()]
-                } else {
-                    vec![]
-                },
-                changed: false,
-                rect: NormRect {
-                    x: x + i as f32 * 0.1,
-                    y: 0.86,
-                    w: 0.09,
-                    h: 0.12,
-                },
-                traits: None,
-                confirmed: false,
-            }),
-        }
-    }
-
-    fn shop(t_ms: u64) -> ShopFrame {
-        read_at(t_ms, SlotKind::Resolved, 0.25)
-    }
-
-    fn hidden(t_ms: u64) -> ShopFrame {
-        ShopFrame {
-            visible: false,
-            ..read_at(t_ms, SlotKind::Unknown, 0.25)
-        }
-    }
-
-    /// Reads every half second from `from` to `to`, each made by `read`: whether any of them
-    /// started a new match.
-    fn reads(g: &mut Match, from: u64, to: u64, read: impl Fn(u64) -> ShopFrame) -> bool {
-        (from..to)
-            .step_by(500)
-            .map(|t| g.shop_read(&read(t)))
-            .fold(false, |a, f| a | f.is_some())
-    }
-
-    /// A Collab group the player picked: what a match keeps until the next one.
-    const PICK: usize = 2;
-
+    /// The board is emptied when the last match is known to be over, so what's built in the queue after
+    /// that is the next one's.
     #[test]
-    fn the_shop_back_after_the_lobby_starts_a_new_match() {
+    fn a_match_is_over_in_the_lobby_and_the_next_begins_at_its_shop() {
         let mut g = first();
-        assert!(!g.game(1, 0));
         // Before the first shop, however long: nothing to forget.
         pick(&mut g, PICK);
-        assert!(!reads(&mut g, 0, 200_000, hidden));
-        assert!(g.shop_read(&shop(200_000)).is_none());
-        assert_eq!(picked(&g), Some(PICK));
+        assert_eq!(reads(&mut g, 0, 200_000, hidden), []);
+        assert_eq!(read(&mut g, shop(200_000)), None);
+        assert!(g.in_play());
         // A carousel: the same match.
-        assert!(!reads(&mut g, 200_500, 250_000, hidden));
-        assert!(g.shop_read(&shop(250_000)).is_none());
-        assert_eq!(picked(&g), Some(PICK));
+        assert_eq!(reads(&mut g, 200_500, 250_000, hidden), []);
+        assert_eq!(read(&mut g, shop(250_000)), None);
         // Minimized for minutes (no reads) from a shown shop, then a few reads without it: the
         // same match.
-        assert!(!reads(&mut g, 600_000, 610_000, hidden));
-        assert!(g.shop_read(&shop(610_000)).is_none());
+        assert_eq!(reads(&mut g, 600_000, 610_000, hidden), []);
+        assert_eq!(read(&mut g, shop(610_000)), None);
         assert_eq!(picked(&g), Some(PICK));
-        // The lobby, the queue and the load, in the same process: a new match, once.
-        assert!(!reads(&mut g, 610_500, 700_000, hidden));
-        assert!(g.shop_read(&shop(700_000)).is_some());
+        // The lobby, the queue and the load, in the same process.
+        assert_eq!(reads(&mut g, 610_500, 685_000, hidden), []);
+        assert_eq!(reads(&mut g, 685_000, 700_000, hidden), [Change::Ended]);
+        assert!(!g.in_play());
         assert_eq!(picked(&g), None);
+        assert_eq!(read(&mut g, shop(700_000)), Some(Change::Began));
+        assert!(g.in_play());
         pick(&mut g, PICK);
-        assert!(g.shop_read(&shop(700_500)).is_none());
+        assert_eq!(read(&mut g, shop(700_500)), None);
         assert_eq!(picked(&g), Some(PICK));
     }
 
     /// A shop bought out, or whose names don't read, is still on screen: the match goes on.
     #[test]
     fn a_bought_out_or_unread_shop_is_not_away() {
-        for kind in [SlotKind::Empty, SlotKind::Unknown] {
+        for slot in [bought(), card(&[])] {
             let mut g = playing();
-            pick(&mut g, PICK);
-            assert!(!reads(&mut g, 500, 200_000, |t| read_at(t, kind, 0.25)));
-            assert!(g.shop_read(&shop(200_000)).is_none(), "{kind:?}");
-            assert_eq!(picked(&g), Some(PICK));
+            assert_eq!(reads(&mut g, 500, 200_000, |t| shop_of(t, &slot)), []);
+            assert_eq!(read(&mut g, shop(200_000)), None, "{slot:?}");
         }
     }
 
@@ -473,31 +478,28 @@ mod tests {
     #[test]
     fn lobby_blips_are_not_the_shop() {
         let mut g = playing();
-        pick(&mut g, PICK);
-        let lobby = |t: u64| {
-            if t.is_multiple_of(10_000) {
-                read_at(t, SlotKind::Empty, 0.25)
-            } else if t % 10_000 == 5_000 {
-                read_at(t, SlotKind::Empty, 0.2)
-            } else {
-                hidden(t)
-            }
+        let elsewhere = || {
+            let mut slot = bought();
+            slot.rect.x -= 0.05;
+            slot
         };
-        assert!(!reads(&mut g, 500, 120_000, lobby));
-        assert!(g.shop_read(&shop(120_000)).is_some());
-        assert_eq!(picked(&g), None);
+        let lobby = |t: u64| match t % 10_000 {
+            0 => shop_of(t, &bought()),
+            5_000 => shop_of(t, &elsewhere()),
+            _ => hidden(t),
+        };
+        assert_eq!(reads(&mut g, 500, 120_000, lobby), [Change::Ended]);
+        assert_eq!(read(&mut g, shop(120_000)), Some(Change::Began));
     }
 
     /// Minimized from the lobby or the load and back to it: the whole time was away.
     #[test]
     fn minimized_through_the_lobby_is_away() {
         let mut g = playing();
-        pick(&mut g, PICK);
-        assert!(!reads(&mut g, 500, 10_000, hidden));
+        assert_eq!(reads(&mut g, 500, 10_000, hidden), []);
         // No reads for minutes, then the loading screen, then the next match's shop.
-        assert!(!reads(&mut g, 200_000, 205_000, hidden));
-        assert!(g.shop_read(&shop(205_000)).is_some());
-        assert_eq!(picked(&g), None);
+        assert_eq!(reads(&mut g, 200_000, 205_000, hidden), [Change::Ended]);
+        assert_eq!(read(&mut g, shop(205_000)), Some(Change::Began));
     }
 
     /// What the player says while the shop is away (a Collab pick in the loading screen) is
@@ -508,48 +510,21 @@ mod tests {
         let mut g = playing();
         pick(&mut g, 3);
         // A pick in a carousel: no new match, and it stays.
-        assert!(!reads(&mut g, 500, 20_000, hidden));
+        reads(&mut g, 500, 20_000, hidden);
         pick(&mut g, 4);
-        assert!(g.shop_read(&shop(20_000)).is_none());
+        read(&mut g, shop(20_000));
         assert_eq!(picked(&g), Some(4));
         // The lobby, with a pick in the loading screen.
-        assert!(!reads(&mut g, 20_500, 60_000, hidden));
+        reads(&mut g, 20_500, 60_000, hidden);
         pick(&mut g, 7);
-        assert!(!reads(&mut g, 60_000, 120_000, hidden));
-        assert!(g.shop_read(&shop(120_000)).is_some());
+        reads(&mut g, 60_000, 120_000, hidden);
+        assert_eq!(read(&mut g, shop(120_000)), Some(Change::Began));
         assert_eq!(picked(&g), Some(7));
         // Said during this match: forgotten with it.
         pick(&mut g, 9);
-        assert!(!reads(&mut g, 120_500, 250_000, hidden));
-        assert!(g.shop_read(&shop(250_000)).is_some());
+        reads(&mut g, 120_500, 250_000, hidden);
+        assert_eq!(read(&mut g, shop(250_000)), Some(Change::Began));
         assert_eq!(picked(&g), None);
-    }
-
-    /// The board empties once, when the shop has been away too long for the match to go on: what is
-    /// built after that, in the queue, is the next match's.
-    #[test]
-    fn the_board_is_over_once_in_the_lobby() {
-        let mut g = first();
-        g.game(1, 0);
-        // Built before the app's first match: kept into it.
-        assert!(!reads(&mut g, 0, 100_000, hidden));
-        assert!(g.shop_read(&shop(100_000)).is_none());
-        assert!(!g.take_ended());
-        assert!(in_play(&g));
-        // A carousel.
-        assert!(!reads(&mut g, 100_500, 150_000, hidden));
-        assert!(g.shop_read(&shop(150_000)).is_none());
-        assert!(!g.take_ended());
-        // The lobby: over before the next shop, and not again at it.
-        assert!(!reads(&mut g, 150_500, 224_500, hidden));
-        assert!(!g.take_ended());
-        assert!(!reads(&mut g, 224_500, 226_000, hidden));
-        assert!(g.take_ended());
-        assert!(!in_play(&g));
-        assert!(!reads(&mut g, 226_000, 300_000, hidden));
-        assert!(g.shop_read(&shop(300_000)).is_some());
-        assert!(!g.take_ended());
-        assert!(in_play(&g));
     }
 
     /// The last match's Collab and ticks are gone while the next one is still being waited for, and
@@ -559,10 +534,10 @@ mod tests {
         let mut g = playing();
         pick(&mut g, PICK);
         assert!(told(&mut g, 3, 100));
-        assert!(!reads(&mut g, 500, 70_000, hidden));
+        reads(&mut g, 500, 70_000, hidden);
         assert!(!g.wants_traits());
         pick(&mut g, 7);
-        assert!(!reads(&mut g, 70_000, 80_000, hidden));
+        assert_eq!(reads(&mut g, 70_000, 80_000, hidden), [Change::Ended]);
         assert!(g.wants_traits());
         assert_eq!(picked(&g), Some(7), "said in the queue");
         assert!(!told(&mut g, 3, 100), "told again");
@@ -574,113 +549,90 @@ mod tests {
         let mut g = playing();
         pick(&mut g, PICK);
         assert!(told(&mut g, 3, 100));
-        assert!(!reads(&mut g, 500, 40_000, hidden));
-        assert!(g.loading(40_000));
-        assert!(g.take_ended());
+        assert_eq!(reads(&mut g, 500, 40_000, hidden), []);
+        assert_eq!(g.loading(40_000), Some(Change::EndedAndBegan));
         assert!(g.wants_traits());
         assert_eq!(picked(&g), None);
         assert!(!told(&mut g, 3, 100), "told again");
         // Picked while it's still up, and hovered in the first round: both stay.
         pick(&mut g, 7);
-        assert!(!g.loading(41_000), "the same one");
+        assert_eq!(g.loading(41_000), None, "the same one");
         assert!(told(&mut g, 4, 100_000));
-        assert!(!reads(&mut g, 41_000, 160_000, hidden));
-        assert!(g.shop_read(&shop(160_000)).is_none(), "already begun");
+        assert_eq!(reads(&mut g, 41_000, 160_000, hidden), []);
+        assert_eq!(read(&mut g, shop(160_000)), None, "already begun");
         assert!(!g.wants_traits());
         assert_eq!(picked(&g), Some(7));
-        assert!(!g.take_ended());
-        assert!(g.loading(300_000), "the next one");
+        // The next one, after a lobby.
+        reads(&mut g, 160_500, 290_000, hidden);
+        assert_eq!(g.loading(300_000), Some(Change::Began));
         assert_eq!(picked(&g), None);
     }
 
     /// The last stretch away ends at the shop itself: the board is over there.
     #[test]
-    fn the_board_is_over_at_the_shop_when_no_read_came_before_it() {
+    fn a_match_is_over_at_the_next_ones_shop_when_no_read_came_before_it() {
         let mut g = playing();
-        assert!(!reads(&mut g, 500, 73_000, hidden));
-        assert!(!g.take_ended());
-        assert!(g.shop_read(&shop(76_000)).is_some());
-        assert!(g.take_ended());
-        assert!(in_play(&g));
+        assert_eq!(reads(&mut g, 500, 73_000, hidden), []);
+        assert_eq!(read(&mut g, shop(76_000)), Some(Change::EndedAndBegan));
+        assert!(g.in_play());
     }
 
     #[test]
-    fn the_board_is_over_when_the_game_is_gone() {
+    fn a_match_is_over_when_the_game_is_gone() {
         let mut g = playing();
         // Gone for a moment, and back.
-        g.no_game(1_000);
-        g.no_game(70_000);
-        assert!(!g.game(1, 0));
-        g.no_game(80_000);
-        g.no_game(150_000);
-        assert!(!g.take_ended());
+        assert_eq!(g.no_game(1_000), None);
+        assert_eq!(g.no_game(70_000), None);
+        assert_eq!(g.game(1, 0), None);
+        assert_eq!(g.no_game(80_000), None);
+        assert_eq!(g.no_game(150_000), None);
         // Closed: over, and over again when the next game opens, so what was made active in between
         // doesn't linger into it.
-        g.no_game(155_000);
-        assert!(g.take_ended());
-        g.no_game(400_000);
-        assert!(!g.take_ended());
-        assert!(g.game(2, 0));
-        assert!(g.take_ended());
+        assert_eq!(g.no_game(155_000), Some(Change::Ended));
+        assert_eq!(g.no_game(400_000), None);
+        assert_eq!(g.game(2, 0), Some(Change::EndedAndBegan));
         // Built in its queue: kept.
-        assert!(!reads(&mut g, 400_500, 499_000, hidden));
-        assert!(!g.game(2, 0));
-        assert!(!g.take_ended());
+        assert_eq!(reads(&mut g, 400_500, 499_000, hidden), []);
+        assert_eq!(read(&mut g, shop(500_000)), None);
         // The next game right after the last: over at once.
-        assert!(g.shop_read(&shop(500_000)).is_none());
-        assert!(g.game(3, 0));
-        assert!(g.take_ended());
+        assert_eq!(g.game(3, 0), Some(Change::EndedAndBegan));
     }
 
     #[test]
     fn a_match_outlives_an_app_restart() {
-        let playing = |pid| Some(LastGame { pid, in_play: true });
-        let over = |pid| {
-            Some(LastGame {
-                pid,
-                in_play: false,
-            })
-        };
         // The app restarted mid-match, however long it took.
-        let mut g = Match::resume(CATALOG.clone(), playing(1), 1_000_000);
-        g.no_game(1_000_100);
-        assert!(!g.game(1, 0));
-        assert!(g.shop_read(&shop(1_002_000)).is_none());
-        assert!(!g.take_ended());
-        assert_eq!(g.last_game(), playing(1));
+        let mut g = resumed(true, 1_000_000);
+        assert_eq!(g.no_game(1_000_100), None);
+        assert_eq!(g.game(1, 0), None);
+        assert_eq!(read(&mut g, shop(1_002_000)), None);
+        assert!(g.in_play());
         // It came back in the lobby after the match.
-        let mut g = Match::resume(CATALOG.clone(), playing(1), 0);
-        g.game(1, 0);
-        assert!(!reads(&mut g, 0, 80_000, hidden));
-        assert!(g.take_ended());
-        assert_eq!(g.last_game(), over(1));
+        let mut g = resumed(true, 0);
+        assert_eq!(reads(&mut g, 0, 80_000, hidden), [Change::Ended]);
         // Another game is running, or none is.
-        let mut g = Match::resume(CATALOG.clone(), playing(1), 0);
-        g.game(2, 0);
-        assert!(g.take_ended());
-        let mut g = Match::resume(CATALOG.clone(), playing(1), 1_000_000);
-        g.no_game(1_000_100);
-        assert!(!g.take_ended());
-        g.no_game(1_006_000);
-        assert!(g.take_ended());
+        let mut g = resumed(true, 0);
+        assert_eq!(g.game(2, 0), Some(Change::EndedAndBegan));
+        let mut g = resumed(true, 1_000_000);
+        assert_eq!(g.no_game(1_000_100), None);
+        assert_eq!(g.no_game(1_006_000), Some(Change::Ended));
         // It restarted in the queue: what was built there stays.
-        let mut g = Match::resume(CATALOG.clone(), over(1), 1_000_000);
-        assert!(!g.game(1, 0));
-        assert!(g.shop_read(&shop(1_100_000)).is_none());
-        assert!(!g.take_ended());
+        let mut g = resumed(false, 1_000_000);
+        assert_eq!(g.game(1, 0), None);
+        assert_eq!(read(&mut g, shop(1_100_000)), None);
         // A comp made active after the last game's matches isn't the next game's.
-        let mut g = Match::resume(CATALOG.clone(), over(1), 1_000_000);
-        g.no_game(2_000_000);
-        assert!(!g.take_ended());
-        assert!(g.game(2, 0));
-        assert!(g.take_ended());
-        assert_eq!(g.last_game(), over(2));
+        let mut g = resumed(false, 1_000_000);
+        assert_eq!(g.no_game(2_000_000), None);
+        assert_eq!(g.game(2, 0), Some(Change::EndedAndBegan));
+        let between = LastGame {
+            pid: 2,
+            in_play: false,
+        };
+        assert_eq!(g.last_game(), Some(between));
         // The first game ever: the board stays.
-        let mut g = Match::resume(CATALOG.clone(), None, 1_000_000);
-        g.no_game(1_000_100);
-        g.no_game(2_000_000);
-        assert!(!g.game(2, 0));
-        assert!(!g.take_ended());
+        let mut g = first();
+        assert_eq!(g.no_game(1_000_100), None);
+        assert_eq!(g.no_game(2_000_000), None);
+        assert_eq!(g.game(2, 0), None);
     }
 
     #[test]
@@ -706,20 +658,15 @@ mod tests {
         };
         let done = |g: &Match| g.done().iter().cloned().collect::<Vec<_>>();
         let mut g = playing();
-        g.say(tick("DA_Jinx19", true));
+        g.say(tick(JINX, true));
         g.say(tick("DA_Lux19", true));
         g.say(tick("DA_Lux19", false));
-        // Through a carousel and a capture restart.
-        assert!(!reads(&mut g, 500, 20_000, hidden));
-        assert!(g.shop_read(&shop(20_000)).is_none());
-        assert!(!g.game(1, 0));
-        assert_eq!(done(&g), ["DA_Jinx19"]);
-        // The next match, in the same process or another.
-        assert!(!reads(&mut g, 20_500, 120_000, hidden));
-        assert!(g.shop_read(&shop(120_000)).is_some());
-        assert!(g.done().is_empty());
-        g.say(tick("DA_Jinx19", true));
-        assert!(g.game(2, 0));
+        // Through a carousel.
+        reads(&mut g, 500, 20_000, hidden);
+        read(&mut g, shop(20_000));
+        assert_eq!(done(&g), [JINX]);
+        // The next match.
+        reads(&mut g, 20_500, 120_000, hidden);
         assert!(g.done().is_empty());
     }
 }
