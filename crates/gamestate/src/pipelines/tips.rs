@@ -31,6 +31,8 @@ const RIM: u32 = (FRAME - SIDE as u32) / 2;
 /// How high a row of portraits looks: a frame may fade out at its lower end, and a lock hang over
 /// its top.
 const BAND: RangeInclusive<u32> = FRAME - 8..=FRAME + 8;
+/// How far off its pitch a row may be.
+const OFF_PITCH: u32 = 12;
 /// The brightest a pixel of the tooltip behind them is, its faint picture included. A frame's
 /// lower end is hardly brighter.
 const SHADE: u8 = 44;
@@ -148,7 +150,7 @@ fn rows(image: &RgbaImage, edge: &Edge) -> Vec<u32> {
             continue;
         }
         let top = from.max(y.saturating_sub(FRAME));
-        let follows = |last: &u32| top.abs_diff(last + PITCH) < FRAME_X / 2;
+        let follows = |last: &u32| top.abs_diff(last + PITCH) < OFF_PITCH;
         if BAND.contains(&(y - from)) && rows.last().is_none_or(follows) {
             rows.push(top);
         }
