@@ -1,5 +1,10 @@
 // What the planner says in words.
-import type { ExportRefusal, ImportReport, SnapshotOutcome } from '../contract';
+import {
+  CODE_SLOTS,
+  type ExportRefusal,
+  type ImportReport,
+  type SnapshotOutcome,
+} from '../contract';
 import { plural } from '../ui/numbers';
 
 /** What a copied game board says: what came over, and what didn't. */
@@ -26,7 +31,7 @@ export function importText(r: ImportReport): string {
 export function refusedText(reason: ExportRefusal, missing: readonly string[]): string {
   return {
     empty: 'Add units to get a team code',
-    too_many: 'A team code holds 10 different units',
+    too_many: `A team code holds ${CODE_SLOTS} different units`,
     no_id: `No team-code id for ${missing.join(', ')}`,
   }[reason];
 }

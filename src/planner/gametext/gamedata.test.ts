@@ -5,7 +5,7 @@ import bundled from '../../../data/gamedata.json';
 import setpack from '../../../data/setpack.json';
 import set19 from '../../../crates/planner/tests/fixtures/gamedata.set19.json';
 import { GameText, withLiveBreakpoints } from './gamedata';
-import items from '../tips/items.set19.json';
+import items from './items.set19.json';
 import { plain } from './testing';
 import type { GameData } from '../../contract';
 

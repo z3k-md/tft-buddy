@@ -9,6 +9,7 @@ import {
   letGo,
   mergeTerms,
   stepTo,
+  termKey,
   termName,
   termText,
   pickTerm,
@@ -27,6 +28,12 @@ test('a champion starts at the star it is played at', () => {
   expect(unit('Kayle')).toMatchObject({ star: 2 });
   const legendary = index.units.find((u) => u.cost === 5)!;
   expect(unitTerm(index, legendary.id)).toMatchObject({ star: 1 });
+});
+
+test('a term is the same one however its fields are ordered', () => {
+  const { kind, id, ...more } = unit('Kayle') as Extract<Term, { kind: 'unit' }>;
+  expect(termKey({ ...more, id, kind })).toBe(termKey(unit('Kayle')));
+  expect(termKey({ kind, id, ...more, star: 3 })).not.toBe(termKey(unit('Kayle')));
 });
 
 test('a champion or trait is there once; items can be there twice, six terms in all', () => {

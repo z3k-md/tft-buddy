@@ -4,7 +4,8 @@ import { MAX_FILTERS, type Filter, type Part, type Term } from '../../contract';
 import { MAX_HELD } from '../rules/items';
 import { termKey } from '../rules/terms';
 
-/** How many items a card can name, held or not. */
+/** How many items a card can name, held or not: with the champion, fewer than the 16 terms Rust takes
+ * (`MAX_ALL` in crates/link/src/boards/explorer/table.rs). */
 export const MAX_ITEMS = 12;
 
 /** An item a champion holds, or doesn't. One that isn't on the card can be either. */

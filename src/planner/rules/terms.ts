@@ -33,7 +33,8 @@ export function termText(index: CatalogIndex, term: Term): string {
   return term.star === usualStar(index, term.id) ? name : `${term.star}★+ ${name}`;
 }
 
-export const termKey = (term: Term): string => Object.values(term).join(' ');
+/** Two terms with the same are one, however their fields are ordered. */
+export const termKey = (term: Term): string => Object.entries(term).sort().join(' ');
 
 /** The breakpoint `n` of a trait reaches, or its first. */
 export function stepTo(index: CatalogIndex, traitId: string, n: number): number {

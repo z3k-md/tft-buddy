@@ -1,7 +1,8 @@
 <script setup lang="ts">
-  import { tips } from '../tips/tips';
   // The line into one of Explorer's cards, with what joins it to the one before and whether it's a
   // "not". A click on either turns it over.
+  import { tips } from '../tips/tips';
+
   defineProps<{
     /** None before the first. */
     gate: 'and' | 'or' | null;
