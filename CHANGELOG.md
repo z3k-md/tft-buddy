@@ -13,6 +13,7 @@ release page both show the top section.
 - Reconnect after a crash, and your board and checked-off champions are still there
 - When a new set arrives, the last set's boards are cleared
 - The shop's highlights work on Windows 10 and on Windows 11 before 24H2
+- Icons missing after an offline start fill in once you're back online
 - A damaged plans or settings file is set aside, never written over
 
 ## 0.3.1
