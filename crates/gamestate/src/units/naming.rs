@@ -7,6 +7,7 @@ use buddy_set::{TOWER, is_dummy};
 use super::{Tracked, Units};
 use crate::set;
 use crate::sight::{Sight, USUAL_SIZE};
+use crate::state::BoardRead;
 
 /// For how long the trait list must say a name before it counts.
 const FIT_MS: u64 = 1_000;
@@ -46,6 +47,13 @@ impl Tracked {
         let name = self.name()?;
         let is_the_towers = is_dummy(name) && self.size > USUAL_SIZE;
         Some(if is_the_towers { TOWER } else { name }.to_owned())
+    }
+
+    /// Names it on the board it was followed to.
+    pub(super) fn tell_name(&self, board: &mut BoardRead) {
+        if let Some(unit) = self.at.and_then(|at| board.units.get_mut(at)) {
+            unit.unit_id = self.told_name();
+        }
     }
 
     /// Who the trait list says it is, unless the shop and its pictures both say otherwise: of two

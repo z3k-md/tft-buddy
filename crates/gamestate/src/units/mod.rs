@@ -185,9 +185,7 @@ impl Units {
         self.board_ms = Some(board.t_ms);
 
         for tracked in &self.tracked {
-            if let Some(unit) = tracked.at.and_then(|at| board.units.get_mut(at)) {
-                unit.unit_id = tracked.told_name();
-            }
+            tracked.tell_name(board);
         }
         self.tracked.iter().any(Tracked::unsettled) || self.buys.any_due()
     }

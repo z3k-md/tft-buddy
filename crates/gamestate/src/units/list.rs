@@ -5,7 +5,7 @@ use buddy_set::is_dummy;
 
 use super::naming::is_summon;
 use super::{Fitted, Tracked, Units};
-use crate::lineup::{self, Lineup, Member};
+use crate::lineup::{self, Answer, Lineup, Member};
 use crate::sight::Sight;
 use crate::state::{BoardRead, Spot, TraitsRead};
 
@@ -62,6 +62,15 @@ impl Fielded {
         }
         counted
     }
+
+    /// Whether it's time to look at the list again. If so, it counts as looked at.
+    fn is_due(&mut self, t_ms: u64) -> bool {
+        let due = t_ms.saturating_sub(self.looked_ms) >= EVERY_MS;
+        if due {
+            self.looked_ms = t_ms;
+        }
+        due
+    }
 }
 
 impl Units {
@@ -83,9 +92,8 @@ impl Units {
         let (Some(beside), Some(level)) = (beside, level) else {
             return false;
         };
-        let is_champion =
-            |h: &&&mut Tracked| !h.pictured().is_some_and(|id| is_summon(id) || is_dummy(id));
-        if board.covered || there.iter().filter(is_champion).count() < level as usize {
+        let champions = there.iter().filter(|h| h.may_be_a_champion()).count();
+        if board.covered || champions < level as usize {
             return false;
         }
         let unnamed = there.iter().any(|h| h.own_name().is_none());
@@ -96,37 +104,27 @@ impl Units {
         if !unnamed {
             return false;
         }
-        if t_ms.saturating_sub(self.fielded.looked_ms) < EVERY_MS {
+        if !self.fielded.is_due(t_ms) {
             return there.iter().any(|h| h.fit_is_new());
         }
-        self.fielded.looked_ms = t_ms;
         let _span = buddy_perf::span("fit");
         let Some((lineup, kept)) = solve(&there, beside.list) else {
             return false;
         };
-        let sure = if lineup.emblems >= MANY_EMBLEMS {
-            SURE_WITH_MANY
-        } else {
-            SURE
-        };
         let mut waits = false;
         for (tracked, answer) in there.iter_mut().zip(lineup.answers) {
-            let guess = answer.guess.filter(|g| g.sure >= sure);
-            if !tracked.fit(guess.map(|g| g.unit_id), answer.left, kept, t_ms) {
-                continue;
-            }
-            waits |= tracked.fit_is_new();
-            if let Some(unit) = tracked.at.and_then(|at| board.units.get_mut(at)) {
-                unit.unit_id = tracked.told_name();
+            if tracked.fit(answer, kept, t_ms) {
+                waits |= tracked.fit_is_new();
+                tracked.tell_name(board);
             }
         }
         waits
     }
 }
 
-/// Who the units on the board are by the trait list beside them, and whether that holds with what
+/// Who the units on the board are by the trait list beside them, and whether that goes with what
 /// earlier lists said of them: that may have been wrong, or of another unit, and is left out when
-/// nothing fits it.
+/// nothing fits it. A guess that isn't sure is none.
 fn solve(there: &[&mut Tracked], list: &TraitsRead) -> Option<(Lineup, bool)> {
     let near: Vec<Vec<(&str, f32)>> = there
         .iter()
@@ -147,22 +145,36 @@ fn solve(there: &[&mut Tracked], list: &TraitsRead) -> Option<(Lineup, bool)> {
         lineup::solve(list, &members.collect::<Vec<_>>())
     };
     let kept = with(true).map(|lineup| (lineup, true));
-    kept.or_else(|| Some((with(false)?, false)))
+    let (mut lineup, kept) = kept.or_else(|| Some((with(false)?, false)))?;
+    let sure = if lineup.emblems >= MANY_EMBLEMS {
+        SURE_WITH_MANY
+    } else {
+        SURE
+    };
+    for answer in &mut lineup.answers {
+        answer.guess.take_if(|g| g.sure < sure);
+    }
+    Some((lineup, kept))
 }
 
 impl Tracked {
-    /// Takes what a look at the trait list made of it: who it is, when that's sure, and who it
-    /// could be. `kept` is whether that look took what earlier lists said for true. Says whether
-    /// it took a name.
-    fn fit(&mut self, sure: Option<&str>, left: Vec<&'static str>, kept: bool, t_ms: u64) -> bool {
+    fn may_be_a_champion(&self) -> bool {
+        !(self.pictured()).is_some_and(|id| is_summon(id) || is_dummy(id))
+    }
+
+    /// Takes what a look at the trait list made of it. `kept` is whether that look took what earlier
+    /// lists said for true. Says whether it took a name.
+    fn fit(&mut self, answer: Answer, kept: bool, t_ms: u64) -> bool {
         if kept && self.name().is_some() {
             return false;
         }
         if !kept && self.own_name().is_none() {
             self.fitted = None;
         }
-        self.candidates = Some(left).filter(|l| !l.is_empty());
-        let Some(name) = sure else { return false };
+        self.candidates = Some(answer.left).filter(|c| !c.is_empty());
+        let Some(name) = answer.guess.map(|g| g.unit_id) else {
+            return false;
+        };
         if self.fitted.as_ref().is_none_or(|f| f.unit_id != name) {
             self.fitted = Some(Fitted {
                 unit_id: name.to_owned(),
