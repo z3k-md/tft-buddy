@@ -189,6 +189,17 @@ describe('useCompList', () => {
     expect(listed.filter((c) => c.id === comps.markedId.value)).toEqual([last]);
   });
 
+  test('comps without an item say whose', () => {
+    const item = index.catalog.items.find((i) => i.name === 'Infinity Edge')!;
+    const on = (unit: string) =>
+      headingOf(index, [{ kind: 'item', id: item.id, on: idOf(unit) }], 'All');
+    expect([on('Kayle'), on('Jinx')]).toEqual([
+      'Without Infinity Edge on Kayle',
+      'Without Infinity Edge on Jinx',
+    ]);
+    expect(headingOf(index, [itemTerm(index, item.id)], 'All')).toBe('Without Infinity Edge');
+  });
+
   test('the keyboard is on no row while another tab is up', () => {
     const { finder, comps } = setup();
     finder.tab.value = 'comps';

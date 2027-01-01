@@ -14,7 +14,7 @@
   import { statsLine } from '../sample';
   import { useNow } from '../../ui/ago';
   import type { CompSort } from '../comps';
-  import { unitsOf } from '../terms';
+  import { termKey, unitsOf } from '../terms';
   import type { StatsOverview, Term } from '../../contract';
   import { tips } from '../tips/tips';
 
@@ -121,7 +121,7 @@
         </template>
       </SavedComp>
     </template>
-    <template v-for="(s, i) in sectionsBuilt" :key="headingOf(index, s.without, '')">
+    <template v-for="(s, i) in sectionsBuilt" :key="s.without.map(termKey).join()">
       <SectionHead
         v-if="s.comps.length || emblems !== null"
         :title="headingOf(index, s.without, 'Ranked')"

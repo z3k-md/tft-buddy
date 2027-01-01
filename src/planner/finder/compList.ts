@@ -19,8 +19,13 @@ export interface CompSection {
 }
 
 /** A section's heading; `all` for the one with everything searched. */
-export const headingOf = (index: CatalogIndex, without: readonly Term[], all: string) =>
-  without.length ? `Without ${without.map((t) => termName(index, t)).join(' + ')}` : all;
+export function headingOf(index: CatalogIndex, without: readonly Term[], all: string): string {
+  const named = without.map((t) => {
+    const on = t.kind === 'item' && t.on;
+    return on ? `${index.nameOf(t.id)} on ${index.nameOf(on)}` : termName(index, t);
+  });
+  return named.length ? `Without ${named.join(' + ')}` : all;
+}
 
 /** The first `limit` rows of several sections, without the sections there's no room for. */
 export function firstRows(sections: readonly CompSection[], limit: number): CompSection[] {
