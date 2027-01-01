@@ -22,7 +22,7 @@ use crate::dataset;
 use crate::engine::Engine;
 use crate::gate::Scene;
 use crate::pipelines::board::RoundKind;
-use crate::state::{Reading, Stage};
+use crate::state::{Reading, RoundSeen};
 
 /// The regions read, in the order they are: the board comes last, as it's named by what the others
 /// say.
@@ -57,8 +57,8 @@ impl Loaded {
 /// Reads a recording from its first frame to its last.
 pub struct Replay {
     engine: Engine,
-    /// The stage cuts of the collected match being read.
-    stages: Vec<(u64, Option<Stage>)>,
+    /// What the stage cuts of the collected match being read show.
+    stages: Vec<RoundSeen>,
     /// The frames are stills of a compressed video: the thin gold lines the gate finds the player
     /// list by lose their colour there, so a board is read without the list, unless a panel
     /// covers it.

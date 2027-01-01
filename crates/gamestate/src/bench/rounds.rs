@@ -8,17 +8,20 @@ use serde_json::Value;
 use crate::collector::MIN_GAP_MS;
 use crate::dataset::cut_id;
 use crate::pipelines::board::{ROUND_FRESH_MS, RoundKind};
-use crate::state::Stage;
+use crate::state::{RoundSeen, Stage};
 
-/// When a stage cut was captured and the round it shows, as labelled or else read; `None` for a cut
-/// of anything else.
-pub fn stage_in(png: &Path) -> Option<(u64, Option<Stage>)> {
+/// The round a stage cut shows, as labelled or else read, and when it was captured; `None` for a cut of
+/// anything else.
+pub fn stage_in(png: &Path) -> Option<RoundSeen> {
     let t_ms = cut_id(png).strip_prefix("stage/")?.parse().ok()?;
     let json = std::fs::read_to_string(png.with_extension("json")).ok()?;
     let json: Value = serde_json::from_str(&json).ok()?;
     let value = json.get("expect").unwrap_or(&json["values"]);
     let stage = serde_json::from_value(value["stage"].clone());
-    Some((t_ms, stage.ok().flatten()))
+    Some(RoundSeen {
+        stage: stage.ok().flatten(),
+        t_ms,
+    })
 }
 
 /// The kind of round on at `t_ms` in a match, by its stage cuts ([`stage_in`]). A round seen within
@@ -27,8 +30,9 @@ pub fn stage_in(png: &Path) -> Option<(u64, Option<Stage>)> {
 /// and more than [`STAGE_GAP_MS`] later: the collector would have kept the later one sooner had it
 /// begun sooner. Before the first round seen it's stage 1 when that round is 2-1 and at least
 /// [`STAGE_1_BEFORE_MS`] after the cut. Anything else is unknown.
-pub fn round_at(stages: &[(u64, Option<Stage>)], t_ms: u64) -> RoundKind {
-    let mut known: Vec<(u64, Stage)> = stages.iter().filter_map(|&(t, s)| Some((t, s?))).collect();
+pub fn round_at(stages: &[RoundSeen], t_ms: u64) -> RoundKind {
+    let read = |seen: &RoundSeen| Some((seen.t_ms, seen.stage?));
+    let mut known: Vec<(u64, Stage)> = stages.iter().filter_map(read).collect();
     known.sort_by_key(|&(t, _)| t);
     if let Some(&(_, s)) = known
         .iter()
@@ -77,14 +81,20 @@ mod tests {
     #[test]
     fn a_board_cut_takes_its_round_from_the_stage_cuts_around_it() {
         use RoundKind::*;
-        let st = |stage, round| Some(Stage { stage, round });
+        let seen = |t_ms, stage, round| RoundSeen {
+            stage: Some(Stage { stage, round }),
+            t_ms,
+        };
         let stages = [
-            (10_000, None),
-            (100_000, st(2, 1)),
-            (200_000, st(2, 2)),
-            (300_000, st(2, 3)),
-            (400_000, st(2, 6)),
-            (500_000, st(3, 1)),
+            RoundSeen {
+                stage: None,
+                t_ms: 10_000,
+            },
+            seen(100_000, 2, 1),
+            seen(200_000, 2, 2),
+            seen(300_000, 2, 3),
+            seen(400_000, 2, 6),
+            seen(500_000, 3, 1),
         ];
         // Seen within a few seconds, either side.
         assert_eq!(round_at(&stages, 203_000), Pvp);
@@ -93,7 +103,7 @@ mod tests {
         assert_eq!(round_at(&stages, 250_000), Pvp);
         assert_eq!(round_at(&stages, 450_000), Unknown);
         // 2-7 is still on when 3-1 is kept long after it, but not if it may have begun unseen.
-        let next = |t| [(100_000, st(2, 7)), (t, st(3, 1))];
+        let next = |t| [seen(100_000, 2, 7), seen(t, 3, 1)];
         assert_eq!(round_at(&next(150_000), 130_000), Pve);
         assert_eq!(round_at(&next(126_000), 115_000), Unknown);
         // Well before the first 2-1: stage 1. Just before it, or after the last round seen,

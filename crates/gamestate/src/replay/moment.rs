@@ -10,7 +10,7 @@ use crate::cut::{Cut, Region};
 use crate::engine::Fresh;
 use crate::matches::NewMatch;
 use crate::sight::{self, Glances, PORTRAIT};
-use crate::state::{BoardRead, BoardUnit, GameState, Reading};
+use crate::state::{BoardRead, BoardUnit, GameState, Reading, ShopSlot};
 
 /// What one frame of a recording showed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,10 +36,30 @@ pub struct Read {
     /// wasn't looked at.
     #[serde(skip)]
     pub portraits: Vec<Option<RgbImage>>,
-    /// What a saved reading leaves out: whether each unit was looked at, and whether each card of
-    /// the shop is unread, and changing.
+    /// What a saved reading leaves out: whether each unit was looked at, and of each of the shop's
+    /// cards.
     looked: Vec<bool>,
-    cards: Vec<(bool, bool)>,
+    cards: Vec<Card>,
+}
+
+/// A card of the shop, saved as a pair.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(from = "(bool, bool)", into = "(bool, bool)")]
+struct Card {
+    unread: bool,
+    changed: bool,
+}
+
+impl From<(bool, bool)> for Card {
+    fn from((unread, changed): (bool, bool)) -> Self {
+        Self { unread, changed }
+    }
+}
+
+impl From<Card> for (bool, bool) {
+    fn from(card: Card) -> Self {
+        (card.unread, card.changed)
+    }
 }
 
 impl Moment {
@@ -107,7 +127,11 @@ impl Read {
                 read.looked = b.units.iter().map(looked).collect();
             }
             Reading::Shop { shop: Some(slots) } => {
-                read.cards = slots.iter().map(|s| (s.unread, s.changed)).collect();
+                let card = |s: &ShopSlot| Card {
+                    unread: s.unread,
+                    changed: s.changed,
+                };
+                read.cards = slots.iter().map(card).collect();
             }
             _ => {}
         }
@@ -134,8 +158,8 @@ impl Read {
                 glances.end_board();
             }
             Reading::Shop { shop: Some(slots) } => {
-                for (slot, (unread, changed)) in slots.iter_mut().zip(&self.cards) {
-                    (slot.unread, slot.changed) = (*unread, *changed);
+                for (slot, card) in slots.iter_mut().zip(&self.cards) {
+                    (slot.unread, slot.changed) = (card.unread, card.changed);
                 }
             }
             _ => {}
@@ -174,7 +198,7 @@ mod tests {
     use crate::layout::Px;
     use crate::pipelines::board::{Phase, RoundKind};
     use crate::sight::Sight;
-    use crate::state::{ShopSlot, Spot};
+    use crate::state::Spot;
 
     #[test]
     fn a_saved_moment_comes_back_as_it_was_read() {
@@ -228,7 +252,7 @@ mod tests {
             closed: vec![Region::Level],
             reads: vec![
                 Read {
-                    cards: vec![(true, true)],
+                    cards: vec![(true, true).into()],
                     ..read(&shop)
                 },
                 Read {
@@ -245,6 +269,8 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(back.len(), 2);
+        let saved = String::from_utf8(lines).unwrap();
+        assert!(saved.contains(r#""cards":[[true,true]]"#), "{saved}");
         for back in &back {
             assert_eq!(back.closed, moment.closed);
             assert_eq!(back.reads[0].reading, shop);

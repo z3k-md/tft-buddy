@@ -13,14 +13,14 @@ use crate::dataset::game_of;
 use crate::panel;
 use crate::pipelines;
 use crate::pipelines::board::{BoardPipeline, Phase, RoundKind};
-use crate::state::{Reading, Stage};
+use crate::state::{Reading, RoundSeen};
 
 /// Reads saved cuts the way they're scored: each alone, by a new pipeline, a board cut in the
 /// kind of round it was captured in.
 pub struct CutReader {
     ocr: Arc<dyn TextReader>,
-    /// Each match's stage cuts, `(t_ms, round)`: the round labelled, or else read.
-    stages: BTreeMap<String, Vec<(u64, Option<Stage>)>>,
+    /// What each match's stage cuts show ([`stage_in`]).
+    stages: BTreeMap<String, Vec<RoundSeen>>,
 }
 
 /// What a [`CutReader`] made of a cut.
@@ -38,7 +38,7 @@ pub struct CutRead {
 impl CutReader {
     /// A reader of the cuts in `pngs`, reading text with `ocr`.
     pub fn new(ocr: Arc<dyn TextReader>, pngs: &[PathBuf]) -> Self {
-        let mut stages: BTreeMap<String, Vec<(u64, Option<Stage>)>> = BTreeMap::new();
+        let mut stages: BTreeMap<String, Vec<RoundSeen>> = BTreeMap::new();
         for png in pngs {
             if let Some(seen) = stage_in(png) {
                 stages.entry(game_of(png)).or_default().push(seen);

@@ -15,7 +15,8 @@ pub struct Compare {
 }
 
 /// Compares a reading's values with a label of `region`: whole, and field by field. A board's are
-/// its units, by place and star.
+/// its units, by place and star. The fields are the label's: one that only the reading has costs it
+/// `exact` and no more. That stays so, as old runs' scores are compared with new ones.
 pub fn compare(region: Region, expect: &Value, got: &Value) -> Compare {
     if region == Region::Board {
         return compare_board(expect, got);

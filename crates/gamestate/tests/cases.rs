@@ -193,20 +193,28 @@ fn locked_cases_read_right() {
     outcomes.sort_by_key(|(i, _)| *i);
     assert_eq!(outcomes.len(), pngs.len());
 
-    // region -> (cases, right, locked)
-    let mut tally: BTreeMap<&str, (usize, usize, usize)> = BTreeMap::new();
+    #[derive(Default)]
+    struct Tally {
+        cases: usize,
+        right: usize,
+        locked: usize,
+    }
+    let mut by_region: BTreeMap<&str, Tally> = BTreeMap::new();
     let mut failures = Vec::new();
     for (_, case) in outcomes {
-        let of_region = tally.entry(case.region).or_default();
-        of_region.0 += 1;
-        of_region.1 += usize::from(case.right);
-        of_region.2 += usize::from(case.locked);
+        let tally = by_region.entry(case.region).or_default();
+        tally.cases += 1;
+        tally.right += usize::from(case.right);
+        tally.locked += usize::from(case.locked);
         if case.locked && !case.right {
             failures.push(case.misread);
         }
     }
-    for (region, (cases, right, locked)) in tally {
-        println!("{region}: {right}/{cases} right, {locked} locked");
+    for (region, t) in by_region {
+        println!(
+            "{region}: {}/{} right, {} locked",
+            t.right, t.cases, t.locked
+        );
     }
     assert!(
         failures.is_empty(),
