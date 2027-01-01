@@ -5,7 +5,7 @@
   // dragged to a free hex, nothing more. An instrument tints the hexes it empowers, and the allies
   // standing there get a sea-blue ring. Every change goes out as an event: the plan only changes when
   // Rust's new state comes back.
-  import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import {
     aimRosterDrop,
     geometry,
@@ -24,6 +24,7 @@
   import SummonToken from './SummonToken.vue';
   import type { TraitTally } from '../tally';
   import { useTokenDrag } from './useTokenDrag';
+  import { useWidth } from './useWidth';
   import { clientRect } from '../../ui/zoom';
 
   const props = defineProps<{
@@ -52,18 +53,7 @@
 
   const wrap = ref<HTMLElement | null>(null);
   const boardEl = ref<HTMLElement | null>(null);
-  const width = ref(500);
-  let observer: ResizeObserver | null = null;
-  onMounted(() => {
-    // Width only, a frame later: resizing the board changes the wrap's height, which must not
-    // feed back into the same observer pass.
-    observer = new ResizeObserver(([e]) => {
-      const w = Math.round(e.contentRect.width);
-      if (w !== width.value) requestAnimationFrame(() => (width.value = w));
-    });
-    if (wrap.value) observer.observe(wrap.value);
-  });
-  onBeforeUnmount(() => observer?.disconnect());
+  const width = useWidth(wrap, 500);
 
   const g = computed<Geometry>(() => {
     // The odd rows sit half a hex over, so the board is half a hex wider than its columns.
