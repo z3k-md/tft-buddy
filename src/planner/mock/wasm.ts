@@ -6,11 +6,10 @@ import type { Commands, Plan, PlanUnit } from '../../contract';
 export interface Start {
   /** A set pack (data/setpack.json is the one used when null). */
   pack: unknown;
+  /** The first is up. */
   plans: Plan[];
   /** Who stands on the board in the game, which Snapshot copies. */
   fielded: PlanUnit[];
-  /** Whether there's a stats server. */
-  stats: boolean;
 }
 
 const file = new URL(

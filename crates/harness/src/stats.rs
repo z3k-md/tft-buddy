@@ -4,13 +4,8 @@
 use std::cell::OnceCell;
 use std::sync::Arc;
 
-use buddy_link::{Boards, Builds, StatsPack, holders};
-use buddy_planner::Team;
+use buddy_link::{Boards, Builds, OverviewPack, StatsOverview, StatsPack, StatsStatus, holders};
 use buddy_set::Catalog;
-use serde_json::{Value, json};
-
-/// The items of a full build.
-const FULL_BUILD: usize = 3;
 
 pub struct Stats {
     pub pack: StatsPack,
@@ -38,25 +33,20 @@ impl Stats {
         })
     }
 
-    /// `stats_overview`'s pack: what the server sent, and what the app works out from it.
-    pub fn overview(&self) -> Value {
+    pub fn overview(&self, now_ms: u64) -> StatsOverview {
         let mut held_by = holders(&self.pack);
         held_by.extend(self.boards().special_holders());
-        let mut pack = json!(self.pack);
-        pack["preferred"] = json!(Builds::preferred(&self.pack));
-        pack["held_by"] = json!(held_by);
-        pack["explorer_boards"] = json!("fixture");
-        pack["explorer_status"] = json!({ "kind": "ready" });
-        pack
-    }
-
-    /// Who of a team has a full build on them.
-    pub fn holders(&self, team: &Team) -> Vec<String> {
-        let found = self.boards().breakdown(&team.unit_ids, &team.bonus_traits);
-        let units = found.into_iter().flat_map(|b| b.units);
-        units
-            .filter(|u| u.item_ids.len() >= FULL_BUILD)
-            .map(|u| u.unit_id)
-            .collect()
+        let pack = OverviewPack::new(
+            &self.pack,
+            Builds::preferred(&self.pack),
+            held_by,
+            Some("fixture".into()),
+            StatsStatus::Ready,
+        );
+        StatsOverview {
+            status: StatsStatus::Ready,
+            fetched_ms: Some(now_ms),
+            pack: Some(pack),
+        }
     }
 }

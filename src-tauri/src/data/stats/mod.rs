@@ -12,7 +12,6 @@
 //! has a pack for each choice, and the boards of the others are left out as they load.
 
 pub mod commands;
-mod overview;
 mod shown;
 #[cfg(test)]
 mod tests;
@@ -24,21 +23,17 @@ use std::time::Duration;
 
 use buddy_link::{
     BoardStore, Boards, Builds, Cache, Cached, Client, ExplorerFiles, Finish, Late, LinkError,
-    Sample, StatsPack,
+    Sample, StatsOverview, StatsPack, StatsStatus,
 };
 use buddy_set::Catalog;
 
 use crate::locks::lock;
 use crate::settings::ServerSettings;
 use crate::threads;
-pub use overview::{StatsOverview, StatsStatus};
 use shown::{Loaded, Pack, Shown};
 
 /// How often the server is asked for a newer pack while one is set.
 const REFRESH_EVERY: Duration = Duration::from_secs(60 * 60);
-
-/// The items of a full build. Thief's Gloves fill every slot as one, and go on whoever is left.
-const FULL_BUILD: usize = 3;
 
 /// Who is asked, and for whose games.
 struct Source {
@@ -303,18 +298,13 @@ impl Stats {
     }
 
     /// Who of a team, given with its +1 traits, has a full build on the ranked boards; nobody while
-    /// those aren't here, or when hardly anyone plays it.
+    /// those aren't here.
     pub fn holders(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<String> {
         let Ok(loaded) = self.boards() else {
             return Vec::new();
         };
         let _span = buddy_perf::span("stats.holders");
-        let found = loaded.boards.breakdown(unit_ids, bonus_traits);
-        let units = found.into_iter().flat_map(|b| b.units);
-        units
-            .filter(|u| u.item_ids.len() >= FULL_BUILD)
-            .map(|u| u.unit_id)
-            .collect()
+        loaded.boards.full_builds(unit_ids, bonus_traits)
     }
 
     /// How the boards that got late placed with this Collab group; `None` when the pack doesn't say.

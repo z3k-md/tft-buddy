@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use buddy_link::{Boards, Builds, Filter, Levels, Term};
+use buddy_link::{Builds, Filter, Levels, Term};
 use buddy_planner::{
     BoardSeen, CollabPickArgs, DoneArgs, EditError, EditOutcome, FieldedUnit, HeldChampion, Hex,
     Match, Plan, PlanState, PlanStore, PlanUnit, PlannerEditArgs, PlansFile, Said, SnapshotOutcome,
@@ -74,8 +74,6 @@ struct Start {
     plans: Vec<Plan>,
     /// Who stands on the board in the game.
     fielded: Vec<PlanUnit>,
-    /// Whether there's a stats server.
-    stats: bool,
 }
 
 pub struct App {
@@ -83,7 +81,7 @@ pub struct App {
     store: PlanStore,
     this_match: Match,
     fielded: Vec<PlanUnit>,
-    stats: Option<Stats>,
+    stats: Stats,
 }
 
 /// Answers a call, `[now_ms, { command, args }]`, with `{ Ok }` or, refused, `{ Err }`.
@@ -125,7 +123,7 @@ impl App {
             store: PlanStore::new(catalog.clone(), Some(file), now_ms),
             this_match: Match::resume(catalog.clone(), None, now_ms),
             fielded: start.fielded,
-            stats: start.stats.then(|| Stats::new(catalog.clone())),
+            stats: Stats::new(catalog.clone()),
             catalog,
         }
     }
@@ -156,28 +154,25 @@ impl App {
                 }
                 written(self.this_match.done())
             }
-            Command::StatsOverview => written(&match &self.stats {
-                Some(stats) => json!({
-                    "status": { "kind": "ready" },
-                    "fetched_ms": now_ms,
-                    "pack": stats.overview(),
-                }),
-                None => json!({ "status": { "kind": "off" }, "fetched_ms": null, "pack": null }),
-            }),
+            Command::StatsOverview => written(&self.stats.overview(now_ms)),
             Command::StatsBuilds { unit_id, holding } => {
-                let stats = self.stats.as_ref();
-                written(&stats.map(|s| Builds::of(&s.pack, &unit_id, &holding)))
+                written(&Builds::of(&self.stats.pack, &unit_id, &holding))
             }
             Command::StatsFinishes { unit_ids } => {
-                let stats = self.stats.as_ref();
-                written(&stats.map_or_else(Vec::new, |s| s.pack.finishes_for(&unit_ids)))
+                written(&self.stats.pack.finishes_for(&unit_ids))
             }
             Command::StatsExplore { terms, levels } => {
-                let answer = self.boards()?.explore(&terms, levels.unwrap_or_default());
+                let answer = self
+                    .stats
+                    .boards()
+                    .explore(&terms, levels.unwrap_or_default());
                 written(&answer.map_err(|e| e.to_string())?)
             }
             Command::StatsTable { filters, levels } => {
-                let answer = self.boards()?.table(&filters, levels.unwrap_or_default());
+                let answer = self
+                    .stats
+                    .boards()
+                    .table(&filters, levels.unwrap_or_default());
                 written(&answer.map_err(|e| e.to_string())?)
             }
             Command::StatsFit {
@@ -186,24 +181,19 @@ impl App {
                 levels,
             } => {
                 let levels = levels.unwrap_or_default();
-                written(&self.boards()?.fit(&team, &unit_id, levels))
+                written(&self.stats.boards().fit(&team, &unit_id, levels))
             }
             Command::StatsBreakdown {
                 unit_ids,
                 bonus_traits,
-            } => written(&self.boards()?.breakdown(&unit_ids, &bonus_traits)),
-            Command::StatsEmblemSplit => written(&self.boards()?.emblem_split()),
+            } => written(&self.stats.boards().breakdown(&unit_ids, &bonus_traits)),
+            Command::StatsEmblemSplit => written(&self.stats.boards().emblem_split()),
         }
     }
 
-    fn boards(&self) -> Result<&Boards, &'static str> {
-        let stats = self.stats.as_ref().map(Stats::boards);
-        stats.ok_or("This needs a catalog server with stats for this set.")
-    }
-
     fn holders(&self, team: &Team) -> Vec<String> {
-        let stats = self.stats.as_ref();
-        stats.map_or_else(Vec::new, |s| s.holders(team))
+        let boards = self.stats.boards();
+        boards.full_builds(&team.unit_ids, &team.bonus_traits)
     }
 
     fn edit(&mut self, args: PlannerEditArgs, now_ms: u64) -> Result<EditOutcome, EditError> {

@@ -7,17 +7,6 @@ import type { Answer, invoke, listen } from '../../ipc';
 import { plannerBridge, type PlannerBridge } from '../bridge';
 import { startPlanner } from './wasm';
 
-export interface MockOptions {
-  /** A set pack in place of the bundled one. */
-  pack?: unknown;
-  /** The three fixture plans if left out; the first is up. */
-  plans?: Plan[];
-  /** No stats server set. */
-  noStats?: boolean;
-  /** Unit ids ticked off this match. */
-  done?: string[];
-}
-
 const NAMES: Record<string, string> = {
   ionic_spark: 'Ionic Spark Jinx',
   akali_kda: 'K/DA Akali',
@@ -27,10 +16,9 @@ const PLANS = (plansFixture as { name: string; value: Plan }[])
   .filter((c) => NAMES[c.name])
   .map((c) => ({ ...c.value, name: NAMES[c.name] }));
 
-export function createMockBridge(opts: MockOptions = {}): PlannerBridge {
-  const { pack = null, plans = PLANS, noStats = false, done = [] } = opts;
-  const planner = startPlanner({ pack, plans, fielded: PLANS[0].units, stats: !noStats });
-  for (const unit_id of done) planner('planner_done', { args: { unit_id, done: true } });
+/** On a set pack, or the bundled one. */
+export function createMockBridge(pack: unknown = null): PlannerBridge {
+  const planner = startPlanner({ pack, plans: PLANS, fielded: PLANS[0].units });
 
   /** What none of it answers. */
   const others: Partial<Commands> = {

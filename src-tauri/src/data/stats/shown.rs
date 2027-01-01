@@ -4,10 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use buddy_link::{
-    Boards, Builds, Cached, ExplorerFiles, Holders, Levels, Sample, StatsPack, holders,
+    Boards, Builds, Cached, ExplorerFiles, Holders, Levels, OverviewPack, Sample, StatsPack,
+    StatsStatus, holders,
 };
-
-use super::overview::{OverviewPack, StatsStatus};
 
 pub struct Pack {
     pub cached: Cached<StatsPack>,
@@ -100,27 +99,16 @@ impl Shown {
     }
 
     pub fn overview(&self) -> OverviewPack {
-        let pack = &self.pack.cached.pack;
         let mut held_by = self.pack.held_by.clone();
         if let Some(loaded) = &self.boards {
             held_by.extend(loaded.holders.clone());
         }
-        OverviewPack {
-            set: pack.set,
-            patch: pack.patch.clone(),
-            platform: pack.platform.clone(),
-            lobby_floor_score: pack.lobby_floor_score,
-            rank: pack.rank,
-            rank_by: pack.rank_by,
-            average: pack.average,
-            sampled_boards: pack.sampled_boards,
-            comps: pack.comps.clone(),
-            items: pack.items.clone(),
-            preferred: self.pack.preferred.clone(),
+        OverviewPack::new(
+            &self.pack.cached.pack,
+            self.pack.preferred.clone(),
             held_by,
-            emblems: pack.emblems.clone(),
-            explorer_boards: self.boards.as_ref().map(|b| b.name()),
-            explorer_status: self.boards_status(),
-        }
+            self.boards.as_ref().map(|b| b.name()),
+            self.boards_status(),
+        )
     }
 }

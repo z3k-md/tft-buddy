@@ -4,12 +4,12 @@
 use std::sync::Arc;
 
 use buddy_link::{
-    Boards, Breakdown, Builds, EmblemSplit, Explored, Filter, Finish, Fit, Levels, Table, Term,
+    Boards, Breakdown, Builds, EmblemSplit, Explored, Filter, Finish, Fit, Levels, StatsOverview,
+    Table, Term,
 };
 use tauri::State;
 
 use super::Stats;
-use super::overview::StatsOverview;
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn stats_overview(stats: State<'_, Arc<Stats>>) -> StatsOverview {

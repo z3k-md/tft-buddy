@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use buddy_link::stats::{StatsComp, StatsEmblem};
-use buddy_link::{Holders, Rank, RankedBy, SampleAverage};
 use serde::Serialize;
 use ts_rs::TS;
+
+use crate::stats::{StatsComp, StatsEmblem};
+use crate::{Holders, Rank, RankedBy, SampleAverage, StatsPack};
 
 /// Where the stats stand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -60,4 +61,33 @@ pub struct OverviewPack {
     pub explorer_boards: Option<String>,
     /// Whether those are this pack's: while they download, or can't be, the ones before it stay.
     pub explorer_status: StatsStatus,
+}
+
+impl OverviewPack {
+    /// What the server sent, with what the app works out from it and from the ranked boards.
+    pub fn new(
+        pack: &StatsPack,
+        preferred: BTreeMap<String, Vec<String>>,
+        held_by: Holders,
+        explorer_boards: Option<String>,
+        explorer_status: StatsStatus,
+    ) -> Self {
+        Self {
+            set: pack.set,
+            patch: pack.patch.clone(),
+            platform: pack.platform.clone(),
+            lobby_floor_score: pack.lobby_floor_score,
+            rank: pack.rank,
+            rank_by: pack.rank_by,
+            average: pack.average,
+            sampled_boards: pack.sampled_boards,
+            comps: pack.comps.clone(),
+            items: pack.items.clone(),
+            preferred,
+            held_by,
+            emblems: pack.emblems.clone(),
+            explorer_boards,
+            explorer_status,
+        }
+    }
 }

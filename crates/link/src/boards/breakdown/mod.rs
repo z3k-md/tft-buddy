@@ -28,6 +28,8 @@ const MIN_USUAL: u32 = 10;
 const MIN_EMBLEM_BOARDS: usize = 200;
 /// Fewest champions for a board to be told from others: hardly a game ends on fewer.
 pub const MIN_TEAM: usize = 6;
+/// The items of a full build. Thief's Gloves fill every slot as one, and go on whoever is left.
+const FULL_BUILD: usize = 3;
 /// The largest team a champion joins.
 const LARGEST_TEAM: usize = 10;
 
@@ -182,6 +184,17 @@ impl Boards {
             swaps,
             components: self.components(&pool),
         })
+    }
+
+    /// Who of a team, given with its +1 traits, has a full build; nobody when it has no
+    /// [`Self::breakdown`].
+    pub fn full_builds(&self, unit_ids: &[String], bonus_traits: &[String]) -> Vec<String> {
+        let found = self.breakdown(unit_ids, bonus_traits);
+        let units = found.into_iter().flat_map(|b| b.units);
+        units
+            .filter(|u| u.item_ids.len() >= FULL_BUILD)
+            .map(|u| u.unit_id)
+            .collect()
     }
 
     fn near(&self, team: Units) -> Vec<Game> {

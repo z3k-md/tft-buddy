@@ -9,7 +9,7 @@ use std::process::Command;
 
 use buddy_link::{
     Breakdown, Builds, EmblemSplit, Explored, Filter, Finish, Fit, Levels, MAX_FILTERS, MAX_TERMS,
-    MIN_TEAM, THIN_COPIES, Table, Term, gamedata::GameData,
+    MIN_TEAM, StatsOverview, THIN_COPIES, Table, Term, gamedata::GameData,
 };
 use buddy_planner::{
     BACK_FILL, BOARD_COLS, BOARD_ROWS, CODE_SLOTS, CollabPickArgs, DoneArgs, EditError,
@@ -22,7 +22,6 @@ use syn::{Attribute, Expr, FnArg, GenericArgument, Item, ItemFn, Lit, Meta, Path
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::data::art::ArtManifest;
-use crate::data::stats::StatsOverview;
 use crate::dev::perf::page_times::UiSpan;
 use crate::events;
 use crate::settings::{ServerSettings, Settings};
