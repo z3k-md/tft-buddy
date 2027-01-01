@@ -52,19 +52,18 @@ function has(plan: PlanSummary, terms: readonly Term[], index: CatalogIndex): bo
   });
 }
 
-/** The saved boards a search finds: with everything searched, or by the text. Two with the same
- * board show once; the search comes first, so one hidden for that is still found by its name. */
+/** The saved boards a search finds: with every term in it, and all that's typed, by what it means
+ * (`typed.terms`) or by name. Two with the same board show once; the search comes first, so one
+ * hidden for that is still found by its name. */
 export function savedBoards(
   plans: readonly PlanSummary[],
   index: CatalogIndex,
   terms: readonly Term[],
-  text: string
+  typed: { text: string; terms?: readonly Term[] }
 ): PlanSummary[] {
-  const typed = text.trim();
   const finds = (p: PlanSummary) =>
-    (!typed && !terms.length) ||
-    (terms.length > 0 && has(p, terms, index)) ||
-    (!!typed && compMatches(p, typed, index));
+    has(p, terms, index) &&
+    (compMatches(p, typed.text, index) || (!!typed.terms && has(p, typed.terms, index)));
   const found = plans.filter((p) => p.saved && p.unit_ids.length && finds(p));
   return found.filter((p) => planWith(found, p.unit_ids, p.bonus_traits, '')?.id === p.id);
 }

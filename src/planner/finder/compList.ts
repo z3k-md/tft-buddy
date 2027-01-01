@@ -79,7 +79,7 @@ type CompListRow = { id: string; board: PlanSummary } | { id: string; comp: List
 export type CompList = ReturnType<typeof useCompList>;
 
 export function useCompList({ index, bridge, pack, plans, finder }: CompListOptions) {
-  const { question, levels, text, hit, comp, answer, ranked, tab } = finder;
+  const { terms: chips, question, levels, text, hit, comp, answer, ranked, tab } = finder;
   const sort = ref<CompSort>('avg_place');
   /** Which of a comp's boards count, with nothing searched. */
   const emblems = ref<EmblemFilter>('any');
@@ -95,7 +95,12 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
   const by = computed(() => (sorts.value.includes(sort.value) ? sort.value : 'avg_place'));
 
   const saved = computed(() =>
-    index.value ? savedBoards(plans.value, index.value, question.value, text.value) : []
+    index.value
+      ? savedBoards(plans.value, index.value, chips.value, {
+          text: text.value,
+          terms: hit.value && question.value,
+        })
+      : []
   );
 
   const unsorted = computed<CompSection[]>(() => {

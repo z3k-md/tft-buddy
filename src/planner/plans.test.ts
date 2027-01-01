@@ -16,7 +16,7 @@ const plan = (id: string, ...unit_ids: string[]): PlanSummary => ({
 });
 
 const shown = (plans: PlanSummary[], text = '', ...terms: Term[]) =>
-  savedBoards(plans, index, terms, text).map((p) => p.id);
+  savedBoards(plans, index, terms, { text }).map((p) => p.id);
 
 test('saved boards show once each, and never an empty one', () => {
   const plans = [
@@ -43,7 +43,7 @@ test('saved boards show once each, and never an empty one', () => {
   expect(planWith(plans, ['x'], [], 'a')?.id).toBe('c');
 });
 
-test('a search finds the saved boards with everything in it, or by the text', () => {
+test('a search finds the saved boards with everything in it', () => {
   const pentakill = index.traits.find((t) => t.name === 'Pentakill')!;
   const [a, b, c] = index.membersOf(pentakill.id).map((u) => u.id);
   const emblem = index.emblems.find((e) => e.trait.id === pentakill.id)!.item.id;
@@ -57,7 +57,13 @@ test('a search finds the saved boards with everything in it, or by the text', ()
   expect(shown(plans, '', kayle, { kind: 'item', id: emblem, on: null })).toEqual(['spat']);
   // A board has no other items.
   expect(shown(plans, '', { kind: 'item', id: 'DA_InfinityEdge', on: null })).toEqual([]);
-  expect(shown(plans, 'two', kayle)).toEqual(['three', 'spat', 'two']);
+  // What's typed is one more thing: a board's name, or what it means.
+  expect(shown(plans, 'two', kayle)).toEqual([]);
+  expect(shown(plans, 'thr', kayle)).toEqual(['three']);
+  const typed = (text: string, ...terms: Term[]) =>
+    savedBoards(plans, index, [kayle], { text, terms }).map((p) => p.id);
+  expect(typed('3 pentakill', kayle, at3)).toEqual(['three', 'spat']);
+  expect(typed('two', kayle, { kind: 'unit', id: c, star: 2, exact: false })).toEqual(['three']);
 });
 
 test("a row shows ten champions, the plan's dearest", () => {
