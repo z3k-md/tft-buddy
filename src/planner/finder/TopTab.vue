@@ -3,7 +3,7 @@
   // it. What a champion would change on the player's board comes first, then the comps; then, by
   // what is searched, who holds what in the comp named, a trait's champions, what components make,
   // who holds an item, and a champion's items and emblems.
-  import { computed, toRef } from 'vue';
+  import { computed, ref, toRef } from 'vue';
   import type { PlannerBridge } from '../bridge';
   import BoardChanges from './BoardChanges.vue';
   import BuildRow from './BuildRow.vue';
@@ -11,6 +11,7 @@
   import ChampionEmblems from './ChampionEmblems.vue';
   import ChampionLists from './ChampionLists.vue';
   import { headingOf, type CompList } from './compList';
+  import { useMarkedInView } from './cursor';
   import Face from '../parts/Face.vue';
   import type { Finder } from './finder';
   import ItemGrid from './ItemGrid.vue';
@@ -49,6 +50,8 @@
   }>();
   const { question, comp: named, par, showItems } = props.finder;
   const { top, markedId } = props.comps;
+  const root = ref<HTMLElement | null>(null);
+  useMarkedInView(markedId, root);
   const { builds, items, kinds, kind, slams, known, pick, put, letGo } = useItemList({
     index: () => props.index,
     pack: toRef(props, 'pack'),
@@ -94,7 +97,7 @@
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <BoardChanges
       :index="index"
       :plan="plan"

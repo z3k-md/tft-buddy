@@ -1,9 +1,10 @@
 <script setup lang="ts">
   // The Comps tab: the player's saved boards, then the ranked comps (compList.ts). Either
   // opens with a click.
-  import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
+  import { computed, onBeforeUnmount, onDeactivated, ref } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import { firstRows, headingOf, type CompList } from './compList';
+  import { useMarkedInView } from './cursor';
   import type { EmblemFilter } from './emblemSplit';
   import type { ListedComp } from './listedComp';
   import { useGradual } from './gradual';
@@ -61,13 +62,7 @@
   const sectionsBuilt = computed(() =>
     firstRows(sections.value, limit.value - savedBuilt.value.length)
   );
-  watch(markedId, async (id) => {
-    if (!id) return;
-    // The keyboard can be on a row that isn't there yet.
-    finish();
-    await nextTick();
-    root.value?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
-  });
+  useMarkedInView(markedId, root, finish);
 
   /** The saved board whose × was clicked once. */
   const deleting = ref<string | null>(null);

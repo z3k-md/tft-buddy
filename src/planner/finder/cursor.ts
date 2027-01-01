@@ -1,5 +1,5 @@
 // The row of a list the keyboard is on.
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch, type Ref } from 'vue';
 
 /** `showing`: the list is on screen. While it isn't, the keyboard is on none of it and stays where
  * it was. Other rows, and it starts over. */
@@ -29,4 +29,19 @@ export function useCursor<Row extends { id: string }>(
       at.value = rows().findIndex((r) => r.id === id);
     },
   };
+}
+
+/** Keeps the row with `markedId` in sight, the one of `list` that is `aria-current`. */
+export function useMarkedInView(
+  markedId: Readonly<Ref<string | null>>,
+  list: Readonly<Ref<HTMLElement | null>>,
+  /** Builds the rows that aren't there yet. */
+  build?: () => void
+) {
+  watch(markedId, async (id) => {
+    if (!id) return;
+    build?.();
+    await nextTick();
+    list.value?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  });
 }
