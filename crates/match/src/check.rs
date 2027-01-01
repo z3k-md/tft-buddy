@@ -15,8 +15,14 @@ use crate::state::{
 pub struct Checker {
     /// The set's units, summons, dummies and traits.
     ids: BTreeSet<String>,
-    /// The last state's id, and when it knew each of its fields as of.
-    last: Option<(u64, BTreeMap<String, u64>)>,
+    /// The newest that each field was ever known.
+    newest: BTreeMap<String, Newest>,
+}
+
+/// As of when a field was known, and the id of the state that said so.
+struct Newest {
+    id: u64,
+    as_of_ms: u64,
 }
 
 impl Checker {
@@ -24,7 +30,7 @@ impl Checker {
     pub fn new(ids: impl IntoIterator<Item = String>) -> Self {
         Self {
             ids: ids.into_iter().collect(),
-            last: None,
+            newest: BTreeMap::new(),
         }
     }
 
@@ -111,21 +117,21 @@ impl Checker {
 
     /// Nothing is known as of earlier than it was before, and nothing is kept from what is over.
     fn times(&mut self, state: &MatchState, wrong: &mut Vec<String>) {
-        let now = times(state);
-        if let Some((id, before)) = &self.last {
-            for (field, t) in &now {
-                match before.get(field) {
-                    Some(was) if t < was => {
-                        wrong.push(format!("{field} went back from {was} to {t}"));
-                    }
-                    Some(was) if t == was && *id != state.id => {
-                        wrong.push(format!("{field} kept from the match before"));
-                    }
-                    _ => {}
+        let id = state.id;
+        for (field, as_of_ms) in times(state) {
+            match self.newest.get(&field) {
+                Some(was) if was.id == id && as_of_ms < was.as_of_ms => {
+                    let was = was.as_of_ms;
+                    wrong.push(format!("{field} went back from {was} to {as_of_ms}"));
+                }
+                Some(was) if was.id != id && as_of_ms <= was.as_of_ms => {
+                    wrong.push(format!("{field} kept from the match before"));
+                }
+                _ => {
+                    self.newest.insert(field, Newest { id, as_of_ms });
                 }
             }
         }
-        self.last = Some((state.id, now));
     }
 }
 
@@ -134,7 +140,7 @@ fn value<T>(field: &Option<Latest<T>>) -> Option<&T> {
 }
 
 /// When each field that has a value was known as of.
-fn times(state: &MatchState) -> BTreeMap<String, u64> {
+fn times(state: &MatchState) -> Vec<(String, u64)> {
     fn at<T>(field: &Option<Latest<T>>) -> Option<u64> {
         field.as_ref().map(|f| f.as_of_ms)
     }
@@ -285,5 +291,34 @@ mod tests {
             checker.see(&gold(1, 9)),
             ["gold kept from the match before"]
         );
+    }
+
+    #[test]
+    fn a_state_without_a_field_doesnt_make_the_checker_forget_it() {
+        let gold = |id, t| MatchState {
+            id,
+            gold: as_of(t, 30),
+            ..MatchState::default()
+        };
+        let blank = |id| MatchState {
+            id,
+            ..MatchState::default()
+        };
+        let mut checker = checker();
+        for fine in [gold(0, 10), blank(0)] {
+            assert!(checker.see(&fine).is_empty());
+        }
+        assert_eq!(checker.see(&gold(0, 9)), ["gold went back from 10 to 9"]);
+        // A whole match without one, too.
+        for blank in [blank(1), blank(2)] {
+            assert!(checker.see(&blank).is_empty());
+        }
+        for t in [9, 10] {
+            assert_eq!(
+                checker.see(&gold(2, t)),
+                ["gold kept from the match before"]
+            );
+        }
+        assert!(checker.see(&gold(2, 11)).is_empty());
     }
 }
