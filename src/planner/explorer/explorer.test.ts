@@ -11,6 +11,7 @@ import {
   itemId,
   KAYLE,
   pack,
+  PENTAKILL,
   RAGEBLADE,
   said,
   SMEECH,
@@ -123,6 +124,16 @@ describe('useExplorer', () => {
     expect(filters()).toEqual(['Kayle 2', '5 Pentakill']);
     type('smeech 2 pentakill');
     expect(filters()[0]).toBe('Kayle 2');
+  });
+
+  test('a click on a trait goes to its next breakpoint, and from the last to the first', () => {
+    const { explorer, type, filters } = setup();
+    const { breakpoints } = index.trait(PENTAKILL)!;
+    type(`${breakpoints.at(-2)} pentakill`);
+    explorer.filters.turn(0);
+    expect(filters()).toEqual([`${breakpoints.at(-1)} Pentakill`]);
+    explorer.filters.turn(0);
+    expect(filters()).toEqual([`${breakpoints[0]} Pentakill`]);
   });
 
   test('comps go by their average, and keep a sort of their own', () => {
