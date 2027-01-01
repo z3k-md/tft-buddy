@@ -163,7 +163,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(planner.clone());
 
     windows::create(app);
-    tray::create(app)?;
+    if let Err(e) = tray::create(app) {
+        log::error!("couldn't create the tray icon: {e}");
+    }
 
     let match_on = {
         let planner = planner.clone();
@@ -181,14 +183,14 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         }
         Err(e) => shared.error(format!("couldn't start the capture service: {e}")),
     }
-    follow::start(app.clone(), shared.clone())?;
+    follow::start(app.clone(), shared.clone());
     if let Some(reader) = reader {
         live_match::start(app, reader);
     }
     if DEV {
         dev::start(app, &shared);
     }
-    start_status_ticker(app.clone(), shared.clone())?;
+    start_status_ticker(app.clone(), shared.clone());
     // A new install shows itself: with TFT closed there's only the tray icon to find.
     if !shared.settings.get().welcomed {
         panel::open(app);
@@ -209,21 +211,18 @@ fn bundled_data(app: &AppHandle) -> Option<PathBuf> {
 }
 
 /// Sends `status` to every window once a second.
-fn start_status_ticker(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<()> {
-    std::thread::Builder::new()
-        .name("buddy-status".into())
-        .spawn(move || {
-            loop {
-                {
-                    let _span = buddy_perf::span("status");
-                    let status = shared.status();
-                    events::STATUS.send(&app, &status);
-                    tray::update(&app, &status);
-                }
-                std::thread::sleep(STATUS_TICK);
+fn start_status_ticker(app: AppHandle, shared: Arc<Shared>) {
+    threads::spawn("buddy-status", "the status ticker", move || {
+        loop {
+            {
+                let _span = buddy_perf::span("status");
+                let status = shared.status();
+                events::STATUS.send(&app, &status);
+                tray::update(&app, &status);
             }
-        })?;
-    Ok(())
+            std::thread::sleep(STATUS_TICK);
+        }
+    });
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::planner::Planner;
 use crate::status::Shared;
+use crate::threads;
 use crate::windows::hotkey::{self, Hotkey, Opens};
 use crate::windows::native_window::{self, Rect};
 use crate::windows::panel::{self, Surface};
@@ -85,20 +86,17 @@ impl Seen {
 }
 
 /// Follows the game for the life of the app.
-pub fn start(app: AppHandle, shared: Arc<Shared>) -> std::io::Result<()> {
-    std::thread::Builder::new()
-        .name("buddy-follow".into())
-        .spawn(move || {
-            let mut chords = [Hotkey::new(Opens::Plan), Hotkey::new(Opens::Board)];
-            loop {
-                {
-                    let _span = buddy_perf::span("follow");
-                    tick(&app, &shared, &mut chords);
-                }
-                std::thread::sleep(EVERY);
+pub fn start(app: AppHandle, shared: Arc<Shared>) {
+    threads::spawn("buddy-follow", "following the game", move || {
+        let mut chords = [Hotkey::new(Opens::Plan), Hotkey::new(Opens::Board)];
+        loop {
+            {
+                let _span = buddy_perf::span("follow");
+                tick(&app, &shared, &mut chords);
             }
-        })?;
-    Ok(())
+            std::thread::sleep(EVERY);
+        }
+    });
 }
 
 fn tick(app: &AppHandle, shared: &Shared, [plan, board]: &mut [Hotkey; 2]) {

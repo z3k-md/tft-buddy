@@ -1,5 +1,6 @@
 //! The tray icon, the app's only lasting presence outside the game: its menu opens the planner or
-//! its Settings over TFT, or on the desk without it, and exits. The menu shows the chord.
+//! its Settings over TFT, or on the desk without it, and exits. The menu shows the chord. Should it
+//! fail, starting the app again opens the planner, whose Settings exits too.
 
 use std::sync::Mutex;
 
