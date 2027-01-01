@@ -13,6 +13,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 pub use augments::Augment;
+use augments::AugmentsKnown;
 pub(crate) use board::units_shown;
 pub use board::{BoardRead, BoardUnit};
 pub(crate) use reading::Fresh;
@@ -61,9 +62,8 @@ pub struct GameState {
     pub augments: Known<Vec<Augment>>,
     /// Who has Collab this match, so far as the game has shown it.
     pub collab: CollabSeen,
-    /// The newest round in which it was known which augments the player had.
     #[serde(skip)]
-    pub(crate) augments_in: Option<Stage>,
+    pub(crate) augments_known: Option<AugmentsKnown>,
     /// Which champion each unit is, followed from board to board.
     #[serde(skip)]
     pub(crate) units: Units,

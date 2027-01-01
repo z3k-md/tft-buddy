@@ -51,42 +51,58 @@ impl Augment {
     }
 }
 
+/// The newest round in which it was known which augments the player had, and how many they were: any
+/// after them came since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct AugmentsKnown {
+    round: Stage,
+    count: usize,
+}
+
+impl AugmentsKnown {
+    /// No more than one pick has come since, by the round `now`.
+    fn one_pick_by(self, now: Stage) -> bool {
+        let since = |pick: &&Stage| self.round < **pick && **pick <= now;
+        PICKS.iter().filter(since).count() <= 1
+    }
+}
+
 impl GameState {
     /// Takes in the strip of augments. An augment keeps the round it was first seen in, which also
-    /// tells the versions with one icon apart, so a round is given only when it's sure: when no
-    /// more than one pick has come since the strip was last known.
+    /// tells the versions with one icon apart, so a round is given only when it's sure: when it's
+    /// in sight, and no more than one pick has come since the strip was last known. One that comes
+    /// while the round is out of sight waits for it.
     pub(super) fn read_augments(&mut self, read: Option<Vec<Augment>>, t_ms: u64) -> bool {
-        let now = self.stage.value;
+        let now = self.stage.now().copied();
         let Some(read) = read else {
             // Nothing there means no augments only before the first pick: later, it's covered.
-            if now.is_some_and(|now| now < PICKS[0]) {
-                self.augments_in = now;
+            if let Some(round) = now.filter(|now| *now < PICKS[0]) {
+                self.augments_known = Some(AugmentsKnown { round, count: 0 });
             }
             return self.augments.read(None, t_ms, &rules::AUGMENTS);
         };
-        let known_since = |known: Stage| {
-            let picks = PICKS
-                .iter()
-                .filter(|&&p| known < p && now.is_some_and(|now| p <= now));
-            picks.count() <= 1
-        };
-        let sure = now == Some(PICKS[0]) || self.augments_in.is_some_and(known_since);
-        let since = now.filter(|_| sure);
+        let known = self.augments_known;
+        let since =
+            now.filter(|&now| now == PICKS[0] || known.is_some_and(|known| known.one_pick_by(now)));
+        let count = known.map_or(0, |known| known.count);
         let held = self.augments.value.as_deref().unwrap_or_default();
-        let merge = |(i, seen): (usize, Augment)| match (held.get(i), seen.icon) {
-            // The same, or something lies over it.
-            (Some(held), icon) if icon.is_none() || icon == held.icon => held.clone(),
-            // Its name can be read at last.
-            (Some(held), Some(icon)) if held.icon.is_none() => Augment::of(icon, held.since),
-            (_, Some(icon)) => Augment::of(icon, since),
-            (_, None) => Augment { since, ..seen },
+        let merge = |(i, seen): (usize, Augment)| {
+            let held = held.get(i);
+            // Something may lie over it.
+            let icon = seen.icon.or(held.and_then(|held| held.icon));
+            let since = match held {
+                Some(held) if i < count && (held.icon.is_none() || held.icon == icon) => held.since,
+                _ => since,
+            };
+            icon.map_or(Augment { since, ..seen }, |icon| Augment::of(icon, since))
         };
         let read: Vec<_> = read.into_iter().enumerate().map(merge).collect();
+        let count = read.len();
         let doubt = self
             .augments
             .read(Some(read.into()), t_ms, &rules::AUGMENTS);
-        if !doubt {
-            self.augments_in = now.or(self.augments_in);
+        if let Some(round) = now.filter(|_| !doubt) {
+            self.augments_known = Some(AugmentsKnown { round, count });
         }
         doubt
     }
@@ -111,6 +127,11 @@ mod tests {
     /// An augment's name, how many it could be, and the round it came in.
     type Told<'a> = (&'a str, usize, Option<(u8, u8)>);
 
+    /// An augment as the strip shows it; `None` for one that's covered.
+    fn read(name: &Option<&str>) -> Augment {
+        name.map_or_else(Augment::unknown, |n| Augment::of(icon(n), None))
+    }
+
     /// A match as the lanes saw it.
     fn picked(steps: &[Step]) -> GameState {
         let mut s = GameState::default();
@@ -120,9 +141,6 @@ mod tests {
                 let stage = Some(Stage { stage, round }.into());
                 s.apply(Reading::Stage { stage }, t);
             }
-            let read = |name: &Option<&str>| {
-                name.map_or_else(Augment::unknown, |n| Augment::of(icon(n), None))
-            };
             let strip = strip.map(|names| names.iter().map(read).collect());
             s.read_augments(strip, t_ms * 10 + 2);
         }
@@ -179,6 +197,28 @@ mod tests {
         ]);
         let rounds: Vec<_> = known(&s).iter().map(|a| a.2).collect();
         assert_eq!(rounds, [Some((2, 1)), None, Some((4, 5))]);
+    }
+
+    #[test]
+    fn an_augment_gets_its_round_once_that_is_in_sight() {
+        // From 2-7 to 3-2 the round wasn't seen, so one look at 3-2 isn't trusted yet.
+        let mut s = picked(&[((2, 1), Some(&[STATS])), ((2, 7), Some(&[STATS]))]);
+        let round = |s: &mut GameState, t| {
+            let stage = Some(Stage { stage: 3, round: 2 }.into());
+            s.apply(Reading::Stage { stage }, t);
+        };
+        let strip = || Some([STATS, TREE].map(|a| read(&a)).to_vec());
+        round(&mut s, 100);
+        s.read_augments(strip(), 110);
+        assert_eq!(known(&s)[1], ("The Trait Tree", 2, None));
+        round(&mut s, 200);
+        s.read_augments(strip(), 210);
+        assert_eq!(known(&s)[1], ("The Trait Tree+", 1, Some((3, 2))));
+        // Nor is a round held from before it was covered.
+        let mut s = picked(&[((2, 1), Some(&[STATS])), ((2, 7), Some(&[STATS]))]);
+        s.apply(Reading::Stage { stage: None }, 100);
+        s.read_augments(strip(), 110);
+        assert_eq!(known(&s)[1].2, None);
     }
 
     #[test]
