@@ -22,7 +22,6 @@
   import { BOARD_COLS, type Hex, type PlanEdit } from '../../contract';
   import { rosterDrag } from '../drag/rosterDrag';
   import SummonToken from './SummonToken.vue';
-  import type { TraitTally } from '../tally';
   import { useTokenDrag } from './useTokenDrag';
   import { useWidth } from './useWidth';
   import { clientRect } from '../../ui/zoom';
@@ -30,8 +29,6 @@
   const props = defineProps<{
     index: CatalogIndex;
     view: BoardView;
-    /** The traits of `view`'s units: a summon wears its trait's tier. */
-    tallies: readonly TraitTally[];
     /** Where in its units to light up (a trait's contributors); null lights everyone. */
     highlight: number[] | null;
     /** The champions ringed in gold. */
@@ -199,7 +196,7 @@
         :id="s.key"
         :key="`summon:${s.key}`"
         :index="index"
-        :tallies="tallies"
+        :tallies="view.tallies"
         :dragging="dragging"
         :class="{ lifted: lifted(s.key), dim: !!lit }"
         :style="boxOf(s.key, s.hex)"

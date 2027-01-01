@@ -128,8 +128,15 @@ test('a route shows the plan with those who join and those who sit out', async (
   found.value = [route];
   await settled();
   await point({ kind: 'route', route });
-  const { sits, joins } = shown('route');
+  const { sits, joins, tallies } = shown('route');
   expect(board()).toEqual(['DA_Gnar19', 'DA_Taric19', 'DA_Neeko19']);
   expect([...sits]).toEqual([1]);
   expect([...joins]).toEqual([['DA_Neeko19', 'bench']]);
+  // A trait lights those of them who fight.
+  for (const { trait, contributors } of tallies)
+    for (const i of contributors) {
+      expect(sits.has(i)).toBe(false);
+      expect(index.unit(board()[i])!.traits).toContain(trait.id);
+    }
+  expect(new Set(tallies.flatMap((t) => t.contributors))).toEqual(new Set([0, 2]));
 });

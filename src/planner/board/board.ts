@@ -96,7 +96,7 @@ export function hexAt(g: Geometry, x: number, y: number): Hex | null {
   return near && near.far <= (g.w + g.gap) * 0.62 ? near.hex : null;
 }
 
-/** The units with `joining` among them, each on the free hex nearest the one it wants. */
+/** The units with `joining` among them, each on the free hex nearest the one it wants, if any. */
 export function withJoining(
   units: readonly PlanUnit[],
   summons: readonly PlanSummon[],
@@ -106,10 +106,9 @@ export function withJoining(
   const taken = new Set([...units, ...summons].flatMap((u) => (u.hex ? [hexKey(u.hex)] : [])));
   const out = [...units];
   for (const { unit_id, hex: want } of joining) {
-    if (!want) continue;
     const free = HEXES.filter((h) => !taken.has(hexKey(h)));
-    const { x, y } = hexOrigin(g, want);
-    const hex = nearest(g, free, x, y)?.hex ?? null;
+    const at = want && hexOrigin(g, want);
+    const hex = (at && nearest(g, free, at.x, at.y)?.hex) ?? null;
     if (hex) taken.add(hexKey(hex));
     out.push({ unit_id, hex });
   }

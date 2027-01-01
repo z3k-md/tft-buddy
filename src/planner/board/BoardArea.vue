@@ -103,13 +103,9 @@
   });
   /** What the ranked boards say of the plan, while it's the plan that's on the board. */
   const placed = computed(() => (view.value.kind === 'plan' ? breakdown.value : null));
-  /** The traits of who stands on the board. A route starts with the plan's own units. */
-  const standing = computed(() =>
-    view.value.kind === 'finish' ? view.value.tallies : props.plan.tallies
-  );
   /** Where the lit trait's units are on the board; null lights every one. */
   const highlight = computed(() => {
-    const of = (id: string) => standing.value.find((t) => t.trait.id === id)?.contributors;
+    const of = (id: string) => view.value.tallies.find((t) => t.trait.id === id)?.contributors;
     if (props.light) return of(props.light) ?? [];
     return (searched.value && of(searched.value)) || null;
   });
@@ -145,7 +141,6 @@
         <HexBoard
           :index="index"
           :view="view"
-          :tallies="standing"
           :highlight="highlight"
           :selected="selected"
           :done="done"

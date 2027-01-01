@@ -8,6 +8,7 @@ import { STAR_COUNTED, type CatalogTrait, type PlanUnit } from '../contract';
 /** The player's champions with their best star. */
 export type Stars = ReadonlyMap<string, number>;
 const NO_STARS: Stars = new Map();
+const NO_ONE: ReadonlySet<number> = new Set();
 
 /** What a champion adds to a trait of theirs: K/DA counts its champions' stars. */
 export function adds(unitId: string, traitId: string, stars: Stars): number {
@@ -28,7 +29,7 @@ export interface TraitTally {
   toNext: number | null;
   /** Depends on the lobby (Collab): only fixed contributions are counted. */
   lobby: boolean;
-  /** Indices into the plan's units that add to the count, copies of a counted unit included. */
+  /** Indices into the units that add to the count, copies of a counted unit included. */
   contributors: number[];
   /** Points contributed by emblems. */
   bonus: number;
@@ -70,12 +71,13 @@ export function tallyAt(
   };
 }
 
-/** The plan's trait tallies, sorted as the game lists them. */
+/** The trait tallies of `units` less those at `sits`, sorted as the game lists them. */
 export function tallyTraits(
   index: CatalogIndex,
   units: readonly PlanUnit[],
   bonus: readonly string[] = [],
-  stars = NO_STARS
+  stars = NO_STARS,
+  sits = NO_ONE
 ): TraitTally[] {
   const emblems = new Map<string, number>();
   for (const t of bonus) emblems.set(t, (emblems.get(t) ?? 0) + 1);
@@ -84,6 +86,7 @@ export function tallyTraits(
   // A unit counts once: its copies light up with it, and add nothing.
   const seen = new Set<string>();
   units.forEach(({ unit_id }, i) => {
+    if (sits.has(i)) return;
     const copy = seen.has(unit_id);
     seen.add(unit_id);
     for (const t of new Set(index.unit(unit_id)?.traits)) {

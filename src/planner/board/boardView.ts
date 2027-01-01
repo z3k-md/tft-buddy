@@ -32,7 +32,7 @@ export type BoardView =
       kind: 'route';
       units: readonly PlanUnit[];
       summons: readonly PlanSummon[];
-      /** Of those who fight, not of all of `units`. */
+      /** Of those who fight. */
       tallies: readonly TraitTally[];
       /** Where in `units` those who sit out are. */
       sits: ReadonlySet<number>;
@@ -55,7 +55,6 @@ type Placed =
       units: PlanUnit[];
       sits: ReadonlySet<number>;
       joins: ReadonlyMap<string, 'buy' | 'bench'>;
-      fighting: PlanUnit[];
       bonus_traits: readonly string[];
     };
 
@@ -117,7 +116,6 @@ export function useBoardView(options: {
       units: withJoining(units, summons, joining),
       sits,
       joins,
-      fighting: route.team.map((unit_id) => ({ unit_id, hex: null })),
       bonus_traits,
     };
   }
@@ -128,18 +126,18 @@ export function useBoardView(options: {
     return ids.map((unit_id, i) => ({ unit_id, hex: hexes[i] ?? null }));
   }
 
-  const tally = (units: readonly PlanUnit[], bonus_traits: readonly string[]) =>
-    tallyTraits(index.value, units, bonus_traits, held.value);
-
   const view = computed((): BoardView => {
     const board = placed.value;
     const { units, summons, tallies } = plan.value;
     if (!board)
       return { kind: 'plan', units, summons, tallies, items: heldBy(units, breakdown.value) };
-    if (board.kind === 'finish')
-      return { ...board, tallies: tally(board.units, []), owned: finishes.mine.value };
-    const { fighting, bonus_traits, ...route } = board;
-    return { ...route, summons, tallies: tally(fighting, bonus_traits) };
+    if (board.kind === 'finish') {
+      const tallies = tallyTraits(index.value, board.units, [], held.value);
+      return { ...board, tallies, owned: finishes.mine.value };
+    }
+    const { bonus_traits, ...route } = board;
+    const fighting = tallyTraits(index.value, board.units, bonus_traits, held.value, board.sits);
+    return { ...route, summons, tallies: fighting };
   });
 
   return {
