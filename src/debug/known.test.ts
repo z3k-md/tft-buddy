@@ -1,4 +1,4 @@
-// `bun test`. How the stats window shows a held, covered or doubted field.
+// `bun test`. How the debug panel shows a held, covered or doubted field.
 import { describe, expect, test } from 'bun:test';
 import { STALE_MS, show } from './known';
 import type { Known } from '../contract';

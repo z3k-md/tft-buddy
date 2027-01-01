@@ -45,7 +45,7 @@ set: the champions, traits and items they all name
 | `src/strip` | The plan strip |
 | `src/collab` | The Collab badge and its card |
 | `src/update` | The card that counts down to an update |
-| `src/stats` | Dev builds' debug panel |
+| `src/debug` | Dev builds' debug panel |
 
 ## Also here
 

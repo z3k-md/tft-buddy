@@ -17,7 +17,7 @@ const VIEWS: Record<string, () => Promise<{ default: Component }>> = {
   ticks: () => import('./ticks/TicksView.vue'),
   strip: () => import('./strip/StripView.vue'),
   collab: () => import('./collab/BadgeView.vue'),
-  stats: () => import('./stats/StatsView.vue'),
+  stats: () => import('./debug/DebugView.vue'),
   update: () => import('./update/UpdateView.vue'),
   panel: () => import('./panel/PanelView.vue'),
 };

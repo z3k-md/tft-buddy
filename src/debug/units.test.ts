@@ -1,4 +1,4 @@
-// `bun test`. How the stats window lists the player's units.
+// `bun test`. How the debug panel lists the player's units.
 import { expect, test } from 'bun:test';
 import setpack from '../../data/setpack.json';
 import type { BoardUnit } from '../contract';

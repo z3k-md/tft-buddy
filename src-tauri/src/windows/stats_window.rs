@@ -1,4 +1,4 @@
-//! Dev builds: the stats window, which shows what the game-state reader reads (src/stats/).
+//! Dev builds: the stats window, which shows what the game-state reader reads (src/debug/).
 //!
 //! It shows the reader at work, sight, doubts and raw text included, so it takes the reader's own
 //! [`GameState`] and not the `buddy_match` one every feature gets. It sits in the game's
@@ -31,7 +31,7 @@ pub const LABEL: &str = "stats";
 const SIZE: (f64, f64) = (560.0, 450.0);
 /// Its size collapsed: the header alone.
 const COLLAPSED: (f64, f64) = (110.0, HEADER);
-/// Its header's height, the part that takes clicks (src/stats/StatsView.vue).
+/// Its header's height, the part that takes clicks (src/debug/DebugView.vue).
 const HEADER: f64 = 24.0;
 const MARGIN: f64 = 10.0;
 /// How often the app's own CPU and memory use is sampled; CPU is the average between samples.

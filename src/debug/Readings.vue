@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  // What the game-state reader knows, in the stats window. A value held while its spot is covered
+  // What the game-state reader knows, in the debug panel. A value held while its spot is covered
   // or off screen is dimmed; what was read there and isn't trusted stands beside it in red
   // (./known.ts).
   import { computed } from 'vue';

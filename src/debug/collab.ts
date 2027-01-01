@@ -1,4 +1,4 @@
-// The stats window's Collab line: a bar that starts empty with every group possible and fills as
+// The debug panel's Collab line: a bar that starts empty with every group possible and fills as
 // the shop rules groups out, full only once the game's group is known; then its champions and
 // the round it became known. Shop reads that disagree with the group are named, in red.
 import type { CollabStatus, Stage } from '../contract';
@@ -7,24 +7,25 @@ import { championName } from './units';
 /** "2-1". */
 export const round = ({ stage, round }: Stage) => `${stage}-${round}`;
 
-/** One narrowing: which groups were left (their indices, in order), how many, and the round shown
- * when it came (null before any is read). */
-export interface Step {
-  groups: string;
-  left: number;
+/** The last time the groups left changed. */
+export interface Narrowing {
+  /** Which were left, as their indices in order. */
+  left: string;
+  /** The round shown when it came; null before any is read. */
   round: string | null;
 }
 
-/** The trail with this status added: a new game (every group left, no evidence) starts it over,
- * and a status that leaves the same groups as the last step adds nothing. Another set of groups
- * is a new step even when it is as many (one sole group corrected to another). */
-export function track(trail: Step[], status: CollabStatus, round: string | null): Step[] {
-  const fresh =
-    status.left.length === status.groups.length && !status.seen.length && !status.ruled_out.length;
-  const step = { groups: status.left.join(','), left: status.left.length };
-  if (fresh || !trail.length) return [{ ...step, round: fresh ? null : round }];
-  if (trail[trail.length - 1].groups === step.groups) return trail;
-  return [...trail, { ...step, round }];
+/** The last narrowing once `status` came: the same one while the same groups are left. As many as
+ * before can be another (one sole group corrected to another), and a new game starts over. */
+export function narrowed(
+  last: Narrowing | null,
+  { groups, left, seen, ruled_out }: CollabStatus,
+  round: string | null
+): Narrowing {
+  const now = left.join();
+  const fresh = left.length === groups.length && !seen.length && !ruled_out.length;
+  if (fresh) return { left: now, round: null };
+  return last?.left === now ? last : { left: now, round };
 }
 
 export type CollabView =
@@ -58,7 +59,8 @@ function against(status: CollabStatus, group: string[]): string {
   return [...out, ...stray].join(', ');
 }
 
-export function view(status: CollabStatus | null, trail: Step[]): CollabView {
+/** `last` is the narrowing that left the groups in `status`. */
+export function view(status: CollabStatus | null, last: Narrowing | null): CollabView {
   if (!status) return { kind: 'none' };
   const total = status.groups.length;
   if (status.group === null) {
@@ -69,13 +71,12 @@ export function view(status: CollabStatus | null, trail: Step[]): CollabView {
     return { kind: 'open', left, total, progress, disagree };
   }
   const group = status.groups[status.group];
-  const last = trail[trail.length - 1];
   const picked = status.picked !== null;
   return {
     kind: 'known',
     units: group.map(championName),
     picked,
-    at: !picked && last?.left === 1 ? last.round : null,
+    at: !picked && status.left.length === 1 && last ? last.round : null,
     progress: 1,
     disagree: against(status, group),
   };

@@ -280,7 +280,7 @@ mod tests {
 
     use super::*;
 
-    /// The settings file the UI's Settings type (src/api.ts) also checks, in api.test.ts.
+    /// The settings the UI's tests start from too (src/panel/settings.test.ts).
     const FIXTURE: &str = include_str!("../tests/fixtures/settings.json");
 
     #[test]

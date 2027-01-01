@@ -1,28 +1,30 @@
 <script setup lang="ts">
-  // Dev builds' stats window: a header that drags it and collapses it to itself, and what the
+  // Dev builds' debug panel: a header that drags it and collapses it to itself, and what the
   // game-state reader knows. Clicks pass through all but the header. Rust shows, places and sizes
   // the window (src-tauri/src/windows/stats_window.rs).
   import { computed, shallowRef } from 'vue';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import type { CollabStatus, StatePayload } from '../contract';
+  import type { StatePayload } from '../contract';
   import { useEvent } from '../lifecycle';
   import { invoke } from '../ipc';
-  import { round, track, view, type Step } from './collab';
+  import { latest } from '../ui/latest';
+  import { narrowed, round, view, type Narrowing } from './collab';
   import Readings from './Readings.vue';
 
   const payload = shallowRef<StatePayload | null>(null);
   void useEvent('gamestate://state', (p) => (payload.value = p));
 
-  const collab = shallowRef<CollabStatus | null>(null);
-  const trail = shallowRef<Step[]>([]);
-  void useEvent('planner://collab', noteCollab);
-  void invoke('planner_collab').then(noteCollab);
-  function noteCollab(status: CollabStatus | null) {
-    collab.value = status;
-    if (!status) return;
-    const stage = payload.value?.state.stage.value;
-    trail.value = track(trail.value, status, stage ? round(stage) : null);
-  }
+  let last: Narrowing | null = null;
+  const line = shallowRef(view(null, null));
+  const collab = latest(
+    () => invoke('planner_collab'),
+    (status) => {
+      const stage = payload.value?.state.stage.value;
+      if (status) last = narrowed(last, status, stage ? round(stage) : null);
+      line.value = view(status, last);
+    }
+  );
+  void useEvent('planner://collab', collab.accept).then(collab.load);
 
   const collapsed = computed(() => payload.value?.collapsed ?? false);
   const drag = () => void getCurrentWindow().startDragging();
@@ -41,7 +43,7 @@
       {{ collapsed ? '+' : '−' }}
     </button>
   </header>
-  <Readings v-if="payload && !collapsed" :payload="payload" :collab="view(collab, trail)" />
+  <Readings v-if="payload && !collapsed" :payload="payload" :collab="line" />
 </template>
 
 <style scoped>

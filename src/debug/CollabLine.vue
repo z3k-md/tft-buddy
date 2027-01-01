@@ -1,7 +1,5 @@
 <script setup lang="ts">
-  // The stats window's Collab line (./collab.ts): the bar starts empty with all 40 groups
-  // possible, fills as the shop rules groups out, and is full only once the group is known, when
-  // its champions replace the count. Shop reads that disagree are named in red.
+  // The debug panel's Collab line (./collab.ts). Shop reads that disagree are named in red.
   import type { CollabView } from './collab';
 
   defineProps<{ view: CollabView }>();
