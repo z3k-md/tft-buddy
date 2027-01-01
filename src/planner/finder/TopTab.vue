@@ -139,7 +139,7 @@
     </template>
     <template v-if="team">
       <SectionHead :title="`${team.name} items`" />
-      <div v-for="[id, on] in team.holders" :key="id" class="holder">
+      <div v-for="[id, on] in team.holders" :key="id" class="row holder">
         <Face :id="id" :index="index" />
         <span class="name">{{ index.nameOf(id) }}</span>
         <ItemRow :index="index" :items="on" />
@@ -184,6 +184,7 @@
   </div>
 </template>
 
+<style scoped src="./lists.css"></style>
 <style scoped>
   .all {
     padding: 0;
@@ -197,21 +198,6 @@
     color: var(--text);
   }
   .holder {
-    display: flex;
-    align-items: center;
     gap: 9px;
-    height: 38px;
-    padding: 0 4px;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
-  }
-  .name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--fs-small);
-    font-weight: 600;
-    text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 </style>

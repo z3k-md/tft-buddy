@@ -46,7 +46,7 @@
 
 <template>
   <div
-    class="champion"
+    class="row champion"
     :class="{ mine: onBoard }"
     role="button"
     :aria-pressed="onBoard"
@@ -72,27 +72,14 @@
   </div>
 </template>
 
+<style scoped src="./lists.css"></style>
 <style scoped>
   .champion {
-    display: flex;
-    align-items: center;
     gap: 9px;
-    height: 38px;
-    padding: 0 4px;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
     cursor: pointer;
   }
   .champion:hover {
     background: var(--hover);
-  }
-  .name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--fs-small);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .mine .face {
     border-color: var(--picked);

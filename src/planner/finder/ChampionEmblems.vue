@@ -63,13 +63,8 @@
   </template>
 </template>
 
+<style scoped src="./lists.css"></style>
 <style scoped>
-  .cells {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding-top: 8px;
-  }
   /* The whole cell opens the emblem's tooltip. */
   .cells .face {
     pointer-events: none;
