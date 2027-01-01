@@ -82,6 +82,21 @@ describe('usePlanActions', () => {
     expect(planner.state.value!.active.id).toBe(active.id);
   });
 
+  test('two quick steps along the tabs are two tabs', async () => {
+    const { planner, actions } = await setup();
+    for (const unit_ids of [[JINX], [LUX], [JINX, LUX]])
+      await actions.holdRoute('Another', { unit_ids, bonus_traits: [] });
+    const at = () => {
+      const { tabs, active } = planner.state.value!;
+      return tabs.findIndex((t) => t.plan_id === active.id);
+    };
+    const last = planner.state.value!.tabs.length - 1;
+    expect(at()).toBe(last);
+    void actions.stepBoard(-1);
+    await actions.stepBoard(-1);
+    expect(at()).toBe(last - 2);
+  });
+
   test('a comp added twice in a hurry makes one plan', async () => {
     const { planner, actions } = await setup();
     const before = planner.state.value!.plans.length;

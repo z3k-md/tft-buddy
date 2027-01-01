@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import { errorText } from '../errors';
 import type { MarksSwitch } from '../marks';
+import { tabBeside } from './board/boardTabs';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith, type CompBoard } from './plans';
@@ -74,6 +75,14 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
 
   async function loadPlan(plan_id: string) {
     await edit((s) => (s.active.id === plan_id ? null : { kind: 'load', plan_id }));
+  }
+
+  /** The board in the tab `step` places on. */
+  async function stepBoard(step: 1 | -1) {
+    await edit((s) => {
+      const plan_id = tabBeside(s, step);
+      return s.active.id === plan_id ? null : { kind: 'load', plan_id };
+    });
   }
 
   /** An empty board: the one that's up, if it's one that was never used. */
@@ -191,6 +200,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     fill,
     undo,
     loadPlan,
+    stepBoard,
     newPlan,
     browseComp,
     flipFlag,

@@ -5,7 +5,7 @@
   import type { Levels, Term } from '../contract';
   import { computed, onMounted, provide, ref, watch } from 'vue';
   import BoardArea from './board/BoardArea.vue';
-  import { openBoards, tabBeside } from './board/boardTabs';
+  import { openBoards } from './board/boardTabs';
   import type { PlannerBridge } from './bridge';
   import { useCompList } from './finder/compList';
   import DragGhost from './drag/DragGhost.vue';
@@ -164,15 +164,11 @@
     if (exploring.value) showBoards();
     act();
   };
-  const switchBoard = (step: 1 | -1) =>
-    onBoards(() => {
-      if (state.value) void actions.loadPlan(tabBeside(state.value, step));
-    });
   const shared: Record<SharedKey, () => void> = {
     nothing: () => undefined,
     newBoard: onBoards(() => void actions.newPlan()),
-    nextBoard: switchBoard(1),
-    previousBoard: switchBoard(-1),
+    nextBoard: onBoards(() => void actions.stepBoard(1)),
+    previousBoard: onBoards(() => void actions.stepBoard(-1)),
     saveAs: askName,
     undo: actions.undo,
   };
