@@ -18,11 +18,11 @@ pub fn emblems(
     units: &[FieldedUnit],
     listed: &[TraitCount],
 ) -> Option<Vec<String>> {
+    // The best copy's, known only once every copy's is.
     let mut stars: BTreeMap<&str, Option<u8>> = BTreeMap::new();
     for u in units {
-        let id = u.unit_id.as_deref()?;
-        let best = stars.entry(id).or_default();
-        *best = u.star.max(*best);
+        let best = stars.entry(u.unit_id.as_deref()?).or_insert(u.star);
+        *best = best.zip(u.star).map(|(best, star)| best.max(star));
     }
     let mut own: BTreeMap<&str, u8> = BTreeMap::new();
     let mut unsure = false;
@@ -115,6 +115,10 @@ mod tests {
         assert_eq!(find(&two_star, &kda), Some(vec![STAR_COUNTED.into()]));
         two_star[0].star = None;
         assert_eq!(find(&two_star, &kda), Some(vec![]));
+        // Nor while another copy's is.
+        let mut copies = units(&[ahri, ahri]);
+        copies[0].star = None;
+        assert_eq!(find(&copies, &kda), Some(vec![]));
 
         // A list of another board, one that lacks a trait, and a unit without a name.
         assert_eq!(find(&fielded, &with[1..]), None);
