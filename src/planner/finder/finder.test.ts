@@ -194,6 +194,17 @@ describe('useFinder', () => {
     expect([terms(), finder.text.value]).toEqual(['Yone', 'jinx']);
   });
 
+  test('a term taken off leaves a match lit', () => {
+    const { finder } = setup();
+    finder.ask([unitTerm(index, idOf('Kayle')), unitTerm(index, idOf('Yone'))], 'comps');
+    finder.text.value = '2';
+    const before = finder.hits.value.length;
+    while (finder.move(1));
+    finder.drop(1);
+    expect(finder.hits.value.length).toBeLessThan(before);
+    expect(finder.hit.value).toBe(finder.hits.value[0]);
+  });
+
   test('a component has nothing to turn to, and what is typed stays', () => {
     const { finder } = setup();
     const sword = index.catalog.items.find((i) => i.name === 'B.F. Sword')!;

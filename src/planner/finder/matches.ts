@@ -1,5 +1,5 @@
 // What the text in the search box can mean, over the terms already there, and which of it is lit.
-import { computed, ref, type Ref } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
 import { nameKey, type CatalogIndex } from '../catalog';
 import { pickLineup } from '../comps';
 import type { OverviewPack, StatsComp, Term } from '../../contract';
@@ -29,14 +29,20 @@ export function useMatches(
   /** The lit match, and whether the player moved to it. */
   const lit = ref(0);
   const moved = ref(false);
+  /** Other matches: the first is lit. */
+  function first() {
+    lit.value = 0;
+    moved.value = false;
+  }
   const text = computed({
     get: () => typed.value,
     set: (value) => {
       typed.value = value;
-      lit.value = 0;
-      moved.value = false;
+      first();
     },
   });
+  // What's typed can mean something else with a term turned or taken off.
+  watch(terms, first, { flush: 'sync' });
 
   const reading = computed(() => {
     const read = typed.value.trim() && search.value?.read(typed.value, terms.value);
