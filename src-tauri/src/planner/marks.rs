@@ -221,27 +221,33 @@ mod tests {
         Wanted::lit(&[(&plan, buddy_planner::FlagColor::Green)], 1)
     }
 
+    /// The newer frame waiting verifies the names first.
     #[test]
-    fn marks_skip_overtaken_reads_and_only_throttle_unchanged_refreshes() {
-        let wanted = wants_jinx();
+    fn an_overtaken_read_makes_no_marks() {
+        let (wanted, shop) = (wants_jinx(), jinx_shop((1, 0), 1000));
         let mut marks = Marks::default();
-        assert!(
-            marks
-                .for_frame(&jinx_shop((1, 0), 1000), &wanted, true, true, 1020)
-                .is_none()
-        );
-        let mut next = marks
-            .for_frame(&jinx_shop((1, 0), 1017), &wanted, true, false, 1021)
-            .unwrap();
-        assert!(marks.needs_send(&next));
-        marks.sent = Some(next.clone());
-        next.expires_ms += 17;
-        assert!(!marks.needs_send(&next));
-        next.expires_ms += REFRESH_MS;
-        assert!(marks.needs_send(&next));
-        next.expires_ms -= REFRESH_MS;
-        next.marks.pop();
-        assert!(marks.needs_send(&next));
+        let mut read = |overtaken| marks.for_frame(&shop, &wanted, true, overtaken, 1020);
+        assert!(read(true).is_none());
+        assert_eq!(read(false).unwrap().marks.len(), 5);
+    }
+
+    #[test]
+    fn only_a_refresh_of_unchanged_marks_waits() {
+        let shop = jinx_shop((1, 0), 1000);
+        let mut marks = Marks::default();
+        let sent = marks.for_frame(&shop, &wants_jinx(), true, false, 1020);
+        let sent = sent.unwrap();
+        assert!(marks.needs_send(&sent));
+        marks.sent = Some(sent.clone());
+        let later = |ms| ShopMarks {
+            expires_ms: sent.expires_ms + ms,
+            ..sent.clone()
+        };
+        assert!(!marks.needs_send(&later(17)));
+        assert!(marks.needs_send(&later(REFRESH_MS)));
+        let mut fewer = later(17);
+        fewer.marks.pop();
+        assert!(marks.needs_send(&fewer));
         assert!(marks.needs_send(&ShopMarks::none(1034)));
     }
 }
