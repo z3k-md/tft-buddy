@@ -1,8 +1,9 @@
 // A unit or a summon dragged over the board: moved, or dropped on another unit to swap. A drop off
 // the hexes puts it back, and a press that doesn't drag is a click.
 import { computed, ref, watch, type Ref } from 'vue';
-import { judgeSummon, judgeUnit, sameMove, unitKeys, type Geometry, type Move } from './board';
+import { judgeSummon, judgeUnit, unitKeys, type Geometry } from './board';
 import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../../contract';
+import { sameMove, type Move } from '../drag/move';
 import { DRAG_THRESHOLD } from '../drag/rosterDrag';
 import { clientRect, cssZoom } from '../../ui/zoom';
 

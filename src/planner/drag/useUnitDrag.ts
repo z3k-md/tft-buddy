@@ -31,12 +31,12 @@ export function useUnitDrag(
       },
       pointermove: rosterDrag.move,
       pointerup(e: PointerEvent) {
-        const { dragged, drop: dropped } = rosterDrag.finish(e);
+        const { dragged, hex } = rosterDrag.finish(e);
         if (!dragged) return;
         justDragged = true;
         // The click comes right after, if at all: a later one is the player's.
         setTimeout(() => (justDragged = false), 0);
-        if (dropped) drop(dropped.hex);
+        if (hex) drop(hex);
       },
       pointercancel: rosterDrag.cancel,
     },

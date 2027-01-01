@@ -2,6 +2,7 @@
 // too (he takes two team slots, not two hexes). Rust owns the real rules (crates/planner); the board
 // uses these to draw and to aim drops.
 import { BOARD_COLS, BOARD_ROWS, type Hex, type PlanSummon, type PlanUnit } from '../../contract';
+import type { Move } from '../drag/move';
 
 export const hexKey = (h: Hex) => h.row * BOARD_COLS + h.col;
 
@@ -128,19 +129,6 @@ export function unitKeys(units: readonly PlanUnit[]): string[] {
 // ---------------------------------------------------------------------------------------------
 // Drops: what letting go here would do. The board draws the answer under the pointer; Rust
 // makes the real move.
-
-export type Move =
-  | { verdict: 'place'; target: Hex }
-  /** The unit at `with` makes way: to the hex this one leaves, or, for one from the roster, to one
-   * Rust picks. */
-  | { verdict: 'swap'; target: Hex; with: number }
-  /** It can't go there. */
-  | { verdict: 'bad'; target: Hex }
-  /** Nothing: it's off the hexes, or over its own. */
-  | { verdict: 'none' };
-
-/** The same aim again: to draw it anew would render the board at every move of the pointer. */
-export const sameMove = (a: Move, b: Move) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Aims a champion dragged in from the roster. `pointer` and `board` (the board's top-left) are

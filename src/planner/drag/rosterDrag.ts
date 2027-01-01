@@ -1,13 +1,13 @@
 // A champion dragged from a list toward the board. useUnitDrag.ts presses, moves and releases it;
 // HexBoard aims it (board.ts `aimRosterDrop`: the hex it would land on and what dropping there
-// does); DragGhost draws the portrait under the pointer; the release says what to drop where. A
+// does); DragGhost draws the portrait under the pointer; the release says where to drop it. A
 // press is a click until the pointer moves DRAG_THRESHOLD away.
 //
 // The press and the aim are kept apart: the board's aim follows the press, so an aim written
 // into the press would set the board aiming again.
 import { computed, shallowRef } from 'vue';
-import { sameMove, type Move } from '../board/board';
 import type { Hex } from '../../contract';
+import { sameMove, type Move } from './move';
 
 /** How far, in client pixels, the pointer moves before a press becomes a drag. */
 export const DRAG_THRESHOLD = 4;
@@ -72,17 +72,17 @@ export const rosterDrag = {
 
   /**
    * The pressing pointer let go: `dragged` once the press had moved (the click that follows is
-   * not an add), and what to drop where when it was aimed at hexes it fits. Another pointer's
+   * not an add), and the hex to drop it on when it was aimed at one it fits. Another pointer's
    * release changes nothing.
    */
-  finish(e: Pointer): { dragged: boolean; drop: { unitId: string; hex: Hex } | null } {
+  finish(e: Pointer): { dragged: boolean; hex: Hex | null } {
     const p = press.value;
-    if (!p || e.pointerId !== p.by.pointerId) return { dragged: false, drop: null };
+    if (!p || e.pointerId !== p.by.pointerId) return { dragged: false, hex: null };
     const a = aimed.value;
     clear();
-    if (!p.moved) return { dragged: false, drop: null };
+    if (!p.moved) return { dragged: false, hex: null };
     const lands = a.verdict === 'place' || a.verdict === 'swap';
-    return { dragged: true, drop: lands ? { unitId: p.unitId, hex: a.target } : null };
+    return { dragged: true, hex: lands ? a.target : null };
   },
 
   cancel() {

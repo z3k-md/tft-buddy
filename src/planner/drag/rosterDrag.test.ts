@@ -1,7 +1,7 @@
 // `bun test`. Dragging a champion from the roster: when a press becomes a drag, which pointer
 // counts, what a release drops, and the portrait under the pointer.
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { Move } from '../board/board';
+import type { Move } from './move';
 import { rosterDrag } from './rosterDrag';
 
 const at = (clientX: number, clientY: number, pointerId = 1) => ({ pointerId, clientX, clientY });
@@ -39,7 +39,7 @@ describe('rosterDrag', () => {
   test("a release that didn't move isn't a drag: the click adds the champion", () => {
     rosterDrag.begin('DA_Jinx19', at(100, 100), 1);
     rosterDrag.move(at(102, 101));
-    expect(rosterDrag.finish(at(102, 101))).toEqual({ dragged: false, drop: null });
+    expect(rosterDrag.finish(at(102, 101))).toEqual({ dragged: false, hex: null });
     expect(rosterDrag.state.value).toBeNull();
   });
 
@@ -47,10 +47,7 @@ describe('rosterDrag', () => {
     for (const aim of [place, swap]) {
       dragging();
       rosterDrag.aim(aim);
-      expect(rosterDrag.finish(at(160, 120))).toEqual({
-        dragged: true,
-        drop: { unitId: 'DA_Jinx19', hex: target },
-      });
+      expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, hex: target });
       expect(rosterDrag.state.value).toBeNull();
     }
   });
@@ -59,14 +56,14 @@ describe('rosterDrag', () => {
     for (const aim of [none, null]) {
       dragging();
       if (aim) rosterDrag.aim(aim);
-      expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, drop: null });
+      expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, hex: null });
     }
   });
 
   test("another pointer's release leaves the drag going", () => {
     dragging();
     rosterDrag.aim(place);
-    expect(rosterDrag.finish(at(160, 120, 2))).toEqual({ dragged: false, drop: null });
+    expect(rosterDrag.finish(at(160, 120, 2))).toEqual({ dragged: false, hex: null });
     expect(rosterDrag.state.value).toMatchObject({ unitId: 'DA_Jinx19', moved: true });
     expect(rosterDrag.target.value.verdict).toBe('place');
   });
@@ -77,7 +74,7 @@ describe('rosterDrag', () => {
     rosterDrag.cancel();
     expect(rosterDrag.state.value).toBeNull();
     expect(rosterDrag.ghost.value).toBeNull();
-    expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: false, drop: null });
+    expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: false, hex: null });
   });
 
   test("the board can't aim a press that hasn't moved yet", () => {
@@ -85,7 +82,7 @@ describe('rosterDrag', () => {
     rosterDrag.aim(place);
     expect(rosterDrag.target.value.verdict).toBe('none');
     rosterDrag.move(at(160, 120));
-    expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, drop: null });
+    expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, hex: null });
   });
 
   test('the same aim again changes nothing; another hex, verdict or unit under it does', () => {
@@ -112,7 +109,7 @@ describe('rosterDrag', () => {
     rosterDrag.begin('DA_Lux19', at(100, 100), 1);
     expect(rosterDrag.target.value).toEqual(none);
     rosterDrag.move(at(160, 120));
-    expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, drop: null });
+    expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, hex: null });
   });
 
   test('the portrait follows the pointer in page pixels', () => {

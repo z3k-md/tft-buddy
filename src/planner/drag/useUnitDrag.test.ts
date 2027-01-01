@@ -1,6 +1,7 @@
-// `bun test`. A champion dragged from a list whose row goes before the release: no `pointerup` comes.
+// `bun test`. A champion dragged from a list: the click its release makes, and a row that goes before
+// the release, so that no `pointerup` comes.
 import { beforeEach, expect, test } from 'bun:test';
-import { mountSetup } from '../../testing';
+import { mountSetup, settled } from '../../testing';
 import { rosterDrag } from './rosterDrag';
 import { useUnitDrag } from './useUnitDrag';
 
@@ -31,4 +32,17 @@ test('the drag ends with the row it began on, and with no other', () => {
   expect(rosterDrag.ghost.value?.unitId).toBe('kayle');
   kayle.unmount();
   expect(rosterDrag.state.value).toBeNull();
+});
+
+test("the click a drag ends with isn't one; one after it is, as is a press that stayed put", async () => {
+  const { presses, clicked } = row('kayle').result;
+  presses.pointerdown(at(0));
+  presses.pointerup(at(0));
+  expect(clicked()).toBe(true);
+  presses.pointerdown(at(0));
+  presses.pointermove(at(50));
+  presses.pointerup(at(50));
+  expect(clicked()).toBe(false);
+  await settled();
+  expect(clicked()).toBe(true);
 });
