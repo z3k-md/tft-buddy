@@ -25,8 +25,6 @@
 
   /** As many as fit under the board. */
   const ROWS = 4;
-  /** The most team slots a board can fill; Baron Nashor takes two. */
-  const LARGEST_TEAM = 10;
 
   const grid = computed(() => ({ unit_id: null, all: props.breakdown.levels, stars: [] }));
   const heads = computed(() => {
@@ -67,8 +65,8 @@
           <b :class="tone(e.delta)">{{ fmtDelta(e.delta) }}</b>
         </button>
       </div>
-      <div v-if="breakdown.joins.length && plan.teamSize < LARGEST_TEAM">
-        <SectionHead :title="`${plan.units.length + 1}th unit`" />
+      <div v-if="breakdown.joins.length">
+        <SectionHead :title="`${breakdown.units.length + 1}th unit`" />
         <button
           v-for="u in breakdown.joins.slice(0, ROWS)"
           :key="u.unit_id"
