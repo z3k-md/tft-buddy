@@ -46,8 +46,8 @@ const FORMAT: DirectXPixelFormat = DirectXPixelFormat::R8G8B8A8UIntNormalized;
 /// The longest to sleep for a copy before asking for it outright, which waits however long it
 /// takes: a fence that never comes mustn't hold the capture.
 const COPY_TIMEOUT_MS: u32 = 1_000;
-/// How long without a frame before looking whether the window is still there. The capture item's
-/// own `Closed` event only comes to a thread that pumps messages.
+/// How long without a frame before looking whether the window and the GPU are still there. The
+/// capture item's own `Closed` event only comes to a thread that pumps messages.
 const QUIET: Duration = Duration::from_millis(500);
 
 /// A frame still on the GPU.
@@ -205,16 +205,19 @@ impl Capture {
                 recv(self.arrived) -> _ => {}
                 default(QUIET) => {
                     // SAFETY: any value may be asked about.
-                    if unsafe { IsWindow(Some(handle(self.hwnd))) }.as_bool() {
-                        continue;
+                    if !unsafe { IsWindow(Some(handle(self.hwnd))) }.as_bool() {
+                        log::info!("game window closed; capture ended");
+                        return Ok(());
                     }
-                    log::info!("game window closed; capture ended");
-                    return Ok(());
+                    self.copier.check_device()?;
+                    continue;
                 }
             }
-            // None: it was taken with the one before.
-            let Ok(frame) = self.pool.TryGetNextFrame() else {
-                continue;
+            let frame = match self.pool.TryGetNextFrame() {
+                Ok(frame) => frame,
+                // None, which isn't a failure: it was taken with the one before.
+                Err(e) if e.code().is_ok() => continue,
+                Err(e) => return Err(e),
             };
             let Some(texture) = self.texture(&frame)? else {
                 continue;
@@ -358,6 +361,12 @@ impl Copier {
         // SAFETY: mapped above, and `bytes` isn't used after this.
         unsafe { self.context.Unmap(&staging, 0) };
         Ok(out)
+    }
+
+    /// Why the GPU is lost, if it is: the driver was updated or reset.
+    fn check_device(&self) -> Result<()> {
+        // SAFETY: no pointers.
+        unsafe { self.device.GetDeviceRemovedReason() }
     }
 
     /// The texture for copies of this size.
