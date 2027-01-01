@@ -7,7 +7,14 @@
   import type { Explorer } from './explorer';
   import Face from '../parts/Face.vue';
   import type { PlanView } from '../planView';
-  import { ADJUSTED, HOLDER_FACES, type Column, type ExplorerRow, type NumberColumn } from './rows';
+  import {
+    ADJUSTED,
+    HOLDER_FACES,
+    numberIn,
+    type Column,
+    type ExplorerRow,
+    type NumberColumn,
+  } from './rows';
   import { byCarries, pickLineup } from '../comps';
   import { fmtCount, fmtDelta, fmtShare } from '../../ui/numbers';
   import { tone } from '../../ui/colours';
@@ -70,6 +77,21 @@
     { by: 'delta', label: 'Delta', title: 'With it, against without · Lower is better' },
   ];
   const columns = computed(() => (holding.value ? HOLDING : COLUMNS));
+  /** How each is written; null for an average, which has a look of its own. */
+  const WRITTEN: Record<NumberColumn, ((n: number) => string) | null> = {
+    boards: fmtCount,
+    play: fmtShare,
+    average: null,
+    top4: fmtShare,
+    win: fmtShare,
+    adjusted: null,
+    averageWithout: null,
+    delta: fmtDelta,
+  };
+  function written(row: ExplorerRow, by: NumberColumn) {
+    const n = numberIn(row, by);
+    return n === null ? '' : WRITTEN[by]?.(n);
+  }
   /** What stands between the name and the numbers. */
   const between = computed(() => {
     if (tab.value === 'comps') return 'Board';
@@ -163,17 +185,10 @@
             <Face v-else-if="row.kind === 'term' && row.holder" :id="row.holder" :index="index" />
           </div>
         </td>
-        <td class="muted">{{ fmtCount(row.boards) }}</td>
-        <td>{{ fmtShare(row.play) }}</td>
-        <template v-if="row.kind !== 'holder'">
-          <td><Average :of="row.average" /></td>
-          <td>{{ fmtShare(row.top4) }}</td>
-          <td>{{ fmtShare(row.win) }}</td>
-        </template>
-        <td><Average :of="row.adjusted" /></td>
-        <td v-if="row.kind === 'holder'"><Average :of="row.averageWithout" /></td>
-        <td>
-          <b v-if="row.delta !== null" :class="tone(row.delta)">{{ fmtDelta(row.delta) }}</b>
+        <td v-for="{ by } in columns" :key="by" :class="{ muted: by === 'boards' }">
+          <Average v-if="!WRITTEN[by]" :of="numberIn(row, by)" />
+          <b v-else-if="by === 'delta'" :class="tone(row.delta)">{{ written(row, by) }}</b>
+          <template v-else>{{ written(row, by) }}</template>
         </td>
         <td class="does">
           <div v-if="row.kind !== 'comp'">

@@ -162,14 +162,17 @@ export const sortedBy = (last: Sort, by: Column): Sort => ({
   up: last.by === by ? !last.up : UP.includes(by),
 });
 
+/** A row's number in a column; null when it has none there. */
+export const numberIn = (row: ExplorerRow, by: NumberColumn): number | null =>
+  (row as Partial<Record<NumberColumn, number | null>>)[by] ?? null;
+
 /** By one column; what has no number there goes last. */
 export function sortRows(rows: readonly ExplorerRow[], { by, up }: Sort): ExplorerRow[] {
   const sign = up ? 1 : -1;
-  const numbers = (row: ExplorerRow): Partial<Record<NumberColumn, number | null>> => row;
   return rows.toSorted((a, b) => {
     const more = b.boards - a.boards;
     if (by === 'name') return sign * a.name.localeCompare(b.name) || more;
-    const [x, y] = [numbers(a)[by] ?? null, numbers(b)[by] ?? null];
+    const [x, y] = [numberIn(a, by), numberIn(b, by)];
     if (x === null || y === null) return Number(x === null) - Number(y === null);
     return sign * (x - y) || more;
   });
