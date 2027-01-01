@@ -1,6 +1,6 @@
 <script setup lang="ts">
   // PlannerView as the panel drawn over a stand-in game. close() hides it and Ctrl+H shows it, as
-  // the shell does.
+  // the shell does: it lives on while hidden.
   import { onBeforeUnmount, onMounted, ref } from 'vue';
   import type { Sample } from '../../contract';
   import { createMarksSwitch } from '../../marks';
@@ -50,8 +50,8 @@
     <div class="game-hud">
       <div v-for="n in 5" :key="n" class="fake-card" aria-hidden="true" />
     </div>
-    <div v-if="open" :style="fitPage(1240, 800)">
-      <PlannerView :bridge="bridge" :stats="stats" :highlights="highlights">
+    <div v-show="open" :style="fitPage(1240, 800)">
+      <PlannerView :bridge="bridge" :stats="stats" :paused="!open" :highlights="highlights">
         <template #sample
           ><SampleMenu :sample="sample" :save="async (edit) => ((sample = edit(sample)), '')"
         /></template>
