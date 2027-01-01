@@ -192,16 +192,16 @@
         </template>
       </div>
     </div>
-    <button
+    <!-- The tooltip isn't the button's own: it says why that's off. -->
+    <span
       v-if="!blank"
-      class="add"
-      :disabled="full"
+      class="new"
       v-on="tips.label(full ? `${MAX_TABS} boards at most` : `New board (${CTRL}+T)`)"
-      aria-label="New board"
-      @click="newPlan"
     >
-      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
-    </button>
+      <button class="add" :disabled="full" aria-label="New board" @click="newPlan">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" /></svg>
+      </button>
+    </span>
     <BoardMenu
       v-if="menu && asked"
       :key="asked.plan_id"
@@ -436,15 +436,24 @@
     font-size: var(--fs-caption);
   }
 
+  .new {
+    display: flex;
+    margin-left: 2px;
+  }
+
   .add {
     width: 28px;
     height: 28px;
-    margin-left: 2px;
     color: var(--muted);
   }
 
   .add:hover:not(:disabled) {
     color: var(--gold-bright);
+  }
+
+  .add:disabled {
+    /* A press on it is the page's, which leaves the keyboard in the search. */
+    pointer-events: none;
   }
 
   .add svg {
