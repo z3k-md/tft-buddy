@@ -17,7 +17,7 @@ import {
   type OverviewPack,
   type Term,
 } from '../../contract';
-import { itemTerm, unitsOf, usualStar } from '../terms';
+import { itemsOf, itemTerm, onlyUnit, unitsOf, usualStar } from '../terms';
 import { less } from '../../ui/numbers';
 
 export interface ListedBuild {
@@ -29,18 +29,18 @@ export interface ListedBuild {
 interface Known {
   delta: number | null;
   games: number;
-  /** Of what components make, when no champion was searched: who holds it most. */
-  holder: string | null;
 }
 export interface ListedItem extends Known {
   id: string;
   /** Copies searched for. */
   held: number;
+  /** Who holds it most, where that's listed. */
+  holder?: string | null;
 }
 
 /** A champion and the finished items it holds. */
 interface Holding {
-  unit: Extract<Term, { kind: 'unit' }>;
+  unit_id: string;
   items: string[];
 }
 
@@ -51,13 +51,12 @@ function holdingOf(
   { question, levels }: Pick<Shown<Finder>, 'question' | 'levels'>,
   crafted: ReadonlySet<string>
 ): Holding | null {
-  if (levels.value) return null;
-  const [unit, ...more] = unitsOf(question.value);
-  const items = question.value.filter((t) => t.kind !== 'unit');
-  const its = (t: Term) => t.kind === 'item' && t.on === unit?.id && crafted.has(t.id);
-  const fits = items.length <= MAX_HELD && items.every(its);
-  const usual = unit && !unit.exact && unit.star === usualStar(index.unit(unit.id) ?? { cost: 1 });
-  return usual && !more.length && fits ? { unit, items: items.map((t) => t.id) } : null;
+  const unit = onlyUnit(question.value);
+  if (!unit || levels.value || unit.exact || unit.star !== usualStar(index, unit.id)) return null;
+  const more = question.value.filter((t) => t !== unit);
+  const holds = (t: Term) => t.kind === 'item' && t.on === unit.id && crafted.has(t.id);
+  if (more.length > MAX_HELD || !more.every(holds)) return null;
+  return { unit_id: unit.id, items: itemsOf(more) };
 }
 
 /** In the order they're switched between. */
@@ -81,21 +80,21 @@ export function useItemList(opts: {
   const holding = computed(() => holdingOf(opts.index(), opts.finder, crafted.value));
 
   const { result } = useAnswers<Holding | null, Builds | null>(
-    async (h) => (h ? opts.bridge.statsBuilds(h.unit.id, h.items) : null),
+    async (h) => (h ? opts.bridge.statsBuilds(h.unit_id, h.items) : null),
     () => holding.value,
     JSON.stringify,
     () => (opts.pack.value ? `${opts.pack.value.patch} ${opts.pack.value.sampled_boards}` : null),
     computed(() => !!holding.value)
   );
   const ranked = computed(() =>
-    holding.value && result.value?.unit_id === holding.value.unit.id ? result.value : null
+    holding.value && result.value?.unit_id === holding.value.unit_id ? result.value : null
   );
 
   /** The builds of each champion searched. */
   const builds = computed((): { unit_id: string; rows: ListedBuild[] }[] => {
     if (holding.value) {
       const rows = (ranked.value?.builds ?? []).map((b) => ({ ...b, games: b.count }));
-      return rows.length ? [{ unit_id: holding.value.unit.id, rows }] : [];
+      return rows.length ? [{ unit_id: holding.value.unit_id, rows }] : [];
     }
     return (answer.value?.explored.builds ?? []).map((b) => ({
       unit_id: b.unit_id,
@@ -107,67 +106,68 @@ export function useItemList(opts: {
     }));
   });
 
+  /** What the answer has on a champion's items, when it's of one. */
+  const builtOn = computed(() => {
+    const [one, ...more] = answer.value?.explored.builds ?? [];
+    return one && !more.length ? one : null;
+  });
   /** What's known of each item, emblems too. */
   const known = computed((): ReadonlyMap<string, Known> => {
     if (holding.value) {
       const rows = ranked.value?.items ?? [];
-      return new Map(
-        rows.map((r) => [r.item_ids[0], { delta: r.delta, games: r.count, holder: null }])
-      );
+      return new Map(rows.map((r) => [r.item_ids[0], { delta: r.delta, games: r.count }]));
     }
-    const { items = [], builds = [], slams = [], average = null } = answer.value?.explored ?? {};
-    const [one, ...more] = builds;
-    const alone = one && !more.length;
-    const rows = alone ? one.items.map((i) => ({ ...i, holder: null })) : [...items, ...slams];
-    const than = alone ? one.average : average;
+    const { items = [], slams = [], average = null } = answer.value?.explored ?? {};
+    const on = builtOn.value ?? { items: [...items, ...slams], average };
     return new Map(
-      rows.map((i) => [
-        i.item_id,
-        { delta: less(i.average, than), games: i.boards, holder: i.holder },
-      ])
+      on.items.map((i) => [i.item_id, { delta: less(i.average, on.average), games: i.boards }])
     );
   });
-  /** The artifacts and radiants of a champion searched alone, once the answer is about it. */
-  const special = computed(() => {
-    const its = answer.value?.explored.special;
-    const [unit, ...more] = unitsOf(question.value);
-    return its && !more.length && unit?.id === its.unit_id ? its : null;
-  });
   const held = (id: string) => question.value.filter((t) => t.id === id).length;
-  const onIt = ({ items, average }: ItemsOn) =>
+  const listed = (id: string): ListedItem => ({
+    id,
+    delta: null,
+    games: 0,
+    ...known.value.get(id),
+    held: held(id),
+  });
+  /** Who holds each item most, unless it's asked of one champion. */
+  const holders = computed(() => {
+    const { items = [], slams = [] } = answer.value?.explored ?? {};
+    return new Map(builtOn.value ? [] : [...items, ...slams].map((i) => [i.item_id, i.holder]));
+  });
+  const withHolder = (id: string): ListedItem => ({
+    ...listed(id),
+    holder: holders.value.get(id),
+  });
+
+  /** The artifacts and radiants of the only champion searched, once the answer is about it. */
+  const special = computed(() => {
+    const found = answer.value?.explored.special;
+    return found && found.unit_id === onlyUnit(question.value)?.id ? found : null;
+  });
+  const listedOn = ({ items, average }: ItemsOn) =>
     sorted(
       items.map((i): ListedItem => ({
         id: i.item_id,
         delta: less(i.average, average),
         games: i.boards,
-        holder: null,
         held: held(i.item_id),
       }))
     );
-  /** What the artifacts do for a champion searched alone. */
-  const artifacts = computed(() => (special.value ? onIt(special.value.artifacts) : []));
-  /** And the radiants: with items it holds, what those can be made into. */
+  const artifacts = computed(() => (special.value ? listedOn(special.value.artifacts) : []));
+  /** With items it holds, what those can be made into. */
   const radiants = computed(() => {
     if (!special.value) return [];
     const { items, average } = special.value.radiants;
-    const plain = question.value.flatMap((t) =>
-      t.kind === 'item' && crafted.value.has(t.id) ? [t.id] : []
-    );
+    const plain = itemsOf(question.value).filter((id) => crafted.value.has(id));
     const rows = items.filter((i) => !plain.length || plain.includes(plainOf(i.item_id)));
-    return onIt({ average, items: rows });
-  });
-  const listed = (id: string): ListedItem => ({
-    id,
-    delta: null,
-    games: 0,
-    holder: null,
-    ...known.value.get(id),
-    held: held(id),
+    return listedOn({ average, items: rows });
   });
   /** What the components searched make, when there are any. */
   const slams = computed(() =>
     question.value.some((t) => t.kind === 'component')
-      ? sorted((answer.value?.explored.slams ?? []).map((s) => listed(s.item_id)))
+      ? sorted((answer.value?.explored.slams ?? []).map((s) => withHolder(s.item_id)))
       : []
   );
   const inOrder = computed(() =>
@@ -178,15 +178,15 @@ export function useItemList(opts: {
     if (unitsOf(question.value).length) return null;
     const all = (kind: ItemKind) => opts.index().catalog.items.filter((i) => i.kind === kind);
     return {
-      radiants: byPlain(all('radiant'), inOrder.value).map((i) => listed(i.id)),
+      radiants: byPlain(all('radiant'), inOrder.value).map((i) => withHolder(i.id)),
       artifacts: all('artifact')
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((i) => listed(i.id)),
+        .map((i) => withHolder(i.id)),
     };
   });
   /** Every craftable item, best first; one nobody holds goes last, by its components. */
   const craftable = computed(() => {
-    const rows = sorted(inOrder.value.map((i) => ({ ...listed(i.id), holder: null })));
+    const rows = sorted(inOrder.value.map((i) => listed(i.id)));
     return opts.sure ? rows.filter((i) => i.delta !== null && i.games >= THIN_COPIES) : rows;
   });
 
@@ -217,12 +217,9 @@ export function useItemList(opts: {
     }
     if (held(id) && !holding.value) return dropLast(term);
     if (opts.index().item(id)?.kind === 'emblem') return toggle(term);
-    const its = (t: Term) => t.kind === 'item' && t.on === on;
-    const rest = question.value.filter((t) => !its(t) && t.kind !== 'component');
-    const items = holdItem(
-      question.value.filter(its).map((t) => t.id),
-      id
-    );
+    const holds = (t: Term) => t.kind === 'item' && t.on === on;
+    const rest = question.value.filter((t) => !holds(t) && t.kind !== 'component');
+    const items = holdItem(itemsOf(question.value.filter(holds)), id);
     const next = items.map((i): Term => ({ kind: 'item', id: i, on }));
     ask([...rest, ...next], holding.value ? 'items' : tab.value);
   }

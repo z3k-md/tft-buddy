@@ -11,7 +11,7 @@ export const atStar = (terms: readonly Term[], id: string, star: number, exact: 
   );
 /** A champion at its usual star or better again. */
 export const atUsualStar = (index: CatalogIndex, terms: readonly Term[], id: string): Term[] =>
-  atStar(terms, id, usualStar(index.unit(id) ?? { cost: 1 }), false);
+  atStar(terms, id, usualStar(index, id), false);
 /** Whether a champion is there at `star` and no other. */
 export const isAtStar = (terms: readonly Term[], id: string, star: number): boolean =>
   unitsOf(terms).some((u) => u.id === id && u.star === star && (u.exact || star === 3));

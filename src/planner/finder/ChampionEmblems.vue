@@ -9,7 +9,7 @@
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
   import type { OverviewPack } from '../../contract';
-  import { itemTerm, unitsOf } from '../terms';
+  import { itemTerm, onlyUnit } from '../terms';
   import { tips } from '../tips/tips';
   import type { PlanActions } from '../usePlanActions';
 
@@ -24,8 +24,8 @@
 
   const SHOWN = 3;
   const emblems = computed(() => {
-    const [unit, ...more] = unitsOf(question.value);
-    if (!unit || more.length || hit.value?.comp) return [];
+    const unit = onlyUnit(question.value);
+    if (!unit || hit.value?.comp) return [];
     const all = (props.pack?.emblems ?? []).flatMap(({ item_id: id, holders }) => {
       const on = holders.find((h) => h.unit_id === unit.id);
       const trait = props.index.item(id)?.grants_trait;

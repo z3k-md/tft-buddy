@@ -8,6 +8,7 @@ import type { PlannerBridge } from '../bridge';
 import type { Finder } from './finder';
 import type { PlanView } from '../planView';
 import type { Shown } from './shown';
+import { onlyUnit } from '../terms';
 import type { Change, Fit, Levels, OverviewPack } from '../../contract';
 
 /** The most changes shown: one row of them. */
@@ -55,11 +56,11 @@ export function useFit(opts: {
 
   /** For one champion, searched alone, who isn't on the board. */
   const asking = computed((): Question | null => {
-    const [term, ...more] = question.value;
-    if (term?.kind !== 'unit' || more.length || hit.value?.comp) return null;
+    const unit = onlyUnit(question.value);
+    if (!unit || question.value.length > 1 || hit.value?.comp) return null;
     const { copies } = opts.plan();
-    if (!copies.size || copies.has(term.id)) return null;
-    return { unit_id: term.id, team: [...copies.keys()].sort(), levels: levels.value };
+    if (!copies.size || copies.has(unit.id)) return null;
+    return { unit_id: unit.id, team: [...copies.keys()].sort(), levels: levels.value };
   });
   const boards = () => opts.pack.value?.explorer_boards ?? null;
   const { result } = useAnswers(

@@ -13,6 +13,7 @@
   import type { PlanView } from '../planView';
   import SectionHead from '../../ui/SectionHead.vue';
   import type { Shown } from './shown';
+  import { itemsOf } from '../terms';
   import type { Levels, OverviewPack, Term } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
 
@@ -40,7 +41,7 @@
   /** Of a champion's builds; its items are under them. */
   const BUILDS = 5;
 
-  const searched = computed(() => question.value.flatMap((t) => (t.kind === 'item' ? [t.id] : [])));
+  const searched = computed(() => itemsOf(question.value));
   /** The set's emblems, lit when the board has them. One Riot has no art for (Hyperpop's) never
    * turns up in a game; "@" still finds it. */
   const emblems = computed(() =>
@@ -48,7 +49,7 @@
       .filter((e) => e.item.icon)
       .map(({ item, trait }): ListedItem => {
         const row = listed(item.id);
-        return { ...row, holder: null, held: props.plan.byTrait.get(trait.id)?.bonus || row.held };
+        return { ...row, held: props.plan.byTrait.get(trait.id)?.bonus || row.held };
       })
   );
   const grids = computed(() =>

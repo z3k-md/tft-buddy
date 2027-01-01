@@ -1,18 +1,17 @@
 // What the search is about: the terms in its bar. Pure rules, shared by the bar, its matches and
 // the tabs. Only what the player types or clicks: nothing from a live match (docs/compliance.md).
 import type { CatalogIndex } from './catalog';
-import { MAX_TERMS, type CatalogUnit, type Term } from '../contract';
+import { MAX_TERMS, type Term } from '../contract';
 
 /** The star a champion is mostly played at. */
-export const usualStar = (unit: Pick<CatalogUnit, 'cost'>) => (unit.cost >= 5 ? 1 : 2);
-
-const usualStarOf = (index: CatalogIndex, id: string) => usualStar(index.unit(id) ?? { cost: 1 });
+export const usualStar = (index: CatalogIndex, id: string) =>
+  (index.unit(id)?.cost ?? 1) >= 5 ? 1 : 2;
 
 /** A champion as a term. */
 export const unitTerm = (index: CatalogIndex, id: string): Term => ({
   kind: 'unit',
   id,
-  star: usualStarOf(index, id),
+  star: usualStar(index, id),
   exact: false,
 });
 
@@ -31,7 +30,7 @@ export function termText(index: CatalogIndex, term: Term): string {
   const name = termName(index, term);
   if (term.kind !== 'unit') return name;
   if (term.exact || term.star === 3) return `${term.star}★ ${name}`;
-  return term.star === usualStarOf(index, term.id) ? name : `${term.star}★+ ${name}`;
+  return term.star === usualStar(index, term.id) ? name : `${term.star}★+ ${name}`;
 }
 
 export const termKey = (term: Term): string => Object.values(term).join(' ');
@@ -58,6 +57,14 @@ export function mergeTerms(terms: readonly Term[], more: readonly Term[]): Term[
 type UnitTerm = Extract<Term, { kind: 'unit' }>;
 export const unitsOf = (terms: readonly Term[]): UnitTerm[] =>
   terms.filter((t) => t.kind === 'unit');
+/** The champion among them, when there's one and no other. */
+export function onlyUnit(terms: readonly Term[]): UnitTerm | null {
+  const [unit, ...more] = unitsOf(terms);
+  return unit && !more.length ? unit : null;
+}
+/** The ids of the items among them, one for each copy. */
+export const itemsOf = (terms: readonly Term[]): string[] =>
+  terms.flatMap((t) => (t.kind === 'item' ? [t.id] : []));
 
 /** `terms` with `more`, as `mergeTerms`: an item goes on the last champion there, and the first
  * champion takes the items already there. An emblem says nothing of who holds it. */
