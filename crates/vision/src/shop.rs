@@ -31,7 +31,7 @@ use self::sheet::Sheet;
 use crate::band::Band;
 use crate::hud::HudLock;
 pub use crate::hud::hud_offset;
-use crate::layout::{self, Area, SHOP_SLOTS, Screen};
+use crate::layout::{self, SHOP_SLOTS, Screen, Spot};
 use crate::ocr::{OcrLine, TextReader, lines_in, prepare, text_in};
 use crate::{Bbox, VisionError};
 
@@ -171,7 +171,7 @@ impl ShopReader {
     }
 
     /// [`ShopReader::read_band`] at a given frame time. When cards have changed, `on_change` hears
-    /// which before the new ones are read, so their old marks can go at once.
+    /// which are to be read afresh before they are, so their old marks can go at once.
     pub fn read_band_at(
         &mut self,
         band: &RgbaImage,
@@ -215,7 +215,7 @@ impl ShopReader {
         };
         let screen = screen.with_hud(self.hud.px() / screen.scale);
         let rects: [_; SHOP_SLOTS] =
-            std::array::from_fn(|i| norm_rect(screen.bbox(layout::shop_card(i)), size));
+            std::array::from_fn(|i| norm_rect(layout::shop_card(i).bbox(&screen), size));
         if !visible {
             self.reset();
             return Ok(ShopRead {
@@ -295,7 +295,7 @@ impl ShopReader {
         let _span = buddy_perf::span("shop.names");
         let lines = self.read_row(shop, layout::CARD_NAME)?;
         for (i, card) in self.known.cards.iter_mut().enumerate() {
-            let strip = shop.screen.bbox(layout::card_part(i, layout::CARD_NAME));
+            let strip = layout::card_part(i, layout::CARD_NAME).bbox(&shop.screen);
             card.named(&shop.looks[i], clean_name(&text_in(&lines, &strip)));
         }
         Ok(())
@@ -305,7 +305,7 @@ impl ShopReader {
         let _span = buddy_perf::span("shop.traits");
         let lines = self.read_row(shop, layout::CARD_TRAITS)?;
         for (i, card) in self.known.cards.iter_mut().enumerate() {
-            let part = shop.screen.bbox(layout::card_part(i, layout::CARD_TRAITS));
+            let part = layout::card_part(i, layout::CARD_TRAITS).bbox(&shop.screen);
             card.lined(&shop.looks[i], lines_in(&lines, &part));
         }
         Ok(())
@@ -330,12 +330,13 @@ impl ShopReader {
 
     /// Reads the strip across all five cards that holds `part` of each. The words come back in the
     /// frame's coordinates.
-    fn read_row(&self, shop: &Shop<'_>, part: Area) -> Result<Vec<OcrLine>, VisionError> {
-        let row = shop.screen.pixels(Area {
+    fn read_row(&self, shop: &Shop<'_>, part: Spot) -> Result<Vec<OcrLine>, VisionError> {
+        let row = Spot {
             w: layout::SHOP_CARD_PITCH * SHOP_SLOTS as f32,
             x: layout::SHOP_CARD.x,
             ..layout::card_part(0, part)
-        });
+        }
+        .floored(&shop.screen);
         let Some(crop) = shop.img.crop_to_read(row) else {
             return Ok(Vec::new());
         };

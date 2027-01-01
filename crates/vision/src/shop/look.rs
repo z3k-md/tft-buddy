@@ -2,7 +2,7 @@
 //! that the slot is empty.
 
 use crate::band::Band;
-use crate::layout::{self, Area, Px, Screen};
+use crate::layout::{self, Px, Screen, Spot};
 use crate::light::{level, level_at};
 
 /// How one slot looks in one frame.
@@ -18,7 +18,7 @@ pub struct Look {
 
 impl Look {
     pub fn of(img: Band<'_>, screen: &Screen, slot: usize, with_traits: bool) -> Self {
-        let part = |part| screen.pixels(layout::card_part(slot, part));
+        let part = |part| layout::card_part(slot, part).floored(screen);
         Self {
             letters: ink(img, part(INK_PART)),
             name: signature(img, part(layout::CARD_NAME)),
@@ -61,7 +61,7 @@ const INK_H: usize = 6;
 
 /// The part of a card the letters are looked for in: the name strip without its frame, where
 /// the glow runs, and the cost.
-const INK_PART: Area = Area::new(
+const INK_PART: Spot = Spot::hud(
     layout::CARD_NAME.x + 4.0,
     layout::CARD_NAME.y + 6.0,
     layout::CARD_NAME.w * 0.75,

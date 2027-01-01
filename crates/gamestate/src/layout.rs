@@ -1,70 +1,11 @@
-//! Where the game's UI sits on screen.
-//!
-//! The UI scales with the window's height, so every spot is written in a 1440-pixel-tall
-//! reference frame (`buddy_vision::layout::REF_HEIGHT`). Its x is measured from the place the
-//! element hangs from, which stays put as the window gets wider or narrower:
-//! - [`Anchor::Left`] and [`Anchor::Right`]: the window's left or right edge (the trait list, the
-//!   player list);
-//! - [`Anchor::Center`]: the window's centre (the round bar at the top);
-//! - [`Anchor::Hud`]: the bottom HUD's centre. The game doesn't always draw the HUD at the
-//!   window's centre (it has been seen ~90 px left of it), so its offset is found on each frame
-//!   by the shop reader and passed in as [`Screen::hud_dx`].
+//! Where the game's UI sits on screen, in reference units (`buddy_vision::layout`). The trait list
+//! hangs from the window's left edge, the player list from its right, the round bar from its centre
+//! and the strip over the shop from the bottom HUD's.
 //!
 //! The numbers were measured on 3440×1440 frames (Dec 22, 2026), where one reference unit is one
 //! pixel.
 
-pub use buddy_vision::layout::{Bbox, Px, Screen};
-
-/// What a spot's x is measured from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Anchor {
-    Left,
-    Center,
-    Hud,
-    Right,
-}
-
-/// A rectangle in reference units: x from its [`Anchor`], y from the window's top.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Spot {
-    pub anchor: Anchor,
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
-    pub h: f32,
-}
-
-impl Spot {
-    pub const fn new(anchor: Anchor, x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { anchor, x, y, w, h }
-    }
-
-    /// The same spot moved by reference units.
-    pub const fn offset(self, dx: f32, dy: f32) -> Self {
-        Self {
-            x: self.x + dx,
-            y: self.y + dy,
-            ..self
-        }
-    }
-
-    /// The spot in frame pixels.
-    pub fn bbox(self, screen: &Screen) -> Bbox {
-        let origin = match self.anchor {
-            Anchor::Left => 0.0,
-            Anchor::Center => screen.centre_x(),
-            Anchor::Hud => screen.hud_x(),
-            Anchor::Right => screen.width as f32,
-        };
-        screen.place(origin, self.x, self.y, self.w, self.h)
-    }
-
-    /// The spot in whole frame pixels, clipped to the frame (empty when wholly outside it): each
-    /// edge rounded to the nearest pixel ([`Bbox::rounded`]).
-    pub fn px(self, screen: &Screen) -> Px {
-        self.bbox(screen).rounded(screen.width, screen.height)
-    }
-}
+pub use buddy_vision::layout::{Anchor, Bbox, Px, Screen, Spot};
 
 // The regions the ingress cuts out (`Region::px`), and the spots a pipeline finds in its own crop
 // with `Cut::spot`.
@@ -156,29 +97,6 @@ pub const UNIT_PANEL: Spot = Spot::new(Anchor::Right, -337.0, 290.0, 280.0, 216.
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn anchors_place_spots_from_their_edge() {
-        let s = Screen::new(3440, 1440);
-        assert_eq!(Spot::new(Anchor::Left, 10.0, 0.0, 5.0, 5.0).px(&s).x, 10);
-        assert_eq!(
-            Spot::new(Anchor::Center, -10.0, 0.0, 5.0, 5.0).px(&s).x,
-            1710
-        );
-        assert_eq!(
-            Spot::new(Anchor::Right, -10.0, 0.0, 5.0, 5.0).px(&s).x,
-            3430
-        );
-        let hud = s.with_hud(-86.0);
-        assert_eq!(Spot::new(Anchor::Hud, 0.0, 0.0, 5.0, 5.0).px(&hud).x, 1634);
-    }
-
-    #[test]
-    fn spots_scale_with_height_and_clip() {
-        let s = Screen::new(1920, 1080);
-        let p = Spot::new(Anchor::Right, -100.0, 100.0, 200.0, 40.0).px(&s);
-        assert_eq!((p.x, p.y, p.w, p.h), (1845, 75, 75, 30));
-    }
 
     #[test]
     fn player_rows_sit_inside_the_list() {

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::band::Band;
 use crate::frame::Frame;
-use crate::layout::{self, Area, Px, SHOP_SLOTS, Screen};
+use crate::layout::{self, Px, SHOP_SLOTS, Screen, Spot};
 use crate::light::{level, level_at};
 use crate::wide;
 
@@ -262,13 +262,13 @@ impl HudLock {
 /// unit dragged across the shop.
 fn shop_at(img: Band<'_>, screen: &Screen, dx: f32) -> bool {
     let screen = screen.with_hud(dx / screen.scale);
-    let (_, button_flat) = flatness(img, screen.pixels(reroll_text()), BUTTON_FLAT_TOL);
+    let (_, button_flat) = flatness(img, reroll_text().floored(&screen), BUTTON_FLAT_TOL);
     if button_flat > BUTTON_MAX_FLAT {
         return false;
     }
     let panel_gaps = (0..SHOP_SLOTS - 1)
         .filter(|&i| {
-            let (median, flat) = flatness(img, screen.pixels(gap(i)), GAP_FLAT_TOL);
+            let (median, flat) = flatness(img, gap(i).floored(&screen), GAP_FLAT_TOL);
             median <= GAP_MAX_LUMA && flat >= GAP_MIN_FLAT
         })
         .count();
@@ -276,9 +276,9 @@ fn shop_at(img: Band<'_>, screen: &Screen, dx: f32) -> bool {
 }
 
 /// The Reroll button's label and cost, the lower of the two buttons left of the cards.
-pub fn reroll_text() -> Area {
+pub fn reroll_text() -> Spot {
     let card = layout::shop_card(0);
-    Area::new(
+    Spot::hud(
         card.x + HUD_BUTTON_EDGES[0] + 8.0,
         card.y + 110.0,
         150.0,
@@ -288,10 +288,10 @@ pub fn reroll_text() -> Area {
 
 /// The dark column between card `i` and card `i + 1`, in reference units: the middle of the gap,
 /// a few units wide, away from the cards' rounded corners.
-fn gap(i: usize) -> Area {
+fn gap(i: usize) -> Spot {
     let card = layout::shop_card(i);
     let gap_w = layout::SHOP_CARD_PITCH - card.w;
-    Area::new(
+    Spot::hud(
         card.x + card.w + gap_w / 2.0 - 2.0,
         card.y + 24.0,
         4.0,

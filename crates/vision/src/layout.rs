@@ -1,8 +1,9 @@
 //! Where things are on screen, for the shop reader and the game-state reader.
 //!
 //! The game's UI scales with the window's height, so places are written in **reference units**: the
-//! pixels of a 1440-pixel-tall window, with x from the centre of the bottom HUD. The game doesn't
-//! always draw the HUD at the window's centre (it has been seen ~90 px left of it on the same window
+//! pixels of a 1440-pixel-tall window. A spot's x is measured from the place the element hangs from,
+//! its [`Anchor`], which stays put as the window gets wider or narrower. The game doesn't always draw
+//! the bottom HUD at the window's centre (it has been seen ~90 px left of it on the same window
 //! size), so how far off it is has to be found on screen first ([`Screen::hud_dx`]).
 
 /// A rectangle in frame pixels.
@@ -84,27 +85,69 @@ impl From<Px> for Bbox {
 /// Height of the reference frame all layout numbers are written for.
 pub const REF_HEIGHT: f32 = 1440.0;
 
-/// A rectangle in reference units, x from the bottom HUD's centre.
+/// What a spot's x is measured from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Left,
+    Center,
+    Hud,
+    Right,
+}
+
+/// A rectangle in reference units: x from its [`Anchor`], y from the window's top.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Area {
+pub struct Spot {
+    pub anchor: Anchor,
     pub x: f32,
     pub y: f32,
     pub w: f32,
     pub h: f32,
 }
 
-impl Area {
-    pub const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { x, y, w, h }
+impl Spot {
+    pub const fn new(anchor: Anchor, x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { anchor, x, y, w, h }
     }
 
-    /// The same area moved by reference units.
+    /// A spot on the bottom HUD, as all of the shop is.
+    pub(crate) const fn hud(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self::new(Anchor::Hud, x, y, w, h)
+    }
+
+    /// The same spot moved by reference units.
     pub const fn offset(self, dx: f32, dy: f32) -> Self {
         Self {
             x: self.x + dx,
             y: self.y + dy,
             ..self
         }
+    }
+
+    /// The spot in frame pixels.
+    pub fn bbox(self, screen: &Screen) -> Bbox {
+        let origin = match self.anchor {
+            Anchor::Left => 0.0,
+            Anchor::Center => screen.centre_x(),
+            Anchor::Hud => screen.centre_x() + screen.units(screen.hud_dx),
+            Anchor::Right => screen.width as f32,
+        };
+        Bbox {
+            x: origin + screen.units(self.x),
+            y: screen.units(self.y),
+            w: screen.units(self.w),
+            h: screen.units(self.h),
+        }
+    }
+
+    /// The spot in whole frame pixels, clipped to the frame (empty when wholly outside it): each
+    /// edge rounded to the nearest pixel ([`Bbox::rounded`]).
+    pub fn px(self, screen: &Screen) -> Px {
+        self.bbox(screen).rounded(screen.width, screen.height)
+    }
+
+    /// [`Spot::px`] with each edge rounded down ([`Bbox::floored`]).
+    pub(crate) fn floored(self, screen: &Screen) -> Px {
+        self.bbox(screen).floored(screen.width, screen.height)
     }
 }
 
@@ -139,32 +182,6 @@ impl Screen {
         self.width as f32 / 2.0
     }
 
-    /// The x of the bottom HUD's centre, in pixels: the window's centre moved by the HUD offset.
-    pub fn hud_x(&self) -> f32 {
-        self.centre_x() + self.hud_dx * self.scale
-    }
-
-    /// A rectangle in reference units, `x` from `origin_x` (pixels) and `y` from the top, in
-    /// frame pixels.
-    pub fn place(&self, origin_x: f32, x: f32, y: f32, w: f32, h: f32) -> Bbox {
-        Bbox {
-            x: origin_x + x * self.scale,
-            y: y * self.scale,
-            w: w * self.scale,
-            h: h * self.scale,
-        }
-    }
-
-    /// An area in frame pixels.
-    pub(crate) fn bbox(&self, a: Area) -> Bbox {
-        self.place(self.hud_x(), a.x, a.y, a.w, a.h)
-    }
-
-    /// An area in whole pixels clipped to the frame, [`Bbox::floored`].
-    pub(crate) fn pixels(&self, a: Area) -> Px {
-        self.bbox(a).floored(self.width, self.height)
-    }
-
     /// Reference units to pixels.
     pub(crate) fn units(&self, u: f32) -> f32 {
         u * self.scale
@@ -173,20 +190,20 @@ impl Screen {
 
 pub const SHOP_SLOTS: usize = 5;
 /// The first shop card; the others follow at [`SHOP_CARD_PITCH`].
-pub(crate) const SHOP_CARD: Area = Area::new(-552.0, 1236.0, 258.0, 204.0);
+pub(crate) const SHOP_CARD: Spot = Spot::hud(-552.0, 1236.0, 258.0, 204.0);
 pub(crate) const SHOP_CARD_PITCH: f32 = 270.0;
 /// A card's name strip, from the card's top-left corner.
-pub(crate) const CARD_NAME: Area = Area::new(4.0, 155.0, 205.0, 42.0);
+pub(crate) const CARD_NAME: Spot = Spot::hud(4.0, 155.0, 205.0, 42.0);
 /// A card's trait lines, from its top-left corner: one trait a line, stacked above the name strip.
 /// Three fit: two of the unit's own and a lobby trait such as Set 19's Collab.
-pub(crate) const CARD_TRAITS: Area = Area::new(4.0, 30.0, 200.0, 122.0);
+pub(crate) const CARD_TRAITS: Spot = Spot::hud(4.0, 30.0, 200.0, 122.0);
 
-pub(crate) fn shop_card(slot: usize) -> Area {
+pub(crate) fn shop_card(slot: usize) -> Spot {
     SHOP_CARD.offset(SHOP_CARD_PITCH * slot as f32, 0.0)
 }
 
 /// A part of a card ([`CARD_NAME`], [`CARD_TRAITS`]) where that slot's card has it.
-pub(crate) fn card_part(slot: usize, part: Area) -> Area {
+pub(crate) fn card_part(slot: usize, part: Spot) -> Spot {
     let card = shop_card(slot);
     part.offset(card.x, card.y)
 }
@@ -196,12 +213,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn x_counts_from_the_centre_on_ultrawide() {
+    fn x_counts_from_the_anchor() {
         let s = Screen::new(3440, 1440);
-        let b = s.bbox(shop_card(0));
-        assert_eq!((b.x, b.y), (1168.0, 1236.0));
-        let b = s.bbox(shop_card(4));
-        assert_eq!(b.x, 1168.0 + 4.0 * 270.0);
+        let x = |anchor, x, s: &Screen| Spot::new(anchor, x, 0.0, 5.0, 5.0).px(s).x;
+        assert_eq!(x(Anchor::Left, 10.0, &s), 10);
+        assert_eq!(x(Anchor::Center, -10.0, &s), 1710);
+        assert_eq!(x(Anchor::Right, -10.0, &s), 3430);
+        assert_eq!(x(Anchor::Hud, 0.0, &s.with_hud(-86.0)), 1634);
+        let card = shop_card(4).bbox(&s);
+        assert_eq!((card.x, card.y), (1168.0 + 4.0 * 270.0, 1236.0));
     }
 
     #[test]
@@ -226,10 +246,9 @@ mod tests {
     }
 
     #[test]
-    fn scales_with_height() {
+    fn spots_scale_with_height_and_clip() {
         let s = Screen::new(1920, 1080);
-        let b = s.bbox(SHOP_CARD);
-        assert!((b.x - (960.0 - 552.0 * 0.75)).abs() < 0.01);
-        assert!((b.y - 1236.0 * 0.75).abs() < 0.01);
+        let p = Spot::new(Anchor::Right, -100.0, 100.0, 200.0, 40.0).px(&s);
+        assert_eq!((p.x, p.y, p.w, p.h), (1845, 75, 75, 30));
     }
 }

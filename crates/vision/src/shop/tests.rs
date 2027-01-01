@@ -145,23 +145,23 @@ fn frame(shop: bool, name_shade: [u8; SHOP_SLOTS]) -> RgbaImage {
 /// the shop's dark gaps, the cards' name strips, and the Buy XP and Reroll buttons.
 fn frame_on(screen: Screen, shop: bool, name_shade: [u8; SHOP_SLOTS]) -> RgbaImage {
     let mut img = RgbaImage::from_pixel(screen.width, screen.height, Rgba([140, 90, 200, 255]));
-    let mut fill = |r: Area, colour: Rgba<u8>| paint(&mut img, screen, r, colour);
+    let mut fill = |r: Spot, colour: Rgba<u8>| paint(&mut img, screen, r, colour);
     if shop {
         let first = layout::shop_card(0);
         let [left, right] = HUD_BUTTON_EDGES;
         fill(
-            Area::new(first.x + left, first.y, right - left, first.h),
+            Spot::hud(first.x + left, first.y, right - left, first.h),
             Rgba([210, 180, 60, 255]),
         );
         // The Reroll button's label: dark text on the button.
         let label = reroll_text();
         fill(
-            Area::new(label.x + 10.0, label.y + 10.0, label.w / 2.0, label.h / 2.0),
+            Spot::hud(label.x + 10.0, label.y + 10.0, label.w / 2.0, label.h / 2.0),
             Rgba([30, 20, 10, 255]),
         );
         for (i, shade) in name_shade.iter().enumerate() {
             let card = layout::shop_card(i);
-            let gap = Area::new(
+            let gap = Spot::hud(
                 card.x + card.w,
                 card.y,
                 layout::SHOP_CARD_PITCH - card.w,
@@ -179,9 +179,9 @@ fn frame_on(screen: Screen, shop: bool, name_shade: [u8; SHOP_SLOTS]) -> RgbaIma
 }
 
 /// The bar standing for card `i`'s name at that shade.
-fn name_bar(i: usize, shade: u8) -> Area {
+fn name_bar(i: usize, shade: u8) -> Spot {
     let strip = layout::card_part(i, layout::CARD_NAME);
-    Area::new(
+    Spot::hud(
         strip.x + 10.0 + f32::from(shade) / 2.0,
         strip.y + 12.0,
         30.0,
@@ -190,8 +190,8 @@ fn name_bar(i: usize, shade: u8) -> Area {
 }
 
 /// Paints `r` of `img` one colour, as `screen` places it.
-fn paint(img: &mut RgbaImage, screen: Screen, r: Area, colour: Rgba<u8>) {
-    let Px { x, y, w, h } = screen.pixels(r);
+fn paint(img: &mut RgbaImage, screen: Screen, r: Spot, colour: Rgba<u8>) {
+    let Px { x, y, w, h } = r.floored(&screen);
     for yy in y..y + h {
         for xx in x..x + w {
             img.put_pixel(xx, yy, colour);
@@ -213,7 +213,7 @@ fn the_sell_bar_is_not_the_shop() {
     let screen = Screen::new(3440, 1440);
     let mut img = frame(false, [50; 5]);
     let first = layout::shop_card(0);
-    let bar = Area::new(
+    let bar = Spot::hud(
         first.x + HUD_BUTTON_EDGES[0] - 10.0,
         first.y - 10.0,
         layout::SHOP_CARD_PITCH * SHOP_SLOTS as f32 - HUD_BUTTON_EDGES[0] + 20.0,
@@ -229,12 +229,12 @@ fn a_shop_with_one_gap_covered_is_visible() {
     let screen = Screen::new(3440, 1440);
     let mut img = frame(true, [50; 5]);
     let card = layout::shop_card(0);
-    let unit = Area::new(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
+    let unit = Spot::hud(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
     paint(&mut img, screen, unit, Rgba([230, 120, 200, 255]));
     assert!(Rig::new(NAMES).read(&img).visible);
     // Two covered gaps are something else on screen.
     let card = layout::shop_card(2);
-    let unit = Area::new(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
+    let unit = Spot::hud(card.x + card.w - 60.0, card.y - 20.0, 120.0, 120.0);
     paint(&mut img, screen, unit, Rgba([230, 120, 200, 255]));
     assert!(!Rig::new(NAMES).read(&img).visible);
 }
@@ -337,7 +337,7 @@ fn a_card_lit_by_the_cursor_or_a_glow_is_the_same_card() {
         let mut img = shop.clone();
         let strip = layout::card_part(2, layout::CARD_NAME);
         paint(&mut img, screen, strip, Rgba([shade, shade, shade, 255]));
-        let edge = Area::new(strip.x + glow, strip.y + strip.h - 5.0, 80.0, 5.0);
+        let edge = Spot::hud(strip.x + glow, strip.y + strip.h - 5.0, 80.0, 5.0);
         paint(&mut img, screen, edge, Rgba([180, 230, 255, 255]));
         paint(&mut img, screen, name_bar(2, 50), Rgba([255; 4]));
         img
@@ -448,8 +448,7 @@ fn a_failed_read_is_done_again_on_the_next_frame() {
     }
 }
 
-/// A card whose name the row
-/// misses is read alone on the same frame; it is a card, not an empty slot, either way.
+/// It is a card, not an empty slot, whether or not anything is read.
 #[test]
 fn a_card_the_row_misses_is_read_alone_at_once() {
     let mut rig = Rig::new(["Malzahar", "Sett", "Garen", "", "Mel"]);
@@ -637,13 +636,13 @@ fn a_covered_shop_comes_back_on_the_same_pixel() {
     // As a tooltip once did: its own shade in three gaps, and dark columns that pass for
     // gaps 16 px over.
     let mut covered = shop.clone();
-    let mut fill = |r: Area, shade: u8| {
+    let mut fill = |r: Spot, shade: u8| {
         paint(&mut covered, base, r, Rgba([shade, shade, shade, 255]));
     };
     for i in 0..3 {
         let card = layout::shop_card(i);
         let width = layout::SHOP_CARD_PITCH - card.w;
-        let gap = Area::new(card.x + card.w, card.y, width, card.h);
+        let gap = Spot::hud(card.x + card.w, card.y, width, card.h);
         fill(gap, 60);
         fill(gap.offset(16.0, 0.0), 20);
     }
@@ -838,7 +837,7 @@ fn the_shop_is_found_where_the_hud_is_drawn() {
             let read = Rig::new(NAMES).read(&frame_on(screen, true, [50; 5]));
             assert!(read.visible, "{width}x{height} at {dx}");
             for (i, card) in read.cards.iter().enumerate() {
-                let want = screen.bbox(layout::shop_card(i));
+                let want = layout::shop_card(i).bbox(&screen);
                 let [x, y, w, h] = card.rect;
                 let (x, w) = (x * width as f32, w * width as f32);
                 let (y, h) = (y * height as f32, h * height as f32);

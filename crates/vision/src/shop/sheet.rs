@@ -5,12 +5,12 @@ use image::{Rgba, RgbaImage};
 
 use crate::Bbox;
 use crate::band::Band;
-use crate::layout::{self, Area, Screen};
+use crate::layout::{self, Screen, Spot};
 use crate::light::luma;
 use crate::ocr::{OcrLine, text_in};
 
 /// The part of a card that's read: the name strip without the cost digit at its right end.
-const PART: Area = Area::new(
+const PART: Spot = Spot::hud(
     layout::CARD_NAME.x,
     layout::CARD_NAME.y,
     layout::CARD_NAME.w * 0.75,
@@ -40,7 +40,7 @@ impl Sheet {
         let strips: Vec<Option<RgbaImage>> = slots
             .iter()
             .map(|&slot| {
-                let strip = img.crop_to_read(screen.pixels(layout::card_part(slot, PART)))?;
+                let strip = img.crop_to_read(layout::card_part(slot, PART).floored(screen))?;
                 Some(isolate(&strip, scale))
             })
             .collect();
