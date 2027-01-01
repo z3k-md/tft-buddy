@@ -1,31 +1,16 @@
 <script setup lang="ts">
   // The updates' line in Settings: checks for one now, and installs one that is ready without
   // waiting for the game to end.
-  import { ref, watch } from 'vue';
   import { checkForUpdate, installUpdate } from '../api';
-  import { errorText } from '../errors';
+  import { useUpdate } from './useUpdate';
 
   /** The version that is downloaded, if any. */
   const props = defineProps<{ ready: string | null }>();
 
-  const busy = ref<'checking' | 'installing' | null>(null);
-  /** How the last press went, when there's nothing else to show for it. */
-  const outcome = ref('');
-
-  async function press(what: 'checking' | 'installing') {
-    busy.value = what;
-    outcome.value = '';
-    try {
-      if (what === 'installing') await installUpdate();
-      else if (!(await checkForUpdate())) outcome.value = 'Up to date';
-      // The status names it within a second.
-      else if (!props.ready)
-        await new Promise((named) => watch(() => props.ready, named, { once: true }));
-    } catch (e) {
-      outcome.value = errorText(e);
-    }
-    busy.value = null;
-  }
+  const { busy, outcome, press } = useUpdate(() => props.ready, {
+    check: checkForUpdate,
+    install: installUpdate,
+  });
 </script>
 
 <template>
