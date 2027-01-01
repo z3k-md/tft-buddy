@@ -5,9 +5,9 @@ import { join } from 'node:path';
 const repo = join(import.meta.dir, '..');
 const tauri = join(repo, 'src-tauri');
 const { nsis } = JSON.parse(readFileSync(join(tauri, 'tauri.conf.json'), 'utf8')).bundle.windows;
+const hooks = readFileSync(join(tauri, nsis.installerHooks), 'utf8');
 
 test("the uninstaller never deletes the app's data folders whole", () => {
-  const hooks = readFileSync(join(tauri, nsis.installerHooks), 'utf8');
   // Without this, Tauri's template deletes both folders with everything in them.
   const before = hooks.match(/!macro NSIS_HOOK_PREUNINSTALL\n([\s\S]*?)!macroend/)?.[1];
   expect(before).toContain('StrCpy $DeleteAppDataCheckboxState 0');
@@ -20,19 +20,27 @@ test("the uninstaller never deletes the app's data folders whole", () => {
   expect(hooks).not.toMatch(/^\s*Delete\s.*\\\*(\.\*)?"/im);
 });
 
-/** The app's own code, which is what an installed build runs: no tests, and nothing of `dev`. */
-function code(): string {
-  const sources = new Bun.Glob('{src-tauri,crates/{link,planner}}/src/**/*.rs').scanSync(repo);
-  const shipped = [...sources].filter((path) => !/[\\/](dev|tests|testing|contract)\b/.test(path));
-  const text = shipped.map((path) => readFileSync(join(repo, path), 'utf8').split('#[cfg(test)]\nmod')[0]);
-  return text.join('\n');
+/** The code an installed build runs that keeps files: no tests, and nothing of `dev`. */
+function shipped(): string {
+  const sources = ['src-tauri/src', 'crates/link/src', 'crates/planner/src'].flatMap((dir) =>
+    [...new Bun.Glob('**/*.rs').scanSync(join(repo, dir))]
+      .filter((path) => !/\b(dev|tests|testing|contract)\b/.test(path))
+      .map((path) => readFileSync(join(repo, dir, path), 'utf8'))
+  );
+  return sources.map((source) => source.split('#[cfg(test)]\nmod tests')[0]).join('\n');
 }
 
-test('with the box ticked, it deletes each file the app writes but its logs', () => {
-  // A file is named by a constant, or where its folder is joined to it.
-  const names = code().matchAll(/FILE: &str = "(.+?)"|"([\w{}-]+\.\w+(?:\.\w+)?)"/g);
-  const files = new Set([...names].map(([, constant, literal]) => constant ?? literal));
-  console.log(files);
-  // It comes with the program.
-  files.delete('gamedata.json');
+test('with the box ticked, it deletes every file the app writes but its logs', () => {
+  // A constant ending in FILE, or a name put together where it's used.
+  const named = shipped().matchAll(/FILE: &str = "(.+?)"|format!\("([\w{}-]+\.\w+)"/g);
+  const files = new Set([...named].map(([, constant, format]) => constant ?? format));
+  // It comes with the program, whose folder goes.
+  expect(files.delete('gamedata.json')).toBe(true);
+  const deleted = [...hooks.matchAll(/^\s*Delete "\$\w+\\\$\{BUNDLEID\}\\(.*)"$/gm)].map(
+    (m) => m[1]
+  );
+  const left = [...files].filter((name) => !deleted.includes(name.replace(/\{\w+\}/, '*')));
+  expect(left).toEqual([]);
+  // They stay.
+  expect(hooks).not.toContain('logs');
 });
