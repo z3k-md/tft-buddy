@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::writer::Writer;
 use crate::cut::Cut;
-use crate::dataset::{Burst, Why, bursts_in, save_cut};
+use crate::dataset::{Burst, Why, save_cut};
 use crate::state::{BoardRead, BoardUnit};
 
 /// How much of what came before the moment a burst keeps, and of what came after.
@@ -87,13 +87,13 @@ impl Bursts {
         self.watch.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The match in the folder `game` is collected from now on, as the hub's epoch `generation`.
-    pub fn start_run(&self, generation: u64, game: &Path) {
+    /// The match in the folder `game` is collected from now on, as the hub's epoch `generation`. Its
+    /// bursts are those `found` there, or known from before: they may not all be written yet.
+    pub fn start_run(&self, generation: u64, game: &Path, found: Vec<Burst>) {
         let mut watch = self.watch();
         let taken = match watch.take() {
-            // They may not all be written yet.
             Some(last) if last.game == game => last.taken,
-            _ => bursts_in(game),
+            _ => found,
         };
         *watch = Some(Watch::of(generation, game, taken));
     }
@@ -246,6 +246,7 @@ mod tests {
     use super::*;
     use crate::collector::Collector;
     use crate::cut::{CutMeta, Region};
+    use crate::dataset::bursts_in;
     use crate::layout::Px;
     use crate::matches::NewMatch;
     use crate::replay::Replay;
@@ -338,7 +339,7 @@ mod tests {
     fn a_burst_holds_what_came_before_and_after_and_replays_with_its_match() {
         let root = temp_root("keep");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, T);
+        collector.run_on(1, 7, T);
         let game = root.join(collector.game().expect("a game"));
         let see = |t: u64, id: &str| {
             let live = board(T + t, vec![unit("A1", id, 10)]);
@@ -392,7 +393,7 @@ mod tests {
     fn a_board_back_after_a_fight_is_kept_with_the_end_of_the_fight() {
         let root = temp_root("back");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, T);
+        collector.run_on(1, 7, T);
         let units = || vec![unit("A1", "x", 10)];
         collector.saw_board(1, &cut(T), Some(board(T, units())));
         for t in [29_800, 29_900] {
@@ -426,7 +427,7 @@ mod tests {
     fn of_thirty_boards_a_second_ten_are_kept_and_the_moment_itself() {
         let root = temp_root("rate");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, T);
+        collector.run_on(1, 7, T);
         for i in 0..20 {
             let live = board(
                 T + i * 33,

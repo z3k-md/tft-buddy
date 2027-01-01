@@ -12,8 +12,9 @@
 //! ([`crate::matches::Epoch`]): a read that finishes after a restart or a new match keeps nothing.
 //!
 //! Every lane offers its cuts here, and the hub turns to a new match with its state locked, so all
-//! that's done on the spot is to decide, by what is in memory. The files are written, moved and thinned
-//! out behind that, in the same order ([`writer`]).
+//! that's done on the spot is to decide, by what is in memory. What the disk has of a match is looked
+//! up before ([`Collector::find`]), and the files are written, moved and thinned out behind, in the
+//! same order ([`writer`]).
 
 mod burst;
 mod log;
@@ -67,11 +68,22 @@ struct Store {
 }
 
 /// A match in the game process `pid`.
+#[derive(Clone, PartialEq)]
 struct Game {
     pid: u32,
     /// The folder of the process's first match: its name stays while the process runs, past midnight.
     first: String,
     folder: String,
+}
+
+/// What the dataset has of the match a game process is in.
+pub struct Found {
+    game: Game,
+    /// The regions with anything in its folder.
+    regions: HashSet<Region>,
+    bursts: Vec<Burst>,
+    /// When a player list kept of it last showed it under way.
+    hurt_ms: Option<u64>,
 }
 
 impl Store {
@@ -112,36 +124,48 @@ impl Collector {
         locked(&self.store)
     }
 
-    /// The capture (re)started on the game process `pid` at `t_ms`, as the hub's epoch
-    /// `generation`: collects into its newest match's folder from now on.
+    /// Looks up the match that the game process `pid` is in at `t_ms`: the one being collected, or else
+    /// the newest it has a folder of. It takes as long as the disk does, and holds up no one.
+    pub fn find(&self, pid: u32, t_ms: u64) -> Found {
+        let known = self.store().game.clone().filter(|game| game.pid == pid);
+        let game = known.unwrap_or_else(|| {
+            let first = dataset::first_match(&self.root, pid, t_ms);
+            let folder = dataset::newest_match(&self.root, &first);
+            Game { pid, first, folder }
+        });
+        let folder = self.root.join(&game.folder);
+        Found {
+            regions: regions_in(&folder),
+            bursts: dataset::bursts_in(&folder),
+            hurt_ms: dataset::last_hurt(&folder.join(Region::Players.name())),
+            game,
+        }
+    }
+
+    /// The capture (re)started on the game process of `found`, as the hub's epoch `generation`:
+    /// collects into its match's folder from now on.
     ///
-    /// Returns when that folder last showed the match under way, from the newest player list it
-    /// kept that did: a restart between two matches must still see the next one start.
-    pub fn start_run(&self, generation: u64, pid: u32, t_ms: u64) -> Option<u64> {
+    /// Returns when that match was last seen under way: a restart between two matches must still see
+    /// the next one start.
+    pub fn start_run(&self, generation: u64, found: Found) -> Option<u64> {
         let store = &mut *self.store();
-        let folder = match &store.game {
-            // The same process after a gap goes on with its match, and what that kept is known.
-            Some(game) if game.pid == pid => game.folder.clone(),
-            _ => {
-                let first = dataset::first_match(&self.root, pid, t_ms);
-                let folder = dataset::newest_match(&self.root, &first);
-                *store = Store {
-                    loading: regions_in(&self.root.join(&folder)),
-                    game: Some(Game {
-                        pid,
-                        first,
-                        folder: folder.clone(),
-                    }),
-                    ..Store::default()
-                };
-                folder
-            }
-        };
+        // The same process after a gap goes on with its match, and what that kept is known.
+        let known = store.game.take().filter(|game| game.pid == found.game.pid);
+        // If another match has begun since it was looked up, the lists were of the one before.
+        let current = known.as_ref().is_none_or(|known| *known == found.game);
+        if known.is_none() {
+            *store = Store {
+                loading: found.regions,
+                ..Store::default()
+            };
+        }
+        let game = known.unwrap_or(found.game);
+        let folder = self.root.join(&game.folder);
+        store.game = Some(game);
         (store.generation, store.after_ms, store.hud_ms) = (generation, None, None);
-        let game = self.root.join(folder);
-        self.bursts.start_run(generation, &game);
+        self.bursts.start_run(generation, &folder, found.bursts);
         self.catch_up(store);
-        dataset::last_hurt(&game.join(Region::Players.name()))
+        found.hurt_ms.filter(|_| current)
     }
 
     /// A new match began in the same game process, as the hub's epoch `generation`: collects into
@@ -286,6 +310,10 @@ impl Collector {
 
     pub(crate) fn bursts_taken(&self) -> Vec<Burst> {
         self.bursts.taken()
+    }
+
+    pub(crate) fn run_on(&self, generation: u64, pid: u32, t_ms: u64) -> Option<u64> {
+        self.start_run(generation, self.find(pid, t_ms))
     }
 }
 
@@ -437,11 +465,11 @@ mod tests {
     fn a_restarted_app_keeps_no_cut_until_it_knows_the_ones_before() {
         let root = temp_root("restarted");
         let before = Collector::new(root.clone());
-        before.start_run(1, 7, LATE);
+        before.run_on(1, 7, LATE);
         assert!(offer(&before, 1, gold(0, 10)));
 
         let again = Collector::new(root.clone());
-        again.start_run(1, 7, LATE);
+        again.run_on(1, 7, LATE);
         eventually(|| again.store().loading.is_empty());
         assert!(!offer(&again, 1, gold(MIN_GAP_MS, 12)), "the same picture");
         assert!(offer(&again, 1, gold(MIN_GAP_MS, 200)));
@@ -459,7 +487,7 @@ mod tests {
     fn cuts_loaded_for_a_match_that_is_over_are_dropped() {
         let root = temp_root("overtaken");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         assert!(offer(&collector, 1, gold(1_000, 10)));
         let old = root.join(collector.game().expect("a game")).join("gold");
         let m = NewMatch {
@@ -481,7 +509,7 @@ mod tests {
     fn a_new_match_gets_its_own_folder_and_the_cuts_after_the_old_one() {
         let root = temp_root("matches");
         let collector = Collector::new(root.clone());
-        assert_eq!(collector.start_run(1, 7, LATE), None);
+        assert_eq!(collector.run_on(1, 7, LATE), None);
         assert_eq!(collector.game(), Some(GAME.into()));
         let old = root.join(GAME).join("stage");
         fs::create_dir_all(&old).unwrap();
@@ -514,7 +542,7 @@ mod tests {
         // A restart resumes the newest match's folder.
         fs::create_dir_all(root.join(format!("{GAME}-m10"))).unwrap();
         let again = Collector::new(root.clone());
-        again.start_run(1, 7, LATE);
+        again.run_on(1, 7, LATE);
         assert_eq!(again.game(), Some(format!("{GAME}-m10")));
         let _ = fs::remove_dir_all(&root);
     }
@@ -523,7 +551,7 @@ mod tests {
     fn a_labelled_cut_moves_only_into_a_marked_folder() {
         let root = temp_root("labelled-move");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         let old = root.join(GAME).join("stage");
         fs::create_dir_all(&old).unwrap();
         fs::write(old.join("2000.png"), b"").unwrap();
@@ -555,7 +583,25 @@ mod tests {
         write_players(&dir, 3_000, &[Some(100); 8]);
         fs::write(dir.join("4000.json"), "{ not json").unwrap();
         let collector = Collector::new(root.clone());
-        assert_eq!(collector.start_run(1, 7, LATE), Some(1_000));
+        assert_eq!(collector.run_on(1, 7, LATE), Some(1_000));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_match_that_begins_while_the_disk_is_read_is_the_one_gone_on_with() {
+        let root = temp_root("found-late");
+        write_players(&root.join(GAME).join("players"), 1_000, &HURT);
+        let collector = Collector::new(root.clone());
+        collector.run_on(1, 7, LATE);
+        let found = collector.find(7, LATE);
+        let m = NewMatch {
+            since_ms: 1_000,
+            at_ms: 8_000,
+        };
+        collector.new_match(2, m);
+        assert_eq!(collector.start_run(3, found), None, "the old one's list");
+        assert_eq!(collector.game(), Some(format!("{GAME}-m8")));
+        collector.flush();
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -563,17 +609,17 @@ mod tests {
     fn the_same_process_keeps_its_folder_across_midnight() {
         let root = temp_root("midnight");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         // A capture restart past midnight: same process, same folder.
-        collector.start_run(2, 7, NEXT_DAY);
+        collector.run_on(2, 7, NEXT_DAY);
         assert_eq!(collector.game(), Some(GAME.into()));
         // So does one the app was restarted beside.
         fs::create_dir_all(root.join(GAME)).unwrap();
         let restarted = Collector::new(root.clone());
-        restarted.start_run(1, 7, NEXT_DAY);
+        restarted.run_on(1, 7, NEXT_DAY);
         assert_eq!(restarted.game(), Some(GAME.into()));
         // Another process is another game.
-        collector.start_run(3, 8, NEXT_DAY);
+        collector.run_on(3, 8, NEXT_DAY);
         assert_eq!(collector.game(), Some("2026-12-23-p8".into()));
         let _ = fs::remove_dir_all(&root);
     }
@@ -606,7 +652,7 @@ mod tests {
         use NotPlanning::{Dark, NoUnits};
         let root = temp_root("rejected");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         let mut shade = 0u8;
         let mut offer = |phase: Phase, s: u64| {
             shade += 20;
@@ -622,7 +668,7 @@ mod tests {
         // A planning board goes in the region's own sample, whatever the other holds.
         assert!(offer(Phase::Planning, 181));
         // A restart finds the sample as it was left.
-        collector.start_run(2, 7, LATE + 200_000);
+        collector.run_on(2, 7, LATE + 200_000);
         let offer = |phase: Phase, s: u64, shade: u8| {
             self::offer(&collector, 2, gold(LATE + s * 1000, 9));
             let cut = board_cut(LATE + s * 1000, shade);
@@ -643,7 +689,7 @@ mod tests {
     fn nothing_is_kept_while_no_match_is_on_screen() {
         let root = temp_root("lobby");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         let unread = Reading::Gold { gold: None };
         let offer = |ms: u64, shade: u8, reading: &Reading| {
             offer_as(&collector, 1, gold(LATE + ms, shade), reading)
@@ -664,7 +710,7 @@ mod tests {
         let collector = Collector::new(root.clone());
         // No game yet: nothing kept.
         assert!(!offer(&collector, 0, gold(0, 10)));
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         let dir = root.join(GAME).join("gold");
         assert!(offer(&collector, 1, gold(0, 10)));
         // Too soon, then the same picture, then a new one.
@@ -675,7 +721,7 @@ mod tests {
         assert!(dir.join(format!("{MIN_GAP_MS}.png")).exists());
 
         // After a restart the kept cuts still count as seen.
-        collector.start_run(2, 7, LATE);
+        collector.run_on(2, 7, LATE);
         assert!(!offer(&collector, 2, gold(60_000, 200)));
         let _ = fs::remove_dir_all(root);
     }
@@ -684,7 +730,7 @@ mod tests {
     fn a_cut_from_another_epoch_or_the_match_before_is_dropped() {
         let root = temp_root("epochs");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         // Read before the restart, finished after it.
         assert!(!offer(&collector, 0, gold(0, 10)));
         collector.new_match(
@@ -720,7 +766,7 @@ mod tests {
     fn a_full_region_thins_out_to_span_the_whole_game() {
         let root = temp_root("thin");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         for i in 0..PER_GAME {
             assert!(offer(&collector, 1, two_tone(i as u64 * MIN_GAP_MS, i)));
         }
@@ -749,7 +795,7 @@ mod tests {
         ));
 
         // A restart picks the doubled gap back up from the spacing of what's kept.
-        collector.start_run(2, 7, LATE);
+        collector.run_on(2, 7, LATE);
         let t = t + 3 * MIN_GAP_MS;
         assert!(!offer(&collector, 2, two_tone(t, PER_GAME + 3)));
         assert!(offer(&collector, 2, two_tone(t + MIN_GAP_MS, PER_GAME + 4)));
@@ -760,7 +806,7 @@ mod tests {
     fn thinning_never_drops_a_labelled_voted_asked_or_unreadable_cut() {
         let root = temp_root("thin-protected");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         for i in 0..PER_GAME {
             assert!(offer(&collector, 1, two_tone(i as u64 * MIN_GAP_MS, i)));
         }
@@ -808,7 +854,7 @@ mod tests {
         }
         ask(&root, &asked);
         fs::create_dir_all(root.join("notes")).unwrap();
-        Collector::new(root.clone()).start_run(1, 99, LATE);
+        Collector::new(root.clone()).run_on(1, 99, LATE);
         eventually(|| names(&root).len() == 6 + 2 + UNLABELLED_KEPT - 1);
         let left = names(&root);
         // The protected games, the job packets and a folder that isn't a game's stay. Of the
@@ -832,7 +878,7 @@ mod tests {
     fn a_stuck_disk_holds_up_no_lane_and_only_so_much_waits_for_it() {
         let root = temp_root("stuck");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         collector.flush();
         let disk = stuck(&collector);
         let kept: Vec<u64> = (0..2 * WAITING as u64)
@@ -861,7 +907,7 @@ mod tests {
     fn a_new_match_gets_its_cuts_though_they_werent_written_when_it_began() {
         let root = temp_root("late-writes");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         let disk = stuck(&collector);
         let offer = |generation, t_ms, shade| {
             offer_and_go_on(&collector, generation, gold(t_ms, shade), &reading())
@@ -890,7 +936,7 @@ mod tests {
     fn a_cut_that_couldnt_be_written_is_wanted_again() {
         let root = temp_root("unwritten");
         let collector = Collector::new(root.clone());
-        collector.start_run(1, 7, LATE);
+        collector.run_on(1, 7, LATE);
         // A file where the region's folder should be.
         let dir = root.join(GAME).join("gold");
         fs::create_dir_all(root.join(GAME)).unwrap();

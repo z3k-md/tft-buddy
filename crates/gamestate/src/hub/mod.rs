@@ -276,17 +276,19 @@ impl Hub {
     /// epoch, forgetting the state and every pipeline's memory, and point the collector at the
     /// game's dataset folder. A failed lane gets another chance.
     pub fn restart(&self, game: Option<GameProcess>) {
+        // Held throughout: a frame that comes meanwhile waits to be the new run's.
         let mut ingress = lock(&self.ingress);
         ingress.reset();
+        // The disk is read first, and the state locked after: a disk that hangs holds up no lane.
+        let run = (self.shared.collector.as_ref().zip(game))
+            .map(|(collector, g)| (collector, collector.find(g.pid, g.t_ms)));
         let mut live = lock(&self.shared.live);
         let generation = live.generation() + 1;
         // The same game after a gap keeps what it knew of the match; the dataset may know more.
         let same_game = game.is_some_and(|g| live.pid == Some(g.pid));
-        let mut hurt_ms = live.watch.hurt_ms().filter(|_| same_game);
-        if let (Some(collector), Some(g)) = (&self.shared.collector, game) {
-            hurt_ms = hurt_ms.max(collector.start_run(generation, g.pid, g.t_ms));
-        }
-        let watch = MatchWatch::resume(hurt_ms);
+        let known = live.watch.hurt_ms().filter(|_| same_game);
+        let kept = run.and_then(|(collector, found)| collector.start_run(generation, found));
+        let watch = MatchWatch::resume(known.max(kept));
         live.restart(generation, game.map(|g| g.pid), watch);
         self.shared.clear_slots();
     }
