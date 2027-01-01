@@ -1749,8 +1749,8 @@ export type UnitSpecial = {
   unit_id: string;
   artifacts: ItemsOn;
   /**
-   * Whatever items are typed: one is made of an item it holds, so boards that still have the
-   * plain one say nothing of it.
+   * Whatever items and components are typed: one is made of an item it holds, so boards that still
+   * have the plain one say nothing of it.
    */
   radiants: ItemsOn;
 };

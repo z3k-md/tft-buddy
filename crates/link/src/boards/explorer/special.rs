@@ -25,7 +25,7 @@ impl Boards {
     pub(super) fn special_on(&self, levels: Levels, atoms: &[Atom]) -> Option<UnitSpecial> {
         let mut units = atoms.iter().filter_map(Atom::unit);
         let asked = units.next().filter(|_| units.next().is_none())?;
-        let no_item = |a: &&Atom| a.item_on(asked.unit).is_none();
+        let no_item = |a: &&Atom| a.item_on(asked.unit).is_none() && a.made().is_none();
         let others: Vec<Atom> = atoms.iter().filter(no_item).cloned().collect();
         let mut special = (*self.special_of(levels, atoms, asked)).clone();
         if others.len() < atoms.len() {

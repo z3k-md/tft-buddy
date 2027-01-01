@@ -273,6 +273,10 @@ fn artifacts_and_radiants_are_listed_apart_best_first() {
         .unwrap();
     assert_eq!(held.radiants, *radiants);
     assert_eq!(ids(&held.artifacts.items), ["fishbones", "hydra"]);
+    // Nor what its components were.
+    let made = [unit("carry", 2), component("bow"), component("rod")];
+    let made = explore(&b, &made).special.unwrap();
+    assert_eq!(made.radiants, *radiants);
 }
 
 /// Boards where "carry" does well whatever it holds, and "tank" badly but with "fishbones".
