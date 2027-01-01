@@ -15,6 +15,14 @@ fn win(e: windows::core::Error) -> VisionError {
     VisionError::Ocr(e.message().to_string())
 }
 
+/// Windows has no engine to give: with no language for one, it says so without an error.
+fn no_engine(e: windows::core::Error) -> VisionError {
+    if e.code().is_ok() {
+        return VisionError::Ocr("no language that Windows can read is installed".into());
+    }
+    win(e)
+}
+
 pub struct OsOcr {
     engine: OcrEngine,
     max_dimension: u32,
@@ -30,7 +38,7 @@ impl OsOcr {
         let engine = Language::CreateLanguage(&HSTRING::from("en-US"))
             .and_then(|lang| OcrEngine::TryCreateFromLanguage(&lang))
             .or_else(|_| OcrEngine::TryCreateFromUserProfileLanguages())
-            .map_err(win)?;
+            .map_err(no_engine)?;
         let max_dimension = OcrEngine::MaxImageDimension().map_err(win)?;
         Ok(Self {
             engine,
@@ -91,5 +99,16 @@ impl TextReader for OsOcr {
             lines.push(OcrLine { words });
         }
         Ok(lines)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_language_to_read_is_told_as_such() {
+        let told = no_engine(windows::core::Error::empty()).to_string();
+        assert_eq!(told, "OCR: no language that Windows can read is installed");
     }
 }
