@@ -44,6 +44,7 @@ pub struct FrameInfo {
     pub superseded: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkerMsg {
     /// A frame is waiting in the [`Handoff`].
     Frame,
@@ -62,12 +63,8 @@ pub fn run(
 ) {
     let Some(reader) = build_reader(&shared) else {
         // Without OCR there is nothing to read; drop frames so capture never blocks.
-        for msg in rx {
-            match msg {
-                WorkerMsg::Frame => drop(handoff.take()),
-                WorkerMsg::CaptureEnded => {}
-                WorkerMsg::Shutdown => break,
-            }
+        for _ in rx.iter().take_while(|msg| *msg != WorkerMsg::Shutdown) {
+            drop(handoff.take());
         }
         return;
     };
@@ -80,16 +77,14 @@ pub fn run(
         turnover: Turnover::default(),
     };
     for msg in rx {
-        // A read that failed, or capture ending, starts the next run afresh.
-        let restart = match msg {
-            WorkerMsg::Frame => !worker.read_frame(),
-            WorkerMsg::CaptureEnded => true,
+        match msg {
+            WorkerMsg::Frame => {}
+            WorkerMsg::CaptureEnded => worker.restart(),
             WorkerMsg::Shutdown => break,
-        };
-        if restart {
-            worker.reader.inner.reset();
-            worker.turnover = Turnover::default();
-            worker.sink.call(ShopSink::restart);
+        }
+        // Whatever woke it: behind the word that a run ended there's no room for the next one's.
+        if !worker.read_frame() {
+            worker.restart();
         }
     }
 }
@@ -134,6 +129,13 @@ struct Worker<S> {
 }
 
 impl<S: ShopSink> Worker<S> {
+    /// The next read is the first of a run, or follows one that failed.
+    fn restart(&mut self) {
+        self.reader.inner.reset();
+        self.turnover = Turnover::default();
+        self.sink.call(ShopSink::restart);
+    }
+
     /// Reads the frame waiting, if it's still wanted, and hands the read on. False when the read
     /// failed.
     fn read_frame(&mut self) -> bool {
@@ -270,44 +272,67 @@ mod tests {
         assert_eq!(guarded.call(|count| *count + 1), Some(1));
     }
 
-    /// A frame of a run that has ended is never read; one of the current run reaches the sink
-    /// with its own run, time and size.
-    #[test]
-    fn the_worker_reads_only_the_current_runs_frames() {
+    /// What a worker reads of the frames `send` puts and tells it of, before it's shut down.
+    fn reads(send: impl FnOnce(&Handoff, &dyn Fn(WorkerMsg))) -> Vec<FrameInfo> {
         let settings = crate::settings::SettingsStore::open("unsaved.json".into());
         let shared = Arc::new(Shared::new(settings));
         let (handoff, sink) = (Arc::new(Handoff::default()), Sink::default());
         let (tx, rx) = crossbeam_channel::bounded(1);
-        let worker = {
-            let (handoff, sink) = (handoff.clone(), sink.clone());
-            std::thread::spawn(move || run(rx, handoff, shared, sink, None))
-        };
-        let send = |run| {
-            handoff.put(Tagged {
-                frame: CapturedFrame {
-                    captured_at: SystemTime::UNIX_EPOCH + Duration::from_millis(5),
-                    image: image::RgbaImage::new(64, 8).into(),
-                    top: 92,
-                    full_height: 100,
-                },
-                run,
-            });
-            tx.send(WorkerMsg::Frame).unwrap();
-        };
-        let old = handoff.advance();
-        let generation = handoff.advance();
-        let current = Run { generation, pid: 2 };
-        send(Run {
-            generation: old,
-            pid: 1,
+        std::thread::scope(|s| {
+            let (to, into) = (handoff.clone(), sink.clone());
+            s.spawn(|| run(rx, to, shared, into, None));
+            send(&handoff, &|msg| tx.send(msg).unwrap());
+            tx.send(WorkerMsg::Shutdown).unwrap();
         });
-        send(current);
-        tx.send(WorkerMsg::Shutdown).unwrap();
-        worker.join().unwrap();
+        lock(&sink.0).clone()
+    }
+
+    fn frame(run: Run) -> Tagged {
+        Tagged {
+            frame: CapturedFrame {
+                captured_at: SystemTime::UNIX_EPOCH + Duration::from_millis(5),
+                image: image::RgbaImage::new(64, 8).into(),
+                top: 92,
+                full_height: 100,
+            },
+            run,
+        }
+    }
+
+    /// A frame of a run that has ended is never read; one of the current run reaches the sink
+    /// with its own run, time and size.
+    #[test]
+    fn the_worker_reads_only_the_current_runs_frames() {
+        let mut current = Run {
+            generation: 0,
+            pid: 2,
+        };
+        let reads = reads(|handoff, send| {
+            let old = handoff.advance();
+            current.generation = handoff.advance();
+            let old = Run {
+                generation: old,
+                pid: 1,
+            };
+            for run in [old, current] {
+                handoff.put(frame(run));
+                send(WorkerMsg::Frame);
+            }
+        });
         // Whether the worker came to the old frame or it was replaced first.
-        let reads = lock(&sink.0).clone();
         assert_eq!(reads.len(), 1, "{reads:?}");
         assert_eq!(reads[0].run, current);
         assert_eq!((reads[0].t_ms, reads[0].size), (5, (64, 100)));
+    }
+
+    /// There was no room for a wake-up of its own behind the word that the last run ended.
+    #[test]
+    fn a_runs_first_frame_is_read_though_the_last_ones_end_was_still_waiting() {
+        let reads = reads(|handoff, send| {
+            let generation = handoff.advance();
+            handoff.put(frame(Run { generation, pid: 1 }));
+            send(WorkerMsg::CaptureEnded);
+        });
+        assert_eq!(reads.len(), 1);
     }
 }
