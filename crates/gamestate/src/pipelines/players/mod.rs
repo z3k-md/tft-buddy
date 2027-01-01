@@ -54,7 +54,7 @@ impl Pipeline for PlayersPipeline {
         };
         if self.loading != Some(loading.since_ms) {
             self.loading = Some(loading.since_ms);
-            self.opponents = Opponents::default();
+            self.opponents.start_over();
         }
         // Later looks at the same screen may have settled a name.
         self.opponents.expect(loading.others());
@@ -107,7 +107,7 @@ impl Pipeline for PlayersPipeline {
     }
 
     fn new_match(&mut self) {
-        self.opponents = Opponents::default();
+        self.opponents.start_over();
         self.loading = None;
     }
 }
@@ -378,7 +378,9 @@ mod tests {
         p.reset();
         assert_eq!(ids(&read(&mut p, &ROWS, 1.5)), before);
         p.new_match();
-        assert_eq!(p.opponents.name(0), None);
+        // Nobody's id is ever another player's.
+        let after = ids(&read(&mut p, &ROWS, 1.0));
+        assert!(after.iter().all(|id| id.is_none() || !before.contains(id)));
     }
 
     #[test]
@@ -410,6 +412,7 @@ mod tests {
             l.since_ms = 900;
         }
         p.see(&next);
-        assert_eq!(p.opponents.name(0), None);
+        let (before, after) = (ids(&got), ids(&read(&mut p, &ROWS, 1.0)));
+        assert!(after.iter().all(|id| id.is_none() || !before.contains(id)));
     }
 }

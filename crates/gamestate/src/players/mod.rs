@@ -102,6 +102,15 @@ impl Opponents {
         }
     }
 
+    /// The rows to come are another match's. Ids go on from the last: none is ever another
+    /// player's.
+    pub fn start_over(&mut self) {
+        *self = Self {
+            next_id: self.next_id,
+            ..Self::default()
+        };
+    }
+
     /// The rows to come may be another match's: keep the players only if they're still theirs.
     pub fn doubt(&mut self) {
         self.doubted = true;
@@ -115,12 +124,7 @@ impl Opponents {
         self.reads += 1;
         let mut fits = self.fits(rows);
         if self.are_strangers(rows, &fits) {
-            // Ids go on from the last: none is ever another player's.
-            *self = Self {
-                next_id: self.next_id,
-                reads: self.reads,
-                ..Self::default()
-            };
+            self.start_over();
             fits.clear();
         }
         let mut ids = self.recognize(rows, fits);
