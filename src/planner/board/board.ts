@@ -96,10 +96,6 @@ export function hexAt(g: Geometry, x: number, y: number): Hex | null {
   return near && near.far <= (g.w + g.gap) * 0.62 ? near.hex : null;
 }
 
-export function sameHex(a: Hex, b: Hex) {
-  return a.row === b.row && a.col === b.col;
-}
-
 /** The units with `joining` among them, each on the free hex nearest the one it wants. */
 export function withJoining(
   units: readonly PlanUnit[],
@@ -134,20 +130,22 @@ export function unitKeys(units: readonly PlanUnit[]): string[] {
 // Drops: what letting go here would do. The board draws the answer under the pointer; Rust
 // makes the real move.
 
-/** A champion dragged in from the roster, aimed at the board. */
-export interface RosterAim {
-  /** Where it would land. */
-  hex: Hex | null;
-  /** place: a free hex; bump: the unit there steps aside; none: off the board. */
-  verdict: 'place' | 'bump' | 'none';
-  /** Plan indices a drop would bump: the unit standing there, if any. */
-  bumps: number[];
-}
+export type Move =
+  | { verdict: 'place'; target: Hex }
+  /** The unit at `with` makes way: to the hex this one leaves, or, for one from the roster, to one
+   * Rust picks. */
+  | { verdict: 'swap'; target: Hex; with: number }
+  /** It can't go there. */
+  | { verdict: 'bad'; target: Hex }
+  /** Nothing: it's off the hexes, or over its own. */
+  | { verdict: 'none' };
+
+/** The same aim again: to draw it anew would render the board at every move of the pointer. */
+export const sameMove = (a: Move, b: Move) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Aims a champion dragged in from the roster. `pointer` and `board` (the board's top-left) are
- * client pixels, divided by `zoom` (the CSS zoom over the board) to get board pixels. Units
- * standing there get bumped (Rust auto-places them).
+ * client pixels, divided by `zoom` (the CSS zoom over the board) to get board pixels.
  */
 export function aimRosterDrop(
   units: readonly PlanUnit[],
@@ -155,24 +153,10 @@ export function aimRosterDrop(
   pointer: { x: number; y: number },
   board: { left: number; top: number },
   zoom: number
-): RosterAim {
-  const hex = hexAt(g, (pointer.x - board.left) / zoom, (pointer.y - board.top) / zoom);
-  if (!hex) return { hex, verdict: 'none', bumps: [] };
-  const at = occupancy(units).get(hexKey(hex));
-  return at === undefined
-    ? { hex, verdict: 'place', bumps: [] }
-    : { hex, verdict: 'bump', bumps: [at] };
+): Move {
+  const at = { x: (pointer.x - board.left) / zoom, y: (pointer.y - board.top) / zoom };
+  return judgeUnit(units, g, null, at);
 }
-
-/** What letting go of a unit or a summon would do. */
-export type Move =
-  | { verdict: 'place'; target: Hex }
-  /** It trades hexes with the unit at `with`. */
-  | { verdict: 'swap'; target: Hex; with: number }
-  /** It can't go there. */
-  | { verdict: 'bad'; target: Hex }
-  /** It goes back: it's off the hexes, or over its own. */
-  | { verdict: 'none'; target: Hex | null };
 
 /** A unit's centre, in board pixels. */
 interface Point {
@@ -180,15 +164,20 @@ interface Point {
   y: number;
 }
 
-/** What dropping unit `i` with its centre here would do. */
-export function judgeUnit(units: readonly PlanUnit[], g: Geometry, i: number, at: Point): Move {
+/** What dropping unit `i` with its centre here would do; null is one from the roster. */
+export function judgeUnit(
+  units: readonly PlanUnit[],
+  g: Geometry,
+  i: number | null,
+  at: Point
+): Move {
   const target = hexAt(g, at.x, at.y);
-  const own = units[i].hex;
-  if (!target || (own && sameHex(own, target))) return { verdict: 'none', target };
-  const other = occupancy(units).get(hexKey(target));
-  if (other === undefined) return { verdict: 'place', target };
-  // The two trade hexes (crates/planner's Swap), which always fit: both are on the board.
-  return own ? { verdict: 'swap', target, with: other } : { verdict: 'bad', target };
+  if (!target) return { verdict: 'none' };
+  const there = occupancy(units).get(hexKey(target));
+  if (there === i) return { verdict: 'none' };
+  return there === undefined
+    ? { verdict: 'place', target }
+    : { verdict: 'swap', target, with: there };
 }
 
 /** The same for summon `i`, which only moves to a hex free of units and other summons. */
@@ -200,9 +189,9 @@ export function judgeSummon(
   at: Point
 ): Move {
   const target = hexAt(g, at.x, at.y);
-  if (!target) return { verdict: 'none', target };
-  const there = summons.findIndex((s) => s.hex && sameHex(s.hex, target));
-  if (occupancy(units).has(hexKey(target)) || (there >= 0 && there !== i))
-    return { verdict: 'bad', target };
-  return { verdict: there === i ? 'none' : 'place', target };
+  if (!target) return { verdict: 'none' };
+  const key = hexKey(target);
+  const there = summons.findIndex((s) => s.hex && hexKey(s.hex) === key);
+  if (there === i) return { verdict: 'none' };
+  return { verdict: there < 0 && !occupancy(units).has(key) ? 'place' : 'bad', target };
 }

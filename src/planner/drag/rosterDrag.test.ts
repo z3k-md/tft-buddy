@@ -1,15 +1,14 @@
 // `bun test`. Dragging a champion from the roster: when a press becomes a drag, which pointer
 // counts, what a release drops, and the portrait under the pointer.
 import { beforeEach, describe, expect, test } from 'bun:test';
-import type { RosterAim } from '../board/board';
+import type { Move } from '../board/board';
 import { rosterDrag } from './rosterDrag';
 
 const at = (clientX: number, clientY: number, pointerId = 1) => ({ pointerId, clientX, clientY });
-const aimAt = (verdict: RosterAim['verdict'], bumps: number[] = []): RosterAim => ({
-  hex: verdict === 'none' ? null : { row: 2, col: 3 },
-  verdict,
-  bumps,
-});
+const target = { row: 2, col: 3 };
+const place: Move = { verdict: 'place', target };
+const swap: Move = { verdict: 'swap', target, with: 1 };
+const none: Move = { verdict: 'none' };
 
 /** A press on Jinx at (100, 100) that has moved onto the board. */
 function dragging(zoom = 1) {
@@ -45,19 +44,19 @@ describe('rosterDrag', () => {
   });
 
   test('a release over free hexes or units drops there', () => {
-    for (const aim of [aimAt('place'), aimAt('bump', [0, 1])]) {
+    for (const aim of [place, swap]) {
       dragging();
       rosterDrag.aim(aim);
       expect(rosterDrag.finish(at(160, 120))).toEqual({
         dragged: true,
-        drop: { unitId: 'DA_Jinx19', hex: { row: 2, col: 3 } },
+        drop: { unitId: 'DA_Jinx19', hex: target },
       });
       expect(rosterDrag.state.value).toBeNull();
     }
   });
 
   test('a release off the board drops nothing', () => {
-    for (const aim of [aimAt('none'), null]) {
+    for (const aim of [none, null]) {
       dragging();
       if (aim) rosterDrag.aim(aim);
       expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, drop: null });
@@ -66,7 +65,7 @@ describe('rosterDrag', () => {
 
   test("another pointer's release leaves the drag going", () => {
     dragging();
-    rosterDrag.aim(aimAt('place'));
+    rosterDrag.aim(place);
     expect(rosterDrag.finish(at(160, 120, 2))).toEqual({ dragged: false, drop: null });
     expect(rosterDrag.state.value).toMatchObject({ unitId: 'DA_Jinx19', moved: true });
     expect(rosterDrag.target.value.verdict).toBe('place');
@@ -74,7 +73,7 @@ describe('rosterDrag', () => {
 
   test('a cancelled drag is gone and drops nothing', () => {
     dragging();
-    rosterDrag.aim(aimAt('place'));
+    rosterDrag.aim(place);
     rosterDrag.cancel();
     expect(rosterDrag.state.value).toBeNull();
     expect(rosterDrag.ghost.value).toBeNull();
@@ -83,23 +82,23 @@ describe('rosterDrag', () => {
 
   test("the board can't aim a press that hasn't moved yet", () => {
     rosterDrag.begin('DA_Jinx19', at(100, 100), 1);
-    rosterDrag.aim(aimAt('place'));
+    rosterDrag.aim(place);
     expect(rosterDrag.target.value.verdict).toBe('none');
     rosterDrag.move(at(160, 120));
     expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, drop: null });
   });
 
-  test('the same aim again changes nothing; another hex, verdict or bump does', () => {
+  test('the same aim again changes nothing; another hex, verdict or unit under it does', () => {
     dragging();
-    rosterDrag.aim(aimAt('bump', [1]));
+    rosterDrag.aim(swap);
     const first = rosterDrag.target.value;
-    rosterDrag.aim(aimAt('bump', [1]));
+    rosterDrag.aim({ ...swap });
     expect(rosterDrag.target.value).toBe(first);
     for (const next of [
-      aimAt('bump', [2]),
-      aimAt('place'),
-      { ...aimAt('place'), hex: { row: 0, col: 0 } },
-      aimAt('none'),
+      { ...swap, with: 2 },
+      place,
+      { ...place, target: { row: 0, col: 0 } },
+      none,
     ]) {
       rosterDrag.aim(next);
       expect(rosterDrag.target.value).toBe(next);
@@ -108,10 +107,10 @@ describe('rosterDrag', () => {
 
   test("a new press forgets the last drag's aim", () => {
     dragging();
-    rosterDrag.aim(aimAt('place'));
+    rosterDrag.aim(place);
     rosterDrag.finish(at(160, 120, 2));
     rosterDrag.begin('DA_Lux19', at(100, 100), 1);
-    expect(rosterDrag.target.value).toEqual({ hex: null, verdict: 'none', bumps: [] });
+    expect(rosterDrag.target.value).toEqual(none);
     rosterDrag.move(at(160, 120));
     expect(rosterDrag.finish(at(160, 120))).toEqual({ dragged: true, drop: null });
   });

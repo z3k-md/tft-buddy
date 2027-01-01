@@ -127,8 +127,6 @@
 
   // ---- A champion dragged in from the roster --------------------------------------------------
 
-  // A unit standing under the pointer gets bumped (Rust auto-places it), so only the board's edge
-  // says no.
   watch(
     () => {
       const r = rosterDrag.state.value;
@@ -143,8 +141,8 @@
 
   /** Its aim, when it's over the board. */
   const rosterAim = computed(() => {
-    const t = rosterDrag.target.value;
-    return t.hex ? { ...t, hex: t.hex } : null;
+    const move = rosterDrag.target.value;
+    return move.verdict === 'none' ? null : move;
   });
   /** Pressed is enough: no tooltip comes up over what may be dragged. */
   const dragging = computed(() => pressed.value || !!rosterAim.value);
@@ -161,21 +159,14 @@
   });
   const empowered = (key: string, hex: Hex) => reach.value.has(hexKey(hexOf(key, hex)));
 
-  /** The hex the drag in progress is over, and how it would land there. */
-  const target = computed(() => {
-    const roster = rosterAim.value;
-    if (roster)
-      return { hex: roster.hex, verdict: roster.verdict === 'bump' ? 'swap' : roster.verdict };
-    return aim.value?.target ? { hex: aim.value.target, verdict: aim.value.verdict } : null;
-  });
-
   const cells = computed(() =>
     HEXES.map((hex) => ({ key: hexKey(hex), front: hex.row < 2, ...hexOrigin(g.value, hex) }))
   );
   function cellClass(key: number) {
     const instruments = reach.value.get(key) ?? 0;
-    const over = target.value && hexKey(target.value.hex) === key && target.value.verdict;
-    return [{ reach: instruments > 0, both: instruments > 1 }, over];
+    const move = rosterAim.value ?? aim.value;
+    const over = !!move && move.verdict !== 'none' && hexKey(move.target) === key;
+    return [{ reach: instruments > 0, both: instruments > 1 }, over && move.verdict];
   }
 </script>
 
@@ -205,7 +196,7 @@
           lit: lit?.has(u.i),
           empowered: !lifted(u.key) && empowered(u.key, u.hex),
           lifted: lifted(u.key),
-          bumped: rosterAim?.bumps.includes(u.i),
+          bumped: rosterAim?.verdict === 'swap' && rosterAim.with === u.i,
           selected: selected.has(u.marks.id),
         }"
         :style="boxOf(u.key, u.hex)"

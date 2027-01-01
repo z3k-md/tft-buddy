@@ -103,6 +103,15 @@ test('the copy that is dragged is followed as others go, and let go when it does
   expect(edits).toEqual([]);
 });
 
+test('a swap is with the unit under the pointer, also when one before it goes', async () => {
+  const { units, edits, pull } = setup(at('jinx', 0, 0), at('elise', 1, 1), at('lux', 3, 2));
+  const drop = pull(jinx, front, back);
+  units.value = units.value.filter((u) => u.unit_id !== 'elise');
+  await settled();
+  drop();
+  expect(edits).toEqual([{ kind: 'swap', a: 0, b: 1 }]);
+});
+
 test('a press that hardly moves is a click, as is any on a board that is only shown', () => {
   const { fixed, edits, clicks, pull } = setup(at('jinx', 0, 0));
   pull(jinx, front, front)();

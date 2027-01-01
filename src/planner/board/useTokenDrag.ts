@@ -1,7 +1,7 @@
 // A unit or a summon dragged over the board: moved, or dropped on another unit to swap. A drop off
 // the hexes puts it back, and a press that doesn't drag is a click.
 import { computed, ref, watch, type Ref } from 'vue';
-import { judgeSummon, judgeUnit, sameHex, unitKeys, type Geometry, type Move } from './board';
+import { judgeSummon, judgeUnit, sameMove, unitKeys, type Geometry, type Move } from './board';
 import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../../contract';
 import { DRAG_THRESHOLD } from '../drag/rosterDrag';
 import { clientRect, cssZoom } from '../../ui/zoom';
@@ -49,8 +49,9 @@ export function useTokenDrag(options: {
   // Changes only when the drag starts, ends or aims elsewhere: the board re-renders then, while
   // the token itself follows the pointer straight through its `translate`, which Vue never sets.
   const drag = ref<Drag | null>(null);
-  /** The dragged token's element. */
+  /** The dragged token's element, and how far it has gone, in board coordinates. */
   let held: HTMLElement | null = null;
+  let gone = { x: 0, y: 0 };
 
   /** Ends the drag: the token glides from where it floats to wherever it's drawn next. */
   function letGo() {
@@ -67,12 +68,13 @@ export function useTokenDrag(options: {
     pending.value = null;
     clearTimeout(pendingTimer);
     // A new board mid-drag (a key press, another plan): follow what is dragged to its new index,
-    // or drop the drag when it's gone, so the drop never lands on another unit.
+    // or drop the drag when it's gone, and aim it anew, so the drop never moves another unit.
     const d = drag.value;
     if (!d) return;
     const i = (d.of === 'unit' ? unitKeys(units) : summons.map((s) => s.summon_id)).indexOf(d.key);
-    if (i < 0) letGo();
-    else d.i = i;
+    if (i < 0) return letGo();
+    d.i = i;
+    if (d.moved) d.move = judge(d);
   });
 
   function press(e: PointerEvent, token: Token) {
@@ -92,7 +94,7 @@ export function useTokenDrag(options: {
       moved: false,
       originX: (r.left - from.left) / zoom,
       originY: (r.top - from.top) / zoom,
-      move: { verdict: 'none', target: null },
+      move: { verdict: 'none' },
       zoom,
     };
   }
@@ -100,20 +102,19 @@ export function useTokenDrag(options: {
   function follow(e: PointerEvent) {
     const d = drag.value;
     if (!d || e.pointerId !== d.pointerId || fixed.value) return;
-    const dx = (e.clientX - d.startX) / d.zoom;
-    const dy = (e.clientY - d.startY) / d.zoom;
-    if (!d.moved && Math.hypot(dx, dy) * d.zoom < DRAG_THRESHOLD) return;
+    const [x, y] = [e.clientX - d.startX, e.clientY - d.startY];
+    if (!d.moved && Math.hypot(x, y) < DRAG_THRESHOLD) return;
     d.moved = true;
-    if (held) held.style.translate = `${dx}px ${dy}px`;
-    const move = judge(d, dx, dy);
-    // The same aim again changes nothing: a new one would re-render the board every move.
+    gone = { x: x / d.zoom, y: y / d.zoom };
+    if (held) held.style.translate = `${gone.x}px ${gone.y}px`;
+    const move = judge(d);
     if (!sameMove(move, d.move)) d.move = move;
   }
 
-  /** What dropping it (dx, dy) from the start would do. */
-  function judge(d: Drag, dx: number, dy: number): Move {
+  /** What dropping it where it is would do. */
+  function judge(d: Drag): Move {
     const g = geometry.value;
-    const centre = { x: d.originX + dx + g.w / 2, y: d.originY + dy + g.h / 2 };
+    const centre = { x: d.originX + gone.x + g.w / 2, y: d.originY + gone.y + g.h / 2 };
     return d.of === 'unit'
       ? judgeUnit(units.value, g, d.i, centre)
       : judgeSummon(units.value, summons.value, g, d.i, centre);
@@ -148,7 +149,7 @@ export function useTokenDrag(options: {
     /** The same, but the one that's dragged is where dropping it would put it. */
     aimedHexOf(key: string, hex: Hex): Hex {
       const move = lifted(key) ? aim.value : null;
-      return (move?.verdict !== 'bad' && move?.target) || hexOf(key, hex);
+      return move?.verdict === 'place' ? move.target : hexOf(key, hex);
     },
     /** For `v-on`. */
     presses: (token: Token) => ({
@@ -158,9 +159,4 @@ export function useTokenDrag(options: {
       pointercancel: letGo,
     }),
   };
-}
-
-function sameMove(a: Move, b: Move): boolean {
-  if (a.verdict !== b.verdict) return false;
-  return a.target && b.target ? sameHex(a.target, b.target) : a.target === b.target;
 }

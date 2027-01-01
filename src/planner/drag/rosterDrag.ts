@@ -6,7 +6,7 @@
 // The press and the aim are kept apart: the board's aim follows the press, so an aim written
 // into the press would set the board aiming again.
 import { computed, shallowRef } from 'vue';
-import { sameHex, type RosterAim } from '../board/board';
+import { sameMove, type Move } from '../board/board';
 import type { Hex } from '../../contract';
 
 /** How far, in client pixels, the pointer moves before a press becomes a drag. */
@@ -28,18 +28,10 @@ interface RosterPress {
   moved: boolean;
 }
 
-const NO_AIM: RosterAim = { hex: null, verdict: 'none', bumps: [] };
+const NO_AIM: Move = { verdict: 'none' };
 
 const press = shallowRef<RosterPress | null>(null);
-const aimed = shallowRef<RosterAim>(NO_AIM);
-
-function sameAim(a: RosterAim, b: RosterAim) {
-  return (
-    a.verdict === b.verdict &&
-    (a.hex && b.hex ? sameHex(a.hex, b.hex) : a.hex === b.hex) &&
-    a.bumps.join() === b.bumps.join()
-  );
-}
+const aimed = shallowRef<Move>(NO_AIM);
 
 function clear() {
   press.value = null;
@@ -73,10 +65,9 @@ export const rosterDrag = {
     press.value = { ...p, moved: true, x: e.clientX, y: e.clientY };
   },
 
-  /** The board's aim: ignored until the press is a drag. The same aim again changes nothing, so
-   * the board re-renders only when the pointer reaches another hex. */
-  aim(a: RosterAim) {
-    if (press.value?.moved && !sameAim(a, aimed.value)) aimed.value = a;
+  /** The board's aim: ignored until the press is a drag. */
+  aim(a: Move) {
+    if (press.value?.moved && !sameMove(a, aimed.value)) aimed.value = a;
   },
 
   /**
@@ -90,8 +81,8 @@ export const rosterDrag = {
     const a = aimed.value;
     clear();
     if (!p.moved) return { dragged: false, drop: null };
-    const hex = a.verdict === 'place' || a.verdict === 'bump' ? a.hex : null;
-    return { dragged: true, drop: hex ? { unitId: p.unitId, hex } : null };
+    const lands = a.verdict === 'place' || a.verdict === 'swap';
+    return { dragged: true, drop: lands ? { unitId: p.unitId, hex: a.target } : null };
   },
 
   cancel() {

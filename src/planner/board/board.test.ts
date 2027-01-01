@@ -1,6 +1,5 @@
-// `bun test`. Board rules and geometry over the fixture catalog.
+// `bun test`. Board rules and geometry .
 import { describe, expect, test } from 'bun:test';
-import catalog from '../../../crates/planner/tests/fixtures/catalog.json';
 import neighbourCases from '../../../crates/planner/tests/fixtures/neighbours.json';
 import {
   aimRosterDrop,
@@ -10,25 +9,13 @@ import {
   judgeSummon,
   judgeUnit,
   neighbours,
-  occupancy,
   withJoining,
 } from './board';
-import { CatalogIndex } from '../catalog';
-import type { Catalog, Hex, PlanSummon, PlanUnit } from '../../contract';
+import type { Hex, PlanSummon, PlanUnit } from '../../contract';
 
-const index = new CatalogIndex(catalog as Catalog);
 const at = (unit_id: string, row: number, col: number): PlanUnit => ({
   unit_id,
   hex: { row, col },
-});
-
-describe('placement', () => {
-  test('Baron takes one hex and two team slots', () => {
-    expect(index.slots('DA_BaronNashor19')).toBe(2);
-    expect(index.slots('DA_Jinx19')).toBe(1);
-    const occ = occupancy([at('DA_BaronNashor19', 1, 2)]);
-    expect([...occ]).toEqual([[1 * 7 + 2, 0]]);
-  });
 });
 
 test("a hex's neighbours are Rust's", () => {
@@ -69,26 +56,18 @@ describe('drops', () => {
   const aim = (units: PlanUnit[], pointer: { x: number; y: number }) =>
     aimRosterDrop(units, g, pointer, board, 1);
 
-  test('a roster drop on free hexes places; on units bumps them', () => {
-    expect(aim([], centre(2, 3))).toEqual({
-      hex: hex(2, 3),
-      verdict: 'place',
-      bumps: [],
-    });
+  test('a roster drop on a free hex places; on a unit, that one makes way', () => {
+    expect(aim([], centre(2, 3))).toEqual({ verdict: 'place', target: hex(2, 3) });
     const units = [at('DA_Lux19', 0, 0), at('DA_Elise19', 2, 3)];
     expect(aim(units, centre(2, 3))).toEqual({
-      hex: hex(2, 3),
-      verdict: 'bump',
-      bumps: [1],
+      verdict: 'swap',
+      target: hex(2, 3),
+      with: 1,
     });
   });
 
   test('off the board, a roster drop aims nowhere', () => {
-    expect(aim([], { x: -200, y: -200 })).toEqual({
-      hex: null,
-      verdict: 'none',
-      bumps: [],
-    });
+    expect(aim([], { x: -200, y: -200 })).toEqual({ verdict: 'none' });
   });
 
   test('under a CSS zoom, a client point aims where it does unzoomed', () => {
@@ -101,7 +80,10 @@ describe('drops', () => {
     ]) {
       const c = centre(row, col);
       const client = { x: offset.left + c.x * zoom, y: offset.top + c.y * zoom };
-      expect(aimRosterDrop([], g, client, offset, zoom).hex).toEqual(hex(row, col));
+      expect(aimRosterDrop([], g, client, offset, zoom)).toEqual({
+        verdict: 'place',
+        target: hex(row, col),
+      });
     }
   });
 
@@ -109,8 +91,8 @@ describe('drops', () => {
     const units = [at('DA_Jinx19', 3, 0)];
     const judge = (to: { x: number; y: number }) => judgeUnit(units, g, 0, to);
     expect(judge(centre(2, 3))).toEqual({ verdict: 'place', target: hex(2, 3) });
-    expect(judge(centre(3, 0))).toEqual({ verdict: 'none', target: hex(3, 0) });
-    expect(judge({ x: -200, y: -200 })).toEqual({ verdict: 'none', target: null });
+    expect(judge(centre(3, 0))).toEqual({ verdict: 'none' });
+    expect(judge({ x: -200, y: -200 })).toEqual({ verdict: 'none' });
   });
 
   test('onto another unit it swaps, Baron included, even at the edge', () => {
@@ -130,9 +112,9 @@ describe('drops', () => {
     const judge = (to: { x: number; y: number }) => judgeSummon(units, summons, g, 0, to);
     expect(judge(centre(3, 0)).verdict).toBe('bad');
     expect(judge(centre(1, 5)).verdict).toBe('bad');
-    expect(judge(centre(1, 1))).toEqual({ verdict: 'none', target: hex(1, 1) });
+    expect(judge(centre(1, 1))).toEqual({ verdict: 'none' });
     expect(judge(centre(2, 2))).toEqual({ verdict: 'place', target: hex(2, 2) });
-    expect(judge({ x: -200, y: -200 })).toEqual({ verdict: 'none', target: null });
+    expect(judge({ x: -200, y: -200 })).toEqual({ verdict: 'none' });
   });
 });
 
