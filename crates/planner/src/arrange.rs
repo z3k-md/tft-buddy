@@ -14,8 +14,6 @@ use buddy_set::{Catalog, CatalogUnit, Role};
 const FRONT_LINE: usize = 5;
 /// How many it has before the best of them does.
 const LEAST_FRONT: usize = 3;
-/// The tanks who stand at the ends.
-const ENDS: usize = 2;
 
 /// Who is to be placed together.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -31,17 +29,84 @@ enum Line {
     Tank,
     Melee,
     Reach,
-    Back,
+    Ranged,
 }
 
 fn line(unit: &CatalogUnit) -> Line {
     match (unit.role, unit.range) {
         (Role::Tank, _) => Line::Tank,
-        (_, Some(range)) if range >= 4 => Line::Back,
+        (_, Some(range)) if range >= 4 => Line::Ranged,
         (_, Some(range)) if range > 1 => Line::Reach,
         (_, Some(_)) => Line::Melee,
-        (Role::Caster | Role::Carry | Role::Specialist | Role::Unknown, None) => Line::Back,
+        (Role::Caster | Role::Carry | Role::Specialist | Role::Unknown, None) => Line::Ranged,
         (Role::Fighter | Role::Assassin, None) => Line::Melee,
+    }
+}
+
+/// A team's units by where they belong, each by its place in [`Team::unit_ids`], whoever matters most
+/// first. One the catalog lacks is in none.
+struct Lines {
+    tanks: Vec<usize>,
+    melee: Vec<usize>,
+    /// A few hexes' range: behind the front, not in the back.
+    reach: Vec<usize>,
+    ranged: Vec<usize>,
+}
+
+impl Lines {
+    fn of(catalog: &Catalog, unit_ids: &[String], holders: &[String]) -> Lines {
+        let units = unit_ids.iter().enumerate();
+        let mut known: Vec<(usize, &CatalogUnit)> = units
+            .filter_map(|(at, id)| Some((at, catalog.unit(id)?)))
+            .collect();
+        // Of the ranged, cost doesn't tell who gets a corner.
+        known.sort_by_key(|(_, unit)| {
+            let bare = !holders.contains(&unit.id);
+            let cost = if line(unit) == Line::Ranged {
+                0
+            } else {
+                unit.cost
+            };
+            (bare, Reverse(cost))
+        });
+        let of = |wanted: Line| {
+            let line = known.iter().filter(|(_, unit)| line(unit) == wanted);
+            line.map(|(at, _)| *at).collect()
+        };
+        Lines {
+            tanks: of(Line::Tank),
+            melee: of(Line::Melee),
+            reach: of(Line::Reach),
+            ranged: of(Line::Ranged),
+        }
+    }
+
+    /// The front row from the left, and the row behind it. `summon`: one stands in front too.
+    fn front_and_second(&self, summon: bool) -> (Vec<usize>, Vec<usize>) {
+        let (mut front, mut melee) = (self.tanks.clone(), self.melee.clone());
+        let summons = usize::from(summon);
+        loop {
+            let wanted = if melee.len() > 1 {
+                FRONT_LINE
+            } else {
+                LEAST_FRONT
+            };
+            if front.len() + summons >= wanted {
+                break;
+            }
+            // The one who matters least goes in front.
+            let Some(at) = melee.pop() else { break };
+            front.push(at);
+        }
+        let room = usize::from(BOARD_COLS) - summons;
+        let mut second = front.split_off(front.len().min(room));
+        second.extend(melee);
+        second.extend(&self.reach);
+        // The second of the main tanks goes to the far end.
+        if self.tanks.len() >= 2 {
+            front[1..].rotate_left(1);
+        }
+        (front, second)
     }
 }
 
@@ -55,62 +120,33 @@ fn front_cols(units: usize, summon: bool) -> Vec<u8> {
     cols
 }
 
+/// The second row's columns in the order they're taken: the flanks of the front row first. Row 1 sits
+/// half a hex right, so the hex outside the right end has its column, and the one outside the left end
+/// the column before.
+fn second_cols(front: &[u8]) -> Vec<u8> {
+    let right = front.last().copied();
+    let left = front.first().and_then(|col| col.checked_sub(1));
+    right.into_iter().chain(left).chain(FRONT_FILL).collect()
+}
+
 /// A hex for each of a team's units, by its place in [`Team::unit_ids`]. `None` for a unit the
 /// catalog lacks, and once the board is full. `holders` are the units with a full build: without any,
 /// cost alone says who matters most.
 pub fn arrange(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<Option<Hex>> {
-    let known: Vec<(usize, &CatalogUnit)> = (team.unit_ids.iter().enumerate())
-        .filter_map(|(at, id)| Some((at, catalog.unit(id)?)))
-        .collect();
-    let bare = |unit: &CatalogUnit| !holders.contains(&unit.id);
-    // Each line by its places in the list, whoever matters most first.
-    let of = |wanted: Line| {
-        let mut units = known.clone();
-        units.retain(|(_, unit)| line(unit) == wanted);
-        units.sort_by_key(|(_, unit)| (bare(unit), Reverse(unit.cost)));
-        units.into_iter().map(|(at, _)| at).collect::<Vec<_>>()
-    };
-    let (mut front, mut melee) = (of(Line::Tank), of(Line::Melee));
+    let lines = Lines::of(catalog, &team.unit_ids, holders);
     let ids = team.unit_ids.iter().map(String::as_str);
     let summon = summoned(catalog, ids, &team.bonus_traits).any(|s| !s.empowers_adjacent);
-
-    let tanks = front.len();
-    loop {
-        let standing = front.len() + usize::from(summon);
-        let wanted = if melee.len() > 1 {
-            FRONT_LINE
-        } else {
-            LEAST_FRONT
-        };
-        if standing >= wanted {
-            break;
-        }
-        // The one who matters least goes in front.
-        let Some(at) = melee.pop() else { break };
-        front.push(at);
-    }
-    let room = usize::from(BOARD_COLS) - usize::from(summon);
-    let mut second = front.split_off(front.len().min(room));
-    second.extend(melee);
-    second.extend(of(Line::Reach));
-    // The second of the main tanks goes to the far end.
-    if tanks >= ENDS {
-        front[1..].rotate_left(1);
-    }
-
+    let (front, second) = lines.front_and_second(summon);
     let front_cols = front_cols(front.len(), summon);
-    // Row 1 sits half a hex right, so the hex outside the right end has its column, and the one
-    // outside the left end the column before.
-    let right = front_cols.last().copied();
-    let left = front_cols.first().and_then(|col| col.checked_sub(1));
-    let second_cols = right.into_iter().chain(left).chain(FRONT_FILL);
-    let mut back: Vec<(usize, &CatalogUnit)> = known.clone();
-    back.retain(|(_, unit)| line(unit) == Line::Back);
-    back.sort_by_key(|(_, unit)| bare(unit));
+    let second_cols = second_cols(&front_cols);
 
     let mut taken = Occupancy::default();
     let mut hexes = vec![None; team.unit_ids.len()];
-    let mut stand = |units: Vec<usize>, row: u8, cols: Vec<u8>| {
+    for (row, units, cols) in [
+        (0, front, &front_cols[..]),
+        (1, second, &second_cols),
+        (3, lines.ranged, &BACK_FILL),
+    ] {
         for at in units {
             let mut own = cols.iter().map(|&col| Hex { row, col });
             let free = own.find(|&hex| taken.is_free(hex));
@@ -119,11 +155,7 @@ pub fn arrange(catalog: &Catalog, team: &Team, holders: &[String]) -> Vec<Option
                 taken.take(hex);
             }
         }
-    };
-    stand(front, 0, front_cols);
-    stand(second, 1, second_cols.collect());
-    let back = back.into_iter().map(|(at, _)| at).collect();
-    stand(back, 3, BACK_FILL.to_vec());
+    }
     hexes
 }
 
