@@ -34,22 +34,19 @@ export function useAnswers<Q, A>(options: {
       onCleanup(() => (current = false));
       error.value = '';
       // An answer can be null, and is kept like any other.
-      const known = kept.has(id);
-      busy.value = !known;
-      if (known) {
-        result.value = kept.get(id)!;
-        return;
-      }
+      busy.value = !kept.has(id);
       try {
-        await asked;
+        // This one may be among those on their way: asked, left and come back to.
+        if (busy.value) await asked;
         if (!current) return;
-        const asking = ask(now);
-        asked = asking.catch(() => undefined);
-        const answer = await asking;
-        kept.set(id, answer);
-        if (kept.size > 20) kept.delete(kept.keys().next().value!);
+        if (!kept.has(id)) {
+          const asking = ask(now);
+          asked = asking.catch(() => undefined);
+          kept.set(id, await asking);
+          if (kept.size > 20) kept.delete(kept.keys().next().value!);
+        }
         if (!current) return;
-        result.value = answer;
+        result.value = kept.get(id)!;
       } catch (e) {
         if (!current) return;
         result.value = null;

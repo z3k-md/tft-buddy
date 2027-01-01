@@ -41,6 +41,19 @@ test("an answer from the old boards isn't kept for the new ones", async () => {
   expect(result.value).toBe('a from two');
 });
 
+test('a question left and come back to is asked once, and its answer shown', async () => {
+  const { asked, question, result, busy } = answers();
+  await settled();
+  question.value = 'b';
+  await settled();
+  question.value = 'a';
+  await settled();
+  asked[0].resolve('a');
+  await settled();
+  expect(asked.map((a) => a.question)).toEqual(['a']);
+  expect([result.value, busy.value]).toEqual(['a', false]);
+});
+
 test('a null answer is kept like any other', async () => {
   const { asked, question, result, busy } = answers();
   await settled();
