@@ -88,6 +88,15 @@ enum By {
     TheRest,
 }
 
+/// What a look at a unit shows of it.
+enum Shows<'b> {
+    It(&'b Look),
+    /// Something unlike it: it lit up or half hidden, or someone else.
+    Odd(&'b Look),
+    /// Nothing, or maybe the one it's held over.
+    Nothing,
+}
+
 impl<'b> Pairing<'_, 'b> {
     /// Those whose bar hasn't moved, whatever their pictures show: a unit doesn't become another where
     /// it stands, and a look at someone else is one at what's over it. Only looks that go on for as long
@@ -324,12 +333,19 @@ impl<'b> Pairing<'_, 'b> {
         self.free.retain(|&f| f != h);
     }
 
-    /// The look at unit `u` that counts, if one does, and whether it's unlike the one `u` is.
-    fn look_at(&self, u: usize) -> (Option<&'b Look>, bool) {
+    /// What the look at unit `u` shows of the one `u` is.
+    fn look_at(&self, u: usize) -> Shows<'b> {
         let unit = &self.units[u];
-        let its = |look: &&Look| !self.may_show_the_other(u, look);
+        let Some(look) = shown(unit) else {
+            return Shows::Nothing;
+        };
+        let the_others = self.may_show_the_other(u, look);
         let Some((h, by)) = self.who[u] else {
-            return (shown(unit).filter(its), false);
+            return if the_others {
+                Shows::Nothing
+            } else {
+                Shows::It(look)
+            };
         };
         let tracked = &self.tracked[h];
         let alike = match by {
@@ -337,12 +353,18 @@ impl<'b> Pairing<'_, 'b> {
             By::TheRest => false,
             _ => tracked.looks_like(unit),
         };
-        let look = shown(unit).filter(|look| alike && tracked.sign.is_some() || its(look));
-        let odd = match look {
-            Some(look) if by == By::Standing => tracked.is_odd(look, alike),
+        if the_others && !(alike && tracked.sign.is_some()) {
+            return Shows::Nothing;
+        }
+        let odd = match by {
+            By::Standing => tracked.is_odd(look, alike),
             _ => !alike,
         };
-        (look, odd)
+        if odd {
+            Shows::Odd(look)
+        } else {
+            Shows::It(look)
+        }
     }
 
     /// Whether the picture of unit `u` may be of the one it's held over: unless it names someone else.
@@ -385,7 +407,7 @@ impl Units {
         let lifted = who.iter().flatten().find(|(_, by)| *by == By::Lifted);
         let lifted = lifted.map(|(h, _)| *h);
         let who = board.units.iter().zip(who).zip(looks);
-        let who = who.map(|((unit, who), (look, odd))| {
+        let who = who.map(|((unit, who), look)| {
             let h = who.map_or(self.tracked.len(), |(h, _)| h);
             if who.is_none() {
                 self.tracked.extend(new.next());
@@ -394,7 +416,7 @@ impl Units {
             if matches!(who, Some((_, By::Beneath))) {
                 tracked.is_there(t_ms);
             } else {
-                tracked.stands(unit, look, odd, t_ms, self.board_ms);
+                tracked.stands(unit, look, t_ms, self.board_ms);
             }
             h
         });
@@ -466,15 +488,8 @@ impl Units {
 }
 
 impl Tracked {
-    /// It's this unit of a board. `odd`: the look at it isn't like it.
-    fn stands(
-        &mut self,
-        unit: &BoardUnit,
-        look: Option<&Look>,
-        odd: bool,
-        t_ms: u64,
-        before_ms: Option<u64>,
-    ) {
+    /// It's this unit of a board.
+    fn stands(&mut self, unit: &BoardUnit, look: Shows, t_ms: u64, before_ms: Option<u64>) {
         if bar_off(self.bar, unit.bar).is_some_and(|off| off > STILL) {
             self.moved_ms = t_ms;
         } else if self.home == Some(self.spot) {
@@ -489,14 +504,14 @@ impl Tracked {
         self.star = unit.star.or(self.star);
         self.is_there(t_ms);
         match look {
-            Some(look) if odd => self.odd.add(look, t_ms),
-            Some(look) => {
+            Shows::Odd(look) => self.odd.add(look, t_ms),
+            Shows::It(look) => {
                 self.looked += 1;
                 self.sign = Some(look.sign.clone());
                 self.seen.add(look, t_ms);
                 self.odd = Looks::default();
             }
-            None => {}
+            Shows::Nothing => {}
         }
     }
 
