@@ -15,7 +15,7 @@ use buddy_planner::PlanStrip;
 use tauri::{AppHandle, State};
 
 use crate::locks::lock;
-use crate::settings::{Settings, Spot};
+use crate::settings::{Settings, Spot, Windows};
 use crate::status::Shared;
 use crate::windows::game_rect;
 use crate::windows::native_window::Rect;
@@ -24,7 +24,7 @@ use crate::windows::spot::{self, unit};
 
 pub const LABEL: &str = "strip";
 
-/// The window's size at scale 1 (`Settings::strip_scale`), in pixels of a 1440-tall game, outlines
+/// The window's size at scale 1 (`Windows::strip_scale`), in pixels of a 1440-tall game, outlines
 /// included: a row's height and the gap between two, and the width as so much for each tile, for a
 /// row's flag and count, and the rest (src/strip/PlanStrip.vue).
 const ROW: f64 = 106.0;
@@ -43,8 +43,8 @@ const MIN_WIDTH: f64 = 200.0;
 static POPUP: Popup =
     Popup::control(LABEL, "TFT Buddy plan strip").dragged(|settings, client, at| {
         // As large as it was where it started, or it would change size under the pointer.
-        settings.strip_scale = shown_scale(client, shape(), settings);
-        settings.strip_pos = Some(spot_in_room(client, at));
+        settings.windows.strip_scale = shown_scale(client, shape(), settings);
+        settings.windows.strip_pos = Some(spot_in_room(client, at));
     });
 /// What's on the strip. Nothing is locked under it.
 static SHAPE: Mutex<Shape> = Mutex::new(Shape::NONE);
@@ -139,8 +139,8 @@ pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool,
     }
     let (scale, spot) = resized(client, shape, from, scale * by);
     spot::remember(&shared, |settings| {
-        settings.strip_scale = scale;
-        settings.strip_pos = Some(spot);
+        settings.windows.strip_scale = scale;
+        settings.windows.strip_pos = Some(spot);
     });
     // Now, not on the next tick, so it keeps up with the pointer.
     follow(&app, Some(client));
@@ -148,7 +148,7 @@ pub fn strip_resize(app: AppHandle, shared: State<'_, Arc<Shared>>, start: bool,
 
 /// The scale and spot of a strip that was at `from` and is wanted at this scale.
 fn resized(client: ClientRect, shape: Shape, from: Rect, scale: f64) -> (f64, Spot) {
-    let scale = Settings::strip_scale_in_range(scale).min(widest(client, shape));
+    let scale = Windows::strip_scale_in_range(scale).min(widest(client, shape));
     let (w, h) = size(client, shape, scale);
     (scale, spot_in_room(client, (from.0, from.1, w, h)))
 }
@@ -168,14 +168,14 @@ fn widest(client: ClientRect, shape: Shape) -> f64 {
 /// The scale it shows at: the one set, or less for a plan too long for the game or, where it
 /// starts, for the room left of the shop.
 fn shown_scale(client: ClientRect, shape: Shape, settings: &Settings) -> f64 {
-    let most = if settings.strip_pos.is_some() {
+    let most = if settings.windows.strip_pos.is_some() {
         widest(client, shape)
     } else {
         let left_half = f64::from(client.width) / 2.0 / unit(client);
         let room = (left_half - SHOP_CLEAR).max(MIN_WIDTH);
         room / shape.full().0
     };
-    settings.strip_scale.min(most)
+    settings.windows.strip_scale.min(most)
 }
 
 /// Where a strip of this shape goes over this client area; `None` with nothing to show.
@@ -185,7 +185,7 @@ fn strip_rect(client: ClientRect, shape: Shape, settings: &Settings) -> Option<R
     }
     let (w, h) = size(client, shape, shown_scale(client, shape, settings));
     let (free_x, free_y) = free(client, w, h);
-    let (x, y) = match settings.strip_pos {
+    let (x, y) = match settings.windows.strip_pos {
         Some(spot) => (f64::from(spot.x) * free_x, f64::from(spot.y) * free_y),
         None => {
             let margin = MARGIN * unit(client);
@@ -244,8 +244,11 @@ mod tests {
 
     fn at(spot: Option<Spot>, scale: f64) -> Settings {
         Settings {
-            strip_pos: spot,
-            strip_scale: scale,
+            windows: Windows {
+                strip_pos: spot,
+                strip_scale: scale,
+                ..Windows::default()
+            },
             ..Settings::default()
         }
     }
@@ -367,8 +370,8 @@ mod tests {
             assert_eq!(((x, y), (w, h)), ((800, 400), size(CLIENT, one(9), wanted)));
         }
         // No smaller or larger than it can be read or fits.
-        assert_eq!(resize(from, -1.0).0, Settings::STRIP_SCALE_MIN);
-        assert_eq!(resize(from, 9.0).0, Settings::STRIP_SCALE_MAX);
+        assert_eq!(resize(from, -1.0).0, Windows::STRIP_SCALE_MIN);
+        assert_eq!(resize(from, 9.0).0, Windows::STRIP_SCALE_MAX);
         let (_, long) = {
             let (scale, spot) = resized(CLIENT, one(28), from, 2.0);
             (

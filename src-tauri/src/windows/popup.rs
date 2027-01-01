@@ -252,10 +252,10 @@ mod tests {
 
         let shared = Shared::new(SettingsStore::open("unsaved.json".into()));
         let popup = Popup::control("test", "").dragged(|settings, client, at| {
-            settings.button_pos = Some(centre_of(client, at));
+            settings.windows.button_pos = Some(centre_of(client, at));
         });
         let put = |target| lock(&popup.placed).follow(target, Instant::now());
-        let kept = || shared.settings.get().button_pos;
+        let kept = || shared.settings.get().windows.button_pos;
 
         put(Some(A));
         popup.moved(&shared, (30, 20));

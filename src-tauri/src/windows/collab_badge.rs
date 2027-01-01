@@ -111,7 +111,7 @@ struct Known {
 }
 
 static POPUP: Popup = Popup::control(LABEL, "TFT Buddy Collab badge")
-    .dragged(|settings, client, at| settings.collab_pos = Some(centre_of(client, at)));
+    .dragged(|settings, client, at| settings.windows.collab_pos = Some(centre_of(client, at)));
 
 /// Taken after the planner's locks and before the stats'; never under [`POPUP`]'s lock.
 static KNOWN: Mutex<Known> = Mutex::new(Known {
@@ -256,7 +256,7 @@ fn rect(client: ClientRect, bare: bool, settings: &Settings) -> Rect {
         x: (0.5 + RIGHT_OF_MIDDLE * unit / f64::from(client.width)) as f32,
         y: (DOWN / 1440.0) as f32,
     };
-    let (x, y) = centred_at(client, settings.collab_pos.unwrap_or(first), w, h);
+    let (x, y) = centred_at(client, settings.windows.collab_pos.unwrap_or(first), w, h);
     (x, y, w, h)
 }
 
@@ -301,6 +301,7 @@ fn card(badge: &CollabBadge, client: ClientRect, (x, y, w, h): Rect) -> CollabCa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::Windows;
     use buddy_set::CollabGroups;
 
     const CLIENT: ClientRect = ClientRect {
@@ -384,7 +385,10 @@ mod tests {
         assert_eq!((w, h), (112, 46));
         let dragged = (x + 700, y - 300, w, h);
         let settings = Settings {
-            collab_pos: Some(centre_of(CLIENT, dragged)),
+            windows: Windows {
+                collab_pos: Some(centre_of(CLIENT, dragged)),
+                ..Windows::default()
+            },
             ..Settings::default()
         };
         assert_eq!(rect(CLIENT, false, &settings), dragged);

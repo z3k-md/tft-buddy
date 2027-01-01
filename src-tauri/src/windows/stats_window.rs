@@ -38,7 +38,7 @@ const MARGIN: f64 = 10.0;
 const USAGE_EVERY: Duration = Duration::from_secs(2);
 
 static POPUP: Popup = Popup::display(LABEL, "TFT Buddy stats")
-    .dragged(|settings, client, at| settings.stats_pos = Some(corner_of(client, at)));
+    .dragged(|settings, client, at| settings.windows.stats_pos = Some(corner_of(client, at)));
 
 /// Its header's height in physical pixels, where it was last shown.
 static HEADER_PX: AtomicU32 = AtomicU32::new(0);
@@ -90,7 +90,7 @@ impl StatsWindow {
         let settings = self.app.state::<Arc<Shared>>().settings.get();
         let shown = settings.show_stats_window && in_front(game);
         // Collapsed, it doesn't say what the app uses.
-        if shown && !settings.stats_collapsed && self.asked.elapsed() >= USAGE_EVERY {
+        if shown && !settings.windows.stats_collapsed && self.asked.elapsed() >= USAGE_EVERY {
             self.asked = Instant::now();
             self.usage.ask();
         }
@@ -103,7 +103,7 @@ impl StatsWindow {
                 state,
                 usage: self.usage.latest(),
                 now_ms: now_ms(),
-                collapsed: settings.stats_collapsed,
+                collapsed: settings.windows.stats_collapsed,
             },
         );
     }
@@ -140,13 +140,13 @@ fn follow(app: &AppHandle, client: Option<ClientRect>) {
 fn stats_rect(client: ClientRect, scale: f64, settings: &Settings) -> Rect {
     let px = |logical: f64| (logical * scale).round() as i32;
     let (width, height) = (client.width as i32, client.height as i32);
-    let (w, h) = if settings.stats_collapsed {
+    let (w, h) = if settings.windows.stats_collapsed {
         COLLAPSED
     } else {
         SIZE
     };
     let (w, h) = (px(w), px(h));
-    let (right, top) = match settings.stats_pos {
+    let (right, top) = match settings.windows.stats_pos {
         Some(spot) => (
             (spot.x as f64 * width as f64).round() as i32,
             (spot.y as f64 * height as f64).round() as i32,
@@ -195,12 +195,13 @@ fn on_header((x, y, w, _): Rect, header: u32, at: (i32, i32)) -> bool {
 /// state resizes the window and tells its page.
 #[tauri::command(rename_all = "snake_case")]
 pub fn stats_collapse(shared: State<'_, Arc<Shared>>, on: bool) -> CommandResult<()> {
-    save_settings(&shared.settings, |s| s.stats_collapsed = on).map(|_| ())
+    save_settings(&shared.settings, |s| s.windows.stats_collapsed = on).map(|_| ())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::Windows;
 
     const CLIENT: ClientRect = ClientRect {
         x: 100,
@@ -217,7 +218,10 @@ mod tests {
         assert_eq!(x + w as i32, 100 + 3440 - 13);
         assert_eq!(y + h as i32, 50 + 1440 - 13);
         let collapsed = Settings {
-            stats_collapsed: true,
+            windows: Windows {
+                stats_collapsed: true,
+                ..Windows::default()
+            },
             ..open
         };
         let (cx, cy, cw, ch) = stats_rect(CLIENT, 1.25, &collapsed);
@@ -229,8 +233,11 @@ mod tests {
     fn a_dragged_window_stays_where_it_was_left_inside_the_game() {
         let at = |rect, stats_collapsed| {
             let settings = Settings {
-                stats_pos: Some(corner_of(CLIENT, rect)),
-                stats_collapsed,
+                windows: Windows {
+                    stats_pos: Some(corner_of(CLIENT, rect)),
+                    stats_collapsed,
+                    ..Windows::default()
+                },
                 ..Settings::default()
             };
             stats_rect(CLIENT, 1.0, &settings)

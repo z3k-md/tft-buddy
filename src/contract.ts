@@ -1326,6 +1326,16 @@ export type Settings = {
   read_extras: boolean;
   /** Log how long everything takes while the game is open, in dev builds (`dev/perf.rs`). */
   log_performance: boolean;
+  /** The chord that toggles the planner panel over the game; empty turns it off. */
+  hotkey: string;
+  /** The chord that opens it on a snapshot of the player's own board; empty turns it off. */
+  board_hotkey: string;
+  /** The catalog server, for a newer set pack and the ranked stats. */
+  server: ServerSettings;
+  /** Start with Windows. `None` until an installed build has turned it on (`startup.rs`). */
+  start_with_windows: boolean | null;
+  /** The welcome has been read. False only for a new install, which has no settings file. */
+  welcomed: boolean;
   /**
    * Where the button sits, as fractions of the game's client area (its centre). `None`
    * puts it at the default spot.
@@ -1356,16 +1366,6 @@ export type Settings = {
    * player has dragged it. `None` puts it over the shop's lock.
    */
   collab_pos: Spot | null;
-  /** The chord that toggles the planner panel over the game; empty turns it off. */
-  hotkey: string;
-  /** The chord that opens it on a snapshot of the player's own board; empty turns it off. */
-  board_hotkey: string;
-  /** The catalog server, for a newer set pack and the ranked stats. */
-  server: ServerSettings;
-  /** Start with Windows. `None` until an installed build has turned it on (`startup.rs`). */
-  start_with_windows: boolean | null;
-  /** The welcome has been read. False only for a new install, which has no settings file. */
-  welcomed: boolean;
 };
 
 /** A frame drawn around a shop card. */

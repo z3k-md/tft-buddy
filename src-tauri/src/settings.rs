@@ -35,6 +35,25 @@ pub struct Settings {
     pub read_extras: bool,
     /// Log how long everything takes while the game is open, in dev builds (`dev/perf.rs`).
     pub log_performance: bool,
+    #[serde(flatten)]
+    pub windows: Windows,
+    /// The chord that toggles the planner panel over the game; empty turns it off.
+    pub hotkey: String,
+    /// The chord that opens it on a snapshot of the player's own board; empty turns it off.
+    pub board_hotkey: String,
+    /// The catalog server, for a newer set pack and the ranked stats.
+    pub server: ServerSettings,
+    /// Start with Windows. `None` until an installed build has turned it on (`startup.rs`).
+    pub start_with_windows: Option<bool>,
+    /// The welcome has been read. False only for a new install, which has no settings file.
+    pub welcomed: bool,
+}
+
+/// Where the player left the app's windows, and how. Changed at the windows themselves, never on the
+/// settings page.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default)]
+pub struct Windows {
     /// Where the button sits, as fractions of the game's client area (its centre). `None`
     /// puts it at the default spot.
     pub button_pos: Option<Spot>,
@@ -55,16 +74,49 @@ pub struct Settings {
     /// Where the Collab badge sits, as fractions of the game's client area (its centre), once the
     /// player has dragged it. `None` puts it over the shop's lock.
     pub collab_pos: Option<Spot>,
-    /// The chord that toggles the planner panel over the game; empty turns it off.
-    pub hotkey: String,
-    /// The chord that opens it on a snapshot of the player's own board; empty turns it off.
-    pub board_hotkey: String,
-    /// The catalog server, for a newer set pack and the ranked stats.
-    pub server: ServerSettings,
-    /// Start with Windows. `None` until an installed build has turned it on (`startup.rs`).
-    pub start_with_windows: Option<bool>,
-    /// The welcome has been read. False only for a new install, which has no settings file.
-    pub welcomed: bool,
+}
+
+impl Default for Windows {
+    fn default() -> Self {
+        Self {
+            button_pos: None,
+            panel_pos: None,
+            stats_pos: None,
+            stats_collapsed: false,
+            strip_pos: None,
+            strip_scale: Self::STRIP_SCALE,
+            collab_pos: None,
+        }
+    }
+}
+
+impl Windows {
+    /// The plan strip's scale to start with, and as far as its grip takes it.
+    pub const STRIP_SCALE: f64 = 0.7;
+    pub const STRIP_SCALE_MIN: f64 = 0.3;
+    pub const STRIP_SCALE_MAX: f64 = 2.0;
+
+    /// This plan strip scale brought into range.
+    pub fn strip_scale_in_range(scale: f64) -> f64 {
+        if scale.is_finite() {
+            scale.clamp(Self::STRIP_SCALE_MIN, Self::STRIP_SCALE_MAX)
+        } else {
+            Self::STRIP_SCALE
+        }
+    }
+
+    fn sanitized(self) -> Self {
+        let spot = |spot: Option<Spot>| spot.and_then(Spot::sanitized);
+        Self {
+            button_pos: spot(self.button_pos),
+            panel_pos: spot(self.panel_pos),
+            stats_pos: spot(self.stats_pos),
+            stats_collapsed: self.stats_collapsed,
+            strip_pos: spot(self.strip_pos),
+            strip_scale: Self::strip_scale_in_range(self.strip_scale),
+            collab_pos: spot(self.collab_pos),
+        }
+    }
 }
 
 /// A window's place as fractions of the game's client area, so it keeps it at any window size: its
@@ -137,13 +189,7 @@ impl Default for Settings {
             collab_badge: true,
             read_extras: false,
             log_performance: false,
-            button_pos: None,
-            panel_pos: None,
-            stats_pos: None,
-            stats_collapsed: false,
-            strip_pos: None,
-            strip_scale: Self::STRIP_SCALE,
-            collab_pos: None,
+            windows: Windows::default(),
             hotkey: DEFAULT_HOTKEY.to_owned(),
             board_hotkey: DEFAULT_BOARD_HOTKEY.to_owned(),
             server: ServerSettings::default(),
@@ -158,20 +204,6 @@ impl Settings {
     /// read lands, and the marks flash.
     pub const MIN_FPS: f64 = 8.0;
     pub const MAX_FPS: f64 = 60.0;
-
-    /// The plan strip's scale to start with, and as far as its grip takes it.
-    pub const STRIP_SCALE: f64 = 0.7;
-    pub const STRIP_SCALE_MIN: f64 = 0.3;
-    pub const STRIP_SCALE_MAX: f64 = 2.0;
-
-    /// This plan strip scale brought into range.
-    pub fn strip_scale_in_range(scale: f64) -> f64 {
-        if scale.is_finite() {
-            scale.clamp(Self::STRIP_SCALE_MIN, Self::STRIP_SCALE_MAX)
-        } else {
-            Self::STRIP_SCALE
-        }
-    }
 
     /// Why a settings page's change can't be saved: a chord that isn't one, or one set twice.
     /// (`sanitized` mends it quietly; the page says why instead.)
@@ -192,17 +224,11 @@ impl Settings {
     }
 
     /// What a settings page's save makes of `current`: the page's values, sanitized, except what is
-    /// set elsewhere, which a page holding an old copy keeps: the windows' spots and sizes, by
-    /// dragging; the stats window's collapse, by its header; the marks switch, by `set_shop_marks`.
+    /// set elsewhere, which a page holding an old copy keeps: the app's [`Windows`], and the
+    /// marks switch, by `set_shop_marks`.
     pub fn saved_over(self, current: &Settings) -> Settings {
         Settings {
-            button_pos: current.button_pos,
-            panel_pos: current.panel_pos,
-            stats_pos: current.stats_pos,
-            stats_collapsed: current.stats_collapsed,
-            strip_pos: current.strip_pos,
-            strip_scale: current.strip_scale,
-            collab_pos: current.collab_pos,
+            windows: current.windows,
             shop_marks: current.shop_marks,
             welcomed: self.welcomed || current.welcomed,
             ..self
@@ -217,12 +243,7 @@ impl Settings {
         } else {
             Self::default().shop_fps
         };
-        self.button_pos = self.button_pos.and_then(Spot::sanitized);
-        self.panel_pos = self.panel_pos.and_then(Spot::sanitized);
-        self.stats_pos = self.stats_pos.and_then(Spot::sanitized);
-        self.strip_pos = self.strip_pos.and_then(Spot::sanitized);
-        self.strip_scale = Self::strip_scale_in_range(self.strip_scale);
-        self.collab_pos = self.collab_pos.and_then(Spot::sanitized);
+        self.windows = self.windows.sanitized();
         let mend = |keys: &str, default: &str| {
             let keys = keys.trim();
             let good = keys.is_empty() || chord(keys).is_some();
@@ -244,7 +265,7 @@ impl Settings {
 
     /// The button's spot, or the default one.
     pub fn button(&self) -> Spot {
-        self.button_pos.unwrap_or(Spot::BUTTON)
+        self.windows.button_pos.unwrap_or(Spot::BUTTON)
     }
 }
 
@@ -255,6 +276,8 @@ fn chord(keys: &str) -> Option<Shortcut> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// The settings file the UI's Settings type (src/api.ts) also checks, in api.test.ts.
@@ -332,7 +355,10 @@ mod tests {
             Settings {
                 shop_marks: false,
                 shop_fps: 12.0,
-                button_pos: Some(Spot { x: 0.5, y: 0.25 }),
+                windows: Windows {
+                    button_pos: Some(Spot { x: 0.5, y: 0.25 }),
+                    ..Windows::default()
+                },
                 hotkey: "Ctrl+J".into(),
                 server: ServerSettings {
                     server_url: "http://catalog.local:3000".into(),
@@ -373,14 +399,27 @@ mod tests {
         assert_eq!(server(&format!("{DEFAULT_SERVER_URL}/")).server_url, "");
     }
 
-    /// A page holding a copy from before the welcome was read can't bring it back.
     #[test]
-    fn the_welcome_stays_read() {
-        let unread = Settings {
+    fn a_page_with_an_old_copy_reverts_nothing_set_elsewhere() {
+        let now: Settings = serde_json::from_str(FIXTURE).unwrap();
+        let page = Settings {
+            shop_marks: !now.shop_marks,
             welcomed: false,
             ..Settings::default()
         };
-        assert!(unread.saved_over(&Settings::default()).welcomed);
+        let current = Settings {
+            welcomed: true,
+            ..now.clone()
+        };
+        assert_eq!(
+            page.clone().saved_over(&current),
+            Settings {
+                windows: now.windows,
+                shop_marks: now.shop_marks,
+                welcomed: true,
+                ..page
+            }
+        );
     }
 
     /// The chords Settings records (src/chord.ts), one for each key a browser names with Ctrl, Alt,
@@ -413,35 +452,21 @@ mod tests {
 
     #[test]
     fn values_are_brought_into_range() {
-        let s = Settings {
-            shop_fps: 1000.0,
-            button_pos: Some(Spot { x: 2.0, y: -1.0 }),
-            ..Settings::default()
+        let brought = |text: &str| serde_json::from_str::<Settings>(text).unwrap().sanitized();
+        assert_eq!(brought(r#"{"shop_fps": 1000}"#).shop_fps, Settings::MAX_FPS);
+        for window in ["button", "panel", "stats", "strip", "collab"] {
+            let pos = format!("{window}_pos");
+            let s = brought(&json!({ &pos: { "x": 2, "y": -1 } }).to_string());
+            let brought = serde_json::to_value(s).unwrap();
+            assert_eq!(brought[&pos], json!({ "x": 1.0, "y": 0.0 }), "{pos}");
         }
-        .sanitized();
-        assert_eq!(s.shop_fps, Settings::MAX_FPS);
-        assert_eq!(s.button_pos, Some(Spot { x: 1.0, y: 0.0 }));
-        let nan = Settings {
-            button_pos: Some(Spot {
-                x: f32::NAN,
-                y: 0.5,
-            }),
-            ..Settings::default()
-        }
-        .sanitized();
-        assert_eq!(nan.button_pos, None);
-        let panel = Settings {
-            panel_pos: Some(Spot { x: -0.5, y: 1.5 }),
-            ..Settings::default()
-        }
-        .sanitized();
-        assert_eq!(panel.panel_pos, Some(Spot { x: 0.0, y: 1.0 }));
+        let nowhere = Spot {
+            x: f32::NAN,
+            y: 0.5,
+        };
+        assert_eq!(nowhere.sanitized(), None);
         for (scale, kept) in [(0.0, 0.3), (9.0, 2.0), (f64::NAN, 0.7), (1.1, 1.1)] {
-            let strip = Settings {
-                strip_scale: scale,
-                ..Settings::default()
-            };
-            assert_eq!(strip.sanitized().strip_scale, kept);
+            assert_eq!(Windows::strip_scale_in_range(scale), kept);
         }
     }
 }

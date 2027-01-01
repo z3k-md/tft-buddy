@@ -17,7 +17,7 @@ pub const LABEL: &str = "button";
 const SHARE: f64 = 0.062;
 
 static POPUP: Popup = Popup::control(LABEL, "TFT Buddy")
-    .dragged(|settings, client, at| settings.button_pos = Some(centre_of(client, at)));
+    .dragged(|settings, client, at| settings.windows.button_pos = Some(centre_of(client, at)));
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     POPUP.create(app, (SHARE * 1440.0, SHARE * 1440.0))
