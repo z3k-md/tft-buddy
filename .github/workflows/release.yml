@@ -75,7 +75,10 @@ jobs:
         run: |
           tag=$(bun scripts/release.ts tag)
           bun scripts/release.ts notes
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .draft 2> /dev/null)" = false ]; then
+          # The whole list, so that only an answer without it says it isn't there: a failure stops here.
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$tag\" and (.draft | not)) | .id")
+          if [ -n "$published" ]; then
             echo "::error::$tag is already published. Release a new version instead."
             exit 1
           fi
@@ -103,7 +106,11 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           bun scripts/release.ts bundle target/release/bundle/nsis out mac
-          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" --yes 2> /dev/null || true
-          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --title "TFT Buddy ${TAG#v}" \
-            --notes-file out/notes.md out/TFT-Buddy* out/latest.json
+          # What a run that failed left behind: drafts alone, each by its id.
+          drafts=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .id")
+          for id in $drafts; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
+          # Tagged where it was built: develop may have moved on.
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "TFT Buddy ${TAG#v}" --notes-file out/notes.md out/TFT-Buddy* out/latest.json
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
