@@ -71,7 +71,7 @@
     padding: 8px 12px 12px;
     overflow-y: auto;
     border: 1px solid var(--gold-dark);
-    background: #121923;
+    background: var(--sheet);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
     scrollbar-width: thin;
     scrollbar-color: var(--gold-dark) transparent;

@@ -61,7 +61,7 @@
     padding: 0 8px;
     border: 1.5px solid var(--gate);
     border-radius: 10px;
-    background: #0a0f16;
+    background: var(--deep);
     color: var(--gate);
     font-size: 11px;
     font-weight: 700;
@@ -77,6 +77,6 @@
   }
   .gate:hover {
     background: var(--gate);
-    color: #0a0f16;
+    color: var(--deep);
   }
 </style>

@@ -151,7 +151,7 @@
     padding: 6px 0 7px;
     border: 0;
     border-radius: 0;
-    background: #0a0f16;
+    background: var(--deep);
     color: var(--muted);
     font-size: var(--fs-caption);
     font-weight: 700;
@@ -161,10 +161,10 @@
     font-size: 15px;
   }
   .levels button:hover {
-    background: #121923;
+    background: var(--sheet);
   }
   .levels button[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--accent) 22%, #0a0f16);
+    background: color-mix(in srgb, var(--accent) 22%, var(--deep));
     box-shadow: inset 0 0 0 1px var(--accent);
     color: var(--gold-bright);
   }

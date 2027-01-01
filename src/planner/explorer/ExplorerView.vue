@@ -123,6 +123,8 @@
 
 <style scoped>
   .explorer {
+    /* Under a filter, a level and the words that join them. */
+    --deep: #0a0f16;
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: 262px minmax(0, 1fr);

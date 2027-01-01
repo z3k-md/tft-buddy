@@ -143,13 +143,13 @@
     padding: 6px 4px 6px 7px;
     border: 1px solid var(--gold-line);
     border-radius: var(--radius);
-    background: color-mix(in srgb, var(--accent) 7%, #0a0f16);
+    background: color-mix(in srgb, var(--accent) 7%, var(--deep));
     cursor: grab;
     touch-action: none;
   }
   .without {
     border-color: color-mix(in srgb, var(--bad) 45%, transparent);
-    background: color-mix(in srgb, var(--bad) 9%, #0a0f16);
+    background: color-mix(in srgb, var(--bad) 9%, var(--deep));
   }
   .term {
     display: flex;
@@ -319,6 +319,6 @@
   }
   .clear:hover {
     background: var(--gold-bright);
-    color: #0a0f16;
+    color: var(--deep);
   }
 </style>

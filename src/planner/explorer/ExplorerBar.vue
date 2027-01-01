@@ -77,7 +77,7 @@
     z-index: 20;
     padding: 4px;
     border: 1px solid var(--gold-dark);
-    background: #121923;
+    background: var(--sheet);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   }
   .hits button {

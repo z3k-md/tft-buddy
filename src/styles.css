@@ -40,6 +40,8 @@
   --ctl-lg: 36px;
   /* The planner's sunken areas: its browser and lists. */
   --well: rgba(5, 9, 14, 0.45);
+  /* A list open over the page, and a box under the pointer. */
+  --sheet: #121923;
   /* A row under the pointer. */
   --hover: rgba(255, 255, 255, 0.05);
   /* The faint frame round an item's art or a small field. */
