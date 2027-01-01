@@ -180,6 +180,26 @@ fn a_set_pack_without_champions_doesnt_displace_the_one_kept() {
     assert_eq!(cache.load(), Some(kept));
 }
 
+#[test]
+fn an_older_set_pack_doesnt_displace_the_one_kept() {
+    let cache = Cache::<SetPack>::new(&temp_dir("older-set-pack"));
+    let built = |generated_ms| {
+        let pack = SetPack {
+            generated_ms,
+            ..setpack()
+        };
+        json_reply("200 OK", &serde_json::to_string(&pack).unwrap())
+    };
+    let fake = Fake::start(vec![built(20), built(5), built(21)]);
+    let (kept, _) = cache.refresh(&fake.client()).unwrap();
+    assert_eq!(
+        cache.refresh(&fake.client()).unwrap(),
+        (kept.clone(), false)
+    );
+    assert_eq!(cache.load(), Some(kept));
+    cache.refresh(&fake.client()).unwrap();
+    assert_eq!(cache.load().unwrap().pack.generated_ms, 21);
+}
 
 #[test]
 fn a_304_nobody_asked_for_is_an_error() {

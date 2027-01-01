@@ -27,6 +27,13 @@ impl SetPack {
         serde_json::from_str(include_str!("../../../data/setpack.json"))
             .expect("the bundled data/setpack.json parses")
     }
+
+    /// Whether it is for a later set than `other`, or for the same set and built later. A server
+    /// still on the last set can't undo an update that brought the next one, however recently it
+    /// built its pack.
+    pub fn newer_than(&self, other: &SetPack) -> bool {
+        (self.set, self.generated_ms) > (other.set, other.generated_ms)
+    }
 }
 
 fn schema() -> u32 {

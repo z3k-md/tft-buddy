@@ -28,6 +28,10 @@ pub trait Payload: Serialize + DeserializeOwned {
         true
     }
 
+    /// Whether it's from before the copy kept, which then stays.
+    fn older_than(&self, _kept: &Self) -> bool {
+        false
+    }
 
     /// What makes a payload unusable though it parsed: such a one is neither loaded nor kept.
     fn problem(&self) -> Option<String> {
@@ -110,6 +114,10 @@ impl<P: Payload> Cache<P> {
         let known = kept.as_ref().filter(|c| c.pack.complete());
         let etag = known.and_then(|c| c.etag.as_deref());
         let (current, new) = match (client.fetch::<P>(route, etag, P::SCHEMA)?, kept) {
+            (Fetched::New { value: pack, .. }, Some(kept)) if pack.older_than(&kept.pack) => {
+                log::info!("GET {route}: older than the copy kept; keeping that");
+                return Ok((kept, false));
+            }
             (Fetched::New { value: pack, etag }, _) => {
                 if let Some(problem) = pack.problem() {
                     return Err(LinkError::Decode(format!("GET {route}: {problem}")));

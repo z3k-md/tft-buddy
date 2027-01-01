@@ -26,7 +26,7 @@ pub struct SetPacks {
 
 impl SetPacks {
     /// Puts the best pack to use: the cached one in `cache_dir` or the `bundled` one, whichever is
-    /// [`newer`].
+    /// newer.
     pub fn load(cache_dir: &Path, bundled: SetPack, art: Arc<ArtCache>) -> Arc<Self> {
         let cache = Cache::new(cache_dir);
         let best = pick(cache.load(), bundled);
@@ -52,11 +52,11 @@ impl SetPacks {
     }
 
     /// Asks the server for a newer pack than the cached one and puts it to use when it is
-    /// [`newer`] than the pack in use. Blocks on the network.
+    /// newer than the pack in use. Blocks on the network.
     fn refresh(&self, client: &Client) -> Result<(), LinkError> {
         let (cached, updated) = self.cache.refresh(client)?;
         let current = self.pack();
-        if newer(&cached.pack, &current) {
+        if cached.pack.newer_than(&current) {
             log::info!(
                 "set pack {} ({}), {} units, from the server",
                 cached.pack.set,
@@ -118,17 +118,10 @@ struct Picked {
     origin: &'static str,
 }
 
-/// Whether `pack` should replace `than`: it is for a later set, or for the same set and built
-/// later. A pack for an earlier set never replaces one for a later set, however recently it was
-/// built, so a server still on the last set can't undo an update that brought the next one.
-fn newer(pack: &SetPack, than: &SetPack) -> bool {
-    (pack.set, pack.generated_ms) > (than.set, than.generated_ms)
-}
-
-/// The cached pack only when it is [`newer`] than the bundled one.
+/// The cached pack only when it is newer than the bundled one.
 fn pick(cached: Option<Cached<SetPack>>, bundled: SetPack) -> Picked {
     match cached {
-        Some(c) if newer(&c.pack, &bundled) => Picked {
+        Some(c) if c.pack.newer_than(&bundled) => Picked {
             pack: c.pack,
             origin: "the cache",
         },
@@ -155,23 +148,38 @@ mod tests {
         pack
     }
 
-    fn cached(generated_ms: u64) -> Cached<SetPack> {
+    /// Without icons, so the art cache has nothing to download.
+    fn bare(generated_ms: u64) -> SetPack {
+        let mut pack = fixture(generated_ms);
+        pack.units.iter_mut().for_each(|u| u.icon = None);
+        pack.traits.iter_mut().for_each(|t| t.icon = None);
+        pack.items.iter_mut().for_each(|i| i.icon = None);
+        pack
+    }
+
+    /// A server with this pack.
+    fn sending(pack: &SetPack) -> Client {
+        let body = serde_json::to_vec(pack).unwrap();
+        Client::new(&serve(move |_| answer("200 OK", "", &body))).unwrap()
+    }
+
+    fn cached(pack: SetPack) -> Cached<SetPack> {
         Cached {
             server: None,
             route: None,
             etag: None,
             fetched_ms: 5,
-            pack: fixture(generated_ms),
+            pack,
         }
     }
 
     #[test]
     fn the_cache_overrides_the_bundle_only_when_newer() {
-        let best = pick(Some(cached(20)), fixture(10));
+        let best = pick(Some(cached(fixture(20))), fixture(10));
         assert_eq!((best.origin, best.pack.generated_ms), ("the cache", 20));
-        let best = pick(Some(cached(10)), fixture(10));
+        let best = pick(Some(cached(fixture(10))), fixture(10));
         assert_eq!(best.origin, "the bundled catalog");
-        let best = pick(Some(cached(5)), fixture(10));
+        let best = pick(Some(cached(fixture(5))), fixture(10));
         assert_eq!(best.origin, "the bundled catalog");
         assert_eq!(pick(None, fixture(1)).origin, "the bundled catalog");
     }
@@ -183,38 +191,36 @@ mod tests {
             ..fixture(generated_ms)
         };
         // A cache from the last set, rebuilt after this build's pack for the next set.
-        let best = pick(
-            Some(Cached {
-                pack: set(19, 20),
-                ..cached(0)
-            }),
-            set(20, 10),
-        );
+        let best = pick(Some(cached(set(19, 20))), set(20, 10));
         assert_eq!((best.origin, best.pack.set), ("the bundled catalog", 20));
         // A pack for the next set replaces this one's, even if built earlier.
-        assert!(newer(&set(21, 5), &set(20, 10)));
-        assert!(!newer(&set(19, 30), &set(20, 10)));
-        assert!(newer(&set(20, 11), &set(20, 10)));
+        assert!(set(21, 5).newer_than(&set(20, 10)));
+        assert!(!set(19, 30).newer_than(&set(20, 10)));
+        assert!(set(20, 11).newer_than(&set(20, 10)));
+    }
+
+    #[test]
+    fn a_server_with_an_older_pack_doesnt_take_the_newer_one_from_the_next_start() {
+        let dir = TempDir::new("setpacks-older");
+        let start = || {
+            let art = Arc::new(ArtCache::new(dir.join("art"), || ()));
+            SetPacks::load(&dir, bare(10), art)
+        };
+        Cache::new(&dir).store(&cached(bare(20))).unwrap();
+        let packs = start();
+        packs.refresh(&sending(&bare(5))).unwrap();
+        assert_eq!(packs.pack().generated_ms, 20);
+        assert_eq!(start().pack().generated_ms, 20);
     }
 
     #[test]
     fn the_servers_pack_is_put_to_use_when_newer_than_the_bundled_one() {
-        // No icons, so the art cache has nothing to download.
-        let bare = |generated_ms| {
-            let mut pack = fixture(generated_ms);
-            pack.units.iter_mut().for_each(|u| u.icon = None);
-            pack.traits.iter_mut().for_each(|t| t.icon = None);
-            pack.items.iter_mut().for_each(|i| i.icon = None);
-            pack
-        };
         for (sent, used) in [(6, 7), (8, 8)] {
             let dir = TempDir::new("setpacks");
             let art = Arc::new(ArtCache::new(dir.join("art"), || ()));
             let packs = SetPacks::load(&dir, bare(7), art);
             assert_eq!(packs.pack().generated_ms, 7);
-            let body = serde_json::to_vec(&bare(sent)).unwrap();
-            let url = serve(move |_| answer("200 OK", "", &body));
-            packs.refresh(&Client::new(&url).unwrap()).unwrap();
+            packs.refresh(&sending(&bare(sent))).unwrap();
             assert_eq!(packs.pack().generated_ms, used);
         }
     }
