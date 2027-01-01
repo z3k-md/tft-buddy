@@ -333,10 +333,14 @@ mod native {
     /// The planner is an ordinary window here.
     pub fn keyboard_panel(_: isize) {}
 
-    /// Shows the planner with the keyboard.
-    pub fn show_with_keyboard(_: &AppHandle, window: &WebviewWindow, _: isize, _: bool) {
-        let _ = window.show();
-        let _ = window.set_focus();
+    /// Shows the planner with the keyboard, unless Windows leaves that where it is. Never by Tauri's
+    /// `set_focus`, which then presses Alt in whatever is in front (clippy.toml).
+    pub fn show_with_keyboard(app: &AppHandle, window: &WebviewWindow, raw: isize, _: bool) {
+        let window = window.clone();
+        let _ = app.run_on_main_thread(move || {
+            let _ = window.show();
+            give_keyboard(raw);
+        });
     }
 
     /// Moves and sizes the planner, shown or not.
@@ -416,7 +420,6 @@ mod native {
 
     pub fn show_with_keyboard(_: &AppHandle, window: &WebviewWindow, _: isize, _: bool) {
         let _ = window.show();
-        let _ = window.set_focus();
     }
 
     pub fn move_to(_: &AppHandle, _: &WebviewWindow, _: isize, _: Rect) {}
@@ -449,6 +452,19 @@ mod tests {
         assert_eq!(inside((9000, 9000, 573, 74), game), corner);
         // Larger than the game: its top left shows.
         assert_eq!(inside((400, 60, 4000, 74), game), (100, 60, 4000, 74));
+    }
+
+    /// The pages' way to what clippy.toml keeps Rust from: Tauri may press Alt in the game as it gives
+    /// a window the keyboard, or makes one fullscreen.
+    #[test]
+    fn no_page_may_have_tauri_give_a_window_the_keyboard() {
+        for file in std::fs::read_dir("capabilities").unwrap() {
+            let path = file.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            for asks in ["focus", "fullscreen", "create"] {
+                assert!(!text.contains(&format!("-{asks}")), "{asks} in {path:?}");
+            }
+        }
     }
 
     /// The messages Windows sends a window being dragged, to a hidden one of our own.

@@ -1,0 +1,14 @@
+# Tauri's window code (tao's `force_window_active`) presses Alt by itself when Windows won't bring a
+# window to the front, and that key goes to the program in front: the game. The app never sends it
+# input (docs/compliance.md), so neither way there is called.
+[[disallowed-methods]]
+path = "tauri::WebviewWindow::set_focus"
+reason = "it may press Alt in the game: use native_window::give_keyboard"
+
+[[disallowed-methods]]
+path = "tauri::Window::set_focus"
+reason = "it may press Alt in the game: use native_window::give_keyboard"
+
+[[disallowed-methods]]
+path = "tauri::WebviewWindowBuilder::fullscreen"
+reason = "a window made fullscreen may press Alt in the game"
