@@ -45,19 +45,21 @@
       @pick="(rank) => emit('change', (saved) => ({ ...saved, rank }))"
     />
   </div>
-  <div class="item row">
-    <span id="sample-regions">Regions</span>
-    <div class="segments" role="group" aria-labelledby="sample-regions">
-      <button
-        v-for="(label, region) in REGIONS"
-        :key="region"
-        :aria-pressed="sample.regions.includes(region)"
-        :aria-disabled="only(region)"
-        :class="{ on: sample.regions.includes(region) }"
-        @click="only(region) || emit('change', (saved) => toggleRegion(saved, region))"
-      >
-        {{ label }}
-      </button>
+  <div class="item">
+    <div class="row">
+      <span id="sample-regions">Regions</span>
+      <div class="segments" role="group" aria-labelledby="sample-regions">
+        <button
+          v-for="(label, region) in REGIONS"
+          :key="region"
+          :aria-pressed="sample.regions.includes(region)"
+          :aria-disabled="only(region)"
+          :class="{ on: sample.regions.includes(region) }"
+          @click="only(region) || emit('change', (saved) => toggleRegion(saved, region))"
+        >
+          {{ label }}
+        </button>
+      </div>
     </div>
   </div>
 </template>

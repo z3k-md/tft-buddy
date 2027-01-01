@@ -14,21 +14,23 @@
 </script>
 
 <template>
-  <div class="update item row">
-    <span>{{ ready ? `Version ${ready}` : 'Updates' }}</span>
-    <span class="outcome" role="status">{{
-      outcome || (ready ? 'Installs after your game' : '')
-    }}</span>
-    <button
-      v-if="busy === 'installing' || (ready && !busy)"
-      :disabled="!!busy"
-      @click="press('installing')"
-    >
-      {{ busy ? 'Installing…' : 'Install now' }}
-    </button>
-    <button v-else :disabled="!!busy" @click="press('checking')">
-      {{ busy ? 'Checking…' : 'Check for updates' }}
-    </button>
+  <div class="update item">
+    <div class="row">
+      <span>{{ ready ? `Version ${ready}` : 'Updates' }}</span>
+      <span class="outcome" role="status">{{
+        outcome || (ready ? 'Installs after your game' : '')
+      }}</span>
+      <button
+        v-if="busy === 'installing' || (ready && !busy)"
+        :disabled="!!busy"
+        @click="press('installing')"
+      >
+        {{ busy ? 'Installing…' : 'Install now' }}
+      </button>
+      <button v-else :disabled="!!busy" @click="press('checking')">
+        {{ busy ? 'Checking…' : 'Check for updates' }}
+      </button>
+    </div>
   </div>
 </template>
 
