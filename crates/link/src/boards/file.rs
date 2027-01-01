@@ -22,7 +22,7 @@ pub(super) struct Columns {
     // Per board.
     pub place: Vec<u8>,
     pub level: Vec<u8>,
-    /// `None` on no known comp.
+    /// `None` on no known comp, and until [`Self::set_comps`].
     pub comp: Vec<Option<CompNo>>,
     /// Where its copies end in `unit`.
     pub unit_end: Vec<u32>,
@@ -115,6 +115,7 @@ impl Columns {
         for (&result, &count) in results.iter().zip(counts) {
             self.place.push((result & 7) + 1);
             self.level.push(result >> 3);
+            self.comp.push(None);
             for (&unit, copy) in copies.by_ref().take(usize::from(count)) {
                 let (mut on, after) = items.split_at(usize::from(copy >> 4));
                 items = after;
@@ -374,7 +375,6 @@ mod tests {
         let kept = |header: &str, column: &[u8], by| {
             let mut columns = Columns::default();
             columns.push_file(&file(HEADER, &COLUMNS)).unwrap();
-            columns.comp = vec![None];
             let sample = Sample {
                 by,
                 rank: Rank::Master,

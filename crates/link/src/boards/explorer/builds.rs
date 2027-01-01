@@ -25,7 +25,7 @@ const BUILD: f64 = 690.0;
 const GLOVES: f64 = 90.0;
 /// Times over the items until what each adds settles.
 const ROUNDS: usize = 20;
-/// Stars, and levels up to 6, 7, 8 and from 9.
+/// Four stars by four levels: [`cut`].
 const CUTS: usize = 16;
 const LISTED: usize = 5;
 /// Fewest builds to say anything of a champion's, and to list an item or Thief's Gloves.
@@ -39,6 +39,12 @@ pub(super) const ITEM_SHARE: f64 = 0.04;
 const GLOVES_SHARE: f64 = 0.05;
 /// The share of the boards that hold an item typed on a champion for its builds to need it.
 const USUAL_SHARE: f64 = 0.25;
+
+/// Where builds at a star and level are counted: by star, four first, then by level, up to 6, 7, 8
+/// and from 9.
+fn cut(star: u8, level: u8) -> usize {
+    usize::from(star % 4 * 4 + level.clamp(6, 9) - 6)
+}
 
 /// Boards with a build, their scores added up, and how many at each star and level.
 #[derive(Default)]
@@ -247,8 +253,7 @@ impl Boards {
             let theirs =
                 |c: &UnitCopy| c.unit == asked.unit && asked.fits(c.star) && self.finished(c.items);
             for UnitCopy { star, items, .. } in self.copies_of(b).filter(theirs) {
-                let level = self.level(b).clamp(6, 9) - 6;
-                let cut = usize::from((star & 3) * 4 + level);
+                let cut = cut(star, self.level(b));
                 let mut score = self.score(set, b);
                 score.own += shift;
                 cuts[cut].add(score);
