@@ -23,6 +23,7 @@ export function statsText(stats: StatsOverview | null, now: number): string | nu
   }
 }
 
+/** In the server's order. */
 export const REGIONS: Record<Region, string> = { na: 'NA', euw: 'EUW', kr: 'KR' };
 
 /** "Emerald+ · NA, EUW, KR", "Master+ lobbies · KR". */
@@ -31,10 +32,10 @@ export function sampleText({ by, rank, regions }: Sample): string {
   return `${whose} · ${regions.map((r) => REGIONS[r]).join(', ')}`;
 }
 
-/** The sample with a region added, or taken out unless it's the last. In the server's order. */
+/** The sample with a region added, or taken out unless it's the last. */
 export function toggleRegion(sample: Sample, region: Region): Sample {
   const has = (r: Region) => sample.regions.includes(r) !== (r === region);
-  const regions = (['na', 'euw', 'kr'] as const).filter(has);
+  const regions = (Object.keys(REGIONS) as Region[]).filter(has);
   return regions.length ? { ...sample, regions } : sample;
 }
 
