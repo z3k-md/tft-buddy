@@ -25,12 +25,8 @@
     width: 380px;
     padding: 2px 12px 6px;
     font-size: var(--fs-small);
-  }
-  .menu :deep(.row) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 40px;
+    --row-height: 40px;
+    --item-pad: 0;
+    --item-line: 0;
   }
 </style>

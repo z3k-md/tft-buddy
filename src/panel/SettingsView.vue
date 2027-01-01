@@ -9,9 +9,9 @@
   import { useNow } from '../ui/ago';
   import changelog from '../../CHANGELOG.md?raw';
   import { newest } from './changelog';
-  import SettingChoice from './SettingChoice.vue';
   import SettingChord from './SettingChord.vue';
   import SettingSample from './SettingSample.vue';
+  import SettingServer from './SettingServer.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import SettingUpdate from './SettingUpdate.vue';
   import type { HeldSettings, Patch } from './settings';
@@ -31,8 +31,8 @@
 
   const { settings, load, change } = props.held;
   const error = ref('');
-  /** The input an event came from. */
-  const field = (e: Event) => e.target as HTMLInputElement;
+  /** Another server is being named. */
+  const naming = ref(false);
 
   const clock = useNow();
   const serverText = computed(() => statsText(props.stats, clock.value));
@@ -42,29 +42,6 @@
 
   async function save(patch: Patch) {
     error.value = await change(patch);
-  }
-
-  // The catalog server: TFT Buddy's own (saved as an empty address), another, or none ("off").
-  type Server = 'own' | 'custom' | 'off';
-  const SERVERS: [Server, string][] = [
-    ['own', 'TFT Buddy'],
-    ['custom', 'Custom'],
-    ['off', 'Off'],
-  ];
-  /** Custom is picked, but no address typed yet: nothing is saved until there is one. */
-  const naming = ref(false);
-  const url = computed(() => settings.value?.server.server_url);
-  const server = computed<Server>(() => {
-    if (naming.value) return 'custom';
-    return !url.value ? 'own' : url.value === SERVER_OFF ? 'off' : 'custom';
-  });
-  function pickServer(next: Server) {
-    naming.value = next === 'custom';
-    if (next !== 'custom') void save({ server: { server_url: next === 'off' ? SERVER_OFF : '' } });
-  }
-  async function nameServer(server_url: string) {
-    await save({ server: { server_url } });
-    naming.value = false;
   }
 </script>
 
@@ -113,7 +90,7 @@
 
         <p v-if="status?.notice" class="meta notice">{{ status.notice }}</p>
 
-        <section v-if="server !== 'off'">
+        <section v-if="naming || settings.server.server_url !== SERVER_OFF">
           <h3>Stats</h3>
           <SettingSample
             :sample="settings.server.sample"
@@ -135,7 +112,7 @@
                   :min="MIN_FPS"
                   :max="MAX_FPS"
                   :value="settings.shop_fps"
-                  @change="save({ shop_fps: Number(field($event).value) })"
+                  @change="save({ shop_fps: Number(($event.target as HTMLInputElement).value) })"
                 />
               </span>
             </label>
@@ -143,26 +120,11 @@
               Last error: {{ status.last_error.message }}
             </p>
           </div>
-          <div class="item">
-            <div class="row">
-              <span>Stats server</span>
-              <SettingChoice
-                aria-label="Stats server"
-                :options="SERVERS"
-                :picked="server"
-                @pick="pickServer"
-              />
-            </div>
-            <input
-              v-if="server === 'custom'"
-              class="box address"
-              :value="url === SERVER_OFF ? '' : url"
-              placeholder="https://"
-              aria-label="Stats server address"
-              spellcheck="false"
-              @change="nameServer(field($event).value)"
-            />
-          </div>
+          <SettingServer
+            v-model:naming="naming"
+            :url="settings.server.server_url"
+            :save="(server_url) => save({ server: { server_url } })"
+          />
         </details>
 
         <section v-if="status?.stats_window_available">
@@ -205,6 +167,7 @@
   </div>
 </template>
 
+<style scoped src="./setting.css"></style>
 <style scoped>
   .settings {
     display: flex;
@@ -264,51 +227,8 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  /* A setting's line, in here or in a component of its own. */
-  main :deep(.item) {
-    padding: 2px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.055);
-  }
-  main :deep(.item:last-child) {
-    border-bottom: 0;
-  }
-  main :deep(.row) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 44px;
-  }
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .meta {
-    margin: 0;
-    padding-bottom: 10px;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-  }
   section > .meta {
     padding-top: 9px;
-  }
-  .box {
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 2px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 13px;
-  }
-  .box:hover {
-    border-color: var(--gold-dark);
-  }
-  .box:focus {
-    outline: none;
-    border-color: var(--accent);
   }
   /* The spinner would push the number off centre. */
   .fps {
@@ -319,11 +239,6 @@
   }
   .fps::-webkit-inner-spin-button {
     appearance: none;
-  }
-  .address {
-    width: 100%;
-    margin-bottom: 10px;
-    user-select: text;
   }
   .read {
     display: flex;
@@ -359,9 +274,6 @@
   }
   .notice {
     color: var(--warn);
-  }
-  .error {
-    color: var(--bad);
   }
   footer {
     flex: none;

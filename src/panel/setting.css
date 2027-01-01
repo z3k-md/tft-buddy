@@ -1,0 +1,49 @@
+/* A setting, in Settings or in a menu, and what goes in one. Each component that is one takes this
+   as a scoped style of its own. A list that sets them closer says so in the three variables. */
+.item {
+  padding: var(--item-pad, 2px) 0;
+  border-bottom: var(--item-line, 1px solid rgba(255, 255, 255, 0.055));
+}
+.item:last-child {
+  border-bottom: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--row-height, 44px);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* What is said under it. */
+.meta {
+  margin: 0;
+  padding-bottom: 10px;
+  color: var(--muted);
+  font-size: var(--fs-caption);
+}
+.error {
+  color: var(--bad);
+}
+/* What is typed, or pressed. */
+.box {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.box:where(:enabled):hover {
+  border-color: var(--gold-dark);
+}
+.box:focus {
+  outline: none;
+  border-color: var(--accent);
+}

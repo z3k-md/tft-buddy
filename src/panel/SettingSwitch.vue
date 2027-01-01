@@ -13,6 +13,7 @@
   </div>
 </template>
 
+<style scoped src="./setting.css"></style>
 <style scoped>
   .switch-row {
     width: 100%;

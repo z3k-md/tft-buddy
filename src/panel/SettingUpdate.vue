@@ -14,7 +14,7 @@
 </script>
 
 <template>
-  <div class="update item">
+  <div class="update item row">
     <span>{{ ready ? `Version ${ready}` : 'Updates' }}</span>
     <span class="outcome" role="status">{{
       outcome || (ready ? 'Installs after your game' : '')
@@ -32,13 +32,8 @@
   </div>
 </template>
 
+<style scoped src="./setting.css"></style>
 <style scoped>
-  .update {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-  }
   .outcome {
     margin-left: auto;
     color: var(--muted);

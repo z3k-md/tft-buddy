@@ -60,6 +60,7 @@
   </div>
 </template>
 
+<style scoped src="./setting.css"></style>
 <style scoped>
   .item.rank {
     padding: 11px 0 12px;

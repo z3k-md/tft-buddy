@@ -62,7 +62,7 @@
       <span>{{ label }}</span>
       <div class="controls">
         <button
-          class="chord"
+          class="box chord"
           :class="{ recording }"
           :disabled="chordRecording && !recording"
           :title="recording ? 'Cancel (Esc)' : 'Click, then press the new shortcut'"
@@ -88,28 +88,10 @@
   </div>
 </template>
 
+<style scoped src="./setting.css"></style>
 <style scoped>
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .chord {
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 2px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 13px;
-  }
-  .chord:hover:not(:disabled) {
+  .chord:enabled:hover {
     border-color: var(--gold-dark);
-  }
-  .chord:focus {
-    outline: none;
-    border-color: var(--accent);
   }
   .chord.recording {
     border-color: var(--accent);
@@ -132,14 +114,5 @@
   .clear svg {
     width: 13px;
     height: 13px;
-  }
-  .meta {
-    margin: 0;
-    padding-bottom: 10px;
-    color: var(--muted);
-    font-size: var(--fs-caption);
-  }
-  .error {
-    color: var(--bad);
   }
 </style>
