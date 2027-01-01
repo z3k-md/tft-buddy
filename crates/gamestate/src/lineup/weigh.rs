@@ -74,22 +74,31 @@ impl Ways<'_> {
         (0..self.looks.len()).filter(move |u| mask >> u & 1 == 0)
     }
 
-    /// The odds of the stars the list counts when the first `n` champions stand there: those it has
-    /// besides may be an emblem's. They say nothing until just those whose stars count do.
+    /// How many stars the list counts past those of the units in `mask`, if that's known.
+    fn stars_over(&self, mask: usize) -> Option<i16> {
+        let on = (0..self.looks.len()).filter(|u| mask >> u & 1 == 1);
+        let stars = on.map(|u| self.looks[u].star).sum::<Option<u8>>()?;
+        Some(self.stars_left? - i16::from(stars))
+    }
+
+    /// The odds of the stars the list counts, once the champions whose stars those are have their
+    /// units and no other has: the first `n` stand in `mask`.
     fn stars_fit(&self, n: usize, mask: usize) -> f64 {
         if n != self.starred {
             return 1.0;
         }
-        let on = (0..self.looks.len()).filter(|u| mask >> u & 1 == 1);
-        let stars = on.map(|u| self.looks[u].star).sum::<Option<u8>>();
-        let Some((left, stars)) = self.stars_left.zip(stars) else {
-            return 1.0;
-        };
-        match left - i16::from(stars) {
-            0 => 1.0,
-            1..=3 => EMBLEM.exp(),
-            _ => 0.0,
+        match self.stars_over(mask) {
+            None | Some(0) => 1.0,
+            // Those of a unit with an emblem.
+            Some(1..=3) => EMBLEM.exp(),
+            Some(_) => 0.0,
         }
+    }
+
+    /// Whether every way to place them takes an emblem for the stars the list counts.
+    fn stars_take_an_emblem(&self) -> bool {
+        let mut over = self.masks(self.starred).map(|mask| self.stars_over(mask));
+        over.all(|over| over.is_some_and(|stars| stars != 0))
     }
 
     /// For each mask, the weight of the first champions standing there.
@@ -150,7 +159,9 @@ pub struct Tally {
     /// How many more stars the list counts than theirs, if that's known.
     stars_left: Option<i16>,
     weights: Vec<Vec<f64>>,
-    pub total: f64,
+    total: f64,
+    /// The fewest emblems any of them takes; `None` before one is found.
+    pub emblems: Option<u8>,
     work: usize,
 }
 
@@ -168,13 +179,14 @@ impl Tally {
             stars_left,
             weights: vec![vec![0.0; facts.champions.len()]; unknown.len()],
             total: 0.0,
+            emblems: None,
             work: 0,
         }
     }
 
-    /// Adds every way to give the set's champions to the units. False once that has been too much
-    /// work.
-    pub fn add(&mut self, set: &Set) -> bool {
+    /// Adds every way to give the champions of a set that takes so many emblems to the units. False
+    /// once that has been too much work.
+    pub fn add(&mut self, set: &Set, emblems: u8) -> bool {
         let counts_stars = |c: &Champion| self.facts.counts_stars(*c);
         let (mut order, others): (Vec<_>, Vec<_>) = set.new.iter().copied().partition(counts_stars);
         let starred = order.len();
@@ -192,7 +204,12 @@ impl Tally {
             spare: spare.collect(),
         };
         let price = set.price.exp();
-        self.total += price * ways.weigh(|u, c, weight| self.weights[u][c] += price * weight);
+        let weight = price * ways.weigh(|u, c, weight| self.weights[u][c] += price * weight);
+        self.total += weight;
+        if weight > 0.0 {
+            let emblems = emblems + u8::from(ways.stars_take_an_emblem());
+            self.emblems = Some(self.emblems.map_or(emblems, |fewest| fewest.min(emblems)));
+        }
         self.work <= MOST_WORK
     }
 

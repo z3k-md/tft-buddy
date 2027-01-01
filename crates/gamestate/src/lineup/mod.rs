@@ -114,19 +114,20 @@ pub fn solve(list: &TraitsRead, units: &[Member]) -> Option<Lineup> {
 /// Weighs the sets that fit with the fewest emblems, and with a few more. Says how few those are;
 /// `None` when nothing fits, or too much does.
 fn weigh_all(search: &mut Search, tally: &mut Tally) -> Option<u8> {
-    let mut fewest = None;
+    // By the search, which leaves K/DA's out of its count.
+    let mut first = None;
     for emblems in 0..=MOST_EMBLEMS {
-        if !search.sets(emblems, &mut |set| tally.add(set)) {
+        if !search.sets(emblems, &mut |set| tally.add(set, emblems)) {
             return None;
         }
-        if tally.total == 0.0 {
+        if tally.emblems.is_none() {
             continue;
         }
-        if emblems == *fewest.get_or_insert(emblems) + SPARE_EMBLEMS {
+        if emblems == *first.get_or_insert(emblems) + SPARE_EMBLEMS {
             break;
         }
     }
-    fewest
+    tally.emblems
 }
 
 #[cfg(test)]
@@ -231,10 +232,16 @@ mod tests {
     #[test]
     fn a_count_past_the_champions_is_an_emblem() {
         let own = amumus();
-        let rows = [(own.as_str(), 1, true), ("Illbeats", 1, false)];
-        let line = solve(&list(&rows, 0), &[stranger(&[])]).unwrap();
-        assert_eq!(guess(&line, 0), ("DA_Amumu19", true));
-        assert_eq!(line.emblems, 1);
+        let emblems = |more: &[(&str, u8, bool)]| {
+            let rows = [&[(own.as_str(), 1, true)], more].concat();
+            let line = solve(&list(&rows, 0), &[stranger(&[])]).unwrap();
+            assert_eq!(guess(&line, 0), ("DA_Amumu19", true));
+            line.emblems
+        };
+        let (illbeats, kda) = (("Illbeats", 1, false), ("K/DA", 1, false));
+        assert_eq!(emblems(&[illbeats]), 1);
+        assert_eq!(emblems(&[kda]), 1, "a star too many");
+        assert_eq!(emblems(&[illbeats, kda]), 2);
     }
 
     #[test]
