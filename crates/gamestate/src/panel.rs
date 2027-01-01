@@ -96,7 +96,7 @@ wide! {
             dark += of_pairs.fold(0u32, u32::wrapping_add) + last.iter().map(shaded).sum::<u32>();
             n += (pairs.len() + last.len()) as u32;
         }
-        if n == 0 { 0.0 } else { dark as f32 / n as f32 }
+        dark as f32 / n as f32
     }
 }
 
