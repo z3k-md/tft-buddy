@@ -28,6 +28,7 @@ pub trait Payload: Serialize + DeserializeOwned {
         true
     }
 
+
     /// What makes a payload unusable though it parsed: such a one is neither loaded nor kept.
     fn problem(&self) -> Option<String> {
         None
@@ -122,15 +123,10 @@ impl<P: Payload> Cache<P> {
                 };
                 (current, true)
             }
-            (Fetched::NotModified, Some(mut kept)) => {
+            (Fetched::NotModified, kept) => {
+                let mut kept = kept.expect("only the kept copy's ETag is answered 304");
                 kept.fetched_ms = now_ms();
                 (kept, false)
-            }
-            // The server ignored that it was sent no ETag.
-            (Fetched::NotModified, None) => {
-                return Err(LinkError::Decode(format!(
-                    "GET {route} answered 304 to a request without an ETag"
-                )));
             }
         };
         if let Err(e) = self.store(&current) {

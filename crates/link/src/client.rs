@@ -133,8 +133,8 @@ impl Client {
         Ok(Fetched::New { value, etag })
     }
 
-    /// A 2xx or 304 response; any other status is an error, with the server's message. `timeout`
-    /// covers the whole exchange, body included.
+    /// A 2xx response, or the 304 `etag` asks for; any other status is an error, with the server's
+    /// message. `timeout` covers the whole exchange, body included.
     fn get(
         &self,
         path: &str,
@@ -155,7 +155,8 @@ impl Client {
             .call()
             .map_err(|e| from_ureq(e, &self.base_url))?;
         let status = response.status();
-        if status.is_success() || status == StatusCode::NOT_MODIFIED {
+        let unchanged = status == StatusCode::NOT_MODIFIED && etag.is_some();
+        if status.is_success() || unchanged {
             return Ok(response);
         }
         let body = read_text(&mut response, &self.base_url).unwrap_or_default();

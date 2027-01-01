@@ -180,16 +180,29 @@ fn a_set_pack_without_champions_doesnt_displace_the_one_kept() {
     assert_eq!(cache.load(), Some(kept));
 }
 
+
 #[test]
-fn a_304_with_nothing_cached_is_an_error() {
-    let cache = Cache::<SetPack>::new(&temp_dir("304"));
-    let fake = Fake::start(vec![http("304 Not Modified", "", "", &[])]);
-    let e = cache.refresh(&fake.client()).unwrap_err();
-    assert_eq!(
-        e.to_string(),
-        "the server sent something unexpected: GET /api/setpack answered 304 to a request without an ETag"
-    );
+fn a_304_nobody_asked_for_is_an_error() {
+    let cache = Cache::<StatsPack>::new(&temp_dir("304"));
+    let unasked = || http("304 Not Modified", "", "", &[]);
+    let fake = Fake::start(vec![unasked(), unasked()]);
+    let ask = || cache.refresh(&fake.client()).unwrap_err().to_string();
+    assert_eq!(ask(), "The server answered 304 Not Modified.");
     assert_eq!(cache.load(), None);
+    // Nor does it confirm the copy an older build kept, whose ETag wasn't sent.
+    let old = Cached {
+        server: Some(fake.url.clone()),
+        route: None,
+        etag: Some(ETAG.into()),
+        fetched_ms: 1,
+        pack: StatsPack {
+            finishes: None,
+            ..serde_json::from_str(&fixture("stats.json")).unwrap()
+        },
+    };
+    cache.store(&old).unwrap();
+    assert_eq!(ask(), "The server answered 304 Not Modified.");
+    assert_eq!(cache.load(), Some(old));
 }
 
 #[test]
