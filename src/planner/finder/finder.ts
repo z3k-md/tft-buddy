@@ -65,7 +65,16 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   const asking = computed(
     () => ranked.value && filters({ terms: question.value, levels: levels.value })
   );
-  // With nothing searched too: how all the games went by final level.
+  /** How all the games went by final level, whatever is searched: what those at the levels picked are
+   * held against. */
+  const everyone = useAnswers<null, LevelCell[]>(
+    async () => (await bridge.explore([], null)).levels.all,
+    () => null,
+    String,
+    boards,
+    computed(() => ranked.value && !!levels.value)
+  );
+  // With nothing searched too, for the grid of levels.
   const answers = useAnswers<Question, Answer>(
     async (asked) => ({ ...asked, explored: await bridge.explore(asked.terms, asked.levels) }),
     () => ({ terms: question.value, levels: levels.value }),
@@ -79,14 +88,6 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     const last = answers.result.value;
     return asking.value && last && filters(last) ? last : null;
   });
-
-  /** How all the games went by level, whatever is searched since. */
-  const everyone = shallowRef<LevelCell[]>([]);
-  watch(answers.result, (last) => {
-    if (last && !last.terms.length) everyone.value = last.explored.levels.all;
-  });
-  // Other boards, other games.
-  watch(boards, () => (everyone.value = []), { flush: 'sync' });
 
   function change(next: Term[]) {
     terms.value = letGo(next);
@@ -135,14 +136,15 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     setStar(id, star, again);
   }
 
+  /** A term turned to its next one; what's typed after it stays. */
   function turn(at: number) {
     const next = index.value && nextTerm(index.value, terms.value, at);
-    if (next) change(terms.value.with(at, next));
+    if (next) terms.value = terms.value.with(at, next);
   }
   /** A champion at its star or better, or at exactly it. */
   function turnExact(at: number) {
     const term = terms.value[at];
-    if (term.kind === 'unit') change(atStar(question.value, term.id, term.star, !term.exact));
+    if (term.kind === 'unit') terms.value = atStar(terms.value, term.id, term.star, !term.exact);
   }
   /** A trait clicked where the plan has `count` of it: the breakpoint that reaches. */
   function traitTerm(id: string, count: number): Term | null {
@@ -181,7 +183,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
     ranked,
     answer,
     /** What any game at the levels picked averages; null for all of them. */
-    par: computed(() => levels.value && averageAt(everyone.value, levels.value)),
+    par: computed(() => levels.value && averageAt(everyone.result.value ?? [], levels.value)),
     /** How the games searched for went by final level; null until it's known. */
     grid: computed(() => (ranked.value ? (answers.result.value?.explored.levels ?? null) : null)),
     error: computed(() => (asking.value ? answers.error.value : '')),

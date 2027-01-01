@@ -8,7 +8,7 @@ import { mountSetup, settled } from '../../testing';
 import { CatalogIndex } from '../catalog';
 import { useFinder } from './finder';
 import type { FinderTab } from './tabs';
-import { levelsText } from '../levels';
+import { averageAt, levelsText } from '../levels';
 import { set19 } from '../mock/set19';
 import type { Explored, OverviewPack, Term } from '../../contract';
 import { itemTerm, termName, unitTerm } from '../terms';
@@ -16,24 +16,28 @@ import { itemTerm, termName, unitTerm } from '../terms';
 const index = new CatalogIndex(set19);
 const idOf = (name: string) => index.units.find((u) => u.name === name)!.id;
 const traitId = (name: string) => index.traits.find((t) => t.name === name)!.id;
+const [everyones] = answers;
+/** Its games went otherwise than everyone's. */
+const kayles = answers[2];
 const pack = { ...stats, items: [], explorer_boards: 'boards' } as unknown as OverviewPack;
 
 function setup(from: OverviewPack | null = pack) {
   const asked: string[] = [];
+  const held = shallowRef(from);
   const names = (terms: readonly Term[]) => terms.map((t) => termName(index, t)).join(' + ');
   const finder = mountSetup(() =>
     useFinder({
       index: shallowRef(index),
-      pack: shallowRef(from),
+      pack: held,
       bridge: {
         explore: async (terms, levels) => {
           asked.push([names(terms), levels && levelsText(levels)].filter(Boolean).join(', '));
-          return answers[0] as unknown as Explored;
+          return (terms.length ? kayles : everyones) as unknown as Explored;
         },
       },
     })
   ).result;
-  return { finder, asked, terms: () => names(finder.terms.value) };
+  return { finder, asked, pack: held, terms: () => names(finder.terms.value) };
 }
 
 describe('useFinder', () => {
@@ -170,6 +174,18 @@ describe('useFinder', () => {
     expect(terms()).toBe('3 Pentakill');
   });
 
+  test('turning a term leaves what is typed after it', () => {
+    const { finder, terms } = setup();
+    finder.ask([unitTerm(index, idOf('Kayle'))], 'comps');
+    finder.text.value = 'jinx';
+    finder.turnExact(0);
+    expect([terms(), finder.text.value]).toEqual(['Kayle', 'jinx']);
+    expect(finder.terms.value).toMatchObject([{ star: 2, exact: true }]);
+    finder.turn(0);
+    expect([terms(), finder.text.value]).toEqual(['Kayle', 'jinx']);
+    expect(finder.terms.value).toMatchObject([{ star: 3, exact: false }]);
+  });
+
   test('a component has nothing to turn to, and what is typed stays', () => {
     const { finder } = setup();
     const sword = index.catalog.items.find((i) => i.name === 'B.F. Sword')!;
@@ -195,6 +211,23 @@ describe('useFinder', () => {
     expect(asked.at(-1)).toBe('Kayle, level 8 or lower');
     expect(finder.back()).toBe(true);
     expect([finder.levels.value, finder.back()]).toEqual([null, false]);
+  });
+
+  test('a level’s average is of all its games, whatever is searched and whenever they came', async () => {
+    const level8 = { from: 8, to: 8 };
+    const par = averageAt(everyones.levels.all, level8);
+    expect(averageAt(kayles.levels.all, level8)).not.toBe(par);
+
+    const { finder, pack: from } = setup();
+    finder.text.value = 'kayle';
+    finder.take(finder.hit.value);
+    expect(finder.par.value).toBeNull();
+    finder.pickLevel(1);
+    await settled();
+    expect(finder.par.value).toBe(par);
+    from.value = { ...pack, explorer_boards: 'newer' };
+    await settled();
+    expect(finder.par.value).toBe(par);
   });
 
   test('a cell is one star at one level, and clicked again neither', () => {
