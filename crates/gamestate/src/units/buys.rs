@@ -158,8 +158,8 @@ impl Units {
             && let since = t_ms.saturating_sub(due.buy.t_ms.max(tracked.came.t_ms))
             && (LANDS_MS..=2 * LANDS_MS).contains(&since)
             && tracked.gone_ms.is_none()
-            && !tracked.moved
-            && (tracked.alone || !tracked.came.over_a_gap())
+            && !tracked.came.may_have_moved
+            && (tracked.came.alone || !tracked.came.over_a_gap())
             && tracked.sign.is_some()
             && !tracked.seen.named
         {

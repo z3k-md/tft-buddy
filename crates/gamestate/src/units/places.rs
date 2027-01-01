@@ -29,11 +29,10 @@ impl Units {
     ) {
         let t_ms = board.t_ms;
         if !self.read_within(MAX_GAP_MS, t_ms) {
-            for tracked in &mut self.tracked {
-                (tracked.home, tracked.in_hand) = (None, false);
-            }
+            self.tracked.iter_mut().for_each(|t| t.home = None);
+            self.in_hand = None;
         }
-        let had = self.tracked.iter().position(|h| h.in_hand);
+        let had = self.in_hand();
         let has = if board.dragging {
             lifted
                 .or_else(|| self.moved_by_hand(had, t_ms, who))
@@ -41,9 +40,7 @@ impl Units {
         } else {
             None
         };
-        for (h, tracked) in self.tracked.iter_mut().enumerate() {
-            tracked.in_hand = has == Some(h);
-        }
+        self.in_hand = has.map(|h| self.tracked[h].id);
         self.cover(board, who);
         // Of two bars over one spot the lower is that of the one that stands there, unless either may
         // be the one in the hand.
@@ -97,7 +94,9 @@ impl Units {
         let there = (0..self.tracked.len()).find(|&o| o != h && self.tracked[o].home == Some(spot));
         if let Some(o) = there {
             let other = &self.tracked[o];
-            let stays = other.in_hand || other.covered || (who.contains(&o) && other.spot == spot);
+            let stays = self.in_hand() == Some(o)
+                || other.covered
+                || (who.contains(&o) && other.spot == spot);
             if stays && from.is_none() {
                 return;
             }
@@ -108,18 +107,19 @@ impl Units {
 
     /// Marks those whose bar isn't seen because that of one in the hand, or just let go, lies over it.
     fn cover(&mut self, board: &BoardRead, who: &[usize]) {
-        let t_ms = board.t_ms;
-        let lately_up = |tracked: &Tracked| {
-            tracked.in_hand
+        let (t_ms, in_hand) = (board.t_ms, self.in_hand());
+        let lately_up = |h: usize| {
+            let tracked = &self.tracked[h];
+            in_hand == Some(h)
                 || tracked.home.is_some() && t_ms.saturating_sub(tracked.moved_ms) <= PARTING_MS
         };
         let over: Vec<_> = who
             .iter()
-            .filter(|h| lately_up(&self.tracked[**h]))
+            .filter(|&&h| lately_up(h))
             .map(|&h| self.tracked[h].bar)
             .collect();
         for (h, tracked) in self.tracked.iter_mut().enumerate() {
-            let stood = tracked.gone_ms.is_none_or(|t| t == t_ms) && !tracked.in_hand;
+            let stood = tracked.gone_ms.is_none_or(|t| t == t_ms) && in_hand != Some(h);
             tracked.covered = stood
                 && !who.contains(&h)
                 && tracked.home.is_some()
@@ -133,12 +133,13 @@ impl Units {
     /// The units of a board as they stand, one to a spot: those of `board` in its order, then those out
     /// of sight. Notes each one's place among them.
     pub(super) fn as_they_stand(&mut self, board: &BoardRead, who: &[usize]) -> Vec<BoardUnit> {
+        let in_hand = self.in_hand();
         let mut standing = Vec::with_capacity(self.tracked.len());
         let seen = who.iter().copied().zip(board.units.iter().map(Some));
         let unseen = (0..self.tracked.len()).filter(|h| !who.contains(h));
         for (h, unit) in seen.chain(unseen.map(|h| (h, None))) {
             let tracked = &mut self.tracked[h];
-            let there = unit.is_some() || tracked.covered || tracked.in_hand;
+            let there = unit.is_some() || tracked.covered || in_hand == Some(h);
             let Some(spot) = tracked.home.filter(|_| there) else {
                 tracked.at = None;
                 continue;

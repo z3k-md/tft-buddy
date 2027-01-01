@@ -23,11 +23,12 @@ mod buys;
 mod follow;
 mod instruments;
 mod list;
+mod log;
 mod looks;
 mod naming;
 mod places;
 
-use std::time::Duration;
+use std::collections::BTreeSet;
 
 use crate::layout::Px;
 use crate::sight::{Look, Says, Sight, Sign};
@@ -52,10 +53,14 @@ pub struct Units {
     tracked: Vec<Tracked>,
     /// How many were met so far: each has its number.
     met: u32,
+    /// The number of the one in the player's hand.
+    in_hand: Option<u32>,
     /// When the last board was read, Unix ms.
     board_ms: Option<u64>,
     buys: Buys,
     fielded: Fielded,
+    /// The numbers of those whose first name is in the performance log.
+    logged: BTreeSet<u32>,
 }
 
 /// A unit of the last board, and what each way of naming it says so far: more than its name does
@@ -90,8 +95,6 @@ struct Tracked {
     body: Px,
     /// When its bar last moved, Unix ms.
     moved_ms: u64,
-    /// Whether the player is dragging it.
-    in_hand: bool,
     /// Whether its bar is out of sight under that of the one in the hand.
     covered: bool,
     star: Option<u8>,
@@ -112,17 +115,10 @@ struct Tracked {
     /// Who the lists so far leave it could be, once one said.
     candidates: Option<Vec<&'static str>>,
     came: Came,
-    /// Whether it was the only new unit on the board it was first seen on.
-    alone: bool,
-    /// Whether it may be one that was off the board then, put down looking different.
-    moved: bool,
     /// When it was last on the board, whether or not a look showed it, Unix ms.
     there_ms: u64,
     /// When it was first missed, if it's off the board, Unix ms.
     gone_ms: Option<u64>,
-    /// How many looks have shown it, and whether its first name is in the performance log.
-    looked: u32,
-    logged: bool,
 }
 
 /// Who the trait list says a unit is, and since when, Unix ms.
@@ -132,11 +128,16 @@ struct Fitted {
     since_ms: u64,
 }
 
-/// When a unit was first seen, or last starred up, and the board before that, Unix ms.
+/// When a unit was first seen or last starred up, Unix ms, and how it was first seen.
 #[derive(Debug, Clone, PartialEq)]
 struct Came {
     t_ms: u64,
+    /// When the board before was read, Unix ms.
     before_ms: Option<u64>,
+    /// Whether it was the only new unit on its board.
+    alone: bool,
+    /// Whether it may be one that was off the board then, put down looking different.
+    may_have_moved: bool,
 }
 
 impl Came {
@@ -178,7 +179,7 @@ impl Units {
         let (who, lifted) = self.follow(board);
         self.settle_places(board, &who, lifted);
         board.units = self.as_they_stand(board, &who);
-        board.in_hand = self.tracked.iter().find(|h| h.in_hand).and_then(|h| h.at);
+        board.in_hand = self.in_hand().and_then(|h| self.tracked[h].at);
         self.tell_summons_apart();
         self.land(board);
         self.board_ms = Some(board.t_ms);
@@ -191,43 +192,14 @@ impl Units {
         self.tracked.iter().any(Tracked::unsettled) || self.buys.any_due()
     }
 
+    /// The place of the one in the player's hand among those tracked.
+    fn in_hand(&self) -> Option<usize> {
+        self.tracked.iter().position(|t| Some(t.id) == self.in_hand)
+    }
+
     /// Whether the last board was read no more than this long before `t_ms`.
     fn read_within(&self, ms: u64, t_ms: u64) -> bool {
         self.board_ms.is_some_and(|b| t_ms.saturating_sub(b) <= ms)
-    }
-
-    /// Logs the units named since it was last called: how long after they came, and after how many
-    /// looks. `t_ms` is when the board that did it was captured.
-    pub(crate) fn log_names(&mut self, t_ms: u64) {
-        for (how, took, looks) in self.newly_named(t_ms) {
-            buddy_perf::took("unit.to_name", how, took);
-            let looks = match looks {
-                0 => "0",
-                1 => "1",
-                2 => "2",
-                3 => "3",
-                4..=9 => "4 to 9",
-                _ => "10 or more",
-            };
-            buddy_perf::count("unit.looks_to_name", looks);
-        }
-    }
-
-    /// Each unit once, as it has a name: what gave it, how long that took, and how many looks.
-    fn newly_named(&mut self, t_ms: u64) -> Vec<(&'static str, Duration, u32)> {
-        let mut new = Vec::new();
-        for tracked in self.tracked.iter_mut().filter(|h| !h.logged) {
-            let how = match tracked.name() {
-                None => continue,
-                id if id == tracked.pictured() => "looks",
-                id if id == tracked.bought.as_deref() => "shop",
-                Some(_) => "list",
-            };
-            tracked.logged = true;
-            let took = Duration::from_millis(t_ms.saturating_sub(tracked.came.t_ms));
-            new.push((how, took, tracked.looked));
-        }
-        new
     }
 
     /// The units of the last board, in no order.

@@ -67,6 +67,8 @@ struct Pairing<'h, 'b> {
     close: bool,
     /// Whom each unit read is, by its place among those tracked.
     who: Vec<Option<(usize, By)>>,
+    /// The one of those tracked that was in the hand.
+    in_hand: Option<usize>,
     /// Those tracked that none read is yet.
     free: Vec<usize>,
 }
@@ -157,11 +159,11 @@ impl<'b> Pairing<'_, 'b> {
     /// The one in the hand, when a single bar has moved: there's only one hand. What it looks like in
     /// mid-air says little.
     fn carried(&mut self) {
-        let is_carried = |&h: &usize| self.tracked[h].in_hand && self.tracked[h].gone_ms.is_none();
+        let on_board = |h: &usize| self.tracked[*h].gone_ms.is_none() && self.free.contains(h);
         let (true, Some(u), Some(h)) = (
             self.close,
             only((0..self.units.len()).filter(|&u| self.who[u].is_none())),
-            only(self.free.iter().copied().filter(is_carried)),
+            self.in_hand.filter(on_board),
         ) else {
             return;
         };
@@ -186,8 +188,9 @@ impl<'b> Pairing<'_, 'b> {
             }
             let hidden = self.free.iter().copied().find(|&h| {
                 let tracked = &self.tracked[h];
-                let stood =
-                    tracked.spot == unit.spot && tracked.gone_ms.is_none() && !tracked.in_hand;
+                let stood = tracked.spot == unit.spot
+                    && tracked.gone_ms.is_none()
+                    && self.in_hand != Some(h);
                 stood && tracked.name().is_some() && hides(unit.bar, tracked.bar)
             });
             let Some(hidden) = hidden else { continue };
@@ -208,7 +211,7 @@ impl<'b> Pairing<'_, 'b> {
     fn has_left(&self, h: usize) -> bool {
         let tracked = &self.tracked[h];
         tracked.gone_ms.is_none()
-            && (tracked.in_hand || !self.units.iter().any(|u| u.spot == tracked.spot))
+            && (self.in_hand == Some(h) || !self.units.iter().any(|u| u.spot == tracked.spot))
     }
 
     /// Those that stand where they stood, looking the same.
@@ -432,6 +435,7 @@ impl Units {
             lately: self.read_within(MAX_GAP_MS, t_ms),
             close: self.read_within(CLOSE_MS, t_ms),
             who: vec![None; board.units.len()],
+            in_hand: self.in_hand(),
             free: (0..self.tracked.len()).collect(),
         };
         pairing.standing();
@@ -461,7 +465,6 @@ impl Units {
             bar: unit.bar,
             body: unit.body,
             moved_ms: pairing.t_ms,
-            in_hand: false,
             covered: false,
             star: unit.star,
             size: unit.size,
@@ -475,13 +478,11 @@ impl Units {
             came: Came {
                 t_ms: pairing.t_ms,
                 before_ms: self.board_ms,
+                alone: came.len() == 1,
+                may_have_moved: pairing.may_have_moved(unit),
             },
-            alone: came.len() == 1,
-            moved: pairing.may_have_moved(unit),
             there_ms: pairing.t_ms,
             gone_ms: None,
-            looked: 0,
-            logged: false,
         });
         new.collect()
     }
@@ -499,14 +500,17 @@ impl Tracked {
         (self.spot, self.size) = (unit.spot, unit.size);
         (self.bar, self.body) = (unit.bar, unit.body);
         if has_one_more(self.star, unit.star) {
-            self.came = Came { t_ms, before_ms };
+            self.came = Came {
+                t_ms,
+                before_ms,
+                ..self.came
+            };
         }
         self.star = unit.star.or(self.star);
         self.is_there(t_ms);
         match look {
             Shows::Odd(look) => self.odd.add(look, t_ms),
             Shows::It(look) => {
-                self.looked += 1;
                 self.sign = Some(look.sign.clone());
                 self.seen.add(look, t_ms);
                 self.odd = Looks::default();

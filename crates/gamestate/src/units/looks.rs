@@ -11,10 +11,12 @@ const MOST: f32 = 60.0;
 /// What the looks at one unit have said, the ones that couldn't name it too.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Looks {
-    /// How many there were, each counted by how long after the one before it came.
+    /// How much they count for, each by how long after the one before it came.
     pub count: f32,
     /// How near they were to each direction sight knows, added up.
     near: Vec<f32>,
+    /// How many there were.
+    pub taken: u32,
     /// When the last one was, Unix ms.
     last_ms: Option<u64>,
     /// Whether one look is as good as many: the unit wasn't seen landing or in the hand, but stood
@@ -48,6 +50,7 @@ impl Looks {
             *sum += near * counts;
         }
         self.count += counts;
+        self.taken += 1;
         if self.count > MOST {
             self.count /= 2.0;
             self.near.iter_mut().for_each(|sum| *sum /= 2.0);
