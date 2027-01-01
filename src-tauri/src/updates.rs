@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use buddy_link::{now_ms, write_json};
 use serde::{Deserialize, Serialize};
 use tauri::async_runtime::{Sender, block_on, channel};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::DEV;
@@ -34,8 +34,9 @@ const CHECK_AGAIN: Duration = Duration::from_secs(5 * 60);
 /// How often a downloaded update looks for its moment.
 const TICK: Duration = Duration::from_secs(2);
 const RETRY_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
-/// Covers the check and the download; a stalled one would end the checks for good.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
+/// How long a server may say nothing before it's given up: waited for, one that holds the line would
+/// end the checks for good. The whole download has no limit, as a slow line may need many minutes.
+const PATIENCE: Duration = Duration::from_secs(60);
 const ATTEMPT_FILE: &str = "update.json";
 /// An app started this soon after an attempt was started by the installer.
 const RESTARTED_WITHIN: Duration = Duration::from_secs(60);
@@ -264,7 +265,7 @@ fn look(
     have: Option<&str>,
 ) -> Result<Option<Downloaded>, tauri_plugin_updater::Error> {
     if !DEV {
-        return block_on(fetch(app, have));
+        return block_on(fetch(app, have, PATIENCE));
     }
     Ok(have.is_none().then(|| Downloaded {
         version: app.package_info().version.to_string(),
@@ -274,14 +275,16 @@ fn look(
 
 /// The newest version, downloaded and its signature checked, if it's newer than this one and than
 /// the one already downloaded (`have`).
-async fn fetch(
-    app: &AppHandle,
+async fn fetch<R: Runtime>(
+    app: &AppHandle<R>,
     have: Option<&str>,
+    patience: Duration,
 ) -> Result<Option<Downloaded>, tauri_plugin_updater::Error> {
     let exiting = app.clone();
     let update = app
         .updater_builder()
-        .timeout(REQUEST_TIMEOUT)
+        // `timeout` would be for the check alone.
+        .configure_client(move |client| client.read_timeout(patience))
         // The process ends without Tauri's exit event, so the plans are written here.
         .on_before_exit(move || {
             if let Some(planner) = exiting.try_state::<Arc<Planner>>() {
@@ -303,7 +306,37 @@ async fn fetch(
 
 #[cfg(test)]
 mod tests {
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    use tauri_plugin_updater::Error;
+
     use super::*;
+    use crate::data::testing::{answer, serve};
+
+    #[test]
+    fn a_download_that_stalls_is_given_up() {
+        let (_tested, done) = mpsc::channel::<()>();
+        let site = serve(move |request| {
+            if request[0].contains("installer") {
+                // Not a word, and the line closed in the end so a failure shows.
+                let _ = done.recv_timeout(Duration::from_secs(10));
+                return Vec::new();
+            }
+            let host = request.iter().find_map(|line| line.strip_prefix("host: "));
+            let url = format!("http://{}/installer", host.unwrap());
+            let newest = serde_json::json!({ "version": "99.0.0", "url": url, "signature": "" });
+            answer("200 OK", "", newest.to_string().as_bytes())
+        });
+        let mut context = mock_context(noop_assets());
+        let config = serde_json::json!({ "endpoints": [site], "pubkey": "" });
+        let plugins = &mut context.config_mut().plugins.0;
+        plugins.insert("updater".into(), config);
+        let plugin = tauri_plugin_updater::Builder::new().build();
+        let app = mock_builder().plugin(plugin).build(context).unwrap();
+
+        let fetched = block_on(fetch(app.handle(), None, Duration::from_secs(1)));
+        let given_up = matches!(&fetched, Err(Error::Reqwest(e)) if e.is_timeout());
+        assert!(given_up, "{:?}", fetched.err());
+    }
 
     #[test]
     fn a_failed_install_isnt_repeated_in_a_loop() {

@@ -49,6 +49,8 @@ ureq.workspace = true
 image.workspace = true
 # Reads the commands off their functions, to write them out for the UI (src/contract.rs).
 syn = { version = "2", features = ["full"] }
+# An app without windows, for the updates' test.
+tauri = { version = "2.12", features = ["test"] }
 
 [target.'cfg(windows)'.dependencies]
 # The overlay's own window styles: a frameless popup that never takes focus or clicks; the tick
