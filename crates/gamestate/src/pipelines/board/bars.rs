@@ -376,9 +376,6 @@ fn empty_after(img: &RgbaImage, fill: &BarFill, s: f32) -> bool {
     !xs.is_empty() && xs.clone().filter(is_empty).count() * 4 >= xs.len() * 3
 }
 
-/// The furthest a bar's frame ends past its fill's left end, reference units.
-const FRAME_FROM_FILL: f32 = 100.0;
-
 /// The whole bar a fill is in, emblem to frame end, in frame pixels.
 pub fn whole(cut: &Cut, fill: &BarFill) -> Px {
     let s = cut.screen().scale;
@@ -393,13 +390,13 @@ pub fn whole(cut: &Cut, fill: &BarFill) -> Px {
     }
 }
 
-/// Right end of the bar's dark frame, which stays full width when the unit is damaged.
+/// Right end of the bar's dark frame, which stays full width when the unit is damaged. Looked for, as a
+/// bar whose left is hidden ends sooner after what's seen of its fill.
 fn frame_right(img: &RgbaImage, fill: &BarFill, s: f32) -> u32 {
     let y = (fill.y0 + fill.y1) / 2;
     let mut x = fill.x1 + 1;
-    // No bar's frame runs further than this past its fill's left end: past it lie other bars and
-    // dark floor.
-    let limit = (fill.x0 as f32 + FRAME_FROM_FILL * s) as u32;
+    // Past a whole bar's width lie other bars and dark floor.
+    let limit = (fill.x0 as f32 + (WIDTH - EMBLEM) * s) as u32;
     let mut misses = 0;
     while x < img.width().min(limit) {
         let p = img.get_pixel(x, y).0;
