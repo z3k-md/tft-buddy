@@ -8,5 +8,6 @@ export async function buildPlanner(): Promise<void> {
   const [cargo, ...args] = COMMAND.split(' ');
   const build = spawn(cargo, args, { stdio: 'inherit' });
   const code = await new Promise((done, failed) => build.on('error', failed).on('exit', done));
-  if (code) throw new Error(`The planner didn't compile: ${COMMAND}`);
+  // One killed by a signal has no code.
+  if (code !== 0) throw new Error(`The planner didn't compile: ${COMMAND}`);
 }
