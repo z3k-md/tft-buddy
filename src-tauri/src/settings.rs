@@ -20,7 +20,7 @@ pub const DEFAULT_BOARD_HOTKEY: &str = "Ctrl+S";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 pub struct Settings {
-    /// Frame the shop cards of the followed plan.
+    /// Mark the shop cards of the lit plans.
     pub shop_marks: bool,
     /// Shop reads per second.
     pub shop_fps: f64,

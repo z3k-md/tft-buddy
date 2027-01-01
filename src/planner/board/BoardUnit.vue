@@ -141,7 +141,7 @@
     transform: translateX(-50%);
   }
 
-  /* Ticked off: done with in the shop, so its tick hangs on the hex's bottom tip. */
+  /* Ticked off: its tick hangs on the hex's bottom tip. */
   .done-badge {
     bottom: -4px;
     display: flex;

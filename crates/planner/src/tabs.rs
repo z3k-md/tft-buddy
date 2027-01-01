@@ -1,4 +1,4 @@
-//! The boards open in tabs over the planner's board, and which of them the shop highlights.
+//! The boards open in tabs over the planner's board, and which of them the shop marks.
 //!
 //! A plan the player hasn't saved is always in a tab: closing that tab is throwing it away. A saved
 //! one is there from when it's opened until it's closed. The active plan always has a tab.

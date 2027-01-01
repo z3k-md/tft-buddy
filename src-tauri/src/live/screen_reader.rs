@@ -1,14 +1,13 @@
-//! [`ScreenReader`] sees whole frames of the game in the capture (`crate::live::service`), up to
-//! [`FPS`] a second, or [`FIGHT_FPS`] in a fight, where little of use changes. It hands each to
-//! `buddy_gamestate`'s hub, which looks at it where the capture has it, copies out the regions that
-//! have changed and reads each on a thread of its own. The shop comes to it read, by the shop
-//! worker. What nothing shows yet is left unread unless Settings says otherwise
-//! (`Settings::read_extras`).
+//! [`ScreenReader`] is shown whole frames of the game by the capture (`crate::live::service`), up
+//! to [`FPS`] a second, or [`FIGHT_FPS`] in a fight, where little of use changes. It passes each to
+//! `buddy_gamestate`'s hub, which copies out only the regions that have changed and reads each on a
+//! thread of its own. The shop worker passes it the shop, already read. What the app doesn't show
+//! yet isn't read unless Settings says so (`Settings::read_extras`).
 //!
-//! While there's no match and none is loading, nobody needs the frames: after [`REST_AFTER`] of
-//! that, the capture [rests](Quiet). Not before the planner has the last match over, though: it
-//! tells by reads that show no shop. No shop is copied or read, and a frame is looked at every
-//! [`GLANCE`], only to see a match begin.
+//! While no match is on or loading, nobody needs the frames. After [`REST_AFTER`] of that the
+//! capture [rests](Quiet): no shop is copied or read, and one frame every [`GLANCE`] is looked at,
+//! to see a match begin. It never rests before the planner knows the last match is over, which it
+//! learns from reads that show no shop.
 //!
 //! No frame is kept, and a release build keeps nothing it reads. Dev builds save cuts with new
 //! pixels, a few per region per game (`buddy_gamestate::collector`), to be labelled and scored
@@ -50,8 +49,8 @@ const GLANCE: Duration = Duration::from_secs(1);
 /// How often a read of the shop is taken from the shop worker, which reads it on every frame.
 const SHOP_EVERY: Duration = Duration::from_millis(100);
 
-/// Since when no frame has shown a match, or one loading, with the planner's last one over; `None`
-/// while the last frame did, or before the first.
+/// Since when there has been no match: none on screen, none loading, and the planner's last one
+/// over. `None` while there is one, or before the first frame.
 #[derive(Default, Clone, Copy)]
 struct Quiet(Option<Instant>);
 
@@ -68,7 +67,7 @@ impl Quiet {
 }
 
 /// Whether a frame that shows no match by [`Scene`] has a sign of one after all: its loading
-/// screen, or a shop, whose highlights don't wait for the reader to know the match.
+/// screen, or a shop, whose marks don't wait for the reader to know the match.
 fn shows_a_game(frame: Frame<'_>) -> bool {
     let _span = buddy_perf::span("reader.idle");
     let screen = Screen::new(frame.width(), frame.height());

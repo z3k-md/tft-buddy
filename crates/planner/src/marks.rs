@@ -83,7 +83,7 @@ impl Wanted {
         Wanted { ids }
     }
 
-    /// Less the champions the player is done with this match.
+    /// Less the champions the player ticked off this match.
     pub fn without(mut self, done: &BTreeSet<String>) -> Wanted {
         self.ids.retain(|id, _| !done.contains(id));
         self

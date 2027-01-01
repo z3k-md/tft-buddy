@@ -1,13 +1,15 @@
-//! The match being played: when one begins and is over, the champions ticked off in it, and its
-//! Collab group.
+//! The match being played: when it begins and when it's over, the champions ticked off in it, and
+//! its Collab group.
 //!
-//! Ticks and Collab are forgotten when the match is over (`buddy_planner::this_match`), the units
-//! held when the next one starts, and the plans when the last one is over and when a new game process
-//! opens, but for those touched since it was played. No read of an ended capture arrives (`crate::live::handoff`), so
-//! the last game's can't land in the next one's.
+//! When the match is over (`buddy_planner::this_match` says when), the ticks and the Collab group
+//! are forgotten, and so are the unsaved plans the player hasn't changed since. A new game process
+//! forgets all of these. The units the player held are forgotten when the next match begins. A read
+//! of a capture that has ended never gets here (`crate::live::handoff`), so no old game's shop
+//! counts in a new one.
 //!
-//! What is sent of it is sent under its lock, so the windows get it in the order it was decided. What is
-//! logged of it is at debug: a release build writes down nothing it read (docs/compliance.md).
+//! The windows are told under the match's lock, so they hear things in the order they happened.
+//! Logging is at debug level only, so a release build writes down nothing it read
+//! (docs/compliance.md).
 
 use std::path::PathBuf;
 use std::sync::Arc;

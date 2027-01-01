@@ -1,4 +1,4 @@
-//! Times how long after a change in the shop its names are out, for the performance log.
+//! Times how long it takes to read the names of cards that changed, for the performance log.
 
 use std::time::{Duration, SystemTime};
 

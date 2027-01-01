@@ -1,15 +1,15 @@
-//! The live match, from the source that knows it to the features that use it.
+//! Tells the features of the live match.
 //!
-//! This is the only place that says which source that is: today the screen reader
+//! This is the only place that says which source knows the match: today the screen reader
 //! ([`ScreenSource`]). The features (the plan strip, Snapshot and the star log, through the planner)
 //! take a `buddy_match` state and know nothing of where it came from. The shop marks don't come this
 //! way: the shop worker reads the shop on every frame, for marks that are never late
 //! (`crate::live::shop_worker`).
 //!
-//! A match is on while a round or the player list was seen in a cut the lanes took in the last
-//! [`FRESH_MS`], and for [`MATCH_HOLD`] after. TFT keeps its window between matches, so the lobby
-//! has none; a capture that stops sending frames ends it after [`STALL`], and a window that closes
-//! or is minimized at once.
+//! A match is on while the reader saw a round or the player list in the last [`FRESH_MS`], and for
+//! [`MATCH_HOLD`] after. An open window is no sign of one: TFT keeps its window between matches.
+//! When frames stop coming the match is taken as gone after [`STALL`], and when the window closes
+//! or is minimized, at once.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,15 +28,16 @@ use crate::status::Shared;
 use crate::threads;
 use crate::windows::debug_panel::DebugPanel;
 
-/// How often what's known goes out while none of it is new: how long ago it was seen is.
+/// How often the features get the state while the reader reads nothing new, so they see its values
+/// grow old.
 const UPDATE_EVERY: Duration = Duration::from_millis(200);
-/// How often that is said while there's no game to read.
+/// How often to look for a game while there's none to read.
 const POLL: Duration = Duration::from_secs(1);
 /// How long a match stays on after the last frame that showed it, so a missed read doesn't
 /// flicker what's shown for it.
 const MATCH_HOLD: Duration = Duration::from_secs(5);
-/// How recently a round or a player must have been seen to show a match: the state holds what it
-/// last knew, through covered cuts and a stuck lane alike, and that's no evidence.
+/// How recently a round or a player must have been seen for a match to be on. The state keeps the
+/// last value it read, even when nothing can be read any more, so an older one proves nothing.
 const FRESH_MS: u64 = 2_000;
 /// How long without a frame before the capture counts as stalled and the match as gone.
 const STALL: Duration = Duration::from_secs(3);
@@ -63,7 +64,7 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
 fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
     source.follow(&mut |sight| {
         let settings = shared.settings.get();
-        // The strip is one of the highlights: the switch that turns those off hides it too.
+        // The switch that turns the shop marks off hides the strip too.
         let show_strip = settings.shop_marks && settings.plan_strip;
         planner.sight(sight, show_strip);
     });
@@ -131,8 +132,8 @@ impl Reports {
         }
     }
 
-    /// Has `tell` tell the features of `state`, and times what of it is news to them. `playing`: the
-    /// game, while a match is on in it.
+    /// Calls `tell`, which tells the features of `state`, and times how long the news in it took to
+    /// reach them. `playing`: the game, while a match is on in it.
     fn around(
         &mut self,
         hub: &Hub,
@@ -192,8 +193,8 @@ struct Presence {
 }
 
 impl Presence {
-    /// What the window is at, when its `screen` shows this. Without frames what that shows is old,
-    /// and counts for nothing.
+    /// What the window is at, given what its `screen` last showed, which counts for nothing once
+    /// frames stop coming.
     fn of(&mut self, watched: &Watched, screen: On, now: Instant) -> On {
         if watched.run != self.run {
             (self.run, self.seen_match) = (watched.run, None);

@@ -1,9 +1,10 @@
 //! What passes from the capture to the shop worker: the newest frame, and which run of capture is
 //! under way.
 //!
-//! Ending a run moves the generation on before anything else learns of it, waiting out a read
-//! that is just landing in the sink, and the worker drops every frame and read of an older one. So a
-//! slow read of the last game never reaches the planner as the next one's.
+//! Each run has a number, its generation, and the worker drops every frame and read of an older
+//! one. So a slow read of the last game never reaches the planner as the next one's. Ending a run
+//! first waits for a read that is just being handed on, then moves the generation on, and only then
+//! tells anyone.
 
 use std::sync::Mutex;
 

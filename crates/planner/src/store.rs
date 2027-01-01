@@ -288,7 +288,7 @@ impl PlanStore {
         true
     }
 
-    /// Lights the active plan when none is lit, so the highlights have something to show. Counts as
+    /// Lights the active plan when none is lit, so the shop marks have something to show. Counts as
     /// an edit; returns whether anything changed.
     pub fn light_active_if_none(&mut self) -> bool {
         if self.tabs.lit().next().is_some() {

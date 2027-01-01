@@ -51,7 +51,7 @@ pub fn set_settings(
     Ok(settings)
 }
 
-/// Turns the highlights on or off (the floating button's right-click, the switch and the flags in
+/// Turns the shop marks on or off (the floating button's right-click, the switch and the flags in
 /// the panel), saves it, and tells every window at once. Off trumps the boards' flags, which keep
 /// what they were; on with none lit lights the board that's up. Returns the setting as saved.
 #[tauri::command(rename_all = "snake_case")]

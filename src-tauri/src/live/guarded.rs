@@ -1,4 +1,4 @@
-//! What the shop thread calls, kept from ending it.
+//! Keeps a panic in what the shop thread calls from ending the thread.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
