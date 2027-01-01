@@ -1,10 +1,12 @@
 // The app's settings as the panel holds them. Rust keeps them, and may refuse a change.
 import { shallowRef, type ShallowRef } from 'vue';
-import type { Settings } from '../contract';
+import type { Sample, Settings } from '../contract';
 import { errorText } from '../errors';
 
-/** What to change of them, and of the server's. */
-export type Patch = Partial<Omit<Settings, 'server'>> & { server?: Partial<Settings['server']> };
+/** What to change of them, and the server's address. */
+export type Patch = Partial<Omit<Settings, 'server'>> & { server?: { server_url: string } };
+/** A change to whose games are counted, worked out from what is saved by then. */
+export type SampleEdit = (saved: Sample) => Sample;
 
 export interface HeldSettings {
   /** As last read or saved, each time a new object; null until then. */
@@ -13,6 +15,8 @@ export interface HeldSettings {
   load(): Promise<string>;
   /** Saves a change. Returns why it was refused, or ''. */
   change(patch: Patch): Promise<string>;
+  /** The same, for whose games are counted. */
+  changeSample(edit: SampleEdit): Promise<string>;
 }
 
 export function holdSettings(
@@ -34,15 +38,19 @@ export function holdSettings(
         return errorText(e);
       }
     }));
+  // Onto what is saved now: Rust changes some of them itself.
+  const edit = (edited: (saved: Settings) => Settings) =>
+    next(async () => save(edited(await read())));
 
   return {
     settings,
     load: () => next(read),
     change: (patch) =>
-      next(async () => {
-        // Onto what is saved now: Rust changes some of them itself.
-        const saved = await read();
-        return save({ ...saved, ...patch, server: { ...saved.server, ...patch.server } });
-      }),
+      edit((saved) => ({ ...saved, ...patch, server: { ...saved.server, ...patch.server } })),
+    changeSample: (sampled) =>
+      edit((saved) => ({
+        ...saved,
+        server: { ...saved.server, sample: sampled(saved.server.sample) },
+      })),
   };
 }

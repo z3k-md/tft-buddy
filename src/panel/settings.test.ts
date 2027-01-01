@@ -1,8 +1,9 @@
 // `bun test`. The settings the panel holds, over a stand-in for Rust's.
 import { expect, test } from 'bun:test';
 import fixture from '../../src-tauri/tests/fixtures/settings.json';
-import type { Settings } from '../contract';
+import type { Region, Settings } from '../contract';
 import { holdSettings } from './settings';
+import { toggleRegion } from './settingsText';
 
 /** What IPC makes of a value. */
 const sent = (settings: Settings): Settings => JSON.parse(JSON.stringify(settings));
@@ -45,4 +46,12 @@ test('a change begun before the last is saved keeps it', async () => {
   const { rust, change } = await opened();
   await Promise.all([change({ shop_fps: 30 }), change({ hotkey: 'Ctrl+J' })]);
   expect(rust.saved).toMatchObject({ shop_fps: 30, hotkey: 'Ctrl+J' });
+});
+
+test('two regions turned off at once both go', async () => {
+  const { rust, changeSample } = await opened();
+  rust.saved.server.sample.regions = ['na', 'euw', 'kr'];
+  const off = (region: Region) => changeSample((sample) => toggleRegion(sample, region));
+  await Promise.all([off('na'), off('euw')]);
+  expect(rust.saved.server.sample.regions).toEqual(['kr']);
 });

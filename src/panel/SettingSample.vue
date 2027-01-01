@@ -3,12 +3,13 @@
   // mix of regions.
   import { computed } from 'vue';
   import type { Rank, RankedBy, Region, Sample } from '../contract';
-  import { lobbyRank, RANKS } from '../planner/sample';
+  import { RANKS } from '../planner/sample';
   import SettingChoice from './SettingChoice.vue';
+  import type { SampleEdit } from './settings';
   import { REGIONS, toggleRegion } from './settingsText';
 
   const props = defineProps<{ sample: Sample }>();
-  const emit = defineEmits<{ set: [sample: Sample] }>();
+  const emit = defineEmits<{ change: [edit: SampleEdit] }>();
 
   const BY: [RankedBy, string][] = [
     ['player', 'Player'],
@@ -17,30 +18,31 @@
   /** The one region picked, which stays. */
   const only = (r: Region) => props.sample.regions.length === 1 && props.sample.regions[0] === r;
 
+  /** No lobby can be told to be all Challengers: Rust takes the rank below. */
   const ranks = computed(() =>
     (Object.entries(RANKS) as [Rank, string][]).filter(
-      ([rank]) => props.sample.by === 'player' || lobbyRank(rank) === rank
+      ([rank]) => props.sample.by === 'player' || rank !== 'challenger'
     )
   );
-
-  function pickBy(by: RankedBy) {
-    const rank = by === 'lobby' ? lobbyRank(props.sample.rank) : props.sample.rank;
-    emit('set', { ...props.sample, by, rank });
-  }
 </script>
 
 <template>
   <div class="item rank">
     <div class="row">
       <span id="sample-rank">Rank</span>
-      <SettingChoice aria-label="Whose rank" :options="BY" :picked="sample.by" @pick="pickBy" />
+      <SettingChoice
+        aria-label="Whose rank"
+        :options="BY"
+        :picked="sample.by"
+        @pick="(by) => emit('change', (saved) => ({ ...saved, by }))"
+      />
     </div>
     <SettingChoice
       class="ranks"
       aria-labelledby="sample-rank"
       :options="ranks"
       :picked="sample.rank"
-      @pick="(rank) => emit('set', { ...sample, rank })"
+      @pick="(rank) => emit('change', (saved) => ({ ...saved, rank }))"
     />
   </div>
   <div class="item row">
@@ -52,7 +54,7 @@
         :aria-pressed="sample.regions.includes(region)"
         :aria-disabled="only(region)"
         :class="{ on: sample.regions.includes(region) }"
-        @click="only(region) || emit('set', toggleRegion(sample, region))"
+        @click="only(region) || emit('change', (saved) => toggleRegion(saved, region))"
       >
         {{ label }}
       </button>

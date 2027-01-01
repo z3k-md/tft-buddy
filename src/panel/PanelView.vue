@@ -15,7 +15,7 @@
   import { useStats } from '../planner/stats';
   import { invoke } from '../ipc';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import type { Sample, Status } from '../contract';
+  import type { Status } from '../contract';
   import { shopMarks, watchStatus } from '../status';
   import { chordRecording } from '../chord';
   import { useEvent, useSubscriptions } from '../lifecycle';
@@ -33,7 +33,7 @@
     () => invoke('get_settings'),
     (settings) => invoke('set_settings', { settings })
   );
-  const { settings, load, change } = held;
+  const { settings, load, change, changeSample } = held;
   onMounted(load);
 
   /** A new install, until its welcome has been read. */
@@ -46,7 +46,6 @@
 
   /** Whose games are counted, for Explorer to change too. */
   const sample = computed(() => settings.value?.server.sample);
-  const setSample = (sample: Sample) => void change({ server: { sample } });
 
   // The header drags the panel; Rust remembers where over the game it was left.
   const dragPanel = () => void getCurrentWindow().startDragging();
@@ -94,7 +93,7 @@
       @reset-spot="resetSpot"
     >
       <template #sample>
-        <SampleMenu v-if="sample" :sample="sample" @set="setSample" />
+        <SampleMenu v-if="sample" :sample="sample" :save="changeSample" />
       </template>
       <template #actions>
         <HighlightsSwitch />

@@ -29,7 +29,7 @@
   const release = newest(changelog);
   const notesOpen = ref(false);
 
-  const { settings, load, change } = props.held;
+  const { settings, load, change, changeSample } = props.held;
   const error = ref('');
   /** Another server is being named. */
   const naming = ref(false);
@@ -94,7 +94,7 @@
           <h3>Stats</h3>
           <SettingSample
             :sample="settings.server.sample"
-            @set="(sample) => save({ server: { sample } })"
+            @change="async (edit) => (error = await changeSample(edit))"
           />
           <p v-if="serverText" class="meta">{{ serverText }}</p>
         </section>

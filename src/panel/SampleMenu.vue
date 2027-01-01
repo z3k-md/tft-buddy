@@ -1,25 +1,32 @@
 <script setup lang="ts">
   // Whose ranked games are counted, beside what they say: the same choice as in Settings.
-  import { computed } from 'vue';
+  import { computed, ref } from 'vue';
   import type { Sample } from '../contract';
   import Pop from '../ui/Pop.vue';
   import SettingSample from './SettingSample.vue';
+  import type { SampleEdit } from './settings';
   import { sampleText } from './settingsText';
 
-  const props = defineProps<{ sample: Sample }>();
-  const emit = defineEmits<{ set: [sample: Sample] }>();
+  const props = defineProps<{
+    sample: Sample;
+    /** Saves a change. Returns why it was refused, or ''. */
+    save: (edit: SampleEdit) => Promise<string>;
+  }>();
   const label = computed(() => sampleText(props.sample));
+  const error = ref('');
 </script>
 
 <template>
   <Pop title="Whose games">
     <template #label>{{ label }}</template>
     <div class="menu">
-      <SettingSample :sample="sample" @set="(s) => emit('set', s)" />
+      <SettingSample :sample="sample" @change="async (edit) => (error = await save(edit))" />
+      <p v-if="error" class="meta error">{{ error }}</p>
     </div>
   </Pop>
 </template>
 
+<style scoped src="./setting.css"></style>
 <style scoped>
   .menu {
     width: 380px;

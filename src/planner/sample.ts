@@ -16,9 +16,6 @@ export const RANKS: Record<Rank, string> = {
   challenger: 'Challenger',
 };
 
-/** The ranks a lobby can average: none can be told to be all Challengers. */
-export const lobbyRank = (rank: Rank): Rank => (rank === 'challenger' ? 'grandmaster' : rank);
-
 /** "NA · Emerald+", "NA · Master+ lobbies": the regions, and the lowest rank counted: by the
  * server's lobbies when it doesn't say. */
 export function lobbyLabel(

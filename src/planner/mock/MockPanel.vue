@@ -52,7 +52,9 @@
     </div>
     <div v-if="open" :style="fitPage(1240, 800)">
       <PlannerView :bridge="bridge" :stats="stats" :highlights="highlights">
-        <template #sample><SampleMenu :sample="sample" @set="(s) => (sample = s)" /></template>
+        <template #sample
+          ><SampleMenu :sample="sample" :save="async (edit) => ((sample = edit(sample)), '')"
+        /></template>
       </PlannerView>
     </div>
   </div>
