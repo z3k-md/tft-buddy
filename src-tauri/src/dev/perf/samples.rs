@@ -42,7 +42,7 @@ impl Sampler {
         else {
             return;
         };
-        self.name_new(app, &readings);
+        let named = learn(&mut self.kinds, &readings, || webview_kinds(app));
         let now = Counters::read(&readings, self.gpus.as_ref());
         let names = Names {
             app: std::process::id(),
@@ -51,21 +51,29 @@ impl Sampler {
         };
         let sample = now.since(&self.last, cycles_per_ms, &names);
         self.last = now;
-        super::warn_unwritten(buddy_perf::write("cpu", &sample));
+        match named {
+            Some(()) => super::warn_unwritten(buddy_perf::write("cpu", &sample)),
+            None => log::warn!("the browser didn't say what its processes do: a sample left out"),
+        }
     }
+}
 
-    /// Learns what the processes that came since do.
-    fn name_new(&mut self, app: &AppHandle, readings: &Readings) {
-        if readings.keys().all(|p| self.kinds.contains_key(p)) {
-            return;
-        }
-        let kinds = webview_kinds(app).unwrap_or_default();
-        // Asked for once: one the browser doesn't list stays unknown.
-        for &process in readings.keys() {
-            let kind = kinds.get(&process.id).copied().unwrap_or(OTHER);
-            self.kinds.entry(process).or_insert(kind);
-        }
+/// Learns what the processes that came since do. `None` when the browser, asked, didn't say.
+fn learn(
+    known: &mut HashMap<Process, &'static str>,
+    readings: &Readings,
+    ask: impl FnOnce() -> Option<HashMap<u32, &'static str>>,
+) -> Option<()> {
+    if readings.keys().all(|p| known.contains_key(p)) {
+        return Some(());
     }
+    let kinds = ask()?;
+    // One the browser doesn't list stays unknown.
+    for &process in readings.keys() {
+        let kind = kinds.get(&process.id).copied().unwrap_or(OTHER);
+        known.entry(process).or_insert(kind);
+    }
+    Some(())
 }
 
 /// What the app's processes and the machine have spent up to now, and the memory they hold.
@@ -307,6 +315,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::dev::usage::Reading;
 
     const APP_PID: u32 = 1;
     const MAIN: u32 = 10;
@@ -328,6 +337,19 @@ mod tests {
     fn busy(engines: &[(&str, u64)]) -> Busy {
         let named = engines.iter().map(|&(engine, busy)| (engine.into(), busy));
         named.collect()
+    }
+
+    #[test]
+    fn a_process_the_browser_didnt_name_in_time_is_asked_about_again() {
+        let renderer = Process { id: 2, created: 5 };
+        let readings = Readings::from([(renderer, Reading::default())]);
+        let mut known = HashMap::new();
+        assert_eq!(learn(&mut known, &readings, || None), None);
+        let kinds = || Some(HashMap::from([(renderer.id, "renderer")]));
+        assert_eq!(learn(&mut known, &readings, kinds), Some(()));
+        assert_eq!(known[&renderer], "renderer");
+        let again = || panic!("asked about one it has named");
+        assert_eq!(learn(&mut known, &readings, again), Some(()));
     }
 
     /// The app alone, then two seconds on with a WebView2 process beside it. A millisecond is 1000

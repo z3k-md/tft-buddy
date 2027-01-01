@@ -44,7 +44,7 @@ pub struct Process {
     pub created: u64,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Reading {
     cpu: u64,
     /// Bytes.
