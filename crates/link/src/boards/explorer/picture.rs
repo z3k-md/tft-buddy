@@ -9,7 +9,7 @@ use super::super::units::Units;
 use super::CompCarrier;
 use super::comps::Asked;
 use super::holders::thin;
-use super::index::{Step, most};
+use super::index::Step;
 
 /// Boards read to picture a comp, and those of them compared to find the one most like the others.
 const READ: usize = 2000;
@@ -49,14 +49,14 @@ impl Carrying {
 
     /// Who of those `shown` has items: whoever wears what was typed, then who carries most often,
     /// as many as usually do.
-    fn carriers(&self, shown: Units, wearing: &[UnitNo]) -> Vec<UnitNo> {
+    fn carriers(&self, shown: Units, wearing: &[(UnitNo, ItemNo)]) -> Vec<UnitNo> {
         let mut often: Vec<UnitNo> = shown.iter().collect();
         often.retain(|&u| self.share(u) >= MIN_CARRYING);
         often.sort_by_key(|&u| Reverse(self.times(u)));
         let usually = f64::from(self.on.iter().sum::<u32>()) / self.boards;
         let usually = (usually.round() as usize).clamp(2, 4);
         let mut carriers: Vec<UnitNo> = Vec::new();
-        for unit in wearing {
+        for (unit, _) in wearing {
             if !carriers.contains(unit) {
                 carriers.push(*unit);
             }
@@ -68,6 +68,19 @@ impl Carrying {
             }
         }
         carriers
+    }
+}
+
+/// An item typed, and how often each champion wears it on some boards.
+struct Worn {
+    item: ItemNo,
+    by: Vec<u32>,
+}
+
+impl Worn {
+    /// Who of `units` wears it most, the first of them on a tie.
+    fn mostly_by(&self, units: impl Iterator<Item = UnitNo>) -> Option<UnitNo> {
+        units.max_by_key(|u| (self.by[usize::from(u.0)], Reverse(u.0)))
     }
 }
 
@@ -83,45 +96,41 @@ impl Boards {
             on.iter().for_each(|u| carrying.on[usize::from(u.0)] += 1);
         }
         let worn = self.worn(&boards, &asked.items);
-        let wearers: Vec<UnitNo> = worn.iter().map(|on| UnitNo(most(on) as u8)).collect();
+        let everyone = || (0..self.columns.units.len()).map(|at| UnitNo(at as u8));
+        let wearers: Vec<UnitNo> = worn
+            .iter()
+            .filter_map(|w| w.mostly_by(everyone()))
+            .collect();
         let shown = self.on(self.shown_board(&boards, asked, steps, Units::of(&wearers)));
 
-        // By item typed, who of those shown wears it most.
-        let wearing = worn.iter().filter_map(|on| {
-            let times = |u: &UnitNo| (on[usize::from(u.0)], Reverse(u.0));
-            shown.iter().max_by_key(times)
-        });
-        let wearing: Vec<UnitNo> = wearing.collect();
+        let wearing = worn
+            .iter()
+            .filter_map(|w| Some((w.mostly_by(shown.iter())?, w.item)));
+        let wearing: Vec<(UnitNo, ItemNo)> = wearing.collect();
         let info = |u: UnitNo| self.explorer.unit_info(u);
         let mut carriers = carrying.carriers(shown, &wearing);
         carriers.sort_by_key(|&u| (info(u).tank, Reverse(carrying.times(u))));
         let mut rest: Vec<UnitNo> = shown.without(Units::of(&carriers)).iter().collect();
         rest.sort_by_key(|&u| (!asked.units.contains(&u), Reverse(info(u).cost)));
 
-        let typed = |unit: &UnitNo| -> Vec<ItemNo> {
-            let worn = asked.items.iter().zip(&wearing);
-            worn.filter(|(_, by)| *by == unit)
-                .map(|(&i, _)| i)
-                .collect()
+        let with_typed = |unit: UnitNo| {
+            let its = wearing.iter().filter(|(by, _)| *by == unit);
+            (unit, its.map(|(_, item)| *item).collect())
         };
-        let typed: Vec<Vec<ItemNo>> = carriers.iter().map(typed).collect();
-        // With what was typed, or when nobody builds that, whatever they usually have.
-        let with = carriers
-            .iter()
-            .zip(&typed)
-            .map(|(&u, items)| (u, &items[..]));
-        let asks: Vec<_> = with.chain(carriers.iter().map(|&u| (u, &[][..]))).collect();
+        let carriers: Vec<(UnitNo, Vec<ItemNo>)> = carriers.into_iter().map(with_typed).collect();
+        let asks: Vec<_> = carriers.iter().map(|(u, typed)| (*u, &typed[..])).collect();
         let builds = self.usual_builds(&boards, &asks);
-        let (with, usual) = builds.split_at(carriers.len());
-        let builds = with
-            .iter()
-            .zip(usual)
-            .map(|(with, usual)| with.as_ref().or(usual.as_ref()));
-        let carriers = carriers.iter().zip(&typed).zip(builds);
-        let carriers = carriers.map(|((&unit, typed), build)| CompCarrier {
-            unit_id: self.unit_id(unit).to_owned(),
-            item_ids: self.item_ids(build.unwrap_or(typed)),
-        });
+        let carriers = carriers
+            .into_iter()
+            .zip(builds)
+            .map(|((unit, typed), build)| {
+                // When nobody builds what was typed, whatever they usually have.
+                let usual = || self.usual_builds(&boards, &[(unit, &[])]).remove(0);
+                CompCarrier {
+                    unit_id: self.unit_id(unit).to_owned(),
+                    item_ids: self.item_ids(&build.or_else(usual).unwrap_or(typed)),
+                }
+            });
         Picture {
             carriers: carriers.collect(),
             unit_ids: rest.iter().map(|&u| self.unit_id(u).to_owned()).collect(),
@@ -132,15 +141,20 @@ impl Boards {
         Units::of(self.units_of(b))
     }
 
-    fn worn(&self, boards: &[BoardNo], items: &[ItemNo]) -> Vec<Vec<u32>> {
-        let mut worn = vec![vec![0; self.columns.units.len()]; items.len()];
-        if items.is_empty() {
+    fn worn(&self, boards: &[BoardNo], items: &[ItemNo]) -> Vec<Worn> {
+        let by = vec![0; self.columns.units.len()];
+        let none = |&item: &ItemNo| Worn {
+            item,
+            by: by.clone(),
+        };
+        let mut worn: Vec<Worn> = items.iter().map(none).collect();
+        if worn.is_empty() {
             return worn;
         }
         for copy in boards.iter().flat_map(|&b| self.copies_of(b)) {
             for item in copy.items {
-                if let Some(at) = items.iter().position(|i| i == item) {
-                    worn[at][usize::from(copy.unit.0)] += 1;
+                if let Some(worn) = worn.iter_mut().find(|w| w.item == *item) {
+                    worn.by[usize::from(copy.unit.0)] += 1;
                 }
             }
         }
