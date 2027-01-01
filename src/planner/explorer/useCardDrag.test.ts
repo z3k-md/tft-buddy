@@ -50,3 +50,13 @@ test('a card let go over another takes its place, and that is no click', async (
   await settled();
   expect(drag.clicked()).toBe(true);
 });
+
+test('a drag is over once the chain changes under it', async () => {
+  const { filters, drag, pull, names } = setup();
+  const drop = pull(2, 0);
+  filters.erase();
+  await nextTick();
+  expect([drag.carried.value, drag.before.value, drag.clicked()]).toEqual([null, null, true]);
+  drop();
+  expect(names()).toEqual(['Kayle 2', 'Smeech 2']);
+});

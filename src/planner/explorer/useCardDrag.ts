@@ -1,6 +1,6 @@
 // One of Explorer's cards dragged to another place in the chain. A press that doesn't drag is a
 // click on what it started on.
-import { computed, shallowRef, type Ref } from 'vue';
+import { computed, shallowRef, watch, type Ref } from 'vue';
 import { clientRect, cssZoom } from '../../ui/zoom';
 import { DRAG_THRESHOLD } from '../drag/rosterDrag';
 import type { Card } from './cards';
@@ -63,6 +63,8 @@ export function useCardDrag(
     drag.value = null;
     dragged = false;
   }
+  // Backspace mid-drag, say: its place may be another card's now, or none's.
+  watch(cards, () => drag.value && cancel());
 
   return {
     carried,
