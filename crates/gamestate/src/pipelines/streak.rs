@@ -88,7 +88,8 @@ fn digits(image: &RgbaImage) -> Option<(RgbaImage, usize)> {
     let tallest = clear.clone().map(|b| b.at.h).max()?;
     let mut tall: Vec<&Component> = clear.filter(|b| b.at.h * 5 >= tallest * 3).collect();
     tall.sort_by_key(|b| b.at.x);
-    let gap = (tallest / 3).max(2);
+    // Digits stand up to a third of their height apart, and rounding adds to that in a small window.
+    let gap = (tallest / 2).max(2);
     let mut number: Vec<&Component> = Vec::new();
     for b in tall {
         if number.iter().all(|n| b.at.x >= n.at.right() + gap) {
@@ -147,6 +148,16 @@ mod tests {
         assert_eq!(d.dimensions(), (8 + 4, 21 + 4));
         assert!(d.get_pixel(0, 0).0[0] < 20);
         assert!(d.get_pixel(5, 10).0[0] > 200);
+    }
+
+    #[test]
+    fn a_number_in_a_small_window_keeps_both_its_digits() {
+        let ten = RgbaImage::from_fn(52, 36, |x, y| match (x, y) {
+            (20..=25 | 31..=40, 10..=24) => Rgba([235, 235, 215, 255]),
+            _ => Rgba([30, 28, 32, 255]),
+        });
+        let (d, count) = digits(&ten).unwrap();
+        assert_eq!((count, d.width()), (2, 21 + 4));
     }
 
     #[test]
