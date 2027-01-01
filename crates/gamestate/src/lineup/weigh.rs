@@ -60,7 +60,6 @@ struct Ways<'a> {
     /// The champions: first the `starred` ones, whose stars the list counts.
     order: Vec<Champion>,
     starred: usize,
-    /// How many stars it counts past those of the named, if that's known.
     stars_left: Option<i16>,
     /// The odds of each unit when it's left over.
     spare: Vec<f64>,
@@ -83,15 +82,14 @@ impl Ways<'_> {
         Some(self.stars_left? - i16::from(stars))
     }
 
-    /// The odds of the stars the list counts, once the champions whose stars those are have their
-    /// units and no other has: the first `n` stand in `mask`.
+    /// The odds of the stars over when the first `n` champions stand in `mask`. They say nothing until
+    /// those are the `starred` ones.
     fn stars_fit(&self, n: usize, mask: usize) -> f64 {
         if n != self.starred {
             return 1.0;
         }
         match self.stars_over(mask) {
             None | Some(0) => 1.0,
-            // Those of a unit with an emblem.
             Some(1..=3) => EMBLEM.exp(),
             Some(_) => 0.0,
         }

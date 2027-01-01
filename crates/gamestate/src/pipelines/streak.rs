@@ -12,9 +12,8 @@ use crate::pixel::{Stretch, brightest, darkest};
 use crate::state::Reading;
 use crate::text;
 
-/// How the number is set out to be read: so many copies in a row, scaled up so much. The OS
-/// engine reads a lone glyph ("4") as nothing but reads a row of them, and which digits it
-/// misses shifts with the size; so each is tried in turn until the copies read the same.
+/// How many copies of the number are read, and how much they're scaled up. Which digits the OS
+/// engine misses shifts with the size, so each is tried in turn until the copies read the same.
 const TRIES: [(usize, f32); 4] = [(3, 3.0), (3, 2.0), (3, 5.0), (4, 2.0)];
 
 pub struct StreakPipeline {

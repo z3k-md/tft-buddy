@@ -1,10 +1,8 @@
 //! The player's gold, right of the coin over the shop.
 //!
 //! The digits are picked out of the cut by colour (pale, unsaturated) and shape (glyph-sized
-//! blobs on one line, just right of the gold coin), drawn clean on black, and read. The OS
-//! engine reads a lone glyph as nothing, so the number is drawn three times over and read as
-//! three words, which must agree; a cut whose copies disagree is read again with the copies spaced
-//! differently. A digit a tooltip clips is no longer glyph-sized: a number with such
+//! blobs on one line, just right of the gold coin), drawn clean on black, and read as a row of
+//! copies, which must agree. A digit a tooltip clips is no longer glyph-sized: a number with such
 //! a stump beside it is taken for covered, not read as the digits left whole ("45" as 5).
 
 use std::sync::Arc;
@@ -22,7 +20,7 @@ use crate::text;
 
 /// How much the clean digits are scaled up before they're read.
 const SCALE: f32 = 3.0;
-/// Copies of the number drawn side by side, so a single digit reads.
+/// Copies of the number drawn side by side: the OS engine reads a lone glyph as nothing.
 const COPIES: usize = 3;
 /// The gap between copies, in glyph heights: tried in turn until the copies agree, since the
 /// engine splits or drops runs of narrow digits ("11 11 11") at some spacings and not others.

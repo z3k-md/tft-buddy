@@ -34,8 +34,8 @@ impl Opponents {
             let fits = named.clone().map(|(card, name)| (alike(read, name), card));
             let (fit, card) = fits.max_by(|a, b| a.0.total_cmp(&b.0))?;
             let others = named.filter(|(other, _)| *other != card);
-            let next = others.map(|(_, name)| may_be(read, seen, name));
-            let next = next.fold(0.0, f32::max);
+            let could_be = others.map(|(_, name)| may_be(read, seen, name));
+            let next = could_be.fold(0.0, f32::max);
             (fit >= ALIKE && fit - next >= ALIKE_LEAD).then_some((fit, who, card))
         });
         let (_, who, card) = clear.reduce(|best, c| if c.0 > best.0 { c } else { best })?;
@@ -58,14 +58,11 @@ impl Opponents {
 
 /// How alike a read and a name may prove to be: of part of a name, it goes for any that begins so.
 fn may_be(read: &str, seen: Extent, name: &str) -> f32 {
-    let whole = alike(read, name);
-    match seen {
-        Extent::Whole => whole,
-        Extent::Part => {
-            let start: String = name.chars().take(read.chars().count()).collect();
-            whole.max(alike(read, &start))
-        }
+    if seen == Extent::Whole {
+        return alike(read, name);
     }
+    let start: String = name.chars().take(read.chars().count()).collect();
+    alike(read, name).max(alike(read, &start))
 }
 
 /// How alike two texts are, 0 to 1, by the edits between them, the engine's usual slips

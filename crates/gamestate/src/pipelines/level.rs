@@ -53,8 +53,6 @@ impl Pipeline for LevelPipeline {
             .iter()
             .map(|&scale| read(image, scale))
             .chain(iter::once_with(|| read(&stretch(image), SCALES[0])))
-            // Brighter text over a dim label sets the stretch's top: the label's rows alone,
-            // cleared of what runs into them, leave the label the brightest.
             .chain(iter::once_with(|| {
                 let label = clear_edges(&label_rows(image));
                 read(&stretch(&label), SCALES[0])
@@ -104,13 +102,7 @@ fn label_rows(image: &RgbaImage) -> RgbaImage {
     let (w, h) = image.dimensions();
     let y0 = (h as f32 * LABEL_ROWS.0) as u32;
     let y1 = ((h as f32 * LABEL_ROWS.1) as u32).clamp(y0, h);
-    let rows = Px {
-        x: 0,
-        y: y0,
-        w,
-        h: y1 - y0,
-    };
-    crop(image, rows)
+    crop(image, Px::span(0, y0, w, y1))
 }
 
 /// The cut with its brightness stretched to the full range. While the screen fades, the

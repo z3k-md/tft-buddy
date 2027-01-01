@@ -211,20 +211,9 @@ fn twice(image: &RgbaImage, ink: &[bool]) -> (RgbaImage, Px) {
     let inked = |x: u32| (0..h).any(|y| ink[(y * w + x) as usize]);
     let left = (0..w).find(|&x| inked(x)).unwrap_or(0);
     let right = (0..w).rfind(|&x| inked(x)).map_or(w, |x| x + 1);
-    let columns = Px {
-        x: left,
-        y: 0,
-        w: right - left,
-        h,
-    };
-    let columns = with_room(columns, h / 4, w, h);
+    let columns = with_room(Px::span(left, 0, right, h), h / 4, w, h);
     let once = crop(image, columns);
-    let first = Px {
-        x: 0,
-        y: 0,
-        w: columns.w + h / 2,
-        h,
-    };
+    let first = Px::span(0, 0, columns.w + h / 2, h);
     (text::tile(&once, 2, 1.0), first)
 }
 
