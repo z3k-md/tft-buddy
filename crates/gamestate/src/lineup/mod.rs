@@ -10,8 +10,9 @@
 //!   champions';
 //! - **a second copy** of a champion counts for nothing, and neither does a unit that's no champion.
 //!
-//! Two traits don't count champions with it. K/DA counts their stars. Collab belongs to one of a
-//! few fixed groups of champions, another each match, so its count must fit one of the groups.
+//! Two traits don't count champions with it. K/DA counts the stars of each one's best copy. Collab
+//! belongs to one of a few fixed groups of champions, another each match, so its count must fit one
+//! of the groups.
 //!
 //! The list shows nine rows, and says how many traits there are besides. Which they are is unknown,
 //! but not all: started traits are in order, the nearest its first tier first and then by name, so
@@ -21,8 +22,10 @@ mod facts;
 mod search;
 mod weigh;
 
+use std::collections::BTreeMap;
+
 use crate::state::TraitsRead;
-use facts::FACTS;
+use facts::{Champion, FACTS};
 use search::Search;
 use weigh::Tally;
 
@@ -81,19 +84,18 @@ pub fn solve(list: &TraitsRead, units: &[Member]) -> Option<Lineup> {
         return None;
     }
     let facts = &*FACTS;
-    let mut named = Vec::new();
-    let mut named_stars = Some(0);
+    // Each with its best copy's stars, known only once every copy's are.
+    let mut named: BTreeMap<Champion, Option<u8>> = BTreeMap::new();
     for unit in units {
         // A summon has a name too, and brings no trait.
-        let champion = unit.name.and_then(|name| facts.by_id.get(name));
-        let Some(&champion) = champion.filter(|c| !named.contains(*c)) else {
-            continue;
-        };
-        named.push(champion);
-        if facts.counts_stars(champion) {
-            named_stars = named_stars.zip(unit.star).map(|(sum, star)| sum + star);
+        if let Some(&champion) = unit.name.and_then(|name| facts.by_id.get(name)) {
+            let best = named.entry(champion).or_insert(unit.star);
+            *best = best.zip(unit.star).map(|(best, star)| best.max(star));
         }
     }
+    let counted = named.iter().filter(|(c, _)| facts.counts_stars(**c));
+    let named_stars = counted.map(|(_, star)| *star).sum::<Option<u8>>();
+    let named: Vec<Champion> = named.into_keys().collect();
 
     let mut search = Search::new(facts, list, &named, unknown.len())?;
     let stars = search.stars_shown.zip(named_stars);
@@ -227,6 +229,25 @@ mod tests {
         let line = solve(&list(&rows, 0), &[one, two]).unwrap();
         assert_eq!(guess(&line, 0), ("DA_Amumu19", true));
         assert_eq!(guess(&line, 1), ("DA_Lillia19", true));
+    }
+
+    #[test]
+    fn kda_counts_the_best_star_of_each_champion() {
+        let own = amumus();
+        let rows = [
+            (own.as_str(), 1, true),
+            ("K/DA", 2, false),
+            ("Bodyguard", 1, false),
+        ];
+        let lillia = |star| Member {
+            star: Some(star),
+            ..named("DA_Lillia19")
+        };
+        for copies in [[1, 2], [2, 1]] {
+            let units = [lillia(copies[0]), lillia(copies[1]), stranger(&[])];
+            let line = solve(&list(&rows, 0), &units).unwrap();
+            assert_eq!(line.emblems, 0, "{copies:?}");
+        }
     }
 
     #[test]
