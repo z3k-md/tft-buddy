@@ -45,8 +45,9 @@ pub struct Match {
     groups: Option<CollabGroups>,
     /// The game process the match is in, or the last one seen.
     game: Option<u32>,
-    /// When the game's window was first found gone, Unix ms; `None` while it's there.
-    gone_since: Option<u64>,
+    /// With the game's window gone, when its match is over unless it's back, Unix ms; `None` while
+    /// it's there.
+    back_by: Option<u64>,
     phase: Phase,
     shop: ShopAway,
     /// The player's word given since the shop was last shown: on a new match it belongs to the
@@ -140,7 +141,7 @@ impl Match {
             groups: CollabGroups::for_catalog(&catalog),
             catalog,
             game: last.map(|game| game.pid),
-            gone_since: in_play.then(|| now_ms.saturating_sub(NEW_MATCH_AFTER_MS - STARTUP_MS)),
+            back_by: in_play.then_some(now_ms + STARTUP_MS),
             phase: if in_play {
                 Phase::Playing { shop_ms: now_ms }
             } else {
@@ -173,16 +174,15 @@ impl Match {
     /// There is no game window at `now_ms`. Gone for [`NEW_MATCH_AFTER_MS`], its match is over; a
     /// shorter time may be a crash and a reconnect.
     pub fn no_game(&mut self, now_ms: u64) -> Option<Change> {
-        let since = *self.gone_since.get_or_insert(now_ms);
-        let over = now_ms.saturating_sub(since) >= NEW_MATCH_AFTER_MS;
-        over.then(|| self.end(now_ms)).flatten()
+        let back_by = *self.back_by.get_or_insert(now_ms + NEW_MATCH_AFTER_MS);
+        (now_ms >= back_by).then(|| self.end(now_ms)).flatten()
     }
 
     /// The game process in front at `now_ms`. A new one is a new match, and every plan
     /// from before it is the last game's, even one made after its last match. (The first game ever seen
     /// keeps those.)
     pub fn game(&mut self, pid: u32, now_ms: u64) -> Option<Change> {
-        self.gone_since = None;
+        self.back_by = None;
         let last = self.game.replace(pid);
         if last.is_none_or(|last| last == pid) {
             return None;
