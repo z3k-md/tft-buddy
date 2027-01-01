@@ -88,6 +88,18 @@ pub struct Watched {
     quiet: Quiet,
 }
 
+impl Watched {
+    fn wants(&self, now: Instant) -> Wants {
+        let resting = self.quiet.rests(now);
+        let interval = if resting {
+            GLANCE
+        } else {
+            Duration::from_secs_f64(1.0 / if self.fight { FIGHT_FPS } else { FPS })
+        };
+        Wants { interval, resting }
+    }
+}
+
 /// The shop worker's reads since the hub was last given one.
 #[derive(Default)]
 struct ShopReads {
@@ -205,14 +217,7 @@ impl ScreenReader {
 
 impl Watcher for ScreenReader {
     fn wants(&self) -> Wants {
-        let watched = lock(&self.watched);
-        let resting = watched.quiet.rests(Instant::now());
-        let interval = if resting {
-            GLANCE
-        } else {
-            Duration::from_secs_f64(1.0 / if watched.fight { FIGHT_FPS } else { FPS })
-        };
-        Wants { interval, resting }
+        lock(&self.watched).wants(Instant::now())
     }
 
     fn see(&self, frame: Pixels<'_>, t_ms: u64) {
@@ -309,11 +314,15 @@ mod tests {
 
     #[test]
     fn a_fight_is_read_less_often() {
-        let (reader, _) = reader("fight");
-        let interval = || reader.wants().interval;
-        assert_eq!(interval(), Duration::from_secs_f64(1.0 / FPS));
-        lock(&reader.watched).fight = true;
-        assert_eq!(interval(), Duration::from_secs_f64(1.0 / FIGHT_FPS));
+        let interval = |fight| {
+            let watched = Watched {
+                fight,
+                ..Watched::default()
+            };
+            watched.wants(Instant::now()).interval
+        };
+        assert_eq!(interval(true), Duration::from_millis(100));
+        assert!(interval(false) < Duration::from_millis(34));
     }
 
     #[test]

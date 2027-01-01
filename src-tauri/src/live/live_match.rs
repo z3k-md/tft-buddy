@@ -14,12 +14,14 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use buddy_gamestate::GameState;
+use buddy_capture::GameWindow;
+use buddy_gamestate::{GameState, Hub};
 use buddy_match::{MatchSource, Sight};
 use buddy_system::now_ms;
 use tauri::{AppHandle, Manager};
 
 use crate::DEV;
+use crate::dev::perf;
 use crate::live::screen_reader::{ScreenReader, Watched};
 use crate::planner::Planner;
 use crate::status::Shared;
@@ -46,9 +48,11 @@ pub fn start(app: &AppHandle, reader: Arc<ScreenReader>) {
     let source = ScreenSource {
         reader,
         presence: Presence::default(),
-        told: crate::dev::perf::News::default(),
-        debug: DEV.then(|| DebugPanel::new(app.clone())),
         shared: shared.clone(),
+        dev: Reports {
+            told: perf::News::default(),
+            debug: DEV.then(|| DebugPanel::new(app.clone())),
+        },
     };
     threads::spawn("buddy-gamestate", "the game-state reader", move || {
         feed(source, &planner, &shared);
@@ -69,9 +73,8 @@ fn feed(mut source: impl MatchSource, planner: &Planner, shared: &Shared) {
 struct ScreenSource {
     reader: Arc<ScreenReader>,
     presence: Presence,
-    debug: Option<DebugPanel>,
-    told: crate::dev::perf::News,
     shared: Arc<Shared>,
+    dev: Reports,
 }
 
 impl MatchSource for ScreenSource {
@@ -92,37 +95,61 @@ impl ScreenSource {
     fn look(&mut self, update: &mut dyn FnMut(Sight<'_>)) -> bool {
         let watched = self.reader.watched();
         let Some(game) = &watched.game else {
-            if let Some(debug) = &self.debug {
-                debug.hide();
-            }
+            self.dev.no_game();
             update(Sight::Nothing);
             return false;
         };
         let _span = buddy_perf::span("reader.publish");
         let state = self.reader.hub.state();
-        crate::dev::perf::saw(&state);
         let now = Instant::now();
         let on = self.presence.of(&watched, On::screen(&state), now);
         // A still lobby sends no frames: what was last seen stands.
         if live(&watched, now) {
             self.shared.saw_game(game.pid, on != On::Nothing);
         }
-        self.tell(&state, on, update);
-        if let Some(debug) = &mut self.debug {
-            debug.update(&state, (on == On::Match).then_some(game));
-        }
+        let playing = (on == On::Match).then_some(game);
+        self.dev
+            .around(&self.reader.hub, &state, playing, || match on {
+                On::Match => update(Sight::Match(&state.match_state())),
+                On::Loading => update(Sight::Loading),
+                On::Nothing => update(Sight::Nothing),
+            });
         true
     }
+}
 
-    fn tell(&mut self, state: &GameState, on: On, update: &mut dyn FnMut(Sight<'_>)) {
-        match on {
-            On::Match => {
-                self.reader.hub.log_ages();
-                update(Sight::Match(&state.match_state()));
-                self.told.told(state);
-            }
-            On::Loading => update(Sight::Loading),
-            On::Nothing => update(Sight::Nothing),
+/// What dev builds show and time of the reader at work.
+struct Reports {
+    told: perf::News,
+    debug: Option<DebugPanel>,
+}
+
+impl Reports {
+    fn no_game(&self) {
+        if let Some(debug) = &self.debug {
+            debug.hide();
+        }
+    }
+
+    /// Has `tell` tell the features of `state`, and times what of it is news to them. `playing`: the
+    /// game, while a match is on in it.
+    fn around(
+        &mut self,
+        hub: &Hub,
+        state: &GameState,
+        playing: Option<&GameWindow>,
+        tell: impl FnOnce(),
+    ) {
+        perf::saw(state);
+        if playing.is_some() {
+            hub.log_ages();
+        }
+        tell();
+        if playing.is_some() {
+            self.told.told(state);
+        }
+        if let Some(debug) = &mut self.debug {
+            debug.update(state, playing);
         }
     }
 }
