@@ -85,7 +85,7 @@ describe('usePlanActions', () => {
   test('two quick steps along the tabs are two tabs', async () => {
     const { planner, actions } = await setup();
     for (const unit_ids of [[JINX], [LUX], [JINX, LUX]])
-      await actions.holdRoute('Another', { unit_ids, bonus_traits: [] });
+      await actions.holdBoard('Another', { unit_ids, bonus_traits: [] });
     const at = () => {
       const { tabs, active } = planner.state.value!;
       return tabs.findIndex((t) => t.plan_id === active.id);
@@ -141,7 +141,7 @@ describe('usePlanActions', () => {
 
   test('comps browsed share a tab, and one that has a plan opens it', async () => {
     const { planner, actions } = await setup();
-    await actions.holdRoute('Mine', { unit_ids: [JINX, LUX], bonus_traits: [] });
+    await actions.holdBoard('Mine', { unit_ids: [JINX, LUX], bonus_traits: [] });
     const mine = planner.state.value!.active.id;
     const tabs = planner.state.value!.tabs.length;
     await actions.browseComp('A', { unit_ids: [LUX], bonus_traits: [] });
@@ -204,7 +204,7 @@ describe('usePlanActions', () => {
   test('a route held opens beside the board it is from, and the shop marks both', async () => {
     const { planner, actions } = await setup();
     const from = planner.state.value!.active.id;
-    await actions.holdRoute('Smeech', { unit_ids: [JINX, LUX], bonus_traits: [] });
+    await actions.holdBoard('Smeech', { unit_ids: [JINX, LUX], bonus_traits: [] });
     const { active, tabs } = planner.state.value!;
     expect(active.name).toBe('Smeech');
     expect(
@@ -237,13 +237,24 @@ describe('usePlanActions', () => {
     expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([first]);
   });
 
+  test('while the highlights are off, Hold turns them on for the two boards', async () => {
+    const { planner, actions, highlights } = await setup();
+    await actions.browseComp('Other', { unit_ids: [JINX], bonus_traits: [] });
+    const from = planner.state.value!.active.id;
+    await highlights.set(false);
+    await actions.holdBoard('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] });
+    expect(highlights.on.value).toBe(true);
+    const { active, tabs } = planner.state.value!;
+    expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([from, active.id]);
+  });
+
   test('a board held from an empty one is marked, whatever was before', async () => {
     const { planner, actions, said } = await setup();
     const first = planner.state.value!.active.id;
     await actions.browseComp('Other', { unit_ids: [JINX], bonus_traits: [] });
     const other = planner.state.value!.active.id;
     await actions.newPlan();
-    await actions.holdRoute('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] });
+    await actions.holdBoard('Sona', { unit_ids: [JINX, LUX], bonus_traits: [] });
     const { active, tabs } = planner.state.value!;
     expect(active.name).toBe('Sona');
     expect(tabs.filter((t) => t.lit).map((t) => t.plan_id)).toEqual([other, active.id]);

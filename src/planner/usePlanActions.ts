@@ -119,21 +119,23 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     return true;
   }
 
-  /** A click on a board's flag. While the highlights are off it turns them on, for that board alone. */
+  /** Turns the highlights on, for this board alone. */
+  async function lightOnly(plan_id: string) {
+    if (await edit({ kind: 'light_only', plan_id }))
+      await highlights.set(true).catch((e) => toast(errorText(e), 'error'));
+  }
+
+  /** A click on a board's flag. */
   async function flipFlag(plan_id: string) {
-    if (!highlights.on.value) {
-      if (await edit({ kind: 'light_only', plan_id }))
-        await highlights.set(true).catch((e) => toast(errorText(e), 'error'));
-      return;
-    }
+    if (!highlights.on.value) return lightOnly(plan_id);
     await edit((s) => {
       const tab = s.tabs.find((t) => t.plan_id === plan_id);
       return tab ? { kind: 'light', plan_id, on: !tab.lit } : null;
     });
   }
 
-  /** A way to an unlock as a board of its own. The shop marks it and the board it's from. */
-  async function holdRoute(name: string, board: CompBoard) {
+  /** A board listed under the plan's, as one of its own. The shop marks it and the board it's from. */
+  async function holdBoard(name: string, board: CompBoard) {
     const from = state.value?.active.id;
     if (!(await openBoard(name, board, false))) return;
     const to = state.value?.active.id;
@@ -141,7 +143,8 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     const marks = state.value?.plans.some((p) => p.id === from && p.unit_ids.length);
     if (!from || !to || from === to) return;
     // The first one lit is the one that's up, so lighting the other can't put it out.
-    await edit({ kind: 'light', plan_id: to, on: true });
+    if (highlights.on.value) await edit({ kind: 'light', plan_id: to, on: true });
+    else await lightOnly(to);
     if (marks) await edit({ kind: 'light', plan_id: from, on: true });
   }
 
@@ -204,7 +207,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     newPlan,
     browseComp,
     flipFlag,
-    holdRoute,
+    holdBoard,
     importCode,
     saveAs,
     copyCode,

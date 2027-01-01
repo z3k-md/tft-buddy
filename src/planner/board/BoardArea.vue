@@ -112,11 +112,11 @@
 
   function hold({ team }: Route) {
     const board = { unit_ids: team, bonus_traits: props.plan.bonus_traits };
-    void props.actions.holdRoute(`${props.index.nameOf(SMEECH)} route`, board);
+    void props.actions.holdBoard(`${props.index.nameOf(SMEECH)} route`, board);
   }
   function holdFinish({ unit_ids }: FinishRow) {
     const name = `${props.index.nameOf(finishes.sona.value ?? '')} board`;
-    void props.actions.holdRoute(name, { unit_ids, bonus_traits: [] });
+    void props.actions.holdBoard(name, { unit_ids, bonus_traits: [] });
   }
 </script>
 
