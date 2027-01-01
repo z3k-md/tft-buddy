@@ -4,6 +4,7 @@
   import { onBeforeUnmount, ref } from 'vue';
   import { invoke } from '../ipc';
   import { chordLabel, chordRecording, modifierNames, readChord } from '../chord';
+  import { tips } from '../planner/tips/tips';
   import Glyph from '../ui/Glyph.vue';
 
   const props = defineProps<{
@@ -65,7 +66,7 @@
           class="box chord"
           :class="{ recording }"
           :disabled="chordRecording && !recording"
-          :title="recording ? 'Cancel (Esc)' : 'Click, then press the new shortcut'"
+          v-on="tips.label(recording ? 'Cancel (Esc)' : 'Click, then press the new shortcut')"
           @click="recording ? stop() : record()"
         >
           {{ recording ? 'Press keys…' : chord ? chordLabel(chord) : 'Off' }}
@@ -73,8 +74,8 @@
         <button
           v-if="chord && !recording"
           class="clear"
-          title="Turn the shortcut off"
           aria-label="Turn the shortcut off"
+          v-on="tips.label('Turn the shortcut off')"
           @click="set('')"
         >
           <Glyph name="close" />

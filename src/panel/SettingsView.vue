@@ -5,6 +5,7 @@
   import { invoke } from '../ipc';
   import { MAX_FPS, MIN_FPS, SERVER_OFF, type StatsOverview, type Status } from '../contract';
   import { MAC } from '../platform';
+  import { tips } from '../planner/tips/tips';
   import Glyph from '../ui/Glyph.vue';
   import { useNow } from '../ui/ago';
   import changelog from '../../CHANGELOG.md?raw';
@@ -49,7 +50,12 @@
   <div class="settings" role="dialog" aria-label="Settings">
     <header>
       <h2>Settings</h2>
-      <button class="tool" title="Close (Esc)" aria-label="Close settings" @click="$emit('close')">
+      <button
+        class="tool"
+        aria-label="Close settings"
+        v-on="tips.label('Close (Esc)')"
+        @click="$emit('close')"
+      >
         <Glyph name="close" />
       </button>
     </header>
