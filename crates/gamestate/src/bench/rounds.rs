@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::collector::MIN_GAP_MS;
+use crate::collector::gap_for;
 use crate::dataset::cut_id;
 use crate::pipelines::board::{ROUND_FRESH_MS, RoundKind};
 use crate::state::{RoundSeen, Stage};
@@ -27,8 +27,7 @@ pub fn stage_in(png: &Path) -> Option<RoundSeen> {
 /// The kind of round on at `t_ms` in a match, by its stage cuts ([`stage_in`]). A round seen within
 /// [`ROUND_FRESH_MS`] counts, as live. Between two seen further off it's their kind if every round
 /// from one to the other is of that kind. It's the earlier one's if the later comes next after it
-/// and more than [`STAGE_GAP_MS`] later: the collector would have kept the later one sooner had it
-/// begun sooner. Before the first round seen it's stage 1 when that round is 2-1 and at least
+/// and the earlier [`was_on`]. Before the first round seen it's stage 1 when that round is 2-1 and at least
 /// [`STAGE_1_BEFORE_MS`] after the cut. Anything else is unknown.
 pub fn round_at(stages: &[RoundSeen], t_ms: u64) -> RoundKind {
     let read = |seen: &RoundSeen| Some((seen.t_ms, seen.stage?));
@@ -44,8 +43,8 @@ pub fn round_at(stages: &[RoundSeen], t_ms: u64) -> RoundKind {
     let before = known.iter().rev().find(|(t, _)| *t <= t_ms);
     let after = known.iter().find(|(t, _)| *t > t_ms);
     match (before, after) {
-        (Some(&(from, a)), Some(&(to, b))) => match rounds_kind(a, b) {
-            RoundKind::Unknown if b == a.next() && to - from > STAGE_GAP_MS => RoundKind::of(a),
+        (Some(&(from, a)), Some(&(_, b))) => match rounds_kind(a, b) {
+            RoundKind::Unknown if b == a.next() && was_on(stages, from, t_ms) => RoundKind::of(a),
             kind => kind,
         },
         (None, Some(&(t, b))) if (b.stage, b.round) == (2, 1) && t - t_ms >= STAGE_1_BEFORE_MS => {
@@ -59,8 +58,18 @@ pub fn round_at(stages: &[RoundSeen], t_ms: u64) -> RoundKind {
 /// collector's least gap between two stage cuts and 2-1's planning together.
 const STAGE_1_BEFORE_MS: u64 = 30_000;
 
-/// Longer than the collector goes without keeping a stage cut that shows a new round.
-const STAGE_GAP_MS: u64 = MIN_GAP_MS + 2_500;
+/// Whether the round seen at `from` was still on at `t_ms`, before another was seen: no stage cut was
+/// kept between, not even one that couldn't be read, nor for so long after `from` that the collector
+/// would have kept one had the round changed sooner.
+fn was_on(stages: &[RoundSeen], from: u64, t_ms: u64) -> bool {
+    let mut times: Vec<u64> = stages.iter().map(|seen| seen.t_ms).collect();
+    times.sort_unstable();
+    let next = times.iter().find(|t| **t > from);
+    next.is_some_and(|next| t_ms < *next && next - from > gap_for(&times) + READ_WITHIN_MS)
+}
+
+/// The longest the collector's gap may be over before the stage lane reads a new round.
+const READ_WITHIN_MS: u64 = 2_500;
 
 /// The kind of every round from `a` to `b`, when they share one.
 fn rounds_kind(a: Stage, b: Stage) -> RoundKind {
@@ -106,6 +115,18 @@ mod tests {
         let next = |t| [seen(100_000, 2, 7), seen(t, 3, 1)];
         assert_eq!(round_at(&next(150_000), 130_000), Pve);
         assert_eq!(round_at(&next(126_000), 115_000), Unknown);
+        // A cut between them that couldn't be read may be of either round.
+        let unread = RoundSeen {
+            stage: None,
+            t_ms: 130_000,
+        };
+        let between = [seen(100_000, 5, 6), unread, seen(170_000, 5, 7)];
+        assert_eq!(round_at(&between, 120_000), Pvp);
+        assert_eq!(round_at(&between, 150_000), Unknown);
+        // Once thinned out, the cuts were kept further apart.
+        let mut thinned: Vec<RoundSeen> = (0..40).map(|i| seen(i * 50_000, 2, 7)).collect();
+        thinned.push(seen(40 * 50_000, 3, 1));
+        assert_eq!(round_at(&thinned, 39 * 50_000 + 20_000), Unknown);
         // Well before the first 2-1: stage 1. Just before it, or after the last round seen,
         // unknown.
         assert_eq!(round_at(&stages, 40_000), Pve);

@@ -33,7 +33,7 @@ use crate::dataset::{self, Burst};
 use crate::matches::NewMatch;
 use crate::state::{BoardRead, Reading};
 
-pub(crate) use self::log::MIN_GAP_MS;
+pub(crate) use self::log::gap_for;
 
 /// How long after a value was last read off the HUD cuts are still kept.
 const HUD_GONE_MS: u64 = 5_000;
@@ -323,7 +323,7 @@ impl Collector {
 
 #[cfg(test)]
 mod tests {
-    use super::log::PER_GAME;
+    use super::log::{MIN_GAP_MS, PER_GAME};
     use super::*;
     use crate::dataset::{HELD_OUT_MARK, KEEP_MARK, LABELLED_MARK, UNLABELLED_KEPT};
     use crate::pipelines::board::{NotPlanning, Phase, RoundKind};

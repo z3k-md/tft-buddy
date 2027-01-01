@@ -166,7 +166,7 @@ impl RegionLog {
 /// spacing allows, so a restart mid-game carries on as before. Only a thinned region's gap was
 /// ever doubled, and thinning leaves half of [`PER_GAME`]: fewer cuts than that are far apart
 /// because the screen was still, or some came over from the match before.
-fn gap_for(times: &[u64]) -> u64 {
+pub fn gap_for(times: &[u64]) -> u64 {
     let mut gap = MIN_GAP_MS;
     if times.len() < PER_GAME / 2 {
         return gap;
