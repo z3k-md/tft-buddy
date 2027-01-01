@@ -39,7 +39,7 @@
       <NameField
         class="search-input"
         :name="naming"
-        @end="(typed, entered) => emit('named', (entered && typed?.trim()) || null)"
+        @end="(n) => emit('named', (n?.entered && n.typed.trim()) || null)"
       />
       <span class="search-hint"><kbd>↵</kbd> save · <kbd>Esc</kbd> cancel</span>
     </template>

@@ -10,7 +10,7 @@
   import BoardMenu from './BoardMenu.vue';
   import type { OpenBoard } from './boardTabs';
   import Glyph from '../../ui/Glyph.vue';
-  import NameField from '../parts/NameField.vue';
+  import NameField, { type Named } from '../parts/NameField.vue';
   import { renamed } from '../plans';
   import { tips } from '../tips/tips';
   import { MAX_TABS } from '../../contract';
@@ -33,9 +33,9 @@
   const full = computed(() => props.boards.length >= MAX_TABS);
   const blank = computed(() => props.boards.some((b) => b.active && b.blank));
 
-  function rename(board: OpenBoard, typed: string | null, entered: boolean) {
+  function rename(board: OpenBoard, named: Named) {
     naming.value = null;
-    const name = typed !== null && renamed(board, typed, entered);
+    const name = named && renamed(board, named.typed, named.entered);
     if (name) void edit({ kind: 'rename', plan_id: board.plan_id, name });
     emit('focusSearch');
   }
@@ -154,7 +154,7 @@
           aria-label="Board name"
           :name="b.name"
           @contextmenu.stop
-          @end="(typed, entered) => rename(b, typed, entered)"
+          @end="(named) => rename(b, named)"
         />
         <template v-else>
           <button
