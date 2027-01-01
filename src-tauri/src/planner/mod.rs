@@ -25,13 +25,14 @@ use tauri::AppHandle;
 use crate::data::stats::Stats;
 use crate::dev::star_log::StarLog;
 use crate::locks::lock;
+use crate::threads;
 use board::Board;
 use marks::Marks;
 pub use marks::SentMarks;
 use news::{News, Tell};
 pub use shop_feed::ShopFeed;
 use strip::Strip;
-use this_match::{MATCH_FILE, ThisMatch};
+use this_match::{MatchFile, ThisMatch};
 
 /// Its locks are taken in the order they're listed: none while a later one is held.
 pub struct Planner {
@@ -39,9 +40,8 @@ pub struct Planner {
     catalog: Arc<Catalog>,
     /// Whole teams are placed by who holds items on its ranked boards.
     stats: Arc<Stats>,
-    /// Where [`MATCH_FILE`] is.
-    match_path: PathBuf,
     disk: Disk,
+    match_file: Mutex<MatchFile>,
     store: Mutex<PlanStore>,
     this_match: Mutex<ThisMatch>,
     marks: Mutex<Marks>,
@@ -73,8 +73,8 @@ impl Planner {
         dir: &Path,
         star_log: Option<PathBuf>,
     ) -> Self {
-        let match_path = dir.join(MATCH_FILE);
-        let this_match = ThisMatch::resume(catalog.clone(), &match_path);
+        let match_file = MatchFile::open(dir.join(MatchFile::NAME));
+        let this_match = ThisMatch::resume(catalog.clone(), match_file.on_disk);
         let (store, disk) = Disk::open(catalog.clone(), dir.join(PLANS_FILE), now_ms());
         let state = store.state();
         log::info!(
@@ -95,8 +95,8 @@ impl Planner {
             tell,
             catalog,
             stats,
-            match_path,
             disk,
+            match_file: Mutex::new(match_file),
             store: Mutex::new(store),
             this_match: Mutex::new(this_match),
             marks: Mutex::default(),
@@ -147,9 +147,13 @@ impl Planner {
         self.stats.holders(&team.unit_ids, &team.bonus_traits)
     }
 
-    /// Lights the plan that's up when none is, so turning the highlights on shows some.
-    pub fn light_active_if_none(&self) {
-        self.change_if(PlanStore::light_active_if_none);
+    /// Lights the plan that's up when none is, so turning the highlights on shows some. On a thread
+    /// of its own: the switch is thrown on the main one, which mustn't wait for the disk.
+    pub fn light_active_if_none(self: &Arc<Self>) {
+        let planner = self.clone();
+        threads::spawn("buddy-light", "lighting the plan", move || {
+            planner.change_if(PlanStore::light_active_if_none);
+        });
     }
 
     /// Makes `change` to the plans, writes plans.json, then sends the state to every window and
@@ -199,3 +203,6 @@ impl Planner {
         Some(store.state())
     }
 }
+
+#[cfg(test)]
+mod tests;

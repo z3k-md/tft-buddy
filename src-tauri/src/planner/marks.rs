@@ -96,7 +96,7 @@ impl Planner {
     /// Marks one shop frame's cards on the overlay, once the match has heard of it.
     pub(super) fn shop_frame(&self, frame: &ShopFrame, marks_on: bool, info: FrameInfo) {
         // Even a read overtaken by a newer frame counts here.
-        self.note_shop(frame, info.run.pid);
+        let ended = self.note_shop(frame, info.run.pid);
         let wanted = self.wanted();
         {
             let mut marks = lock(&self.marks);
@@ -109,7 +109,7 @@ impl Planner {
                 }
             }
         }
-        self.follow_match();
+        self.settle(ended);
     }
 
     /// Takes down the marks of cards that changed, before their new names are read.

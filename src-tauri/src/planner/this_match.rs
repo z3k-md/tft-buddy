@@ -8,8 +8,9 @@
 //!
 //! What is sent of it is sent under its lock, so the windows get it in the order it was decided.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use buddy_link::now_ms;
 use buddy_match::{CollabSign, Latest, Sight};
@@ -23,27 +24,55 @@ use super::news::News;
 use crate::locks::lock;
 use crate::windows::{collab_badge, panel};
 
-/// The last game process seen and whether a match is under way in it ([`LastGame`]), for the app's
-/// next start.
-pub(super) const MATCH_FILE: &str = "match-in-play";
+/// Where the planner keeps the last game process seen and whether a match is under way in it
+/// ([`LastGame`]), for the app's next start.
+pub(super) struct MatchFile {
+    path: PathBuf,
+    /// What it holds, as far as is known.
+    pub(super) on_disk: Option<LastGame>,
+    /// When to try again after a write that failed.
+    retry_at: Option<Instant>,
+}
+
+impl MatchFile {
+    pub(super) const NAME: &str = "match-in-play";
+    const RETRY: Duration = Duration::from_secs(30);
+
+    pub(super) fn open(path: PathBuf) -> Self {
+        let text = std::fs::read_to_string(&path).ok();
+        Self {
+            path,
+            on_disk: text.and_then(|text| text.parse().ok()),
+            retry_at: None,
+        }
+    }
+
+    /// Writes the last game seen, unless the file has it or just couldn't be written.
+    fn keep(&mut self, game: LastGame, now: Instant) {
+        if self.on_disk == Some(game) || self.retry_at.is_some_and(|at| now < at) {
+            return;
+        }
+        let written = std::fs::write(&self.path, game.to_string());
+        self.on_disk = written.is_ok().then_some(game);
+        self.retry_at = written.is_err().then(|| now + Self::RETRY);
+        if let Err(e) = written {
+            log::warn!("planner: couldn't update {}: {e}", Self::NAME);
+        }
+    }
+}
 
 pub(super) struct ThisMatch {
     pub(super) known: Match,
     /// The Collab status last sent as `planner://collab`.
     collab_sent: Option<CollabStatus>,
-    /// The game [`MATCH_FILE`] has.
-    on_disk: Option<LastGame>,
 }
 
 impl ThisMatch {
-    /// The match that was under way when the app last ran, if the file at `path` tells of one.
-    pub(super) fn resume(catalog: Arc<Catalog>, path: &Path) -> Self {
-        let text = std::fs::read_to_string(path).ok();
-        let on_disk = text.and_then(|text| text.parse().ok());
+    /// The match that was under way when the app last ran, if `last` tells of one.
+    pub(super) fn resume(catalog: Arc<Catalog>, last: Option<LastGame>) -> Self {
         Self {
-            known: Match::resume(catalog, on_disk, now_ms()),
+            known: Match::resume(catalog, last, now_ms()),
             collab_sent: None,
-            on_disk,
         }
     }
 }
@@ -60,43 +89,45 @@ impl Planner {
     /// match at once, whether or not the shop is being read, so nothing the player set last game
     /// carries over and nothing set early in this one is forgotten at its first read.
     pub fn note_game(&self, game: Option<u32>) {
-        {
+        let ended = {
             let mut this_match = lock(&self.this_match);
             let now = now_ms();
-            match game {
-                None => this_match.known.no_game(now),
-                Some(pid) => {
-                    if this_match.known.game(pid, now) {
-                        self.match_began(&mut this_match, now);
-                    }
+            let began = match game {
+                None => {
+                    this_match.known.no_game(now);
+                    false
                 }
-            }
-        }
-        self.follow_match();
+                Some(pid) => this_match.known.game(pid, now),
+            };
+            self.tell_reset(&mut this_match, began, now)
+        };
+        self.settle(ended);
     }
 
-    /// Takes in a read of the shop, in frames of the game process `pid`.
-    pub(super) fn note_shop(&self, frame: &ShopFrame, pid: u32) {
-        {
+    /// Takes in a read of the shop, in frames of the game process `pid`. Returns whether a match was
+    /// over with it, for [`Planner::settle`].
+    pub(super) fn note_shop(&self, frame: &ShopFrame, pid: u32) -> bool {
+        let ended = {
             let mut this_match = lock(&self.this_match);
             let new_game = this_match.known.game(pid, frame.t_ms);
             let away_ms = this_match.known.shop_read(frame);
             if let Some(ms) = away_ms {
                 log::info!("planner: a new match (the shop was away {}s)", ms / 1000);
             }
-            if new_game || away_ms.is_some() {
-                // The cleared status first, so the windows see the new match start empty.
-                self.match_began(&mut this_match, frame.t_ms);
-            }
+            // The cleared status first, so the windows see the new match start empty.
+            let began = new_game || away_ms.is_some();
+            let ended = self.tell_reset(&mut this_match, began, frame.t_ms);
             // The status is worked out again only when the evidence changed.
             if this_match.known.note_cards(frame) {
                 self.sync_collab(&mut this_match, Notify::IfChanged);
             }
-        }
+            ended
+        };
         if let Some(log) = &self.star_log {
             let _span = buddy_perf::span("star_log.shop");
             lock(log).shop(frame);
         }
+        ended
     }
 
     /// Whether a match is under way: from its first shop until that has been gone a while.
@@ -105,53 +136,41 @@ impl Planner {
         last.is_some_and(|game| game.in_play)
     }
 
-    /// Brings [`MATCH_FILE`] in step with the match, and makes an empty plan active once the
-    /// active one's match is over or a new game process opened. Called with no lock held, after
-    /// anything that may end a match.
-    pub(super) fn follow_match(&self) {
-        let ended = {
-            let mut this_match = lock(&self.this_match);
-            let last = this_match.known.last_game();
-            if let Some(game) = last
-                && last != this_match.on_disk
-            {
-                this_match.on_disk = last;
-                self.write_match(game);
-            }
-            let ended = this_match.known.take_ended();
-            if ended {
-                self.sync_collab(&mut this_match, Notify::IfChanged);
-                self.send_done(&this_match.known);
-            }
-            ended
-        };
-        if !ended {
-            return;
+    /// Called after each input to the match, under its lock: `began` when a new one did with it, at
+    /// `t_ms`. When that or the end of one has just made it forget the last, the windows hear so, and
+    /// so does the board Snapshot copies; the strip and the star log start over with the new one.
+    /// Returns whether one was over.
+    fn tell_reset(&self, this_match: &mut ThisMatch, began: bool, t_ms: u64) -> bool {
+        let ended = this_match.known.take_ended();
+        if began || ended {
+            self.sync_collab(this_match, Notify::IfChanged);
+            self.send_done(&this_match.known);
+            self.forget_board(t_ms);
         }
-        self.forget_board(now_ms());
-        if let Some(state) = self.change_if(|store| store.start_empty(now_ms())) {
+        if began {
+            lock(&self.strip).holding.clear();
+            if let Some(log) = &self.star_log {
+                lock(log).new_match(t_ms);
+            }
+        }
+        ended
+    }
+
+    /// What may wait on the disk after an input to the match, called with no lock held: its file is
+    /// brought in step, and an empty plan becomes active if a match was over or a new game opened.
+    pub(super) fn settle(&self, ended: bool) {
+        {
+            let mut file = lock(&self.match_file);
+            let last = lock(&self.this_match).known.last_game();
+            if let Some(game) = last {
+                file.keep(game, Instant::now());
+            }
+        }
+        if ended && let Some(state) = self.change_if(|store| store.start_empty(now_ms())) {
             log::info!(
                 "planner: a match is over or a new game opened; \"{}\" is active",
                 state.active.name
             );
-        }
-    }
-
-    fn write_match(&self, game: LastGame) {
-        if let Err(e) = std::fs::write(&self.match_path, game.to_string()) {
-            log::warn!("planner: couldn't update {MATCH_FILE}: {e}");
-        }
-    }
-
-    /// The last match was just forgotten: the windows hear so, and the strip, the board Snapshot
-    /// copies and the star log start over.
-    fn match_began(&self, this_match: &mut ThisMatch, t_ms: u64) {
-        self.sync_collab(this_match, Notify::IfChanged);
-        self.send_done(&this_match.known);
-        lock(&self.strip).holding.clear();
-        self.forget_board(t_ms);
-        if let Some(log) = &self.star_log {
-            lock(log).new_match(t_ms);
         }
     }
 
@@ -220,16 +239,16 @@ impl Planner {
     /// A match's loading screen is up: everything of the last one goes now, not at the first shop,
     /// and so does a blank board left up beside a comp.
     fn loading(&self) {
-        {
+        let ended = {
             let mut this_match = lock(&self.this_match);
             let now = now_ms();
             if !this_match.known.loading(now) {
                 return;
             }
             log::info!("planner: a new match is loading");
-            self.match_began(&mut this_match, now);
-        }
-        self.follow_match();
+            self.tell_reset(&mut this_match, true, now)
+        };
+        self.settle(ended);
         // With the planner open, the player may be about to fill it.
         if panel::is_open() {
             return;
@@ -288,5 +307,30 @@ impl Planner {
         this_match.collab_sent = Some(status.clone());
         (self.tell)(News::Collab(&status));
         Some(status)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::testing::TempDir;
+
+    #[test]
+    fn a_game_that_couldnt_be_written_is_tried_again_after_a_pause() {
+        let dir = TempDir::new("match-file");
+        let folder = dir.join("later");
+        let mut file = MatchFile::open(folder.join(MatchFile::NAME));
+        let game = LastGame {
+            pid: 7,
+            in_play: true,
+        };
+        let kept = || MatchFile::open(folder.join(MatchFile::NAME)).on_disk;
+        let start = Instant::now();
+        file.keep(game, start);
+        std::fs::create_dir(&folder).unwrap();
+        file.keep(game, start + Duration::from_millis(50));
+        assert_eq!(kept(), None, "too soon");
+        file.keep(game, start + MatchFile::RETRY);
+        assert_eq!(kept(), Some(game));
     }
 }
