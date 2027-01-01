@@ -19,7 +19,7 @@ pub const ROUND: Rule<Stage> = Rule {
     same: eq,
     plausible: |was, now| {
         let stage_2 = Stage { stage: 2, round: 1 };
-        *now == was.next() || (was.stage == 1 && *now == stage_2)
+        *now == was.next() || (was.stage == 1 && was.round >= 3 && *now == stage_2)
     },
 };
 
@@ -109,6 +109,7 @@ mod tests {
         assert!(ok((2, 1), (2, 2)));
         assert!(ok((2, 7), (3, 1)));
         assert!(ok((1, 3), (2, 1)) && ok((1, 4), (2, 1)));
+        assert!(!ok((1, 1), (2, 1)) && !ok((1, 2), (2, 1)), "too soon");
         assert!(!ok((2, 5), (2, 4)), "back");
         assert!(!ok((3, 1), (2, 7)), "back a stage");
         assert!(!ok((2, 1), (2, 3)), "a round skipped");
