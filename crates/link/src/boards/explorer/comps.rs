@@ -126,11 +126,14 @@ impl Boards {
         ways.truncate(WAYS);
         let groups = ways.iter().map(|(gone, set)| {
             let asked = Asked::of(&set.atoms, units);
-            let term = |at: &usize| atoms.of.iter().position(|a| a == at);
+            let terms = (0..).zip(&atoms.of);
             let mut rows = self.depth_rows(set);
             rows.retain(|r| r.usual);
             CompGroup {
-                without: gone.iter().filter_map(term).collect(),
+                without: terms
+                    .filter(|(_, at)| gone.contains(at))
+                    .map(|(term, _)| term)
+                    .collect(),
                 average: set.average().map(rounded),
                 rows: self.best_rows(set, rows, &asked, ROWS_WITHOUT),
             }

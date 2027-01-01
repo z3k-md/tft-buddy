@@ -500,6 +500,19 @@ fn a_rare_mix_shows_the_comps_without_a_term() {
     assert_eq!(groups, [(&[1][..], "Rock carry"), (&[0], "Jazz tank")]);
 }
 
+/// Components are left out together, so every one of them is named.
+#[test]
+fn comps_without_the_components_name_each_of_them() {
+    let mut b = MadeUp::default();
+    rock(&mut b, 300, TOP, &[("carry", FULL), ("cheap", &[])]);
+    rock(&mut b, 5, ALL, &[("carry", FULL), ("tank", &["jazz"])]);
+    b.add(200, "Jazz tank", 8, ALL, &[("tank", &["jazz"])]);
+    let terms = [component("spatula"), unit("carry", 2), component("sword")];
+    let groups = explore(&b.boards(), &terms).comps;
+    let without: Vec<_> = groups.iter().map(|g| &g.without[..]).collect();
+    assert_eq!(without, [&[0, 2][..], &[1]]);
+}
+
 /// With a term left out too: the champion who wears it is pictured with it.
 #[test]
 fn components_that_only_make_one_item_are_that_item() {
