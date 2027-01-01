@@ -196,9 +196,9 @@ fn plus_one_traits() {
         EditErrorCode::UnknownTrait
     );
     // A unit's own one-unit trait has no emblem.
-    let unique = set19().traits.iter().find(|t| t.unique).unwrap().id.clone();
+    let sonas = "DA_Sona19_UniqueTrait";
     assert_eq!(
-        refused(&mut s, bonus(&unique, true)),
+        refused(&mut s, bonus(sonas, true)),
         EditErrorCode::UnknownTrait
     );
     let st = ok(&mut s, bonus("DA_Frontman19", false));

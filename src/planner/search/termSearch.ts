@@ -112,7 +112,7 @@ export class TermSearch {
       ),
       ...index.traits
         // Nobody brings the ones only an augment gives, so no ranked board can be found by them.
-        .filter((t) => !t.unique && t.breakpoints.length && index.membersOf(t.id).length)
+        .filter((t) => t.kind !== 'unique' && t.breakpoints.length && index.membersOf(t.id).length)
         .map((t) =>
           entry(
             { kind: 'trait', id: t.id, count: t.breakpoints[1] ?? t.breakpoints[0] },
@@ -176,7 +176,7 @@ export class TermSearch {
     const theirs = terms.flatMap((t) => this.index.unit(t.id)?.traits ?? []);
     const open = [...new Set(theirs)].filter((id) => {
       const trait = this.index.trait(id);
-      return trait && !trait.unique && trait.breakpoints.includes(n);
+      return trait && trait.kind !== 'unique' && trait.breakpoints.includes(n);
     });
     return (typed.length ? typed : open).map((id) => this.trait(id, n));
   }

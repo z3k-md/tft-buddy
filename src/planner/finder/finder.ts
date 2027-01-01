@@ -147,7 +147,7 @@ export function useFinder({ index, bridge, pack }: FinderOptions) {
   /** A trait clicked where the plan has `count` of it: the breakpoint that reaches. */
   function traitTerm(id: string, count: number): Term | null {
     const idx = index.value;
-    return idx && !idx.trait(id)?.unique
+    return idx && idx.trait(id)?.kind !== 'unique'
       ? { kind: 'trait', id, count: stepTo(idx, id, count) }
       : null;
   }

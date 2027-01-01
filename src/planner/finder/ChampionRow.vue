@@ -40,7 +40,7 @@
     (props.index.unit(props.id)?.traits ?? []).flatMap((id) => {
       const trait = props.index.trait(id);
       const step = props.onBoard ? undefined : props.steps.get(id);
-      return trait && !trait.unique ? [{ ...trait, step }] : [];
+      return trait && trait.kind !== 'unique' ? [{ ...trait, step }] : [];
     })
   );
 </script>

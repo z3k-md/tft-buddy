@@ -1,6 +1,6 @@
 //! What every question to Explorer starts from, worked out once when the boards load.
 
-use buddy_set::{Catalog, Role, STAR_COUNTED};
+use buddy_set::{Catalog, Role, STAR_COUNTED, TraitKind};
 
 use super::super::numbers::{BoardNo, CompNo, ItemNo, UnitNo};
 use super::super::units::Units;
@@ -266,7 +266,7 @@ impl Index {
                 let members = numbered.filter(|(_, u)| u.traits.contains(&at));
                 TraitInfo {
                     breakpoints: t.breakpoints.iter().map(|&n| n as u8).collect(),
-                    unique: t.unique,
+                    unique: t.kind == Some(TraitKind::Unique),
                     counts_stars: t.id == STAR_COUNTED,
                     members: Units::of(&members.map(|(u, _)| u).collect::<Vec<_>>()),
                 }

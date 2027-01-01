@@ -81,7 +81,7 @@ describe('activeTraits', () => {
   });
 
   test('leaves out a unique trait, though it is active', () => {
-    const unique = index.catalog.traits.find((t) => t.unique)!;
+    const unique = index.catalog.traits.find((t) => t.kind === 'unique')!;
     const tallies = tallyTraits(index, [u(index.membersOf(unique.id)[0].id)]);
     expect(tallies.find((t) => t.trait.id === unique.id)!.tier).toBe(1);
     expect(activeTraits(tallies)).toBe(0);

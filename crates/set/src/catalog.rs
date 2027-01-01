@@ -125,7 +125,6 @@ fn traits(pack: &SetPack) -> Vec<CatalogTrait> {
             id: t.id.clone(),
             name: t.name.clone(),
             breakpoints: t.breakpoints.clone(),
-            unique: one_tier && carriers == 1,
             kind: if one_tier && carriers <= 1 {
                 Some(TraitKind::Unique)
             } else {
@@ -257,9 +256,6 @@ pub struct CatalogTrait {
     /// Units needed for each tier, ascending and positive. A distinct unit counts once; an
     /// emblem counts once for a unit that doesn't already have the trait.
     pub breakpoints: Vec<u32>,
-    /// Carried by exactly one unit, with breakpoints `[1]`: its own one-unit trait (e.g.
-    /// "Freestyle").
-    pub unique: bool,
     /// None for a trait of a set this app doesn't know.
     pub kind: Option<TraitKind>,
     /// Who has it depends on the lobby (Collab).
@@ -267,7 +263,8 @@ pub struct CatalogTrait {
     pub icon: Option<String>,
 }
 
-/// What a trait is: an origin (a band or genre), a class (a fighting role), or a unit's own.
+/// What a trait is: an origin (a band or genre), a class (a fighting role), or a unit's own
+/// ("Freestyle"), which one unit brings alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum TraitKind {

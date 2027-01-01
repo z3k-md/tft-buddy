@@ -156,7 +156,6 @@ describe('breakpoints from the live patch', () => {
       id,
       name,
       breakpoints,
-      unique: false,
       kind: null,
       lobby_dependent: false,
       icon: null,

@@ -115,7 +115,7 @@ describe('useItemList', () => {
     list.pick(term.id);
     expect(sought.at(-1)).toEqual([[term], null]);
     const jazz = finder.traitTerm(
-      index.traits.find((t) => !t.unique && !t.lobby_dependent)!.id,
+      index.traits.find((t) => t.kind !== 'unique' && !t.lobby_dependent)!.id,
       2
     )!;
     finder.pick(jazz);

@@ -137,7 +137,7 @@ function choose(from: readonly Piece[], n: number, use: (picked: readonly Piece[
 /** The best routes first, each by other champions than those before it as far as can be; none when
  * it takes more than MAX_BUYS. */
 export function findRoutes(index: CatalogIndex, ask: RouteAsk): Route[] {
-  const shared = index.traits.filter((t) => !t.unique && t.breakpoints.length);
+  const shared = index.traits.filter((t) => t.kind !== 'unique' && t.breakpoints.length);
   const numbers = new Map(shared.map((t, i) => [t.id, i]));
   const piece = (u: CatalogUnit): Piece => {
     const traits = u.traits.filter((t) => numbers.has(t));

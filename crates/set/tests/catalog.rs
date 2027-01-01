@@ -57,7 +57,7 @@ fn the_set19_catalog_is_in_order_and_maps_its_special_cases() {
     assert!(c.items.is_sorted_by_key(|i| (i.kind, &i.name)));
     assert_eq!(c.unit("DA_BaronNashor19").unwrap().slots, 2);
     let collab = c.trait_("DA_Collab19").unwrap();
-    assert!(collab.lobby_dependent && !collab.unique);
+    assert!(collab.lobby_dependent && collab.kind != Some(TraitKind::Unique));
     let emblem = c.item("DA_KDA19_Emblem").unwrap();
     assert_eq!(emblem.kind, ItemKind::Emblem);
     assert_eq!(emblem.grants_trait.as_deref(), Some("DA_KDA19"));
@@ -113,4 +113,15 @@ fn every_set19_trait_has_a_kind_and_every_unit_an_origin() {
     assert_eq!(kind("DA_KDA19"), Some(TraitKind::Origin));
     assert_eq!(kind("DA_Mosher19"), Some(TraitKind::Class));
     assert_eq!(kind("DA_Sona19_UniqueTrait"), Some(TraitKind::Unique));
+}
+
+/// Nothing says so in a pack, so it goes for a set this app has no list of traits for too.
+#[test]
+fn a_trait_two_units_list_is_neithers_own() {
+    let mut pack = set19_pack();
+    let sonas = "DA_Sona19_UniqueTrait";
+    let jinx = pack.units.iter_mut().find(|u| u.id == "DA_Jinx19");
+    jinx.unwrap().traits.push(sonas.to_owned());
+    let kind = Catalog::from_setpack(&pack).trait_(sonas).unwrap().kind;
+    assert_eq!(kind, None);
 }

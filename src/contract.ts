@@ -415,11 +415,6 @@ export type CatalogTrait = {
    * emblem counts once for a unit that doesn't already have the trait.
    */
   breakpoints: Array<number>;
-  /**
-   * Carried by exactly one unit, with breakpoints `[1]`: its own one-unit trait (e.g.
-   * "Freestyle").
-   */
-  unique: boolean;
   /** None for a trait of a set this app doesn't know. */
   kind: TraitKind | null;
   /** Who has it depends on the lobby (Collab). */
@@ -1684,7 +1679,10 @@ export type TraitEffect = {
   variables?: { [key in string]: number };
 };
 
-/** What a trait is: an origin (a band or genre), a class (a fighting role), or a unit's own. */
+/**
+ * What a trait is: an origin (a band or genre), a class (a fighting role), or a unit's own
+ * ("Freestyle"), which one unit brings alone.
+ */
 export type TraitKind = 'origin' | 'class' | 'unique';
 
 /** A row of the trait list. */

@@ -40,7 +40,7 @@ export interface TraitTally {
  * a champion's own (unique) trait doesn't count.
  */
 export function activeTraits(tallies: readonly TraitTally[]): number {
-  return tallies.filter((t) => t.tier > 0 && !t.trait.unique).length;
+  return tallies.filter((t) => t.tier > 0 && t.trait.kind !== 'unique').length;
 }
 
 /** Sort group: active first, then one away from a breakpoint, then the rest. */

@@ -206,7 +206,6 @@
         4,
         6
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Arcanist19.png"
@@ -219,7 +218,6 @@
         4,
         6
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Bodyguard19.png"
@@ -231,7 +229,6 @@
         3,
         5
       ],
-      "unique": false,
       "kind": "origin",
       "lobby_dependent": true,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Collab19.png"
@@ -242,7 +239,6 @@
       "breakpoints": [
         1
       ],
-      "unique": true,
       "kind": "unique",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Akali_TrueDamage19_UniqueTrait.png"
@@ -255,7 +251,6 @@
         4,
         6
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Frontman19.png"
@@ -267,7 +262,6 @@
         2,
         4
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Hitmaker19.png"
@@ -281,7 +275,6 @@
         7,
         10
       ],
-      "unique": false,
       "kind": "origin",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_IonicSpark19.png"
@@ -294,7 +287,6 @@
         4,
         6
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Juggernaut19.png"
@@ -311,7 +303,6 @@
         15,
         21
       ],
-      "unique": false,
       "kind": "origin",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_KDA19.png"
@@ -322,7 +313,6 @@
       "breakpoints": [
         1
       ],
-      "unique": true,
       "kind": "unique",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Gwen19_UniqueTrait.png"
@@ -333,7 +323,6 @@
       "breakpoints": [
         1
       ],
-      "unique": true,
       "kind": "unique",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_BaronNashor19_UniqueTrait.png"
@@ -347,7 +336,6 @@
         4,
         5
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Prodigy19.png"
@@ -358,7 +346,6 @@
       "breakpoints": [
         1
       ],
-      "unique": true,
       "kind": "unique",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Sona19_UniqueTrait.png"
@@ -372,7 +359,6 @@
         4,
         5
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Renegade19.png"
@@ -386,7 +372,6 @@
         5,
         7
       ],
-      "unique": false,
       "kind": "origin",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_DemonVision19.png"
@@ -399,7 +384,6 @@
         4,
         6
       ],
-      "unique": false,
       "kind": "class",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_Mosher19.png"
@@ -411,7 +395,6 @@
         3,
         5
       ],
-      "unique": false,
       "kind": "origin",
       "lobby_dependent": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/tft-trait/DA_TrueDamage19.png"
