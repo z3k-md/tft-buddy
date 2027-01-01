@@ -638,28 +638,44 @@ mod tests {
         assert_eq!(g.game(3, 500_500), Some(ended_and_began(500_500)));
     }
 
+    /// However long it took.
     #[test]
     fn a_match_outlives_an_app_restart() {
-        // The app restarted mid-match, however long it took.
         let mut g = resumed(true, 1_000_000);
         assert_eq!(g.no_game(1_000_100), None);
         assert_eq!(g.game(1, 0), None);
         assert_eq!(read(&mut g, shop(1_002_000)), None);
         assert!(g.in_play());
-        // It came back in the lobby after the match.
+    }
+
+    #[test]
+    fn a_match_that_ended_while_the_app_was_away_is_over_in_the_lobby() {
         let mut g = resumed(true, 0);
         assert_eq!(reads(&mut g, 0, 80_000, hidden), [ended(0)]);
-        // Another game is running, or none is.
+    }
+
+    #[test]
+    fn a_match_is_over_when_the_app_comes_back_to_another_game() {
         let mut g = resumed(true, 0);
         assert_eq!(g.game(2, 100), Some(ended_and_began(100)));
+    }
+
+    #[test]
+    fn a_match_is_over_when_the_app_comes_back_to_no_game() {
         let mut g = resumed(true, 1_000_000);
         assert_eq!(g.no_game(1_000_100), None);
         assert_eq!(g.no_game(1_006_000), Some(ended(1_000_000)));
-        // It restarted in the queue: what was built there stays.
+    }
+
+    #[test]
+    fn what_was_built_in_the_queue_outlives_an_app_restart() {
         let mut g = resumed(false, 1_000_000);
         assert_eq!(g.game(1, 0), None);
         assert_eq!(read(&mut g, shop(1_100_000)), None);
-        // A comp made active after the last game's matches isn't the next game's.
+    }
+
+    #[test]
+    fn a_comp_from_after_the_last_games_matches_isnt_the_next_games() {
         let mut g = resumed(false, 1_000_000);
         assert_eq!(g.no_game(2_000_000), None);
         assert_eq!(g.game(2, 2_000_000), Some(ended_and_began(2_000_000)));
@@ -668,7 +684,10 @@ mod tests {
             in_play: false,
         };
         assert_eq!(g.last_game(), Some(between));
-        // The first game ever: the board stays.
+    }
+
+    #[test]
+    fn the_first_game_ever_leaves_the_board() {
         let mut g = first();
         assert_eq!(g.no_game(1_000_100), None);
         assert_eq!(g.no_game(2_000_000), None);
