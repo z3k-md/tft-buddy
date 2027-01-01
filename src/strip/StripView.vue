@@ -14,10 +14,17 @@
   import { wanted } from './grip';
 
   const strip = shallowRef<Strip | null>(null);
-  void useEvent('planner://strip', (s) => (strip.value = s));
+  /** The ticks sent since it was drawn: a second click takes the first one back. */
+  const sent = new Map<string, boolean>();
+  void useEvent('planner://strip', (s) => {
+    strip.value = s;
+    sent.clear();
+  });
 
-  function tick(unit: StripUnit) {
-    void invoke('planner_done', { args: { unit_id: unit.unit_id, done: !unit.done } });
+  function tick({ unit_id, done: drawn }: StripUnit) {
+    const done = !(sent.get(unit_id) ?? drawn);
+    sent.set(unit_id, done);
+    void invoke('planner_done', { args: { unit_id, done } });
   }
 
   const press = createPress(
