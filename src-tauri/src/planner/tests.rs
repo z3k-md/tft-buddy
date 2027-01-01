@@ -1,7 +1,7 @@
 //! What the windows hear, and in which order, as the match and the plans change.
 
 use std::cell::RefCell;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use buddy_match::{Latest, MatchState, Sight, Spot, Unit};
 use buddy_planner::{CollabPickArgs, DoneArgs, NormRect, PlanEdit, ShopFrame, ShopSlot, SlotKind};
@@ -229,4 +229,29 @@ fn a_release_build_logs_nothing_of_a_match() {
     told.planner.note_game(Some(2));
     assert!(told.heard().len() > RESET.len());
     assert_eq!(LOGGED.take(), [""; 0]);
+}
+
+/// One thread sees the board as another finds the match over.
+#[test]
+fn a_board_is_told_of_before_it_is_forgotten() {
+    let start = now_ms();
+    let mut told = Told::playing("planner-board-order", start);
+    told.planner.forget_board(start + 1);
+    told.heard();
+    let (telling, is_telling) = std::sync::mpsc::channel();
+    let (news, telling) = (told.news.clone(), Mutex::new(telling));
+    told.planner.tell = Box::new(move |said| {
+        let News::Board(seen) = said else { return };
+        if seen.units > 0 {
+            lock(&telling).send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        lock(&news).push(format!("board {}", seen.units));
+    });
+    std::thread::scope(|s| {
+        s.spawn(|| told.planner.sync_board(&one_jinx(start + 2)));
+        is_telling.recv().unwrap();
+        told.planner.forget_board(start + 3);
+    });
+    assert_eq!(told.heard(), ["board 1", "board 0"]);
 }

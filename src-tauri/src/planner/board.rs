@@ -24,12 +24,14 @@ pub(super) struct Board {
 }
 
 impl Board {
-    /// Takes the board there is now. Returns what the windows are to hear, if anything.
-    fn see(&self, state: &MatchState) -> Option<BoardSeen> {
+    /// Takes the board there is now, and has `tell` tell of it when its size changed.
+    fn see(&self, state: &MatchState, tell: impl FnOnce(BoardSeen)) {
         let mut last = lock(&self.last);
         let changed = last.see(state);
         self.heard.notify_all();
-        changed.then(|| last.seen())
+        if changed {
+            tell(last.seen());
+        }
     }
 
     /// The board to copy: at once in a fight, else when it stands still, or as it is `within` that
@@ -51,16 +53,15 @@ impl Board {
 impl Planner {
     /// The match is over, and so is the board Snapshot copies: none seen before `t_ms` is this one's.
     pub(super) fn forget_board(&self, t_ms: u64) {
-        if lock(&self.board.last).forget(t_ms) {
+        let mut last = lock(&self.board.last);
+        if last.forget(t_ms) {
             (self.tell)(News::Board(BoardSeen::default()));
         }
     }
 
     /// Keeps the board Snapshot copies up to date, and tells the windows when its size changes.
     pub(super) fn sync_board(&self, state: &MatchState) {
-        if let Some(seen) = self.board.see(state) {
-            (self.tell)(News::Board(seen));
-        }
+        self.board.see(state, |seen| (self.tell)(News::Board(seen)));
     }
 
     /// The board Snapshot would copy.
@@ -131,12 +132,12 @@ mod tests {
         let long = Duration::from_secs(30);
         assert!(!board.to_copy(long).changing, "there's none to wait for");
         let start = now_ms();
-        assert_eq!(board.see(&shown(start)), Some(BoardSeen { units: 1 }));
+        board.see(&shown(start), |seen| assert_eq!(seen.units, 1));
         assert!(board.to_copy(Duration::ZERO).changing);
         std::thread::scope(|s| {
             let copied = s.spawn(|| board.to_copy(long));
             for t in 1..=4 {
-                assert_eq!(board.see(&shown(start + 300 * t)), None);
+                board.see(&shown(start + 300 * t), |_| panic!("the same board"));
             }
             assert!(!copied.join().unwrap().changing);
         });
