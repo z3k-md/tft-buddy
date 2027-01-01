@@ -48,6 +48,28 @@ function group(t: TraitTally): number {
   return t.toNext === 1 ? 1 : 2;
 }
 
+/** A trait at a count, and what of it is whose. */
+export function tallyAt(
+  index: CatalogIndex,
+  trait: CatalogTrait,
+  count: number,
+  contributors: number[] = [],
+  bonus = 0
+): TraitTally {
+  const next = trait.breakpoints.find((b) => b > count) ?? null;
+  return {
+    trait,
+    count,
+    tier: trait.breakpoints.filter((b) => count >= b).length,
+    style: index.styleOf(trait.id, count),
+    next,
+    toNext: next === null ? null : next - count,
+    lobby: trait.lobby_dependent,
+    contributors,
+    bonus,
+  };
+}
+
 /** The plan's trait tallies, sorted as the game lists them. */
 export function tallyTraits(
   index: CatalogIndex,
@@ -74,19 +96,7 @@ export function tallyTraits(
   for (const [id, count] of counts) {
     const trait = index.trait(id);
     if (!trait || count <= 0) continue;
-    const tier = trait.breakpoints.filter((b) => count >= b).length;
-    const next = trait.breakpoints.find((b) => b > count) ?? null;
-    out.push({
-      trait,
-      count,
-      tier,
-      style: index.styleOf(id, count),
-      next,
-      toNext: next === null ? null : next - count,
-      lobby: trait.lobby_dependent,
-      contributors: contributors.get(id) ?? [],
-      bonus: emblems.get(id) ?? 0,
-    });
+    out.push(tallyAt(index, trait, count, contributors.get(id), emblems.get(id)));
   }
   return out.sort(
     (a, b) =>

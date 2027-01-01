@@ -7,9 +7,8 @@
   import { computed } from 'vue';
   import TraitIcon from '../../ui/TraitIcon.vue';
   import { TRAIT_KINDS, type CatalogIndex } from '../catalog';
-  import type { TraitTally } from '../tally';
+  import { tallyAt, type TraitTally } from '../tally';
   import { styleVar } from '../../ui/colours';
-  import type { CatalogTrait } from '../../contract';
   import { tips } from '../tips/tips';
 
   const props = defineProps<{
@@ -23,27 +22,13 @@
     pin: [id: string];
   }>();
 
-  /** A trait the plan doesn't have yet, tallied at nothing. */
-  function none(trait: CatalogTrait): TraitTally {
-    const next = trait.breakpoints[0] ?? null;
-    return {
-      trait,
-      count: 0,
-      tier: 0,
-      style: 0,
-      next,
-      toNext: next,
-      lobby: trait.lobby_dependent,
-      contributors: [],
-      bonus: 0,
-    };
-  }
-
   const groups = computed(() => {
     const byId = new Map(props.tallies.map((t) => [t.trait.id, t]));
     const kinds = props.index.hasKinds ? TRAIT_KINDS : ([[null, 'Traits']] as const);
     return kinds.map(([kind, label]) => {
-      const rows = props.index.shared(kind).map((t) => byId.get(t.id) ?? none(t));
+      const rows = props.index
+        .shared(kind)
+        .map((t) => byId.get(t.id) ?? tallyAt(props.index, t, 0));
       return { key: kind ?? 'all', label, rows, active: rows.filter((t) => t.tier > 0).length };
     });
   });
@@ -126,14 +111,14 @@
       border-color 80ms;
   }
 
-  .trait:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.045);
-    border-color: transparent;
-  }
-
   .trait.pinned {
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .trait:hover {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: transparent;
   }
 
   .hex {
