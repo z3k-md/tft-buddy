@@ -3,7 +3,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { judgeSummon, judgeUnit, sameHex, unitKeys, type Geometry, type Move } from './board';
 import type { Hex, PlanEdit, PlanSummon, PlanUnit } from '../../contract';
-import { DRAG_THRESHOLD } from '../parts/rosterDrag';
+import { DRAG_THRESHOLD } from '../drag/rosterDrag';
 import { clientRect, cssZoom } from '../../ui/zoom';
 
 /** How long a drop is drawn at its new hex when no new state comes, ms. */

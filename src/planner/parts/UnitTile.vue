@@ -7,10 +7,10 @@
   import type { CatalogIndex } from '../catalog';
   import { costVar } from '../../ui/colours';
   import Lock from './Lock.vue';
-  import { rosterDrag } from './rosterDrag';
+  import { rosterDrag } from '../drag/rosterDrag';
   import { tips } from '../tips/tips';
   import { MAX_COPIES, type CatalogUnit, type Hex } from '../../contract';
-  import { useUnitDrag } from './useUnitDrag';
+  import { useUnitDrag } from '../drag/useUnitDrag';
   import { useIcons } from '../../art';
 
   const props = defineProps<{

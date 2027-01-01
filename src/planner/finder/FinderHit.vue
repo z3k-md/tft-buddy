@@ -7,7 +7,7 @@
   import TermIcon from '../parts/TermIcon.vue';
   import type { TermHit } from '../search/termSearch';
   import { MAX_COPIES, type Hex } from '../../contract';
-  import { useUnitDrag } from '../parts/useUnitDrag';
+  import { useUnitDrag } from '../drag/useUnitDrag';
 
   const props = defineProps<{
     index: CatalogIndex;

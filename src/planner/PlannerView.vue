@@ -8,7 +8,7 @@
   import { openBoards, tabBeside } from './board/boardTabs';
   import type { PlannerBridge } from './bridge';
   import { useCompList } from './finder/compList';
-  import DragGhost from './parts/DragGhost.vue';
+  import DragGhost from './drag/DragGhost.vue';
   import { useExplorer } from './explorer/explorer';
   import ExplorerBar from './explorer/ExplorerBar.vue';
   import ExplorerView from './explorer/ExplorerView.vue';
