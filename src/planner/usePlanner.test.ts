@@ -184,9 +184,39 @@ describe('snapshot', () => {
   });
 });
 
+test('what changes before the screen hears of changes is in what it then asks for', async () => {
+  const mock = set19Bridge();
+  const listening = pending<void>();
+  /** Only once it's listening does an event come through. */
+  const late =
+    <A extends unknown[]>(on: (...args: A) => Promise<() => void>) =>
+    async (...args: A) => {
+      await listening.promise;
+      return on(...args);
+    };
+  const bridge: PlannerBridge = {
+    ...mock,
+    onState: late(mock.onState),
+    onDone: late(mock.onDone),
+    onCollab: late(mock.onCollab),
+  };
+  const { result: p } = mountSetup(() => usePlanner(bridge, () => undefined));
+  await settled();
+  const { revision } = (
+    await mock.edit((await mock.state()).revision, { kind: 'remove', index: 0 })
+  ).state;
+  await mock.setDone('DA_Jinx19', true);
+  await mock.pickCollab(1);
+  listening.resolve();
+  await settled();
+  expect(p.state.value?.revision).toBe(revision);
+  expect([...p.done.value]).toEqual(['DA_Jinx19']);
+  expect(p.collab.value?.group).toBe(1);
+});
+
 describe('answers that come out of order', () => {
   /** usePlanner over a bridge whose answers wait to be settled, and its events. */
-  function setup() {
+  async function setup() {
     const mock = set19Bridge();
     const asked = {
       state: pending<PlanState>(),
@@ -217,18 +247,19 @@ describe('answers that come out of order', () => {
       onBoard: on('board'),
     };
     const p = mountSetup(() => usePlanner(bridge, () => undefined)).result;
+    await settled();
     return { mock, p, asked, events };
   }
 
   test('a planner that can’t load says why', async () => {
-    const { p, asked } = setup();
+    const { p, asked } = await setup();
     asked.state.reject(new Error('no plans'));
     await settled();
     expect(p.loadError.value).toContain('no plans');
   });
 
   test('the first state is dropped when a newer one was sent before it', async () => {
-    const { mock, p, asked, events } = setup();
+    const { mock, p, asked, events } = await setup();
     const first = await mock.state();
     const newer = { ...first, revision: first.revision + 1 };
     events.state(newer);
@@ -239,7 +270,7 @@ describe('answers that come out of order', () => {
   });
 
   test('within a revision a failed write shows, and the same state again changes nothing', async () => {
-    const { mock, p, events } = setup();
+    const { mock, p, events } = await setup();
     const first = await mock.state();
     events.state(first);
     events.state({ ...first });
@@ -249,7 +280,7 @@ describe('answers that come out of order', () => {
   });
 
   test('the first game text is dropped when newer text came before it', async () => {
-    const { p, asked, events } = setup();
+    const { p, asked, events } = await setup();
     events.gamedata();
     asked.gamedata[1].resolve(gamedata as unknown as GameData);
     await settled();
@@ -261,7 +292,7 @@ describe('answers that come out of order', () => {
   });
 
   test("an answer asked for before an event doesn't undo it", async () => {
-    const { p, asked, events } = setup();
+    const { p, asked, events } = await setup();
     events.collab(status('settled'));
     events.done(['DA_Jinx19']);
     events.board({ units: 7 });
@@ -275,7 +306,7 @@ describe('answers that come out of order', () => {
   });
 
   test('with no event, the answers show', async () => {
-    const { p, asked } = setup();
+    const { p, asked } = await setup();
     asked.collab.resolve(status('narrowing'));
     asked.done.resolve(['DA_Lux19']);
     asked.board.resolve({ units: 3 });

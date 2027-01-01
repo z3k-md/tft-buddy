@@ -144,17 +144,13 @@ export function usePlanner(bridge: PlannerBridge, onError: (e: EditError) => voi
     }
   );
 
-  void load();
-  void ticks.load();
-  void boardSeen.load();
-  void gameText.load();
-  void collabStatus.load();
-  // Without events the screen still works from edit outcomes.
-  void keep(bridge.onState(accept));
-  void keep(bridge.onGamedata(() => void gameText.load()));
-  void keep(bridge.onCollab(collabStatus.accept));
-  void keep(bridge.onDone(ticks.accept));
-  void keep(bridge.onBoard(boardSeen.accept));
+  // Each listens first, so a change while its first answer is on its way isn't missed. Without
+  // events the screen still works from edit outcomes.
+  void keep(bridge.onState(accept)).then(load);
+  void keep(bridge.onGamedata(() => void gameText.load())).then(gameText.load);
+  void keep(bridge.onCollab(collabStatus.accept)).then(collabStatus.load);
+  void keep(bridge.onDone(ticks.accept)).then(ticks.load);
+  void keep(bridge.onBoard(boardSeen.accept)).then(boardSeen.load);
 
   let queue: Promise<unknown> = Promise.resolve();
 
