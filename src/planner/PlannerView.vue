@@ -15,14 +15,14 @@
   import { useFinder } from './finder/finder';
   import FinderBar from './finder/FinderBar.vue';
   import FinderPane from './finder/FinderPane.vue';
-  import { boardOf, fromPack, type ListedComp } from './finder/listedComp';
-  import type { KeyAction } from './keys';
+  import { fromPack } from './finder/listedComp';
+  import type { SharedKey } from './keys';
   import { useToast } from './notices';
   import PlannerHeader from './PlannerHeader.vue';
   import { viewPlan } from './planView';
+  import { explorerScreen, useBoardScreen } from './screens';
   import type { Stats } from './stats';
   import { AVERAGE } from './grade';
-  import { unitTerm } from './terms';
   import TipLayer from './tips/TipLayer.vue';
   import { tips } from './tips/tips';
   import Toast from './Toast.vue';
@@ -93,13 +93,28 @@
   /** The trait the pointer is on, whose champions light up on the board. */
   const light = ref<string | null>(null);
 
-  // Another search began: Enter is for what it finds.
-  watch(finder.text, (typed) => typed && comps.mark(null));
+  const boardScreen = useBoardScreen({
+    index,
+    pack,
+    finder,
+    comps,
+    actions,
+    toast,
+    close: () => void bridge.close(),
+  });
+  const { openComp, enterHit, askUnit, askTrait } = boardScreen;
+  const screen = computed(() =>
+    exploring.value ? explorerScreen(explorer, showBoards) : boardScreen
+  );
 
-  function showExplorer(on: boolean) {
+  function openExplorer() {
     tips.close();
-    if (on) explorer.enter(finder.question.value, finder.levels.value);
-    else exploring.value = false;
+    explorer.enter(finder.question.value, finder.levels.value);
+    focusSearch();
+  }
+  function showBoards() {
+    tips.close();
+    exploring.value = false;
     focusSearch();
   }
   /** Explorer on who an item does most for. */
@@ -113,59 +128,8 @@
     const comp = pack.value?.comps.find((c) => c.key === key);
     const listed = comp && index.value && fromPack(index.value, comp);
     if (!listed) return;
-    showExplorer(false);
+    showBoards();
     void openComp(listed);
-  }
-
-  /** Opens a comp as a board to have a look at. */
-  async function openComp(comp: ListedComp) {
-    const idx = index.value;
-    if (!idx) return;
-    tips.close();
-    comps.mark(comp.id);
-    await actions.browseComp(comp.name, boardOf(idx, comp, finder.question.value));
-  }
-
-  /** A champion clicked on the board: its items. */
-  function askUnit(id: string) {
-    if (index.value && pack.value) finder.only(unitTerm(index.value, id), 'items');
-  }
-  /** A trait clicked beside the board: its champions, or a champion's own trait, that champion. */
-  function askTrait(id: string, count: number) {
-    const [member] = index.value?.membersOf(id) ?? [];
-    const term = finder.traitTerm(id, count);
-    if (term) finder.only(term, 'champions');
-    else if (member) askUnit(member.id);
-  }
-
-  /** The lit match on the board, or opened as one; one that doesn't go there is searched for. */
-  function enterHit(keeps: boolean) {
-    const { hit, undecided } = finder;
-    const idx = index.value;
-    if (!hit.value || !idx) return;
-    const comp = hit.value.comp && comps.named(hit.value.comp);
-    if (comp) return void openComp(comp);
-    if (!finder.addable(hit.value)) return finder.take(hit.value);
-    if (undecided.value) return toast(`Two ${undecided.value}s: ↓ to pick one`, 'info');
-    const { id } = hit.value.term;
-    const emblemOf = idx.item(id)?.grants_trait;
-    if (emblemOf) actions.adjustEmblem(emblemOf, true);
-    else actions.addUnit(id);
-    if (!keeps) finder.text.value = '';
-  }
-  function enter(keeps: boolean) {
-    const row = comps.marked.value;
-    if (row) void ('board' in row ? actions.loadPlan(row.board.id) : openComp(row.comp));
-    else if (finder.hit.value) enterHit(keeps);
-    else if (finder.text.value.trim()) down();
-  }
-  // ↑/↓ go through the matches, then on through the comps.
-  function down() {
-    if (comps.marked.value || !finder.move(1)) comps.move(1);
-  }
-  function up() {
-    if (comps.marked.value) comps.move(-1);
-    else finder.move(-1);
   }
 
   /** The name suggested for a copy, while the search box asks for one. */
@@ -183,7 +147,7 @@
 
   /** A team code pasted over Explorer. */
   async function importCode(code: string) {
-    if (await actions.importCode(code)) showExplorer(false);
+    if (await actions.importCode(code)) showBoards();
   }
 
   async function takeSnapshot() {
@@ -195,59 +159,29 @@
     focusSearch();
   }
 
-  function switchBoard(step: 1 | -1) {
-    if (state.value) void actions.loadPlan(tabBeside(state.value, step));
-  }
-  const keys: Record<KeyAction, () => void> = {
+  /** What it changes is to be seen. */
+  const onBoards = (act: () => void) => () => {
+    if (exploring.value) showBoards();
+    act();
+  };
+  const switchBoard = (step: 1 | -1) =>
+    onBoards(() => {
+      if (state.value) void actions.loadPlan(tabBeside(state.value, step));
+    });
+  const shared: Record<SharedKey, () => void> = {
     nothing: () => undefined,
-    newBoard: () => void actions.newPlan(),
-    nextBoard: () => switchBoard(1),
-    previousBoard: () => switchBoard(-1),
+    newBoard: onBoards(() => void actions.newPlan()),
+    nextBoard: switchBoard(1),
+    previousBoard: switchBoard(-1),
     saveAs: askName,
     undo: actions.undo,
-    up,
-    down,
-    previousTab: () => finder.step(-1),
-    nextTab: () => finder.step(1),
-    enter: () => enter(false),
-    enterMore: () => enter(true),
-    filter: () => finder.take(finder.hit.value),
-    erase: () => {
-      if (!finder.erase()) actions.removeLast();
-    },
-    back: () => {
-      if (!finder.back()) void bridge.close();
-    },
   };
-  /** The same keys, over Explorer; the rest do as they do over the boards. */
-  const exploringKeys: Partial<Record<KeyAction, () => void>> = {
-    up: () => explorer.move(-1),
-    down: () => explorer.move(1),
-    previousTab: () => explorer.step(-1),
-    nextTab: () => explorer.step(1),
-    enter: () => explorer.take(),
-    enterMore: () => explorer.take(),
-    filter: () => explorer.take(),
-    erase: explorer.erase,
-    back: () => {
-      if (!explorer.back()) showExplorer(false);
-    },
-  };
-  /** What a board key or a pasted code changes is to be seen. */
-  const onBoard = new Set<KeyAction>(['newBoard', 'nextBoard', 'previousBoard']);
   const searchBox = ref<InstanceType<typeof FinderBar | typeof ExplorerBar> | null>(null);
   const { focusSearch, keepFocus } = useKeyboard({
     box: searchBox,
     paused: () => !!props.paused,
-    search: () =>
-      exploring.value
-        ? { typed: !!explorer.text.value, matches: explorer.hits.value.length > 0 }
-        : { typed: !!finder.text.value, matches: !!finder.hit.value },
-    act(action) {
-      const act = (exploring.value && exploringKeys[action]) || keys[action];
-      if (exploring.value && onBoard.has(action)) showExplorer(false);
-      act();
-    },
+    search: () => screen.value.search(),
+    act: (action) => ({ ...shared, ...screen.value.keys })[action](),
   });
 
   const keep = useSubscriptions();
@@ -295,14 +229,20 @@
       />
       <div v-if="pack || exploring" class="segments screens" role="tablist">
         <button
-          v-for="on in [false, true]"
-          :key="String(on)"
           role="tab"
-          :aria-selected="exploring === on"
-          :class="{ on: exploring === on }"
-          @click="showExplorer(on)"
+          :aria-selected="!exploring"
+          :class="{ on: !exploring }"
+          @click="showBoards"
         >
-          {{ on ? 'Explorer' : 'Board' }}
+          Board
+        </button>
+        <button
+          role="tab"
+          :aria-selected="exploring"
+          :class="{ on: exploring }"
+          @click="openExplorer"
+        >
+          Explorer
         </button>
       </div>
       <template #actions><slot name="actions" /></template>
@@ -332,7 +272,7 @@
         :stats="stats"
         :actions="actions"
         :bridge="bridge"
-        @enter="enterHit(true)"
+        @enter="enterHit"
         @open-comp="openComp"
         @light="(id) => (light = id)"
         @seek="seekHolders"

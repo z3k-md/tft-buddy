@@ -1,12 +1,9 @@
-// The planner's keys: what a press does. PlannerView does it.
-export type KeyAction =
+// The planner's keys: what a press does. PlannerView does what's the same wherever it's pressed, and
+// the screen that's up the rest (screens.ts).
+export type SharedKey =
   /** The press is taken, so the page doesn't act on it either. */
-  | 'nothing'
-  | 'newBoard'
-  | 'nextBoard'
-  | 'previousBoard'
-  | 'saveAs'
-  | 'undo'
+  'nothing' | 'newBoard' | 'nextBoard' | 'previousBoard' | 'saveAs' | 'undo';
+export type ScreenKey =
   /** Through the matches, then the comps. */
   | 'up'
   | 'down'
@@ -21,6 +18,7 @@ export type KeyAction =
   /** Takes off what was added last: a term, else a champion. */
   | 'erase'
   | 'back';
+export type KeyAction = SharedKey | ScreenKey;
 
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'>;
 
