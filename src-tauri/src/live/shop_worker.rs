@@ -73,16 +73,11 @@ pub fn run(
     };
     let mut worker = Worker {
         handoff,
-        sink: Guarded {
-            sink,
-            shared: shared.clone(),
-            warned: false,
-        },
+        reader: Guarded::new(reader, "the shop reader", &shared),
+        sink: Guarded::new(sink, "the shop marks", &shared),
+        screen: screen.map(|screen| Guarded::new(screen, "the game-state reader", &shared)),
         shared,
-        reader,
-        screen,
         turnover: Turnover::default(),
-        warned_panic: false,
     };
     for msg in rx {
         // A read that failed, or capture ending, starts the next run afresh.
@@ -92,41 +87,50 @@ pub fn run(
             WorkerMsg::Shutdown => break,
         };
         if restart {
-            worker.reader.reset();
+            worker.reader.inner.reset();
             worker.turnover = Turnover::default();
-            worker.sink.call("restart", |sink| sink.restart());
+            worker.sink.call(ShopSink::restart);
         }
     }
 }
 
-/// The sink is the planner's code: a panic there mustn't stop the reads either.
-struct Guarded<S> {
-    sink: S,
+/// Something whose panic mustn't stop the reads.
+struct Guarded<T> {
+    inner: T,
+    /// What the player is told panicked. Where it did is in the log.
+    name: &'static str,
     shared: Arc<Shared>,
-    /// A panic there was reported: once is enough.
+    /// A panic was reported: once is enough.
     warned: bool,
 }
 
-impl<S: ShopSink> Guarded<S> {
-    fn call(&mut self, what: &str, f: impl FnOnce(&mut S)) {
-        let called = catch_unwind(AssertUnwindSafe(|| f(&mut self.sink)));
-        if called.is_err() && !self.warned {
-            self.shared
-                .error(format!("the shop marks panicked ({what})"));
-            self.warned = true;
+impl<T> Guarded<T> {
+    fn new(inner: T, name: &'static str, shared: &Arc<Shared>) -> Self {
+        Self {
+            inner,
+            name,
+            shared: shared.clone(),
+            warned: false,
         }
+    }
+
+    /// `None` when it panicked.
+    fn call<R>(&mut self, f: impl FnOnce(&mut T) -> R) -> Option<R> {
+        let called = catch_unwind(AssertUnwindSafe(|| f(&mut self.inner))).ok();
+        if called.is_none() && !std::mem::replace(&mut self.warned, true) {
+            self.shared.error(format!("{} panicked", self.name));
+        }
+        called
     }
 }
 
 struct Worker<S> {
     handoff: Arc<Handoff>,
     shared: Arc<Shared>,
-    reader: ShopReader,
+    reader: Guarded<ShopReader>,
     sink: Guarded<S>,
-    screen: Option<Arc<ScreenReader>>,
+    screen: Option<Guarded<Arc<ScreenReader>>>,
     turnover: Turnover,
-    /// A panic of the reader's was reported: once is enough.
-    warned_panic: bool,
 }
 
 impl<S: ShopSink> Worker<S> {
@@ -140,42 +144,38 @@ impl<S: ShopSink> Worker<S> {
         if let Ok(waited) = frame.captured_at.elapsed() {
             buddy_perf::took("shop.wait", "", waited);
         }
-        match catch_unwind(AssertUnwindSafe(|| self.read_shop(&frame, run))) {
-            Ok(Ok(read)) => {
+        match self.read_shop(&frame, run) {
+            Some(Ok(read)) => {
                 self.hand_on(&read, &frame, run);
                 true
             }
-            Ok(Err(e)) => {
+            Some(Err(e)) => {
                 self.shared.error(format!("couldn't read the shop: {e}"));
                 false
             }
-            Err(_) => {
-                if !self.warned_panic {
-                    self.shared
-                        .error(format!("the shop reader panicked on frame {}", frame.seq));
-                    self.warned_panic = true;
-                }
-                false
-            }
+            None => false,
         }
     }
 
-    /// Reads the shop, telling the sink which cards changed before their names are read.
-    fn read_shop(&mut self, frame: &CapturedFrame, run: Run) -> Result<ShopRead, VisionError> {
+    /// Reads the shop, telling the sink which cards changed before their names are read. `None` when
+    /// the reader panicked.
+    fn read_shop(
+        &mut self,
+        frame: &CapturedFrame,
+        run: Run,
+    ) -> Option<Result<ShopRead, VisionError>> {
         let _span = buddy_perf::span("shop.read").size(frame.image.dimensions());
         let (t_ms, captured_at) = (frame.t_ms(), frame.captured_at);
-        self.reader.read_band_at(
-            &frame.image,
-            frame.top,
-            frame.full_height,
-            Instant::now(),
-            |changed| {
-                self.handoff.if_current(run, || {
-                    self.sink
-                        .call("change", |sink| sink.changed(changed, t_ms, captured_at));
-                });
-            },
-        )
+        let (handoff, sink) = (&self.handoff, &mut self.sink);
+        let tell = |changed| {
+            handoff.if_current(run, || {
+                sink.call(|sink| sink.changed(changed, t_ms, captured_at));
+            });
+        };
+        self.reader.call(|reader| {
+            let (image, top, height) = (&frame.image, frame.top, frame.full_height);
+            reader.read_band_at(image, top, height, Instant::now(), tell)
+        })
     }
 
     /// Hands a read to the sink and the game-state reader, unless its run has ended meanwhile.
@@ -191,16 +191,13 @@ impl<S: ShopSink> Worker<S> {
                 size: (frame.image.width(), frame.full_height),
                 superseded: self.handoff.has_frame(),
             };
-            self.sink.call("read", |sink| sink.read(read, info));
-            if let Some(screen) = &self.screen
-                && catch_unwind(AssertUnwindSafe(|| screen.shop(read, t_ms))).is_err()
-            {
-                log::warn!("the game-state reader panicked on a shop");
+            self.sink.call(|sink| sink.read(read, info));
+            if let Some(screen) = &mut self.screen {
+                screen.call(|screen| screen.shop(read, t_ms));
             }
         });
-        let mut traits = true;
-        self.sink.call("traits", |s| traits = s.wants_traits());
-        self.reader.set_traits(traits);
+        let traits = self.sink.call(|sink| sink.wants_traits());
+        self.reader.inner.set_traits(traits.unwrap_or(true));
     }
 }
 
@@ -257,6 +254,20 @@ mod tests {
             true
         }
         fn restart(&mut self) {}
+    }
+
+    #[test]
+    fn a_panic_is_told_once_and_the_next_call_still_goes_through() {
+        let settings = crate::settings::SettingsStore::open("unsaved.json".into());
+        let shared = Arc::new(Shared::new(settings));
+        let mut guarded = Guarded::new(0, "the count", &shared);
+        assert_eq!(guarded.call(|_| -> u8 { panic!("a bad read") }), None);
+        let told = |shared: &Shared| shared.status().last_error.map(|e| e.message);
+        assert_eq!(told(&shared).as_deref(), Some("the count panicked"));
+        shared.error("something since");
+        assert_eq!(guarded.call(|_| -> u8 { panic!("another") }), None);
+        assert_eq!(told(&shared).as_deref(), Some("something since"));
+        assert_eq!(guarded.call(|count| *count + 1), Some(1));
     }
 
     /// A frame of a run that has ended is never read; one of the current run reaches the sink
