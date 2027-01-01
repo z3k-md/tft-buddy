@@ -89,20 +89,11 @@ impl Dense {
         }
     }
 
-    /// The outputs of each row of `from` inputs, on top of what's in `skipped`; none under 0 if
-    /// `floor`.
+    /// The outputs of each row of `from` inputs; none under 0 if `floor`.
     #[inline(always)]
-    pub fn run<const FUSED: bool>(
-        &self,
-        x: &[f32],
-        skipped: Option<&[f32]>,
-        floor: bool,
-    ) -> Vec<f32> {
+    pub fn run<const FUSED: bool>(&self, x: &[f32], floor: bool) -> Vec<f32> {
         let rows = x.len() / self.from;
         let mut out = vec![0.0; rows * self.to];
-        if let Some(skipped) = skipped {
-            out.copy_from_slice(skipped);
-        }
         let panels = self.panels.chunks_exact(self.from).zip(&self.bias);
         for (k, (weights, bias)) in panels.enumerate() {
             let at = k * WIDE;
@@ -126,18 +117,18 @@ impl Dense {
         out
     }
 
-    /// Adds a row's sums to its outputs from `at` on.
+    /// Puts a row's sums in its outputs from `at` on.
     #[inline(always)]
     fn store(&self, out: &mut [f32], row: usize, at: usize, sums: &[f32; WIDE], floor: bool) {
         let out = &mut out[row * self.to..][..self.to][at..];
         let least = if floor { 0.0 } else { f32::MIN };
         if let Some(out) = out.first_chunk_mut::<WIDE>() {
             for i in 0..WIDE {
-                out[i] = (out[i] + sums[i]).max(least);
+                out[i] = sums[i].max(least);
             }
         } else {
             for (out, sum) in out.iter_mut().zip(sums) {
-                *out = (*out + sum).max(least);
+                *out = sum.max(least);
             }
         }
     }
@@ -172,12 +163,10 @@ fn tall<const FUSED: bool>(
     [a, b, c, d, e, f]
 }
 
-/// A convolution of each channel by itself.
+/// A 3×3 convolution of each channel by itself.
 pub(super) struct Depthwise {
-    /// How many pixels wide and high its window is: odd.
-    pub window: usize,
     pub stride: usize,
-    /// `[window × window][channels]`, by rows.
+    /// `[3 × 3][channels]`, by rows.
     pub weights: Vec<f32>,
     pub bias: Vec<f32>,
 }
@@ -187,20 +176,20 @@ impl Depthwise {
     #[inline(always)]
     pub fn run<const FUSED: bool>(&self, x: &[f32], side: usize) -> Vec<f32> {
         let n = self.bias.len();
-        let edge = self.window / 2;
         let out_side = side.div_ceil(self.stride);
         let mut out = vec![0.0; out_side * out_side * n];
         // The pixels under the window, and their weights.
-        let mut under: Vec<(&[f32], &[f32])> = Vec::with_capacity(self.window * self.window);
+        let mut under: Vec<(&[f32], &[f32])> = Vec::with_capacity(9);
         for (cell, out) in out.chunks_exact_mut(n).enumerate() {
             let (row, column) = (cell / out_side, cell % out_side);
             under.clear();
             for (k, w) in self.weights.chunks_exact(n).enumerate() {
-                let y = row * self.stride + k / self.window;
-                let x_at = column * self.stride + k % self.window;
-                let inside = edge..side + edge;
+                let y = row * self.stride + k / 3;
+                let x_at = column * self.stride + k % 3;
+                // Both are one too many, so that none is under 0.
+                let inside = 1..=side;
                 if inside.contains(&y) && inside.contains(&x_at) {
-                    let at = ((y - edge) * side + x_at - edge) * n;
+                    let at = ((y - 1) * side + x_at - 1) * n;
                     under.push((&x[at..at + n], w));
                 }
             }
@@ -293,20 +282,16 @@ mod tests {
                 all.map(|v| if floor { v.max(0.0) } else { v }).collect()
             };
             let layer = Dense::new(&w, &bias);
-            near(&layer.run::<false>(&x, None, false), &plain(false));
-            near(&layer.run::<true>(&x, None, true), &plain(true));
-            let more = vec![1.0; rows * to];
-            let on_top: Vec<f32> = plain(false).iter().map(|v| v + 1.0).collect();
-            near(&layer.run::<true>(&x, Some(&more), false), &on_top);
+            near(&layer.run::<false>(&x, false), &plain(false));
+            near(&layer.run::<true>(&x, true), &plain(true));
         }
     }
 
     #[test]
     fn a_window_sees_black_beyond_the_picture() {
         let (side, n) = (7, 19);
-        for (window, stride) in [(3, 1), (3, 2), (5, 1)] {
-            let (w, bias, x) = (some(window * window * n), some(n), some(side * side * n));
-            let edge = window as i32 / 2;
+        for stride in [1, 2] {
+            let (w, bias, x) = (some(9 * n), some(n), some(side * side * n));
             let at = |row: i32, column: i32, c: usize| {
                 let inside = 0..side as i32;
                 let there = inside.contains(&row) && inside.contains(&column);
@@ -321,16 +306,15 @@ mod tests {
             for i in 0..out_side * out_side * n {
                 let (cell, c) = (i / n, i % n);
                 let (row, column) = (cell / out_side * stride, cell % out_side * stride);
-                let sum: f32 = (0..window * window)
+                let sum: f32 = (0..9)
                     .map(|k| {
-                        let (dy, dx) = ((k / window) as i32 - edge, (k % window) as i32 - edge);
+                        let (dy, dx) = ((k / 3) as i32 - 1, (k % 3) as i32 - 1);
                         w[k * n + c] * at(row as i32 + dy, column as i32 + dx, c)
                     })
                     .sum();
                 plain.push((sum + bias[c]).max(0.0));
             }
             let layer = Depthwise {
-                window,
                 stride,
                 weights: w,
                 bias,

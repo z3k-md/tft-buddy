@@ -5,7 +5,8 @@ use serde::Deserialize;
 use super::layers::{Dense, Depthwise, add, fused, windows};
 use super::{SIDE, Sight, Toward};
 
-/// The convolutions a picture goes through, and the layer that makes a direction of what's left.
+/// The convolutions a picture goes through, and the layer that makes a direction of what's left. Half of
+/// the blocks, and the first layer, halve the picture's sides.
 pub(super) struct Net {
     first: Dense,
     blocks: Vec<Block>,
@@ -16,7 +17,6 @@ pub(super) struct Net {
 struct Block {
     depth: Depthwise,
     point: Dense,
-    skip: bool,
 }
 
 /// How the file begins, before its weights.
@@ -24,41 +24,10 @@ struct Block {
 struct Header {
     /// Channels after each stage.
     widths: [usize; 4],
-    /// The blocks after the first convolution. Without them, two for each later stage.
-    blocks: Option<Vec<Shape>>,
     /// Numbers in a sign.
     sign: usize,
     /// What each direction is of, in order ([`Toward::read`]).
     names: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct Shape {
-    to: usize,
-    stride: usize,
-    /// How many pixels wide and high its depthwise window is: odd.
-    window: usize,
-    /// Whether what goes in is added to what comes out, before the last ReLU.
-    skip: bool,
-}
-
-impl Shape {
-    fn plain(to: usize, stride: usize) -> Self {
-        Shape {
-            to,
-            stride,
-            window: 3,
-            skip: false,
-        }
-    }
-
-    fn can_follow(&self, from: usize) -> bool {
-        let keeps_its_shape = from == self.to && self.stride == 1;
-        self.window % 2 == 1
-            && self.window >= 3
-            && self.stride > 0
-            && (!self.skip || keeps_its_shape)
-    }
 }
 
 impl Toward {
@@ -93,30 +62,18 @@ impl Sight {
         };
         let [a, b, c, d] = h.widths;
         let first = Dense::new(&take(27 * a)?, &take(a)?);
-        let shapes = h.blocks.unwrap_or_else(|| {
-            let stage = |to| [Shape::plain(to, 2), Shape::plain(to, 1)];
-            [b, c, d].into_iter().flat_map(stage).collect()
-        });
-        let mut from = a;
         let mut blocks = Vec::new();
-        for shape in shapes {
-            if !shape.can_follow(from) {
-                return Err("a block that can't be".into());
+        for (from, to) in [(a, b), (b, c), (c, d)] {
+            for (stride, from) in [(2, from), (1, to)] {
+                blocks.push(Block {
+                    depth: Depthwise {
+                        stride,
+                        weights: take(9 * from)?,
+                        bias: take(from)?,
+                    },
+                    point: Dense::new(&take(from * to)?, &take(to)?),
+                });
             }
-            blocks.push(Block {
-                depth: Depthwise {
-                    window: shape.window,
-                    stride: shape.stride,
-                    weights: take(shape.window * shape.window * from)?,
-                    bias: take(from)?,
-                },
-                point: Dense::new(&take(from * shape.to)?, &take(shape.to)?),
-                skip: shape.skip,
-            });
-            from = shape.to;
-        }
-        if blocks.is_empty() || from != d {
-            return Err("blocks that don't end at the last width".into());
         }
         let last = Dense::new(&take(4 * d * h.sign)?, &take(h.sign)?);
         let sight = Sight {
@@ -156,14 +113,15 @@ fused! {
 
 #[inline(always)]
 fn run_as<const FUSED: bool>(net: &Net, picture: &[f32]) -> Vec<f32> {
-    let mut x = net.first.run::<FUSED>(&windows(picture, SIDE), None, true);
+    let mut x = net.first.run::<FUSED>(&windows(picture, SIDE), true);
     let mut side = SIDE.div_ceil(2);
     for b in &net.blocks {
         let y = b.depth.run::<FUSED>(&x, side);
         side = side.div_ceil(b.depth.stride);
-        x = b.point.run::<FUSED>(&y, b.skip.then_some(&x[..]), true);
+        x = b.point.run::<FUSED>(&y, true);
     }
-    // The mean over the whole picture, and over its upper, middle and lower three fifths...
+    // The mean over the whole picture, five cells a side by now, and over its upper, middle and lower
+    // parts.
     let channels = x.len() / (side * side);
     let mut pooled = Vec::with_capacity(4 * channels);
     for rows in [0..side, 0..2, 1..4, 3..side] {
@@ -175,7 +133,7 @@ fn run_as<const FUSED: bool>(net: &Net, picture: &[f32]) -> Vec<f32> {
         let cells = (rows.len() * side) as f32;
         pooled.extend(mean.iter().map(|m| m / cells));
     }
-    net.last.run::<FUSED>(&pooled, None, false)
+    net.last.run::<FUSED>(&pooled, false)
 }
 
 #[cfg(test)]
