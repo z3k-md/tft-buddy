@@ -5,34 +5,13 @@
   // own, and nothing on the card is covered but by its 2★ box (ticks/TicksView.vue).
   // Rust holds marks through shaky reads (planner::shop, MarkHold), so a mark only appears and
   // disappears when the card does.
-  // Each payload replaces the last whole, and marks are dropped once the clock passes
-  // `expires_ms` (a stalled feed shows nothing rather than an old shop).
   //
   // Mount it in a container covering the game window's client area: rects are fractions of it.
-  import { computed, onBeforeUnmount, ref, watch } from 'vue';
   import type { SentMarks, ShopMark } from '../contract';
+  import { useUnexpired } from './useUnexpired';
 
-  const props = defineProps<{
-    marks: SentMarks | null;
-  }>();
-
-  const expired = ref(false);
-  let timer = 0;
-
-  watch(
-    () => props.marks,
-    (m) => {
-      clearTimeout(timer);
-      if (!m) return;
-      const left = m.expires_ms - Date.now();
-      expired.value = left < 0;
-      if (left >= 0) timer = window.setTimeout(() => (expired.value = true), left + 1);
-    },
-    { immediate: true }
-  );
-  onBeforeUnmount(() => clearTimeout(timer));
-
-  const shown = computed(() => (props.marks && !expired.value ? props.marks.marks : []));
+  const props = defineProps<{ marks: SentMarks | null }>();
+  const shown = useUnexpired(() => props.marks);
 
   /** The frame's colours, left and right, when two plans are lit. */
   function sides({ flags: [first, last = first] }: ShopMark) {
