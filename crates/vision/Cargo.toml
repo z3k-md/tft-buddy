@@ -20,12 +20,12 @@ image = { workspace = true, features = ["png"] }
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+buddy-system = { path = "../system" }
 windows = { workspace = true, features = [
   "Globalization",
   "Graphics_Imaging",
   "Media_Ocr",
   "Storage_Streams",
-  "Win32_System_WinRT",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

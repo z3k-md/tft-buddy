@@ -5,7 +5,6 @@ use windows::Globalization::Language;
 use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::DataWriter;
-use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::core::HSTRING;
 
 use super::{OcrLine, OcrWord, TextReader};
@@ -31,10 +30,7 @@ pub struct OsOcr {
 impl OsOcr {
     /// An English OCR engine, falling back to the user's profile languages.
     pub fn new() -> Result<Self, VisionError> {
-        // SAFETY: no pointers. Harmless if this thread already joined an apartment.
-        unsafe {
-            let _ = RoInitialize(RO_INIT_MULTITHREADED);
-        }
+        buddy_system::keep_winrt();
         let engine = Language::CreateLanguage(&HSTRING::from("en-US"))
             .and_then(|lang| OcrEngine::TryCreateFromLanguage(&lang))
             .or_else(|_| OcrEngine::TryCreateFromUserProfileLanguages())

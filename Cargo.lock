@@ -326,6 +326,7 @@ version = "0.3.1"
 dependencies = [
  "block2",
  "buddy-perf",
+ "buddy-system",
  "crossbeam-channel",
  "dispatch2",
  "image",
@@ -434,6 +435,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "windows",
 ]
 
 [[package]]
@@ -442,6 +444,7 @@ version = "0.3.1"
 dependencies = [
  "buddy-cases",
  "buddy-perf",
+ "buddy-system",
  "image",
  "objc2",
  "objc2-core-foundation",

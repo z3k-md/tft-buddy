@@ -1,7 +1,6 @@
 //! A Windows Graphics Capture session on a thread of its own.
 
 use std::ops::ControlFlow;
-use std::sync::Once;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -22,7 +21,6 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11DeviceContext, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
-use windows::Win32::System::Com::CoIncrementMTAUsage;
 use windows::Win32::System::WinRT::Direct3D11::{
     CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
 };
@@ -77,7 +75,7 @@ impl Session {
         let thread = std::thread::Builder::new()
             .name(name)
             .spawn(move || {
-                keep_winrt();
+                buddy_system::keep_winrt();
                 let mut capture = match Capture::start(hwnd, min_interval) {
                     Ok(c) => c,
                     Err(e) => return drop(started.send(Err(e.to_string()))),
@@ -118,16 +116,6 @@ impl Drop for Session {
             log::warn!("the capture thread panicked");
         }
     }
-}
-
-/// Keeps WinRT until the program ends. Threads of its own outlive a capture, and once nothing uses
-/// it, Windows unloads the code they are running.
-fn keep_winrt() {
-    static KEPT: Once = Once::new();
-    KEPT.call_once(|| {
-        // SAFETY: never undone. Should it fail, so does the first call of WinRT's, which says why.
-        let _ = unsafe { CoIncrementMTAUsage() };
-    });
 }
 
 /// The capture as its thread holds it.

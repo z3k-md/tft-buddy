@@ -16,6 +16,7 @@ thiserror.workspace = true
 ts-rs.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+buddy-system = { path = "../system" }
 windows = { workspace = true, features = [
   "Foundation",
   "Graphics_Capture",
@@ -27,7 +28,6 @@ windows = { workspace = true, features = [
   "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Gdi",
   "Win32_Security",
-  "Win32_System_Com",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Threading",
   "Win32_System_WinRT_Direct3D11",
