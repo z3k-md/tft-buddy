@@ -130,6 +130,7 @@ export function useTokenDrag(options: {
     if (move.verdict !== 'place') return;
     const hex = move.target;
     pending.value = { key: d.key, hex };
+    clearTimeout(pendingTimer);
     pendingTimer = setTimeout(() => (pending.value = null), UNCONFIRMED);
     edit({ kind: d.of === 'unit' ? 'place' : 'place_summon', index, hex });
   }

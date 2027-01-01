@@ -1,5 +1,5 @@
 // `bun test`. What a drag over the board asks of the plan, however the board changes under it.
-import { expect, test } from 'bun:test';
+import { expect, jest, test } from 'bun:test';
 import { ref, shallowRef } from 'vue';
 import { mountSetup, settled } from '../../testing';
 import { geometry, hexOrigin } from './board';
@@ -73,6 +73,22 @@ test('a drop is drawn where it fell until the plan comes back', async () => {
   units.value = [at('jinx', 0, 0)];
   await settled();
   expect(drag.hexOf('jinx#0', front)).toEqual(front);
+});
+
+test('a second drop is drawn for as long as the first was', () => {
+  jest.useFakeTimers();
+  try {
+    const { drag, pull } = setup(at('jinx', 0, 0));
+    pull(jinx, front, { row: 1, col: 1 })();
+    jest.advanceTimersByTime(400);
+    pull(jinx, front, back)();
+    jest.advanceTimersByTime(400);
+    expect(drag.hexOf('jinx#0', front)).toEqual(back);
+    jest.advanceTimersByTime(200);
+    expect(drag.hexOf('jinx#0', front)).toEqual(front);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('a unit dropped on another swaps with it, and a summon only moves', () => {
