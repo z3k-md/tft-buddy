@@ -198,6 +198,9 @@ impl Payload for StatsPack {
         self.collab.is_some() && self.finishes.is_some()
     }
 
+    // No `older_than`: what the server says is current is, so a bad pack is taken back by sending the
+    // one before it.
+
     /// Rows pointing past `items`.
     fn problem(&self) -> Option<String> {
         let n = self.items.len() as u32;
