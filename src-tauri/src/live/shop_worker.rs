@@ -2,7 +2,6 @@
 //! planner, which turns it into shop marks), and to the game-state reader. A panic in any of them
 //! is reported and the reads go on.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
@@ -12,6 +11,7 @@ use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::shop::{ShopRead, ShopReader};
 use crossbeam_channel::Receiver;
 
+use crate::live::guarded::Guarded;
 use crate::live::handoff::{Handoff, Run, Tagged};
 use crate::live::screen_reader::ScreenReader;
 use crate::live::turnover::Turnover;
@@ -89,36 +89,6 @@ pub fn run(
     }
 }
 
-/// Something whose panic mustn't stop the reads.
-struct Guarded<T> {
-    inner: T,
-    /// What the player is told panicked. Where it did is in the log.
-    name: &'static str,
-    shared: Arc<Shared>,
-    /// A panic was reported: once is enough.
-    warned: bool,
-}
-
-impl<T> Guarded<T> {
-    fn new(inner: T, name: &'static str, shared: &Arc<Shared>) -> Self {
-        Self {
-            inner,
-            name,
-            shared: shared.clone(),
-            warned: false,
-        }
-    }
-
-    /// `None` when it panicked.
-    fn call<R>(&mut self, f: impl FnOnce(&mut T) -> R) -> Option<R> {
-        let called = catch_unwind(AssertUnwindSafe(|| f(&mut self.inner))).ok();
-        if called.is_none() && !std::mem::replace(&mut self.warned, true) {
-            self.shared.error(format!("{} panicked", self.name));
-        }
-        called
-    }
-}
-
 struct Worker<S> {
     handoff: Arc<Handoff>,
     shared: Arc<Shared>,
@@ -131,7 +101,7 @@ struct Worker<S> {
 impl<S: ShopSink> Worker<S> {
     /// The next read is the first of a run, or follows one that failed.
     fn restart(&mut self) {
-        self.reader.inner.reset();
+        self.reader.call(ShopReader::reset);
         self.turnover = Turnover::default();
         self.sink.call(ShopSink::restart);
     }
@@ -198,8 +168,8 @@ impl<S: ShopSink> Worker<S> {
                 screen.call(|screen| screen.shop(read, t_ms));
             }
         });
-        let traits = self.sink.call(|sink| sink.wants_traits());
-        self.reader.inner.set_traits(traits.unwrap_or(true));
+        let traits = self.sink.call(|sink| sink.wants_traits()).unwrap_or(true);
+        self.reader.call(|reader| reader.set_traits(traits));
     }
 }
 
@@ -256,20 +226,6 @@ mod tests {
             true
         }
         fn restart(&mut self) {}
-    }
-
-    #[test]
-    fn a_panic_is_told_once_and_the_next_call_still_goes_through() {
-        let settings = crate::settings::SettingsStore::open("unsaved.json".into());
-        let shared = Arc::new(Shared::new(settings));
-        let mut guarded = Guarded::new(0, "the count", &shared);
-        assert_eq!(guarded.call(|_| -> u8 { panic!("a bad read") }), None);
-        let told = |shared: &Shared| shared.status().last_error.map(|e| e.message);
-        assert_eq!(told(&shared).as_deref(), Some("the count panicked"));
-        shared.error("something since");
-        assert_eq!(guarded.call(|_| -> u8 { panic!("another") }), None);
-        assert_eq!(told(&shared).as_deref(), Some("something since"));
-        assert_eq!(guarded.call(|count| *count + 1), Some(1));
     }
 
     /// What a worker reads of the frames `send` puts and tells it of, before it's shut down.
