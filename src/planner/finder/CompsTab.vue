@@ -1,7 +1,7 @@
 <script setup lang="ts">
   // The Comps tab: the player's saved boards, then the ranked comps (compList.ts). Either
   // opens with a click.
-  import { computed, onBeforeUnmount, onDeactivated, ref } from 'vue';
+  import { computed, ref } from 'vue';
   import type { CatalogIndex } from '../catalog';
   import { firstRows, headingOf, type CompList } from './compList';
   import { useMarkedInView } from './cursor';
@@ -18,6 +18,7 @@
   import { termKey, unitsOf } from '../rules/terms';
   import type { StatsOverview, Term } from '../../contract';
   import { tips } from '../tips/tips';
+  import { useSure } from '../useSure';
 
   const props = defineProps<{
     index: CatalogIndex;
@@ -65,21 +66,7 @@
   useMarkedInView(markedId, root, finish);
 
   /** The saved board whose × was clicked once. */
-  const deleting = ref<string | null>(null);
-  let forget = 0;
-  function letGo() {
-    clearTimeout(forget);
-    deleting.value = null;
-  }
-  onBeforeUnmount(letGo);
-  onDeactivated(letGo);
-  function remove(id: string) {
-    const sure = deleting.value === id;
-    letGo();
-    if (sure) return emit('remove', id);
-    deleting.value = id;
-    forget = window.setTimeout(letGo, 2500);
-  }
+  const { asking: deleting, sure } = useSure();
 
   const now = useNow();
   const source = computed(() => {
@@ -109,7 +96,7 @@
             :class="{ sure: deleting === p.id }"
             v-on="tips.label(deleting === p.id ? 'Click again to delete' : 'Delete')"
             :aria-label="`Delete ${p.name}`"
-            @click.stop="remove(p.id)"
+            @click.stop="sure(p.id) && emit('remove', p.id)"
           >
             {{ deleting === p.id ? 'Delete?' : '×' }}
           </button>

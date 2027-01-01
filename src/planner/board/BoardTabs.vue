@@ -15,6 +15,7 @@
   import { tips } from '../tips/tips';
   import { MAX_TABS } from '../../contract';
   import type { PlanActions } from '../usePlanActions';
+  import { useSure } from '../useSure';
   import { clientRect, cssZoom } from '../../ui/zoom';
   import { CTRL } from '../../platform';
 
@@ -41,22 +42,14 @@
   }
 
   /** The board that would be lost, whose × was clicked once. */
-  const closing = ref<string | null>(null);
-  let forget = 0;
-  function letGo() {
-    clearTimeout(forget);
-    closing.value = null;
-  }
-  onBeforeUnmount(letGo);
+  const { asking: closing, sure, letGo } = useSure();
   /** The last board, when it's blank, has nothing to close. */
   const closes = (b: OpenBoard) => props.boards.length > 1 || !b.blank;
   function close(b: OpenBoard) {
     if (!closes(b)) return;
-    const sure = !b.loses || closing.value === b.plan_id;
-    letGo();
-    if (sure) return void edit({ kind: 'close', plan_id: b.plan_id });
-    closing.value = b.plan_id;
-    forget = window.setTimeout(letGo, 2500);
+    if (!b.loses) letGo();
+    else if (!sure(b.plan_id)) return;
+    void edit({ kind: 'close', plan_id: b.plan_id });
   }
 
   const sureTitle = (b: OpenBoard) =>
