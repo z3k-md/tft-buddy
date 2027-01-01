@@ -16,6 +16,22 @@ enum Asked {
     Check(usize),
 }
 
+impl Asked {
+    /// A reader gets only the picture, and each read has a shape of its own: a check is one name
+    /// wide, a row all five cards, and the traits' row is the taller one.
+    fn of(image: &RgbaImage) -> Self {
+        let name_wide = (layout::CARD_NAME.w * SCALE) as u32;
+        if image.width() < name_wide {
+            let strip = (layout::CARD_NAME.h * SCALE).round() as u32 + GAP;
+            Self::Check(((image.height() - GAP) / strip) as usize)
+        } else if image.height() > layout::CARD_TRAITS.h as u32 {
+            Self::Traits
+        } else {
+            Self::Names
+        }
+    }
+}
+
 /// Reads the names it is given across the names row, two trait lines a card ("Trait" and
 /// the name) across the taller traits row, and for an isolated read the next queued texts
 /// (one per strip; with none queued, the names when all five are asked, else nothing).
@@ -35,11 +51,9 @@ impl TextReader for FakeOcr {
             w: 40.0,
             h: 20.0,
         };
-        // The isolated read's sheet is narrow: one strip a card, stacked.
-        if image.width() < 1000 {
-            let row = (layout::CARD_NAME.h * SCALE).round() as u32;
-            let n = ((image.height() - GAP) / (row + GAP)) as usize;
-            self.asked.lock().unwrap().push(Asked::Check(n));
+        let asked = Asked::of(image);
+        self.asked.lock().unwrap().push(asked);
+        if let Asked::Check(n) = asked {
             let texts = self.checks.lock().unwrap().pop_front().unwrap_or_else(|| {
                 if n == SHOP_SLOTS {
                     self.names.clone()
@@ -47,7 +61,7 @@ impl TextReader for FakeOcr {
                     vec![""; n]
                 }
             });
-            let pitch = (row + GAP) as f32;
+            let pitch = layout::CARD_NAME.h * SCALE + GAP as f32;
             return Ok(vec![OcrLine {
                 words: texts
                     .iter()
@@ -58,8 +72,7 @@ impl TextReader for FakeOcr {
         }
         // Each row is cropped and scaled; lay one word per card across it.
         let w = image.width() as f32 / SHOP_SLOTS as f32;
-        if image.height() > 100 {
-            self.asked.lock().unwrap().push(Asked::Traits);
+        if asked == Asked::Traits {
             let line = |y: f32, text: &dyn Fn(usize) -> String| OcrLine {
                 words: (0..SHOP_SLOTS)
                     .map(|i| OcrWord {
@@ -73,7 +86,6 @@ impl TextReader for FakeOcr {
                 line(60.0, &|_| "Trait".to_owned()),
             ]);
         }
-        self.asked.lock().unwrap().push(Asked::Names);
         Ok(vec![OcrLine {
             words: self
                 .names
