@@ -17,7 +17,7 @@ function onBoard(h: Hex): boolean {
 }
 
 /** Hex key → the plan index standing there. */
-export function occupancy(units: readonly PlanUnit[]): Map<number, number> {
+function occupancy(units: readonly PlanUnit[]): Map<number, number> {
   const out = new Map<number, number>();
   units.forEach((u, i) => {
     if (u.hex) out.set(hexKey(u.hex), i);

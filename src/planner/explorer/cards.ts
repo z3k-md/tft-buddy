@@ -61,7 +61,7 @@ export function toFilters(cards: readonly Card[]): Filter[] {
 }
 
 /** Whether an "or" joins it to one beside it. */
-export const isEither = (cards: readonly Card[], at: number) => cards[at].or || !!cards[at + 1]?.or;
+const isEither = (cards: readonly Card[], at: number) => cards[at].or || !!cards[at + 1]?.or;
 const sole = (cards: readonly Card[]) => cards.filter((_, at) => !isEither(cards, at));
 /** What every game has because a card says so. */
 export const termsAlone = (cards: readonly Card[]): Term[] =>

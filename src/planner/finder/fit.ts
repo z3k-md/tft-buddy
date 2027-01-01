@@ -28,7 +28,7 @@ export interface BoardChange extends Change {
 }
 
 /** The best few to replace, and joining, which always has a place. */
-export function changesOf({ unit_id: into, team }: Question, { joins, replaces }: Fit) {
+function changesOf({ unit_id: into, team }: Question, { joins, replaces }: Fit) {
   const size = team.length;
   const swaps = replaces.slice(0, joins ? SHOWN - 1 : SHOWN);
   const changes: BoardChange[] = swaps.map(({ unit_id: out, delta, games }) => ({
