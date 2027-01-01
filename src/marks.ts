@@ -12,26 +12,24 @@ export interface MarksSwitch {
   set(on: boolean): Promise<void>;
 }
 
-/** A switch that saves through `save`, which resolves to the setting as saved. */
+/** A switch that saves through `save`, which resolves to the setting as saved, in the order asked. */
 export function createMarksSwitch(save: (on: boolean) => Promise<boolean>): MarksSwitch {
   const on = ref(true);
-  // While a flip is being saved, a status sent before it would flip the switch back.
+  let saved = true;
+  // While a flip is being saved, what was saved before it would flip the switch back.
   let saving = 0;
   return {
     on: readonly(on),
     fromStatus(shopMarks) {
-      if (saving === 0) on.value = shopMarks;
+      if (!saving) on.value = saved = shopMarks;
     },
     async set(next) {
       saving++;
       on.value = next;
       try {
-        on.value = await save(next);
-      } catch (e) {
-        on.value = !next;
-        throw e;
+        saved = await save(next);
       } finally {
-        saving--;
+        if (!--saving) on.value = saved;
       }
     },
   };
