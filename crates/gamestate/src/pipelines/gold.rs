@@ -3,7 +3,8 @@
 //! The digits are picked out of the cut by colour (pale, unsaturated) and shape (glyph-sized
 //! blobs on one line, just right of the gold coin), drawn clean on black, and read as a row of
 //! copies, which must agree. A digit a tooltip clips is no longer glyph-sized: a number with such
-//! a stump beside it is taken for covered, not read as the digits left whole ("45" as 5).
+//! a stump beside it is taken for covered, not read as the digits left whole ("45" as 5), and so is
+//! one that ends too soon for where the coin and number are centred ("45" as 4).
 
 use std::sync::Arc;
 
@@ -30,6 +31,11 @@ const GAPS: [f32; 3] = [1.0, 0.6, 1.5];
 /// wide. In a small window they may touch.
 const PITCH: f32 = 0.8;
 
+/// The least that the number's middle is from the cut's left, reference units. The coin and the number
+/// are centred together ([`crate::layout::GOLD`]), so it hardly moves: it was 50 or more in 1,547
+/// recorded cuts, and under 48.5 in all of them with the last digit covered.
+const MIDDLE: f32 = 49.25;
+
 /// The digits are at least this bright, however dimmed the screen.
 const MIN_PEAK: u8 = 80;
 
@@ -43,7 +49,7 @@ impl Pipeline for GoldPipeline {
     }
 
     fn read(&mut self, cut: &Cut) -> Reading {
-        let Some(digits) = digits(&cut.image) else {
+        let Some(digits) = digits(&cut.image, cut.screen().scale) else {
             return Reading::Gold { gold: None };
         };
         let reads = GAPS.iter().map(|&gap| {
@@ -84,8 +90,9 @@ struct Digits {
     count: usize,
 }
 
-/// The gold's digits, or `None` when the cut holds no number beside a coin.
-fn digits(image: &RgbaImage) -> Option<Digits> {
+/// The gold's digits, or `None` when the cut, `scale` pixels to the reference unit, holds no whole
+/// number beside a coin.
+fn digits(image: &RgbaImage, scale: f32) -> Option<Digits> {
     let (w, h) = image.dimensions();
     // Lit or dimmed, the digits are the brightest pale thing in the cut.
     let pale = image.pixels().filter(|p| is_pale(p));
@@ -106,7 +113,8 @@ fn digits(image: &RgbaImage) -> Option<Digits> {
 
     let number = number(image, &glyphs, peak)?;
     let at = bounds(number.iter().copied())?;
-    if rest.iter().any(|b| is_stump(b, at, number[0])) {
+    let ends_early = at.x as f32 + at.w as f32 / 2.0 < MIDDLE * scale;
+    if ends_early || rest.iter().any(|b| is_stump(b, at, number[0])) {
         return None;
     }
     let mut ink = RgbaImage::from_pixel(at.w, at.h, Rgba([0, 0, 0, 255]));
@@ -200,9 +208,16 @@ mod tests {
 
     #[test]
     fn a_number_with_a_clipped_digit_is_no_number() {
-        let cut = |first_top: u32| digits(&two_digits(first_top)).map(|d| d.ink.dimensions());
+        let cut = |first_top: u32| digits(&two_digits(first_top), 1.0).map(|d| d.ink.dimensions());
         assert_eq!(cut(17), Some((30, 19)));
         // A tooltip over the top of the first: not the second alone.
         assert_eq!(cut(28), None);
+    }
+
+    #[test]
+    fn a_number_with_its_last_digit_covered_is_no_number() {
+        let mut covered = two_digits(17);
+        fill(&mut covered, 54, 0, 81, 48, [10, 25, 30]);
+        assert_eq!(read(covered, &["1 1 1"]), None);
     }
 }

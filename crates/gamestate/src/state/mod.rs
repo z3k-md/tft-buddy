@@ -183,6 +183,12 @@ impl GameState {
                 doubt
             }
             Reading::Level { level } => {
+                // A 10 with its 0 covered reads as 1, which no level goes back to.
+                let past_1 = self.level.value > Some(1);
+                let level = level.map(|f| Field {
+                    value: f.value.filter(|&level| level > 1 || !past_1),
+                    ..f
+                });
                 let doubt = self.level.read(level, t_ms, &rules::LEVEL);
                 self.odds = self.level.value.and_then(odds::at);
                 doubt
@@ -530,6 +536,18 @@ mod tests {
         assert_eq!(s.odds, odds::at(5), "held, and 8 is in doubt");
         s.apply(level(8), 4);
         assert_eq!(s.odds, odds::at(8));
+    }
+
+    #[test]
+    fn a_10_with_its_0_covered_is_no_level_1() {
+        let mut s = GameState::default();
+        s.apply(level(1), 1);
+        assert_eq!(s.level.now(), Some(&1));
+        s.apply(level(9), 2);
+        s.apply(level(9), 3);
+        s.apply(level(1), 4);
+        s.apply(level(1), 5);
+        assert_eq!(s.level.value, Some(9));
     }
 
     #[test]
