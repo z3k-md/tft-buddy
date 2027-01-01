@@ -21,7 +21,7 @@ use buddy_vision::Frame;
 use buddy_vision::ocr::TextReader;
 
 use self::lane::{Put, REREAD_AFTER, Slot};
-use self::live::Live;
+use self::live::{Live, Taken};
 use crate::collector::Collector;
 use crate::cut::{Region, Seen};
 use crate::gate::{Scene, Verdict};
@@ -211,8 +211,9 @@ impl Hub {
         let moved = recent.is_some();
         let shop = cards.clone();
         let fresh = Fresh::new(Reading::Shop { shop }, t_ms, ms, &mut live.watch);
-        let doubt = live.take(fresh, moved);
-        live.shop_read = cards.filter(|_| !doubt).map(|c| (c, Instant::now()));
+        let taken = live.take(fresh);
+        taken.log(moved);
+        live.shop_read = cards.filter(|_| !taken.doubt).map(|c| (c, Instant::now()));
     }
 
     /// Logs how long ago each region on screen was last seen as the state has it: what whoever
@@ -330,25 +331,24 @@ impl Shared {
 
     /// Applies a lane's reading of a cut, if it still counts. A player list may settle a new match: the
     /// new epoch begins here, and the list is its first reading. The collector moves along, and the
-    /// cuts waiting from before are dropped. Says whether the reading left a field in doubt. `moved` is
-    /// for [`Live::take`].
-    fn commit(&self, put: &Put, reading: Reading, ms: f32, moved: bool) -> bool {
+    /// cuts waiting from before are dropped.
+    fn commit(&self, put: &Put, reading: Reading, ms: f32) -> Option<Taken> {
         let _span = buddy_perf::span("lane.commit");
         let live = &mut *lock(&self.live);
         let (region, t_ms) = (put.cut.region(), put.cut.meta.t_ms);
         if !live.counts(put.generation, region, t_ms) {
-            return false;
+            return None;
         }
         let fresh = Fresh::new(reading, t_ms, ms, &mut live.watch);
         let new_match = fresh.new_match;
-        let doubt = live.take(fresh, moved);
+        let taken = live.take(fresh);
         if let Some(m) = new_match {
             if let Some(collector) = &self.collector {
                 collector.new_match(live.generation(), m);
             }
             self.clear_slots();
         }
-        doubt
+        Some(taken)
     }
 
     /// Lets a pipeline see the state ([`Pipeline::see`]) before it reads a cut of epoch

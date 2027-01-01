@@ -190,7 +190,7 @@ impl Worker {
             shared.unchanged(put.generation, region, t_ms);
             return last;
         }
-        // Not read again only because it was time to.
+        // The last read needed no second look yet, so this one is for what has changed in the picture.
         let moved = last.is_some_and(|l| l.doubt_ms.is_none() && l.at.elapsed() < REREAD_AFTER);
 
         let pipeline = self.pipeline.get_or_insert_with(|| (self.make)(region));
@@ -205,7 +205,10 @@ impl Worker {
         self.failures = 0;
 
         shared.collect(put, &reading);
-        let doubt = shared.commit(put, reading, ms, moved);
+        let taken = shared.commit(put, reading, ms);
+        if let Some(taken) = &taken {
+            taken.log(moved);
+        }
         if region == Region::Board {
             shared.show_collector(put);
         }
@@ -213,7 +216,7 @@ impl Worker {
             print: put.print.clone(),
             generation: put.generation,
             at: Instant::now(),
-            doubt_ms: doubt.then_some(t_ms),
+            doubt_ms: taken.is_some_and(|t| t.doubt).then_some(t_ms),
         })
     }
 

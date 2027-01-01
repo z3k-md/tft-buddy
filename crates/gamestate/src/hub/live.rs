@@ -112,9 +112,8 @@ impl Live {
         lane.skipped += 1;
     }
 
-    /// Takes in what was read of a cut, and logs what came of it. `moved` says that the region looked
-    /// unlike when it was last read. Says whether a field was left in doubt.
-    pub fn take(&mut self, fresh: Fresh, moved: bool) -> bool {
+    /// Takes in what was read of a cut, and tells those who wait if it's news.
+    pub fn take(&mut self, fresh: Fresh) -> Taken {
         let (region, t_ms) = (fresh.reading.region(), fresh.t_ms);
         let new_match = fresh.new_match.is_some();
         if new_match {
@@ -124,45 +123,26 @@ impl Live {
         let stood = (region == Region::Board).then(|| self.state.placed());
         let doubt = self.state.take(fresh);
         let after = self.state.since(region);
-        let outcomes: Vec<_> = before
-            .iter()
-            .zip(&after)
-            .map(|(was, is)| is.after(was))
-            .collect();
-        let changed = |o: &Outcome| matches!(o, Outcome::Changed | Outcome::Seconded(_));
+        let outcomes = before.iter().zip(&after).map(|(was, is)| is.after(was));
+        let taken = Taken {
+            region,
+            t_ms,
+            doubt,
+            outcomes: outcomes.collect(),
+        };
+        if taken.changed() {
+            let lane = self.state.lanes.entry(region.name()).or_default();
+            lane.landed = Some(Instant::now());
+        }
         // What has no field of its own (a tooltip, the loading screen) is news each time it's read.
         if new_match
-            || outcomes.is_empty()
-            || outcomes.iter().any(changed)
+            || taken.changed()
+            || taken.outcomes.is_empty()
             || stood.is_some_and(|stood| stood != self.state.placed())
         {
             self.news.raise();
         }
-        if !buddy_perf::on() {
-            return doubt;
-        }
-        buddy_perf::took_since("state.read", region.name(), t_ms);
-        for outcome in &outcomes {
-            match *outcome {
-                Outcome::Doubted => buddy_perf::count("state.doubted", region.name()),
-                Outcome::Seconded(first) => {
-                    let took = Duration::from_millis(t_ms.saturating_sub(first));
-                    buddy_perf::took("state.seconded", region.name(), took);
-                }
-                Outcome::Same | Outcome::Changed => {}
-            }
-        }
-        if outcomes.iter().any(changed) {
-            let lane = self.state.lanes.entry(region.name()).or_default();
-            lane.landed = Some(Instant::now());
-        }
-        if moved && !outcomes.is_empty() {
-            buddy_perf::count("lane.moved", region.name());
-            if outcomes.iter().all(|s| *s == Outcome::Same) {
-                buddy_perf::count("lane.moved_for_nothing", region.name());
-            }
-        }
-        doubt
+        taken
     }
 
     /// The regions on screen that were seen since they came, and when each last was, Unix ms. The
@@ -181,6 +161,48 @@ impl Live {
             .filter(lasting)
             .filter_map(seen)
             .collect()
+    }
+}
+
+/// What came of a reading the state took in.
+pub(super) struct Taken {
+    region: Region,
+    t_ms: u64,
+    /// It left a field in doubt.
+    pub doubt: bool,
+    /// What it did to each of its region's fields.
+    outcomes: Vec<Outcome>,
+}
+
+impl Taken {
+    fn changed(&self) -> bool {
+        let changed = |o: &Outcome| matches!(o, Outcome::Changed | Outcome::Seconded(_));
+        self.outcomes.iter().any(changed)
+    }
+
+    /// Puts it in the performance log. `moved` says that the region looked unlike when it was last read.
+    pub fn log(&self, moved: bool) {
+        if !buddy_perf::on() {
+            return;
+        }
+        let region = self.region.name();
+        buddy_perf::took_since("state.read", region, self.t_ms);
+        for outcome in &self.outcomes {
+            match *outcome {
+                Outcome::Doubted => buddy_perf::count("state.doubted", region),
+                Outcome::Seconded(first) => {
+                    let took = Duration::from_millis(self.t_ms.saturating_sub(first));
+                    buddy_perf::took("state.seconded", region, took);
+                }
+                Outcome::Same | Outcome::Changed => {}
+            }
+        }
+        if moved && !self.outcomes.is_empty() {
+            buddy_perf::count("lane.moved", region);
+            if self.outcomes.iter().all(|o| *o == Outcome::Same) {
+                buddy_perf::count("lane.moved_for_nothing", region);
+            }
+        }
     }
 }
 
