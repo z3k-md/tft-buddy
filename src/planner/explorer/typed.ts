@@ -2,7 +2,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { MAX_FILTERS, type Term } from '../../contract';
 import type { CatalogIndex } from '../catalog';
-import type { TermHit, TermSearch } from '../search/termSearch';
+import type { NameHit, TermSearch } from '../search/termSearch';
 import { MAX_HELD } from '../items';
 import { cardOf, termsAlone, twoStars, withTerms, type Card } from './cards';
 import type { Filters } from './filters';
@@ -10,8 +10,7 @@ import { isCounted } from './fromSearch';
 
 export interface Match {
   term: Term;
-  /** "Champion", "Emblem". */
-  kind: string;
+  kind: NameHit['kind'];
   /** The filters with it, and with all that's typed before it. */
   cards: Card[];
 }
@@ -40,20 +39,22 @@ function readTyped(
     return card && !card.without ? card.term : twoStars(term.id);
   }
   /** An item is on the champion typed before it. An emblem says nothing of who. */
-  function placed(line: readonly TermHit[]): Term[] {
+  function placed(line: readonly NameHit[]): Term[] {
     let on: string | null = null;
-    return line.map(({ term, starred }) => {
+    return line.map(({ term, numbered }) => {
       if (term.kind === 'unit') {
         on = term.id;
-        return atStar(term, starred);
+        return atStar(term, numbered);
       }
       if (term.kind !== 'item' || index.item(term.id)?.kind === 'emblem') return term;
       return { ...term, on: term.on ?? on };
     });
   }
-  const lines = read.hits
-    .filter((h) => !h.comp && isCounted(index, h.term))
-    .map((h) => ({ kind: h.kind, terms: placed([...read.done, h]) }));
+  const lines = read.hits.flatMap((h) =>
+    h.kind !== 'Comp' && isCounted(index, h.term)
+      ? [{ kind: h.kind, terms: placed([...read.done, h]) }]
+      : []
+  );
   const hits = lines.flatMap(({ kind, terms }) => {
     const after = withTerms(cards, terms);
     return after ? [{ term: terms[terms.length - 1], kind, cards: after }] : [];

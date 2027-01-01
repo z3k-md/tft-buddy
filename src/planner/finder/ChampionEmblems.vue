@@ -20,12 +20,12 @@
     actions: PlanActions;
   }>();
   const emit = defineEmits<{ light: [traitId: string | null] }>();
-  const { question, hit, pick } = props.finder;
+  const { question, comp, pick } = props.finder;
 
   const SHOWN = 3;
   const emblems = computed(() => {
     const unit = onlyUnit(question.value);
-    if (!unit || hit.value?.comp) return [];
+    if (!unit || comp.value) return [];
     const all = (props.pack?.emblems ?? []).flatMap(({ item_id: id, holders }) => {
       const on = holders.find((h) => h.unit_id === unit.id);
       const trait = props.index.item(id)?.grants_trait;

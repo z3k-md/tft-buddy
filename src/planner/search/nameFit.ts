@@ -47,17 +47,15 @@ export function typoFit(name: NameKeys, typed: readonly string[]): number | null
  * champions. */
 function apart(name: NameKeys, typed: readonly string[]): boolean {
   const left = [...name.words];
-  let short = name.nicks.length > 0 || name.initials.length > 0;
-  return [...typed]
-    .sort((a, b) => b.length - a.length)
-    .every((w) => {
-      const starts = left.findIndex((x) => x.startsWith(w));
-      const at = starts >= 0 ? starts : left.findIndex((x) => x.includes(w));
-      if (at >= 0) left.splice(at, 1);
-      else if (short && (name.initials === w || name.nicks.includes(w))) short = false;
-      else return false;
-      return true;
-    });
+  const short: string[] = [];
+  for (const w of typed.toSorted((a, b) => b.length - a.length)) {
+    const starts = left.findIndex((x) => x.startsWith(w));
+    const at = starts >= 0 ? starts : left.findIndex((x) => x.includes(w));
+    if (at >= 0) left.splice(at, 1);
+    else short.push(w);
+  }
+  // What players call it stands for all of it, so for one of them.
+  return short.length < 2 && short.every((w) => name.initials === w || name.nicks.includes(w));
 }
 
 /** How many letters `typed` is off from the start of `name`: added, missed, wrong or swapped.

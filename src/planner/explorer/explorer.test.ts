@@ -78,6 +78,17 @@ describe('useExplorer', () => {
     expect(filters()).toEqual(["Kayle 1 +Guinsoo's Rageblade"]);
   });
 
+  test('a champion already filtered by is offered only when nothing else is meant', () => {
+    const { explorer, type } = setup();
+    type('kayle');
+    const names = (text: string) => {
+      explorer.text.value = text;
+      return explorer.hits.value.map(({ term }) => term.id);
+    };
+    expect(names('kayle')).toEqual([KAYLE]);
+    expect(names('ka')).not.toContain(KAYLE);
+  });
+
   test('a "not" and back keeps what a champion was wanted with', () => {
     const { explorer, type, filters } = setup();
     type('kayle guinsoo');

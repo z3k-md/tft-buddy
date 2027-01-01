@@ -16,7 +16,7 @@ const terms = (...lines: string[]) =>
     const { done, hits } = search.read(line, on);
     return mergeTerms(
       on,
-      [...done, ...hits.slice(0, 1)].map((h) => h.term)
+      [...done, ...hits.slice(0, 1)].flatMap((h) => (h.kind === 'Comp' ? [] : [h.term]))
     );
   }, []);
 const line = (...lines: string[]) =>
@@ -38,6 +38,15 @@ describe('TermSearch', () => {
       ['slayer spat', 'Slayer Emblem'],
     ])
       expect(hits(typed)[0]).toBe(name);
+  });
+
+  test('a number beside a champion leaves a trait after it open', () => {
+    expect(hits('kayle 3* penta').slice(0, 3)).toEqual([
+      '3 Pentakill',
+      '5 Pentakill',
+      '7 Pentakill',
+    ]);
+    expect(hits('kayle 3 pentakill')).toEqual(['3 Pentakill']);
   });
 
   test('a typo or two is forgiven only when nothing fits as typed', () => {
@@ -121,6 +130,10 @@ describe('TermSearch', () => {
   });
 
   test('a champion already there is found, and not added twice', () => {
+    // Whatever star they're at, it's another that's looked for.
+    const kayle = { ...terms('kayle')[0], star: 2, exact: true } as Term;
+    expect(hits('ka')).toContain('Kayle');
+    expect(hits('ka', [kayle])).not.toContain('Kayle');
     expect(hits('kayle', terms('kayle'))[0]).toBe('Kayle');
     expect(line('kayle', 'kayle')).toBe('Kayle');
   });
@@ -148,18 +161,18 @@ describe('TermSearch', () => {
 
     test('the start of a name finds it, before what its words mean', () => {
       expect(first('jazz ji')).toMatchObject({
-        name: 'Jazz Jinx',
         kind: 'Comp',
-        comp: 'Jazz Jinx',
+        key: 'Jazz Jinx',
+        name: 'Jazz Jinx',
+        carry: { id: 'DA_Jinx19' },
       });
-      expect(first('jazz jinx').term.id).toBe('DA_Jinx19');
       expect(named.read('jazz jinx', []).hits[1].name).toBe('Jinx');
-      expect(first('pentakill mordekaiser k').comp).toBe('Pentakill Mordekaiser · Kayle');
+      expect(first('pentakill mordekaiser k').name).toBe('Pentakill Mordekaiser · Kayle');
     });
 
     test('a champion, an item or a trait of that name is what it means', () => {
       for (const text of ['jazz', 'jinx', 'pentakill', 'kayle ie'])
-        expect(named.read(text, []).hits.some((h) => h.comp)).toBe(false);
+        expect(named.read(text, []).hits.some((h) => h.kind === 'Comp')).toBe(false);
     });
   });
 
@@ -167,6 +180,6 @@ describe('TermSearch', () => {
     const named = index.units.filter((u) => u.name.startsWith('S')).map((u) => u.id);
     const last = named.at(-1)!;
     const found = new TermSearch(index, new Map([[last, 9]])).read('s', []).hits;
-    expect(found[0].term.id).toBe(last);
+    expect(found[0]).toMatchObject({ term: { id: last } });
   });
 });

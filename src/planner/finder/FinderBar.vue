@@ -48,10 +48,10 @@
   /** What the lit match adds to the text. */
   const ghost = computed(() => {
     if (!hit.value) return '';
-    const { term, name } = hit.value;
+    const { kind, name } = hit.value;
     const names = [name];
     // "penta" goes on as "kill 3": the count can follow the name.
-    if (term.kind === 'trait') names.unshift(`${props.index.trait(term.id)?.name} ${term.count}`);
+    if (kind === 'Trait') names.unshift(name.replace(/^(\d+) (.+)/, '$2 $1'));
     const lastWord = text.value.trim().split(/\s+/).at(-1) ?? '';
     for (const typed of [text.value, lastWord])
       for (const whole of names)

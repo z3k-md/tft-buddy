@@ -94,7 +94,7 @@ describe('useFinder', () => {
     const comp = pack.comps.find((c) => c.lineups.length && c.name.includes(' '))!;
     finder.text.value = comp.name;
     await settled();
-    expect(finder.hit.value?.comp).toBe(comp.key);
+    expect(finder.comp.value).toBe(comp.key);
     expect(finder.addable(finder.hit.value!)).toBe(false);
     expect(asked.at(-1)).toBe(index.nameOf(comp.carries[0]));
   });

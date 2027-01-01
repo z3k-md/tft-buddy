@@ -57,7 +57,7 @@ const TOP_SHARE = 0.03;
 
 /** The few comps a search is mostly about, the best first: the one with `key`, those on enough of
  * its games, then the rest. */
-export function topComps(comps: readonly ListedComp[], key?: string): ListedComp[] {
+export function topComps(comps: readonly ListedComp[], key: string | null = null): ListedComp[] {
   const least = TOP_SHARE * comps.reduce((sum, c) => sum + c.count, 0);
   const rank = (c: ListedComp) => (c.key === key ? 0 : c.count >= least ? 1 : 2);
   return sortComps(comps, 'avg_place')
@@ -79,7 +79,7 @@ type CompListRow = { id: string; board: PlanSummary } | { id: string; comp: List
 export type CompList = ReturnType<typeof useCompList>;
 
 export function useCompList({ index, bridge, pack, plans, finder }: CompListOptions) {
-  const { question, levels, text, hit, answer, ranked, tab } = finder;
+  const { question, levels, text, hit, comp, answer, ranked, tab } = finder;
   const sort = ref<CompSort>('avg_place');
   /** Which of a comp's boards count, with nothing searched. */
   const emblems = ref<EmblemFilter>('any');
@@ -125,7 +125,7 @@ export function useCompList({ index, bridge, pack, plans, finder }: CompListOpti
   /** What Top has of the list: of its first section. A comp named is ahead of the player's boards,
    * but for one of that name. */
   const top = computed(() => {
-    const key = hit.value?.comp;
+    const key = comp.value;
     const typed = nameKey(text.value);
     const boards = saved.value.filter((p) => !key || nameKey(p.name).startsWith(typed));
     const { without = [], comps = [] } = unsorted.value.at(0) ?? {};

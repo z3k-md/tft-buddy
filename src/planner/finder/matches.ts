@@ -2,7 +2,7 @@
 import { computed, ref, type Ref } from 'vue';
 import { nameKey, type CatalogIndex } from '../catalog';
 import type { OverviewPack, StatsComp, Term } from '../../contract';
-import { NOTHING, TermSearch, type TermHit } from '../search/termSearch';
+import { NOTHING, TermSearch, type NameHit, type TermHit } from '../search/termSearch';
 
 /** How often each champion is on the pack's usual boards. */
 function playedUnits(comps: readonly StatsComp[]): Map<string, number> {
@@ -12,6 +12,8 @@ function playedUnits(comps: readonly StatsComp[]): Map<string, number> {
       played.set(id, (played.get(id) ?? 0) + c.count);
   return played;
 }
+
+const placeable = ({ kind }: TermHit) => kind === 'Champion' || kind === 'Emblem';
 
 export function useMatches(
   index: Readonly<Ref<CatalogIndex | null>>,
@@ -40,11 +42,8 @@ export function useMatches(
     if (!read) return NOTHING;
     if (pack.value) return read;
     // Without stats an item says nothing, unless it goes on the board.
-    const says = ({ term }: TermHit) =>
-      term.kind === 'unit' || term.kind === 'trait' || isEmblem(term.id);
-    return { ...read, hits: read.hits.filter(says) };
+    return { ...read, hits: read.hits.filter((h) => h.kind === 'Trait' || placeable(h)) };
   });
-  const isEmblem = (id: string) => index.value?.item(id)?.kind === 'emblem';
   const hits = computed(() => reading.value.hits);
 
   /** The match the pointer chose. */
@@ -61,24 +60,26 @@ export function useMatches(
   }
   /** The name two champions share ("Akali") while neither has been picked. */
   const undecided = computed(() => {
-    const [a, b] = hits.value.map((h) => index.value?.unit(h.term.id)?.base_name);
+    const [a, b] = hits.value.map(
+      (h) => h.kind === 'Champion' && index.value?.unit(h.term.id)?.base_name
+    );
     return !moved.value && a && a === b && nameKey(a) === nameKey(typed.value) ? a : null;
   });
   /** Whether a match goes on the board: a champion or an emblem, typed alone. */
-  function addable({ term, comp }: TermHit): boolean {
-    if (comp || reading.value.done.length) return false;
-    return term.kind === 'unit' || isEmblem(term.id);
-  }
+  const addable = (hit: TermHit): hit is NameHit => !reading.value.done.length && placeable(hit);
   /** The terms a match stands for: with those typed before it, but a comp's name is all of what's
    * typed. */
   const termsOf = (hit: TermHit) =>
-    (hit.comp ? [hit] : [...reading.value.done, hit]).map((h) => h.term);
+    hit.kind === 'Comp' ? [hit.carry] : [...reading.value.done, hit].map((h) => h.term);
+  const hit = computed<TermHit | undefined>(() => hits.value[lit.value]);
 
   return {
     search,
     text,
     hits,
-    hit: computed<TermHit | undefined>(() => hits.value[lit.value]),
+    hit,
+    /** The key of the comp the lit match is; null when it's none. */
+    comp: computed(() => (hit.value?.kind === 'Comp' ? hit.value.key : null)),
     lit,
     light,
     move,

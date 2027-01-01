@@ -47,7 +47,7 @@
     light: [traitId: string | null];
     seek: [terms: Term[], levels: Levels | null];
   }>();
-  const { question, hit, par, showItems } = props.finder;
+  const { question, comp: named, par, showItems } = props.finder;
   const { top, markedId } = props.comps;
   const { builds, items, kinds, kind, slams, known, pick, letGo } = useItemList({
     index: () => props.index,
@@ -67,7 +67,7 @@
   /** Who holds what in the comp named, once the search has it. */
   const team = computed(() => {
     const [comp] = top.value.comps;
-    if (!comp || comp.key !== hit.value?.comp) return null;
+    if (!comp || comp.key !== named.value) return null;
     const holders = [...comp.items].filter(([, held]) => held.length);
     return holders.length ? { name: comp.name, holders } : null;
   });
@@ -78,7 +78,7 @@
     const crafted = kind.value === 'completed';
     const best = items.value.slice(0, ITEMS);
     // The switch leaves little room for a name, and there's one champion.
-    const plain = kinds.value.length || (question.value.length === 1 && !hit.value?.comp);
+    const plain = kinds.value.length || (question.value.length === 1 && !named.value);
     return units.value
       .map((id) => ({
         id,

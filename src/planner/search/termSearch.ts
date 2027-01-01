@@ -7,10 +7,10 @@ import { nameKey, type CatalogIndex } from '../catalog';
 import { nicknames } from './nicknames';
 import type { ItemKind, StatsComp, Term } from '../../contract';
 import { isStart, typoFit, wordFit, wordsFit, type NameKeys } from './nameFit';
-import { itemTerm, stepTo, termKey, termName, unitsOf, unitTerm } from '../terms';
+import { itemTerm, stepTo, termName, unitsOf, unitTerm } from '../terms';
 
 /** What a match says an item is. */
-const ITEM_NAMES: Record<ItemKind, string> = {
+const ITEM_NAMES: Record<ItemKind, NameKind> = {
   completed: 'Item',
   component: 'Component',
   emblem: 'Emblem',
@@ -18,34 +18,47 @@ const ITEM_NAMES: Record<ItemKind, string> = {
   artifact: 'Artifact',
   special: 'Item',
 };
-/** Which of two equal matches comes first. */
-const ORDER = ['Champion', 'Item', 'Component', 'Trait', 'Emblem', 'Radiant', 'Artifact'];
+/** What a name can be of. Of two equal matches, the lower comes first. */
+const ORDER = { Champion: 0, Item: 1, Component: 2, Trait: 3, Emblem: 4, Radiant: 5, Artifact: 6 };
+type NameKind = keyof typeof ORDER;
 /** The most hits offered, and how many of them comps. */
 const HITS = 5;
 const COMPS = 3;
 /** The most words read; longer text was pasted by mistake. */
 const WORDS = 30;
 
-export interface TermHit {
+/** Something to search for. */
+export interface NameHit {
+  kind: NameKind;
   term: Term;
-  /** Its star was typed, not just its usual one. */
-  starred?: boolean;
   /** "Kayle", "5 Pentakill". */
   name: string;
-  kind: string;
-  /** The key of the ranked comp it is; its term is who carries it. */
-  comp?: string;
+  /** Its star or its breakpoint was typed. */
+  numbered?: boolean;
 }
+/** A ranked comp. */
+export interface CompHit {
+  kind: 'Comp';
+  key: string;
+  name: string;
+  /** Who carries it. */
+  carry: Term;
+}
+export type TermHit = NameHit | CompHit;
 
 /** What a line means: what's finished on the way, and what the rest of it could be. */
+interface Line {
+  done: NameHit[];
+  hits: NameHit[];
+}
 export interface Reading {
-  done: TermHit[];
+  done: NameHit[];
   hits: TermHit[];
 }
-export const NOTHING: Reading = { done: [], hits: [] };
+export const NOTHING: Line = { done: [], hits: [] };
 
 interface Entry extends NameKeys {
-  hit: TermHit;
+  hit: NameHit;
   /** How much it's played: of two equal matches, the more played first. */
   played: number;
 }
@@ -64,7 +77,7 @@ const words = (name: string) =>
 
 export class TermSearch {
   private entries: Entry[];
-  private comps: { hit: TermHit; key: string }[];
+  private comps: { hit: CompHit; folded: string }[];
 
   /** `played`: how often each champion is, by id. `comps`: the ranked ones, best first. */
   constructor(
@@ -75,10 +88,10 @@ export class TermSearch {
     this.comps = comps.flatMap(({ key, name, carries, core, lineups }) => {
       const carry = [...carries, ...core].find((id) => index.unit(id));
       if (!carry || !lineups.length) return [];
-      const hit = { term: unitTerm(index, carry), name, kind: 'Comp', comp: key };
-      return [{ hit, key: nameKey(name) }];
+      const hit: CompHit = { kind: 'Comp', key, name, carry: unitTerm(index, carry) };
+      return [{ hit, folded: nameKey(name) }];
     });
-    const entry = (term: Term, name: string, kind: string): Entry => {
+    const entry = (term: Term, name: string, kind: NameKind): Entry => {
       // "Radiant IE": a radiant goes by what its item is called.
       const plain = words(name.replace(/^Radiant /, ''));
       const short = plain.length > 1 && kind !== 'Emblem' && kind !== 'Trait';
@@ -120,16 +133,15 @@ export class TermSearch {
     // Typos are forgiven only when the line is nothing as typed: "kayle ie" isn't a "Kayle".
     const exact = this.line(typed, terms, false);
     const { done, hits } = exact.hits.length ? exact : this.line(typed, terms, true);
-    const champions = new Set(unitsOf(terms).map(termKey));
-    const there = (h: TermHit) => champions.has(termKey(h.term));
-    const fresh = hits.filter((h) => !there(h));
-    // Without a number, the first trait found stands open.
-    let open = !/\d/.test(text);
-    const all = (fresh.length ? fresh : hits).flatMap((h) => {
+    const champions = new Set(unitsOf(terms).map((u) => u.id));
+    const fresh = hits.filter((h) => h.numbered || !champions.has(h.term.id));
+    const found = fresh.length ? fresh : hits;
+    // Without a number of its own, the first trait found stands open.
+    const open = found.find((h) => h.kind === 'Trait' && !h.numbered);
+    const all = found.flatMap((h) => {
       if (h.term.kind !== 'trait') return [h];
       const { id, count } = h.term;
-      const counts = open ? this.index.trait(id)!.breakpoints : [count];
-      open = false;
+      const counts = h === open ? this.index.trait(id)!.breakpoints : [count];
       return counts.map((n) => this.trait(id, n));
     });
     // "beach pop" is the trait; "beach pop a" is nothing else's name.
@@ -138,17 +150,17 @@ export class TermSearch {
   }
 
   /** The comps whose name starts like this. */
-  private named(text: string): TermHit[] {
+  private named(text: string): CompHit[] {
     const key = nameKey(text);
     if (key.length < 3) return [];
     return this.comps
-      .filter((c) => c.key.startsWith(key))
+      .filter((c) => c.folded.startsWith(key))
       .slice(0, COMPS)
       .map((c) => c.hit);
   }
 
   /** The emblems a name finds; all of them for none, as far as they fit. */
-  private emblems(name: string): TermHit[] {
+  private emblems(name: string): NameHit[] {
     const whole = nameKey(name);
     const found = this.ranked((e) => {
       if (e.hit.kind !== 'Emblem') return null;
@@ -159,7 +171,7 @@ export class TermSearch {
 
   /** The traits typed at `n`, the last first; with none, those of the champions typed that have
    * such a breakpoint. */
-  private steps(n: number, terms: readonly Term[]): TermHit[] {
+  private steps(n: number, terms: readonly Term[]): NameHit[] {
     const typed = terms.flatMap((t) => (t.kind === 'trait' ? [t.id] : [])).reverse();
     const theirs = terms.flatMap((t) => this.index.unit(t.id)?.traits ?? []);
     const open = [...new Set(theirs)].filter((id) => {
@@ -169,22 +181,22 @@ export class TermSearch {
     return (typed.length ? typed : open).map((id) => this.trait(id, n));
   }
 
-  private trait(id: string, n: number): TermHit {
+  private trait(id: string, n: number): NameHit {
     const term: Term = { kind: 'trait', id, count: stepTo(this.index, id, n) };
-    return { term, name: termName(this.index, term), kind: 'Trait' };
+    return { kind: 'Trait', term, name: termName(this.index, term), numbered: true };
   }
 
   /** The names in a line, each with the number beside it. Every word has to be of something: what
    * can't be read in full is nothing, rather than a part of what was typed. */
-  private line(typed: readonly string[], terms: readonly Term[], forgive: boolean): Reading {
+  private line(typed: readonly string[], terms: readonly Term[], forgive: boolean): Line {
     if (typed.length > WORDS) return NOTHING;
     // "3 kayle 2 yone": a number is for the name after it only when the line starts with one.
     const leads = isNumber(typed[0] ?? '');
     /** What the first so many words mean. */
-    const upTo: Reading[] = [NOTHING];
+    const upTo: Line[] = [NOTHING];
     for (let to = 1; to <= typed.length; to++) {
       const part = (from: number) => this.numbered(typed.slice(from, to), leads, forgive);
-      let reading: Reading = { done: [], hits: part(0) };
+      let reading: Line = { done: [], hits: part(0) };
       // The longest name at the end first: "kayle infinity edge" ends in two words.
       for (let from = 1; from < to && !reading.hits.length; from++) {
         const [first] = upTo[from].hits;
@@ -202,7 +214,7 @@ export class TermSearch {
 
   /** What a name can mean with the number before or after it, if it has one: a trait's breakpoint, or
    * a champion's star. */
-  private numbered(typed: readonly string[], leads: boolean, forgive: boolean): TermHit[] {
+  private numbered(typed: readonly string[], leads: boolean, forgive: boolean): NameHit[] {
     const numbers = typed.filter(isNumber);
     if (!numbers.length) return this.find(typed, forgive);
     const after = isNumber(typed[typed.length - 1]);
@@ -211,18 +223,18 @@ export class TermSearch {
     const star = STAR.exec(number);
     const n = Number(star?.[1] ?? number);
     const name = after ? typed.slice(0, -1) : typed.slice(1);
-    const hits = this.find(name, forgive).flatMap(({ term, ...hit }): TermHit[] => {
+    const hits = this.find(name, forgive).flatMap(({ term, ...hit }): NameHit[] => {
       if (term.kind === 'trait') return star ? [] : [this.trait(term.id, n)];
       if (term.kind !== 'unit' || n < 1 || n > 3 || !(after || leads)) return [];
-      return [{ ...hit, term: { ...term, star: n }, starred: true }];
+      return [{ ...hit, term: { ...term, star: n }, numbered: true }];
     });
     // "5 pentakill" is the trait, not five of its champions.
-    const traits = hits.filter((h) => h.term.kind === 'trait');
+    const traits = hits.filter((h) => h.kind === 'Trait');
     return after || !traits.length ? hits : traits;
   }
 
   /** Everything one name can mean, best first. */
-  private find(typed: readonly string[], forgive: boolean): TermHit[] {
+  private find(typed: readonly string[], forgive: boolean): NameHit[] {
     const each = typed.flatMap(words);
     if (!each.length) return [];
     const exact = this.ranked((e) => wordsFit(e, each));
@@ -249,7 +261,7 @@ export class TermSearch {
       .sort(
         (a, b) =>
           a.r - b.r ||
-          ORDER.indexOf(a.e.hit.kind) - ORDER.indexOf(b.e.hit.kind) ||
+          ORDER[a.e.hit.kind] - ORDER[b.e.hit.kind] ||
           b.e.played - a.e.played ||
           a.e.hit.name.localeCompare(b.e.hit.name)
       )

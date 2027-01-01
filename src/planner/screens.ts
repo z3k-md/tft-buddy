@@ -61,7 +61,7 @@ export function useBoardScreen(options: {
     const { hit, undecided } = finder;
     const idx = index.value;
     if (!hit.value || !idx) return false;
-    const comp = hit.value.comp && comps.named(hit.value.comp);
+    const comp = finder.comp.value && comps.named(finder.comp.value);
     if (comp) {
       void openComp(comp);
       return false;

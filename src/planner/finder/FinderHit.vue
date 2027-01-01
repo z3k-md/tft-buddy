@@ -23,7 +23,7 @@
   const emit = defineEmits<{
     enter: [];
     filter: [];
-    drop: [hex: Hex];
+    drop: [unitId: string, hex: Hex];
   }>();
 
   /** The name, split around what was typed of it. */
@@ -38,12 +38,13 @@
     return { before: name.slice(0, at), match: name.slice(at, end), after: name.slice(end) };
   });
 
+  const term = computed(() => (props.hit.kind === 'Comp' ? props.hit.carry : props.hit.term));
   const drag = useUnitDrag(
-    () => props.hit.term.id,
-    () => props.adds && props.hit.term.kind === 'unit' && props.copies < MAX_COPIES,
-    (hex) => emit('drop', hex)
+    () => term.value.id,
+    () => props.adds && props.hit.kind === 'Champion' && props.copies < MAX_COPIES,
+    (hex) => emit('drop', term.value.id, hex)
   );
-  const does = computed(() => (props.hit.comp ? 'open' : props.adds ? 'add' : 'filter'));
+  const does = computed(() => (props.hit.kind === 'Comp' ? 'open' : props.adds ? 'add' : 'filter'));
   function click(e: MouseEvent) {
     if (!drag.clicked()) return;
     if (e.ctrlKey || e.metaKey) emit('filter');
@@ -53,7 +54,7 @@
 
 <template>
   <div class="hit" :aria-current="lit" v-on="drag.presses" @click="click">
-    <TermIcon :index="index" :term="hit.term" />
+    <TermIcon :index="index" :term="term" />
     <span class="name"
       >{{ name.before }}<b>{{ name.match }}</b
       >{{ name.after }}</span

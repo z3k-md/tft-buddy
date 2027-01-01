@@ -7,7 +7,6 @@ import { useFit } from './fit';
 import type { PlanView } from '../planView';
 import { set19 } from '../mock/set19';
 import type { Fit, Levels, OverviewPack, Term } from '../../contract';
-import type { TermHit } from '../search/termSearch';
 import { itemTerm, unitTerm } from '../terms';
 
 const index = new CatalogIndex(set19);
@@ -18,7 +17,7 @@ const joins = { delta: 0.2, games: 80 };
 function setup(answer: Fit, on: readonly string[] = team) {
   const asked: unknown[][] = [];
   const question = shallowRef<Term[]>([]);
-  const hit = shallowRef<TermHit | undefined>();
+  const comp = shallowRef<string | null>(null);
   const levels = shallowRef<Levels | null>(null);
   const plan = shallowRef({ copies: new Map(on.map((id) => [id, 1])) } as unknown as PlanView);
   const changes = mountSetup(() =>
@@ -31,10 +30,10 @@ function setup(answer: Fit, on: readonly string[] = team) {
           return answer;
         },
       },
-      finder: { question, hit, levels },
+      finder: { question, comp, levels },
     })
   ).result;
-  return { asked, question, hit, levels, plan, changes };
+  return { asked, question, comp, levels, plan, changes };
 }
 
 test('a champion searched alone has the best swaps on the board, then joining it', async () => {
@@ -69,11 +68,11 @@ test('nothing for one on the board, an empty board, more terms or a comp named',
   s.question.value = [term, itemTerm(index, 'DA_ThiefsGloves')];
   await settled();
   s.question.value = [term];
-  s.hit.value = { term, comp: 'c' } as TermHit;
+  s.comp.value = 'c';
   await settled();
   expect([empty.asked, s.asked]).toEqual([[], []]);
 
-  s.hit.value = undefined;
+  s.comp.value = null;
   await settled();
   expect(s.changes.value).toHaveLength(3);
   // Once it's there, there is nothing left to say.

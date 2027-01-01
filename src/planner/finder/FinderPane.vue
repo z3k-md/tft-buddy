@@ -118,16 +118,16 @@
     <div v-if="hits.length" class="hits">
       <FinderHit
         v-for="(hit, i) in hits"
-        :key="hit.comp ?? termKey(hit.term)"
+        :key="hit.kind === 'Comp' ? hit.key : termKey(hit.term)"
         :index="index"
         :hit="hit"
         :typed="text"
         :lit="i === lit"
         :adds="finder.addable(hit)"
-        :copies="hit.comp ? 0 : (plan.copies.get(hit.term.id) ?? 0)"
+        :copies="hit.kind === 'Comp' ? 0 : (plan.copies.get(hit.term.id) ?? 0)"
         @enter="enter(i)"
         @filter="finder.take(hit)"
-        @drop="(hex) => actions.addUnit(hit.term.id, hex)"
+        @drop="(id, hex) => actions.addUnit(id, hex)"
       />
     </div>
     <div v-else-if="text.trim() && !found" class="message">Nothing matches</div>

@@ -139,7 +139,7 @@ describe('useCompList', () => {
     expect(comps.top.value.saved.map((p) => p.name)).toEqual(['Late']);
     finder.text.value = named.name;
     await settled();
-    expect(finder.hit.value?.comp).toBe(named.key);
+    expect(finder.comp.value).toBe(named.key);
     expect(comps.top.value.saved).toEqual([]);
     expect(comps.named(named.key)?.name).toBe(named.name);
   });

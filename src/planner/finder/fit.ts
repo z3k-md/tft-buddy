@@ -47,9 +47,9 @@ export function useFit(opts: {
   plan: () => PlanView;
   pack: Readonly<Ref<OverviewPack | null>>;
   bridge: Pick<PlannerBridge, 'fit'>;
-  finder: Pick<Shown<Finder>, 'question' | 'hit' | 'levels'>;
+  finder: Pick<Shown<Finder>, 'question' | 'comp' | 'levels'>;
 }) {
-  const { question, hit, levels } = opts.finder;
+  const { question, comp, levels } = opts.finder;
   const up = ref(true);
   onActivated(() => (up.value = true));
   onDeactivated(() => (up.value = false));
@@ -57,7 +57,7 @@ export function useFit(opts: {
   /** For one champion, searched alone, who isn't on the board. */
   const asking = computed((): Question | null => {
     const unit = onlyUnit(question.value);
-    if (!unit || question.value.length > 1 || hit.value?.comp) return null;
+    if (!unit || question.value.length > 1 || comp.value) return null;
     const { copies } = opts.plan();
     if (!copies.size || copies.has(unit.id)) return null;
     return { unit_id: unit.id, team: [...copies.keys()].sort(), levels: levels.value };
