@@ -189,11 +189,60 @@ pub fn popup(raw: isize, click_through: bool) {
 pub fn keyboard_panel(planner: &WebviewWindow) {
     let Some(raw) = handle(planner) else { return };
     into_panel(raw, KeyboardPanel::class(), over_the_game() + 2);
+    refuse_siri(planner);
     planner.on_window_event(move |event| {
         if let WindowEvent::Focused(focused) = event {
             keyboard_moved(raw, *focused);
         }
     });
+}
+
+/// Keeps Siri's window off the text boxes. macOS 27 attaches a small one to the box with the keyboard,
+/// empty or not, and it takes what's typed while the pointer is over the box. AppKit first asks the web
+/// view whether it may, and WebKit says yes, whatever the view's `writingToolsBehavior`. So Wry's class
+/// of web view, which all our windows use, says no.
+fn refuse_siri(planner: &WebviewWindow) {
+    extern "C-unwind" fn no(_: &AnyObject, _: Sel) -> Bool {
+        Bool::NO
+    }
+
+    let asked = planner.with_webview(|webview| {
+        let selector = sel!(allowsWritingToolsAffordance);
+        let Some(webkit) = AnyClass::get(c"WKWebView") else {
+            return;
+        };
+        // Before macOS 15.4 there's nothing to refuse.
+        let Some(original) = webkit.instance_method(selector) else {
+            return;
+        };
+        // SAFETY: the window's web view, alive for this call, on the main thread.
+        let view = unsafe { &*webview.inner().cast::<AnyObject>() };
+        // The system may have put a class of its own over Wry's.
+        let wry = std::iter::successors(Some(view.class()), |class| class.superclass())
+            .find(|class| class.superclass() == Some(webkit));
+        let added = wry.is_some_and(|wry| {
+            let no: extern "C-unwind" fn(&'static AnyObject, Sel) -> Bool = no;
+            // SAFETY: the same signature as the method it overrides, whose encoding it takes.
+            unsafe {
+                    ffi::class_addMethod(
+                        std::ptr::from_ref(wry).cast_mut(),
+                        selector,
+                        std::mem::transmute::<
+                            extern "C-unwind" fn(&'static AnyObject, Sel) -> Bool,
+                            Imp,
+                        >(no),
+                        ffi::method_getTypeEncoding(original),
+                    )
+                }
+                .as_bool()
+        });
+        if !added {
+            log::warn!("Siri may take the keyboard from the search: the web view isn't Wry's");
+        }
+    });
+    if let Err(e) = asked {
+        log::warn!("Siri may take the keyboard from the search: {e}");
+    }
 }
 
 /// Has `act` do something to the planner's window on the main thread.
