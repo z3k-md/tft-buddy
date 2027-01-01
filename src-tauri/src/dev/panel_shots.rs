@@ -42,7 +42,7 @@ pub fn panel_changed() {
 pub fn start(app: AppHandle, dir: PathBuf) {
     let shown = dir.display().to_string();
     let started = threads::spawn("buddy-panel-shots", "the panel screenshots", move || {
-        let mut last: Option<Vec<u8>> = None;
+        let mut last = None;
         let mut failed = false;
         loop {
             std::thread::sleep(EVERY);
@@ -53,31 +53,40 @@ pub fn start(app: AppHandle, dir: PathBuf) {
                 CHANGED.store(true, Ordering::Relaxed);
                 continue;
             }
-            // Before the screenshot: what changes during it is for the next.
-            if !CHANGED.swap(false, Ordering::Relaxed) {
-                continue;
-            }
-            let _span = buddy_perf::span("panel_shot");
-            match shoot(&app) {
-                Ok(png) if last.as_ref() != Some(&png) => {
-                    if let Err(e) = save(&dir, &png) {
-                        log::warn!("couldn't save a panel screenshot: {e}");
-                    }
-                    last = Some(png);
-                }
-                Ok(_) => {}
-                // Said once: it would repeat every second.
-                Err(e) if !failed => {
-                    failed = true;
-                    log::warn!("couldn't screenshot the panel: {e}");
-                }
-                Err(_) => {}
+            // Said once: it would repeat every second.
+            if let Err(e) = shoot_changed(&CHANGED, &mut last, &dir, || shoot(&app))
+                && !std::mem::replace(&mut failed, true)
+            {
+                log::warn!("couldn't screenshot the panel: {e}");
             }
         }
     });
     if started {
         log::info!("dev: screenshotting the open panel into {shown}");
     }
+}
+
+/// Saves a screenshot if the panel has `changed` and looks different from the `last`. One that fails
+/// is still due.
+fn shoot_changed(
+    changed: &AtomicBool,
+    last: &mut Option<Vec<u8>>,
+    dir: &Path,
+    shoot: impl FnOnce() -> Result<Vec<u8>, String>,
+) -> Result<(), String> {
+    // Before the screenshot: what changes during it is for the next.
+    if !changed.swap(false, Ordering::Relaxed) {
+        return Ok(());
+    }
+    let _span = buddy_perf::span("panel_shot");
+    let saved = shoot().and_then(|png| {
+        if last.as_ref() != Some(&png) {
+            save(dir, &png).map_err(|e| e.to_string())?;
+            *last = Some(png);
+        }
+        Ok(())
+    });
+    saved.inspect_err(|_| changed.store(true, Ordering::Relaxed))
 }
 
 /// How long since the last mouse or keyboard input: only when it was, never what it was.
@@ -276,6 +285,7 @@ fn shoot(_: &AppHandle) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::testing::TempDir;
 
     #[test]
     fn idle_time_survives_the_tick_count_starting_over() {
@@ -285,9 +295,23 @@ mod tests {
     }
 
     #[test]
+    fn a_screenshot_that_fails_is_still_due() {
+        let dir = TempDir::new("panel-shots-due");
+        let (changed, mut last) = (AtomicBool::new(true), None);
+        let mut shoot = |shot: Result<&[u8], &str>| {
+            let shot = shot.map(<[u8]>::to_vec).map_err(str::to_owned);
+            shoot_changed(&changed, &mut last, &dir, || shot)
+        };
+        assert!(shoot(Err("it didn't finish")).is_err());
+        shoot(Ok(b"page")).unwrap();
+        // Nothing changed since.
+        shoot(Err("not asked for")).unwrap();
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 1);
+    }
+
+    #[test]
     fn saving_keeps_only_the_newest() {
-        let dir = std::env::temp_dir().join(format!("tft-buddy-panel-shots-{}", now_ms()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = TempDir::new("panel-shots");
         for ms in 0..(KEEP as u64 + 5) {
             fs::write(
                 dir.join(format!("{:013}.png", 1_000_000_000_000 + ms)),
@@ -296,7 +320,7 @@ mod tests {
             .unwrap();
         }
         save(&dir, b"new").unwrap();
-        let mut names: Vec<String> = fs::read_dir(&dir)
+        let mut names: Vec<String> = fs::read_dir(&*dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
@@ -305,6 +329,5 @@ mod tests {
         // The 6 oldest went; the new one stayed.
         assert_eq!(names[0], format!("{:013}.png", 1_000_000_000_006u64));
         assert!(fs::read(dir.join(names.last().unwrap())).unwrap() == b"new");
-        fs::remove_dir_all(&dir).unwrap();
     }
 }
