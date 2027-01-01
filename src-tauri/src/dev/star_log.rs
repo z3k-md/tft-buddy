@@ -3,7 +3,7 @@
 //!
 //! A [`StarWatch`] works out which champion a buy starred up from the shop read and the
 //! live match's units. This writes a line of JSON for each thing it takes to judge that:
-//! a match starting, a card bought, a star-up called sure or unclear, and a tick box ticked or
+//! the app or a match starting, a card bought, a star-up called sure or unclear, and a tick box ticked or
 //! unticked. `bun scripts/star-log.ts` sums it up. Champions and counts only, and it never leaves
 //! the machine.
 
@@ -28,7 +28,9 @@ struct Line<'a> {
 #[derive(Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 enum Event<'a> {
-    /// A new match, or the app's start.
+    /// The app's, maybe in the middle of a match.
+    Start,
+    /// A new match.
     Match,
     Buy {
         unit_ids: &'a [String],
@@ -62,7 +64,7 @@ impl StarLog {
             watch: StarWatch::new(),
             warned: false,
         };
-        log.write(now_ms, Event::Match);
+        log.write(now_ms, Event::Start);
         log
     }
 
@@ -153,6 +155,7 @@ fn counted(units: &Latest<Vec<Unit>>, current_ms: u64) -> Option<(Stars, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::testing::TempDir;
     use buddy_match::Spot;
 
     #[test]
@@ -206,23 +209,23 @@ mod tests {
             card(SlotKind::Resolved, &["DA_Jinx19"]),
             card(SlotKind::Empty, &[]),
         );
-        let path = std::env::temp_dir().join(format!("buddy-star-shop-{}", std::process::id()));
+        let dir = TempDir::new("star-shop");
+        let path = dir.join(FILE);
         let mut log = StarLog::new(path.clone(), 1);
         log.shop(&shop(100, true, &jinx));
         log.shop(&shop(150, false, &empty));
         let lines = || std::fs::read_to_string(&path).unwrap().lines().count();
-        assert_eq!(lines(), 1, "only the match starting");
+        assert_eq!(lines(), 1, "only the start");
         log.shop(&shop(200, true, &empty));
         assert_eq!(lines(), 6, "and each of the five cards");
-        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
     fn every_line_is_json_with_its_event() {
-        let dir = std::env::temp_dir().join(format!("buddy-star-log-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = TempDir::new("star-log");
         let path = dir.join(FILE);
         let mut log = StarLog::new(path.clone(), 1);
+        log.new_match(1);
         log.tick("DA_Jinx19", true, 2);
         log.write(
             3,
@@ -238,17 +241,17 @@ mod tests {
             },
         );
         let text = std::fs::read_to_string(&path).unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
         let lines: Vec<serde_json::Value> = text
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())
             .collect();
-        assert_eq!(lines[0], serde_json::json!({"t_ms": 1, "event": "match"}));
+        assert_eq!(lines[0], serde_json::json!({"t_ms": 1, "event": "start"}));
+        assert_eq!(lines[1], serde_json::json!({"t_ms": 1, "event": "match"}));
         assert_eq!(
-            lines[1],
+            lines[2],
             serde_json::json!({"t_ms": 2, "event": "tick", "unit_id": "DA_Jinx19", "done": true})
         );
-        let up = &lines[2];
+        let up = &lines[3];
         assert_eq!(
             (&up["event"], &up["verdict"]),
             (&"star_up".into(), &"sure".into())

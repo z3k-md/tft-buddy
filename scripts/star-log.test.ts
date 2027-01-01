@@ -36,6 +36,7 @@ test('sorts each match’s champions by who called them', () => {
     tick('nami', false),
     // Nothing called or ticked: not counted.
     match,
+    { t_ms: at, event: 'start' },
   ]);
   const on = (id: string) => `${id} (2026-12-24 20:00)`;
   expect(s).toEqual({

@@ -14,7 +14,9 @@ import { join } from 'node:path';
 import { DATA_DIR } from './data-dir';
 import { parseJsonl } from './jsonl';
 
+/** `start` is an app's, maybe in the middle of a match; older logs call that a match too. */
 export type Entry = { t_ms: number } & (
+  | { event: 'start' }
   | { event: 'match' }
   | { event: 'buy'; unit_ids: string[] }
   | { event: 'star_up'; verdict: 'sure'; unit_id: string; star: number; marked: boolean }
@@ -62,7 +64,7 @@ export function summarize(entries: Entry[]): Summary {
     for (const id of doubted) out.suspect.push(name(id));
   };
   for (const e of entries) {
-    if (e.event === 'match') {
+    if (e.event === 'start' || e.event === 'match') {
       close();
       called = new Set();
       ticked = new Set();
