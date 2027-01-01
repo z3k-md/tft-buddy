@@ -1,4 +1,5 @@
-//! The planner in the app: the plans and what the live match means for them, for the windows.
+//! The planner in the running app: it saves the plans, tells them what happens in the match, and
+//! tells the windows what changed.
 //!
 //! Rust is the only writer of plan state. Every applied edit is broadcast as `planner://state`
 //! to every window, so no two windows disagree.
@@ -12,7 +13,7 @@ mod strip;
 mod this_match;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use buddy_planner::{
     Disk, EditError, EditOutcome, Hex, PLANS_FILE, PlanState, PlanStore, PlannerEditArgs,
@@ -139,7 +140,7 @@ impl Planner {
         self.stats.holders(&team.unit_ids, &team.bonus_traits)
     }
 
-    /// Lights the plan that's up when none is, so turning the highlights on shows some. On a thread
+    /// Lights the plan that's up when none is, so turning the shop marks on shows some. On a thread
     /// of its own: the switch is thrown on the main one, which mustn't wait for the disk.
     pub fn light_active_if_none(self: &Arc<Self>) {
         let planner = self.clone();
@@ -148,31 +149,37 @@ impl Planner {
         });
     }
 
-    /// Makes `change` to the plans, writes plans.json, then sends the state to every window and
-    /// returns it, with the write's outcome unless another change came meanwhile. Called with no
-    /// lock held: the write and the sending are off the store's too, so shop reads never wait on
-    /// the disk.
+    /// Makes `change` to the plans and [publishes](Planner::publish) it. Called with no lock held.
     fn change<T, E>(
         &self,
         change: impl FnOnce(&mut PlanStore) -> Result<T, E>,
     ) -> Result<(T, PlanState), E> {
-        let (made, state, unsaved) = {
-            let mut store = lock(&self.store);
-            let made = change(&mut store)?;
-            (made, store.state(), store.unsaved())
-        };
+        let mut store = lock(&self.store);
+        let made = change(&mut store)?;
+        Ok((made, self.publish(store)))
+    }
+
+    /// [`Planner::change`] for one that says whether it changed anything; `None` when it didn't.
+    fn change_if(&self, change: impl FnOnce(&mut PlanStore) -> bool) -> Option<PlanState> {
+        let mut store = lock(&self.store);
+        if !change(&mut store) {
+            return None;
+        }
+        Some(self.publish(store))
+    }
+
+    /// Writes changed plans to plans.json, then sends the state to every window and returns it,
+    /// with the write's outcome unless another change came meanwhile. The store is unlocked first,
+    /// so shop reads never wait on the disk.
+    fn publish(&self, store: MutexGuard<'_, PlanStore>) -> PlanState {
+        let (state, unsaved) = (store.state(), store.unsaved());
+        drop(store);
         let state = match self.write(unsaved) {
             Some(written) if written.revision == state.revision => written,
             _ => state,
         };
         (self.tell)(News::State(&state));
-        Ok((made, state))
-    }
-
-    /// [`Planner::change`] for one that says whether it changed anything; `None` when it didn't.
-    fn change_if(&self, change: impl FnOnce(&mut PlanStore) -> bool) -> Option<PlanState> {
-        let made = self.change(|store| change(store).then_some(()).ok_or(()));
-        made.ok().map(|((), state)| state)
+        state
     }
 
     /// Writes what isn't on disk yet (a write that failed, or one still running), at exit.

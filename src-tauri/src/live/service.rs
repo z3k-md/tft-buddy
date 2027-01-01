@@ -77,11 +77,11 @@ impl System for Os {
 
 impl Capture for CaptureHandle {
     fn frames(&self) -> &Receiver<CapturedFrame> {
-        self.frames()
+        CaptureHandle::frames(self)
     }
 
     fn is_finished(&self) -> bool {
-        self.is_finished()
+        CaptureHandle::is_finished(self)
     }
 }
 

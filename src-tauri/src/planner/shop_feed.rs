@@ -1,5 +1,5 @@
-//! What the shop worker reads, for the planner: each card's name resolved to catalog units, and each
-//! read made a [`ShopFrame`] with its place among the rest.
+//! Turns each read of the shop into a [`ShopFrame`] for the planner: looks the cards' names up in
+//! the catalog, and numbers the frames.
 
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -20,14 +20,11 @@ pub struct ShopFeed {
     shared: Arc<Shared>,
     names: ShopNames,
     keys: FrameKeys,
-    /// What the last read did to the match, until it's settled.
-    unsettled: Option<Change>,
 }
 
-/// The `(epoch, seq)` of each frame the feed sends: each run of capture, and each client size
-/// within one, is a new epoch, its reads counted from 0, so the marker
-/// (`buddy_planner::ShopMarker`), which drops what isn't newer, takes a run that follows a restart
-/// or a resize.
+/// Numbers the frames the feed sends, `(epoch, seq)`, as `buddy_planner::ShopMarker` drops one that
+/// isn't newer than the last. `seq` counts the reads of an epoch from 0. A new run of capture
+/// starts a new epoch, and so does a resized window.
 #[derive(Debug, Default)]
 struct FrameKeys {
     epoch: u64,
@@ -63,7 +60,6 @@ impl ShopFeed {
             shared,
             names,
             keys: FrameKeys::default(),
-            unsettled: None,
         }
     }
 }
@@ -73,7 +69,7 @@ impl ShopSink for ShopFeed {
         self.planner.cards_changed(changed, captured_at);
     }
 
-    fn read(&mut self, read: &ShopRead, info: FrameInfo) {
+    fn read(&mut self, read: &ShopRead, info: FrameInfo) -> Option<Change> {
         let _span = buddy_perf::span("marks");
         let key = self.keys.next(&info);
         let frame = {
@@ -87,11 +83,11 @@ impl ShopSink for ShopFeed {
             g.pid == info.run.pid && !g.minimized && (g.foreground || panel::is_over_game())
         });
         let marks_on = settings.shop_marks && game_seen;
-        self.unsettled = self.planner.shop_frame(&frame, marks_on, info);
+        self.planner.shop_frame(&frame, marks_on, info)
     }
 
-    fn settle(&mut self) {
-        self.planner.settle(self.unsettled.take());
+    fn settle(&mut self, change: Option<Change>) {
+        self.planner.settle(change);
     }
 
     fn wants_traits(&self) -> bool {

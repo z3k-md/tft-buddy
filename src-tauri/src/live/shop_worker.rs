@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use buddy_capture::{CapturedFrame, unix_ms};
+use buddy_planner::Change;
 use buddy_vision::VisionError;
 use buddy_vision::layout::SHOP_SLOTS;
 use buddy_vision::shop::{ShopRead, ShopReader};
@@ -22,11 +23,11 @@ pub trait ShopSink: Send + 'static {
     /// Slots whose old marks must come down before the new names are read, in a frame
     /// captured at `captured_at`.
     fn changed(&mut self, changed: [bool; SHOP_SLOTS], captured_at: SystemTime);
-    /// One read of a frame, and where it came from. Its run can't end meanwhile, so nothing here may
-    /// wait on the disk.
-    fn read(&mut self, read: &ShopRead, frame: FrameInfo);
-    /// After each read, when its run may end again: what waits on the disk.
-    fn settle(&mut self);
+    /// One read of a frame, and where it came from. Returns what it did to the match. Its run can't
+    /// end meanwhile, so nothing here may wait on the disk.
+    fn read(&mut self, read: &ShopRead, frame: FrameInfo) -> Option<Change>;
+    /// Writes to disk what the last read changed, now that its run may end.
+    fn settle(&mut self, change: Option<Change>);
     /// Whether the cards' trait lines are of use now.
     fn wants_traits(&self) -> bool;
     /// Capture stopped or restarted: the next read starts a new run of frames.
@@ -161,6 +162,7 @@ impl<S: ShopSink> Worker<S> {
     fn hand_on(&mut self, read: &ShopRead, frame: &CapturedFrame, run: Run) {
         self.shared.frame_read(read.ms);
         self.turnover.log(read, frame.captured_at);
+        let mut change = None;
         self.handoff.if_current(run, || {
             let info = FrameInfo {
                 run,
@@ -168,12 +170,12 @@ impl<S: ShopSink> Worker<S> {
                 size: (frame.image.width(), frame.full_height),
                 superseded: self.handoff.has_frame(),
             };
-            self.sink.call(|sink| sink.read(read, info));
+            change = self.sink.call(|sink| sink.read(read, info)).flatten();
             if let Some(screen) = &mut self.screen {
                 screen.call(|screen| screen.shop(read, frame.t_ms()));
             }
         });
-        self.sink.call(ShopSink::settle);
+        self.sink.call(|sink| sink.settle(change));
         let traits = self.sink.call(|sink| sink.wants_traits()).unwrap_or(true);
         self.reader.call(|reader| reader.set_traits(traits));
     }
@@ -225,10 +227,11 @@ mod tests {
 
     impl ShopSink for Sink {
         fn changed(&mut self, _: [bool; SHOP_SLOTS], _: SystemTime) {}
-        fn read(&mut self, _: &ShopRead, frame: FrameInfo) {
+        fn read(&mut self, _: &ShopRead, frame: FrameInfo) -> Option<Change> {
             lock(&self.0).push(frame);
+            None
         }
-        fn settle(&mut self) {}
+        fn settle(&mut self, _: Option<Change>) {}
         fn wants_traits(&self) -> bool {
             true
         }
