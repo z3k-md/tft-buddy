@@ -158,7 +158,7 @@ pub enum CaptureError {
     Capture(String),
 }
 
-/// A running capture. Dropping it, or [`CaptureHandle::stop`], ends it.
+/// A running capture. Dropping it ends it.
 pub struct CaptureHandle {
     session: system::Session,
     frames: Receiver<CapturedFrame>,
@@ -173,8 +173,6 @@ impl CaptureHandle {
     pub fn is_finished(&self) -> bool {
         self.session.is_finished()
     }
-
-    pub fn stop(self) {}
 }
 
 /// Starts capturing the game window in the background.
