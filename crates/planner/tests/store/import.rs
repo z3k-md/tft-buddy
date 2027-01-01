@@ -16,7 +16,7 @@ fn import_makes_an_auto_placed_plan() {
     .unwrap();
     let st = out.state;
     assert_eq!(st.active.name, "Imported");
-    assert_eq!(st.saved.len(), 2);
+    assert_eq!(st.plans.len(), 2);
     let ids: Vec<&str> = st.active.units.iter().map(|u| u.unit_id.as_str()).collect();
     assert_eq!(
         ids,
@@ -63,7 +63,7 @@ fn import_makes_an_auto_placed_plan() {
     )
     .unwrap();
     assert_eq!(out.state.active.name, "Imported");
-    assert!(out.state.saved.iter().all(|p| !p.saved));
+    assert!(out.state.plans.iter().all(|p| !p.saved));
     let Some(EditReport::Import(r)) = out.report else {
         panic!()
     };
@@ -173,8 +173,8 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
     let st = out.state;
     assert_eq!(st.active.name, "Swiftstriker Kayle");
     assert_eq!(st.active.bonus_traits, ["DA_Arcanist19"]);
-    assert_eq!(st.saved[1].bonus_traits, ["DA_Arcanist19"]);
-    assert_eq!(st.saved.len(), 2);
+    assert_eq!(st.plans[1].bonus_traits, ["DA_Arcanist19"]);
+    assert_eq!(st.plans.len(), 2);
     assert!(!st.can_undo);
     let ids: Vec<&str> = st.active.units.iter().map(|u| u.unit_id.as_str()).collect();
     // The third Galio is past the cap.
@@ -209,7 +209,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
     )
     .unwrap();
     assert_eq!(out.state.active.name, "Comp");
-    let before = out.state.saved.len();
+    let before = out.state.plans.len();
     let e = apply(
         &mut s,
         PlanEdit::AddComp {
@@ -221,7 +221,7 @@ fn add_comp_makes_an_auto_placed_plan_and_skips_what_it_cannot_add() {
     )
     .unwrap_err();
     assert_eq!(e.code, EditErrorCode::NoKnownUnits);
-    assert_eq!(s.state().saved.len(), before);
+    assert_eq!(s.state().plans.len(), before);
     // A bad name is refused first.
     let both = PlanEdit::AddComp {
         name: Some(" ".into()),

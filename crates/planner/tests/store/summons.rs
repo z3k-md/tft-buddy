@@ -31,7 +31,7 @@ fn three_rock_summons_the_infernal_idol() {
     let st = ok(&mut s, add("DA_Camille19")); // (0,1)
     assert_eq!(idol(&st), Some(Some(Hex { row: 0, col: 5 })));
     assert_eq!(st.active.units.len(), 4, "the Idol isn't a unit");
-    assert_eq!(st.saved.last().unwrap().unit_ids.len(), 4);
+    assert_eq!(st.plans.last().unwrap().unit_ids.len(), 4);
     // Auto-placement steps around it.
     let st = ok(&mut s, add("DA_Braum19"));
     assert_eq!(st.active.units[4].hex, Some(Hex { row: 0, col: 0 }));

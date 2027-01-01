@@ -91,7 +91,7 @@ impl PlanStore {
         PlanState {
             revision: self.revision,
             active: self.active().clone(),
-            saved: self.plans.iter().map(PlanSummary::of).collect(),
+            plans: self.plans.iter().map(PlanSummary::of).collect(),
             tabs: tabs.to_vec(),
             dirty: self.dirty,
             error: error.cloned(),

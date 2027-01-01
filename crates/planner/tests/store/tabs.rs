@@ -4,7 +4,7 @@ use super::*;
 
 /// Every tab as "name", or "name*" while it's lit.
 fn tabs(st: &PlanState) -> Vec<String> {
-    let name = |id: &str| &st.saved.iter().find(|p| p.id == id).unwrap().name;
+    let name = |id: &str| &st.plans.iter().find(|p| p.id == id).unwrap().name;
     st.tabs
         .iter()
         .map(|t| format!("{}{}", name(&t.plan_id), if t.lit { "*" } else { "" }))
@@ -130,15 +130,15 @@ fn closing_a_tab_keeps_a_saved_board_and_throws_away_another() {
     // The tab after it takes over, or the one before it when it was last.
     let st = ok(&mut s, close(&b));
     assert_eq!(
-        (tabs(&st), st.saved.len()),
+        (tabs(&st), st.plans.len()),
         (vec!["A*".into(), "C".into()], 3)
     );
     let st = ok(&mut s, close(&c));
-    assert_eq!((tabs(&st), st.saved.len()), (vec!["A*".into()], 2));
+    assert_eq!((tabs(&st), st.plans.len()), (vec!["A*".into()], 2));
     // The last one leaves an empty board.
     let st = ok(&mut s, close(&a));
     assert_eq!(tabs(&st), ["New board*"]);
-    assert!(st.active.units.is_empty() && st.saved.len() == 2);
+    assert!(st.active.units.is_empty() && st.plans.len() == 2);
 
     // Opened again, a saved one is last.
     ok(&mut s, add("DA_Jinx19"));
@@ -295,7 +295,7 @@ fn comps_browsed_share_a_tab_until_one_is_used() {
     let b = browse(&mut s, "B", "DA_Lux19");
     let st = s.state();
     assert_eq!(
-        (tabs(&st), st.saved.len()),
+        (tabs(&st), st.plans.len()),
         (vec!["Mine*".into(), "B*".into()], 2)
     );
     // Its flag and place are the last one's.

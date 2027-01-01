@@ -19,7 +19,7 @@ export interface OpenBoard extends Tab {
 
 export function openBoards(state: PlanState, highlights: boolean): OpenBoard[] {
   return state.tabs.flatMap((tab, i) => {
-    const plan = state.saved.find((p) => p.id === tab.plan_id);
+    const plan = state.plans.find((p) => p.id === tab.plan_id);
     if (!plan) return [];
     const { name, saved } = plan;
     const active = tab.plan_id === state.active.id;

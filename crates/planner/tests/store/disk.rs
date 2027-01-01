@@ -75,7 +75,7 @@ fn without_a_good_copy_it_starts_over() {
         let dir = TempDir::new("start-over");
         fs::write(dir.join("plans.json"), text).unwrap();
         let st = open(&dir).0.state();
-        assert!(st.saved.len() == 1 && st.active.units.is_empty());
+        assert!(st.plans.len() == 1 && st.active.units.is_empty());
         let error = st.error.unwrap();
         assert!(error.contains(why), "{error}");
         assert!(error.contains("no good copy"), "{error}");

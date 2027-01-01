@@ -7,7 +7,7 @@ fn a_first_start_has_one_empty_plan() {
     let s = new_store();
     let st = s.state();
     assert_eq!(st.revision, 0);
-    assert_eq!(st.saved.len(), 1);
+    assert_eq!(st.plans.len(), 1);
     assert_eq!(st.active.name, "New board");
     assert!(st.active.units.is_empty());
     assert!(!st.dirty && st.error.is_none() && !st.can_undo);
@@ -366,7 +366,7 @@ fn deleting_the_plan_that_is_up_brings_up_the_one_beside_it() {
     assert_eq!(ok(&mut s, delete(&second)).active.id, fourth);
     // The only one leaves a new empty one.
     let st = ok(&mut s, delete(&fourth));
-    assert!(st.saved.len() == 1 && st.active.units.is_empty());
+    assert!(st.plans.len() == 1 && st.active.units.is_empty());
 }
 
 #[test]
@@ -461,7 +461,7 @@ fn a_new_match_starts_on_an_empty_plan() {
 fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
     let mut s = new_store();
     let names =
-        |st: &PlanState| -> Vec<String> { st.saved.iter().map(|p| p.name.clone()).collect() };
+        |st: &PlanState| -> Vec<String> { st.plans.iter().map(|p| p.name.clone()).collect() };
 
     // A new board made on an empty one takes its place, and its name.
     assert_eq!(names(&ok(&mut s, new(None))), ["New board"]);
@@ -497,5 +497,5 @@ fn a_board_left_empty_goes_unless_it_is_saved_and_open() {
     file["active_id"] = "a".into();
     let st = opened(file).state();
     assert_eq!(st.active.id, "a");
-    assert_eq!(st.saved.len(), 2);
+    assert_eq!(st.plans.len(), 2);
 }

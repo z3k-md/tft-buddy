@@ -15,7 +15,7 @@
         "updated_ms": 1797650000000,
         "schema": 2
       },
-      "saved": [
+      "plans": [
         {
           "id": "pl_0001",
           "name": "New board",
@@ -127,7 +127,7 @@
         "updated_ms": 1797650061000,
         "schema": 2
       },
-      "saved": [
+      "plans": [
         {
           "id": "pl_0001",
           "name": "New board",
@@ -329,7 +329,7 @@
         "updated_ms": 1797650180000,
         "schema": 2
       },
-      "saved": [
+      "plans": [
         {
           "id": "pl_0001",
           "name": "New board",

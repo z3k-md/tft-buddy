@@ -1177,7 +1177,7 @@ export type PlanState = {
    * Every plan, the active one and the ones not [`Plan::saved`] included, in list order: new plans
    * go at the end. Only the active one, and a saved one in a tab, can have no units. Never empty.
    */
-  saved: Array<PlanSummary>;
+  plans: Array<PlanSummary>;
   /** The open plans, in tab order ([`crate::tabs`]). The active one is always among them. */
   tabs: Array<Tab>;
   /** Some change isn't on disk yet (the write is pending, or failed and will be retried). */

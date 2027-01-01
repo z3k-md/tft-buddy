@@ -85,7 +85,7 @@
     index,
     bridge,
     pack,
-    plans: computed(() => state.value?.saved ?? []),
+    plans: computed(() => state.value?.plans ?? []),
     finder,
   });
   const explorer = useExplorer({ index, bridge, pack, search: finder.search });

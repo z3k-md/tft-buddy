@@ -29,7 +29,7 @@ async function setup() {
     );
     const { pack } = useStats(bridge);
     const finder = useFinder({ index, bridge, pack });
-    const plans = computed(() => state.value?.saved ?? []);
+    const plans = computed(() => state.value?.plans ?? []);
     const comps = useCompList({ index, bridge, pack, plans, finder });
     const close = () => void closed++;
     const screen = useBoardScreen({ index, pack, finder, comps, actions, toast, close });

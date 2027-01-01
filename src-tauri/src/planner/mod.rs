@@ -79,7 +79,7 @@ impl Planner {
         let state = store.state();
         log::info!(
             "planner: {} plans, active \"{}\" ({} units), catalog set {} {}",
-            state.saved.len(),
+            state.plans.len(),
             state.active.name,
             state.active.units.len(),
             catalog.set,

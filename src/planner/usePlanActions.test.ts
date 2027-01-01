@@ -75,8 +75,8 @@ describe('usePlanActions', () => {
 
   test('of two plans opened in a hurry the last one stays, even when it was open before', async () => {
     const { planner, actions } = await setup();
-    const { active, saved } = planner.state.value!;
-    const other = saved.find((p) => p.id !== active.id)!;
+    const { active, plans } = planner.state.value!;
+    const other = plans.find((p) => p.id !== active.id)!;
     void actions.loadPlan(other.id);
     await actions.loadPlan(active.id);
     expect(planner.state.value!.active.id).toBe(active.id);
@@ -84,11 +84,11 @@ describe('usePlanActions', () => {
 
   test('a comp added twice in a hurry makes one plan', async () => {
     const { planner, actions } = await setup();
-    const before = planner.state.value!.saved.length;
+    const before = planner.state.value!.plans.length;
     const board = { unit_ids: [LUX, JINX], bonus_traits: [] };
     void actions.browseComp('Duo', board);
     expect(await actions.browseComp('Duo', board)).toBe(true);
-    expect(planner.state.value!.saved).toHaveLength(before + 1);
+    expect(planner.state.value!.plans).toHaveLength(before + 1);
   });
 
   test('Clear pressed while a snapshot is read empties the board it brings, not the saved plan', async () => {

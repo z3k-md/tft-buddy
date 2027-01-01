@@ -5,7 +5,7 @@ import { openBoards, tabBeside } from './boardTabs';
 import type { PlanState, PlanSummary, Tab, TeamCodeExport } from '../../contract';
 
 const board = (id: string, saved: boolean, unit_ids: string[]): PlanSummary => ({
-  ...(states[0].value.saved[0] as PlanSummary),
+  ...(states[0].value.plans[0] as PlanSummary),
   id,
   name: id.toUpperCase(),
   saved,
@@ -22,7 +22,7 @@ const base = states[0].value as unknown as PlanState;
 const state: PlanState = {
   ...base,
   active: { ...base.active, id: 'c' },
-  saved: [
+  plans: [
     board('a', true, ['DA_Jinx19']),
     board('b', false, ['DA_Lux19']),
     board('c', false, []),
@@ -50,8 +50,8 @@ test('a comp only browsed is no loss', () => {
 });
 
 test('a saved one that was cleared is lost too', () => {
-  const saved = state.saved.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
-  expect(openBoards({ ...state, saved }, true).map((b) => b.loses)).toEqual([true, true, false]);
+  const plans = state.plans.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
+  expect(openBoards({ ...state, plans }, true).map((b) => b.loses)).toEqual([true, true, false]);
 });
 
 test('each has its own team code, and says when it has no champions', () => {
@@ -66,8 +66,8 @@ test('each has its own team code, and says when it has no champions', () => {
 
 test('one is blank when it is empty and not saved', () => {
   expect(openBoards(state, true).map((b) => b.blank)).toEqual([false, false, true]);
-  const saved = state.saved.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
-  expect(openBoards({ ...state, saved }, true).map((b) => b.blank)).toEqual([false, false, true]);
+  const plans = state.plans.map((p) => (p.id === 'a' ? { ...p, unit_ids: [] } : p));
+  expect(openBoards({ ...state, plans }, true).map((b) => b.blank)).toEqual([false, false, true]);
 });
 
 test('stepping past the last tab starts over', () => {

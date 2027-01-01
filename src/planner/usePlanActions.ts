@@ -94,7 +94,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
     const name = called.trim() || null;
-    const same = (s: PlanState) => planWith(s.saved, known, bonus_traits, s.active.id);
+    const same = (s: PlanState) => planWith(s.plans, known, bonus_traits, s.active.id);
     const out = await edit((s) => {
       const plan = same(s);
       if (!plan) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
@@ -130,7 +130,7 @@ export function usePlanActions(planner: Planner, toast: Toast, highlights: Marks
     if (!(await openBoard(name, board, false))) return false;
     const to = state.value?.active.id;
     // One with no champions has nothing to mark, and may have gone as it was left.
-    const marks = state.value?.saved.some((p) => p.id === from && p.unit_ids.length);
+    const marks = state.value?.plans.some((p) => p.id === from && p.unit_ids.length);
     if (!from || !to || from === to) return true;
     // The first one lit is the one that's up, so lighting the other can't put it out.
     await edit({ kind: 'light', plan_id: to, on: true });
