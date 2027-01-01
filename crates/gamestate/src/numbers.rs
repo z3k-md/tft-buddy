@@ -31,15 +31,8 @@ fn runs(s: &str) -> Vec<u32> {
 
 /// A whole field that is one number, OCR's usual slips forgiven: "12", "l2", "O".
 pub fn number(s: &str) -> Option<u32> {
-    let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    let digits: Option<String> = s.chars().map(digitish).collect();
-    match digits {
-        Some(d) => d.parse().ok(),
-        None => match runs(&s)[..] {
-            [n] => Some(n),
-            _ => None,
-        },
-    }
+    let digits = s.chars().filter(|c| !c.is_whitespace()).map(digitish);
+    digits.collect::<Option<String>>()?.parse().ok()
 }
 
 /// "2-1" (or "2 - 1", "2—1"): stage and round.
@@ -80,7 +73,7 @@ mod tests {
         assert_eq!(number("O"), Some(0));
         assert_eq!(number(" 4 "), Some(4));
         assert_eq!(number(""), None);
-        assert_eq!(number("ab"), None);
+        assert_eq!(number("a7"), None);
     }
 
     #[test]
