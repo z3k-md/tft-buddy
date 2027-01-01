@@ -115,12 +115,8 @@ impl GameData {
         if described != Some(set) {
             return Err(format!("describes set {described:?}, not {set}"));
         }
-        let traits: Vec<TraitText> = raw
-            .traits
-            .into_iter()
-            .filter_map(SourceTrait::trim)
-            .collect();
-        let units: Vec<UnitText> = raw.units.into_iter().filter_map(SourceUnit::trim).collect();
+        let traits = trimmed(raw.traits, SourceTrait::trim);
+        let units = trimmed(raw.units, SourceUnit::trim);
         // A file whose records lost their ids would wipe the tooltips: refuse it.
         if traits.is_empty() || units.is_empty() {
             return Err("has no traits or units with ids".into());
@@ -130,10 +126,10 @@ impl GameData {
             release: raw.metadata.and_then(|m| m.release),
             source: "metatft".into(),
             fetched_ms,
-            roles: raw.roles,
+            roles: raw.roles.unwrap_or_default(),
             traits,
             units,
-            items: raw.items.into_iter().filter_map(SourceItem::trim).collect(),
+            items: trimmed(raw.items, SourceItem::trim),
         })
     }
 
@@ -146,21 +142,17 @@ impl GameData {
     }
 }
 
-// The export's shapes, only the fields kept. Everything is optional: a field the source drops
-// costs that line of a tooltip, never the file.
+// The export's shapes, only the fields kept. Everything is optional: a field the source drops, or
+// leaves null, costs that line of a tooltip, never the file.
 
 #[derive(Deserialize)]
 struct MetaTft {
     #[serde(rename = "_metadata")]
     metadata: Option<MetaTftMeta>,
-    #[serde(default)]
-    roles: BTreeMap<String, String>,
-    #[serde(default)]
-    traits: Vec<SourceTrait>,
-    #[serde(default)]
-    units: Vec<SourceUnit>,
-    #[serde(default)]
-    items: Vec<SourceItem>,
+    roles: Option<BTreeMap<String, String>>,
+    traits: Option<Vec<SourceTrait>>,
+    units: Option<Vec<SourceUnit>>,
+    items: Option<Vec<SourceItem>>,
 }
 
 #[derive(Deserialize)]
@@ -175,8 +167,7 @@ struct SourceTrait {
     api_name: Option<String>,
     name: Option<String>,
     desc: Option<String>,
-    #[serde(default)]
-    effects: Vec<SourceEffect>,
+    effects: Option<Vec<SourceEffect>>,
     post_tier_desc: Option<String>,
     curve_values: Option<BTreeMap<String, Curve>>,
     curve_table: Option<BTreeMap<String, Curve>>,
@@ -191,8 +182,7 @@ struct SourceEffect {
     max_units: Option<u32>,
     style: Option<u8>,
     desc: Option<String>,
-    #[serde(default)]
-    variables: BTreeMap<String, serde_json::Value>,
+    variables: Option<BTreeMap<String, serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -220,13 +210,17 @@ struct SourceUnlock {
     level_required: Option<u32>,
     #[serde(rename = "manual_conditions")]
     manual_conditions: Option<String>,
-    #[serde(default)]
-    conditions: Vec<SourceCondition>,
+    conditions: Option<Vec<SourceCondition>>,
 }
 
 #[derive(Deserialize)]
 struct SourceCondition {
     text: Option<String>,
+}
+
+/// The records `trim` finds an id on.
+fn trimmed<S, T>(records: Option<Vec<S>>, trim: fn(S) -> Option<T>) -> Vec<T> {
+    records.into_iter().flatten().filter_map(trim).collect()
 }
 
 impl SourceTrait {
@@ -235,11 +229,12 @@ impl SourceTrait {
         let mut curves = self.curve_table.unwrap_or_default();
         // The curve values are the trait's own rows; the table adds shared ones.
         curves.extend(self.curve_values.unwrap_or_default());
+        let effects = self.effects.into_iter().flatten();
         Some(TraitText {
             id: self.api_name?,
             name: self.name.unwrap_or_default(),
             desc: self.desc.unwrap_or_default(),
-            effects: self.effects.into_iter().map(SourceEffect::trim).collect(),
+            effects: effects.map(SourceEffect::trim).collect(),
             post_desc: self.post_tier_desc.unwrap_or_default(),
             curves,
             attributes: numbers(self.attribute_values),
@@ -312,14 +307,13 @@ fn attributes_in(template: &str) -> impl Iterator<Item = &str> {
 
 impl SourceEffect {
     fn trim(self) -> TraitEffect {
+        let variables = self.variables.into_iter().flatten();
         TraitEffect {
             min_units: self.min_units.unwrap_or(0),
             max_units: self.max_units.unwrap_or(0),
             style: self.style.unwrap_or(0),
             desc: self.desc.unwrap_or_default(),
-            variables: self
-                .variables
-                .into_iter()
+            variables: variables
                 .filter_map(|(k, v)| Some((k, v.as_f64()?)))
                 .collect(),
         }
@@ -348,6 +342,7 @@ impl SourceUnlock {
                 let texts: Vec<String> = self
                     .conditions
                     .into_iter()
+                    .flatten()
                     .filter_map(|c| c.text)
                     .filter(|t| !t.is_empty())
                     .collect();
@@ -408,6 +403,21 @@ mod tests {
         let r = gd.unit("DA_Rakan19").unwrap().unlock.as_ref().unwrap();
         assert_eq!((r.level, r.text.as_str()), (None, "Win 4 / Lose 3"));
         assert!(gd.unit("DA_Jhin19").unwrap().unlock.is_none());
+    }
+
+    #[test]
+    fn a_field_the_source_leaves_null_costs_that_line_alone() {
+        let nulls = br#"{ "_metadata": { "set": "TFTSet19" }, "roles": null, "items": null,
+          "traits": [
+            { "apiName": "Bare", "name": null, "desc": null, "effects": null },
+            { "apiName": "Tiers", "effects": [{ "minUnits": 2, "desc": null, "variables": null }] }
+          ],
+          "units": [{ "apiName": "U", "unlock": { "levelRequired": 8, "conditions": null } }] }"#;
+        let gd = GameData::from_metatft(nulls, 19, 0).unwrap();
+        assert!(gd.trait_("Bare").unwrap().effects.is_empty());
+        assert_eq!(gd.trait_("Tiers").unwrap().effects[0].min_units, 2);
+        let unlock = gd.unit("U").unwrap().unlock.as_ref().unwrap();
+        assert_eq!((unlock.level, unlock.text.as_str()), (Some(8), ""));
     }
 
     #[test]
