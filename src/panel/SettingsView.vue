@@ -2,9 +2,8 @@
   // Settings, opened from the planner panel: a header and footer that stay put, and one line per
   // setting between them. The panel, which outlives it, passes in what's live.
   import { computed, onMounted, ref } from 'vue';
-  import { getSettings, quit, setSettings } from '../api';
+  import { quit } from '../api';
   import { MAX_FPS, MIN_FPS, SERVER_OFF, type StatsOverview, type Status } from '../contract';
-  import { errorText } from '../errors';
   import { MAC } from '../platform';
   import Glyph from '../ui/Glyph.vue';
   import { useNow } from '../ui/ago';
@@ -15,10 +14,11 @@
   import SettingSample from './SettingSample.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import SettingUpdate from './SettingUpdate.vue';
-  import { holdSettings, type Patch } from './settings';
+  import type { HeldSettings, Patch } from './settings';
   import { readText, statsText } from './settingsText';
 
   const props = defineProps<{
+    held: HeldSettings;
     /** The app's status, once a second; null until the first. */
     status: Status | null;
     /** How the stats pack from the same server stands (src-tauri/src/data/stats.rs). */
@@ -29,7 +29,7 @@
   const release = newest(changelog);
   const notesOpen = ref(false);
 
-  const { settings, load, change } = holdSettings(getSettings, setSettings);
+  const { settings, load, change } = props.held;
   const error = ref('');
   /** The input an event came from. */
   const field = (e: Event) => e.target as HTMLInputElement;
@@ -38,13 +38,7 @@
   const serverText = computed(() => statsText(props.stats, clock.value));
   const read = computed(() => readText(props.status));
 
-  onMounted(async () => {
-    try {
-      await load();
-    } catch (e) {
-      error.value = errorText(e);
-    }
-  });
+  onMounted(async () => (error.value = await load()));
 
   async function save(patch: Patch) {
     error.value = await change(patch);

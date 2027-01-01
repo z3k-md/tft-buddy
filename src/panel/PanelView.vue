@@ -4,7 +4,7 @@
   // and close on a click anywhere else.
   // The page is zoomed to its window (./fit.ts), which Rust sizes as a share of the game's
   // (src-tauri/src/windows/panel.rs), so it looks the same over any game window.
-  import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
   import Glyph from '../ui/Glyph.vue';
   import PlannerView from '../planner/PlannerView.vue';
   import HighlightsSwitch from './HighlightsSwitch.vue';
@@ -29,11 +29,9 @@
   /** The app's status, once a second: the planner says why the marks can't work, Settings the rest. */
   const status = ref<Status | null>(null);
 
-  // Read again after Settings, which holds its own, might have changed them.
-  const { settings, load, change } = holdSettings(getSettings, setSettings);
-  const readSettings = () => void load().catch(() => undefined);
-  onMounted(readSettings);
-  watch(settingsOpen, (open) => open || readSettings());
+  const held = holdSettings(getSettings, setSettings);
+  const { settings, load, change } = held;
+  onMounted(load);
 
   /** A new install, until its welcome has been read. */
   const welcome = computed(() => settings.value?.welcomed === false && !welcomed.value);
@@ -112,6 +110,7 @@
         <div class="scrim" @click="settingsOpen = false" />
         <div class="drawer">
           <SettingsView
+            :held="held"
             :status="status"
             :stats="stats.overview.value"
             @close="settingsOpen = false"

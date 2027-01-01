@@ -9,7 +9,8 @@ export type Patch = Partial<Omit<Settings, 'server'>> & { server?: Partial<Setti
 export interface HeldSettings {
   /** As last read or saved, each time a new object; null until then. */
   readonly settings: Readonly<ShallowRef<Settings | null>>;
-  load(): Promise<void>;
+  /** Reads them again. Returns why it couldn't, or ''. */
+  load(): Promise<string>;
   /** Saves a change. Returns why it was refused, or ''. */
   change(patch: Patch): Promise<string>;
 }
@@ -19,23 +20,29 @@ export function holdSettings(
   save: (settings: Settings) => Promise<Settings>
 ): HeldSettings {
   const settings = shallowRef<Settings | null>(null);
-  return {
-    settings,
-    async load() {
-      settings.value = await read();
-    },
-    async change(patch) {
+
+  // One at a time: a change begun before the last is saved would write back what that one changed.
+  let last = Promise.resolve('');
+  const next = (get: () => Promise<Settings>) =>
+    (last = last.then(async () => {
       try {
-        // Onto what is saved now: Rust changes some of them itself.
-        const saved = await read();
-        const server = { ...saved.server, ...patch.server };
-        settings.value = await save({ ...saved, ...patch, server });
+        settings.value = await get();
         return '';
       } catch (e) {
         // A new object, so the refused control is drawn again as it was.
         settings.value &&= { ...settings.value };
         return errorText(e);
       }
-    },
+    }));
+
+  return {
+    settings,
+    load: () => next(read),
+    change: (patch) =>
+      next(async () => {
+        // Onto what is saved now: Rust changes some of them itself.
+        const saved = await read();
+        return save({ ...saved, ...patch, server: { ...saved.server, ...patch.server } });
+      }),
   };
 }

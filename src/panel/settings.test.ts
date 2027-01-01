@@ -40,3 +40,9 @@ test('a change keeps what Rust has changed since', async () => {
   await change({ shop_fps: 30 });
   expect(rust.saved).toMatchObject({ start_with_windows: true, shop_fps: 30 });
 });
+
+test('a change begun before the last is saved keeps it', async () => {
+  const { rust, change } = await opened();
+  await Promise.all([change({ shop_fps: 30 }), change({ hotkey: 'Ctrl+J' })]);
+  expect(rust.saved).toMatchObject({ shop_fps: 30, hotkey: 'Ctrl+J' });
+});
