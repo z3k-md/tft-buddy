@@ -230,11 +230,13 @@ impl Boards {
 
     /// `None` without a finished build.
     pub(super) fn fitted(&self, set: &Set, asked: Starred) -> Option<Fitted> {
-        // What the items there are weighed from: how each does on the champion anywhere.
-        let from = if set.atoms.len() > 1 || set.levels != Levels::default() {
-            self.item_worth(asked)
-        } else {
+        // What the items there are weighed from: how each does on the champion anywhere, or for that
+        // itself, nothing.
+        let anywhere = set.levels == Levels::default() && set.atoms == [Atom::Unit(asked)];
+        let from = if anywhere {
             Arc::new(vec![0.0; self.columns.items.len()])
+        } else {
+            self.item_worth(asked)
         };
         let mut each: BTreeMap<[ItemNo; SLOTS], Made> = BTreeMap::new();
         let mut gloves: BTreeMap<ItemNo, Made> = BTreeMap::new();

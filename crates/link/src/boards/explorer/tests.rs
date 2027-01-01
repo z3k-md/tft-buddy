@@ -841,6 +841,20 @@ fn an_items_holders_are_told_by_what_it_adds_not_how_they_place() {
     // Beside a filter, only those games; with two items, whoever holds them both.
     let one = holders(&[bones.clone(), only(&[unit("tank", 2)])]);
     assert_eq!((one.len(), &one[0].unit_id[..]), (1, "tank"));
+    // What's asked of the champion itself is weighed as any other filter: one more that every game
+    // passes adds nothing to what the item does.
+    let star = Term::Unit {
+        id: "tank".into(),
+        star: 2,
+        exact: true,
+    };
+    let (star, passed) = (only(&[star]), without(unit("nobody", 1)));
+    let starred = holders(&[bones.clone(), star.clone()]);
+    let more = holders(&[bones.clone(), star, passed]);
+    assert!(
+        (gain(&starred[0]) - gain(&more[0])).abs() < 0.02,
+        "{starred:?} {more:?}"
+    );
     let two = holders(&[bones.clone(), only(&[item("blade")])]);
     assert_eq!(two, both);
     assert_eq!(holders(&[bones.clone(), bones.clone()]), []);
