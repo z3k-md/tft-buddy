@@ -168,7 +168,7 @@ fn frame_on(screen: Screen, shop: bool, name_shade: [u8; SHOP_SLOTS]) -> RgbaIma
                 card.h,
             );
             fill(gap, Rgba([18, 30, 34, 255]));
-            fill(layout::card_part(i, layout::CARD_NAME), Rgba([*shade; 4]));
+            fill(layout::CARD_NAME.of(i), Rgba([*shade; 4]));
             // The name: a light bar whose place goes with the shade. An empty slot has none.
             if *shade > 0 {
                 fill(name_bar(i, *shade), Rgba([255; 4]));
@@ -180,7 +180,7 @@ fn frame_on(screen: Screen, shop: bool, name_shade: [u8; SHOP_SLOTS]) -> RgbaIma
 
 /// The bar standing for card `i`'s name at that shade.
 fn name_bar(i: usize, shade: u8) -> Spot {
-    let strip = layout::card_part(i, layout::CARD_NAME);
+    let strip = layout::CARD_NAME.of(i);
     Spot::hud(
         strip.x + 10.0 + f32::from(shade) / 2.0,
         strip.y + 12.0,
@@ -333,7 +333,7 @@ fn a_card_lit_by_the_cursor_or_a_glow_is_the_same_card() {
     // The plate brighter, a glow along its frame, the letters where they were.
     let lit = |shade: u8, glow: f32| {
         let mut img = shop.clone();
-        let strip = layout::card_part(2, layout::CARD_NAME);
+        let strip = layout::CARD_NAME.of(2);
         paint(&mut img, screen, strip, Rgba([shade, shade, shade, 255]));
         let edge = Spot::hud(strip.x + glow, strip.y + strip.h - 5.0, 80.0, 5.0);
         paint(&mut img, screen, edge, Rgba([180, 230, 255, 255]));
@@ -544,7 +544,7 @@ fn trait_lines_belong_to_how_the_card_looked() {
     let screen = Screen::new(3440, 1440);
     let shop = frame(true, [50; 5]);
     let mut covered = shop.clone();
-    let lines = layout::card_part(1, layout::CARD_TRAITS);
+    let lines = layout::CARD_TRAITS.of(1);
     paint(&mut covered, screen, lines, Rgba([240, 240, 240, 255]));
     let mut rig = Rig::new(NAMES);
     for _ in 0..3 {

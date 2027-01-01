@@ -2,7 +2,7 @@
 //! that the slot is empty.
 
 use crate::band::Band;
-use crate::layout::{self, Px, Screen, Spot};
+use crate::layout::{CARD_NAME, CARD_NAME_TEXT, CARD_TRAITS, CardPart, Px, Screen};
 use crate::light::{Histogram, level, level_at};
 
 /// How one slot looks in one frame.
@@ -18,16 +18,16 @@ pub struct Look {
 
 impl Look {
     pub fn of(img: Band<'_>, screen: &Screen, slot: usize, with_traits: bool) -> Self {
-        let part = |part| layout::card_part(slot, part).floored(screen);
+        let part = |part: CardPart| part.of(slot).floored(screen);
         Self {
             letters: ink(img, part(INK_PART)),
-            name: signature(img, part(layout::CARD_NAME)),
+            name: signature(img, part(CARD_NAME)),
             traits: if with_traits {
-                signature(img, part(layout::CARD_TRAITS))
+                signature(img, part(CARD_TRAITS))
             } else {
                 [0; SIG_W * SIG_H]
             },
-            occupied: occupied(img, part(layout::CARD_NAME)),
+            occupied: occupied(img, part(CARD_NAME)),
         }
     }
 
@@ -59,14 +59,14 @@ type Ink = [u8; INK_W * INK_H];
 const INK_W: usize = 48;
 const INK_H: usize = 6;
 
-/// The part of a card the letters are looked for in: the name strip without its frame, where
-/// the glow runs, and the cost.
-const INK_PART: Spot = Spot::hud(
-    layout::CARD_NAME.x + 4.0,
-    layout::CARD_NAME.y + 6.0,
-    layout::CARD_NAME.w * 0.75,
-    layout::CARD_NAME.h - 14.0,
-);
+/// The part of a card the letters are looked for in: the name's, without the strip's frame, where
+/// the glow runs.
+const INK_PART: CardPart = CardPart {
+    x: CARD_NAME_TEXT.x + 4.0,
+    y: CARD_NAME_TEXT.y + 6.0,
+    w: CARD_NAME_TEXT.w,
+    h: CARD_NAME_TEXT.h - 14.0,
+};
 /// The least the letters outshine the plate by, in luminance.
 const INK_MIN_CONTRAST: usize = 40;
 /// The share of two strips' letter pixels that must differ for them to be different names.

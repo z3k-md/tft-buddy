@@ -211,20 +211,41 @@ pub const SHOP_SLOTS: usize = 5;
 /// The first shop card; the others follow at [`SHOP_CARD_PITCH`].
 pub(crate) const SHOP_CARD: Spot = Spot::hud(-552.0, 1236.0, 258.0, 204.0);
 pub(crate) const SHOP_CARD_PITCH: f32 = 270.0;
-/// A card's name strip, from the card's top-left corner.
-pub(crate) const CARD_NAME: Spot = Spot::hud(4.0, 155.0, 205.0, 42.0);
-/// A card's trait lines, from its top-left corner: one trait a line, stacked above the name strip.
-/// Three fit: two of the unit's own and a lobby trait such as Set 19's Collab.
-pub(crate) const CARD_TRAITS: Spot = Spot::hud(4.0, 30.0, 200.0, 122.0);
+
+/// A part of a shop card, in reference units from the card's top-left corner.
+#[derive(Clone, Copy)]
+pub(crate) struct CardPart {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl CardPart {
+    const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    /// Where that slot's card has it.
+    pub fn of(self, slot: usize) -> Spot {
+        let card = shop_card(slot);
+        Spot::hud(card.x + self.x, card.y + self.y, self.w, self.h)
+    }
+}
+
+/// A card's name strip.
+pub(crate) const CARD_NAME: CardPart = CardPart::new(4.0, 155.0, 205.0, 42.0);
+/// The name strip without the cost at its right end.
+pub(crate) const CARD_NAME_TEXT: CardPart = CardPart {
+    w: CARD_NAME.w * 0.75,
+    ..CARD_NAME
+};
+/// A card's trait lines: one trait a line, stacked above the name strip. Three fit: two of the
+/// unit's own and a lobby trait such as Set 19's Collab.
+pub(crate) const CARD_TRAITS: CardPart = CardPart::new(4.0, 30.0, 200.0, 122.0);
 
 pub(crate) fn shop_card(slot: usize) -> Spot {
     SHOP_CARD.offset(SHOP_CARD_PITCH * slot as f32, 0.0)
-}
-
-/// A part of a card ([`CARD_NAME`], [`CARD_TRAITS`]) where that slot's card has it.
-pub(crate) fn card_part(slot: usize, part: Spot) -> Spot {
-    let card = shop_card(slot);
-    part.offset(card.x, card.y)
 }
 
 #[cfg(test)]
