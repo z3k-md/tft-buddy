@@ -76,7 +76,7 @@
     if (!idx || !p) return;
     const parts = idx.catalog.items.filter((i) => i.kind === 'component').map((i) => i.id);
     const ids = new Set([...parts, ...Object.values(p.preferred).flat()]);
-    preloadImages([...ids].map((id) => icons.item(id, idx.item(id)?.icon ?? null)));
+    preloadImages([...ids].map((id) => icons.item(idx.item(id))));
   });
 
   const { bridge } = props;

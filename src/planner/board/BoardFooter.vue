@@ -46,7 +46,7 @@
   const chips = computed(() =>
     props.index.emblems.flatMap((e) => {
       const count = props.plan.byTrait.get(e.trait.id)?.bonus;
-      return count ? [{ ...e, count, src: icons.emblem(e.item.id, e.item.icon) }] : [];
+      return count ? [{ ...e, count, src: icons.item(e.item) }] : [];
     })
   );
   const counts = ref<HTMLElement | null>(null);

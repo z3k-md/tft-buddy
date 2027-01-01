@@ -3,7 +3,7 @@
 // on disk, or from Data Dragon while they download; a few ship with the app (BUNDLED).
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { shallowRef } from 'vue';
-import type { ArtIcon, ArtManifest } from '../contract';
+import type { ArtIcon, ArtManifest, CatalogItem } from '../contract';
 import { invoke, listen } from '../ipc';
 import { latest } from '../ui/latest';
 import baron from './bundled/DA_BaronNashor19.png';
@@ -20,8 +20,8 @@ const BUNDLED: Record<string, string> = {
   TFT19_Demonvision_InfernalIdol: infernalIdol,
 };
 
-/** An image source by id, for each kind of thing. */
-type Art = Record<keyof ArtManifest, Map<string, string | null>>;
+/** An image source by id, for each kind of thing. Emblems are items here. */
+type Art = Record<Exclude<keyof ArtManifest, 'emblems'>, Map<string, string | null>>;
 
 /** Null until it first loads, or when it can't: every screen then shows names. */
 const art = shallowRef<Art | null>(null);
@@ -46,8 +46,7 @@ const manifest = latest<ArtManifest>(
     art.value = {
       units: byId(units),
       traits: byId(traits),
-      emblems: byId(emblems),
-      items: byId(items),
+      items: byId([...emblems, ...items]),
     };
   }
 );
@@ -66,15 +65,15 @@ function start() {
  */
 export function useIcons() {
   start();
-  const of = (kind: keyof ArtManifest) => (id: string, fallback: string | null) =>
+  const of = (kind: keyof Art) => (id: string, fallback: string | null) =>
     art.value?.[kind].get(id) ?? fallback;
-  const unit = of('units');
+  const [unit, item] = [of('units'), of('items')];
   return {
     /** A summon's too. */
     unit: (id: string, fallback: string | null) => BUNDLED[id] ?? unit(id, fallback),
     trait: of('traits'),
-    emblem: of('emblems'),
-    item: of('items'),
+    /** Any item's: a component's, an emblem's. */
+    item: (i?: Pick<CatalogItem, 'id' | 'icon'>) => (i ? item(i.id, i.icon) : null),
   };
 }
 

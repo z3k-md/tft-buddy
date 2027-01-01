@@ -20,13 +20,9 @@
   const unit = computed(() => props.index.unit(props.id));
   const item = computed(() => props.index.item(props.id));
   const name = computed(() => props.index.nameOf(props.id));
-  const src = computed(() => {
-    if (unit.value) return icons.unit(props.id, unit.value.icon);
-    const icon = item.value?.icon ?? null;
-    return item.value?.kind === 'emblem'
-      ? icons.emblem(props.id, icon)
-      : icons.item(props.id, icon);
-  });
+  const src = computed(() =>
+    unit.value ? icons.unit(props.id, unit.value.icon) : icons.item(item.value)
+  );
   const tip = tips.on(() => {
     const { id, games } = props;
     if (unit.value) return { kind: 'unit', id };

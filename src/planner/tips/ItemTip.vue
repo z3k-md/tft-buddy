@@ -33,14 +33,10 @@
   const desc = computed(() =>
     props.item.kind === 'component' && tip.value?.stats.length ? [] : (tip.value?.desc ?? [])
   );
-  const src = computed(() => {
-    const { id, icon, kind } = props.item;
-    return kind === 'emblem' ? icons.emblem(id, icon) : icons.item(id, icon);
-  });
   const recipe = computed(() =>
     (props.item.components ?? []).map((id) => ({
       name: props.index.nameOf(id),
-      src: icons.item(id, props.index.item(id)?.icon ?? null),
+      src: icons.item(props.index.item(id)),
     }))
   );
   const KINDS: Partial<Record<CatalogItem['kind'], string>> = {
@@ -61,7 +57,7 @@
 
 <template>
   <div class="top">
-    <span class="art-box"><Art :src="src" :label="item.name" /></span>
+    <span class="art-box"><Art :src="icons.item(item)" :label="item.name" /></span>
     <div class="what">
       <div class="between">
         <span class="name">{{ item.name }}</span>

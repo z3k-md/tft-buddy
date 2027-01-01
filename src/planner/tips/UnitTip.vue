@@ -58,7 +58,7 @@
         @pointerenter="emit('peek', { kind: 'item', id }, $event.currentTarget as Element)"
         @pointerleave="emit('peek', null, $event.currentTarget as Element)"
       >
-        <Art :src="icons.item(id, index.item(id)?.icon ?? null)" :label="index.nameOf(id)" />
+        <Art :src="icons.item(index.item(id))" :label="index.nameOf(id)" />
       </span>
     </div>
   </template>
