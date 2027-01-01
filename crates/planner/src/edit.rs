@@ -94,8 +94,14 @@ pub enum PlanEdit {
     /// its board is saved.
     SaveAs { name: String },
     /// Makes this plan active, in a tab. As with every edit that leaves a plan, the one left goes
-    /// from the list if it's empty ([`crate::PlanSummary::empty`]) and isn't saved.
-    Load { plan_id: String },
+    /// from the list if it's empty ([`crate::PlanSummary::empty`]) and isn't saved. `picked` for a comp
+    /// chosen to play, where a click on a tab is only a look: [`crate::PlanStore::end_match`] keeps
+    /// it for the next match.
+    Load {
+        plan_id: String,
+        #[serde(default)]
+        picked: bool,
+    },
     /// Renames any plan, which saves it, even under the name it had.
     Rename { plan_id: String, name: String },
     /// Deletes any plan. When it was active, the next tab (or the one before it, if it was last)

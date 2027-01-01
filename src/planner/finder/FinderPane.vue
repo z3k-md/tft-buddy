@@ -167,7 +167,7 @@
           :actions="actions"
           :bridge="bridge"
           @go="(to) => (tab = to)"
-          @open="actions.loadPlan"
+          @open="actions.pickPlan"
           @open-comp="(comp) => emit('openComp', comp)"
           @light="(id) => emit('light', id)"
           @seek="(terms, levels) => emit('seek', terms, levels)"
@@ -181,7 +181,7 @@
           :in-plan="plan.copies"
           :active-id="plan.id"
           :overview="overview"
-          @open="actions.loadPlan"
+          @open="actions.pickPlan"
           @open-comp="(comp) => emit('openComp', comp)"
           @remove="(id) => actions.edit({ kind: 'delete', plan_id: id })"
         />

@@ -7,7 +7,7 @@ import { tabBeside } from './board/boardTabs';
 import { importText, refusedText, snapshotText } from './messages';
 import type { Toast } from './notices';
 import { planWith, type CompBoard } from './plans';
-import type { Hex, PlanSummary, TeamCodeExport } from '../contract';
+import type { Hex, PlanEdit, PlanState, PlanSummary, TeamCodeExport } from '../contract';
 import type { Planner } from './usePlanner';
 
 /** A snapshot slower than this says it is reading: the board is still changing. */
@@ -73,16 +73,23 @@ export function usePlanActions(planner: Planner, toast: Toast, marksSwitch: Mark
     });
   }
 
+  const pick = (plan_id: string): PlanEdit => ({ kind: 'load', plan_id, picked: true });
+  const look = (s: PlanState, plan_id: string): PlanEdit | null =>
+    s.active.id === plan_id ? null : { kind: 'load', plan_id, picked: false };
+
+  /** A board to play, from the comps: it's for the next match though it was up already. */
+  async function pickPlan(plan_id: string) {
+    await edit(pick(plan_id));
+  }
+
+  /** The board in a tab, to look at. */
   async function loadPlan(plan_id: string) {
-    await edit((s) => (s.active.id === plan_id ? null : { kind: 'load', plan_id }));
+    await edit((s) => look(s, plan_id));
   }
 
   /** The board in the tab `step` places on. */
   async function stepBoard(step: 1 | -1) {
-    await edit((s) => {
-      const plan_id = tabBeside(s, step);
-      return s.active.id === plan_id ? null : { kind: 'load', plan_id };
-    });
+    await edit((s) => look(s, tabBeside(s, step)));
   }
 
   /** An empty board: the one that's up, if it's one that was never used. */
@@ -103,18 +110,17 @@ export function usePlanActions(planner: Planner, toast: Toast, marksSwitch: Mark
     const known = board.unit_ids.filter((id) => idx.unit(id));
     const bonus_traits = board.bonus_traits.filter((id) => idx.hasEmblem(id));
     const name = called.trim() || null;
-    const found: { plan?: PlanSummary; up?: boolean } = {};
+    const found: { plan?: PlanSummary } = {};
     const out = await edit((s) => {
       const plan = planWith(s.plans, known, bonus_traits, s.active.id);
       found.plan = plan;
-      found.up = plan?.id === s.active.id;
-      if (!plan) return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
-      return found.up ? null : { kind: 'load', plan_id: plan.id };
+      if (plan) return pick(plan.id);
+      return { kind: 'add_comp', name, unit_ids: board.unit_ids, bonus_traits, browsed };
     });
-    if (!out && !found.up) return false;
+    if (!out) return false;
     if (found.plan && found.plan.name !== name)
       toast(`Opened “${found.plan.name}”, which has the same board`, 'info');
-    const skipped = out?.report?.kind === 'add_comp' ? out.report.skipped.length : 0;
+    const skipped = out.report?.kind === 'add_comp' ? out.report.skipped.length : 0;
     if (skipped) toast(`Added ${called} · ${skipped} not in this set`, 'info');
     return true;
   }
@@ -203,6 +209,7 @@ export function usePlanActions(planner: Planner, toast: Toast, marksSwitch: Mark
     fill,
     undo,
     loadPlan,
+    pickPlan,
     stepBoard,
     newPlan,
     browseComp,

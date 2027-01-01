@@ -83,7 +83,7 @@ export function useBoardScreen(options: {
   /** As {@link enterHit}, for the comp the keyboard is on first. */
   function enter(): boolean {
     const row = comps.marked.value;
-    if (row) void ('board' in row ? actions.loadPlan(row.board.id) : openComp(row.comp));
+    if (row) void ('board' in row ? actions.pickPlan(row.board.id) : openComp(row.comp));
     else if (finder.hit.value) return enterHit();
     else if (finder.text.value.trim()) down();
     return false;

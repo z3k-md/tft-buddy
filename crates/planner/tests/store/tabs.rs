@@ -33,8 +33,20 @@ fn browse(s: &mut PlanStore, name: &str, unit_id: &str) -> String {
     ok(s, edit).active.id
 }
 
+/// A click on its tab.
 fn load(id: &str) -> PlanEdit {
-    PlanEdit::Load { plan_id: id.into() }
+    PlanEdit::Load {
+        plan_id: id.into(),
+        picked: false,
+    }
+}
+
+/// A click on it under Comps.
+fn pick(id: &str) -> PlanEdit {
+    PlanEdit::Load {
+        plan_id: id.into(),
+        picked: true,
+    }
 }
 
 fn duplicate(id: &str) -> PlanEdit {
@@ -398,6 +410,24 @@ fn what_was_built_since_the_last_match_was_played_stays() {
     ok(&mut s, load(&played));
     assert!(s.end_match(played_until, LATER));
     assert_eq!(tabs(&s.state()), ["New board*"]);
+}
+
+/// Picked under Comps since, a board is for the next match, though its tab was open already, or it
+/// was up.
+#[test]
+fn a_comp_picked_since_the_last_match_was_played_stays() {
+    let mut s = new_store();
+    let a = comp(&mut s, "A", &["DA_Jinx19"]);
+    comp(&mut s, "B", &["DA_Lux19"]);
+    let played_until = s.active().updated_ms;
+    ok(&mut s, pick(&a));
+    assert!(s.end_match(played_until, LATER));
+    assert_eq!(tabs(&s.state()), ["A*"]);
+
+    let played_until = ok(&mut s, add("DA_Lux19")).active.updated_ms;
+    ok(&mut s, pick(&a));
+    assert!(!s.end_match(played_until, LATER));
+    assert_eq!((&s.active().id, s.state().can_undo), (&a, true));
 }
 
 /// A flag put out by hand stays out.

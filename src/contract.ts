@@ -1151,7 +1151,7 @@ export type PlanEdit =
   | { kind: 'new'; name: string | null }
   | { kind: 'duplicate'; plan_id: string }
   | { kind: 'save_as'; name: string }
-  | { kind: 'load'; plan_id: string }
+  | { kind: 'load'; plan_id: string; picked: boolean }
   | { kind: 'rename'; plan_id: string; name: string }
   | { kind: 'delete'; plan_id: string }
   | { kind: 'close'; plan_id: string }

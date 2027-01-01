@@ -5,7 +5,7 @@ import { mountSetup, pending, settled } from '../testing';
 import type { PlannerBridge } from './bridge';
 import type { ToastKind } from './notices';
 import { set19Bridge } from './mock/set19';
-import type { SnapshotOutcome } from '../contract';
+import type { PlanEdit, SnapshotOutcome } from '../contract';
 import { usePlanActions } from './usePlanActions';
 import { usePlanner } from './usePlanner';
 
@@ -95,6 +95,31 @@ describe('usePlanActions', () => {
     void actions.stepBoard(-1);
     await actions.stepBoard(-1);
     expect(at()).toBe(last - 2);
+  });
+
+  test('a comp clicked is picked, though it was up already, and a tab is only looked at', async () => {
+    const edits: PlanEdit[] = [];
+    const bridge = set19Bridge();
+    const { planner, actions } = await setup({
+      ...bridge,
+      edit: (revision, edit) => {
+        edits.push(edit);
+        return bridge.edit(revision, edit);
+      },
+    });
+    await actions.holdBoard('Duo', { unit_ids: [LUX, JINX], bonus_traits: [] });
+    const { active, tabs } = planner.state.value!;
+    const plan_id = active.id;
+    edits.length = 0;
+    await actions.browseComp('Duo', { unit_ids: [LUX, JINX], bonus_traits: [] });
+    await actions.pickPlan(plan_id);
+    await actions.loadPlan(plan_id);
+    await actions.loadPlan(tabs[0].plan_id);
+    expect(edits).toEqual([
+      { kind: 'load', plan_id, picked: true },
+      { kind: 'load', plan_id, picked: true },
+      { kind: 'load', plan_id: tabs[0].plan_id, picked: false },
+    ]);
   });
 
   test('a comp added twice in a hurry makes one plan', async () => {

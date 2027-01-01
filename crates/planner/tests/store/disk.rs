@@ -28,7 +28,14 @@ fn plans_survive_a_restart() {
     made(&mut s, &disk, PlanEdit::New { name });
     made(&mut s, &disk, add_at("DA_BaronNashor19", 1, 2));
     let plan_id = s.plans()[0].id.clone();
-    made(&mut s, &disk, PlanEdit::Load { plan_id });
+    made(
+        &mut s,
+        &disk,
+        PlanEdit::Load {
+            plan_id,
+            picked: false,
+        },
+    );
 
     let (mut again, disk) = open(&dir);
     let was = PlanState {

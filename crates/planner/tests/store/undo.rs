@@ -72,7 +72,10 @@ fn undo_is_at_least_100_deep() {
 #[test]
 fn each_open_plan_keeps_its_own_history() {
     let mut s = new_store();
-    let load = |id: &str| PlanEdit::Load { plan_id: id.into() };
+    let load = |id: &str| PlanEdit::Load {
+        plan_id: id.into(),
+        picked: false,
+    };
     let first = ok(&mut s, add("DA_Jinx19")).active.id;
     let st = ok(&mut s, PlanEdit::New { name: None });
     assert!(!st.can_undo);

@@ -225,8 +225,8 @@ impl PlanStore {
     }
 
     /// The match played until `played_until`, Unix ms, is over: every tab the player hasn't touched
-    /// since closes, and its plan goes unless it's [`Plan::saved`]. What they built or opened since is
-    /// for the next match, and stays as it is. When the active plan's tab closes, the last of those
+    /// since closes, and its plan goes unless it's [`Plan::saved`]. What they built, picked or opened
+    /// since is for the next match, and stays as it is. When the active plan's tab closes, the last of those
     /// left takes over, or else a blank "New board". Counts as an edit; returns whether anything
     /// changed.
     pub fn end_match(&mut self, played_until: u64, now_ms: u64) -> bool {
@@ -258,7 +258,7 @@ impl PlanStore {
         true
     }
 
-    /// When the player last changed this plan or opened its tab, Unix ms. A snapshot isn't counted: it
+    /// When the player last changed this plan, picked it or opened its tab, Unix ms. A snapshot isn't counted: it
     /// copies the board of the match being played, or just played.
     fn touched_ms(&self, plan_id: &str) -> u64 {
         let updated_ms = self.plan(plan_id).map_or(0, |plan| plan.updated_ms);
@@ -405,14 +405,14 @@ impl PlanStore {
                     plan.updated_ms = now_ms;
                 }
             }
-            PlanEdit::Load { plan_id } => {
+            PlanEdit::Load { plan_id, picked } => {
                 let i = self.find(&plan_id)?;
                 let opens = !self.tabs.has(&plan_id);
                 if opens {
                     self.room()?;
                 }
                 self.active = i;
-                if opens {
+                if opens || picked {
                     self.touch_active(now_ms);
                 }
             }

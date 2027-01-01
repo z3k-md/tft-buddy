@@ -277,6 +277,7 @@ fn save_as(name: &str) -> PlanEdit {
 fn load(plan_id: &str) -> PlanEdit {
     PlanEdit::Load {
         plan_id: plan_id.into(),
+        picked: false,
     }
 }
 
@@ -465,7 +466,7 @@ fn a_board_of_emblems_alone_isnt_an_empty_one() {
     let st = ok(&mut s, PlanEdit::New { name: None });
     assert_eq!((st.tabs.len(), st.plans.len()), (2, 2));
     let plan_id = emblems.id.clone();
-    let st = ok(&mut s, PlanEdit::Load { plan_id });
+    let st = ok(&mut s, load(&plan_id));
     assert_eq!(st.active, emblems);
     assert!(st.can_undo);
 
