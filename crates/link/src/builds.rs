@@ -3,6 +3,12 @@
 //!
 //! Placements are of final boards: a delta says how boards with that build placed against boards
 //! with other finished builds on the same unit, never what an item will do.
+//!
+//! Two others rank a champion's builds, from the ranked boards themselves. The pack's builds come
+//! without their boards, so these are plain averages over every game, set back by their noise, and
+//! are here without any boards. An opened board's ([`crate::Boards::breakdown`]) are of the boards
+//! close to it, and Explorer's ([`crate::Boards::explore`]) of those with all that was typed: far
+//! fewer, so each leans on more than how the build placed.
 
 use std::collections::BTreeMap;
 
@@ -108,16 +114,21 @@ impl Builds {
         answer
     }
 
-    /// The three items each unit does best with, by unit id: its first build but for Thief's
-    /// Gloves, which are what a unit gets when there is nothing better to give it. A unit rarely
-    /// built gets the three it was given most.
-    pub fn preferred(pack: &StatsPack) -> BTreeMap<String, Vec<String>> {
-        let best = |unit_id: &String| {
-            let ranked = Builds::of(pack, unit_id, &[]).builds.into_iter();
-            let three = ranked.map(|b| b.item_ids).find(|ids| ids.len() == 3)?;
-            Some((unit_id.clone(), three))
+    /// Every unit's, holding nothing.
+    pub fn all(pack: &StatsPack) -> Vec<Builds> {
+        let units = pack.builds.keys();
+        units.map(|id| Builds::of(pack, id, &[])).collect()
+    }
+
+    /// The three items each unit does best with, by unit id: its first build of `all` but for
+    /// Thief's Gloves, which are what a unit gets when there is nothing better to give it. A unit
+    /// rarely built gets the three it was given most.
+    pub fn preferred(all: &[Builds]) -> BTreeMap<String, Vec<String>> {
+        let best = |of: &Builds| {
+            let three = of.builds.iter().find(|b| b.item_ids.len() == 3)?;
+            Some((of.unit_id.clone(), three.item_ids.clone()))
         };
-        pack.builds.keys().filter_map(best).collect()
+        all.iter().filter_map(best).collect()
     }
 }
 
@@ -369,7 +380,9 @@ mod tests {
         let preferred = |rows| {
             let mut p = pack(rows);
             p.items[4] = THIEFS_GLOVES[0].into();
-            Builds::preferred(&p).remove("U").map(|ids| ids.join(""))
+            Builds::preferred(&Builds::all(&p))
+                .remove("U")
+                .map(|ids| ids.join(""))
         };
         // The gloves place best, then B,C,D.
         let rows = vec![

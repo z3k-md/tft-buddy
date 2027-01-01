@@ -18,9 +18,10 @@ pub struct Pack {
 
 impl Pack {
     pub fn new(cached: Cached<StatsPack>) -> Self {
+        let builds = Builds::all(&cached.pack);
         Self {
-            preferred: Builds::preferred(&cached.pack),
-            held_by: holders(&cached.pack),
+            preferred: Builds::preferred(&builds),
+            held_by: holders(&builds, &cached.pack.emblems),
             cached,
         }
     }

@@ -5,6 +5,9 @@
 //! together share the credit, and one that only comes with the good ones gets none. It is then moved
 //! by how the build itself did. Builds compare with the champion's others there, at the same star
 //! and level.
+//!
+//! So a list can be shown from a few dozen boards. The pack's ([`crate::Builds`]) has every game's to
+//! go by, and a breakdown's picks one of the most played.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

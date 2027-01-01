@@ -1,4 +1,9 @@
 //! What the champions of a board hold.
+//!
+//! One build each, to put on the board: of those most played on the boards close to it, the one that
+//! placed best at the same level with as many items ([`Tally`]). Unlike the pack's
+//! ([`crate::Builds`]) it is for this team, and unlike Explorer's it is a choice and no estimate to
+//! show, so an item's own worth is only asked for which two go beside an emblem.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;

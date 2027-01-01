@@ -34,11 +34,12 @@ impl Stats {
     }
 
     pub fn overview(&self, now_ms: u64) -> StatsOverview {
-        let mut held_by = holders(&self.pack);
+        let builds = Builds::all(&self.pack);
+        let mut held_by = holders(&builds, &self.pack.emblems);
         held_by.extend(self.boards().special_holders());
         let pack = OverviewPack::new(
             &self.pack,
-            Builds::preferred(&self.pack),
+            Builds::preferred(&builds),
             held_by,
             Some("fixture".into()),
             StatsStatus::Ready,

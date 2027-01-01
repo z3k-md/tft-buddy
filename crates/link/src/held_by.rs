@@ -11,7 +11,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::builds::Builds;
-use crate::stats::StatsPack;
+use crate::stats::StatsEmblem;
 
 /// The most listed for an item.
 pub(crate) const MOST: usize = 5;
@@ -30,19 +30,21 @@ pub struct HeldBy {
 /// By item id, first to last.
 pub type Holders = BTreeMap<String, Vec<HeldBy>>;
 
-/// Of the pack's craftable items and emblems.
-pub fn holders(pack: &StatsPack) -> Holders {
+/// Of the pack's craftable items, by everyone's `builds` ([`Builds::all`]), and its emblems.
+pub fn holders(builds: &[Builds], emblems: &[StatsEmblem]) -> Holders {
     let mut all = Holders::new();
-    for unit_id in pack.builds.keys() {
-        for mut row in Builds::of(pack, unit_id, &[]).items {
-            all.entry(row.item_ids.remove(0)).or_default().push(HeldBy {
-                unit_id: unit_id.clone(),
-                count: row.count,
-                delta: row.delta,
-            });
+    for of in builds {
+        for row in &of.items {
+            all.entry(row.item_ids[0].clone())
+                .or_default()
+                .push(HeldBy {
+                    unit_id: of.unit_id.clone(),
+                    count: row.count,
+                    delta: row.delta,
+                });
         }
     }
-    for emblem in &pack.emblems {
+    for emblem in emblems {
         let on = emblem.holders.iter().map(|h| HeldBy {
             unit_id: h.unit_id.clone(),
             count: h.count,
