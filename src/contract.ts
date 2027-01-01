@@ -891,7 +891,7 @@ export type Instrument = {
 
 export type ItemHolder = {
   unit_id: string;
-  average: number | null;
+  average: number;
   /** What all its finished builds average, when that is what to compare with. */
   usual: number | null;
   boards: number;
@@ -1413,12 +1413,7 @@ export type ShopMark = {
 export type ShopSlot = { name: string | null };
 
 /** An item, and who holds it most. */
-export type Slam = {
-  item_id: string;
-  average: number | null;
-  boards: number;
-  holder: string | null;
-};
+export type Slam = { item_id: string; average: number; boards: number; holder: string | null };
 
 /** What `planner_snapshot` returns. */
 export type SnapshotOutcome = {
@@ -1786,9 +1781,9 @@ export type Usage = {
 /** How a field looked in the newest cut its lane took. */
 export type Visibility = 'seen' | 'doubted' | 'unreadable' | 'hidden';
 
-export type WithTrait = { trait_id: string; count: number; average: number | null; boards: number };
+export type WithTrait = { trait_id: string; count: number; average: number; boards: number };
 
-export type WithUnit = { unit_id: string; average: number | null; boards: number };
+export type WithUnit = { unit_id: string; average: number; boards: number };
 
 /** XP toward the next level, "2/6". */
 export type Xp = { current: number; needed: number };

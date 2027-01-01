@@ -61,7 +61,7 @@ impl Boards {
         best_first(&mut units);
         let units = units.iter().take(LISTED).map(|&(u, with)| WithUnit {
             unit_id: self.unit_id(u).to_owned(),
-            average: Some(rounded(with.average)),
+            average: rounded(with.average),
             boards: with.boards,
         });
         best_first(&mut steps);
@@ -73,7 +73,7 @@ impl Boards {
                 traits.push(WithTrait {
                     trait_id: id.to_owned(),
                     count: step.count.into(),
-                    average: Some(rounded(with.average)),
+                    average: rounded(with.average),
                     boards: with.boards,
                 });
             }
@@ -98,7 +98,7 @@ impl Boards {
         best_first(&mut items);
         let slam = |(item, with): (ItemNo, Added)| Slam {
             item_id: self.item_id(item).to_owned(),
-            average: Some(rounded(with.average)),
+            average: rounded(with.average),
             boards: with.boards,
             holder: self.usual_holder(set, item),
         };

@@ -119,7 +119,7 @@ pub struct Depth {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Slam {
     pub item_id: String,
-    pub average: Option<f64>,
+    pub average: f64,
     pub boards: u32,
     pub holder: Option<String>,
 }
@@ -138,7 +138,7 @@ pub struct HeldItem {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ItemHolder {
     pub unit_id: String,
-    pub average: Option<f64>,
+    pub average: f64,
     /// What all its finished builds average, when that is what to compare with.
     pub usual: Option<f64>,
     pub boards: u32,
@@ -226,7 +226,7 @@ pub struct CompCarrier {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct WithUnit {
     pub unit_id: String,
-    pub average: Option<f64>,
+    pub average: f64,
     pub boards: u32,
 }
 
@@ -234,7 +234,7 @@ pub struct WithUnit {
 pub struct WithTrait {
     pub trait_id: String,
     pub count: u32,
-    pub average: Option<f64>,
+    pub average: f64,
     pub boards: u32,
 }
 

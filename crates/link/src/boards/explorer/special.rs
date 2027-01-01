@@ -102,7 +102,7 @@ impl Boards {
                 let with = its.items.iter().find(|i| i.item_id == self.item_id(item))?;
                 let holder = ItemHolder {
                     unit_id: self.unit_id(unit).to_owned(),
-                    average: Some(with.average),
+                    average: with.average,
                     usual: its.average,
                     boards: with.boards,
                     item_ids: Vec::new(),
@@ -110,7 +110,7 @@ impl Boards {
                 Some((unit, holder))
             })
             .collect();
-        let gain = |h: &ItemHolder| h.average.zip(h.usual).map_or(0.0, |(with, all)| with - all);
+        let gain = |h: &ItemHolder| h.usual.map_or(0.0, |all| h.average - all);
         best.sort_by(|(_, a), (_, b)| gain(a).total_cmp(&gain(b)));
         best.truncate(top);
         let asks: Vec<_> = best

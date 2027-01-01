@@ -192,7 +192,7 @@ impl Boards {
             .zip(builds)
             .map(|(&(unit, on), build)| ItemHolder {
                 unit_id: self.unit_id(unit).to_owned(),
-                average: Some(rounded(set.average_of(*on))),
+                average: rounded(set.average_of(*on)),
                 usual: None,
                 boards: on.n,
                 item_ids: self.item_ids(&build.unwrap_or_default()),

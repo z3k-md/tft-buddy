@@ -305,14 +305,14 @@ fn an_artifact_is_best_on_who_it_does_most_for() {
         unreachable!()
     };
     // The champion that places best with it is the other one.
-    assert!(carry.average < tank.average && tank.average < tank.usual);
+    assert!(carry.average < tank.average && Some(tank.average) < tank.usual);
     assert_eq!(tank.item_ids[0], "fishbones");
     // The same number as in the champion's own list.
     let its = &explore(&fishbones(100).boards(), &[unit("tank", 2)])
         .special
         .unwrap()
         .artifacts;
-    assert_eq!(Some(its.items[0].average), tank.average);
+    assert_eq!(its.items[0].average, tank.average);
     assert_eq!(its.average, tank.usual);
 }
 
@@ -323,7 +323,7 @@ fn a_tooltip_has_an_artifacts_best_as_a_search_for_it_does() {
     let of = |h: &ItemHolder| HeldBy {
         unit_id: h.unit_id.clone(),
         count: h.boards,
-        delta: h.average.unwrap() - h.usual.unwrap(),
+        delta: h.average - h.usual.unwrap(),
     };
     let best = Holders::from([("fishbones".to_owned(), found.iter().map(of).collect())]);
     assert_eq!(boards().special_holders(), best);
@@ -409,7 +409,7 @@ fn radiant_gloves_are_a_radiant() {
     );
     assert!(Some(radiant.average) < special.radiants.average);
     let held = &explore(&b, &[item("DA_ThiefsGlovesRadiant")]).held[0];
-    assert_eq!(held.holders[0].average, Some(radiant.average));
+    assert_eq!(held.holders[0].average, radiant.average);
     assert_eq!(held.holders[0].usual, special.radiants.average);
 }
 
