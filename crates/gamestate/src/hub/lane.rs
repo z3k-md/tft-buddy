@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use super::{MakePipeline, Shared, lock};
 use crate::cut::{Cut, Region, similar};
+use crate::matches::Generation;
 use crate::pipeline::Pipeline;
 
 /// How long a lane trusts a cut that hasn't changed before it reads it again.
@@ -54,13 +55,13 @@ pub(super) struct Put {
     pub cut: Arc<Cut>,
     pub print: Vec<u8>,
     /// The epoch it was captured in.
-    pub generation: u64,
+    pub generation: Generation,
     pub at: Instant,
 }
 
 struct Last {
     print: Vec<u8>,
-    generation: u64,
+    generation: Generation,
     at: Instant,
     /// When the cut was captured, Unix ms, if reading it left a field in doubt.
     doubt_ms: Option<u64>,
@@ -68,7 +69,7 @@ struct Last {
 
 impl Last {
     /// Whether a cut captured at `t_ms`, with this print, needn't be read.
-    fn stands_for(&self, region: Region, print: &[u8], generation: u64, t_ms: u64) -> bool {
+    fn stands_for(&self, region: Region, print: &[u8], generation: Generation, t_ms: u64) -> bool {
         let fresh = match self.doubt_ms {
             Some(doubt_ms) => t_ms.saturating_sub(doubt_ms) < SECOND_AFTER_MS,
             None => self.at.elapsed() < REREAD_AFTER,
@@ -79,7 +80,13 @@ impl Last {
 
 impl Slot {
     /// Whether a cut with this print shows nothing the lane hasn't read.
-    pub fn has_read(&self, region: Region, print: &[u8], generation: u64, t_ms: u64) -> bool {
+    pub fn has_read(
+        &self,
+        region: Region,
+        print: &[u8],
+        generation: Generation,
+        t_ms: u64,
+    ) -> bool {
         let inbox = lock(&self.inbox);
         let last = inbox.last.as_ref().filter(|_| inbox.cut.is_none());
         last.is_some_and(|l| l.stands_for(region, print, generation, t_ms))
@@ -146,7 +153,7 @@ pub(super) fn run(region: Region, shared: &Shared, make: MakePipeline) {
         region,
         make,
         pipeline: None,
-        generation: 0,
+        generation: Generation::default(),
         failures: 0,
     };
     while let Some((put, last)) = slot.next() {
@@ -167,7 +174,7 @@ struct Worker {
     /// Made when first needed, and anew after a panic.
     pipeline: Option<Box<dyn Pipeline>>,
     /// The epoch the pipeline is in.
-    generation: u64,
+    generation: Generation,
     /// Reads in a row that panicked.
     failures: u32,
 }
@@ -222,7 +229,7 @@ impl Worker {
 
     /// Follows the hub into the epoch `generation`: the pipeline forgets what's over, and after a capture
     /// restart a lane that stopped gets another chance.
-    fn turn_to(&mut self, generation: u64, shared: &Shared) {
+    fn turn_to(&mut self, generation: Generation, shared: &Shared) {
         if generation == self.generation {
             return;
         }
@@ -282,18 +289,20 @@ mod tests {
                 meta: meta(Region::Gold, 0),
             }),
             print: print.clone(),
-            generation: 3,
+            generation: Generation(3),
             at: Instant::now(),
         };
         let last = || {
             Some(Last {
                 print: print.clone(),
-                generation: 3,
+                generation: Generation(3),
                 at: Instant::now(),
                 doubt_ms: None,
             })
         };
-        let read = |print: &[u8], generation| slot.has_read(Region::Gold, print, generation, 0);
+        let read = |print: &[u8], generation| {
+            slot.has_read(Region::Gold, print, Generation(generation), 0)
+        };
         slot.put(put());
         let (first, _) = slot.next().expect("a cut");
         slot.done(first.cut, last());

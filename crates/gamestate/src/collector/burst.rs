@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::writer::Writer;
 use crate::cut::Cut;
 use crate::dataset::{Burst, Why, save_cut};
+use crate::matches::Generation;
 use crate::state::{BoardRead, BoardUnit};
 
 /// How much of what came before the moment a burst keeps, and of what came after.
@@ -50,7 +51,7 @@ pub(super) struct Bursts {
 
 struct Watch {
     /// The hub's epoch this is of, and the match's folder.
-    generation: u64,
+    generation: Generation,
     game: PathBuf,
     /// The newest cuts, oldest first.
     at_hand: VecDeque<Shot>,
@@ -89,7 +90,7 @@ impl Bursts {
 
     /// The match in the folder `game` is collected from now on, as the hub's epoch `generation`. Its
     /// bursts are those `found` there, or known from before: they may not all be written yet.
-    pub fn start_run(&self, generation: u64, game: &Path, found: Vec<Burst>) {
+    pub fn start_run(&self, generation: Generation, game: &Path, found: Vec<Burst>) {
         let mut watch = self.watch();
         let taken = match watch.take() {
             Some(last) if last.game == game => last.taken,
@@ -99,7 +100,7 @@ impl Bursts {
     }
 
     /// The next match is collected into the folder `game`, with what was taken after `since_ms`.
-    pub fn new_match(&self, generation: u64, game: &Path, since_ms: u64) {
+    pub fn new_match(&self, generation: Generation, game: &Path, since_ms: u64) {
         let mut watch = self.watch();
         let mut taken = watch.take().map(|last| last.taken).unwrap_or_default();
         taken.retain(|burst| burst.t_ms > since_ms);
@@ -116,7 +117,7 @@ impl Bursts {
     /// named, or `None` when it didn't show a planning board. A fight was last on screen at `fight_ms`.
     pub fn saw(
         &self,
-        generation: u64,
+        generation: Generation,
         cut: &Arc<Cut>,
         live: Option<BoardRead>,
         fight_ms: Option<u64>,
@@ -145,7 +146,7 @@ impl Bursts {
 }
 
 impl Watch {
-    fn of(generation: u64, game: &Path, taken: Vec<Burst>) -> Self {
+    fn of(generation: Generation, game: &Path, taken: Vec<Burst>) -> Self {
         Self {
             generation,
             game: game.to_path_buf(),
@@ -329,7 +330,7 @@ mod tests {
         let game = root.join(collector.game().expect("a game"));
         let see = |t: u64, id: &str| {
             let live = board(T + t, vec![unit("A1", id, 10)]);
-            collector.saw_board(1, &cut(T + t), Some(live), None);
+            collector.saw_board(Generation(1), &cut(T + t), Some(live), None);
         };
         for i in 0..20 {
             see(i * 100, "x");
@@ -378,7 +379,12 @@ mod tests {
         collector.run_on(1, 7, T);
         let see = |generation: u64, t: u64, planning: bool, fight: Option<u64>| {
             let live = planning.then(|| board(T + t, vec![unit("A1", "x", 10)]));
-            collector.saw_board(generation, &cut(T + t), live, fight.map(|t| T + t));
+            collector.saw_board(
+                Generation(generation),
+                &cut(T + t),
+                live,
+                fight.map(|t| T + t),
+            );
         };
         see(1, 0, true, None);
         see(1, 29_800, false, Some(29_700));
@@ -400,7 +406,7 @@ mod tests {
             since_ms: T + 20_000,
             at_ms: T + 40_000,
         };
-        collector.new_match(2, m);
+        collector.new_match(Generation(2), m);
         collector.flush();
         assert!(bursts_in(&game).is_empty());
         assert_eq!(collector.bursts_taken(), [back]);
@@ -413,7 +419,7 @@ mod tests {
         collector.run_on(1, 7, T);
         let see = |t: u64, fight: Option<u64>| {
             let live = board(T + t, vec![unit("A1", "x", 10)]);
-            collector.saw_board(1, &cut(T + t), Some(live), fight.map(|t| T + t));
+            collector.saw_board(Generation(1), &cut(T + t), Some(live), fight.map(|t| T + t));
         };
         see(0, None);
         see(30_000, None);
@@ -433,7 +439,7 @@ mod tests {
                 T + i * 33,
                 vec![unit("A1", if i < 16 { "x" } else { "y" }, 10)],
             );
-            collector.saw_board(1, &cut(T + i * 33), Some(live), None);
+            collector.saw_board(Generation(1), &cut(T + i * 33), Some(live), None);
         }
         let game = root.join(collector.game().expect("a game"));
         let (_, times) = written(&collector, &game);

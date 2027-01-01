@@ -87,7 +87,7 @@ impl GameState {
             lanes,
             loading,
             epoch: Epoch {
-                generation: self.epoch.generation + 1,
+                generation: self.epoch.generation.next(),
                 cause: Cause::NewMatch(m),
             },
             ..Self::default()
@@ -345,6 +345,7 @@ impl Lane {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::matches::Generation;
     use crate::pipelines::board::{Phase, RoundKind};
 
     #[test]
@@ -535,7 +536,7 @@ mod tests {
             GameState {
                 lanes,
                 epoch: Epoch {
-                    generation: 1,
+                    generation: Generation(1),
                     cause: Cause::NewMatch(m),
                 },
                 ..GameState::default()

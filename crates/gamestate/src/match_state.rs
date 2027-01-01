@@ -13,7 +13,7 @@ impl GameState {
     /// What's known of the match. Each value is as of the newest cut that showed it.
     pub fn match_state(&self) -> MatchState {
         MatchState {
-            id: self.epoch.generation,
+            id: self.epoch.generation.0,
             stage: latest(&self.stage, |s| *s),
             timer: latest(&self.timer, |t| *t),
             level: latest(&self.level, |l| *l),

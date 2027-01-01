@@ -26,7 +26,7 @@ use crate::collector::Collector;
 use crate::cut::{Region, Seen};
 use crate::gate::{Scene, Verdict};
 use crate::ingress::{Ingress, Part};
-use crate::matches::{Epoch, MatchWatch};
+use crate::matches::{Epoch, Generation, MatchWatch};
 use crate::pipeline::Pipeline;
 use crate::pipelines;
 use crate::state::{Fresh, GameState, Reading, ShopSlot};
@@ -257,7 +257,7 @@ impl Hub {
         let run = (self.shared.collector.as_ref().zip(game))
             .map(|(collector, g)| (collector, collector.find(g.pid, g.t_ms)));
         let mut live = lock(&self.shared.live);
-        let generation = live.generation() + 1;
+        let generation = live.generation().next();
         // The same game after a gap keeps what it knew of the match; the dataset may know more.
         let same_game = game.is_some_and(|g| live.pid == Some(g.pid));
         let known = live.watch.hurt_ms().filter(|_| same_game);
@@ -353,7 +353,7 @@ impl Shared {
 
     /// Lets a pipeline see the state ([`Pipeline::see`]) before it reads a cut of epoch
     /// `generation`, unless that epoch is over.
-    fn show_state(&self, generation: u64, pipeline: &mut dyn Pipeline) {
+    fn show_state(&self, generation: Generation, pipeline: &mut dyn Pipeline) {
         let live = lock(&self.live);
         if live.generation() == generation {
             pipeline.see(&live.state);
@@ -374,7 +374,7 @@ impl Shared {
         collector.saw_board(put.generation, &put.cut, named, fight_ms);
     }
 
-    fn unchanged(&self, generation: u64, region: Region, t_ms: u64) {
+    fn unchanged(&self, generation: Generation, region: Region, t_ms: u64) {
         let mut live = lock(&self.live);
         if live.counts(generation, region, t_ms) {
             live.unchanged(region, t_ms);
@@ -383,7 +383,7 @@ impl Shared {
 
     /// Notes a read of a cut captured at `t_ms`, in epoch `generation`, that panicked. The lanes' counts
     /// carry over to a new match, and start over with a new run.
-    fn failed(&self, generation: u64, region: Region, t_ms: u64, why: String) {
+    fn failed(&self, generation: Generation, region: Region, t_ms: u64, why: String) {
         let mut live = lock(&self.live);
         if live.restarted_since(generation) {
             return;
@@ -481,7 +481,7 @@ mod tests {
         assert!(s.lanes.values().all(|l| l.t_ms == 1));
         hub.restart(None);
         assert!(hub.state().lanes.is_empty());
-        assert_eq!(hub.epoch().generation, 1);
+        assert_eq!(hub.epoch().generation.0, 1);
         assert_eq!(hub.epoch().cause, Cause::Restart);
     }
 
@@ -804,9 +804,9 @@ mod tests {
         lock(&log).clear();
         // Two lists at full HP after a hurt one: the second settles a new match.
         submit_and_wait(&hub, 60, 3_000);
-        assert_eq!(hub.epoch().generation, 1);
+        assert_eq!(hub.epoch().generation.0, 1);
         hub.submit_all(&frame(110), 4_000);
-        wait_for("the new match", || hub.epoch().generation == 2);
+        wait_for("the new match", || hub.epoch().generation.0 == 2);
         let s = hub.state();
         assert_eq!(
             s.epoch.cause,
@@ -968,7 +968,8 @@ mod tests {
         let (hub, _) = fake_hub(None);
         let fail = |generation| {
             let why = "a broken cut".to_owned();
-            hub.shared.failed(generation, Region::Gold, 1_000, why);
+            hub.shared
+                .failed(Generation(generation), Region::Gold, 1_000, why);
         };
         let panics = || hub.state().lanes.get("gold").map(|lane| lane.panics);
         lock(&hub.shared.live).close(Region::Gold, 2_000);

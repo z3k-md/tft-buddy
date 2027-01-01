@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use crate::cut::Region;
 use crate::gate::{Scene, Verdict};
 use crate::known::Outcome;
-use crate::matches::{Cause, Epoch, MatchWatch};
+use crate::matches::{Cause, Epoch, Generation, MatchWatch};
 use crate::state::{Fresh, GameState, ShopSlot};
 
 #[derive(Default)]
@@ -17,7 +17,7 @@ pub(super) struct Live {
     pub state: GameState,
     pub news: News,
     /// The newest epoch that began with a capture restart.
-    restart_generation: u64,
+    restart_generation: Generation,
     pub watch: MatchWatch,
     /// The game process of the current run.
     pub pid: Option<u32>,
@@ -47,17 +47,17 @@ impl News {
 }
 
 impl Live {
-    pub fn generation(&self) -> u64 {
+    pub fn generation(&self) -> Generation {
         self.state.epoch.generation
     }
 
     /// Whether the capture restarted after the epoch `generation` began.
-    pub fn restarted_since(&self, generation: u64) -> bool {
+    pub fn restarted_since(&self, generation: Generation) -> bool {
         self.restart_generation > generation
     }
 
     /// Starts the epoch `generation` of a new run of the capture.
-    pub fn restart(&mut self, generation: u64, pid: Option<u32>, watch: MatchWatch) {
+    pub fn restart(&mut self, generation: Generation, pid: Option<u32>, watch: MatchWatch) {
         self.news.raise();
         *self = Self {
             state: GameState {
@@ -98,7 +98,7 @@ impl Live {
     }
 
     /// Whether a cut of `region` captured at `t_ms`, in epoch `generation`, still counts.
-    pub fn counts(&self, generation: u64, region: Region, t_ms: u64) -> bool {
+    pub fn counts(&self, generation: Generation, region: Region, t_ms: u64) -> bool {
         let closed = self.closed_ms[region as usize];
         self.generation() == generation && closed.is_none_or(|closed| t_ms > closed)
     }

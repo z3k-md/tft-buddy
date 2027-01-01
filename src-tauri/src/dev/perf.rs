@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use buddy_capture::GameWindow;
 use buddy_gamestate::GameState;
-use buddy_gamestate::matches::Cause;
+use buddy_gamestate::matches::{Cause, Generation};
 use serde::Serialize;
 use serde_json::json;
 use tauri::AppHandle;
@@ -49,7 +49,7 @@ static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
 
 struct Watch {
     /// The epoch of the last state seen, to tell when it changes.
-    epoch: Option<u64>,
+    epoch: Option<Generation>,
     /// Tells the logger's thread that a window has ended, which it's to sample.
     ended: Sender<()>,
 }

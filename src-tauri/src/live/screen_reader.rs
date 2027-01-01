@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn a_window_starts_a_run_when_it_comes_into_sight() {
         let (reader, _) = reader("run");
-        let run = || (reader.watched().run, reader.hub.epoch().generation);
+        let run = || (reader.watched().run, reader.hub.epoch().generation.0);
         let seen = || reader.watched().last_frame.is_some();
         see(&reader);
         assert!(!seen(), "no window");

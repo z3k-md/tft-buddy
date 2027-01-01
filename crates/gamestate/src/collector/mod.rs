@@ -30,7 +30,7 @@ use self::log::{RegionLog, rejected_reason};
 use self::writer::Writer;
 use crate::cut::{Cut, Region};
 use crate::dataset::{self, Burst};
-use crate::matches::NewMatch;
+use crate::matches::{Generation, NewMatch};
 use crate::state::{BoardRead, Reading};
 
 /// How long after a value was last read off the HUD cuts are still kept.
@@ -53,7 +53,7 @@ pub struct Collector {
 #[derive(Default)]
 struct Store {
     /// The hub's epoch this is filling; a cut from any other is dropped.
-    generation: u64,
+    generation: Generation,
     game: Option<Game>,
     /// Cuts captured at or before this belong to the match before.
     after_ms: Option<u64>,
@@ -87,7 +87,7 @@ pub struct Found {
 impl Store {
     /// Takes in what a region had kept, loaded for the epoch `generation`; says whether that's
     /// still the one.
-    fn loaded(&mut self, generation: u64, region: Region, log: RegionLog) -> bool {
+    fn loaded(&mut self, generation: Generation, region: Region, log: RegionLog) -> bool {
         let current = self.generation == generation;
         if current {
             self.logs.insert(region, log);
@@ -139,7 +139,7 @@ impl Collector {
     ///
     /// Returns when that match was last seen under way: a restart between two matches must still see
     /// the next one start.
-    pub fn start_run(&self, generation: u64, found: Found) -> Option<u64> {
+    pub fn start_run(&self, generation: Generation, found: Found) -> Option<u64> {
         let store = &mut *self.store();
         // The same process after a gap goes on with its match, and what that kept is known.
         let known = store.game.take().filter(|game| game.pid == found.game.pid);
@@ -163,7 +163,7 @@ impl Collector {
     /// A new match began in the same game process, as the hub's epoch `generation`: collects into
     /// a folder of its own from now on, and moves what was captured after the old match was last seen
     /// under way into it.
-    pub fn new_match(&self, generation: u64, m: NewMatch) {
+    pub fn new_match(&self, generation: Generation, m: NewMatch) {
         let store = &mut *self.store();
         store.generation = generation;
         let Some(game) = &mut store.game else {
@@ -222,7 +222,7 @@ impl Collector {
     /// for the bursts. A fight was last on screen at `fight_ms`.
     pub fn saw_board(
         &self,
-        generation: u64,
+        generation: Generation,
         cut: &Arc<Cut>,
         live: Option<BoardRead>,
         fight_ms: Option<u64>,
@@ -232,7 +232,13 @@ impl Collector {
 
     /// Keeps the cut, read as `reading` in the hub's epoch `generation`, if it's new enough;
     /// says whether it did.
-    pub fn offer(&self, generation: u64, cut: &Arc<Cut>, print: &[u8], reading: &Reading) -> bool {
+    pub fn offer(
+        &self,
+        generation: Generation,
+        cut: &Arc<Cut>,
+        print: &[u8],
+        reading: &Reading,
+    ) -> bool {
         let (region, t_ms) = (cut.region(), cut.meta.t_ms);
         // The loading screen is nothing but players' names, and nothing labels it.
         if region == Region::Loading {
@@ -315,7 +321,7 @@ impl Collector {
     }
 
     pub(crate) fn run_on(&self, generation: u64, pid: u32, t_ms: u64) -> Option<u64> {
-        self.start_run(generation, self.find(pid, t_ms))
+        self.start_run(Generation(generation), self.find(pid, t_ms))
     }
 }
 
@@ -379,7 +385,7 @@ mod tests {
         reading: &Reading,
     ) -> bool {
         let print = cut.fingerprint();
-        collector.offer(generation, &Arc::new(cut), &print, reading)
+        collector.offer(Generation(generation), &Arc::new(cut), &print, reading)
     }
 
     fn offer(collector: &Collector, generation: u64, cut: Cut) -> bool {
@@ -481,12 +487,12 @@ mod tests {
             since_ms: 50_000,
             at_ms: 60_000,
         };
-        collector.new_match(2, m);
+        collector.new_match(Generation(2), m);
         collector.flush();
         // The old match's cuts, gone through for it, come in only now.
         let log = RegionLog::load(&old);
         assert!(!log.wants(60_000, &gold(0, 10).fingerprint(), None));
-        assert!(!collector.store().loaded(1, Region::Gold, log));
+        assert!(!collector.store().loaded(Generation(1), Region::Gold, log));
         // The old match had this picture; the new one hasn't.
         assert!(offer(&collector, 2, gold(70_000, 10)));
     }
@@ -512,7 +518,7 @@ mod tests {
             since_ms: 6_000,
             at_ms: 8_000,
         };
-        collector.new_match(2, m);
+        collector.new_match(Generation(2), m);
         collector.flush();
         let game = format!("{GAME}-m8");
         assert_eq!(collector.game(), Some(game.clone()));
@@ -543,7 +549,7 @@ mod tests {
         // Votes but no answer yet: still protected.
         fs::write(old.join("2000.json"), r#"{"label":{"status":"pending"}}"#).unwrap();
         collector.new_match(
-            2,
+            Generation(2),
             NewMatch {
                 since_ms: 1_000,
                 at_ms: 4_000,
@@ -581,8 +587,12 @@ mod tests {
             since_ms: 1_000,
             at_ms: 8_000,
         };
-        collector.new_match(2, m);
-        assert_eq!(collector.start_run(3, found), None, "the old one's list");
+        collector.new_match(Generation(2), m);
+        assert_eq!(
+            collector.start_run(Generation(3), found),
+            None,
+            "the old one's list"
+        );
         assert_eq!(collector.game(), Some(format!("{GAME}-m8")));
         collector.flush();
     }
@@ -712,7 +722,7 @@ mod tests {
         // Read before the restart, finished after it.
         assert!(!offer(&collector, 0, gold(0, 10)));
         collector.new_match(
-            2,
+            Generation(2),
             NewMatch {
                 since_ms: 50_000,
                 at_ms: 60_000,
@@ -919,7 +929,7 @@ mod tests {
             since_ms: 50_000,
             at_ms: 60_000,
         };
-        collector.new_match(2, m);
+        collector.new_match(Generation(2), m);
         assert!(!offer(2, 70_000, 100), "too soon after its first");
         assert!(!offer(2, 85_000, 200), "it has this picture");
         assert!(offer(2, 90_000, 10), "only the old match had this one");

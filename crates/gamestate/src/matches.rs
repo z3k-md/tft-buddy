@@ -45,8 +45,19 @@ pub struct NewMatch {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 pub struct Epoch {
     /// Counts up from 0 with each new epoch: what tells a consumer the state started over.
-    pub generation: u64,
+    #[ts(inline)]
+    pub generation: Generation,
     pub cause: Cause,
+}
+
+/// Which epoch it is, counting up from 0.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+pub struct Generation(pub u64);
+
+impl Generation {
+    pub fn next(self) -> Self {
+        Self(self.0 + 1)
+    }
 }
 
 /// Why an epoch began.
