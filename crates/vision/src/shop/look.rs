@@ -3,7 +3,7 @@
 
 use crate::band::Band;
 use crate::layout::{self, Px, Screen, Spot};
-use crate::light::{level, level_at};
+use crate::light::{Histogram, level, level_at};
 
 /// How one slot looks in one frame.
 #[derive(Clone, Copy)]
@@ -78,7 +78,7 @@ const INK_CHANGE: f32 = 0.05;
 /// letters (an empty slot).
 fn ink(img: Band<'_>, Px { x, y, w, h }: Px) -> Ink {
     let mut out = [0u8; INK_W * INK_H];
-    let mut hist = [0u32; 256];
+    let mut hist: Histogram = [0; 256];
     let mut lumas = Vec::with_capacity((w * h) as usize);
     for yy in y..y + h {
         img.lumas(x..x + w, yy, 1, |l| {
@@ -153,7 +153,7 @@ const EMPTY_MAX_MEDIAN: u8 = 14;
 const EMPTY_MAX_SPREAD: u8 = 60;
 
 fn occupied(img: Band<'_>, Px { x, y, w, h }: Px) -> bool {
-    let mut hist = [0u32; 256];
+    let mut hist: Histogram = [0; 256];
     let mut n = 0u32;
     for yy in (y..y + h).step_by(2) {
         img.lumas(x..x + w, yy, 2, |l| {

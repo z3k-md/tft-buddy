@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use crate::band::Band;
 use crate::frame::Frame;
 use crate::layout::{self, Px, SHOP_SLOTS, Screen, Spot};
-use crate::light::{level, level_at};
+use crate::light::{Histogram, level, level_at};
 use crate::wide;
 
 /// The Buy XP and Reroll buttons' left and right edges, relative to the first card's left edge.
@@ -304,7 +304,7 @@ fn flatness(img: Band<'_>, Px { x, y, w, h }: Px, tol: u8) -> (u8, f32) {
     if w == 0 || h == 0 {
         return (u8::MAX, 0.0);
     }
-    let mut hist = [0u32; 256];
+    let mut hist: Histogram = [0; 256];
     for yy in y..y + h {
         img.lumas(x..x + w, yy, 1, |l| hist[usize::from(level(l))] += 1);
     }

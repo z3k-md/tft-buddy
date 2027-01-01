@@ -1,6 +1,6 @@
 [package]
 name = "buddy-vision"
-description = "Reads the shop out of captured frames: the cards' names and traits."
+description = "Frames, the places of the game's UI in them, text recognition and the shop reader."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

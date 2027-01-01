@@ -1,5 +1,5 @@
-//! Reads the shop out of captured frames: the five cards' names and trait lines, from pixels and
-//! the OS's text recognition alone (docs/compliance.md).
+//! What reading the screen is built on: a frame's pixels, where the game's UI is in them and the
+//! OS's text recognition. And the fast reader of the shop, built on them (docs/compliance.md).
 
 mod band;
 mod enlarge;
@@ -13,6 +13,7 @@ mod wide;
 
 pub use frame::Frame;
 pub use layout::Bbox;
+pub use light::luma;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VisionError {

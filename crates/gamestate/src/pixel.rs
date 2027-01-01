@@ -77,9 +77,9 @@ pub fn sample(
     Some(sum / 255.0)
 }
 
-/// Rec. 601 luma in floating point: 0.299 R + 0.587 G + 0.114 B.
+/// Rec. 601 luma in floating point, the shop reader's too.
 pub fn luma(p: &Rgba<u8>) -> f32 {
-    0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+    buddy_vision::luma(&p.0)
 }
 
 /// Rec. 601 luma in integers, rounded down: (299 R + 587 G + 114 B) / 1000.

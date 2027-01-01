@@ -1,5 +1,6 @@
 //! How bright pixels are, and how many are how bright.
 
+/// Rec. 601 luma: 0.299 R + 0.587 G + 0.114 B.
 #[inline(always)]
 pub fn luma(p: &[u8; 4]) -> f32 {
     0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32

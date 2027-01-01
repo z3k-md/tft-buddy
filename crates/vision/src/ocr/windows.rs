@@ -23,7 +23,7 @@ pub struct OsOcr {
 impl OsOcr {
     /// An English OCR engine, falling back to the user's profile languages.
     pub fn new() -> Result<Self, VisionError> {
-        // Harmless if this thread already joined an apartment.
+        // SAFETY: no pointers. Harmless if this thread already joined an apartment.
         unsafe {
             let _ = RoInitialize(RO_INIT_MULTITHREADED);
         }
@@ -93,7 +93,3 @@ impl TextReader for OsOcr {
         Ok(lines)
     }
 }
-
-// SAFETY: OcrEngine is an agile WinRT object; recognition calls are independent.
-unsafe impl Send for OsOcr {}
-unsafe impl Sync for OsOcr {}

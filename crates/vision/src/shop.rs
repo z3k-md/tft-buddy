@@ -236,7 +236,7 @@ impl ShopReader {
         let cards = &mut self.known.cards;
         Ok(ShopRead {
             visible,
-            cards: std::array::from_fn(|i| cards[i].shown(&looks[i], rects[i])),
+            cards: std::array::from_fn(|i| cards[i].end_frame(&looks[i], rects[i])),
             ocr_ran: ran.names,
             traits_ran: ran.traits,
             ms: 0.0,
@@ -255,14 +255,14 @@ impl ShopReader {
         let quiet = last_ocr.map_or(Duration::ZERO, |at| now.saturating_duration_since(at));
         let (still, retry) = (quiet >= STILL, quiet >= RETRY);
 
-        let changed = std::array::from_fn(|i| self.known.cards[i].outdated(&shop.looks[i]));
-        let any_changed = changed.contains(&true);
-        if any_changed {
+        let outdated = std::array::from_fn(|i| self.known.cards[i].outdated(&shop.looks[i]));
+        let any_outdated = outdated.contains(&true);
+        if any_outdated {
             self.known.rereads = 0;
-            on_change(changed);
+            on_change(outdated);
         }
         let relit = still && self.known.rereads < MAX_CHECKS && self.known.any(shop, Card::relit);
-        let names = any_changed || relit;
+        let names = any_outdated || relit;
         if names {
             self.known.rereads += u8::from(relit);
             self.read_names(shop)?;

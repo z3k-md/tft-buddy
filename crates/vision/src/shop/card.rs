@@ -111,8 +111,8 @@ impl Card {
         self.traits = None;
     }
 
-    /// The card as it stands at the end of a frame, whose look the next one's is held against.
-    pub fn shown(&mut self, look: &Look, rect: [f32; 4]) -> CardRead {
+    /// Ends a frame, whose look the next one's is held against: the card as it stands.
+    pub fn end_frame(&mut self, look: &Look, rect: [f32; 4]) -> CardRead {
         let alone = self.alone(look);
         let read = CardRead {
             name: match alone {
