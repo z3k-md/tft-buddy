@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::pace::Pace;
-use crate::{RawFrame, Watcher};
+use crate::{Pixels, Watcher};
 
 /// The watcher and its place in time. What it does wrong never stops the capture, which others
 /// need.
@@ -50,8 +50,8 @@ impl Watching {
         self.watcher.interval()
     }
 
-    pub fn show(&mut self, frame: RawFrame<'_>) {
-        let seen = catch_unwind(AssertUnwindSafe(|| self.watcher.see(frame)));
+    pub fn show(&mut self, frame: Pixels<'_>, t_ms: u64) {
+        let seen = catch_unwind(AssertUnwindSafe(|| self.watcher.see(frame, t_ms)));
         if seen.is_err() && !std::mem::replace(&mut self.warned, true) {
             log::warn!("what watches the capture panicked on a frame");
         }

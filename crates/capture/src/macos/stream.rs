@@ -30,10 +30,10 @@ use objc2_screen_capture_kit::{
 };
 
 use super::window::{Info, display_under, window};
-use crate::buffers::{Buffers, Pixels};
+use crate::buffers::Buffers;
 use crate::outlet::{Outlet, Picture};
 use crate::points::{client_top, frame_size};
-use crate::{CaptureError, FrameImage, GameWindow};
+use crate::{CaptureError, FrameImage, GameWindow, Pixels};
 
 /// How often a running capture looks at the window itself: its size, and its title bar.
 const LOOK_EVERY: Duration = Duration::from_millis(250);

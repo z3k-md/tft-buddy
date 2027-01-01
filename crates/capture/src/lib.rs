@@ -31,7 +31,7 @@ mod system;
 mod system;
 mod watch;
 
-pub use buffers::FrameImage;
+pub use buffers::{FrameImage, Pixels};
 #[cfg(target_os = "macos")]
 pub use system::{apps_on_screen, front_pid};
 pub use system::{find_game_window, find_game_window_again, refresh_game_window};
@@ -86,41 +86,6 @@ fn unix_ms(at: SystemTime) -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Picks which rows of each frame to copy off the GPU, given the client area's width and
-/// height: a reader that needs only a band of the screen saves copying the rest.
-#[derive(Clone)]
-pub struct RowPicker(Arc<dyn Fn(u32, u32) -> Range<u32> + Send + Sync>);
-
-impl RowPicker {
-    pub fn new(pick: impl Fn(u32, u32) -> Range<u32> + Send + Sync + 'static) -> Self {
-        Self(Arc::new(pick))
-    }
-
-    /// The rows to copy, clamped to the frame; the whole frame when the pick is empty.
-    pub fn rows(&self, width: u32, height: u32) -> Range<u32> {
-        let r = (self.0)(width, height);
-        let (start, end) = (r.start.min(height), r.end.min(height));
-        if start < end { start..end } else { 0..height }
-    }
-}
-
-/// A whole frame of the client area, still in the capture's own memory.
-pub struct RawFrame<'a> {
-    /// Rows of RGBA pixels, `pitch` bytes apart.
-    pub pixels: &'a [u8],
-    pub pitch: usize,
-    pub width: u32,
-    pub height: u32,
-    pub captured_at: SystemTime,
-}
-
-impl RawFrame<'_> {
-    /// When it was captured, Unix ms.
-    pub fn t_ms(&self) -> u64 {
-        unix_ms(self.captured_at)
-    }
-}
-
 /// Looks at whole frames where the capture has them: most of a frame isn't worth a copy. The
 /// capture waits for it, so it's quick, and gets the frame after the consumer has its rows.
 pub trait Watcher: Send + Sync {
@@ -130,7 +95,8 @@ pub trait Watcher: Send + Sync {
     fn resting(&self) -> bool {
         false
     }
-    fn see(&self, frame: RawFrame<'_>);
+    /// `frame` is the whole client area, captured at `t_ms`, Unix ms.
+    fn see(&self, frame: Pixels<'_>, t_ms: u64);
 }
 
 /// How to capture. One frame at a time waits for the consumer; newer ones are dropped while it does.
@@ -140,8 +106,9 @@ pub struct CaptureConfig {
     pub name: &'static str,
     /// Target spacing. Capture skips early frames before the GPU copy and absorbs timing jitter.
     pub min_interval: Duration,
-    /// The rows to copy from each frame.
-    pub rows: RowPicker,
+    /// The rows to copy off the GPU, given the client area's width and height: a reader that needs
+    /// only a band of the screen saves copying the rest.
+    pub rows: fn(u32, u32) -> Range<u32>,
     /// Sees whole frames too, at a pace of its own.
     pub watcher: Option<Arc<dyn Watcher>>,
 }
@@ -183,17 +150,4 @@ pub fn start_capture(
     let (outlet, frames) = outlet::Outlet::new(config);
     let session = system::start(window, outlet)?;
     Ok(CaptureHandle { session, frames })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rows_are_clamped_and_an_empty_pick_means_the_whole_frame() {
-        let band = RowPicker::new(|_, h| h - 100..h + 50);
-        assert_eq!(band.rows(1920, 1080), 980..1080);
-        let empty = RowPicker::new(|_, _| 10..10);
-        assert_eq!(empty.rows(1920, 1080), 0..1080);
-    }
 }

@@ -9,8 +9,8 @@ use image::RgbaImage;
 /// Buffers kept while no frame holds them: one frame is read while the next is copied.
 const KEPT: usize = 2;
 
-/// Rows of pixels of 4 bytes each, `pitch` bytes apart.
-pub(crate) struct Pixels<'a> {
+/// Rows of RGBA pixels, `pitch` bytes apart, still in the capture's own memory.
+pub struct Pixels<'a> {
     pub bytes: &'a [u8],
     pub pitch: usize,
     pub width: u32,
@@ -35,7 +35,7 @@ impl Buffers {
         self.copied(from, |to, row| to.extend_from_slice(row))
     }
 
-    /// [`Buffers::unpadded`] for rows whose pixels are blue first.
+    /// [`Buffers::unpadded`] for rows whose pixels are blue first, as a Mac has them.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn unpadded_bgra(&self, from: &Pixels<'_>) -> Option<FrameImage> {
         self.copied(from, |to, row| {

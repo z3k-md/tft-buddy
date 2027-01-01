@@ -15,8 +15,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use buddy_capture::{
-    CaptureConfig, CaptureError, CaptureHandle, CapturedFrame, GameWindow, RowPicker,
-    find_game_window, find_game_window_again, start_capture,
+    CaptureConfig, CaptureError, CaptureHandle, CapturedFrame, GameWindow, find_game_window,
+    find_game_window_again, start_capture,
 };
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TrySendError, never, select};
 
@@ -304,7 +304,7 @@ impl<S: System> Supervisor<S> {
         let config = CaptureConfig {
             name: "shop",
             min_interval: settings.frame_interval(),
-            rows: RowPicker::new(buddy_vision::shop::rows),
+            rows: buddy_vision::shop::rows,
             watcher: self.reader.clone().map(|r| r as _),
         };
         self.tried = Some(Tried {

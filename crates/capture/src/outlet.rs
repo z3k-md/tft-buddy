@@ -9,7 +9,7 @@ use crossbeam_channel::{Receiver, Sender, TrySendError, bounded};
 use crate::buffers::{Buffers, Pixels};
 use crate::pace::Pace;
 use crate::watch::Watching;
-use crate::{CaptureConfig, CapturedFrame, FrameImage, RawFrame, RowPicker};
+use crate::{CaptureConfig, CapturedFrame, FrameImage, unix_ms};
 
 /// The client area of one frame, where the system has it. Its reads time themselves, as
 /// `capture.copy`: what getting at the pixels takes is each system's own.
@@ -40,7 +40,7 @@ pub(crate) struct Due {
 pub(crate) struct Outlet {
     name: &'static str,
     min_interval: Duration,
-    rows: RowPicker,
+    rows: fn(u32, u32) -> Range<u32>,
     tx: Sender<CapturedFrame>,
     pace: Pace,
     seq: u64,
@@ -135,8 +135,12 @@ impl Outlet {
     ) -> Result<ControlFlow<()>, P::Error> {
         let _span = buddy_perf::span_of("capture.frame", self.name);
         let (width, full_height) = picture.size();
-        let rows = self.rows.rows(width, full_height);
-        let top = rows.start;
+        let picked = (self.rows)(width, full_height);
+        let top = picked.start;
+        let rows = top..picked.end.min(full_height);
+        if rows.is_empty() {
+            return Ok(ControlFlow::Continue(()));
+        }
         let Some(image) = picture.copy(rows, &self.buffers)? else {
             return Ok(ControlFlow::Continue(()));
         };
@@ -163,15 +167,7 @@ impl Outlet {
             return Ok(());
         };
         let _span = buddy_perf::span("capture.look");
-        picture.look(&self.whole, |all| {
-            watching.show(RawFrame {
-                pixels: all.bytes,
-                pitch: all.pitch,
-                width: all.width,
-                height: all.height,
-                captured_at,
-            });
-        })
+        picture.look(&self.whole, |all| watching.show(all, unix_ms(captured_at)))
     }
 }
 
@@ -270,7 +266,7 @@ mod tests {
         fn resting(&self) -> bool {
             self.resting.load(Ordering::Relaxed)
         }
-        fn see(&self, frame: RawFrame<'_>) {
+        fn see(&self, frame: Pixels<'_>, _: u64) {
             assert!(frame.height > 1);
             if let Some(frames) = &*self.frames.lock().unwrap() {
                 assert!(!frames.is_empty(), "the consumer has its rows first");
@@ -284,7 +280,7 @@ mod tests {
         Outlet::new(CaptureConfig {
             name: "test",
             min_interval: Duration::from_millis(50),
-            rows: RowPicker::new(|_, _| 1..3),
+            rows: |_, _| 1..3,
             watcher: watcher.map(|w| w as _),
         })
     }
@@ -311,6 +307,16 @@ mod tests {
         assert!(give(&mut outlet, start, 200, 4));
         assert_eq!(frames.try_recv().unwrap().seq, 2);
         assert!(!give(&mut outlet, start, 220, 4), "too soon");
+    }
+
+    #[test]
+    fn rows_picked_past_the_frame_are_left_out() {
+        let (mut outlet, frames) = outlet(None);
+        let start = Instant::now();
+        give(&mut outlet, start, 0, 2);
+        assert_eq!(frames.try_recv().unwrap().image.as_raw(), &[1; 4]);
+        give(&mut outlet, start, 50, 1);
+        assert!(frames.is_empty(), "none is left");
     }
 
     #[test]

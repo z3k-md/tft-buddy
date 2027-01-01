@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use buddy_capture::{GameWindow, RawFrame, Watcher};
+use buddy_capture::{GameWindow, Pixels, Watcher};
 use buddy_gamestate::collector::Collector;
 use buddy_gamestate::gate::Scene;
 use buddy_gamestate::hub::MakeOcr;
@@ -216,12 +216,11 @@ impl Watcher for ScreenReader {
         lock(&self.watched).quiet.rests(Instant::now())
     }
 
-    fn see(&self, frame: RawFrame<'_>) {
+    fn see(&self, frame: Pixels<'_>, t_ms: u64) {
         if lock(&self.watched).game.is_none() {
             return;
         }
-        let t_ms = frame.t_ms();
-        let Some(frame) = Frame::new(frame.pixels, frame.pitch, frame.width, frame.height) else {
+        let Some(frame) = Frame::new(frame.bytes, frame.pitch, frame.width, frame.height) else {
             return;
         };
         let scene = self.hub.submit(frame, t_ms);
@@ -278,13 +277,13 @@ mod tests {
 
     /// Shows the reader a black frame.
     fn see(reader: &ScreenReader) {
-        reader.see(RawFrame {
-            pixels: &[0; 64 * 36 * 4],
+        let frame = Pixels {
+            bytes: &[0; 64 * 36 * 4],
             pitch: 64 * 4,
             width: 64,
             height: 36,
-            captured_at: std::time::SystemTime::now(),
-        });
+        };
+        reader.see(frame, 1);
     }
 
     /// A window is read from scratch when it comes or comes back, and only then.

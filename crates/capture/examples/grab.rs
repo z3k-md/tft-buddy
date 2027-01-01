@@ -8,7 +8,7 @@ use std::io::BufWriter;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use buddy_capture::{CaptureConfig, RowPicker, find_game_window, start_capture};
+use buddy_capture::{CaptureConfig, find_game_window, start_capture};
 use image::DynamicImage;
 use image::codecs::jpeg::JpegEncoder;
 
@@ -38,7 +38,7 @@ fn main() {
     let config = CaptureConfig {
         name: "grab",
         min_interval: Duration::from_secs_f64(every),
-        rows: RowPicker::new(|_, h| 0..h),
+        rows: |_, h| 0..h,
         watcher: None,
     };
     let handle = start_capture(&window, config).expect("start capture");

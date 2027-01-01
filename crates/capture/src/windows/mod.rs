@@ -5,12 +5,13 @@ use std::time::Instant;
 
 use windows::core::Result;
 
-use crate::buffers::{Buffers, Pixels};
+use crate::buffers::Buffers;
 use crate::outlet::{Outlet, Picture};
-use crate::{CaptureError, FrameImage, GameWindow};
+use crate::{CaptureError, FrameImage, GameWindow, Pixels};
 use session::GpuFrame;
 use window::{Area, client_in};
 
+mod copier;
 mod session;
 mod window;
 
