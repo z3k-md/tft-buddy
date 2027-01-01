@@ -84,6 +84,75 @@ fn without_a_good_copy_it_starts_over() {
     }
 }
 
+/// Nothing can be copied or renamed to `.damaged` while a folder has that name.
+#[test]
+fn a_damaged_file_is_never_written_over_before_it_is_kept() {
+    let dir = TempDir::new("not-kept");
+    fs::write(dir.join("plans.json"), "not json").unwrap();
+    let blocker = dir.join("plans.json.damaged");
+    fs::create_dir(&blocker).unwrap();
+    let (mut s, disk) = open(&dir);
+    let error = s.state().error.unwrap();
+    let told = "Nothing is saved until the old file can be kept as plans.json.damaged";
+    assert!(error.ends_with(told), "{error}");
+
+    ok(&mut s, add("DA_Jinx19"));
+    assert!(!save(&mut s, &disk));
+    let error = s.state().error.unwrap();
+    assert!(
+        error.contains("can't be kept as plans.json.damaged"),
+        "{error}"
+    );
+    let there = |file| fs::read_to_string(dir.join(file)).unwrap();
+    assert_eq!(there("plans.json"), "not json");
+
+    fs::remove_dir(&blocker).unwrap();
+    assert!(save(&mut s, &disk));
+    assert_eq!(there("plans.json.damaged"), "not json");
+    assert_eq!(read(&dir, "plans.json").plans, s.plans());
+}
+
+/// Another program holding the plans open, as a backup or a virus scanner does.
+#[cfg(windows)]
+mod locked {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    use super::*;
+
+    /// Two edits: the second is in `plans.json`, and only the first in the `.bak`.
+    fn two_edits(name: &str) -> TempDir {
+        let dir = TempDir::new(name);
+        let (mut s, disk) = open(&dir);
+        made(&mut s, &disk, add("DA_Jinx19"));
+        made(&mut s, &disk, add("DA_Lux19"));
+        dir
+    }
+
+    /// Holds a file, letting others do with it only what `share` says.
+    fn hold(dir: &TempDir, file: &str, share: u32) -> fs::File {
+        let mut options = fs::File::options();
+        let options = options.read(true).share_mode(share);
+        options.open(dir.join(file)).unwrap()
+    }
+
+    #[test]
+    fn a_damaged_file_that_cannot_be_copied_is_renamed() {
+        let dir = two_edits("no-copy");
+        fs::write(dir.join("plans.json"), "not json").unwrap();
+        // A `.damaged` from before, which can be replaced but not written into.
+        fs::write(dir.join("plans.json.damaged"), "older").unwrap();
+        const READ_AND_DELETE: u32 = 1 | 4;
+        let _held = hold(&dir, "plans.json.damaged", READ_AND_DELETE);
+        let (s, _) = open(&dir);
+        let error = s.state().error.unwrap();
+        let told = "The old file is kept as plans.json.damaged";
+        assert!(error.ends_with(told), "{error}");
+        let kept = fs::read_to_string(dir.join("plans.json.damaged")).unwrap();
+        assert_eq!(kept, "not json");
+        assert_eq!(read(&dir, "plans.json").plans, s.plans());
+    }
+}
+
 #[test]
 fn a_missing_file_with_a_backup_loads_the_backup() {
     let dir = TempDir::new("backup-only");
@@ -147,7 +216,8 @@ fn one_line_says_what_was_damaged_and_what_was_dropped() {
 
     let error = open(&dir).0.state().error.unwrap();
     assert!(error.starts_with("plans.json was damaged ("), "{error}");
-    let rest = "); restored the last good copy. Dropped 2 units not in Set 19 from your plans. \
+    let rest = "); restored the last good copy. The old file is kept as plans.json.damaged. \
+                Dropped 2 units not in Set 19 from your plans. \
                 Dropped 1 extra copy: a plan holds at most 2 of a champion";
     assert!(error.ends_with(rest), "{error}");
 }

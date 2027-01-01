@@ -53,18 +53,28 @@ pub struct Disk {
 struct Last {
     /// `None` until this session writes it.
     revision: Option<u64>,
-    /// It's a good copy, so it may become the `.bak`.
-    good: bool,
+    there: There,
+}
+
+/// What a write does with the file it takes the place of.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum There {
+    /// A good copy: it becomes the `.bak`.
+    Good,
+    /// Nothing, or something kept elsewhere: it's written over.
+    Spare,
+    /// The only copy of what couldn't be opened: it's kept first, with this after its name.
+    ToKeep(&'static str),
 }
 
 impl Disk {
-    /// Opens the plans in `path`, or the `.bak` beside it. Never fails: a damaged file is copied to
+    /// Opens the plans in `path`, or the `.bak` beside it. Never fails: a damaged file is kept as
     /// `.damaged`, with nothing to open there is one empty plan, and [`crate::PlanState::error`] says
-    /// what happened. Unless `path` was good, it's written at once.
+    /// what happened. Unless `path` was good, it's written at once, but never over a file not kept.
     pub fn open(catalog: Arc<Catalog>, path: PathBuf, now_ms: u64) -> (PlanStore, Disk) {
         let Found {
             file,
-            good,
+            there,
             bad_backup,
             note,
         } = find(&path);
@@ -74,14 +84,14 @@ impl Disk {
         }
         let last = Mutex::new(Last {
             revision: None,
-            good,
+            there,
         });
         let disk = Disk {
             path,
             bad_backup,
             last,
         };
-        if !good {
+        if there == There::Spare {
             let file = store.file();
             store.written(file.revision, disk.write(&file));
         }
@@ -104,13 +114,20 @@ impl Disk {
         writer.sync_all()?;
         // Windows doesn't rename an open file.
         drop(writer);
-        if last.good && !self.bad_backup && self.path.exists() {
-            fs::rename(&self.path, sibling(&self.path, ".bak"))?;
+        match last.there {
+            There::Good if !self.bad_backup && self.path.exists() => {
+                fs::rename(&self.path, sibling(&self.path, ".bak"))?;
+            }
+            There::ToKeep(ext) => keep(&self.path, ext).map_err(|e| {
+                let why = format!("the old file can't be kept as plans.json{ext}: {e}");
+                io::Error::new(e.kind(), why)
+            })?,
+            There::Good | There::Spare => {}
         }
         fs::rename(&new, &self.path)?;
         *last = Last {
             revision: Some(file.revision),
-            good: true,
+            there: There::Good,
         };
         Ok(())
     }
@@ -121,6 +138,18 @@ fn sibling(path: &Path, ext: &str) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(ext);
     path.with_file_name(name)
+}
+
+/// Keeps what's at `path` under its name with `ext` after it, where a rename will do if it can't be
+/// copied. When this fails it's still at `path`.
+fn keep(path: &Path, ext: &str) -> io::Result<()> {
+    let kept = sibling(path, ext);
+    match fs::copy(path, &kept) {
+        Ok(_) => Ok(()),
+        // Gone since: there's nothing to keep.
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(_) => fs::rename(path, &kept),
+    }
 }
 
 /// `Ok(None)` when there's no such file.
@@ -144,9 +173,9 @@ fn read(path: &Path) -> Result<Option<PlansFile>, String> {
 struct Found {
     /// From `path`, or else the `.bak`.
     file: Option<PlansFile>,
-    /// The one at `path` could be read.
-    good: bool,
-    /// The `.bak` was needed and couldn't be.
+    /// What's at `path`.
+    there: There,
+    /// The `.bak` was needed and couldn't be read.
     bad_backup: bool,
     /// What the player is told of it.
     note: Option<String>,
@@ -157,36 +186,43 @@ fn find(path: &Path) -> Found {
         Ok(Some(file)) => {
             return Found {
                 file: Some(file),
-                good: true,
+                there: There::Good,
                 bad_backup: false,
                 note: None,
             };
         }
         // A crash between the two renames leaves only the .bak.
         Ok(None) => None,
-        Err(why) => {
-            let _ = fs::copy(path, sibling(path, ".damaged"));
-            Some(why)
+        Err(why) => Some(why),
+    };
+    let (there, kept) = match damage {
+        None => (There::Spare, ""),
+        Some(_) if keep(path, ".damaged").is_ok() => {
+            (There::Spare, ". The old file is kept as plans.json.damaged")
         }
+        Some(_) => (
+            There::ToKeep(".damaged"),
+            ". Nothing is saved until the old file can be kept as plans.json.damaged",
+        ),
+    };
+    let plans = match &damage {
+        None => "plans.json is missing".to_owned(),
+        Some(why) => format!("plans.json was damaged ({why})"),
     };
     let backup = read(&sibling(path, ".bak"));
-    let note = match (damage, &backup) {
-        (None, Ok(_)) => None,
-        (None, Err(bak)) => Some(format!(
-            "plans.json is missing and plans.json.bak was damaged ({bak}); started over (the damaged file is kept until the next start)"
+    let note = match &backup {
+        Ok(_) if damage.is_none() => None,
+        Ok(Some(_)) => Some(format!("{plans}; restored the last good copy{kept}")),
+        Ok(None) => Some(format!(
+            "{plans} and no good copy was found; started over{kept}"
         )),
-        (Some(why), Ok(Some(_))) => Some(format!(
-            "plans.json was damaged ({why}); restored the last good copy"
-        )),
-        (Some(why), Ok(None)) => Some(format!(
-            "plans.json was damaged ({why}) and no good copy was found; started over (the damaged file is kept as plans.json.damaged)"
-        )),
-        (Some(why), Err(bak)) => Some(format!(
-            "plans.json was damaged ({why}) and plans.json.bak was damaged ({bak}); started over (they are kept as plans.json.damaged and, until the next start, plans.json.bak)"
+        Err(why) => Some(format!(
+            "{plans} and plans.json.bak was damaged ({why}); started over{kept}. \
+             plans.json.bak is left as it is until the next start"
         )),
     };
     Found {
-        good: false,
+        there,
         bad_backup: backup.is_err(),
         file: backup.ok().flatten(),
         note,
