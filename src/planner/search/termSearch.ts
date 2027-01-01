@@ -7,7 +7,7 @@ import { nameKey, type CatalogIndex } from '../catalog';
 import { initials, nicknames, words } from '../parts/search';
 import type { ItemKind, StatsComp, Term } from '../../contract';
 import { isStart, typoFit, wordFit, wordsFit, type NameKeys } from './nameFit';
-import { itemTerm, mergeTerms, stepTo, termName, unitTerm } from '../terms';
+import { itemTerm, stepTo, termKey, termName, unitsOf, unitTerm } from '../terms';
 
 /** Item names players shorten to something other than their initials, or whose initials
  * another shares. */
@@ -52,6 +52,8 @@ const WORDS = 30;
 
 export interface TermHit {
   term: Term;
+  /** Its star was typed, not just its usual one. */
+  starred?: boolean;
   /** "Kayle", "5 Pentakill". */
   name: string;
   kind: string;
@@ -59,9 +61,9 @@ export interface TermHit {
   comp?: string;
 }
 
-/** What a line means: the terms finished on the way, and what the rest of it could be. */
+/** What a line means: what's finished on the way, and what the rest of it could be. */
 export interface Reading {
-  done: Term[];
+  done: TermHit[];
   hits: TermHit[];
 }
 export const NOTHING: Reading = { done: [], hits: [] };
@@ -79,8 +81,6 @@ const isNumber = (word: string) => COUNT.test(word) || STAR.test(word);
 
 export class TermSearch {
   private entries: Entry[];
-  /** The champions typed with a star. */
-  private starred = new WeakSet<Term>();
   private comps: { hit: TermHit; key: string }[];
 
   /** `played`: how often each champion is, by id. `comps`: the ranked ones, best first. */
@@ -137,8 +137,8 @@ export class TermSearch {
     // Typos are forgiven only when the line is nothing as typed: "kayle ie" isn't a "Kayle".
     const exact = this.line(typed, terms, false);
     const { done, hits } = exact.hits.length ? exact : this.line(typed, terms, true);
-    const there = (h: TermHit) =>
-      h.term.kind === 'unit' && mergeTerms(terms, [h.term]).every((t, i) => same(t, terms[i]));
+    const champions = new Set(unitsOf(terms).map(termKey));
+    const there = (h: TermHit) => champions.has(termKey(h.term));
     const fresh = hits.filter((h) => !there(h));
     // Without a number, the first trait found stands open.
     let open = !/\d/.test(text);
@@ -152,11 +152,6 @@ export class TermSearch {
     // "beach pop" is the trait; "beach pop a" is nothing else's name.
     const named = exact.hits.length && !exact.done.length ? [] : this.named(text);
     return { done, hits: [...named, ...all].slice(0, HITS) };
-  }
-
-  /** Whether a term read from a line had its star typed, not just the usual one. */
-  hasStar(term: Term): boolean {
-    return this.starred.has(term);
   }
 
   /** The comps whose name starts like this. */
@@ -211,9 +206,10 @@ export class TermSearch {
       for (let from = 1; from < to && !reading.hits.length; from++) {
         const [first] = upTo[from].hits;
         if (!first) continue;
-        const done = [...upTo[from].done, first.term];
+        const done = [...upTo[from].done, first];
+        const before = () => [...terms, ...done.map((h) => h.term)];
         const bare = from === to - 1 && COUNT.test(typed[from]);
-        const hits = bare ? this.steps(Number(typed[from]), [...terms, ...done]) : part(from);
+        const hits = bare ? this.steps(Number(typed[from]), before()) : part(from);
         if (hits.length) reading = { done, hits };
       }
       upTo.push(reading);
@@ -235,9 +231,7 @@ export class TermSearch {
     const hits = this.find(name, forgive).flatMap(({ term, ...hit }): TermHit[] => {
       if (term.kind === 'trait') return star ? [] : [this.trait(term.id, n)];
       if (term.kind !== 'unit' || n < 1 || n > 3 || !(after || leads)) return [];
-      const at: Term = { ...term, star: n };
-      this.starred.add(at);
-      return [{ ...hit, term: at }];
+      return [{ ...hit, term: { ...term, star: n }, starred: true }];
     });
     // "5 pentakill" is the trait, not five of its champions.
     const traits = hits.filter((h) => h.term.kind === 'trait');
@@ -279,5 +273,3 @@ export class TermSearch {
       .map(({ e }) => e);
   }
 }
-
-const same = (a: Term, b: Term | undefined) => JSON.stringify(a) === JSON.stringify(b);

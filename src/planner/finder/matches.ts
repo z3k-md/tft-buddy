@@ -71,7 +71,8 @@ export function useMatches(
   }
   /** The terms a match stands for: with those typed before it, but a comp's name is all of what's
    * typed. */
-  const termsOf = ({ term, comp }: TermHit) => (comp ? [term] : [...reading.value.done, term]);
+  const termsOf = (hit: TermHit) =>
+    (hit.comp ? [hit] : [...reading.value.done, hit]).map((h) => h.term);
 
   return {
     search,

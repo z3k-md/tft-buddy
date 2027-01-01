@@ -2,7 +2,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { MAX_FILTERS, type Term } from '../../contract';
 import type { CatalogIndex } from '../catalog';
-import type { TermSearch } from '../search/termSearch';
+import type { TermHit, TermSearch } from '../search/termSearch';
 import { MAX_HELD } from '../items';
 import { cardOf, isCounted, termsAlone, twoStars, withTerms, type Card } from './cards';
 import type { Filters } from './filters';
@@ -30,21 +30,21 @@ function readTyped(
   if (!text.trim()) return NOTHING;
   const read = search.read(text, termsAlone(cards));
   // A line that asks for what can't be answered isn't answered without it.
-  if (!read.done.every((t) => isCounted(index, t))) return NOTHING;
+  if (!read.done.every((h) => isCounted(index, h.term))) return NOTHING;
 
   /** At the star typed; without one, at the one on their card, or at two. */
-  function starred(term: Extract<Term, { kind: 'unit' }>): Term {
-    if (search.hasStar(term)) return { ...term, exact: true };
+  function atStar(term: Extract<Term, { kind: 'unit' }>, typed = false): Term {
+    if (typed) return { ...term, exact: true };
     const card = cards[cardOf(cards, term.id)];
     return card && !card.without ? card.term : twoStars(term.id);
   }
   /** An item is on the champion typed before it. An emblem says nothing of who. */
-  function placed(line: readonly Term[]): Term[] {
+  function placed(line: readonly TermHit[]): Term[] {
     let on: string | null = null;
-    return line.map((term) => {
+    return line.map(({ term, starred }) => {
       if (term.kind === 'unit') {
         on = term.id;
-        return starred(term);
+        return atStar(term, starred);
       }
       if (term.kind !== 'item' || index.item(term.id)?.kind === 'emblem') return term;
       return { ...term, on: term.on ?? on };
@@ -52,7 +52,7 @@ function readTyped(
   }
   const lines = read.hits
     .filter((h) => !h.comp && isCounted(index, h.term))
-    .map(({ term, kind }) => ({ kind, terms: placed([...read.done, term]) }));
+    .map((h) => ({ kind: h.kind, terms: placed([...read.done, h]) }));
   const hits = lines.flatMap(({ kind, terms }) => {
     const after = withTerms(cards, terms);
     return after ? [{ term: terms[terms.length - 1], kind, cards: after }] : [];

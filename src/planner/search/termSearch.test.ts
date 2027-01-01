@@ -14,7 +14,10 @@ const hits = (text: string, on: Term[] = []) => search.read(text, on).hits.map((
 const terms = (...lines: string[]) =>
   lines.reduce<Term[]>((on, line) => {
     const { done, hits } = search.read(line, on);
-    return mergeTerms(on, [...done, ...hits.slice(0, 1).map((h) => h.term)]);
+    return mergeTerms(
+      on,
+      [...done, ...hits.slice(0, 1)].map((h) => h.term)
+    );
   }, []);
 const line = (...lines: string[]) =>
   terms(...lines)
