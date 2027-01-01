@@ -81,7 +81,8 @@ impl PlanStore {
             store.plans.push(blank);
         }
         store.active = store.position(&file.active_id).unwrap_or(0);
-        store.settle();
+        store.drop_blank_plans();
+        store.settle_tabs();
         store
     }
 
@@ -241,7 +242,7 @@ impl PlanStore {
             }
         }
         self.keep(|p| p.saved || !go.contains(&p.id));
-        self.settle();
+        self.settle_tabs();
         // Two lit in the last match left no flag for what was built for the next.
         if all_flags && self.tabs.lit().next().is_none() {
             self.tabs.light_only(&self.plans[self.active].id);
@@ -549,7 +550,8 @@ impl PlanStore {
         } else {
             self.open_new(plan)?;
             // A blank board that was up has left its flag to this one.
-            self.settle();
+            self.drop_blank_plans();
+            self.settle_tabs();
             self.tabs.set_browsed(&id, true);
         }
         Ok(())
@@ -578,17 +580,21 @@ impl PlanStore {
 
     /// An edit was applied: a new revision, not on disk yet.
     fn changed(&mut self) {
-        self.settle();
+        self.drop_blank_plans();
+        self.settle_tabs();
         self.revision += 1;
         self.dirty = true;
     }
 
-    /// Drops the plans nobody would miss, and brings the tabs and the undo histories in step.
-    fn settle(&mut self) {
-        // The list never fills with blank plans. A saved one that was cleared stays while its tab is
-        // open: undo can still fill it.
+    /// Drops the plans without a champion, so the list never fills with them, but for the active one. A
+    /// saved one that was cleared stays while its tab is open: undo can still fill it.
+    fn drop_blank_plans(&mut self) {
         let tabs = self.tabs.clone();
         self.keep(|p| !p.units.is_empty() || (p.saved && tabs.has(&p.id)));
+    }
+
+    /// Brings the tabs, and what's known of each, in step with the plans.
+    fn settle_tabs(&mut self) {
         self.tabs.settle(&self.plans, &self.plans[self.active].id);
         self.undo.retain(|id, _| self.tabs.has(id));
         self.opened_ms.retain(|id, _| self.tabs.has(id));
