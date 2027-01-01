@@ -244,7 +244,10 @@ impl GameState {
             Region::Xp => self.xp.still(t_ms),
             Region::Gold => self.gold.still(t_ms),
             Region::Streak => self.streak.still(t_ms),
-            Region::Shop => self.shop.still(t_ms),
+            Region::Shop => {
+                self.shop.still(t_ms);
+                self.units.shop_unchanged(t_ms);
+            }
             Region::Players => self.players.iter_mut().for_each(|p| p.still(t_ms)),
             Region::Loading | Region::TraitTip | Region::UnitTip | Region::UnitPanel => {}
             Region::Board => self.board.still(t_ms),

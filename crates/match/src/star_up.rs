@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::state::{SHOP_SLOTS, ShopSlot};
 
 /// How long before a slot reads empty its champion may last have been read, for the emptying to
-/// be a buy: the shop is read many times a second, so a longer gap hid something.
+/// be a buy: the shop is looked at many times a second, so a longer gap hid something.
 const CARD_FOR_MS: u64 = 1_000;
 /// How long before, when every other slot still reads as it did: the shop hasn't turned over, so
 /// the card that was there is the one bought.
@@ -91,6 +91,8 @@ pub enum StarUp {
 pub struct StarWatch {
     /// The card last read in each slot, until it's bought or the shop turns over.
     cards: [Option<Card>; SHOP_SLOTS],
+    /// When the shop was last looked at, Unix ms.
+    shop_ms: u64,
     /// Buys the board hasn't answered for yet.
     buys: Vec<Buy>,
     /// The last settled board with no buy waiting on it, and when it was last seen.
@@ -132,6 +134,7 @@ impl StarWatch {
         } else {
             CARD_FOR_MS
         };
+        self.shop_ms = t_ms;
         let mut bought = Vec::new();
         for ((card, slot), changed) in self.cards.iter_mut().zip(slots).zip(changed) {
             if let Some(unit_ids) = slot.named() {
@@ -153,6 +156,15 @@ impl StarWatch {
         }
         self.buys.extend(bought.iter().cloned());
         bought
+    }
+
+    /// The shop looked at `t_ms` as it did the last time: the cards read then are still there.
+    pub fn shop_unchanged(&mut self, t_ms: u64) {
+        let in_sight = |card: &&mut Card| card.seen_ms == self.shop_ms;
+        for card in self.cards.iter_mut().flatten().filter(in_sight) {
+            card.seen_ms = t_ms;
+        }
+        self.shop_ms = t_ms;
     }
 
     /// Whether the cards in sight are the ones last read there: at least two of them, and none
@@ -393,5 +405,18 @@ mod tests {
         let rerolled = w.shop(&shop(emptied), [true; SHOP_SLOTS], 1100);
         assert!(rerolled.is_empty());
         assert!(w.still(1150, emptied).is_empty());
+    }
+
+    #[test]
+    fn a_card_in_a_shop_that_stands_still_was_just_read() {
+        let mut w = started(stars(6, 2, 0));
+        w.still(1100, ["", "", "", "DA_Ashe19", JINX]);
+        w.shop_unchanged(3000);
+        let last = w.still(3100, ["", "", "", "", JINX]);
+        assert_eq!(last.iter().map(|b| b.seen_ms).collect::<Vec<_>>(), [3000]);
+        // One that wasn't made out by then may have been another.
+        w.still(3200, ["", "", "", "", "?"]);
+        w.shop_unchanged(5000);
+        assert!(w.still(5100, ["", "", "", "", ""]).is_empty());
     }
 }

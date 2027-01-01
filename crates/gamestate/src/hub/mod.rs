@@ -405,7 +405,9 @@ mod tests {
     use crate::dataset::{Burst, Why};
     use crate::known::Visibility;
     use crate::matches::{Cause, NewMatch};
-    use crate::state::{BoardRead, Player, Spot};
+    use crate::pipelines::board::{Phase, RoundKind};
+    use crate::sight::{Look, Says, Sight, Sign};
+    use crate::state::{BoardRead, BoardUnit, Player, Spot};
     use crate::testing::{TempDir, unit, with_round};
     use buddy_vision::VisionError;
     use buddy_vision::ocr::{NoOcr, OcrLine, OcrWord};
@@ -544,6 +546,53 @@ mod tests {
             hub.state().shop.value.is_none(),
             "a new run has shown none yet"
         );
+    }
+
+    #[test]
+    fn a_card_bought_from_a_shop_that_stood_still_names_its_unit() {
+        let (hub, _) = fake_hub(None);
+        lock(&hub.shared.live).shop_open = true;
+        let shop = |names: [&str; 5], t_ms| {
+            let card = |name: &str| ShopSlot {
+                name: (!name.is_empty()).then(|| name.into()),
+                unread: false,
+                changed: false,
+            };
+            hub.shop(Some(names.map(card).into()), t_ms, 0.5);
+        };
+        let boards = |units: &[BoardUnit], from: u64, to: u64| {
+            for t_ms in (from..=to).step_by(100) {
+                let board = BoardRead {
+                    t_ms,
+                    units: units.to_vec(),
+                    ..BoardRead::default()
+                };
+                let board = Reading::Board {
+                    board: Some(board),
+                    phase: Phase::Planning,
+                    round: RoundKind::Unknown,
+                };
+                lock(&hub.shared.live).state.apply(board, t_ms);
+            }
+        };
+        boards(&[], 1_000, 1_000);
+        // The last card but one of a shop, looked at all along and never changing.
+        for t_ms in (1_000..3_000).step_by(50) {
+            shop(["", "", "", "Jinx", "Ashe"], t_ms);
+        }
+        boards(&[], 1_100, 3_000);
+        shop(["", "", "", "", "Ashe"], 3_000);
+        let bought = BoardUnit {
+            look: Some(Look {
+                sign: Sign::along(0),
+                near: Sight::shared().toward(None),
+                says: Says::Stranger,
+            }),
+            ..unit(Spot::Bench(0), 1)
+        };
+        boards(&[bought], 3_100, 5_000);
+        let board = hub.state().board.value.expect("a board");
+        assert_eq!(board.units[0].unit_id.as_deref(), Some("DA_Jinx19"));
     }
 
     /// OCR that waits at a gate, then reads "2-1"; notes which lanes are waiting.

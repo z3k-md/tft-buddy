@@ -72,6 +72,11 @@ impl Units {
         }));
     }
 
+    /// The shop looked at `t_ms` as it did when it was last read.
+    pub fn shop_unchanged(&mut self, t_ms: u64) {
+        self.buys.watch.shop_unchanged(t_ms);
+    }
+
     /// Who the shop said a starred-up unit's copies were: units a star lower that look like it
     /// and have just left the board. `None` when no one said, or they were said to differ.
     pub(super) fn starred_up(&self, unit: &BoardUnit, left: &[TrackedAt]) -> Option<String> {
